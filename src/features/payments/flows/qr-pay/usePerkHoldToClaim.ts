@@ -93,6 +93,8 @@ export function usePerkHoldToClaim(reward: PaidReward | null, onClaimed: () => v
                 amount_usd: reward.perk.amountSponsored,
                 discount_pct: reward.perk.discountPercentage,
                 merchant: reward.merchantName,
+                // tells a v2 perk from a v3 Rewards payback
+                source: reward.source ?? 'perk',
             }
             posthog.capture(ANALYTICS_EVENTS.REWARD_CLAIM_SHOWN, eventProps)
             posthog.capture(ANALYTICS_EVENTS.SURPRISE_MOMENT_SHOWN, eventProps)
@@ -111,9 +113,10 @@ export function usePerkHoldToClaim(reward: PaidReward | null, onClaimed: () => v
         }
         return () => {
             if (hasTrackedPerkShown.current && !perkClaimedRef.current) {
+                const source = rewardRef.current?.source ?? 'perk'
                 pendingDismissTimer = setTimeout(() => {
                     pendingDismissTimer = null
-                    posthog.capture(ANALYTICS_EVENTS.REWARD_CLAIM_DISMISSED)
+                    posthog.capture(ANALYTICS_EVENTS.REWARD_CLAIM_DISMISSED, { source })
                 }, 0)
             }
         }
@@ -160,6 +163,7 @@ export function usePerkHoldToClaim(reward: PaidReward | null, onClaimed: () => v
             posthog.capture(ANALYTICS_EVENTS.REWARD_CLAIMED, {
                 amount_usd: claimedPerk.amountSponsored,
                 discount_pct: claimedPerk.discountPercentage,
+                source: payment.source ?? 'perk',
             })
             onClaimed()
         }

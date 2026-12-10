@@ -8,7 +8,7 @@ import type { Person } from '@/lib/person/person.types'
 import type { InvitedFriend } from '@/services/rewards'
 import { twMerge } from '@/utils/tw'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
-import { CIRCLE_CENTRE, circleLayout, friendRingProgress } from './rewardsView'
+import { CIRCLE_CENTRE, circleBounds, circleLayout, friendRingProgress, type CircleBounds } from './rewardsView'
 
 interface CircleGraphProps {
     friends: InvitedFriend[]
@@ -18,12 +18,13 @@ interface CircleGraphProps {
     offerStopped: boolean
     /** a tap on a friend opens their sheet */
     onSelect: (friend: InvitedFriend) => void
-    /** sizes the square: a fixed height on People invited, the full width on Your circle */
+    /** sizes the square: a fixed height on People invited. Your circle passes `fit` and no size */
     className?: string
+    /** the box is only as large as what is drawn, at the scale of a full-width square, and not the whole square */
+    fit?: boolean
 }
 
-// a point of the 0-100 layout as css offsets of the square
-const at = ({ x, y }: { x: number; y: number }) => ({ left: `${x}%`, top: `${y}%` })
+const SQUARE: CircleBounds = { x: 0, y: 0, width: 100, height: 100 }
 
 /**
  * "Your circle" in Konrad's style (TASK-25297): the user in the centre, each friend as their avatar with the
@@ -31,17 +32,30 @@ const at = ({ x, y }: { x: number; y: number }) => ({ left: `${x}%`, top: `${y}%
  * plain grey lines, no arrows, no names: the friend sheet names a tapped friend. a data graph, not art:
  * the avatars are the DS UserAvatar and the lines join them
  */
-export function CircleGraph({ friends, me, showMoney, offerStopped, onSelect, className }: CircleGraphProps) {
+export function CircleGraph({ friends, me, showMoney, offerStopped, onSelect, className, fit }: CircleGraphProps) {
     const t = useReferralOfferTranslations('referralRewards')
     const nodes = useMemo(() => circleLayout(friends), [friends])
+    const box = fit ? circleBounds(nodes) : SQUARE
+    // a point of the 0-100 layout as css offsets of the box
+    const at = ({ x, y }: { x: number; y: number }) => ({
+        left: `${((x - box.x) / box.width) * 100}%`,
+        top: `${((y - box.y) / box.height) * 100}%`,
+    })
     return (
         <div
             role="group"
             aria-label={t('circleTitle')}
-            className={twMerge('relative mx-auto aspect-square', className)}
+            className={twMerge('relative mx-auto', fit ? 'shrink-0' : 'aspect-square', className)}
+            // a share of the parent's width, so a cropped circle keeps the distances of the full square
+            style={fit ? { width: `${box.width}%`, aspectRatio: `${box.width} / ${box.height}` } : undefined}
             data-testid="rewards-circle"
         >
-            <svg aria-hidden viewBox="0 0 100 100" className="absolute inset-0 size-full stroke-border-subtle">
+            <svg
+                aria-hidden
+                viewBox={`${box.x} ${box.y} ${box.width} ${box.height}`}
+                preserveAspectRatio="none"
+                className="absolute inset-0 size-full stroke-border-subtle"
+            >
                 {nodes.map(({ friend, x, y, dots }) => (
                     <g key={friend.id}>
                         <line x1={CIRCLE_CENTRE} y1={CIRCLE_CENTRE} x2={x} y2={y} vectorEffect="non-scaling-stroke" />

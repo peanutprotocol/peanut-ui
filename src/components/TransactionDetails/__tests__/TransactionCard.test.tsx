@@ -615,3 +615,42 @@ describe('TransactionCard — bank deposit not received yet', () => {
         expect(screen.queryByText('Pending')).toBeNull()
     })
 })
+
+// TASK-25833: the payback showed "PR" initials and "Receive", as if a person had sent the money
+describe('TransactionCard — a Rewards payback row', () => {
+    const payback = {
+        id: 'payback-1',
+        direction: 'receive',
+        status: 'completed',
+        userName: 'Peanut Reward',
+        fullName: 'Peanut Rewards',
+        initials: 'PR',
+        isPeerActuallyUser: false,
+        amount: 0.89,
+        tokenSymbol: 'USDC',
+        totalAmountCollected: 0,
+        extraDataForDrawer: { kind: 'REWARD_PAYOUT', transactionCardType: 'receive', isLinkTransaction: false },
+    } as unknown as TransactionDetails
+
+    it('shows the rewards star and the Reward label, not initials and Receive', () => {
+        const { container } = render(
+            <TransactionCard
+                type="receive"
+                name="Peanut Reward"
+                amount={0.89}
+                status="completed"
+                transaction={payback}
+                isSelected={false}
+                onOpen={openTransactionDetails}
+                onClose={jest.fn()}
+            />
+        )
+
+        expect(screen.getByText('Reward')).toBeInTheDocument()
+        expect(screen.queryByText('Receive')).not.toBeInTheDocument()
+        expect(screen.queryByText('PR')).not.toBeInTheDocument()
+        // the rewards concept bubble: the star image on yellow
+        const bubble = container.querySelector('.bg-background-icon-bubble-yellow')
+        expect(bubble?.querySelector('img')).toBeInTheDocument()
+    })
+})

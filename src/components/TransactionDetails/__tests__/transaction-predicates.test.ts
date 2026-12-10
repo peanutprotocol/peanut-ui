@@ -12,8 +12,10 @@ import {
     isFxBearingFlow,
     isMantecaOnrampEntry,
     isOnrampEntry,
+    isPerkReward,
     isQRPayment,
     isRequestEntry,
+    isRewardPayback,
     isSendLinkEntry,
     isSplittable,
     sendAgainUsername,
@@ -110,6 +112,22 @@ describe('entry-kind predicates', () => {
 // through. It's an in-the-moment action right after paying, so a freshly-
 // authorized (`pending`) card hold IS splittable — settlement takes days. Only
 // charges that didn't stick (refunded/failed/cancelled) are excluded.
+// TASK-25833: a Rewards payback read as "PR" initials and "Receive", like money from a person
+describe('isPerkReward', () => {
+    it.each(['PERK_REWARD', 'REWARD_PAYOUT'])('%s reads as the star reward', (kind) => {
+        expect(isPerkReward(tx(kind))).toBe(true)
+    })
+
+    it.each(['REWARD_GRANT', 'REWARD_REDEMPTION', 'REFUND', 'QR_PAY'])('%s does not', (kind) => {
+        expect(isPerkReward(tx(kind))).toBe(false)
+    })
+
+    it('only REWARD_PAYOUT is a Rewards payback', () => {
+        expect(isRewardPayback(tx('REWARD_PAYOUT'))).toBe(true)
+        expect(isRewardPayback(tx('PERK_REWARD'))).toBe(false)
+    })
+})
+
 describe('isSplittable', () => {
     const txWithStatus = (kind: string, status?: string): TransactionDetails =>
         ({

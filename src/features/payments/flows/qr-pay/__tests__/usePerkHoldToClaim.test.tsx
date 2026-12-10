@@ -60,6 +60,7 @@ function Harness({ qrPayment }: { qrPayment: any }) {
             paymentId: qrPayment.externalId,
             merchantName: qrPayment.details?.merchant?.name,
             perk: qrPayment.perk ?? null,
+            source: qrPayment.source,
         },
         mockOnClaimed
     )
@@ -97,7 +98,7 @@ test('StrictMode double-mount fires reward_claim_shown once and no phantom dismi
     expect((posthog.capture as jest.Mock).mock.calls.filter(([event]) => event === 'reward_claim_shown')).toHaveLength(
         1
     )
-    expect(posthog.capture).not.toHaveBeenCalledWith('reward_claim_dismissed')
+    expect(posthog.capture).not.toHaveBeenCalledWith('reward_claim_dismissed', expect.anything())
 
     // a REAL unmount after the perk was shown and never claimed reports exactly
     // one dismissal
@@ -120,7 +121,7 @@ test('a reward already claimed is not offered again: no shown event, no dismissa
         jest.runOnlyPendingTimers()
     })
     expect(rewardEvents()).toEqual([])
-    expect(posthog.capture).not.toHaveBeenCalledWith('reward_claim_dismissed')
+    expect(posthog.capture).not.toHaveBeenCalledWith('reward_claim_dismissed', expect.anything())
 })
 
 test('no dismissal when the perk was never shown', () => {
@@ -133,7 +134,7 @@ test('no dismissal when the perk was never shown', () => {
     act(() => {
         jest.runOnlyPendingTimers()
     })
-    expect(posthog.capture).not.toHaveBeenCalledWith('reward_claim_dismissed')
+    expect(posthog.capture).not.toHaveBeenCalledWith('reward_claim_dismissed', expect.anything())
 })
 
 test('a keyed remount (same flow re-keyed by qrCode|timestamp) does not fire a phantom dismissal', () => {
@@ -146,7 +147,7 @@ test('a keyed remount (same flow re-keyed by qrCode|timestamp) does not fire a p
     act(() => {
         jest.runOnlyPendingTimers()
     })
-    expect(posthog.capture).not.toHaveBeenCalledWith('reward_claim_dismissed')
+    expect(posthog.capture).not.toHaveBeenCalledWith('reward_claim_dismissed', expect.anything())
 })
 
 describe('failed payout (eligible kept for reconciliation)', () => {
@@ -160,7 +161,7 @@ describe('failed payout (eligible kept for reconciliation)', () => {
             jest.runOnlyPendingTimers()
         })
         // never shown, so never dismissed
-        expect(posthog.capture).not.toHaveBeenCalledWith('reward_claim_dismissed')
+        expect(posthog.capture).not.toHaveBeenCalledWith('reward_claim_dismissed', expect.anything())
     })
 
     test('a direct startHold starts nothing: no shake, no progress, no vibration, no celebration, no claimed event', () => {
@@ -229,9 +230,62 @@ describe.each([
         })
         expect(shootDoubleStarConfetti).toHaveBeenCalledTimes(1)
         expect(notifyHaptic).toHaveBeenCalledWith('success')
-        expect(posthog.capture).toHaveBeenCalledWith('reward_claimed', { amount_usd: 0.5, discount_pct: 5 })
+        expect(posthog.capture).toHaveBeenCalledWith('reward_claimed', {
+            amount_usd: 0.5,
+            discount_pct: 5,
+            source: 'perk',
+        })
         expect(latest?.perkClaimed).toBe(true)
         // the reveal is reported once; the flow writes the flag, never the payout state
         expect(mockOnClaimed).toHaveBeenCalledTimes(1)
+    })
+})
+
+// TASK-25833: a Rewards payback (v3) rides the same hold; the events say which reward it was
+describe('a Rewards payback in the perk’s shape', () => {
+    const payback = {
+        externalId: 'ext1',
+        details: { merchant: { name: 'Test Merchant' } },
+        perk: { eligible: true, discountPercentage: 0, amountSponsored: 0.89 },
+        source: 'payback',
+    }
+    const eventProps = (name: string) =>
+        (posthog.capture as jest.Mock).mock.calls.filter(([event]) => event === name).map(([, props]) => props)
+
+    test('the hold celebrates and every claim event carries source payback', () => {
+        render(<Harness qrPayment={payback} />)
+        expect(latest?.rewardOffered).toBe(true)
+        expect(eventProps('reward_claim_shown')).toEqual([
+            { amount_usd: 0.89, discount_pct: 0, merchant: 'Test Merchant', source: 'payback' },
+        ])
+
+        act(() => {
+            latest!.startHold()
+        })
+        act(() => {
+            jest.advanceTimersByTime(PERK_HOLD_DURATION_MS + 100)
+        })
+        expect(shootDoubleStarConfetti).toHaveBeenCalledTimes(1)
+        expect(latest?.perkClaimed).toBe(true)
+        expect(eventProps('reward_claimed')).toEqual([{ amount_usd: 0.89, discount_pct: 0, source: 'payback' }])
+    })
+
+    test('leaving without the hold reports a payback dismissal', () => {
+        const { unmount } = render(<Harness qrPayment={payback} />)
+        unmount()
+        act(() => {
+            jest.runOnlyPendingTimers()
+        })
+        expect(eventProps('reward_claim_dismissed')).toEqual([{ source: 'payback' }])
+    })
+
+    test('a perk reports source perk on shown and dismissed', () => {
+        const { unmount } = render(<Harness qrPayment={eligibleQrPayment} />)
+        unmount()
+        act(() => {
+            jest.runOnlyPendingTimers()
+        })
+        expect(eventProps('reward_claim_shown')[0]).toMatchObject({ source: 'perk' })
+        expect(eventProps('reward_claim_dismissed')).toEqual([{ source: 'perk' }])
     })
 })
