@@ -18959,6 +18959,7 @@ export interface paths {
                                     value: string | null;
                                 }[];
                                 id: string;
+                                maxFiles?: number;
                                 question: string;
                                 template: "source_of_funds" | "occupation" | "account_purpose" | "expected_activity" | "proof_of_address" | "identity_document" | "payment_purpose" | "sender_relationship" | "other" | "tax_id" | "birth_details" | "nationality";
                             }[];
@@ -21760,6 +21761,7 @@ export interface paths {
                 header: {
                     Authorization: string;
                     "api-key"?: string;
+                    "x-kyc-client"?: string;
                 };
                 path?: never;
                 cookie?: never;

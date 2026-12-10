@@ -38997,6 +38997,11 @@
 													"id": {
 														"type": "string"
 													},
+													"maxFiles": {
+														"maximum": 3,
+														"minimum": 1,
+														"type": "integer"
+													},
 													"question": {
 														"type": "string"
 													},
@@ -47624,6 +47629,14 @@
 					{
 						"in": "header",
 						"name": "api-key",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "x-kyc-client",
 						"required": false,
 						"schema": {
 							"type": "string"
