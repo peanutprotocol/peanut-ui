@@ -102,14 +102,21 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
                                         </div>
                                     </div>
                                 )}
-                                {earnedUsd > 0 && (
-                                    <p
-                                        className="py-3 text-body-s text-foreground-primary"
-                                        data-testid="rewards-friend-earned"
-                                    >
-                                        {t('earnedLabel', { amount: money(earnedUsd), handle: friend.handle })}
-                                    </p>
-                                )}
+                                {/* next to the next step, what was earned is a row like it; alone it is a sentence */}
+                                {earnedUsd > 0 &&
+                                    (next ? (
+                                        <DataRow label={t('earnedLabel')} value={money(earnedUsd)} />
+                                    ) : (
+                                        <p
+                                            className="py-3 text-body-s text-foreground-primary"
+                                            data-testid="rewards-friend-earned"
+                                        >
+                                            {t('earnedFromFriend', {
+                                                amount: money(earnedUsd),
+                                                handle: friend.handle,
+                                            })}
+                                        </p>
+                                    ))}
                                 {/* a waiting reward is its own row with the badge the history gives it */}
                                 {onTheWayUsd > 0 && (
                                     <DataRow

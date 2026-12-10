@@ -225,7 +225,10 @@ describe('rewards-v3-example', () => {
         // the avatar wears the same ring and active dot as the row
         expect(within(sheet).getByTestId('friend-progress-ring')).toBeInTheDocument()
         expect(within(sheet).getByRole('img', { name: 'Active' })).toBeInTheDocument()
-        expect(within(sheet).getByText('You earned $20.00 from sam this season')).toBeInTheDocument()
+        // next to the next step, what was earned is a row as on main ("Earned" and the amount), not the sentence
+        expect(sheet).toHaveTextContent('Earned$20.00')
+        expect(within(sheet).queryByTestId('rewards-friend-earned')).not.toBeInTheDocument()
+        expect(sheet).not.toHaveTextContent('this season')
         expect(within(sheet).queryByText('Pending')).not.toBeInTheDocument()
     })
 

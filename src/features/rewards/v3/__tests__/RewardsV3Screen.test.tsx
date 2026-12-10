@@ -579,7 +579,9 @@ describe('people invited', () => {
         expect(sheet).toHaveTextContent('$20.00 rewardPending')
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
         // kush, 6 dec: a held friend keeps both rows, what was earned and what is held
-        expect(sheet).toHaveTextContent('You earned $20.00 from mia this season')
+        // mia has a next step, so what was earned is the "Earned" row next to it, as on main
+        expect(sheet).toHaveTextContent('Earned$20.00')
+        expect(sheet).not.toHaveTextContent('this season')
         expect(sheet).toHaveTextContent('$10.00 rewardOn the way')
         expect(screen.getByTestId('rewards-friend-under-review')).toHaveTextContent(
             'This reward needs a closer look. Nothing to do for now.'
