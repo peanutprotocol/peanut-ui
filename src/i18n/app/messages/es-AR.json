@@ -2599,5 +2599,19 @@
             "ios": "Peanut necesita una versión más reciente de iOS. Actualizá tu dispositivo en Configuración y volvé a abrir la app.",
             "android": "Peanut necesita una versión más reciente de Android System WebView. Actualizalo desde Google Play y volvé a abrir la app."
         }
+    },
+    "socialPreview": {
+        "common": {
+            "footer": "Cobrá del exterior. Pagá donde vivís."
+        },
+        "default": {
+            "pair1": {
+                "label": "Cobrá del"
+            },
+            "pair2": {
+                "label": "Pagá donde",
+                "word": "VIVÍS"
+            }
+        }
     }
 }

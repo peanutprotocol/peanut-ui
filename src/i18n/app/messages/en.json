@@ -5935,5 +5935,22 @@
                 "detail": "{brand}, Peanut's vendor. No account in your name."
             }
         }
+    },
+    "socialPreview": {
+        "common": {
+            "footer": "Get paid globally. Spend locally.",
+            "openPeanut": "Open Peanut",
+            "monthsShort": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec"
+        },
+        "default": {
+            "pair1": {
+                "label": "Get paid",
+                "word": "GLOBALLY"
+            },
+            "pair2": {
+                "label": "Spend",
+                "word": "LOCALLY"
+            }
+        }
     }
 }

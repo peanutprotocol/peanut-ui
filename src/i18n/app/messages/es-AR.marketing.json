@@ -103,5 +103,19 @@
                 "answer": "Usá tu tarjeta en comercios en línea que aceptan Visa y para pagos sin contacto con Apple Pay o Google Pay donde estén disponibles."
             }
         }
+    },
+    "socialPreview": {
+        "common": {
+            "footer": "Cobrá del exterior. Pagá donde vivís."
+        },
+        "default": {
+            "pair1": {
+                "label": "Cobrá del"
+            },
+            "pair2": {
+                "label": "Pagá donde",
+                "word": "VIVÍS"
+            }
+        }
     }
 }
