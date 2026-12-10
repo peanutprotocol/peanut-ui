@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import { art, type ArtKey } from './art'
+import { LOCKUP, placeLockups } from '../lockup'
 import { CARD_HEIGHT, CARD_WIDTH } from '../social-preview'
 import type { Lockup } from '../types'
 
@@ -190,40 +191,32 @@ export function Knerd({
     )
 }
 
-// a mark above the capital needs room under the label (ruling 7)
-const ACCENTED_CAPITAL = /[ÁÉÍÓÚÃÕÂÊÔÑÜ]/
-
 /**
- * stack(), ruling 7: label size = 0.5 x Knerd size; Knerd top = label top +
- * 0.95 x label size (+0.1 x Knerd size for an accented capital); next pair =
- * Knerd top + 0.9 x Knerd size + 10. Returns the two layers apart, because the
- * labels must be painted last, over the Knerd words and the art.
+ * stack(): the lockup rule (ruling 7, numbers in ../lockup.ts). Returns the two
+ * layers apart, because the labels must be painted last, over the Knerd words
+ * and the art.
  */
 export function lockupLayers(
     pairs: readonly Lockup[],
     { l, t, w, size }: { l: number; t: number; w: number; size: number }
 ): { words: ReactElement[]; labels: ReactElement[] } {
-    const labelSize = Math.floor(0.5 * size)
-    const words: ReactElement[] = []
-    const labels: ReactElement[] = []
-    let y = t
-    for (const [i, { label, word }] of pairs.entries()) {
-        const wordTop = y + labelSize * 0.95 + (ACCENTED_CAPITAL.test(word.toUpperCase()) ? 0.1 * size : 0)
-        words.push(<Knerd key={`w${i}`} word={word} l={l} t={wordTop} w={w} size={size} />)
-        labels.push(
-            <Text
-                key={`l${i}`}
-                l={l + 10}
-                t={y}
-                w={w}
-                size={labelSize}
-                style={{ letterSpacing: '-0.03em', lineHeight: 0.95 }}
-            >
-                {label}
-            </Text>
-        )
-        y = wordTop + 0.9 * size + 10
-    }
+    const { labelSize, placements } = placeLockups(pairs, t, size)
+    const words = placements.map(({ word, wordTop }, i) => (
+        <Knerd key={`w${i}`} word={word} l={l} t={wordTop} w={w} size={size} />
+    ))
+    const labels = placements.map(({ label, labelTop }, i) => (
+        <Text
+            key={`l${i}`}
+            l={l + LOCKUP.labelIndent}
+            t={labelTop}
+            w={w}
+            size={labelSize}
+            weight={LOCKUP.labelWeight}
+            style={{ letterSpacing: LOCKUP.labelLetterSpacing, lineHeight: LOCKUP.labelLineHeight }}
+        >
+            {label}
+        </Text>
+    ))
     return { words, labels }
 }
 
