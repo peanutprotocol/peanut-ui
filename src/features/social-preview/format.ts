@@ -61,10 +61,6 @@ export function cut(text: string, max: number): string {
     return chars.length <= max ? text : chars.slice(0, max - 1).join('') + '…'
 }
 
-/** Fills the `{name}` placeholders of a catalog line; an unknown placeholder stays as it is. */
-export const fill = (line: string, values: Record<string, string>): string =>
-    line.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder)
-
 /** Longest string a sealed card spec may hold (seal.ts shape check). */
 export const SPEC_TEXT_MAX = 160
 /** Card titles, and so every card's alt text */

@@ -1,5 +1,5 @@
-import { resolveCardStrings } from '../strings'
-import { cardName, cut, fill, TITLE_MAX } from '../format'
+import { fillIn, resolveCardStrings } from '../strings'
+import { cardName, cut, TITLE_MAX } from '../format'
 import type { CardLocale, CardResult, SubjectOf } from '../types'
 import { unreadableCard } from './default'
 
@@ -13,11 +13,11 @@ export function profileCard(subject: SubjectOf<'profile'>, locale: CardLocale): 
     if (!name) return unreadableCard()
     const { locale: cardLocale, strings } = resolveCardStrings('profile', locale)
     const { lead, with: withLine, title: titleLine, description } = strings.card
-    const title = cut(fill(titleLine, { name }), TITLE_MAX)
+    const title = cut(fillIn(titleLine, { name }), TITLE_MAX)
     return {
         spec: { v: 1, audience: 'card', locale: cardLocale, alt: title, t: 'profile', lead, name, with: withLine },
         title,
-        description: fill(description, { name }),
+        description: fillIn(description, { name }),
         ogType: 'website',
     }
 }
