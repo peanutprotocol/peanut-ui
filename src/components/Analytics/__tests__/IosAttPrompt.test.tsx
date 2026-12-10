@@ -11,7 +11,10 @@ const mockedCapture = posthog.capture as jest.MockedFunction<typeof posthog.capt
 const store = new Map<string, string>()
 const mockSupportsIos = jest.fn(() => true)
 const mockRegionEnabled = jest.fn(async () => true)
-const mockGetAdMeasurement = jest.fn(async () => ({ enabled: true, available: true }))
+const mockGetAdMeasurement = jest.fn<Promise<{ enabled: boolean; available: boolean }>, [string]>(async () => ({
+    enabled: true,
+    available: true,
+}))
 const mockPersistAtt = jest.fn()
 const mockGetAttStatus = jest.fn<Promise<AttResult>, []>(async () => ({ status: 'not_determined' }))
 const mockRequestAtt = jest.fn<Promise<AttResult>, []>(async () => ({
