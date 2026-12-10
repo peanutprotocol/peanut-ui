@@ -86,7 +86,7 @@ async function renderScreen(data: RewardsResponse) {
     return screen.findByTestId('rewards-balance')
 }
 
-/** people invited, from See all: the circle and every friend */
+/** people invited, from the rewards screen's header: the circle and every friend */
 async function renderFriends(data: RewardsResponse) {
     renderWith(data, RewardsFriendsScreen)
     return screen.findByTestId('rewards-friends')
@@ -131,6 +131,17 @@ describe('the balance card', () => {
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$113\.18$/)
     })
 
+    it('opens How rewards work from the link under Invite friends', async () => {
+        const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
+        const link = within(card).getByTestId('rewards-how-it-works-link')
+        const invite = within(card).getByRole('button', { name: 'Invite friends' })
+        expect(invite.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        // 24px under the primary button: mt-2 on top of the card's 16px gap
+        expect(link).toHaveClass('mt-2')
+        fireEvent.click(link)
+        expect(screen.getByTestId('rewards-how-it-works')).toBeInTheDocument()
+    })
+
     // R046: a reward dies at 03:00 in argentina on its expiry day, so the card names the day before, as the pushes do
     it.each([
         ['dies at 03:00 argentina time on 5 mar', '2027-03-05T06:00:00.000Z', 'Mar 4'],
@@ -167,15 +178,16 @@ describe('the balance card', () => {
 
 // decisions D2, D15, D7: the headline is what is left to spend, "Earned so far" opens a history that adds up to it
 describe('left to spend and earned so far, on each side of the cutover', () => {
-    const cents = (text: string | null) => Math.round(Number(text!.match(/\$([\d,.]+)$/)![1].replace(/,/g, '')) * 100)
+    // the first amount of a row: a usable reward prints its expiry after it
+    const cents = (text: string | null) => Math.round(Number(text!.match(/\$([\d,.]+)/)![1].replace(/,/g, '')) * 100)
     /**
-     * the rows of the open history that count as earned, in cents: every reward row plus the "Earned before"
-     * row. a payback is money spent; a refused reward shows only what was paid back from it, or no row
+     * the rows of the open history that count as earned, in cents: every reward row plus the "Earned last
+     * season" row. a payback is money spent; a refused reward shows only what was paid back from it, or no row
      */
     const historyCents = () =>
         [
             ...screen.queryAllByTestId(/^rewards-history-sheet-row-/),
-            ...screen.queryAllByTestId('rewards-history-earned-before'),
+            ...screen.queryAllByTestId('rewards-history-earned-last-season'),
         ]
             .filter((row) => !/Paid back|Paying back/.test(row.textContent!))
             .reduce((sum, row) => sum + cents(row.textContent), 0)
@@ -218,32 +230,23 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
     })
 
     it.each([
-        [
-            'earned $275.38, $265.97 moved',
-            REWARDS_CUTOVER_MOST_UNCLAIMED.after,
-            'Added to RewardsAvailable$265.97',
-            '$9.41',
-        ],
-        [
-            'earned $816.75, $0.02 moved',
-            REWARDS_CUTOVER_MOST_CLAIMED.after,
-            'Added to RewardsAvailable$0.02',
-            '$816.73',
-        ],
-        ['the airdrop only', REWARDS_CUTOVER_AIRDROP_ONLY.after, 'Added to RewardsAvailable$10.00', null],
-        ['rewards earned since, and a balance moved', REWARDS_LEGACY, 'Added to RewardsAvailable$12.40', '$10.78'],
-    ])('the history rows add up to earned so far: %s', async (_who, data, movedRow, earnedBefore) => {
+        // the moved balance and what was earned before it are one row: $265.97 + $9.41
+        ['earned $275.38, $265.97 moved', REWARDS_CUTOVER_MOST_UNCLAIMED.after, '$275.38', 'Partly spent'],
+        ['earned $816.75, $0.02 moved', REWARDS_CUTOVER_MOST_CLAIMED.after, '$816.75', 'Partly spent'],
+        ['the airdrop only', REWARDS_CUTOVER_AIRDROP_ONLY.after, '$10.00', 'Available'],
+        ['rewards earned since, and a balance moved', REWARDS_LEGACY, '$23.18', 'Partly spent'],
+    ])('the history rows add up to earned so far: %s', async (_who, data, lastSeason, status) => {
         await renderScreen(data)
         fireEvent.click(screen.getByTestId('rewards-earned'))
-        expect(screen.getByTestId('rewards-history-sheet-row-legacy-stateAvailable')).toHaveTextContent(movedRow)
-        const before = screen.queryByTestId('rewards-history-earned-before')
-        if (earnedBefore) {
-            // a record with no status badge and no tap, last in the list
-            expect(before).toHaveTextContent(new RegExp(`^Earned before Dec 1\\${earnedBefore}$`))
-            expect(before).not.toHaveAttribute('role')
-            expect(before!.textContent).not.toMatch(/Available|Spent|Pending/)
-            expect(before).toHaveClass('rounded-b-sm')
-        } else expect(before).not.toBeInTheDocument()
+        // no row of its own for the moved balance
+        expect(screen.getByTestId('rewards-history-sheet')).not.toHaveTextContent('Added to Rewards')
+        expect(screen.queryByTestId(/^rewards-history-sheet-row-legacy/)).not.toBeInTheDocument()
+        // one row like the others, with the moved balance's status and no tap. no expiry: the total sums lots
+        // with different dates and money already spent; the balance card names the next expiry
+        const row = screen.getByTestId('rewards-history-earned-last-season')
+        // money earned before the cutover is not left to spend, so that part makes the row partly spent
+        expect(row).toHaveTextContent(new RegExp(`^Earned last season${status}\\${lastSeason}$`))
+        expect(row).not.toHaveAttribute('role')
         expect(historyCents()).toBe(Math.round(data.earnedSoFarUsd * 100))
         expect(cents(screen.getByTestId('rewards-earned').textContent)).toBe(Math.round(data.earnedSoFarUsd * 100))
     })
@@ -301,7 +304,7 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
         expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^Expires Dec 30$/)
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$275\.38$/)
         fireEvent.click(screen.getByTestId('rewards-earned'))
-        expect(screen.getByTestId('rewards-history-sheet')).toHaveTextContent('Added to Rewards')
+        expect(screen.getByTestId('rewards-history-sheet')).toHaveTextContent('Earned last season')
     })
 
     it.each([
@@ -382,15 +385,62 @@ describe('the history', () => {
         expect(list[0]).toHaveClass('rounded-t-sm')
         for (const row of list.slice(1)) expect(row).toHaveClass('border-t-0')
         // what was earned before closes the list
-        expect(screen.getByTestId('rewards-history-earned-before')).toHaveClass('border-t-0', 'rounded-b-sm')
+        const last = screen.getByTestId('rewards-history-earned-last-season')
+        expect(last).toHaveClass('border-t-0', 'rounded-b-sm')
+        // no balance moved: a record with no status word. an invisible copy of the two lines makes the row as
+        // tall as the rest, and the title is centred over it, so it sits level with the amount
+        expect(last).toHaveTextContent(/^Earned last season \$93\.18$/)
+        const ghost = last.querySelector('.invisible')
+        expect(ghost).toHaveAttribute('aria-hidden')
+        expect(ghost).toHaveClass('col-start-1', 'row-start-1', 'flex-col', 'gap-0.5')
+        expect(ghost?.children).toHaveLength(2)
+        expect(ghost?.parentElement).toHaveClass('grid', 'items-center')
+        expect(within(last).getByText('Earned last season')).toHaveClass('col-start-1', 'row-start-1')
+        // a row with a badge has no copy
+        expect(list[1].querySelector('.invisible')).not.toBeInTheDocument()
+        expect(last).not.toHaveAttribute('role')
     })
 
-    it('reads the moved lots as one "Added to Rewards" row, Available, $12.40, with no tap', async () => {
-        await renderScreen(REWARDS_LEGACY)
+    it('prints the last day to spend a reward under its amount, only while it can be spent', async () => {
+        await renderScreen(REWARDS_ALL_STATES)
         fireEvent.click(screen.getByTestId('rewards-earned'))
-        const row = screen.getByTestId('rewards-history-sheet-row-legacy-stateAvailable')
-        expect(row).toHaveTextContent(/^Added to RewardsAvailable\$12\.40$/)
-        expect(row.tagName).not.toBe('BUTTON')
+        const text = (n: number) => screen.getByTestId(`rewards-history-sheet-row-${id(n)}`).textContent
+        expect(text(5)).toBe('Invite: benAvailable$20.00Expires Mar 4')
+        // expired, waiting and refused rows name no date
+        expect(text(11)).toBe('Invite: benExpired$10.00')
+        expect(text(3)).toBe('Invite: samOn the way$20.00')
+        expect(text(12)).toBe('Invite: tomNot approved$5.00')
+    })
+
+    it('reads "Partly spent" on a reward with some of it spent and the rest still usable', async () => {
+        const data = {
+            ...REWARDS_ALL_STATES,
+            rewards: REWARDS_ALL_STATES.rewards.map((reward) =>
+                reward.state === 'AVAILABLE' ? { ...reward, spentUsd: 5 } : reward
+            ),
+        }
+        await renderScreen(data)
+        fireEvent.click(screen.getByTestId('rewards-earned'))
+        // the amount stays what was earned, not what is left
+        expect(screen.getByTestId(`rewards-history-sheet-row-${id(5)}`)).toHaveTextContent(
+            /^Invite: benPartly spent\$20\.00Expires Mar 4$/
+        )
+        expect(within(screen.getByTestId('rewards-history-sheet')).queryByText('Available')).not.toBeInTheDocument()
+    })
+
+    it.each([
+        ['partly spent', { spentUsd: 1 }, /^Earned last seasonPartly spent\$23\.18$/],
+        ['spent', { state: 'SPENT' as const }, /^Earned last seasonSpent\$23\.18$/],
+        ['expired', { state: 'EXPIRED' as const }, /^Earned last seasonExpired\$23\.18$/],
+    ])('"Earned last season" follows the moved balance, with no date: %s', async (_what, over, text) => {
+        await renderScreen({
+            ...REWARDS_LEGACY,
+            rewards: REWARDS_LEGACY.rewards.map((reward) =>
+                reward.reason === 'REFERRAL_INVITER' ? reward : { ...reward, ...over }
+            ),
+        })
+        fireEvent.click(screen.getByTestId('rewards-earned'))
+        expect(screen.getByTestId('rewards-history-earned-last-season')).toHaveTextContent(text)
     })
 
     it('opens How rewards work from an On the way row, with the wait from the config and the Pending callout', async () => {
@@ -432,9 +482,16 @@ describe('people invited', () => {
             /^tomNext: \$100.00 spent → \+\$20.00$/
         )
         expect(friends).not.toHaveTextContent('Pending')
-        // the home lists the newest 3; See all opens every friend
+        // the home lists the first 3; the header line opens every friend
         expect(within(friends).queryByTestId('rewards-friend-ben')).not.toBeInTheDocument()
-        expect(screen.getByTestId('rewards-friends-see-all')).toHaveAttribute('href', '/rewards/friends')
+        const header = screen.getByTestId('rewards-friends-header')
+        expect(header).toHaveAttribute('href', '/rewards/friends')
+        // the home activity header: the title, then a chevron, and no "See all"
+        expect(header).toHaveTextContent(/^People invited$/)
+        expect(within(header).getByRole('heading', { name: 'People invited' })).toHaveClass('text-heading-card')
+        expect(header.lastElementChild).toHaveClass('size-10')
+        // the 40px line takes taps on 44px: 2px more above and below, with no change to how it looks
+        expect(header).toHaveClass('relative', 'after:absolute', 'after:inset-x-0', 'after:-inset-y-0.5')
     })
 
     it('names no next step until money is on for this user: each friend reads by activity, with no ring', async () => {
@@ -460,9 +517,9 @@ describe('people invited', () => {
         ])
     })
 
-    it('shows See all for a single friend too', async () => {
+    it('links the header to People invited for a single friend too', async () => {
         await renderScreen({ ...REWARDS_EXAMPLE, friends: [REWARDS_EXAMPLE.friends[0]] })
-        expect(screen.getByTestId('rewards-friends-see-all')).toBeInTheDocument()
+        expect(screen.getByTestId('rewards-friends-header')).toBeInTheDocument()
     })
 
     // R058: the api marks a friend who finished every step; a friend the offer cannot pay has no step and no mark
@@ -502,7 +559,10 @@ describe('people invited', () => {
         fireEvent.click(screen.getByTestId('rewards-friend-ben'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
         expect(sheet).not.toHaveTextContent('Activity')
-        expect(sheet).toHaveTextContent('Earned$1,050.00')
+        expect(sheet).toHaveTextContent(/^benSpent \$10,000 or moreYou earned \$1,050.00 from ben this season$/)
+        // the friend row and the earned line are two bordered cards, 16px apart
+        expect(sheet).toHaveClass('gap-4')
+        expect(within(sheet).getByTestId('rewards-friend-earned').parentElement).toHaveClass('border')
         expect(within(sheet).queryByText('On the way')).not.toBeInTheDocument()
         expect(screen.queryByTestId('rewards-friend-next-step')).not.toBeInTheDocument()
         expect(screen.queryByTestId('rewards-friend-under-review')).not.toBeInTheDocument()
@@ -512,9 +572,9 @@ describe('people invited', () => {
         await renderScreen(REWARDS_EXAMPLE)
         fireEvent.click(screen.getByTestId('rewards-friend-sam'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
-        expect(sheet).toHaveTextContent(/^sam\$100 - \$10k spent/)
+        expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^samSpent \$100 or more$/)
         expect(sheet).toHaveTextContent('$20.00 rewardOn the way')
-        expect(sheet).not.toHaveTextContent('Earned')
+        expect(within(sheet).queryByTestId('rewards-friend-earned')).not.toBeInTheDocument()
         const next = screen.getByTestId('rewards-friend-next-step')
         expect(next).toHaveTextContent(/^Next: \$250.00 spent\+\$10.00$/)
         expect(next.parentElement?.firstElementChild).toBe(next)
@@ -527,7 +587,9 @@ describe('people invited', () => {
         expect(sheet).toHaveTextContent('$20.00 rewardPending')
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
         // kush, 6 dec: a held friend keeps both rows, what was earned and what is held
+        // mia has a next step, so what was earned is the "Earned" row next to it, as on main
         expect(sheet).toHaveTextContent('Earned$20.00')
+        expect(sheet).not.toHaveTextContent('this season')
         expect(sheet).toHaveTextContent('$10.00 rewardOn the way')
         expect(screen.getByTestId('rewards-friend-under-review')).toHaveTextContent(
             'This reward needs a closer look. Nothing to do for now.'

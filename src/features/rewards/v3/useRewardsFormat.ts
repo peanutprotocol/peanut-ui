@@ -1,29 +1,24 @@
 'use client'
 
-import { useFormatter, useLocale } from 'next-intl'
+import { useFormatter } from 'next-intl'
 import { useCallback } from 'react'
 import { formatFiniteDisplay } from '@/utils/currency'
 import { withoutTrailingPeriod } from '@/utils/referral-offer.utils'
 
 /** dollar amounts and short dates ("5 Mar") as the rewards screens print them */
 export function useRewardsFormat() {
-    const locale = useLocale()
     const format = useFormatter()
     // rewards screens always print both decimals ("$10.00"), so a column of amounts lines up; everywhere else
-    // keeps design.md's format with no ".00" (Kush, 9 dec 2026)
+    // keeps design.md's format with no ".00" (Kush, 9 dec 2026). en-US in every language, like the home balance:
+    // es-AR printed "$9,12" here next to home's "$8,392.96"
     const money = useCallback(
         (usd: number) =>
-            `$${formatFiniteDisplay(usd, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'halfExpand' })}`,
-        [locale]
-    )
-    // an instant (the cutover) shows in the viewer's own time zone, which the intl provider carries
-    const instant = useCallback(
-        // pt-BR's short month ends in its own period ("5 de mar."), which a line without one must not show
-        (iso: string) => withoutTrailingPeriod(format.dateTime(new Date(iso), { day: 'numeric', month: 'short' })),
-        [format]
+            `$${formatFiniteDisplay(usd, 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'halfExpand' })}`,
+        []
     )
     // a calendar date (season end, season start) is the same day everywhere, so it is read in utc
     const calendarDay = useCallback(
+        // pt-BR's short month ends in its own period ("5 de mar."), which a line without one must not show
         (date: string) =>
             withoutTrailingPeriod(format.dateTime(new Date(date), { day: 'numeric', month: 'short', timeZone: 'UTC' })),
         [format]
@@ -42,5 +37,5 @@ export function useRewardsFormat() {
             ),
         [format]
     )
-    return { money, instant, calendarDay, lastUsableDay }
+    return { money, calendarDay, lastUsableDay }
 }

@@ -428,13 +428,30 @@ export const REWARDS_LEGACY: RewardsResponse = {
 }
 
 /**
- * the all-states screen for the captures, plus a refused reward nothing was paid back from: its history row
- * reads "Not approved $0.00". REWARDS_ALL_STATES itself keeps one row per badge
+ * the all-states screen for the captures, plus a refused reward nothing was paid back from (its history row
+ * reads "Not approved $0.00") and a reward with $5 of its $20 spent ("Partly spent"). REWARDS_ALL_STATES
+ * itself keeps one row per state
  */
 export const REWARDS_ALL_STATES_REFUSED_UNSPENT: RewardsResponse = {
     ...REWARDS_ALL_STATES,
+    balance: { ...REWARDS_ALL_STATES.balance, availableUsd: 35 },
+    earnedSoFarUsd: 95,
+    friends: REWARDS_ALL_STATES.friends.map((friend) => (friend.id === SAM ? { ...friend, earnedUsd: 40 } : friend)),
     rewards: [
         ...REWARDS_ALL_STATES.rewards,
+        reward(
+            15,
+            'AVAILABLE',
+            20,
+            SAM,
+            {
+                earnedAt: '2026-12-09T12:00:00.000Z',
+                unlocksAt: '2026-12-10T12:00:00.000Z',
+                expiresAt: '2027-03-10T12:00:00.000Z',
+                closedAt: null,
+            },
+            5
+        ),
         reward(14, 'FORFEITED', 20, BEN, {
             earnedAt: '2026-12-10T10:00:00.000Z',
             unlocksAt: '2026-12-11T10:00:00.000Z',

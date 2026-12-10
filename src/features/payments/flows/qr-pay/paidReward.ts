@@ -1,5 +1,6 @@
 import type { QrPayment } from '@/services/manteca'
 import type { PixPayment } from '@/services/pix'
+import type { RewardsPaidBackView } from '@/utils/history.utils'
 
 /** A QR payment's reward, in the shape the success view shows it (Manteca's QR completion's `perk`). */
 export type QrPerk = NonNullable<QrPayment['perk']>
@@ -9,6 +10,33 @@ export interface PaidReward {
     paymentId: string
     merchantName?: string
     perk: QrPerk | null
+    /** Set when the reward is a Rewards payback (v3) shown in the perk's shape; a v2 perk leaves it out. */
+    source?: 'payback'
+}
+
+/**
+ * The paid payment's reward with the Rewards payback (v3) the history entry reports, in the perk's
+ * shape, so the one card and hold show it. A reserved perk wins: the payment shows it as before.
+ * No payback, or one without an amount, changes nothing: the screen never shows an amount the API
+ * did not report. PENDING counts as earned, like a perk whose payout is pending (a refund can still
+ * cancel it, which is rare). The hold is a reveal only; the payback lands either way.
+ *
+ * `revealed` is the flow's record that the user already held to reveal it. The API has no such fact
+ * (PAID can come before the first hold), so like a perk's `claimed` it lasts as long as the flow.
+ */
+export function withPayback(
+    reward: PaidReward | null,
+    paidBack: RewardsPaidBackView | undefined,
+    revealed = false
+): PaidReward | null {
+    if (!reward || reward.perk?.eligible || !paidBack || !(paidBack.amountUsd > 0)) return reward
+    // any other state (a failed or cancelled payback from a newer API) is no reward to celebrate
+    if (paidBack.state !== 'PENDING' && paidBack.state !== 'PAID') return reward
+    return {
+        ...reward,
+        source: 'payback',
+        perk: { eligible: true, discountPercentage: 0, amountSponsored: paidBack.amountUsd, claimed: revealed },
+    }
 }
 
 /**

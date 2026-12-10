@@ -2,12 +2,15 @@
 
 import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { Card } from '@/components/0_Bruddle/Card'
+import { ListItem } from '@/components/0_Bruddle/ListItem'
 import ProgressBar from '@/components/0_Bruddle/ProgressBar'
 import Badge from '@/components/Global/Badges/Badge'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
+import { useRouter } from 'next/navigation'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
+import { profileUrl } from '@/utils/native-routes'
 import {
     friendFacts,
     friendRingProgress,
@@ -29,11 +32,12 @@ interface FriendSheetProps {
 }
 
 /**
- * one friend, as in the mockup (Konrad's review, 8 Dec): a small avatar with the name and the spend band (the activity
- * without money), then one card with the next step and its bar first, what the inviter earned, and what still waits
+ * one friend: a row with the avatar, the name and the spend band (the activity without money) that opens the friend's
+ * profile, then one card with the next step and its bar first, what the inviter earned, and what still waits
  */
 export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }: FriendSheetProps) {
     const t = useReferralOfferTranslations('referralRewards')
+    const router = useRouter()
     const { money } = useRewardsFormat()
     const facts = friendFacts(showMoney, offerStopped)
     const next = facts.nextStep ? friend?.nextStep : null
@@ -49,24 +53,30 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
             <DrawerContent accessibleTitle={friend?.handle ?? ''} className="py-4">
                 {friend && (
                     <div className="flex flex-col gap-4" data-testid="rewards-friend-sheet">
-                        <div className="flex min-w-0 items-center gap-3">
-                            <FriendProgressAvatar
-                                person={personFrom({
-                                    username: friend.handle,
-                                    avatarKey: friend.avatarKey,
-                                })}
-                                progress={friendRingProgress(friend, showMoney, offerStopped)}
-                                activeLabel={friend.status === 'ACTIVE' ? t('statusActive') : null}
-                            />
-                            <div className="flex min-w-0 flex-col gap-0.5">
-                                <p className="truncate text-body-m-semibold text-foreground-primary">{friend.handle}</p>
-                                <p className="text-body-s text-foreground-secondary">
-                                    {facts.spendBand
-                                        ? t('stepSpent', { spend: t(spendBandKey(friend.spendBand)) })
-                                        : t(friendStatusKey(friend.status))}
-                                </p>
-                            </div>
-                        </div>
+                        <ListItem
+                            leading={
+                                <FriendProgressAvatar
+                                    person={personFrom({
+                                        username: friend.handle,
+                                        avatarKey: friend.avatarKey,
+                                    })}
+                                    progress={friendRingProgress(friend, showMoney, offerStopped)}
+                                    activeLabel={friend.status === 'ACTIVE' ? t('statusActive') : null}
+                                />
+                            }
+                            title={friend.handle}
+                            truncate
+                            body={
+                                facts.spendBand ? t(spendBandKey(friend.spendBand)) : t(friendStatusKey(friend.status))
+                            }
+                            chevron
+                            // the drawer closes first, so it is not open over the profile or on the way back
+                            onClick={() => {
+                                onClose()
+                                router.push(profileUrl(friend.handle))
+                            }}
+                            data-testid="rewards-friend-profile"
+                        />
                         {hasCard && (
                             <Card className="w-full divide-y divide-dashed divide-border-default px-4 py-0">
                                 {/* the next step leads: its bar shows how close the friend is, never the spend */}
@@ -92,7 +102,21 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
                                         </div>
                                     </div>
                                 )}
-                                {earnedUsd > 0 && <DataRow label={t('earnedLabel')} value={money(earnedUsd)} />}
+                                {/* next to the next step, what was earned is a row like it; alone it is a sentence */}
+                                {earnedUsd > 0 &&
+                                    (next ? (
+                                        <DataRow label={t('earnedLabel')} value={money(earnedUsd)} />
+                                    ) : (
+                                        <p
+                                            className="py-3 text-body-s text-foreground-primary"
+                                            data-testid="rewards-friend-earned"
+                                        >
+                                            {t('earnedFromFriend', {
+                                                amount: money(earnedUsd),
+                                                handle: friend.handle,
+                                            })}
+                                        </p>
+                                    ))}
                                 {/* a waiting reward is its own row with the badge the history gives it */}
                                 {onTheWayUsd > 0 && (
                                     <DataRow

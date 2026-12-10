@@ -369,11 +369,17 @@ describe('no flash while history loads', () => {
 })
 
 describe('rewards re-arms only on a new pending balance', () => {
-    // "Version: String(rewardsPendingUsd) so a new balance re-arms"; failure #4
-    const dismissedAt5 = { rewards: { dismissedAt: daysAgo(1), version: '5' } }
+    // version is `v3:<rewardsPendingUsd>` so a new balance re-arms (failure #4) and a close from before v3 does not hold
+    const dismissedAt5 = { rewards: { dismissedAt: daysAgo(1), version: 'v3:5' } }
 
-    test('the version is the pending amount', () => {
-        expect(askById('rewards')?.version?.(stateOf({ rewardsPendingUsd: 5 }))).toBe('5')
+    test('the version is the referral v3 epoch and the pending amount', () => {
+        expect(askById('rewards')?.version?.(stateOf({ rewardsPendingUsd: 5 }))).toBe('v3:5')
+    })
+
+    test('a close from before referral v3 brings the card back, same balance or not', () => {
+        expect(
+            run({ rewardsPendingUsd: 5 }, {}, { rewards: { dismissedAt: daysAgo(1), version: '5' } }).trace.candidates
+        ).toContain('rewards')
     })
 
     test('a dismissal holds for the same balance', () => {

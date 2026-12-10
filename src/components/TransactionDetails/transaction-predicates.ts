@@ -178,8 +178,14 @@ export function isFxBearingFlow(transaction: TransactionDetails): boolean {
     return (!!k && FIAT_RAIL_KINDS.has(k)) || isCardPaymentEntry(transaction)
 }
 
+/** A Rewards payback (rewards v3): what Rewards sent to the wallet for a card or QR payment. */
+export function isRewardPayback(transaction: TransactionDetails): boolean {
+    return isKind(transaction, 'REWARD_PAYOUT')
+}
+
+/** Money Peanut rewards sent: a perk (v2) or a Rewards payback (v3). Both read as the star reward, never as a person. */
 export function isPerkReward(transaction: TransactionDetails): boolean {
-    return isKind(transaction, 'PERK_REWARD')
+    return isKind(transaction, 'PERK_REWARD') || isRewardPayback(transaction)
 }
 
 /** Kinds that earn an invite-friends nudge on a completed receipt: the user

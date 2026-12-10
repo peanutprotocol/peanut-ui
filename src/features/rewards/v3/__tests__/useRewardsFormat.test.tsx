@@ -1,0 +1,26 @@
+import { renderHook } from '@testing-library/react'
+import { NextIntlClientProvider } from 'next-intl'
+import type { ReactNode } from 'react'
+import { useRewardsFormat } from '../useRewardsFormat'
+
+const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR'] as const
+
+const inLocale = (locale: (typeof LOCALES)[number]) =>
+    function Wrapper({ children }: { children: ReactNode }) {
+        return (
+            <NextIntlClientProvider locale={locale} messages={{}} timeZone="UTC">
+                {children}
+            </NextIntlClientProvider>
+        )
+    }
+
+describe('useRewardsFormat money', () => {
+    // es-AR printed "$9,12" and "$1.256,42" on rewards next to home's "$8,392.96" (TASK-25833)
+    it.each(LOCALES)('%s prints dollars like home: "$9.12" and "$1,256.42"', (locale) => {
+        const { result } = renderHook(() => useRewardsFormat(), { wrapper: inLocale(locale) })
+        expect(result.current.money(9.12)).toBe('$9.12')
+        expect(result.current.money(1256.42)).toBe('$1,256.42')
+        // both decimals stay
+        expect(result.current.money(10)).toBe('$10.00')
+    })
+})

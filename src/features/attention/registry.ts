@@ -341,6 +341,7 @@ export const addEmail = defineAsk('add-email', {
 
 /** Below this many dollars waiting, "You have rewards waiting" oversells a few cents (Release 171 QA: $0.01). */
 const REWARDS_CTA_MIN_USD = 0.5
+const REWARDS_CARD_EPOCH = 'v3'
 
 export const rewards = defineAsk('rewards', {
     eligible: (s) => {
@@ -350,7 +351,9 @@ export const rewards = defineAsk('rewards', {
         if (s.rewardsPendingUsd === undefined) return 'unknown'
         return s.rewardsPendingUsd >= REWARDS_CTA_MIN_USD ? 'show' : 'ineligible'
     },
-    version: (s) => (s.rewardsPendingUsd === undefined ? undefined : String(s.rewardsPendingUsd)),
+    // the prefix re-arms every close from before referral v3 (Kush, 10 dec 2026): everyone sees the new card
+    // once, until they close it again. the amount part brings it back when the balance changes
+    version: (s) => (s.rewardsPendingUsd === undefined ? undefined : `${REWARDS_CARD_EPOCH}:${s.rewardsPendingUsd}`),
 }) // N20
 
 // the referral v3 invite prompt after a recent trigger (TASK-25382, TASK-25297); for users the api puts on the new rewards screen (useRewardsV3ScreenFrom).
