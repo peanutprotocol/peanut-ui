@@ -10,6 +10,7 @@ const withBundleAnalyzer =
 const redirectsConfig = require('./redirects.json')
 const { buildNoindexHeaderRules } = require('./src/constants/seo-route-policy')
 const { googleAdsRemarketingHosts } = require('./csp-google-domains')
+const { HTML_LIMITED_BOT_UA_RE_STRING } = require('next/dist/shared/lib/router/utils/is-bot')
 
 /**
  * Same-origin collector for violation reports (src/app/api/csp-report). It
@@ -342,6 +343,14 @@ let nextConfig = {
     // Next 16.3's default agent-rules writer would follow them out of the repo
     // and overwrite mono's shared instructions on `next dev`.
     agentRules: false,
+
+    // Link-preview crawlers missing from Next's default list get the metadata
+    // streamed into <body>, where they never look, so the card does not unfurl.
+    // Next keeps only the pattern's source and applies it case-insensitively.
+    htmlLimitedBots: new RegExp(
+        HTML_LIMITED_BOT_UA_RE_STRING + '|Signal|Viber|Mastodon|Pinterest|Snapchat|Bluesky|Bsky',
+        'i'
+    ),
 
     // Transpile packages for better compatibility
     transpilePackages: ['@squirrel-labs/peanut-sdk'],
