@@ -162,7 +162,7 @@ describe('notes', () => {
     })
 
     it('removes bidi controls and punctuation Montserrat lacks, so nothing is fetched at render time', () => {
-        expect(cardNote('pago‮otsug‬ listo‼')).toBe('“pago otsug listo”')
+        expect(cardNote('pago\u202Eotsug\u202C listo‼')).toBe('“pago otsug listo”')
         expect(cardNote('café – “ok”…')).toBe('“café – “ok”…”')
     })
 
