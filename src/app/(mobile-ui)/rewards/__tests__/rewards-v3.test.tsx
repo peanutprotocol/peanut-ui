@@ -666,14 +666,16 @@ describe('rewards-v3-legacy', () => {
         expect(within(balance).getByText('$12.40 expires Dec 30')).toBeInTheDocument()
     })
 
-    it('folds the migrated lots into the "Earned last season" row of the history, Available', async () => {
+    it('folds the migrated lots into the "Earned last season" row of the history, Partly spent', async () => {
         renderRoute(REWARDS_LEGACY)
         fireEvent.click(await screen.findByTestId('rewards-earned'))
         const sheet = await screen.findByTestId('rewards-history-sheet')
         expect(within(sheet).getByText('Invite: sam')).toBeInTheDocument()
         expect(within(sheet).queryByText('Added to Rewards')).not.toBeInTheDocument()
         expect(within(sheet).getByText('Earned last season')).toBeInTheDocument()
-        expect(within(sheet).getAllByText('Available')).toHaveLength(2)
+        // the invite stays Available; the last season row is Partly spent: the $10.78 earned before is not left
+        expect(within(sheet).getAllByText('Available')).toHaveLength(1)
+        expect(within(sheet).getByText('Partly spent')).toBeInTheDocument()
         // the $12.40 moved plus the $10.78 earned before it
         expect(within(sheet).getByText('$23.18')).toBeInTheDocument()
         expect(within(sheet).queryByText('$12.40')).not.toBeInTheDocument()
