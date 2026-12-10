@@ -63,15 +63,26 @@ jest.mock('@/components/Global/ActionModal', () => ({
         description,
         ctas,
         tertiaryCta,
+        preventClose,
+        hideModalCloseButton,
+        onClose,
     }: {
         visible: boolean
         title: string
         description: string
         ctas?: Array<{ text: string; onClick: () => void }>
         tertiaryCta?: { text: string; onClick?: () => void }
+        preventClose?: boolean
+        hideModalCloseButton?: boolean
+        onClose: () => void
     }) =>
         visible ? (
-            <div data-testid="ios-att-preprompt-modal">
+            <div
+                data-testid="ios-att-preprompt-modal"
+                data-prevent-close={String(!!preventClose)}
+                data-hide-close-button={String(!!hideModalCloseButton)}
+            >
+                <button data-testid="modal-close" onClick={onClose} />
                 <h2>{title}</h2>
                 <p>{description}</p>
                 <div data-testid="modal-ctas">
@@ -108,18 +119,22 @@ describe('IosAttPrompt', () => {
         })
     })
 
-    test('shows 1-step pre-prompt with Not now in tertiaryCta and triggers system ATT on Continue', async () => {
+    test('shows a 1-step pre-prompt whose only action, Continue, triggers system ATT (Apple 5.1.1(iv))', async () => {
         render(<IosAttPrompt />)
 
         await waitFor(() => {
             expect(screen.getByTestId('ios-att-preprompt-modal')).toBeInTheDocument()
         })
 
-        // Primary CTA lives in ctas; defer action lives in tertiaryCta (design.md modal flow).
         const ctas = screen.getByTestId('modal-ctas').querySelectorAll('button')
         expect(ctas).toHaveLength(1)
         expect(ctas[0]).toHaveTextContent('Continue')
-        expect(screen.getByTestId('modal-tertiary-cta')).toHaveTextContent('Not now')
+        expect(screen.queryByTestId('modal-tertiary-cta')).not.toBeInTheDocument()
+        expect(screen.queryByText('Not now')).not.toBeInTheDocument()
+        // No close button, backdrop, Escape or back dismissal.
+        const modal = screen.getByTestId('ios-att-preprompt-modal')
+        expect(modal).toHaveAttribute('data-prevent-close', 'true')
+        expect(modal).toHaveAttribute('data-hide-close-button', 'true')
 
         fireEvent.click(screen.getByText('Continue'))
 
@@ -278,28 +293,20 @@ describe('IosAttPrompt', () => {
         expect(store.get(ATT_PROMPTED_STORAGE_KEY)).toBe('true')
     })
 
-    test('records not_determined without firing system dialog when user taps Not now', async () => {
+    test('an onClose from the modal neither hides the pre-prompt nor records a status', async () => {
         render(<IosAttPrompt />)
 
         await waitFor(() => {
             expect(screen.getByTestId('ios-att-preprompt-modal')).toBeInTheDocument()
         })
 
-        fireEvent.click(screen.getByTestId('modal-tertiary-cta'))
+        fireEvent.click(screen.getByTestId('modal-close'))
 
-        await waitFor(() => {
-            expect(mockPersistAtt).toHaveBeenCalledWith('user-123', { status: 'not_determined' })
-        })
+        expect(screen.getByTestId('ios-att-preprompt-modal')).toBeInTheDocument()
         expect(mockRequestAtt).not.toHaveBeenCalled()
-        expect(store.get(ATT_PROMPTED_STORAGE_KEY)).toBe('true')
-        expect(JSON.parse(store.get(ATT_SYNCED_STORAGE_KEY) ?? '{}')).toEqual({
-            'user-123': 'not_determined:',
-        })
-        expect(mockedCapture.mock.calls).toEqual([
-            [ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_SHOWN],
-            [ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_ACTION, { action: 'not_now' }],
-        ])
-        expect(JSON.stringify(mockedCapture.mock.calls).toLowerCase()).not.toContain('idfa')
+        expect(mockPersistAtt).not.toHaveBeenCalled()
+        expect(store.get(ATT_PROMPTED_STORAGE_KEY)).toBeUndefined()
+        expect(mockedCapture.mock.calls).toEqual([[ANALYTICS_EVENTS.IOS_ATT_PREPROMPT_SHOWN]])
     })
 
     test('closes an open pre-prompt on foreground when region becomes disabled', async () => {
