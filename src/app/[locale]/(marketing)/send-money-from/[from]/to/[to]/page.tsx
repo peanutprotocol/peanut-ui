@@ -45,6 +45,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
             description,
             canonical: `/${contentLocale}/send-money-from/${from}/to/${to}`,
             dynamicOg: true,
+            card: { kicker: mdxContent.frontmatter.og_kicker, entity: getCountryName(to, contentLocale) },
         }),
         alternates: {
             canonical: `/${contentLocale}/send-money-from/${from}/to/${to}`,

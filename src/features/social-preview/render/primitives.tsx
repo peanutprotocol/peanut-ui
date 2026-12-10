@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import { art, type ArtKey } from './art'
+import { knerdSafe } from '../format'
 import { CARD_HEIGHT, CARD_WIDTH } from '../social-preview'
 import type { Lockup } from '../types'
 
@@ -128,6 +129,77 @@ export function Text({
     )
 }
 
+export const WRAP_LINE_HEIGHT = 1.14
+
+/**
+ * wrap(): Montserrat that wraps at spaces, line-height 1.14. Callers size it
+ * to at most maxLines (format.ts wrapSize); the box clips anything below as a
+ * last guard.
+ */
+export function Wrap({
+    children,
+    l,
+    t,
+    w,
+    size,
+    maxLines,
+    weight = 800,
+}: {
+    children: string
+    l: number
+    t: number
+    w: number
+    size: number
+    maxLines: number
+    weight?: 600 | 700 | 800
+}) {
+    return (
+        <div
+            style={abs(l, t, w, Math.ceil(maxLines * size * WRAP_LINE_HEIGHT), {
+                fontFamily: 'Montserrat',
+                fontSize: size,
+                fontWeight: weight,
+                lineHeight: WRAP_LINE_HEIGHT,
+                color: COLORS.ink,
+                overflow: 'hidden',
+            })}
+        >
+            {children}
+        </div>
+    )
+}
+
+/** pill(): the ink chip with surface text; width grows with the text as in the mock (40 + 17 per character). */
+export function Pill({
+    children,
+    l,
+    t,
+    h = 50,
+    size = 24,
+}: {
+    children: string
+    l: number
+    t: number
+    h?: number
+    size?: number
+}) {
+    return (
+        <div
+            style={abs(l, t, 40 + [...children].length * 17, h, {
+                background: COLORS.ink,
+                color: COLORS.surface,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 800,
+                fontSize: size,
+            })}
+        >
+            {children}
+        </div>
+    )
+}
+
 /** bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing. */
 export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h: number; style: Style }) {
     return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })} />
@@ -167,7 +239,12 @@ function KnerdWord({ word, size }: { word: string; size: number }) {
     )
 }
 
-/** kn(): a Knerd word in a box of width w, vertically centred, justified by align. */
+/**
+ * kn(): a Knerd word in a box of width w, vertically centred, justified by
+ * align. A word with a character Knerd lacks (a user's word: an og_kicker, a
+ * name) is drawn whole in Montserrat 800 at 0.62 x the size: satori would
+ * otherwise switch fonts for that word anyway (plan section 1.6).
+ */
 export function Knerd({
     word,
     l,
@@ -185,13 +262,27 @@ export function Knerd({
 }) {
     return (
         <div style={abs(l, t, w, undefined, { alignItems: 'center', justifyContent: JUSTIFY[align] })}>
-            <KnerdWord word={word} size={size} />
+            {knerdSafe(word) ? (
+                <KnerdWord word={word} size={size} />
+            ) : (
+                <div
+                    style={{
+                        fontFamily: 'Montserrat',
+                        fontWeight: 800,
+                        fontSize: Math.round(0.62 * size),
+                        whiteSpace: 'nowrap',
+                    }}
+                >
+                    {word}
+                </div>
+            )}
         </div>
     )
 }
 
 // a mark above the capital needs room under the label (ruling 7)
 const ACCENTED_CAPITAL = /[ÁÉÍÓÚÃÕÂÊÔÑÜ]/
+export const hasAccentedCapital = (word: string): boolean => ACCENTED_CAPITAL.test(word.toUpperCase())
 
 /**
  * stack(), ruling 7: label size = 0.5 x Knerd size; Knerd top = label top +
@@ -208,7 +299,7 @@ export function lockupLayers(
     const labels: ReactElement[] = []
     let y = t
     for (const [i, { label, word }] of pairs.entries()) {
-        const wordTop = y + labelSize * 0.95 + (ACCENTED_CAPITAL.test(word.toUpperCase()) ? 0.1 * size : 0)
+        const wordTop = y + labelSize * 0.95 + (hasAccentedCapital(word) ? 0.1 * size : 0)
         words.push(<Knerd key={`w${i}`} word={word} l={l} t={wordTop} w={w} size={size} />)
         labels.push(
             <Text

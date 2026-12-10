@@ -25,6 +25,7 @@ import matter from 'gray-matter'
 import { SUPPORTED_LOCALES, type Locale } from '@/i18n/types'
 import { isValidLocale } from '@/i18n/config'
 import { resolvePermanentRedirectPath } from '@/lib/seo/redirects'
+import type { PageCardInput } from '@/features/social-preview/types'
 
 const CONTENT_ROOT = path.join(process.cwd(), 'src/content')
 
@@ -275,6 +276,10 @@ export interface MarkdownContent<T = Record<string, unknown>> {
 export interface ContentFrontmatter {
     title: string
     description: string
+    /** The page's subject in the page language (country, competitor, method): the social card's Knerd word */
+    name?: string
+    /** Overrides the Knerd word of the page's social card */
+    og_kicker?: string
     published?: boolean
     generated_at?: string | Date
     schema_types?: string[]
@@ -282,6 +287,12 @@ export interface ContentFrontmatter {
     published_at?: string | Date
     last_updated?: string | Date
 }
+
+/** What a content page tells its social preview card (plan section 2.3) */
+export const contentCard = (frontmatter: Pick<ContentFrontmatter, 'name' | 'og_kicker'>): PageCardInput => ({
+    kicker: frontmatter.og_kicker,
+    entity: frontmatter.name,
+})
 
 /** content/team/en.md frontmatter shape — /press is the sole consumer since /team was removed. */
 export interface TeamMember {

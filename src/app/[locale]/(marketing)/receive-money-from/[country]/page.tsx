@@ -49,6 +49,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
                     ? description
                     : t(i18n.receiveMoneyFromDesc, { country: countryName }),
             canonical: `/${contentLocale}/receive-money-from/${country}`,
+            // the text card, as on every sibling route (bug 9)
+            dynamicOg: true,
+            card: { entity: countryName },
         }),
         alternates: {
             canonical: `/${contentLocale}/receive-money-from/${country}`,

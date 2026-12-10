@@ -116,6 +116,13 @@
                 "label": "Pagá donde",
                 "word": "VIVÍS"
             }
+        },
+        "page": {
+            "hub": {
+                "content": {
+                    "kicker": "EXPLORÁ"
+                }
+            }
         }
     }
 }

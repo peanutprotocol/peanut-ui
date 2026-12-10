@@ -2,6 +2,9 @@ import { render } from '@testing-library/react'
 import { cardFor } from '../../card-for'
 import { FIXTURES } from '../../fixtures'
 import { resolveCardLocale } from '../../language'
+import { knerdSafe } from '../../format'
+import { COMPARE_LEFT } from '../../page-types'
+import type { CardSpec } from '../../types'
 import { cardElement } from '../render-card'
 
 // next/og does not run under Jest; these tests check what the templates hand to satori
@@ -22,7 +25,18 @@ describe('card templates', () => {
                 expect(text.split(word)).toHaveLength(3)
             }
         }
+        for (const line of printedLines(spec)) expect(text).toContain(line)
     })
+
+    it.each(cards.filter(([, { spec }]) => spec.t === 'headline' || spec.t === 'story'))(
+        '%s draws its kicker in Knerd, or whole in Montserrat when Knerd lacks a glyph',
+        (_id, { spec }) => {
+            const { container } = render(cardElement(spec))
+            const kicker = (spec as Extract<CardSpec, { t: 'headline' | 'story' }>).kicker
+            const layers = knerdSafe(kicker) ? 2 : 1
+            expect((container.textContent ?? '').split(kicker)).toHaveLength(layers + 1)
+        }
+    )
 
     it.each(cards)('%s draws only committed art, inlined as data URIs', (_id, { spec }) => {
         const { container } = render(cardElement(spec))
@@ -42,3 +56,23 @@ describe('card templates', () => {
         expect(layers.at(-4)?.querySelector('img')).not.toBeNull()
     })
 })
+
+/** The sentences and labels each page template prints as they are */
+function printedLines(spec: CardSpec): string[] {
+    switch (spec.t) {
+        case 'headline':
+            return [spec.chip, spec.pre, spec.line, spec.footer].filter((s): s is string => !!s)
+        case 'compare':
+            return [spec.chip, spec.vs, spec.right, spec.line, spec.footer, COMPARE_LEFT]
+        case 'number':
+            return [spec.chip, spec.number, spec.line, spec.footer]
+        case 'story':
+            return [spec.chip, spec.line, spec.footer]
+        case 'help':
+            return [spec.chip, spec.title, spec.footer]
+        case 'plain':
+            return [spec.title, spec.footer]
+        default:
+            return []
+    }
+}

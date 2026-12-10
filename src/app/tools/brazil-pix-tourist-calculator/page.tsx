@@ -16,10 +16,15 @@ export const metadata = metadataHelper({
     title: 'Brazil Pix Tourist Calculator (Live BRL/USD Rate, No CPF) | Peanut',
     description:
         'Estimate paying Pix QR codes in Brazil with Peanut (no CPF, 0% IOF charged by Peanut) using the live BRL/USD rate. Free travel calculator.',
+    card: {
+        chip: 'Calculator',
+        pre: 'Pix for tourists in',
+        kicker: 'BRAZIL',
+        line: 'What a card, cash and Peanut cost you',
+        art: 'br-tucano',
+    },
     canonical: PAGE_PATH,
     dynamicOg: true,
-    ogTitle: 'Brazil Pix Tourist Calculator',
-    ogSubtitle: 'Live BRL/USD Pix QR calculator for travelers — no CPF required.',
     locale: 'en',
 })
 

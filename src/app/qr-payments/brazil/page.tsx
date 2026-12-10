@@ -11,8 +11,13 @@ export const metadata = starLpMetadata({
     title: 'Pay Pix in Brazil Without a CPF | Peanut',
     description:
         'Pay Pix QR codes and Pix keys in Brazil without a CPF or Brazilian bank account. Verify once with your passport, add digital dollars, and scan at checkout.',
-    ogTitle: 'No CPF? No problem at the counter.',
-    ogSubtitle: 'Pay shops and people with Pix in Brazil, from your dollars.',
+    card: {
+        chip: 'QR payments',
+        pre: 'No CPF?',
+        kicker: 'NO PROBLEM',
+        line: 'Pay shops and people with Pix in Brazil, from your dollars.',
+        art: 'qr-brazil-pay',
+    },
     path: STAR_LP_ROUTES.qrBrazil,
 })
 

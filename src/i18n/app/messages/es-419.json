@@ -5951,6 +5951,41 @@
                 "label": "Paga donde",
                 "word": "VIVES"
             }
+        },
+        "page": {
+            "vs": "vs",
+            "chip": {
+                "country": "País",
+                "send": "Enviar dinero",
+                "receive": "Recibir dinero",
+                "payWith": "Cómo pagar",
+                "deposit": "Depositar",
+                "withdraw": "Retirar",
+                "compare": "Comparativa",
+                "useCase": "Guía",
+                "story": "Historia",
+                "help": "Ayuda",
+                "hub": "Guías",
+                "pricing": "Precios",
+                "networks": "Redes"
+            },
+            "hub": {
+                "content": {
+                    "pre": "Todo sobre Peanut",
+                    "kicker": "EXPLORA",
+                    "line": "Guías, países e historias"
+                },
+                "help": {
+                    "pre": "Peanut",
+                    "kicker": "AYUDA",
+                    "line": "Respuestas a preguntas comunes"
+                },
+                "stories": {
+                    "pre": "Peanut",
+                    "kicker": "HISTORIAS",
+                    "line": "Personas que usan Peanut"
+                }
+            }
         }
     }
 }

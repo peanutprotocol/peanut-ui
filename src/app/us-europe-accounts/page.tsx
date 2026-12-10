@@ -11,8 +11,13 @@ export const metadata = starLpMetadata({
     title: 'USD & EUR Virtual Accounts | Peanut',
     description:
         'Open US ACH account details and a European SEPA IBAN in your name so clients and platforms in the US and Europe can pay you directly into digital dollars.',
-    ogTitle: 'Get paid from the US and Europe',
-    ogSubtitle: 'US account details and a euro IBAN.',
+    card: {
+        chip: 'Accounts',
+        pre: 'Get paid from',
+        kicker: 'US AND EUROPE',
+        line: 'US account details and a euro IBAN.',
+        art: 'us-eu-details-usd',
+    },
     path: STAR_LP_ROUTES.usEuAccounts,
 })
 

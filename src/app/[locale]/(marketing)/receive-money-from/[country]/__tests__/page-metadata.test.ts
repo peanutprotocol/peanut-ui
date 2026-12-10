@@ -87,6 +87,14 @@ describe('receiving page metadata opt-in', () => {
         })
     })
 
+    it('draws the text card with the country as its Knerd word, like the sibling routes (bug 9)', async () => {
+        readContent.mockReturnValue({ frontmatter: { title: 'Legacy', description: 'Legacy' }, body: '' })
+        expect(await generateMetadata(params('india'))).toMatchObject({
+            dynamicOg: true,
+            card: { entity: 'India' },
+        })
+    })
+
     it('does not expose unpublished metadata', async () => {
         readContent.mockReturnValue({
             frontmatter: { published: false, use_content_metadata: true, title: 'Draft' },

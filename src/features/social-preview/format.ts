@@ -55,6 +55,35 @@ export function trunc(font: MetricFont, text: string, maxW: number, size: number
     return chars.join('') + '…'
 }
 
+/**
+ * How many lines the text takes when wrapped at spaces into width, as the
+ * renderer wraps it. A word wider than the box takes a line of its own.
+ */
+export function lineCount(font: MetricFont, text: string, width: number, size: number): number {
+    const space = textWidth(font, ' ', size)
+    let lines = 1
+    let used = 0
+    for (const word of text.split(/\s+/).filter(Boolean)) {
+        const w = textWidth(font, word, size)
+        if (used > 0 && used + space + w > width) {
+            lines++
+            used = w
+        } else used += (used > 0 ? space : 0) + w
+    }
+    return lines
+}
+
+/** The first size, largest first, at which the text wraps into at most maxLines; else the smallest. */
+export function wrapSize(
+    font: MetricFont,
+    text: string,
+    width: number,
+    sizes: readonly number[],
+    maxLines: number
+): number {
+    return sizes.find((size) => lineCount(font, text, width, size) <= maxLines) ?? sizes[sizes.length - 1]
+}
+
 /** Cuts to at most max characters, the last one "…". */
 export function cut(text: string, max: number): string {
     const chars = [...text]

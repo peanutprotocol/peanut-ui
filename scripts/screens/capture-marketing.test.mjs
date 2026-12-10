@@ -88,7 +88,6 @@ test('marketing and content-only changes skip capture; app changes beside them s
         'src/app/[locale]/(marketing)/help/page.tsx',
         'src/app/es-ar/page.tsx',
         'src/app/page.tsx',
-        'src/app/api/og/marketing/route.tsx',
         'src/components/Marketing/mdx/FAQ.tsx',
         'src/i18n/es-ar.json',
         'src/i18n/pt-br.json',
