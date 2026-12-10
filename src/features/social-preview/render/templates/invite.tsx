@@ -17,7 +17,8 @@ export const inviteWordSize = (word: string): number => knerdFit(word, 600, MOCK
  */
 export function InviteCard({ spec }: { spec: Extract<CardSpec, { t: 'invite' }> }) {
     const size = inviteWordSize(spec.word)
-    const introSize = fitPx('montserrat-700', spec.intro, 1080, 50)
+    // a long name shrinks the intro so it stays clear of the star (x 150-240) and the mascot (x 930)
+    const introSize = fitPx('montserrat-700', spec.intro, 700, 50)
     const [line1, line2] = spec.tagline
     return (
         <Card ground={COLORS.pink}>

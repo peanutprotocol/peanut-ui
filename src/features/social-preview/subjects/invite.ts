@@ -1,6 +1,5 @@
 import { findSharedBadge, sharedBadgeCode } from '@/components/Badges/badge.utils'
 import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
-import { ApiError } from '@/services/api-error'
 import { usersApi, type ApiUser } from '@/services/users'
 import { toInviteCode } from '@/utils/invite-code.utils'
 import { badgeArtFile } from '../badge-art'
@@ -20,6 +19,7 @@ import type { CardLocale, PreviewSubject } from '../types'
  */
 
 const LOOKUP_TIMEOUT_MS = 3000
+const UNKNOWN_HANDLE = new Set([400, 404])
 
 type Profile = Pick<ApiUser, 'username' | 'badges' | 'initiatorLocale'>
 /** Reads a public profile; `language` asks the API for its badge names in that card language. */
@@ -62,8 +62,9 @@ export async function loadInviteSubject(
     try {
         profile = await read(username)
     } catch (error) {
-        // staging answers an unknown handle with 400, the route's contract with 404: both are not failures
-        if (!(error instanceof ApiError && (error.status === 400 || error.status === 404))) {
+        // staging answers an unknown handle with 400, the route's contract with 404: both are not failures.
+        // The status is read off the error: in the built server `instanceof ApiError` missed a 400 (boat run)
+        if (!UNKNOWN_HANDLE.has((error as { status?: unknown } | null)?.status as number)) {
             console.warn('social preview: invite lookup failed, drawing the site default', error)
         }
         return { kind: 'unreadable' }
