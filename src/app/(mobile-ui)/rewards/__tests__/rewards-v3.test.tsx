@@ -513,6 +513,11 @@ describe('Your circle on /rewards/friends/circle', () => {
         fireEvent.wheel(viewport, { deltaY: -50, ctrlKey: true })
         expect((viewport.firstElementChild as HTMLElement).style.transform).toMatch(/scale\(1\.6/)
         expect(viewport.style.touchAction).toBe('none')
+        // a mouse drag that starts on an avatar pans the circle: the browser does not drag the image away
+        const avatar = within(viewport).getAllByRole('button')[0]
+        const drag = createEvent.dragStart(avatar)
+        fireEvent(avatar, drag)
+        expect(drag.defaultPrevented).toBe(true)
     })
 
     it('a plain wheel over the circle at rest scrolls the page: it does not zoom', async () => {

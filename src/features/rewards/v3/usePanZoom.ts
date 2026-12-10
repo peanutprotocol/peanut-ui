@@ -1,6 +1,14 @@
 'use client'
 
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
+import {
+    useEffect,
+    useRef,
+    useState,
+    type CSSProperties,
+    type DragEvent,
+    type MouseEvent,
+    type PointerEvent,
+} from 'react'
 
 export const ZOOM_MIN = 1
 export const ZOOM_MAX = 3
@@ -126,6 +134,9 @@ export function usePanZoom() {
             onPointerCancel: onPointerEnd,
             onPointerLeave: onPointerEnd,
             onClickCapture,
+            // a mouse drag that starts on an avatar would drag the image: the browser then cancels the
+            // pointer and the pan stops after one move
+            onDragStart: (e: DragEvent) => e.preventDefault(),
             // at 1x the page keeps its vertical scroll; zoomed in, every drag pans the layer
             style: { touchAction: zoom.scale > ZOOM_MIN ? 'none' : 'pan-y' } satisfies CSSProperties,
         },
