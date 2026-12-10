@@ -135,7 +135,7 @@ describe('I4 badge card', () => {
     it.each([
         ['a badge without committed art', { code: 'FUTURE_BADGE', name: 'Future' }],
         ['a prototype key', { code: 'constructor', name: 'Constructor' }],
-        ['a name with nothing printable', { code: 'MOST_RESTAURANTS_DEVCON', name: '🍽️' }],
+        ['a name with nothing printable', { code: 'MOST_RESTAURANTS_DEVCON', name: '\u{1F37D}\u{FE0F}' }],
     ])('keeps the plain invite card for %s', (_case, badge) => {
         expect(inviteCard(invite({ badge }), 'en').spec.t).toBe('invite')
     })
@@ -143,7 +143,9 @@ describe('I4 badge card', () => {
     it('cleans and cuts a long badge name', () => {
         const spec = specOf(
             inviteCard(
-                invite({ badge: { ...FOODIE, name: 'Most Restaurants 🍽️ at Devconnect Buenos Aires 2025' } }),
+                invite({
+                    badge: { ...FOODIE, name: 'Most Restaurants \u{1F37D}\u{FE0F} at Devconnect Buenos Aires 2025' },
+                }),
                 'en'
             ).spec,
             'badge'
