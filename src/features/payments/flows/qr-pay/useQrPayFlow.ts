@@ -102,6 +102,9 @@ import { brTaxIdKind } from '@/utils/br-tax-id.utils'
 import type { ProviderId } from '@/types/provider.types'
 import { usePixPayment, type PixPayOutcome } from './usePixPayment'
 import { pixPaidPerk, withPayback, type PaidReward } from './paidReward'
+import { rewardsSpendUsd } from '@/features/rewards/v3/rewardsView'
+import { useRewards } from '@/features/rewards/v3/useRewards'
+import { useRewardsV3ScreenFrom } from '@/features/rewards/v3/useRewardsV3Screen'
 import { useQrPayRoute } from './useQrPayRoute'
 import { setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
 
@@ -330,6 +333,11 @@ export function useQrPayFlowController(
     }, [paymentMayExist, paymentProcessor, onPaymentPinned])
     // the hold-to-claim reveal of a Pix pay-route payment's reward; Manteca's lives on its qrPayment
     const [pixRewardClaimed, setPixRewardClaimed] = useState(false)
+    // the same reveal of a Rewards payback, on either provider: a view that mounts again shows it revealed
+    const [paybackRevealed, setPaybackRevealed] = useState(false)
+    // a payback spends the Rewards balance, so only a user who has one before paying can get it
+    const { data: rewards } = useRewards().query
+    const hasRewardsToSpend = useRewardsV3ScreenFrom(rewards) && !!rewards && rewardsSpendUsd(rewards) > 0
     // the paid payment's entry: what left the wallet after a reload, and the receipt
     const { data: pixPayEntry } = useHistoryEntry(pixPayment.intentId, 'QR_PAY', {
         enabled: isPixPay && pixPayOutcome === 'paid',
@@ -1806,17 +1814,22 @@ export function useQrPayFlowController(
         }
     }, [isPixPay, pixPayment.payment, pixPayment.intentId, pixRewardClaimed, qrPayment])
     // Rewards v3 pays back on the payment's entry a moment after it is paid: with no perk to show,
-    // the success screen waits a short while for it. A read only; it never gates the payback.
+    // the success screen waits a short while for it. A read only; it never gates the payback. A user
+    // with no Rewards to spend cannot get one, so their payment reads nothing more.
     const { data: paybackEntry } = useHistoryEntry(isPixPay ? pixPayment.intentId : qrPayment?.id, 'QR_PAY', {
-        enabled: isSuccess && !perkReward?.perk?.eligible,
+        enabled: isSuccess && !perkReward?.perk?.eligible && hasRewardsToSpend,
         awaitPayback: true,
     })
     const paidBack = paybackEntry?.extraData?.rewardsPaidBack
-    const paidReward = useMemo(() => withPayback(perkReward, paidBack), [perkReward, paidBack])
+    const paidReward = useMemo(
+        () => withPayback(perkReward, paidBack, paybackRevealed),
+        [perkReward, paidBack, paybackRevealed]
+    )
     const markRewardClaimed = useCallback(() => {
-        if (isPixPay) setPixRewardClaimed(true)
+        if (paidReward?.source === 'payback') setPaybackRevealed(true)
+        else if (isPixPay) setPixRewardClaimed(true)
         else if (qrPayment?.perk) setQrPayment({ ...qrPayment, perk: { ...qrPayment.perk, claimed: true } })
-    }, [isPixPay, qrPayment, setQrPayment])
+    }, [paidReward?.source, isPixPay, qrPayment, setQrPayment])
 
     return {
         view,

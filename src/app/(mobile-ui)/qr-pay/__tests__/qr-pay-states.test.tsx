@@ -370,6 +370,23 @@ jest.mock('@/hooks/useHistoryEntry', () => ({
         data: options?.enabled ? mockSettledEntry : undefined,
     }),
 }))
+// GET /rewards as Home left it in the cache: a user on the new rewards with $5 to spend, unless a test says otherwise
+const REWARDS_TO_SPEND = { rewardsV3Screen: true, balance: { availableUsd: 5 }, legacyPendingUsd: 0 }
+let mockRewards: typeof REWARDS_TO_SPEND | undefined = REWARDS_TO_SPEND
+jest.mock('@/features/rewards/v3/useRewards', () => ({
+    useRewards: () => ({ query: { data: mockRewards } }),
+}))
+// the real hook, with every reward the success view hands it kept for the tests
+const mockHeldRewards: unknown[] = []
+jest.mock('@/features/payments/flows/qr-pay/usePerkHoldToClaim', () => {
+    const actual = jest.requireActual('@/features/payments/flows/qr-pay/usePerkHoldToClaim')
+    return {
+        usePerkHoldToClaim: (reward: unknown, onClaimed: () => void) => {
+            mockHeldRewards.push(reward)
+            return actual.usePerkHoldToClaim(reward, onClaimed)
+        },
+    }
+})
 
 jest.mock('@/utils/general.utils', () => ({
     isTxReverted: jest.fn(() => false),
@@ -1737,6 +1754,26 @@ describe('GROUP 4: Success States', () => {
     describe('a Rewards payback on the paid payment', () => {
         afterEach(() => {
             mockSettledEntry = undefined
+            mockRewards = REWARDS_TO_SPEND
+        })
+
+        // the payback's entry is read only for a user who can get one: nobody else pays for the wait
+        test.each([
+            ['on the old rewards', { ...REWARDS_TO_SPEND, rewardsV3Screen: false }],
+            ['with no Rewards to spend', { ...REWARDS_TO_SPEND, balance: { availableUsd: 0 } }],
+            ['whose Rewards have not loaded', undefined],
+        ])('a user %s does not read the entry for a payback', async (_who, rewards) => {
+            mockRewards = rewards
+            // the mocked read answers only when the flow enables it
+            mockSettledEntry = {
+                status: 'COMPLETED',
+                extraData: { rewardsPaidBack: { amountUsd: 0.89, state: 'PAID' } },
+            }
+            await completeMantecaPayment()
+
+            await waitFor(() => expect(screen.getByText(/Paid to/)).toBeInTheDocument())
+            expect(screen.queryByText('You earned a reward!')).not.toBeInTheDocument()
+            expect(screen.getByText('Split this bill')).toBeInTheDocument()
         })
 
         test.each(['PENDING', 'PAID'] as const)(
@@ -1792,6 +1829,11 @@ describe('GROUP 4: Success States', () => {
                 expect.objectContaining({ amount_usd: 0.89, source: 'payback' })
             )
             expect(mockMantecaApi.completeQrPaymentWithSignedTx.mock.calls.length).toBe(payCalls)
+            // the flow keeps the reveal, so a success view that mounts again shows it revealed: no second
+            // hold, and no second reward_claim_shown
+            await waitFor(() =>
+                expect(mockHeldRewards.at(-1)).toMatchObject({ source: 'payback', perk: { claimed: true } })
+            )
             jest.useRealTimers()
         })
 

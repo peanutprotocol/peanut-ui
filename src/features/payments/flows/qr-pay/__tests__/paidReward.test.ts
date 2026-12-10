@@ -63,8 +63,13 @@ describe('withPayback: the Rewards payback of a paid payment, in the perk’s sh
             paymentId: 'qr-1',
             merchantName: 'Test Merchant',
             source: 'payback',
-            perk: { eligible: true, discountPercentage: 0, amountSponsored: 0.89 },
+            perk: { eligible: true, discountPercentage: 0, amountSponsored: 0.89, claimed: false },
         })
+    })
+
+    // the hold showed again on a view that mounted again, and the shown events fired twice
+    it('reads as claimed once the flow recorded the reveal, so it is not offered again', () => {
+        expect(withPayback(paid(), { amountUsd: 0.89, state: 'PAID' }, true)?.perk?.claimed).toBe(true)
     })
 
     it('shows nothing before the API reports a payback', () => {

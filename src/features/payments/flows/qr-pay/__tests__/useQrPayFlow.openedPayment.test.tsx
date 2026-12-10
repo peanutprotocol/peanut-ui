@@ -15,6 +15,8 @@ import { IntlWrapper } from '@/test-utils/intl'
 jest.mock('../views/QrPayFormView', () => ({ QrPayFormView: () => <div>Payment form</div> }))
 jest.mock('../views/QrPayStatusView', () => ({ QrPayStatusView: () => <div>Payment status</div> }))
 jest.mock('../views/QrPaySuccessView', () => ({ QrPaySuccessView: () => <div>Payment success</div> }))
+// the flow reads GET /rewards to know whether a payback can come; these suites have none
+jest.mock('@/features/rewards/v3/useRewards', () => ({ useRewards: () => ({ query: { data: undefined } }) }))
 jest.mock('../views/QrPayKycGateView', () => ({ QrPayKycGateView: () => null }))
 jest.mock('../views/QrPayProviderRejectionView', () => ({ QrPayProviderRejectionView: () => null }))
 jest.mock('../views/QrPayBlockedView', () => ({ QrPayBlockedView: () => null }))
