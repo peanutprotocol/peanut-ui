@@ -1,6 +1,6 @@
 {
     "source": "peanut-api-ts/src/attention/catalogue.ts",
-    "sourceDigest": "9bd5a3792cada5e45d218fef41b9359eeae3975ecdb433489c91eac32d91b137",
+    "sourceDigest": "3ba2eb29c7eb6213f353144e14d59158cf3dfe484519c7ac8b1013c9ab39a215",
     "catalogueVersion": 1,
     "settings": {
         "settleMs": 4000,
@@ -300,7 +300,7 @@
             "tier": 5,
             "rank": 2,
             "surfaces": ["zone"],
-            "policy": { "interrupt": "never" },
+            "policy": { "interrupt": "never", "expiryDays": 7 },
             "analyticsKey": "rewards",
             "emailMappings": []
         },
