@@ -71,6 +71,8 @@ const ITEMS_TO_DISABLE = [
     // Team-only desktop web tool. force-dynamic cannot be statically exported, and
     // pruneExportedAssets() deletes /dev from the export anyway, so building it is waste.
     { path: '(mobile-ui)/dev/payment-graph', type: 'dir' },
+    // social preview QA gallery: web-only, pruned from the export with the rest of /dev
+    { path: 'dev/social-previews', type: 'dir' },
 ]
 
 module.exports = { ITEMS_TO_DISABLE }

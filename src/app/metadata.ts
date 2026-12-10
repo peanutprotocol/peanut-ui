@@ -1,4 +1,5 @@
 import { BASE_URL } from '@/constants/general.consts'
+import { socialPreview } from '@/features/social-preview/social-preview'
 import { IOS_APP_STORE_ID } from '@/constants/migration.consts'
 import { isNoindexRoute } from '@/constants/seo-route-policy'
 import { OG_LOCALE_MAP } from '@/i18n/config'
@@ -16,7 +17,6 @@ export function smartAppBanner(canonical: string): NonNullable<Metadata['itunes'
 export function generateMetadata({
     title,
     description,
-    image = '/metadata-img.png',
     dynamicOg = false,
     ogSubtitle,
     ogTitle,
@@ -26,8 +26,7 @@ export function generateMetadata({
 }: {
     title: string
     description: string
-    image?: string
-    /** Generate a branded OG image dynamically from the title */
+    /** Generate a branded OG image dynamically from the title. Without it the page gets the site default card. */
     dynamicOg?: boolean
     /** Subtitle shown on dynamic OG image */
     ogSubtitle?: string
@@ -43,9 +42,9 @@ export function generateMetadata({
      */
     locale?: Locale
 }): Metadata {
-    const ogImage = dynamicOg
-        ? `/api/og/marketing?title=${encodeURIComponent(ogTitle ?? title)}${ogSubtitle ? `&subtitle=${encodeURIComponent(ogSubtitle)}` : ''}`
-        : image
+    const ogImage = `/api/og/marketing?title=${encodeURIComponent(ogTitle ?? title)}${ogSubtitle ? `&subtitle=${encodeURIComponent(ogSubtitle)}` : ''}`
+    // D-A in the page's language; its alt is the page title
+    const preview = dynamicOg ? null : socialPreview({ kind: 'default', locale, title, description })
 
     return {
         title,
@@ -54,13 +53,15 @@ export function generateMetadata({
         icons: { icon: '/favicon.ico' },
         keywords,
         openGraph: {
-            type: 'website',
-            title,
-            description,
+            ...(preview?.openGraph ?? {
+                type: 'website',
+                title,
+                description,
+                siteName: 'Peanut',
+                // the generated card's alt is its own text, not the page title
+                images: [{ url: ogImage, width: 1200, height: 630, alt: ogTitle ?? title }],
+            }),
             url: canonical ? `${BASE_URL}${canonical}` : BASE_URL,
-            siteName: 'Peanut',
-            // the generated card's alt is its own text, not the page title
-            images: [{ url: ogImage, width: 1200, height: 630, alt: dynamicOg ? (ogTitle ?? title) : title }],
             ...(locale
                 ? {
                       locale: OG_LOCALE_MAP[locale],
@@ -70,7 +71,7 @@ export function generateMetadata({
                   }
                 : {}),
         },
-        twitter: {
+        twitter: preview?.twitter ?? {
             card: 'summary_large_image',
             title,
             description,

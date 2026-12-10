@@ -356,6 +356,14 @@ let nextConfig = {
         '/receipt/[entryId]/pdf': ['./src/assets/fonts/*.ttf'],
         '/api/og': ['./src/assets/brand/*.svg'],
         '/api/og/marketing': ['./src/assets/brand/*.svg'],
+        // the social preview renderer reads its fonts and art from disk (src/features/social-preview/render/art.ts)
+        '/api/og/[audience]': [
+            './src/assets/fonts/*.ttf',
+            './src/assets/brand/*.svg',
+            './src/features/social-preview/assets/*',
+            './src/assets/onboarding/coin-usd-face.svg',
+            './src/assets/illustrations/star.svg',
+        ],
         '/go/[...key]': ['./src/content/content/go-links/*.json'],
     },
 

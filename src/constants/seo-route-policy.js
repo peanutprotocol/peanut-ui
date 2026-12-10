@@ -41,10 +41,10 @@ const NOINDEX_ROUTE_PREFIXES = Object.freeze([
     '/fix-card-signature',
 ])
 
-// Personalized images can include usernames and payment amounts. Keep only
-// the base endpoint out of search; `/api/og/marketing` is a separate public
-// route used by indexable landing pages.
-const NOINDEX_EXACT_ROUTES = Object.freeze(['/api/og'])
+// Personalized images can include usernames and payment amounts. Keep the
+// legacy base endpoint and the sealed person cards (`/api/og/card`) out of
+// search; `/api/og/marketing` and `/api/og/page` serve indexable public pages.
+const NOINDEX_EXACT_ROUTES = Object.freeze(['/api/og', '/api/og/card'])
 
 // These paths should not be crawled at all. A route can be both noindex and
 // disallowed: the HTTP directive protects it if a crawler reaches it through
