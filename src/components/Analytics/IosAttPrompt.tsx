@@ -7,90 +7,203 @@ import {
     persistIosAttPreference,
     supportsIosAdMeasurement,
 } from '@/services/ad-measurement'
-import { getTrackingAuthorizationStatus, requestTrackingAuthorization } from '@/utils/ios-attribution'
+import { type AttResult, getTrackingAuthorizationStatus, requestTrackingAuthorization } from '@/utils/ios-attribution'
 import { useEffect, useRef, useState } from 'react'
 
 export const ATT_PROMPTED_STORAGE_KEY = 'peanut.att.prompted'
+export const ATT_SYNCED_STORAGE_KEY = 'peanut.att.synced'
+
+function attFingerprint(result: AttResult): string {
+    return `${result.status}:${result.status === 'authorized' ? (result.idfa ?? '') : ''}`
+}
+
+async function readSyncedMap(): Promise<Record<string, string>> {
+    try {
+        const { Preferences } = await import('@capacitor/preferences')
+        const { value } = await Preferences.get({ key: ATT_SYNCED_STORAGE_KEY })
+        if (!value) return {}
+        const parsed: unknown = JSON.parse(value)
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        const out: Record<string, string> = {}
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+            if (typeof v === 'string') out[k] = v
+        }
+        return out
+    } catch {
+        return {}
+    }
+}
+
+async function recordSynced(userId: string, result: AttResult): Promise<void> {
+    try {
+        const current = await readSyncedMap()
+        current[userId] = attFingerprint(result)
+        const { Preferences } = await import('@capacitor/preferences')
+        await Preferences.set({ key: ATT_SYNCED_STORAGE_KEY, value: JSON.stringify(current) })
+    } catch {
+        // Best effort: next launch/foreground will safely reconcile again.
+    }
+}
+
+async function markPrompted(): Promise<void> {
+    try {
+        const { Preferences } = await import('@capacitor/preferences')
+        await Preferences.set({ key: ATT_PROMPTED_STORAGE_KEY, value: 'true' })
+    } catch {
+        // Best effort
+    }
+}
+
+async function persistAndRecord(userId: string, result: AttResult): Promise<boolean> {
+    const saved = await persistIosAttPreference(userId, result)
+    if (!saved) return false
+    await recordSynced(userId, result)
+    return true
+}
 
 /**
- * Post-signup iOS App Tracking Transparency (ATT) 1-step pre-prompt (TASK-25821).
+ * Post-signup iOS App Tracking Transparency (ATT) 1-step pre-prompt and
+ * OS-status reconciler (TASK-25821).
  *
- * Shown at most once per install on first authenticated Home load on native iOS:
- * - Gated off in EU/EEA/UK/CH (via `/app-events/config` `enabled: false`).
- * - If OS ATT status is already determined (`authorized` / `denied` / `restricted`),
- *   syncs status silently without showing the modal.
- * - On "Continue", triggers the native iOS ATT system dialog and persists `attStatus`
- *   (and IDFA ONLY when `authorized`) to `ad_measurement_preferences`.
+ * - Pre-prompt modal is shown at most once per install (`ATT_PROMPTED_STORAGE_KEY`),
+ *   gated off in EU/EEA/UK/CH via `/app-events/config`.
+ * - On every authenticated native iOS Home launch, foreground (`appStateChange` /
+ *   `visibilitychange`), reconnect (`online`), or account switch, reads the live OS
+ *   ATT status and reconciles it with the server when the per-user acknowledged state
+ *   differs (e.g. user revoked tracking in iOS Settings, switched accounts, or an
+ *   earlier PUT failed while offline).
+ * - Never sends an `authorized` status or IDFA when `/app-events/config` disables
+ *   the caller's region.
  */
 export function IosAttPrompt() {
     const userId = useAuth().user?.user.userId
     const [visible, setVisible] = useState(false)
     const [submitting, setSubmitting] = useState(false)
-    const checkedRef = useRef(false)
+    const submittingRef = useRef(false)
 
     useEffect(() => {
-        if (!userId || checkedRef.current || !supportsIosAdMeasurement()) return
-        checkedRef.current = true
+        if (!userId || !supportsIosAdMeasurement()) {
+            setVisible(false)
+            return
+        }
+
         let cancelled = false
+        let inFlight = false
 
-        void (async () => {
+        const reconcile = async () => {
+            if (cancelled || inFlight || submittingRef.current) return
+            inFlight = true
             try {
-                const { Preferences } = await import('@capacitor/preferences')
-                const { value: prompted } = await Preferences.get({ key: ATT_PROMPTED_STORAGE_KEY })
-                if (prompted === 'true' || cancelled) return
-
                 const current = await getTrackingAuthorizationStatus()
                 if (cancelled) return
 
+                const synced = await readSyncedMap()
+                if (cancelled) return
+
+                const alreadySynced = synced[userId] === attFingerprint(current)
+
                 if (current.status !== 'not_determined') {
-                    await Preferences.set({ key: ATT_PROMPTED_STORAGE_KEY, value: 'true' })
-                    await persistIosAttPreference(userId, current)
+                    // OS status is already decided: suppress the pre-prompt on this install,
+                    // but keep reconciling status/IDFA changes per user.
+                    await markPrompted()
+                    if (cancelled || alreadySynced) return
+
+                    // Never send an authorized status or IDFA in a disabled region (EU/EEA/UK/CH).
+                    if (current.status === 'authorized') {
+                        const regionEnabled = await isAdMeasurementRegionEnabled()
+                        if (!regionEnabled || cancelled) return
+                    }
+
+                    await persistAndRecord(userId, current)
                     return
                 }
 
-                // Gate off in EU/EEA/UK where GDPR consent applies.
+                const { Preferences } = await import('@capacitor/preferences')
+                const { value: prompted } = await Preferences.get({ key: ATT_PROMPTED_STORAGE_KEY })
+                if (cancelled) return
+
+                if (prompted === 'true') {
+                    // Pre-prompt was already handled on this install: never re-show the modal,
+                    // but retry recording `not_determined` if an earlier write failed or this
+                    // account has not been reconciled yet.
+                    if (!alreadySynced) {
+                        await persistAndRecord(userId, current)
+                    }
+                    return
+                }
+
+                // Gate off in EU/EEA/UK/CH where GDPR consent applies.
                 const regionEnabled = await isAdMeasurementRegionEnabled()
                 if (!regionEnabled || cancelled) return
 
                 setVisible(true)
             } catch {
                 // Non-blocking: never interrupt Home if native Preferences or network fails.
+            } finally {
+                inFlight = false
             }
-        })()
+        }
+
+        void reconcile()
+
+        const onVisible = () => {
+            if (document.visibilityState === 'visible') void reconcile()
+        }
+        const onOnline = () => {
+            void reconcile()
+        }
+        document.addEventListener('visibilitychange', onVisible)
+        window.addEventListener('online', onOnline)
+
+        let removeNative: (() => void) | undefined
+        import('@capacitor/app')
+            .then(({ App }) =>
+                App.addListener('appStateChange', ({ isActive }) => {
+                    if (isActive) void reconcile()
+                })
+            )
+            .then((handle) => {
+                if (cancelled) void handle.remove()
+                else removeNative = () => void handle.remove()
+            })
+            .catch(() => {
+                // Non-blocking: visibilitychange still covers foreground transitions.
+            })
 
         return () => {
             cancelled = true
+            removeNative?.()
+            document.removeEventListener('visibilitychange', onVisible)
+            window.removeEventListener('online', onOnline)
         }
     }, [userId])
 
-    const markPrompted = async () => {
-        try {
-            const { Preferences } = await import('@capacitor/preferences')
-            await Preferences.set({ key: ATT_PROMPTED_STORAGE_KEY, value: 'true' })
-        } catch {
-            // Best effort
-        }
-    }
-
     const handleContinue = async () => {
-        if (!userId || submitting) return
+        if (!userId || submittingRef.current) return
+        submittingRef.current = true
         setSubmitting(true)
         try {
             await markPrompted()
             setVisible(false)
             const result = await requestTrackingAuthorization()
-            await persistIosAttPreference(userId, result)
+            await persistAndRecord(userId, result)
         } finally {
+            submittingRef.current = false
             setSubmitting(false)
         }
     }
 
     const handleDismiss = async () => {
-        if (submitting) return
+        if (submittingRef.current) return
+        submittingRef.current = true
         setVisible(false)
-        await markPrompted()
-        if (userId) {
-            await persistIosAttPreference(userId, { status: 'not_determined' })
+        try {
+            await markPrompted()
+            if (userId) {
+                await persistAndRecord(userId, { status: 'not_determined' })
+            }
+        } finally {
+            submittingRef.current = false
         }
     }
 
@@ -113,13 +226,12 @@ export function IosAttPrompt() {
                     loading: submitting,
                     disabled: submitting,
                 },
-                {
-                    text: 'Not now',
-                    onClick: () => void handleDismiss(),
-                    variant: 'ghost',
-                    disabled: submitting,
-                },
             ]}
+            tertiaryCta={{
+                text: 'Not now',
+                onClick: () => void handleDismiss(),
+                disabled: submitting,
+            }}
             data-testid="ios-att-preprompt-modal"
         />
     )

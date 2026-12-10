@@ -1,21 +1,36 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { ATT_PROMPTED_STORAGE_KEY, IosAttPrompt } from '../IosAttPrompt'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import type { AttResult } from '@/utils/ios-attribution'
+import { ATT_PROMPTED_STORAGE_KEY, ATT_SYNCED_STORAGE_KEY, IosAttPrompt } from '../IosAttPrompt'
 
 const store = new Map<string, string>()
 const mockSupportsIos = jest.fn(() => true)
 const mockRegionEnabled = jest.fn(async () => true)
 const mockPersistAtt = jest.fn()
-const mockGetAttStatus = jest.fn(async () => ({ status: 'not_determined' as const }))
-const mockRequestAtt = jest.fn(async () => ({
-    status: 'authorized' as const,
+const mockGetAttStatus = jest.fn<Promise<AttResult>, []>(async () => ({ status: 'not_determined' }))
+const mockRequestAtt = jest.fn<Promise<AttResult>, []>(async () => ({
+    status: 'authorized',
     idfa: '38400000-8cf0-11bd-b23e-10b96e40000d',
 }))
 let mockUserId: string | undefined = 'user-123'
+let appStateListeners: Array<(state: { isActive: boolean }) => void> = []
 
 jest.mock('@capacitor/preferences', () => ({
     Preferences: {
         get: jest.fn(async ({ key }: { key: string }) => ({ value: store.get(key) ?? null })),
         set: jest.fn(async ({ key, value }: { key: string; value: string }) => void store.set(key, value)),
+    },
+}))
+
+jest.mock('@capacitor/app', () => ({
+    App: {
+        addListener: jest.fn(async (_event: string, listener: (state: { isActive: boolean }) => void) => {
+            appStateListeners.push(listener)
+            return {
+                remove: jest.fn(async () => {
+                    appStateListeners = appStateListeners.filter((fn) => fn !== listener)
+                }),
+            }
+        }),
     },
 }))
 
@@ -41,45 +56,64 @@ jest.mock('@/components/Global/ActionModal', () => ({
         title,
         description,
         ctas,
+        tertiaryCta,
     }: {
         visible: boolean
         title: string
         description: string
-        ctas: Array<{ text: string; onClick: () => void }>
+        ctas?: Array<{ text: string; onClick: () => void }>
+        tertiaryCta?: { text: string; onClick?: () => void }
     }) =>
         visible ? (
             <div data-testid="ios-att-preprompt-modal">
                 <h2>{title}</h2>
                 <p>{description}</p>
-                {ctas.map((cta) => (
-                    <button key={cta.text} onClick={cta.onClick}>
-                        {cta.text}
+                <div data-testid="modal-ctas">
+                    {(ctas ?? []).map((cta) => (
+                        <button key={cta.text} onClick={cta.onClick}>
+                            {cta.text}
+                        </button>
+                    ))}
+                </div>
+                {tertiaryCta && (
+                    <button data-testid="modal-tertiary-cta" onClick={tertiaryCta.onClick}>
+                        {tertiaryCta.text}
                     </button>
-                ))}
+                )}
             </div>
         ) : null,
 }))
+
+const IDFA = '38400000-8cf0-11bd-b23e-10b96e40000d'
 
 describe('IosAttPrompt', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         store.clear()
+        appStateListeners = []
         mockUserId = 'user-123'
         mockSupportsIos.mockReturnValue(true)
         mockRegionEnabled.mockResolvedValue(true)
+        mockPersistAtt.mockResolvedValue({ enabled: true, canEnable: true })
         mockGetAttStatus.mockResolvedValue({ status: 'not_determined' })
         mockRequestAtt.mockResolvedValue({
             status: 'authorized',
-            idfa: '38400000-8cf0-11bd-b23e-10b96e40000d',
+            idfa: IDFA,
         })
     })
 
-    test('shows 1-step pre-prompt on eligible iOS Home load and triggers system ATT on Continue', async () => {
+    test('shows 1-step pre-prompt with Not now in tertiaryCta and triggers system ATT on Continue', async () => {
         render(<IosAttPrompt />)
 
         await waitFor(() => {
             expect(screen.getByTestId('ios-att-preprompt-modal')).toBeInTheDocument()
         })
+
+        // Primary CTA lives in ctas; defer action lives in tertiaryCta (design.md modal flow).
+        const ctas = screen.getByTestId('modal-ctas').querySelectorAll('button')
+        expect(ctas).toHaveLength(1)
+        expect(ctas[0]).toHaveTextContent('Continue')
+        expect(screen.getByTestId('modal-tertiary-cta')).toHaveTextContent('Not now')
 
         fireEvent.click(screen.getByText('Continue'))
 
@@ -87,10 +121,13 @@ describe('IosAttPrompt', () => {
             expect(mockRequestAtt).toHaveBeenCalledTimes(1)
             expect(mockPersistAtt).toHaveBeenCalledWith('user-123', {
                 status: 'authorized',
-                idfa: '38400000-8cf0-11bd-b23e-10b96e40000d',
+                idfa: IDFA,
             })
         })
         expect(store.get(ATT_PROMPTED_STORAGE_KEY)).toBe('true')
+        expect(JSON.parse(store.get(ATT_SYNCED_STORAGE_KEY) ?? '{}')).toEqual({
+            'user-123': `authorized:${IDFA}`,
+        })
     })
 
     test('gates off in EU/EEA/UK when region is disabled', async () => {
@@ -102,20 +139,120 @@ describe('IosAttPrompt', () => {
         })
         expect(screen.queryByTestId('ios-att-preprompt-modal')).not.toBeInTheDocument()
         expect(mockRequestAtt).not.toHaveBeenCalled()
+        expect(mockPersistAtt).not.toHaveBeenCalled()
     })
 
-    test('does not show again once prompted on this install', async () => {
-        store.set(ATT_PROMPTED_STORAGE_KEY, 'true')
+    test('never sends existing authorized status or IDFA when region is disabled', async () => {
+        mockGetAttStatus.mockResolvedValue({ status: 'authorized', idfa: IDFA })
+        mockRegionEnabled.mockResolvedValue(false)
+
         render(<IosAttPrompt />)
 
         await waitFor(() => {
-            expect(mockGetAttStatus).not.toHaveBeenCalled()
+            expect(mockRegionEnabled).toHaveBeenCalledTimes(1)
         })
         expect(screen.queryByTestId('ios-att-preprompt-modal')).not.toBeInTheDocument()
+        expect(mockPersistAtt).not.toHaveBeenCalled()
+        expect(store.get(ATT_SYNCED_STORAGE_KEY)).toBeUndefined()
     })
 
-    test('silently syncs already-determined OS status without showing modal', async () => {
-        mockGetAttStatus.mockResolvedValue({ status: 'denied' } as never)
+    test('reconciles iOS Settings revocation on foreground even after pre-prompt marker is set', async () => {
+        store.set(ATT_PROMPTED_STORAGE_KEY, 'true')
+        store.set(ATT_SYNCED_STORAGE_KEY, JSON.stringify({ 'user-123': `authorized:${IDFA}` }))
+        mockGetAttStatus.mockResolvedValue({ status: 'authorized', idfa: IDFA })
+
+        render(<IosAttPrompt />)
+
+        await waitFor(() => {
+            expect(mockGetAttStatus).toHaveBeenCalledTimes(1)
+            expect(appStateListeners).toHaveLength(1)
+        })
+        // Already synced with matching (userId, status, idfa) -> no redundant PUT.
+        expect(mockPersistAtt).not.toHaveBeenCalled()
+
+        // User turns tracking OFF in iOS Settings and returns to the app.
+        mockGetAttStatus.mockResolvedValue({ status: 'denied' })
+        await act(async () => {
+            appStateListeners[0]({ isActive: true })
+        })
+
+        await waitFor(() => {
+            expect(mockPersistAtt).toHaveBeenCalledWith('user-123', { status: 'denied' })
+        })
+        expect(screen.queryByTestId('ios-att-preprompt-modal')).not.toBeInTheDocument()
+        expect(JSON.parse(store.get(ATT_SYNCED_STORAGE_KEY) ?? '{}')).toEqual({
+            'user-123': 'denied:',
+        })
+
+        // Another foreground with unchanged status does not spam PUTs.
+        await act(async () => {
+            appStateListeners[0]({ isActive: true })
+        })
+        expect(mockPersistAtt).toHaveBeenCalledTimes(1)
+    })
+
+    test('reconciles OS status for another account signed in on the same prompted device', async () => {
+        store.set(ATT_PROMPTED_STORAGE_KEY, 'true')
+        store.set(ATT_SYNCED_STORAGE_KEY, JSON.stringify({ 'user-123': `authorized:${IDFA}` }))
+        mockUserId = 'user-456'
+        mockGetAttStatus.mockResolvedValue({ status: 'authorized', idfa: IDFA })
+
+        render(<IosAttPrompt />)
+
+        await waitFor(() => {
+            expect(mockRegionEnabled).toHaveBeenCalledTimes(1)
+            expect(mockPersistAtt).toHaveBeenCalledWith('user-456', {
+                status: 'authorized',
+                idfa: IDFA,
+            })
+        })
+        expect(screen.queryByTestId('ios-att-preprompt-modal')).not.toBeInTheDocument()
+        expect(JSON.parse(store.get(ATT_SYNCED_STORAGE_KEY) ?? '{}')).toEqual({
+            'user-123': `authorized:${IDFA}`,
+            'user-456': `authorized:${IDFA}`,
+        })
+    })
+
+    test('retries failed ATT preference write on next launch without re-showing pre-prompt modal', async () => {
+        mockPersistAtt.mockResolvedValueOnce(null)
+        const { unmount } = render(<IosAttPrompt />)
+
+        await waitFor(() => {
+            expect(screen.getByTestId('ios-att-preprompt-modal')).toBeInTheDocument()
+        })
+
+        fireEvent.click(screen.getByText('Continue'))
+
+        await waitFor(() => {
+            expect(mockPersistAtt).toHaveBeenCalledTimes(1)
+        })
+        // Prompt marker is set so UI stays one-time, but synced state is NOT recorded after null response.
+        expect(store.get(ATT_PROMPTED_STORAGE_KEY)).toBe('true')
+        expect(store.get(ATT_SYNCED_STORAGE_KEY)).toBeUndefined()
+
+        unmount()
+
+        // Next Home load with OS now authorized retries persistence silently.
+        mockGetAttStatus.mockResolvedValue({ status: 'authorized', idfa: IDFA })
+        mockPersistAtt.mockResolvedValueOnce({ enabled: true, canEnable: true })
+        render(<IosAttPrompt />)
+
+        await waitFor(() => {
+            expect(mockPersistAtt).toHaveBeenCalledTimes(2)
+            expect(mockPersistAtt).toHaveBeenLastCalledWith('user-123', {
+                status: 'authorized',
+                idfa: IDFA,
+            })
+        })
+        expect(screen.queryByTestId('ios-att-preprompt-modal')).not.toBeInTheDocument()
+        expect(JSON.parse(store.get(ATT_SYNCED_STORAGE_KEY) ?? '{}')).toEqual({
+            'user-123': `authorized:${IDFA}`,
+        })
+    })
+
+    test('silently syncs already-determined denied OS status even in disabled region without sending IDFA', async () => {
+        mockGetAttStatus.mockResolvedValue({ status: 'denied' })
+        mockRegionEnabled.mockResolvedValue(false)
         render(<IosAttPrompt />)
 
         await waitFor(() => {
@@ -132,12 +269,15 @@ describe('IosAttPrompt', () => {
             expect(screen.getByTestId('ios-att-preprompt-modal')).toBeInTheDocument()
         })
 
-        fireEvent.click(screen.getByText('Not now'))
+        fireEvent.click(screen.getByTestId('modal-tertiary-cta'))
 
         await waitFor(() => {
             expect(mockPersistAtt).toHaveBeenCalledWith('user-123', { status: 'not_determined' })
         })
         expect(mockRequestAtt).not.toHaveBeenCalled()
         expect(store.get(ATT_PROMPTED_STORAGE_KEY)).toBe('true')
+        expect(JSON.parse(store.get(ATT_SYNCED_STORAGE_KEY) ?? '{}')).toEqual({
+            'user-123': 'not_determined:',
+        })
     })
 })

@@ -1,8 +1,8 @@
 /**
  * The iOS privacy manifest is a store-binary file: a gap costs another store
  * release. App Store Connect refuses an upload whose own code calls a
- * required-reason API without a declared reason, and the manifest must say
- * "no tracking" because iOS has no ATT prompt (ad events never leave iOS).
+ * required-reason API without a declared reason, and the manifest must declare
+ * ATT opt-in tracking (DeviceID only) with no tracking domains.
  */
 import { readdirSync, readFileSync } from 'fs'
 import { join } from 'path'
@@ -18,12 +18,21 @@ const swift = readdirSync(IOS_APP)
 const valueOf = (key: string) => manifest.split(`<key>${key}</key>`)[1]?.split('<key>')[0] ?? ''
 
 describe('iOS privacy manifest', () => {
-    it('declares no tracking and no tracking domains', () => {
-        expect(valueOf('NSPrivacyTracking')).toContain('<false/>')
+    it('declares ATT opt-in tracking for DeviceID only and no tracking domains', () => {
+        expect(valueOf('NSPrivacyTracking')).toContain('<true/>')
         expect(valueOf('NSPrivacyTrackingDomains')).toMatch(/<array\/>/)
-        for (const entry of manifest.split('<key>NSPrivacyCollectedDataTypeTracking</key>').slice(1)) {
-            expect(entry.trimStart()).toMatch(/^<false\/>/)
-        }
+
+        const collectedTypesSection =
+            manifest
+                .split('<key>NSPrivacyCollectedDataTypes</key>')[1]
+                ?.split('<key>NSPrivacyAccessedAPITypes</key>')[0] ?? ''
+        const trackingTypes = collectedTypesSection
+            .split('<dict>')
+            .slice(1)
+            .filter((entry) => /<key>NSPrivacyCollectedDataTypeTracking<\/key>\s*<true\/>/.test(entry))
+            .map((entry) => entry.match(/<key>NSPrivacyCollectedDataType<\/key>\s*<string>([^<]+)<\/string>/)?.[1])
+
+        expect(trackingTypes).toEqual(['NSPrivacyCollectedDataTypeDeviceID'])
     })
 
     it('declares each collected data type once', () => {

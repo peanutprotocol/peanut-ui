@@ -41,7 +41,10 @@ interface SkanConversionPlugin {
 // and other platforms answer false/null, so nothing is stored and a later binary retries.
 const SkanConversion = nativeCapability<SkanConversionPlugin>('SkanConversion', { platforms: ['ios'] })
 
-/** Reads the persisted native iOS first-launch ISO timestamp, or null on unsupported platforms/binaries. */
+/**
+ * Read-only accessor for the native iOS first-launch ISO timestamp (or null on
+ * unsupported platforms/binaries). Does not mutate SKAN conversion state.
+ */
 export async function getIosFirstLaunchAt(): Promise<string | null> {
     if (!SkanConversion.isSupportedPlatform()) return null
     const result = await SkanConversion.call('getFirstLaunchAt', undefined, () => ({ firstLaunchAt: null }))
