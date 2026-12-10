@@ -18,6 +18,8 @@ let mockIos = false
 let mockIosShowsMoney = true
 let mockHidden = false
 let mockUsd: number | undefined = 9.12
+// what GET /rewards says: true puts the user on the new rewards, undefined is no answer yet
+let mockRewardsV3Screen: boolean | undefined = true
 const mockPush = jest.fn()
 jest.mock('@/utils/native-platform', () => ({
     ...jest.requireActual('@/utils/native-platform'),
@@ -34,6 +36,11 @@ jest.mock('@/features/home/useBalanceVisibility', () => ({
 }))
 jest.mock('../../../AttentionProvider', () => ({
     useAttention: () => ({ state: { userId: 'u1', rewardsPendingUsd: mockUsd } }),
+}))
+jest.mock('@/features/rewards/v3/useRewards', () => ({
+    useRewards: () => ({
+        query: { data: mockRewardsV3Screen === undefined ? undefined : { rewardsV3Screen: mockRewardsV3Screen } },
+    }),
 }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('@/components/Home/HomeCarouselCTA/CarouselCTA', () => ({
@@ -84,6 +91,7 @@ beforeEach(() => {
     mockIosShowsMoney = true
     mockHidden = false
     mockUsd = 9.12
+    mockRewardsV3Screen = true
     mockPush.mockClear()
 })
 
@@ -116,6 +124,17 @@ describe('RewardsCard copy', () => {
         mockUsd = undefined
         renderCard()
         expect(title()).toBe('You have rewards waiting')
+    })
+
+    // the old rewards' pending amount is not spent by a card or QR payment, so the card must not say it is
+    it.each([
+        ['on the old rewards', false],
+        ['before GET /rewards answers', undefined],
+    ])('names no amount and promises no spending for a user %s', (_who, rewardsV3Screen) => {
+        mockRewardsV3Screen = rewardsV3Screen
+        renderCard()
+        expect(title()).toBe('You have rewards waiting')
+        expect(description()).toBe('Open Rewards to see what you have earned.')
     })
 })
 
