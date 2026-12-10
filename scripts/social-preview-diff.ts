@@ -31,6 +31,44 @@ const TILE_H = 315
 const LABEL_H = 40
 const CRAWLER_UA = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)'
 
+/** A box in card pixels that DIFF does not count: left, top, width, height. */
+type Mask = { l: number; t: number; w: number; h: number }
+
+// Boxes the renderer changes on purpose (plan 4.2 DIFF), one line per card id.
+// Inside a box, reference and render are both filled with one flat colour, so
+// no pixel there counts and the diff tile shows a flat block.
+// D-A: the two lockup boxes (label + Knerd word, 8 px margin around the
+// reference's ink). The renderer fits the Knerd words with measured widths
+// (116 px on en) where the mock guessed 0.6 em (119 px).
+const MASKS: Record<string, Mask[]> = {
+    'D-A.en': [
+        { l: 46, t: 53, w: 594, h: 166 },
+        { l: 46, t: 230, w: 504, h: 162 },
+    ],
+    'D-A.es-419': [
+        { l: 46, t: 57, w: 558, h: 159 },
+        { l: 46, t: 230, w: 384, h: 159 },
+    ],
+    'D-A.es-AR': [
+        { l: 46, t: 56, w: 558, h: 160 },
+        { l: 46, t: 229, w: 384, h: 172 },
+    ],
+    'D-A.pt-BR': [
+        { l: 46, t: 57, w: 558, h: 159 },
+        { l: 46, t: 230, w: 385, h: 159 },
+    ],
+}
+const MASK_FILL = [128, 128, 128, 255]
+
+function applyMasks(pixels: Uint8Array, masks: readonly Mask[]): Uint8Array {
+    for (const { l, t, w, h } of masks) {
+        for (let y = Math.max(0, t); y < Math.min(H, t + h); y++) {
+            for (let x = Math.max(0, l); x < Math.min(W, l + w); x++) pixels.set(MASK_FILL, (y * W + x) * 4)
+        }
+    }
+    return pixels
+}
+
 const { values } = parseArgs({
     options: {
         base: { type: 'string', default: 'http://localhost:3081' },
@@ -87,18 +125,27 @@ async function diffIds(ids: string[]): Promise<Row[]> {
         if (!src) throw new Error(`the gallery has no image with data-id="${id}"`)
         const render = await fetchBytes(new URL(src, values.base).href)
         const reference = readFileSync(path.join(values.ref, `${id}.png`))
+        const masks = MASKS[id] ?? []
         const diff = new Uint8Array(W * H * 4)
-        const changed = pixelmatch(await rgba(reference), await rgba(render), diff, W, H, {
-            threshold: 0.15,
-            includeAA: false,
-        })
+        const changed = pixelmatch(
+            applyMasks(await rgba(reference), masks),
+            applyMasks(await rgba(render), masks),
+            diff,
+            W,
+            H,
+            { threshold: 0.15, includeAA: false }
+        )
+        // the share is of the whole card, masked pixels included, so a mask never raises the gate
         const percent = (changed / (W * H)) * 100
         const ok = percent <= maxDiff
+        const masked = masks.length ? `, ${masks.length} box${masks.length > 1 ? 'es' : ''} masked` : ''
         writeFileSync(path.join(values.out!, `${id}.render.png`), u8(render))
         writeFileSync(path.join(values.out!, `${id}.diff.png`), u8(await rawToPng(diff)))
-        console.log(`${ok ? 'pass' : 'FAIL'}  ${id}  ${percent.toFixed(2)} % of pixels differ (max ${maxDiff} %)`)
+        console.log(
+            `${ok ? 'pass' : 'FAIL'}  ${id}  ${percent.toFixed(2)} % of pixels differ (max ${maxDiff} %${masked})`
+        )
         rows.push({
-            label: `${id}: ${percent.toFixed(2)} % differ (reference | render | diff)`,
+            label: `${id}: ${percent.toFixed(2)} % differ${masked} (reference | render | diff)`,
             tiles: await Promise.all([tile(reference), tile(render), rawToPng(diff).then(tile)]),
             ok,
         })
