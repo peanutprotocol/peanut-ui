@@ -21,13 +21,13 @@ export function inviteCard(subject: SubjectOf<'invite'>, locale: CardLocale): Ca
 
     const { locale: cardLocale, strings } = resolveCardStrings('invite', locale)
     const { intro, word, cta, title: titleLine } = strings.card
-    const title = fillIn(titleLine, { name })
+    const title = cut(fillIn(titleLine, { name }), TITLE_MAX)
     return {
         spec: {
             v: 1,
             audience: 'card',
             locale: cardLocale,
-            alt: cut(title, TITLE_MAX),
+            alt: title,
             t: 'invite',
             intro: fillIn(intro, { name }),
             word,
@@ -43,13 +43,13 @@ export function inviteCard(subject: SubjectOf<'invite'>, locale: CardLocale): Ca
 function badgeCard(name: string, code: string, badgeName: string, locale: CardLocale): CardResult {
     const { locale: cardLocale, strings } = resolveCardStrings('badge', locale)
     const { kickerTop, kickerBottom, line, cta, title: titleLine, description } = strings.card
-    const title = fillIn(titleLine, { name, badge: badgeName })
+    const title = cut(fillIn(titleLine, { name, badge: badgeName }), TITLE_MAX)
     return {
         spec: {
             v: 1,
             audience: 'card',
             locale: cardLocale,
-            alt: cut(title, TITLE_MAX),
+            alt: title,
             t: 'badge',
             badgeArt: badgeArtKey(code),
             kicker: [kickerTop, kickerBottom],

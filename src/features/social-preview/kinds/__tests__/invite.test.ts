@@ -153,6 +153,19 @@ describe('I4 badge card', () => {
         expect(spec.badgeName).toBe('Most Restaurants at Devconnect…')
     })
 
+    it('cuts a long title to 60 characters, as the alt text', () => {
+        const result = inviteCard(
+            invite({
+                inviter: { name: 'maximilianoalejandro' },
+                badge: { ...FOODIE, name: 'Most Restaurants at Devconnect Buenos Aires' },
+            }),
+            'es-AR'
+        )
+        expect(result.title).toHaveLength(60)
+        expect(result.title).toMatch(/^maximilianoalej… desbloqueó Most Restaurants .*…$/)
+        expect(result.spec.alt).toBe(result.title)
+    })
+
     it('keeps English at the mock’s 118 px and fits the longest kicker inside the card', () => {
         expect(badgeKickerSize(['BADGE', 'UNLOCKED'])).toBe(118)
         for (const locale of CARD_LOCALES) {
