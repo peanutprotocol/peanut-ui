@@ -194,6 +194,9 @@ export interface Translations {
     footerPrivacy: string
     footerSecurity: string
     footerStatus: string
+    footerArgentinaQrCalculator: string
+    footerBrazilPixCalculator: string
+    footerGoogleFavorites: string
     footerCareers: string
     footerTeaserLabel: string
     footerRickrollLabel: string

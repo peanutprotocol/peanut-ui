@@ -1,5 +1,6 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { parseAsFloat, parseAsStringLiteral, useQueryStates } from 'nuqs'
 import { Button } from '@/components/0_Bruddle/Button'
@@ -73,6 +74,7 @@ export function TouristPaymentCalculator({
         { shallow: true }
     )
 
+    const [customRateDraft, setCustomRateDraft] = useState<string | null>(null)
     const activeRate = liveRate ?? state.customRate
     const isLive = liveRate !== null
 
@@ -109,13 +111,19 @@ export function TouristPaymentCalculator({
                                     type="number"
                                     min={0.01}
                                     step={localCurrencyCode === 'ARS' ? 10 : 0.05}
-                                    value={Number.isFinite(state.customRate) ? state.customRate : ''}
+                                    value={
+                                        customRateDraft ??
+                                        (Number.isFinite(state.customRate) ? String(state.customRate) : '')
+                                    }
                                     onChange={(e) => {
-                                        const parsed = parseFloat(e.target.value)
-                                        setState({
-                                            customRate: Number.isFinite(parsed) && parsed > 0 ? parsed : fallbackRate,
-                                        })
+                                        const raw = e.target.value
+                                        setCustomRateDraft(raw)
+                                        const parsed = parseFloat(raw)
+                                        if (Number.isFinite(parsed) && parsed > 0) {
+                                            setState({ customRate: parsed })
+                                        }
                                     }}
+                                    onBlur={() => setCustomRateDraft(null)}
                                     className="h-11 w-28 rounded-sm border border-border-default bg-background-page px-3 text-body-m-semibold text-foreground-primary focus-visible:outline-[3px] focus-visible:outline-action-focus"
                                 />
                                 <span className="text-body-s text-foreground-secondary">{localCurrencyCode}</span>
@@ -265,7 +273,7 @@ export function TouristPaymentCalculator({
 
                     <div className="rounded-sm border border-border-default bg-background-page p-4">
                         <p className="text-label-m tracking-wide text-foreground-secondary uppercase">
-                            Foreign Credit / Debit Card
+                            Hypothetical Foreign Card Scenario
                         </p>
                         <p className="mt-2 text-heading-m text-foreground-primary">
                             {state.mode === 'usd'
@@ -273,9 +281,9 @@ export function TouristPaymentCalculator({
                                 : `$${formatMoney(result.cardUsdCost, 2)} USD`}
                         </p>
                         <p className="mt-2 text-body-s text-foreground-secondary">
-                            Effective rate: 1 USD ≈ {localCurrencySymbol}{' '}
-                            {formatMoney(result.cardEffectiveRate, localDecimals)} ({state.cardFee}% FX fee +{' '}
-                            {state.cardGap}% rate gap)
+                            Modeled rate: 1 USD ≈ {localCurrencySymbol}{' '}
+                            {formatMoney(result.cardEffectiveRate, localDecimals)} ({state.cardFee}% assumed FX fee +{' '}
+                            {state.cardGap}% assumed spread; not a live card quote)
                         </p>
                     </div>
                 </div>
@@ -286,7 +294,7 @@ export function TouristPaymentCalculator({
                         <div className="flex flex-wrap items-center justify-between gap-4">
                             <div>
                                 <p className="text-label-l text-foreground-secondary">
-                                    Estimated difference (based on your selected card assumptions)
+                                    Illustrative difference (hypothetical card fee scenario)
                                 </p>
                                 <p className="text-heading-s text-foreground-primary">
                                     {result.usdDifference > 0
@@ -304,12 +312,13 @@ export function TouristPaymentCalculator({
                 )}
 
                 <p className="mt-4 text-body-xs text-foreground-secondary">
-                    Indicative estimate for comparison only
-                    {isLive && rateTimestamp
-                        ? ` (live quote fetched ${rateTimestamp.slice(0, 16).replace('T', ' ')} UTC)`
-                        : ''}
-                    . Card issuer fees and network exchange rates vary by bank and day. Always check the final locked
-                    quote in the Peanut app before confirming.
+                    Illustrative scenario only: Peanut&apos;s {qrNetworkName} QR side uses{' '}
+                    {isLive
+                        ? `Peanut's live quote${rateTimestamp ? ` (fetched ${rateTimestamp.slice(0, 16).replace('T', ' ')} UTC)` : ''}`
+                        : 'your entered rate'}
+                    ; the foreign card side is a hypothetical fee scenario modeled from your selected percentages, not a
+                    live Visa or Mastercard quote. Actual card-network exchange rates and issuer fees vary by bank and
+                    day. Always check the final locked quote in the Peanut app before confirming.
                 </p>
 
                 <div className="mt-6 flex flex-wrap gap-4 border-t border-border-default pt-4 text-body-s-semibold">
