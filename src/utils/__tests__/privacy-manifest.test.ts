@@ -1,9 +1,11 @@
 /**
  * The iOS privacy manifest is a store-binary file: a gap costs another store
  * release. App Store Connect refuses an upload whose own code calls a
- * required-reason API without a declared reason, and the manifest must declare
- * ATT opt-in tracking with no tracking domains: the IDFA, plus the data that
- * goes to ad networks after ATT (hashed email and conversion events).
+ * required-reason API without a declared reason. NSPrivacyTracking true with no
+ * tracking domains is ITMS-91064 (build 1.54.0 rejected): the app connects to
+ * no tracking domain, so the flag is false and the domains key is absent. The
+ * data types still flag what goes to ad networks after ATT: the IDFA, hashed
+ * email and conversion events.
  */
 import { readdirSync, readFileSync } from 'fs'
 import { join } from 'path'
@@ -19,9 +21,9 @@ const swift = readdirSync(IOS_APP)
 const valueOf = (key: string) => manifest.split(`<key>${key}</key>`)[1]?.split('<key>')[0] ?? ''
 
 describe('iOS privacy manifest', () => {
-    it('declares ATT opt-in tracking for exactly the ad-network data types and no tracking domains', () => {
-        expect(valueOf('NSPrivacyTracking')).toContain('<true/>')
-        expect(valueOf('NSPrivacyTrackingDomains')).toMatch(/<array\/>/)
+    it('flags exactly the ad-network data types as tracking, with no tracking domains', () => {
+        expect(valueOf('NSPrivacyTracking')).toContain('<false/>')
+        expect(manifest).not.toContain('<key>NSPrivacyTrackingDomains</key>')
 
         const collectedTypesSection =
             manifest
