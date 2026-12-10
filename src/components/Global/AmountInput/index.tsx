@@ -4,7 +4,7 @@ import { formatTokenAmount, isAmbiguousAmountText, otherCurrencyInAmountText } f
 import { FieldError } from '@/components/0_Bruddle/FieldError'
 import { formatAmountNumber, formatFiniteDisplay } from '@/utils/currency'
 import { convertDecimalAmount } from '@/lib/money'
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icon as IconComponent } from '@/components/Global/Icons/Icon'
 import Loading from '@/components/Global/Loading'
 import { Slider } from '../Slider'
@@ -60,6 +60,10 @@ interface AmountInputProps {
     defaultSliderValue?: number
     defaultSliderSuggestedAmount?: number
 }
+
+// text-heading-big-input is 52px; 16px is the floor below which ios zooms the field
+const MAX_AMOUNT_FONT_PX = 52
+const MIN_AMOUNT_FONT_PX = 16
 
 const AmountInput = ({
     className,
@@ -403,30 +407,45 @@ const AmountInput = ({
     const inputRef = useRef<HTMLInputElement>(null)
     const amountRowRef = useRef<HTMLDivElement>(null)
     const symbolRef = useRef<HTMLLabelElement>(null)
-    const [amountFontSize, setAmountFontSize] = useState(52)
+    const measureCanvasRef = useRef<HTMLCanvasElement | null>(null)
+    const [amountFontSize, setAmountFontSize] = useState(MAX_AMOUNT_FONT_PX)
     // Keep the entire amount visible on small phones, with room for the exchange action.
     // The width below still grows with the text; a very large amount can scroll inside
     // the input rather than pushing the card beyond its border.
-    useEffect(() => {
+    // layout effect so a prefilled amount (qr pay) never paints at full size first
+    useLayoutEffect(() => {
         const row = amountRowRef.current
         const symbol = symbolRef.current
         const input = inputRef.current
+        // jsdom has no canvas, so tests keep the token size
         if (!row || !symbol || !input || typeof ResizeObserver === 'undefined' || process.env.NODE_ENV === 'test')
             return
+        let active = true
         const resize = () => {
-            const available = row.clientWidth - symbol.offsetWidth - 12
-            const canvas = document.createElement('canvas')
-            const context = canvas.getContext('2d')
+            if (!active) return
+            measureCanvasRef.current ??= document.createElement('canvas')
+            const context = measureCanvasRef.current.getContext('2d')
             if (!context) return
-            context.font = `700 52px ${getComputedStyle(input).fontFamily}`
+            const available = row.clientWidth - symbol.offsetWidth - 12
+            context.font = `700 ${MAX_AMOUNT_FONT_PX}px ${getComputedStyle(input).fontFamily}`
             const textWidth = context.measureText(fieldText || input.placeholder).width
-            setAmountFontSize(Math.max(16, Math.min(52, (52 * available) / (textWidth + 8))))
+            setAmountFontSize(
+                Math.max(
+                    MIN_AMOUNT_FONT_PX,
+                    Math.min(MAX_AMOUNT_FONT_PX, (MAX_AMOUNT_FONT_PX * available) / (textWidth + 8))
+                )
+            )
         }
         resize()
+        // the first measure can run on the fallback font; measure again once the web font is in
+        document.fonts?.ready.then(resize)
         const observer = new ResizeObserver(resize)
         observer.observe(row)
-        return () => observer.disconnect()
-    }, [fieldText, showConversion])
+        return () => {
+            active = false
+            observer.disconnect()
+        }
+    }, [fieldText, displaySymbol, showConversion])
     // set input width based on display value length
     // add extra space for decimal numbers to prevent cutoff
     useEffect(() => {
@@ -436,7 +455,7 @@ const AmountInput = ({
             const width = length ? `${length + 0.6}ch` : '4ch'
             inputRef.current.style.width = width
         }
-    }, [fieldText, amountFontSize])
+    }, [fieldText])
 
     // Autofocus the amount field on mount (desktop only). Done explicitly via the
     // ref instead of React's `autoFocus` prop, which only fires at the exact moment
@@ -461,9 +480,13 @@ const AmountInput = ({
         >
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-2">
                 <div
-                    className={`grid w-full min-w-0 items-center gap-x-2 ${showConversion ? 'grid-cols-[minmax(0,1fr)_2rem]' : 'grid-cols-1'}`}
+                    className={`grid w-full min-w-0 items-center gap-x-2 ${showConversion ? 'grid-cols-[2rem_minmax(0,1fr)_2rem]' : 'grid-cols-1'}`}
                 >
-                    <div ref={amountRowRef} className="flex w-full min-w-0 items-center justify-center gap-1 font-bold">
+                    {/* the empty first column mirrors the swap so the amount stays centred on the card */}
+                    <div
+                        ref={amountRowRef}
+                        className={`flex w-full min-w-0 items-center justify-center gap-1 font-bold ${showConversion ? 'col-start-2 row-start-1' : ''}`}
+                    >
                         <label
                             ref={symbolRef}
                             className={`text-heading-xs ${displayValue ? 'text-foreground-primary' : 'text-foreground-secondary'}`}
@@ -554,12 +577,12 @@ const AmountInput = ({
                     {/* Conversion */}
                     {showConversion &&
                         (conversionPending ? (
-                            <div className="flex justify-center">
+                            <div className="col-start-2 row-start-2 flex justify-center">
                                 <Loading />
                             </div>
                         ) : (
                             <label
-                                className={`min-w-0 text-center text-heading-card ${!Number(rawAlternativeAmount) ? 'text-foreground-secondary' : ''}`}
+                                className={`col-start-2 row-start-2 min-w-0 text-center text-heading-card ${!Number(rawAlternativeAmount) ? 'text-foreground-secondary' : ''}`}
                             >
                                 ≈ {alternativeDisplaySymbol} {conversionLabel}{' '}
                             </label>
@@ -569,7 +592,7 @@ const AmountInput = ({
                             type="button"
                             aria-label={t('amountInput.switchCurrency')}
                             disabled={disabled || conversionPending || rawAlternativeAmount === null}
-                            className="col-start-2 row-span-2 row-start-1 cursor-pointer transition-opacity duration-instant focus-visible:outline-[3px] focus-visible:outline-action-focus active:opacity-60"
+                            className="col-start-3 row-span-2 row-start-1 cursor-pointer transition-opacity duration-instant focus-visible:outline-[3px] focus-visible:outline-action-focus active:opacity-60"
                             onClick={(e) => {
                                 e.preventDefault()
                                 isEditingRef.current = true
