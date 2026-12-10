@@ -225,6 +225,23 @@
                 "label": "Spend",
                 "word": "LOCALLY"
             }
+        },
+        "blog": {
+            "chip": "Blog",
+            "tags": {
+                "earn": {
+                    "kicker": "EARN"
+                },
+                "rewards": {
+                    "kicker": "REWARDS"
+                },
+                "brazil": {
+                    "kicker": "BRAZIL"
+                },
+                "card": {
+                    "kicker": "CARD"
+                }
+            }
         }
     }
 }

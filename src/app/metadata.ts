@@ -1,5 +1,6 @@
 import { BASE_URL } from '@/constants/general.consts'
 import { socialPreview } from '@/features/social-preview/social-preview'
+import type { SocialPreview } from '@/features/social-preview/types'
 import { IOS_APP_STORE_ID } from '@/constants/migration.consts'
 import { isNoindexRoute } from '@/constants/seo-route-policy'
 import { OG_LOCALE_MAP } from '@/i18n/config'
@@ -23,6 +24,7 @@ export function generateMetadata({
     keywords,
     canonical,
     locale,
+    preview: ownPreview,
 }: {
     title: string
     description: string
@@ -41,10 +43,12 @@ export function generateMetadata({
      * locale: a pt-br URL served from the English file is English.
      */
     locale?: Locale
+    /** The page's own card (blog posts). Without it the page gets the site default card. */
+    preview?: SocialPreview
 }): Metadata {
     const ogImage = `/api/og/marketing?title=${encodeURIComponent(ogTitle ?? title)}${ogSubtitle ? `&subtitle=${encodeURIComponent(ogSubtitle)}` : ''}`
     // D-A in the page's language; its alt is the page title
-    const preview = dynamicOg ? null : socialPreview({ kind: 'default', locale, title, description })
+    const preview = ownPreview ?? (dynamicOg ? null : socialPreview({ kind: 'default', locale, title, description }))
 
     return {
         title,

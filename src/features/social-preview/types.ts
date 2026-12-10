@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import type { ArtKey } from './render/art'
 
 /*
  * Social preview (Open Graph card) types. Plan and rulings: mono
@@ -78,22 +79,30 @@ export type PreviewSubject =
 export type SubjectKind = PreviewSubject['kind']
 export type SubjectOf<K extends SubjectKind> = Extract<PreviewSubject, { kind: K }>
 
+export type Ground = 'pink' | 'yellow' | 'sky' | 'green' | 'cream'
+
 /** A Knerd lockup: a Montserrat label above a Knerd word (ruling 7) */
 export type Lockup = { label: string; word: string }
 
 type Base = { v: 1; audience: Audience; locale: CardLocale; alt: string }
 
 // One member per template. Each card PR adds its template here and to CARD_TEMPLATES.
-export type CardSpec = Base & { t: 'default'; lines: [Lockup, Lockup] } // D-A
+export type CardSpec = Base &
+    (
+        | { t: 'default'; lines: [Lockup, Lockup] } // D-A
+        | { t: 'blog'; ground: Ground; chip: string; kicker?: string; title: string; art: ArtKey; meta: string } // B-A
+    )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
-export const CARD_TEMPLATES: Record<CardSpec['t'], true> = { default: true }
+export const CARD_TEMPLATES: Record<CardSpec['t'], true> = { default: true, blog: true }
 
 export type CardResult = {
     spec: CardSpec
     title: string
     description: string
     ogType: 'website' | 'article'
+    /** article:published_time and article:author, for blog posts */
+    article?: { publishedTime?: string; authors: string[] }
 }
 
 export type SocialPreview = Pick<Metadata, 'title' | 'description' | 'openGraph' | 'twitter'>

@@ -14,7 +14,11 @@ export const ART_FILES = {
     'logo-lockup': 'src/assets/brand/logo-lockup.svg',
     'coin-usd-face': 'src/assets/onboarding/coin-usd-face.svg',
     star: 'src/assets/illustrations/star.svg',
+    sparkle: 'src/assets/illustrations/sparkle.svg',
+    'peanut-card-hand': 'src/assets/cards/peanut-card-hand.svg',
     'peanut-waving-hello': 'src/features/social-preview/assets/peanut-waving-hello.png',
+    'phone-buddy': 'src/features/social-preview/assets/phone-buddy.png',
+    'br-tucano': 'src/features/social-preview/assets/br-tucano.png',
 } as const
 
 export type ArtKey = keyof typeof ART_FILES

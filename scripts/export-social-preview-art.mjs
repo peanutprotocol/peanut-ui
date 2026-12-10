@@ -21,6 +21,8 @@ const OUT = path.join(ROOT, 'src/features/social-preview/assets')
 const ART = [
     // D-A draws it at 583 x 650; the only source is a 320 x 320 animation, so it stays 320
     ['peanut-waving-hello.png', 'public/press/assets/mascots/peanut-waving-hello.webp', [583, 650]],
+    ['phone-buddy.png', 'src/assets/illustrations/phone-buddy.webp', [420, 440]],
+    ['br-tucano.png', 'public/residence-stickers/br-tucano.webp', [320, 320]],
 ]
 
 for (const [target, source, [width, height]] of ART) {

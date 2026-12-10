@@ -21,7 +21,11 @@ describe('socialPreview', () => {
 
             expect(preview.title).toBeTruthy()
             expect(preview.description).toBeTruthy()
-            expect(og).toMatchObject({ type: 'website', siteName: 'Peanut', title: preview.title })
+            expect(og).toMatchObject({
+                type: subject.kind === 'blog' ? 'article' : 'website',
+                siteName: 'Peanut',
+                title: preview.title,
+            })
             expect(twitter).toMatchObject({
                 card: 'summary_large_image',
                 site: '@joinpeanut',

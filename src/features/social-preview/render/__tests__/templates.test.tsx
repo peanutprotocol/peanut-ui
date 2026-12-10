@@ -22,6 +22,31 @@ describe('card templates', () => {
                 expect(text.split(word)).toHaveLength(3)
             }
         }
+        if (spec.t === 'blog') {
+            for (const line of [spec.chip, spec.title, spec.meta]) expect(text).toContain(line)
+            if (spec.kicker) expect(text).toContain(spec.kicker)
+        }
+    })
+
+    it.each([
+        ['B-A', ['SEM IOF']],
+        ['blog.tag-word-es-AR', ['GANÁ']],
+        ['blog.long-tag', []],
+        ['blog.no-tag', []],
+        // Knerd has no ¿ or ?, so the kicker is set in Montserrat
+        ['blog.missing-glyph', []],
+    ])('%s draws Knerd words %j', (id, words) => {
+        const [, { spec }] = cards.find(([cardId]) => cardId === id)!
+        const { container } = render(cardElement(spec))
+        const knerd = [...container.querySelectorAll<HTMLElement>('div')]
+            .filter((el) => el.style.fontFamily.includes('Knerd Filled'))
+            .map((el) => el.textContent)
+        expect(knerd).toEqual(words)
+    })
+
+    it('blog.missing-glyph still prints its kicker', () => {
+        const [, { spec }] = cards.find(([id]) => id === 'blog.missing-glyph')!
+        expect(render(cardElement(spec)).container.textContent).toContain('¿POR QUÉ?')
     })
 
     it.each(cards)('%s draws only committed art, inlined as data URIs', (_id, { spec }) => {

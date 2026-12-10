@@ -2612,6 +2612,13 @@
                 "label": "Pagá donde",
                 "word": "VIVÍS"
             }
+        },
+        "blog": {
+            "tags": {
+                "earn": {
+                    "kicker": "GANÁ"
+                }
+            }
         }
     }
 }

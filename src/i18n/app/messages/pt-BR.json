@@ -5951,6 +5951,23 @@
                 "label": "Pague onde",
                 "word": "VIVE"
             }
+        },
+        "blog": {
+            "chip": "Blog",
+            "tags": {
+                "earn": {
+                    "kicker": "GANHE"
+                },
+                "rewards": {
+                    "kicker": "RECOMPENSAS"
+                },
+                "brazil": {
+                    "kicker": "BRASIL"
+                },
+                "card": {
+                    "kicker": "CARTÃO"
+                }
+            }
         }
     }
 }

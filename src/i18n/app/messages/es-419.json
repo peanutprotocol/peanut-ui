@@ -5951,6 +5951,23 @@
                 "label": "Paga donde",
                 "word": "VIVES"
             }
+        },
+        "blog": {
+            "chip": "Blog",
+            "tags": {
+                "earn": {
+                    "kicker": "GANA"
+                },
+                "rewards": {
+                    "kicker": "RECOMPENSAS"
+                },
+                "brazil": {
+                    "kicker": "BRASIL"
+                },
+                "card": {
+                    "kicker": "TARJETA"
+                }
+            }
         }
     }
 }

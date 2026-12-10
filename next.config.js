@@ -363,6 +363,8 @@ let nextConfig = {
             './src/features/social-preview/assets/*',
             './src/assets/onboarding/coin-usd-face.svg',
             './src/assets/illustrations/star.svg',
+            './src/assets/illustrations/sparkle.svg',
+            './src/assets/cards/peanut-card-hand.svg',
         ],
         '/go/[...key]': ['./src/content/content/go-links/*.json'],
     },

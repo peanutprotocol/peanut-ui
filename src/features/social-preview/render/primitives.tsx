@@ -134,6 +134,80 @@ export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h:
 }
 
 /**
+ * wrap(): Montserrat that wraps at w, line-height 1.14. Text past h is clipped,
+ * the last guard for a title longer than its kind allows.
+ */
+export function Wrap({
+    children,
+    l,
+    t,
+    w,
+    h,
+    size,
+    weight = 800,
+}: {
+    children: string
+    l: number
+    t: number
+    w: number
+    h: number
+    size: number
+    weight?: 600 | 700 | 800
+}) {
+    return (
+        <div
+            style={abs(l, t, w, h, {
+                fontFamily: 'Montserrat',
+                fontSize: size,
+                fontWeight: weight,
+                lineHeight: 1.14,
+                color: COLORS.ink,
+                whiteSpace: 'normal',
+                overflow: 'hidden',
+            })}
+        >
+            {children}
+        </div>
+    )
+}
+
+/** pill(): text on an ink pill, weight 800, centred. */
+export function Pill({
+    children,
+    l,
+    t,
+    w,
+    h = 52,
+    size = 24,
+}: {
+    children: string
+    l: number
+    t: number
+    w: number
+    h?: number
+    size?: number
+}) {
+    return (
+        <div
+            style={abs(l, t, w, h, {
+                boxSizing: 'border-box',
+                background: COLORS.ink,
+                color: COLORS.surface,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'Montserrat',
+                fontWeight: 800,
+                fontSize: size,
+                whiteSpace: 'nowrap',
+            })}
+        >
+            {children}
+        </div>
+    )
+}
+
+/**
  * The `.pn-knerd` word: white Knerd Filled with a black Knerd Outline copy
  * shifted up and left. Satori has no ::after, so the outline is a second text.
  */
@@ -167,7 +241,7 @@ function KnerdWord({ word, size }: { word: string; size: number }) {
     )
 }
 
-/** kn(): a Knerd word in a box of width w, vertically centred, justified by align. */
+/** kn(): a Knerd word in a box of width w, vertically centred, justified by align; rotation goes in style. */
 export function Knerd({
     word,
     l,
@@ -175,6 +249,7 @@ export function Knerd({
     w,
     size,
     align = 'left',
+    style = {},
 }: {
     word: string
     l: number
@@ -182,9 +257,10 @@ export function Knerd({
     w: number
     size: number
     align?: Align
+    style?: Style
 }) {
     return (
-        <div style={abs(l, t, w, undefined, { alignItems: 'center', justifyContent: JUSTIFY[align] })}>
+        <div style={abs(l, t, w, undefined, { alignItems: 'center', justifyContent: JUSTIFY[align], ...style })}>
             <KnerdWord word={word} size={size} />
         </div>
     )
@@ -231,6 +307,12 @@ export function lockupLayers(
 export const Logo = ({ l, t, w = 190 }: { l: number; t: number; w?: number }) => (
     <Img art="logo-lockup" l={l} t={t} w={w} h={Math.round(w * 0.235)} />
 )
+
+/** white_logo(): the logo lockup on a white pill, for dark grounds. */
+export const whiteLogo = (l: number, t: number): ReactElement[] => [
+    <Box key="pill" l={l} t={t} w={200} h={60} style={{ background: COLORS.surface, borderRadius: 999 }} />,
+    <Logo key="logo" l={l + 24} t={t + 12} w={152} />,
+]
 
 /** site_band(): white footer band, logo left, the site line right-aligned. */
 export function siteBand(line: string): ReactElement[] {
