@@ -70,23 +70,30 @@ const NOTE_MAX = 36
 
 const ADDRESS = /^0x[0-9a-f]{40}$/i
 
-/** A person as a card prints them: name, else a short address; ".peanut.me" dropped; 16 characters. */
+// The characters every Montserrat weight draws (the three share one set). Any
+// other character (emoji, CJK, bidi controls, rare punctuation) would make the
+// renderer fetch a fallback font from a CDN at render time (plan section 1.5).
+const MONTSERRAT_CHARSET: ReadonlySet<string> = new Set(Object.keys(FONTS['montserrat-800'].advances))
+const drawable = (text: string) => [...text].every((ch) => MONTSERRAT_CHARSET.has(ch))
+
+/**
+ * A person as a card prints them: name, else a short address; ".peanut.me"
+ * dropped; 16 characters. A name Montserrat cannot draw (an emoji ENS name)
+ * gives way to the address.
+ */
 export function cardName(person: Person): string | null {
     const name = person.name?.trim().replace(/\.peanut\.me$/i, '')
-    if (name) return ADDRESS.test(name) ? shortAddress(name) : cut(name, NAME_MAX)
+    if (name && drawable(name)) return ADDRESS.test(name) ? shortAddress(name) : cut(name, NAME_MAX)
     const address = person.address?.trim()
     return address ? shortAddress(address) : null
 }
 
 const shortAddress = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`
 
-// Basic Latin, Latin-1, Latin Extended-A and General Punctuation; everything
-// else (emoji, CJK, controls) would ask the renderer for a font it does not have
-const NOT_CARD_TEXT = /[^ -~ -ſ -⁯]/gu
-
 /** A payment note as a card quotes it, or undefined when nothing printable is left. */
 export function cardNote(note?: string | null): string | undefined {
-    const clean = note?.replace(NOT_CARD_TEXT, ' ').replace(/\s+/g, ' ').trim()
+    const kept = [...(note ?? '')].map((ch) => (MONTSERRAT_CHARSET.has(ch) ? ch : ' ')).join('')
+    const clean = kept.replace(/\s+/g, ' ').trim()
     return clean ? `“${cut(clean, NOTE_MAX)}”` : undefined
 }
 
