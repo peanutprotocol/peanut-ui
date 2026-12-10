@@ -19,6 +19,12 @@ const LINE_MAX = 90
 const TITLE_TEXT_MAX = 110
 
 type Split = { pre?: string; kicker: string; line?: string }
+// one template's own fields, without the envelope every card shares
+type CardBody = CardSpec extends infer S
+    ? S extends CardSpec
+        ? Omit<S, 'v' | 'audience' | 'locale' | 'alt'>
+        : never
+    : never
 
 export const stripBrand = (headline: string): string => headline.replace(BRAND_SUFFIX, '').trim()
 
@@ -81,7 +87,7 @@ export function pageCard(subject: SubjectOf<'page'>, locale: CardLocale): CardRe
     const line = words?.line ? cut(words.line, LINE_MAX) : fallback ? cut(fallback, LINE_MAX) : undefined
     const plain = { t: 'plain', ground: type.ground, title: cut(headline, TITLE_TEXT_MAX), footer } as const
 
-    const card = (): Omit<CardSpec, 'v' | 'audience' | 'locale' | 'alt'> => {
+    const card = (): CardBody => {
         if (type.type === 'help') return { t: 'help', chip, title: cut(headline, TITLE_TEXT_MAX), footer }
         if (!words || type.type === 'status') return plain
         const { pre, kicker } = words
