@@ -79,7 +79,14 @@ export function friendRewardTotals(friendId: string, rewards: Reward[]): FriendR
 /** the one status badge of a reward in the history: its word and its design.md badge colour */
 export type RewardBadge = {
     status: 'neutral' | 'processing' | 'completed' | 'failed'
-    key: 'stateLocked' | 'statePending' | 'stateAvailable' | 'stateSpent' | 'stateExpired' | 'stateForfeited'
+    key:
+        | 'stateLocked'
+        | 'statePending'
+        | 'stateAvailable'
+        | 'statePartlySpent'
+        | 'stateSpent'
+        | 'stateExpired'
+        | 'stateForfeited'
 }
 
 // "On the way" and "Spent" have no row in the design.md status tables yet: grey neutral, flagged for a ruling
@@ -87,13 +94,15 @@ const REWARD_BADGES: Record<RewardDisplayState, RewardBadge> = {
     LOCKED: { status: 'neutral', key: 'stateLocked' },
     IN_REVIEW: { status: 'processing', key: 'statePending' },
     AVAILABLE: { status: 'completed', key: 'stateAvailable' },
-    // a date is not a status (design.md badges): the expiry shows once, on the balance card
+    // a date is not a status (design.md badges): the expiry shows under the amount, not in the badge
     EXPIRING: { status: 'completed', key: 'stateAvailable' },
     SPENT: { status: 'neutral', key: 'stateSpent' },
     EXPIRED: { status: 'neutral', key: 'stateExpired' },
     FORFEITED: { status: 'failed', key: 'stateForfeited' },
 }
-export const rewardBadge = (state: RewardDisplayState): RewardBadge => REWARD_BADGES[state]
+// "Partly spent" wears the green of "Available": what is left of the reward is still money to spend
+export const rewardBadge = (state: RewardDisplayState, partlySpent = false): RewardBadge =>
+    partlySpent ? { status: 'completed', key: 'statePartlySpent' } : REWARD_BADGES[state]
 
 /** what a tap on a history row opens: the waiting states explain the steps, a refusal says why */
 export function rewardExplainer(state: RewardDisplayState): 'howItWorks' | 'notApproved' | null {
@@ -111,7 +120,7 @@ export type RewardReasonLabel =
               | 'reasonBugBounty'
               | 'reasonApology'
               | 'reasonWinBack'
-              | 'reasonLegacy'
+              | 'earnedLastSeason'
       }
 
 /** why a reward was given (decision 16), naming the friend when the reward came from one */
@@ -126,22 +135,27 @@ export function rewardReasonLabel(
         BUG_BOUNTY: { key: 'reasonBugBounty' },
         APOLOGY: { key: 'reasonApology' },
         WIN_BACK: { key: 'reasonWinBack' },
-        // the cutover moves invite balances and airdrops here; the user knew both as one balance
-        LEGACY_REFERRAL: { key: 'reasonLegacy' },
-        LEGACY_AIRDROP: { key: 'reasonLegacy' },
+        // the cutover moves invite balances and airdrops here; the history folds both into "Earned last season"
+        LEGACY_REFERRAL: { key: 'earnedLastSeason' },
+        LEGACY_AIRDROP: { key: 'earnedLastSeason' },
     }
     return byReason[reward.reason]
 }
 
-/** one row of the rewards history: why, its one badge and the amount */
+/** one row of the rewards history: why, its one badge and the amount earned */
 export interface RewardHistoryRow {
     kind: 'reward'
     id: string
     reason: RewardReasonLabel
-    state: RewardDisplayState
+    /** null only on "Earned last season" when no balance moved: a record with no badge */
+    state: RewardDisplayState | null
     amountUsd: number
     /** what the review took back from a refused reward; its amountUsd is only what was paid back before */
     refusedUsd: number
+    /** part of it is spent and the rest can still be spent */
+    partlySpent: boolean
+    /** when what is left can no longer be spent; null when nothing is left to spend or it never expires */
+    expiresAt: string | null
 }
 
 /** a card or QR payment Rewards paid back, in the same history; its id is the payment's history entry id */
@@ -168,14 +182,18 @@ const isWaiting = (row: RewardsHistoryRow) =>
 // whole cents, so 8.4 + 4 reads 12.4 and not 12.400000000000002
 const cents = (usd: number) => Math.round(usd * 100) / 100
 const isLegacy = (reason: RewardReason) => reason === 'LEGACY_REFERRAL' || reason === 'LEGACY_AIRDROP'
+const isUsable = (state: RewardDisplayState) => state === 'AVAILABLE' || state === 'EXPIRING'
 
 /**
  * the rewards history: each reward and each payment Rewards paid back, waiting rows first, then the latest
- * (a reward by when it was earned, a payback by its date). the moved lots read as one "Added to Rewards"
- * row per badge, because the user knew them as one balance, not as separate lots
+ * (a reward by when it was earned, a payback by its date). the moved lots are not rows here: the user knew
+ * them as last season's balance, so earnedLastSeasonRow folds them into its one row
  */
 export function rewardHistoryRows(
-    rewards: Pick<Reward, 'id' | 'state' | 'reason' | 'friendId' | 'amountUsd' | 'spentUsd' | 'earnedAt'>[],
+    rewards: Pick<
+        Reward,
+        'id' | 'state' | 'reason' | 'friendId' | 'amountUsd' | 'spentUsd' | 'earnedAt' | 'expiresAt'
+    >[],
     friends: Pick<InvitedFriend, 'id' | 'handle'>[],
     paybacks: RewardPayback[]
 ): RewardsHistoryRow[] {
@@ -189,46 +207,24 @@ export function rewardHistoryRows(
             earnedAt: at,
         })
     )
-    const legacyByBadge = new Map<string, RewardHistoryRow & { earnedAt: string }>()
     for (const lot of rewards) {
+        if (isLegacy(lot.reason)) continue
         // a refused reward keeps only what was already paid back from it: that part stays in "Earned so far",
         // so the row shows it and the rows still add up. nothing paid back reads $0, so the user still sees
         // the refusal (Kush, 9 dec 2026)
         const refused = lot.state === 'FORFEITED'
-        const reward = refused ? { ...lot, amountUsd: lot.spentUsd } : lot
-        const refusedUsd = refused ? cents(lot.amountUsd - lot.spentUsd) : 0
-        if (!isLegacy(reward.reason)) {
-            const { id, state, amountUsd, earnedAt } = reward
-            rows.push({
-                kind: 'reward',
-                id,
-                state,
-                amountUsd,
-                refusedUsd,
-                earnedAt,
-                reason: rewardReasonLabel(reward, friends),
-            })
-            continue
-        }
-        const badgeKey = rewardBadge(reward.state).key
-        const row = legacyByBadge.get(badgeKey)
-        if (row) {
-            row.amountUsd = cents(row.amountUsd + reward.amountUsd)
-            row.refusedUsd = cents(row.refusedUsd + refusedUsd)
-            if (reward.earnedAt > row.earnedAt) row.earnedAt = reward.earnedAt
-            continue
-        }
-        const legacyRow: RewardHistoryRow & { earnedAt: string } = {
+        const usable = isUsable(lot.state)
+        rows.push({
             kind: 'reward',
-            id: `legacy-${badgeKey}`,
-            state: reward.state,
-            amountUsd: reward.amountUsd,
-            refusedUsd,
-            earnedAt: reward.earnedAt,
-            reason: rewardReasonLabel(reward, friends),
-        }
-        legacyByBadge.set(badgeKey, legacyRow)
-        rows.push(legacyRow)
+            id: lot.id,
+            state: lot.state,
+            amountUsd: refused ? lot.spentUsd : lot.amountUsd,
+            refusedUsd: refused ? cents(lot.amountUsd - lot.spentUsd) : 0,
+            partlySpent: usable && lot.spentUsd > 0 && lot.spentUsd < lot.amountUsd,
+            expiresAt: usable ? lot.expiresAt : null,
+            earnedAt: lot.earnedAt,
+            reason: rewardReasonLabel(lot, friends),
+        })
     }
     return rows
         .sort(
@@ -240,13 +236,41 @@ export function rewardHistoryRows(
 }
 
 /**
- * the history's last row: everything earned before the user's cutover, so the rows add up to "Earned so far".
- * a record, not money to spend: no badge and no tap. null when there is nothing to show
+ * the history's last row, "Earned last season": everything earned before the user's cutover plus the balance
+ * the cutover moved into Rewards, so the rows add up to "Earned so far". its badge follows the moved balance:
+ * usable while any of it is left, else expired or spent. with no moved balance it is a record with no badge.
+ * it never carries an expiry.
+ * null when there is nothing to show
  */
-export const earnedBeforeRow = (
-    data: Pick<RewardsResponse, 'earnedBeforeUsd' | 'earnedBeforeDate'>
-): { amountUsd: number; at: string } | null =>
-    data.earnedBeforeUsd > 0 ? { amountUsd: data.earnedBeforeUsd, at: data.earnedBeforeDate } : null
+export function earnedLastSeasonRow(
+    data: Pick<RewardsResponse, 'earnedBeforeUsd'> & {
+        rewards: Pick<Reward, 'state' | 'reason' | 'amountUsd' | 'spentUsd' | 'expiresAt'>[]
+    }
+): RewardHistoryRow | null {
+    const lots = data.rewards.filter((lot) => isLegacy(lot.reason))
+    // a refused lot counts only what was paid back from it, like every refused reward
+    const amountUsd = cents(
+        lots.reduce(
+            (sum, lot) => sum + (lot.state === 'FORFEITED' ? lot.spentUsd : lot.amountUsd),
+            data.earnedBeforeUsd
+        )
+    )
+    if (amountUsd <= 0) return null
+    const usable = lots.filter((lot) => isUsable(lot.state))
+    const has = (state: RewardDisplayState) => lots.some((lot) => lot.state === state)
+    return {
+        kind: 'reward',
+        id: 'earned-last-season',
+        reason: { key: 'earnedLastSeason' },
+        state: usable.length > 0 ? 'AVAILABLE' : has('EXPIRED') ? 'EXPIRED' : has('SPENT') ? 'SPENT' : null,
+        amountUsd,
+        refusedUsd: 0,
+        partlySpent: usable.length > 0 && lots.some((lot) => lot.spentUsd > 0),
+        // no date: the row sums lots that expire on different days and money already spent, so one date under
+        // the total would say all of it expires then. the balance card names the next expiry and its amount
+        expiresAt: null,
+    }
+}
 
 /** nobody invited, nothing to spend and nothing ever earned: the screen is only the balance card and the offer */
 export const rewardsEmpty = (
@@ -340,6 +364,21 @@ export function circleLayout(friends: InvitedFriend[]): CircleFriendNode[] {
         )
         return { friend, ...circlePoint(FRIEND_RADIUS, angle), dots }
     })
+}
+
+export type CircleBounds = { x: number; y: number; width: number; height: number }
+
+/**
+ * the part of the 0-100 square the circle uses: the centre, every friend and every blank circle. Your circle
+ * sizes its card to this, so three friends do not sit in a card as tall as ten friends with their invitees.
+ * at least one unit each way: one friend alone is a straight line, and a box needs a width
+ */
+export function circleBounds(nodes: CircleFriendNode[]): CircleBounds {
+    const points = [{ x: CIRCLE_CENTRE, y: CIRCLE_CENTRE }, ...nodes.flatMap(({ x, y, dots }) => [{ x, y }, ...dots])]
+    const xs = points.map((p) => p.x)
+    const ys = points.map((p) => p.y)
+    const [x, y] = [Math.min(...xs), Math.min(...ys)]
+    return { x, y, width: Math.max(1, Math.max(...xs) - x), height: Math.max(1, Math.max(...ys) - y) }
 }
 
 /**

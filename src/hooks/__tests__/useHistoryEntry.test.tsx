@@ -375,6 +375,55 @@ describe('useHistoryEntry: a Rewards payback that lands after the payment comple
         reopened.unmount()
     })
 
+    // TASK-25833: the payment's success screen waits a short while for a payback that lands after it
+    describe('awaitPayback', () => {
+        it('reads every 2.5 s while the entry carries no payback, and shows it once the API reports one', async () => {
+            mockApiFetch
+                .mockResolvedValueOnce(qrPayment())
+                .mockResolvedValueOnce(qrPayment())
+                .mockResolvedValue(qrPayment({ amountUsd: 0.89, state: 'PENDING' }))
+            const { result } = renderHook(() => useHistoryEntry('qr-payment-1', 'QR_PAY', { awaitPayback: true }), {
+                wrapper,
+            })
+            await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1))
+            expect(result.current.data?.extraData?.rewardsPaidBack).toBeUndefined()
+
+            await act(() => jest.advanceTimersByTimeAsync(2_500))
+            expect(mockApiFetch).toHaveBeenCalledTimes(2)
+            expect(result.current.data?.extraData?.rewardsPaidBack).toBeUndefined()
+            await act(() => jest.advanceTimersByTimeAsync(2_500))
+            expect(mockApiFetch).toHaveBeenCalledTimes(3)
+            await waitFor(() =>
+                expect(result.current.data?.extraData?.rewardsPaidBack).toEqual({ amountUsd: 0.89, state: 'PENDING' })
+            )
+
+            // from here the PENDING payback is read at the receipt's own 15 s, not every 2.5 s:
+            // 10 s more hold at most one read (waitFor above may have moved the clock)
+            const reads = mockApiFetch.mock.calls.length
+            await act(() => jest.advanceTimersByTimeAsync(10_000))
+            expect(mockApiFetch.mock.calls.length - reads).toBeLessThanOrEqual(1)
+        })
+
+        it('stops after 15 s when no payback comes', async () => {
+            mockApiFetch.mockResolvedValue(qrPayment())
+            renderHook(() => useHistoryEntry('qr-payment-1', 'QR_PAY', { awaitPayback: true }), { wrapper })
+            await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1))
+
+            await act(() => jest.advanceTimersByTimeAsync(10 * 60_000))
+            // the first read, then one every 2.5 s inside the 15 s window
+            expect(mockApiFetch).toHaveBeenCalledTimes(7)
+        })
+
+        it('does not wait at all without the option', async () => {
+            mockApiFetch.mockResolvedValue(qrPayment())
+            renderHook(() => useHistoryEntry('qr-payment-1', 'QR_PAY'), { wrapper })
+            await waitFor(() => expect(mockApiFetch).toHaveBeenCalledTimes(1))
+
+            await act(() => jest.advanceTimersByTimeAsync(60_000))
+            expect(mockApiFetch).toHaveBeenCalledTimes(1)
+        })
+    })
+
     it('starts the payback budget at the first PENDING read, so 39 settling reads before it do not spend it', async () => {
         const settling = {
             ...qrPayment(),

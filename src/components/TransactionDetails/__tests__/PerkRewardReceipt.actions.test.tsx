@@ -127,3 +127,40 @@ describe('PerkRewardReceipt invite line', () => {
         expect(screen.getByText('Peanut reward')).toBeInTheDocument()
     })
 })
+
+// TASK-25833: a Rewards payback has no reason text, so its receipt shows the date alone
+describe('PerkRewardReceipt for a Rewards payback', () => {
+    const renderReceipt = (perkRewardData?: { reason: string; discountPercentage: number }) =>
+        render(
+            <IntlWrapper>
+                <PerkRewardReceipt
+                    transaction={
+                        {
+                            id: 'payback-1',
+                            date: '2026-12-09T14:36:00.000Z',
+                            status: 'completed',
+                            extraDataForDrawer: { kind: 'REWARD_PAYOUT' },
+                        } as unknown as TransactionDetails
+                    }
+                    perkRewardData={perkRewardData}
+                    amountDisplay="+$0.89"
+                    actions={null}
+                />
+            </IntlWrapper>
+        )
+
+    test('shows the star head and the Received row, with no Reason row', () => {
+        mockOldPromise = false
+        renderReceipt()
+        expect(screen.getByText('Peanut reward')).toBeInTheDocument()
+        expect(screen.getByText('+$0.89')).toBeInTheDocument()
+        expect(screen.getByText('Received')).toBeInTheDocument()
+        expect(screen.queryByText('Reason')).not.toBeInTheDocument()
+    })
+
+    test('a perk keeps its Reason row', () => {
+        renderReceipt({ reason: 'Cashback reward (payment: 0f3a-11)', discountPercentage: 2 })
+        expect(screen.getByText('Reason')).toBeInTheDocument()
+        expect(screen.getByText('Cashback reward')).toBeInTheDocument()
+    })
+})

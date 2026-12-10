@@ -5,6 +5,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
+import { Section } from '@/components/0_Bruddle/Section'
 import Loading from '@/components/Global/Loading'
 import { Icon } from '@/components/Global/Icons/Icon'
 import NavHeader from '@/components/Global/NavHeader'
@@ -29,8 +30,9 @@ import { useRewardsFormat } from './useRewardsFormat'
 const REWARDS_CIRCLE_PATH = '/rewards/friends/circle'
 
 /**
- * people invited, from rewards' "See all": what the user earned from friends, the circle (expand opens Your circle),
- * then every friend with the same rows and friend sheet as the rewards screen (Konrad's mock, TASK-25297)
+ * people invited, from the header of that name on rewards: what the user earned from friends, the circle (expand
+ * opens Your circle), then every friend with the same rows and friend sheet as the rewards screen (Konrad's mock,
+ * TASK-25297)
  */
 export function RewardsFriendsScreen() {
     const t = useReferralOfferTranslations('referralRewards')
@@ -55,43 +57,53 @@ export function RewardsFriendsScreen() {
         <PageContainer>
             <PageStack>
                 <NavHeader title={t('peopleInvited')} onPrev={onBack} />
-                {showMoney && hasFriends && (
-                    <Card className="items-center gap-1 p-6 text-center" data-testid="rewards-earned-from-friends">
-                        <p className="text-heading-xl text-foreground-primary">
-                            {money(earnedFromFriendsUsd(data.rewards))}
-                        </p>
-                        <p className="text-body-s text-foreground-secondary">{t('earnedFromFriends')}</p>
-                    </Card>
-                )}
                 {hasFriends && (
-                    <Card className="relative overflow-hidden py-4">
-                        <CircleGraph
-                            friends={data.friends}
-                            me={me}
-                            showMoney={showMoney}
-                            offerStopped={offerStopped}
-                            onSelect={setFriend}
-                            className="h-64"
-                        />
-                        <Button
-                            variant="ghost"
-                            href={REWARDS_CIRCLE_PATH}
-                            aria-label={t('circleExpand')}
-                            // after the nav circle classes, so absolute wins over their relative
-                            className={`${NAV_CIRCLE_BUTTON_CLASSES} absolute top-2 right-2`}
-                            data-testid="rewards-circle-expand"
-                        >
-                            <Icon name="expand" size={20} />
-                        </Button>
-                    </Card>
+                    <div className="flex flex-col gap-6">
+                        {showMoney && (
+                            <Card
+                                className="items-center gap-1 p-6 text-center"
+                                data-testid="rewards-earned-from-friends"
+                            >
+                                <p className="text-heading-xl text-foreground-primary">
+                                    {money(earnedFromFriendsUsd(data.rewards))}
+                                </p>
+                                <p className="text-body-s text-foreground-secondary">{t('earnedFromFriends')}</p>
+                            </Card>
+                        )}
+                        {/* the caption belongs to the circle, so it sits 8px under it */}
+                        <div className="flex flex-col gap-2">
+                            <Card className="relative overflow-hidden py-4">
+                                <CircleGraph
+                                    friends={data.friends}
+                                    me={me}
+                                    showMoney={showMoney}
+                                    offerStopped={offerStopped}
+                                    onSelect={setFriend}
+                                    className="h-64"
+                                />
+                                <Button
+                                    variant="ghost"
+                                    href={REWARDS_CIRCLE_PATH}
+                                    aria-label={t('circleExpand')}
+                                    // after the nav circle classes, so absolute wins over their relative
+                                    className={`${NAV_CIRCLE_BUTTON_CLASSES} absolute top-2 right-2`}
+                                    data-testid="rewards-circle-expand"
+                                >
+                                    <Icon name="expand" size={20} />
+                                </Button>
+                            </Card>
+                            <CircleNewest friends={data.friends} />
+                        </div>
+                        <Section title={t('allFriends')}>
+                            <InvitedFriendsList
+                                friends={data.friends}
+                                showMoney={showMoney}
+                                offerStopped={offerStopped}
+                                onSelect={setFriend}
+                            />
+                        </Section>
+                    </div>
                 )}
-                <CircleNewest friends={data.friends} />
-                <InvitedFriendsList
-                    friends={data.friends}
-                    showMoney={showMoney}
-                    offerStopped={offerStopped}
-                    onSelect={setFriend}
-                />
             </PageStack>
             <FriendSheet
                 friend={friend}

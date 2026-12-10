@@ -26,8 +26,11 @@ const SHARE_BUTTON_DIR = path.join('components', 'Global', 'ShareButton')
 const SHARE_SURFACE = /<ShareButton\b|\buseShareAction\(/
 // captureBadgeShare is badge.utils' one wrapper around captureShareEvent
 const SENDS_SHARE_EVENT = /\b(captureShareEvent|captureBadgeShare)\(/
-// these share bank deposit details as text: no peanut link, so no inviter to credit
+// these share bank deposit details as text: no peanut link, so no inviter to credit.
+// ReceiptShareLinkRow shares a receipt page link, which carries no invite code either,
+// like the receipt's primary Share receipt button (TASK-25833)
 const NO_INVITER_LINK = new Set([
+    'components/TransactionDetails/ReceiptShareLinkRow.tsx',
     'components/AddMoney/components/AddMoneyBankDetails.tsx',
     'components/AddMoney/components/MantecaDepositShareDetails.tsx',
     'features/deposit-accounts/components/DepositShareActions.tsx',
