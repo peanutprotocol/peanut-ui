@@ -5,8 +5,9 @@ import { COLORS } from '../primitives'
 
 const NAME_SIZE = 150
 const NAME_LETTER_SPACING_EM = -0.05
-// the card's 48 px padding on both sides
-const NAME_MAX_W = 1200 - 2 * 48
+// the card's 48 px padding on both sides holds the scribble; the name stays inside the scribble's ends
+const SCRIBBLE_MAX_W = 1200 - 2 * 48
+const NAME_MAX_W = 960
 
 /**
  * P, the profile card, kept as it was before the sweep ("the profile card
@@ -20,7 +21,7 @@ export function ProfileCard({ spec }: { spec: Extract<CardSpec, { t: 'profile' }
     const name = spec.name.toUpperCase()
     const nameSize = fitPx('montserrat-600', name, NAME_MAX_W, NAME_SIZE, NAME_LETTER_SPACING_EM)
     // the old card's width guess (0.9 em a letter), at the fitted size and kept on the card
-    const scribbleWidth = Math.min(Math.round(name.length * 0.9 * nameSize) + 80, NAME_MAX_W)
+    const scribbleWidth = Math.min(Math.round(name.length * 0.9 * nameSize) + 80, SCRIBBLE_MAX_W)
     return (
         <div
             style={{
