@@ -201,11 +201,13 @@ export function SEOFooter({
                             the resource links and before the articles. */}
                         <FooterLink href={`/${locale}/status`}>{i18n.footerStatus}</FooterLink>
                         <FooterLink href="/tools/argentina-tourist-payment-calculator">
-                            Argentina QR Calculator
+                            {i18n.footerArgentinaQrCalculator}
                         </FooterLink>
-                        <FooterLink href="/tools/brazil-pix-tourist-calculator">Brazil Pix Calculator</FooterLink>
+                        <FooterLink href="/tools/brazil-pix-tourist-calculator">
+                            {i18n.footerBrazilPixCalculator}
+                        </FooterLink>
                         <FooterLink href="https://www.google.com/preferences/favorites?q=peanut.me" external>
-                            Add Peanut to Google Favorites
+                            {i18n.footerGoogleFavorites}
                         </FooterLink>
                         {articles.map((entry) => (
                             <FooterLink key={entry.slug} href={link(entry)}>

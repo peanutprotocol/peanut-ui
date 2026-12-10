@@ -15,11 +15,11 @@ const PAGE_PATH = '/tools/argentina-tourist-payment-calculator'
 export const metadata = metadataHelper({
     title: 'Argentina Tourist Payment Calculator (QR vs Card) | Peanut',
     description:
-        'Compare paying Mercado Pago QR with Peanut (no DNI, live cripto dólar rate) vs a foreign credit or debit card in Argentina. Free live calculator for travelers.',
+        'Estimate paying Mercado Pago QR with Peanut (no DNI, live Peanut ARS/USD rate) vs a hypothetical foreign card FX fee scenario in Argentina. Free travel calculator.',
     canonical: PAGE_PATH,
     dynamicOg: true,
     ogTitle: 'Argentina Tourist Payment Calculator',
-    ogSubtitle: 'Compare Mercado Pago QR (no DNI) vs foreign credit cards live.',
+    ogSubtitle: 'Live Peanut Mercado Pago QR rate vs a hypothetical foreign card fee scenario.',
     locale: 'en',
 })
 
@@ -62,7 +62,7 @@ export default async function ArgentinaTouristCalculatorPage() {
                 operatingSystem: 'Web',
                 offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
                 description:
-                    'Free calculator comparing live Peanut Mercado Pago QR rates (no DNI required) against foreign credit and debit cards in Argentina.',
+                    "Free calculator pairing Peanut's live Mercado Pago QR rate (no DNI required) with a hypothetical foreign card fee scenario in Argentina.",
                 publisher: { '@id': `${BASE_URL}/#organization` },
             },
             {

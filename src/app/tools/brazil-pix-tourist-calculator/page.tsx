@@ -15,11 +15,11 @@ const PAGE_PATH = '/tools/brazil-pix-tourist-calculator'
 export const metadata = metadataHelper({
     title: 'Brazil Pix Tourist Calculator (No CPF vs Card) | Peanut',
     description:
-        'Compare paying Pix QR codes in Brazil with Peanut (no CPF, 0% IOF charged by Peanut) vs a foreign credit or debit card. Free live BRL/USD travel calculator.',
+        'Estimate paying Pix QR codes in Brazil with Peanut (no CPF, 0% IOF charged by Peanut) vs a hypothetical foreign card FX fee scenario. Free BRL/USD calculator.',
     canonical: PAGE_PATH,
     dynamicOg: true,
     ogTitle: 'Brazil Pix Tourist Calculator',
-    ogSubtitle: 'Compare Pix without a CPF (0% IOF) vs foreign credit cards live.',
+    ogSubtitle: 'Live Peanut Pix rate (no CPF, 0% IOF) vs a hypothetical foreign card fee scenario.',
     locale: 'en',
 })
 
@@ -57,7 +57,7 @@ export default async function BrazilPixTouristCalculatorPage() {
                 operatingSystem: 'Web',
                 offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
                 description:
-                    'Free calculator comparing live Peanut Pix QR rates for foreigners (no CPF, no IOF charged by Peanut) against foreign credit and debit cards in Brazil.',
+                    "Free calculator pairing Peanut's live Pix QR rate for foreigners (no CPF, no IOF charged by Peanut) with a hypothetical foreign card fee scenario in Brazil.",
                 publisher: { '@id': `${BASE_URL}/#organization` },
             },
             {
