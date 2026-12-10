@@ -386,10 +386,17 @@ describe('the history', () => {
         // what was earned before closes the list
         const last = screen.getByTestId('rewards-history-earned-last-season')
         expect(last).toHaveClass('border-t-0', 'rounded-b-sm')
-        // no balance moved: a record with no status word and no empty badge line, so the title sits level
-        // with the amount
-        expect(last).toHaveTextContent(/^Earned last season\$93\.18$/)
-        expect(last.querySelector('.invisible')).not.toBeInTheDocument()
+        // no balance moved: a record with no status word. an invisible copy of the two lines makes the row as
+        // tall as the rest, and the title is centred over it, so it sits level with the amount
+        expect(last).toHaveTextContent(/^Earned last season \$93\.18$/)
+        const ghost = last.querySelector('.invisible')
+        expect(ghost).toHaveAttribute('aria-hidden')
+        expect(ghost).toHaveClass('col-start-1', 'row-start-1', 'flex-col', 'gap-0.5')
+        expect(ghost?.children).toHaveLength(2)
+        expect(ghost?.parentElement).toHaveClass('grid', 'items-center')
+        expect(within(last).getByText('Earned last season')).toHaveClass('col-start-1', 'row-start-1')
+        // a row with a badge has no copy
+        expect(list[1].querySelector('.invisible')).not.toBeInTheDocument()
         expect(last).not.toHaveAttribute('role')
     })
 

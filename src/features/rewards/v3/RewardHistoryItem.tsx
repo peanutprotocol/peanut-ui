@@ -26,15 +26,31 @@ export function RewardHistoryItem({ row, onExplain, position, 'data-testid': tes
     const { money, lastUsableDay } = useRewardsFormat()
     const badge = row.state && rewardBadge(row.state, row.partlySpent)
     const explainer = row.state && rewardExplainer(row.state)
+    const title =
+        row.reason.key === 'reasonInvite' ? t(row.reason.key, { handle: row.reason.handle }) : t(row.reason.key)
 
     return (
         <ListItem
             data-testid={testId}
             position={position}
             title={
-                row.reason.key === 'reasonInvite' ? t(row.reason.key, { handle: row.reason.handle }) : t(row.reason.key)
+                badge ? (
+                    title
+                ) : (
+                    // a record with no badge: an invisible copy of the two lines sets the row's height, so every
+                    // history row is the same size in every locale, and the title sits centred over it, level
+                    // with the amount. the copy mirrors ListItem's title and body lines
+                    <div className="grid items-center">
+                        <span className="col-start-1 row-start-1 break-words hyphens-auto">{title}</span>
+                        <div aria-hidden className="invisible col-start-1 row-start-1 flex flex-col gap-0.5">
+                            <span>{'\u00A0'}</span>
+                            <div className="text-body-s">
+                                <Badge status="neutral" customText={'\u00A0'} />
+                            </div>
+                        </div>
+                    </div>
+                )
             }
-            // a record with no badge has no second line, so its title sits level with the amount
             body={badge && <Badge status={badge.status} customText={t(badge.key)} />}
             trailing={
                 <div className="flex flex-col items-end">
