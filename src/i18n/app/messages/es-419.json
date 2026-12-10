@@ -2557,6 +2557,7 @@
             "iban": "IBAN",
             "ibanRequired": "El IBAN es obligatorio",
             "ibanInvalid": "IBAN inválido",
+            "ibanCountryLetters": "Un IBAN empieza con 2 letras del país, como PL o DE.",
             "ibanUnsupported": "No podemos enviar euros a este IBAN. Ingresa un IBAN de un país SEPA.",
             "accountNumber": "Número de cuenta",
             "accountNumberRequired": "El número de cuenta es obligatorio",

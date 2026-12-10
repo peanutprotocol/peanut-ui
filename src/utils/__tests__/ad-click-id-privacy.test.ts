@@ -22,7 +22,14 @@ describe('stripAdClickIds', () => {
             'https://peanut.me/claim/abc?gclid=G123&FBCLID=F456&TWCLID=T789#p=secret',
             'https://peanut.me/claim/abc#p=secret',
         ],
-        ['https://peanut.me/home?a=1&ttclid=TT1&msclkid=MS2&igshid=IG3&b=2', 'https://peanut.me/home?a=1&b=2'],
+        [
+            'https://peanut.me/home?a=1&ttclid=TT1&msclkid=MS2&igshid=IG3&rdt_cid=RDT4&b=2',
+            'https://peanut.me/home?a=1&b=2',
+        ],
+        [
+            `/setup?redirect_uri=${encodeURIComponent('/invite?utm_source=reddit&rdt_cid=420987654321')}&step=1`,
+            `/setup?redirect_uri=${encodeURIComponent('/invite?utm_source=reddit')}&step=1`,
+        ],
         [
             `/setup?redirect_uri=${encodeURIComponent('/invite?fbclid=FB123&utm_source=ig')}&step=1`,
             `/setup?redirect_uri=${encodeURIComponent('/invite?utm_source=ig')}&step=1`,
@@ -78,10 +85,12 @@ describe('redactAdClickIds', () => {
                 utm_campaign: 'ar',
                 twclid: 'TW_SECRET_1',
                 fbclid: 'FB_SECRET_2',
-                $set: { twclid: 'TW_SECRET_1', utm_source: 'twitter' },
+                rdt_cid: 'RDT_SECRET_4',
+                $set: { twclid: 'TW_SECRET_1', rdt_cid: 'RDT_SECRET_4', utm_source: 'twitter' },
                 $set_once: {
                     $initial_twclid: 'TW_SECRET_1',
                     $initial_fbclid: 'FB_SECRET_2',
+                    $initial_rdt_cid: 'RDT_SECRET_4',
                     $initial_utm_source: 'twitter',
                 },
             },
@@ -96,13 +105,17 @@ describe('redactAdClickIds', () => {
         expect(serialized).not.toContain('TW_SECRET_1')
         expect(serialized).not.toContain('FB_SECRET_2')
         expect(serialized).not.toContain('G_SECRET_3')
+        expect(serialized).not.toContain('RDT_SECRET_4')
         expect(event).not.toHaveProperty('fbclid')
         expect(event).not.toHaveProperty('$initial_twclid')
         expect(event.properties).not.toHaveProperty('twclid')
         expect(event.properties).not.toHaveProperty('fbclid')
+        expect(event.properties).not.toHaveProperty('rdt_cid')
         expect(event.properties.$set).not.toHaveProperty('twclid')
+        expect(event.properties.$set).not.toHaveProperty('rdt_cid')
         expect(event.properties.$set_once).not.toHaveProperty('$initial_twclid')
         expect(event.properties.$set_once).not.toHaveProperty('$initial_fbclid')
+        expect(event.properties.$set_once).not.toHaveProperty('$initial_rdt_cid')
         expect(event.$set).not.toHaveProperty('gclid')
         expect(event.$set_once).not.toHaveProperty('$initial_gclid')
         expect(event.properties.$current_url).toBe('https://peanut.me/invite?utm_source=twitter')

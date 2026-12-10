@@ -78,6 +78,29 @@ test.describe('bank form submit button at 375x667', () => {
         })
     }
 
+    /*
+     * Checked on blur, the form kept Continue grey while the cursor was still
+     * in the last field, and a complete form looked refused (TASK-25794). The
+     * unit tests cannot see this: in jsdom the old form recomputed its
+     * validity on a plain change, so only a browser holds it.
+     */
+    test('is ready while the cursor is still in the last field', async ({ page }) => {
+        await page.goto('/withdraw/spain?step=form&__fixture=withdraw-bank-form', { waitUntil: 'domcontentloaded' })
+        await page.addStyleTag({ content: '[data-fixture-banner]{display:none!important}' })
+        const button = page.getByTestId('bank-form-cta').locator('button')
+        await expect(button).toBeVisible({ timeout: 60_000 })
+
+        await page.locator('#bank-accountOwnerName').fill('Ana Silva')
+        await page.locator('#bank-accountNumber').fill(SEPA_IBAN)
+        await page.locator('#bank-street').fill('Calle Mayor 1')
+        await page.locator('#bank-city').fill('Madrid')
+        await page.locator('#bank-postalCode').fill('28013')
+
+        // no blur: the user's next move is the tap on Continue
+        await expect(page.locator('#bank-postalCode')).toBeFocused()
+        await expect(button).toBeEnabled({ timeout: 30_000 })
+    })
+
     test('is clear of the bottom nav as soon as the form can be submitted', async ({ page }) => {
         await page.goto('/withdraw/spain?step=form&__fixture=withdraw-bank-form', { waitUntil: 'domcontentloaded' })
         // the dev fixture banner is fixed over the bottom of the page; it is not part of the app

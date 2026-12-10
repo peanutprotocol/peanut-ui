@@ -11,6 +11,7 @@ import { getBinaryInfo, getCachedBinaryInfo } from '@/utils/app-version'
 import { clientFlagProperties } from '@/utils/posthog-setup'
 import { getPlatform, isCapacitor, isNativeBridge } from '@/utils/capacitor'
 import { resolveDeviceIdentity, type DeviceIdentity } from '@/utils/device-identity'
+import { setDeviceIdentityPersonProperties } from '@/utils/posthog-identity'
 import { readStoredValue, removeStoredValue, writeStoredValue } from '@/utils/safe-storage'
 import { resolveLocale, resolveLocaleOrNull, type AppLocale } from './config'
 
@@ -198,11 +199,12 @@ async function registerDeviceIdentity(): Promise<void> {
     try {
         const identity = await resolveDeviceIdentity()
         posthog.register(identity)
-        // Covers the identity resolving after login. The other order — a login
-        // that lands after this — is covered by authContext folding
-        // currentDeviceIdentity() into its identify payload, because a visitor
-        // who was still anonymous here gets no $set at all.
-        if (posthog._isIdentified()) posthog.setPersonProperties(identity)
+        // Covers the identity resolving after login. Deduped across cold opens
+        // via localStorage fingerprint so repeat opens do not emit a fresh $set.
+        // The other order — a login that lands after this — is covered by
+        // authContext folding currentDeviceIdentity() into its identify payload,
+        // because a visitor who was still anonymous here gets no $set at all.
+        setDeviceIdentityPersonProperties(identity)
         deviceIdentity = identity
         if (deviceContext) deviceContext = { ...deviceContext, ...identity }
     } catch {

@@ -9,5 +9,6 @@ class AppViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(ReceiptSharePlugin())
         bridge?.registerPluginInstance(PushProvisioningPlugin())
         bridge?.registerPluginInstance(SkanConversionPlugin())
+        bridge?.registerPluginInstance(IosAttributionPlugin())
     }
 }

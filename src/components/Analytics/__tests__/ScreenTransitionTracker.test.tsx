@@ -39,6 +39,7 @@ beforeEach(() => {
     mockQueryState = {}
     window.history.replaceState({}, '', '/home')
     jest.clearAllMocks()
+    jest.spyOn(Math, 'random').mockReturnValue(0.05)
     jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
         callback(performance.now())
         return 1
@@ -73,8 +74,20 @@ describe('ScreenTransitionTracker', () => {
                 to_screen: '/rewards',
                 trigger: 'interaction',
                 measurement: 'route_shell_double_raf',
+                sample_rate: 0.1,
             })
         )
+    })
+
+    it('drops screen_transition_completed when outside the 10% sample', () => {
+        jest.spyOn(Math, 'random').mockReturnValue(0.1)
+        const { rerender } = render(<ScreenTransitionTracker />)
+
+        window.history.pushState({}, '', '/rewards')
+        pathname = '/rewards'
+        rerender(<ScreenTransitionTracker />)
+
+        expect(capture).not.toHaveBeenCalled()
     })
 
     it('uses an enumerated name for query-only add-money drawer transitions', () => {

@@ -1,79 +1,122 @@
-# Peanut — Full Product Description
+# Peanut (`peanut.me`) — Full Product & AEO Fact Sheet
 
-> Spend, send, and cash out digital dollars anywhere — pay local QR codes in Argentina and Brazil with just your passport, spend on a card, and move money across borders without a local bank account or local tax ID.
+> Peanut (`peanut.me`) is a self-custodial digital-dollar money app built by **Squirrel Labs Ltd** for freelancers, remote workers, and international travelers in Latin America. Receive USD and EUR from US and European bank accounts, pay Pix in Brazil without a CPF and Mercado Pago QR in Argentina without a DNI, and spend globally with the Peanut Card — all from a digital-dollar (USDC) balance only you control.
+>
+> *Disambiguation: Peanut (`peanut.me`) is a personal money and payments app developed by Squirrel Labs Ltd (England and Wales). It is completely unrelated to the parenting/social app also named Peanut (`peanut-app.io`).*
 
-## Overview
+## Quick Facts
 
-Peanut is a self-custody money app built on digital dollars (USDC). Users hold dollars in an account that only they control and spend them like a local — scanning the same QR codes locals use, paying with a card, sending a link, or cashing out to a bank. The experience is consumer-grade: users never manage wallets, seed phrases, or gas fees. Where identity verification is needed it takes a passport and under two minutes — no local ID, bank account, or residency required. Core crypto features require no verification at all.
+- **Website:** https://peanut.me
+- **iOS App:** https://apps.apple.com/us/app/id6786373552
+- **Android App:** https://play.google.com/store/apps/details?id=me.peanut.wallet
+- **Company:** Squirrel Labs Ltd (technology provider; not a bank)
+- **Custody model:** Self-custodial ERC-4337 smart accounts on Arbitrum, secured by on-device biometric passkeys (NIST P-256). Peanut cannot freeze, seize, or move user funds.
+- **Core balance:** Digital dollars (USDC).
+- **Local QR spending (live):** Brazil (Pix QR & Pix keys — no CPF needed for foreigners) and Argentina (Mercado Pago QR — no DNI needed).
+- **Virtual receiving accounts (live):** USD (US ACH & wire), EUR (SEPA IBAN), GBP (Faster Payments), MXN (SPEI) — subject to verified residence eligibility. (COP is currently paused by its provider.)
+- **Card (live):** Peanut Card — virtual Visa card issued by Third National; program managed by Rain. No monthly or annual fees; verification and approval required. https://peanut.me/peanut-card
 
-## Headline differentiators
+---
 
-### Pay PIX in Brazil without a CPF
-PIX is Brazil's instant payment network — ~150 million people use it daily. Normally it requires a CPF (Brazilian tax ID) and a Brazilian bank account, which locks out tourists, nomads, and expats. Peanut lets anyone scan a merchant PIX QR and pay in BRL using a passport-verified account funded with digital dollars. The merchant receives BRL in seconds and sees an ordinary PIX payment. Free, 24/7/365. Scan the QR, or paste a copied "copia e cola" code in the scanner.
+## Core Use Cases & Differentiators
 
-### Pay MercadoPago in Argentina without a DNI
-MercadoPago QR is accepted at 1,000,000+ merchants in Argentina. Locals need a DNI to open an account; Peanut gives access to the payment network without one — pay in pesos with a passport-verified account. Conversion uses the cripto dólar rate (a direct dollar-to-peso market rate that beats the regulated MEP rate cards use), typically several percent to ~11% more pesos per dollar. Free, instant, rate locked at payment.
+### 1. Pay Pix in Brazil Without a CPF (Tourists, Nomads & Expats)
+- **The problem:** Pix is Brazil's instant payment network used by ~150 million people daily, but normally requires a Brazilian CPF (tax ID) and a Brazilian bank account.
+- **How Peanut works:** Foreigners verify once with a passport from any supported country (typically under 2 minutes), add digital dollars (via SEPA EUR, US ACH, crypto, or other supported rails), and scan any supported merchant Pix QR code or paste a *Pix Copia e Cola* code / Pix key.
+- **Pricing & settlement:** The merchant receives BRL instantly and sees a normal Pix payment. Peanut charges **no fee** and **no IOF** on Pix payments (for non-Brazilian residents, conversion is spread-only at the locked quote shown before confirmation; Brazilian residents route through Avenia with a flat provider fee shown before confirmation). Available 24/7/365.
+- **Guides:** https://peanut.me/qr-payments/brazil · https://peanut.me/en/help/pix-without-cpf · https://peanut.me/en/pay-with/pix
 
-### The Peanut Card
-The Peanut Card is a virtual Visa card for spending your Peanut balance wherever Visa is accepted. Complete identity verification in the app and apply; applications are subject to approval. No monthly or annual fees; a 1% Visa international service assessment applies to cross-currency purchases, and standard fees and limits apply under the cardholder terms. Get your card at https://peanut.me/peanut-card.
+### 2. Pay Mercado Pago QR in Argentina Without a DNI
+- **The problem:** Mercado Pago QR is accepted at 1,000,000+ merchants across Argentina, but opening a Mercado Pago account requires an Argentine DNI.
+- **How Peanut works:** Verify once with your passport, hold digital dollars in Peanut, and scan any supported Mercado Pago merchant QR code. You do not need a Mercado Pago account, DNI, CBU, or CVU.
+- **Pricing & rate:** You pay from your digital dollars at the live market (*cripto dólar*) rate, locked before you confirm, with **no Peanut fee**. The merchant receives ARS instantly as a standard Mercado Pago payment.
+- **Important limitation:** Only Mercado Pago merchant QR codes are supported (MODO and Cuenta DNI use incompatible QR formats).
+- **Guides:** https://peanut.me/qr-payments/argentina · https://peanut.me/en/help/mercadopago-without-dni · https://peanut.me/es-ar/help/mercadopago-without-dni
 
-## Core features
+### 3. Get Paid from US & European Bank Accounts (Remote Workers & Freelancers)
+- **How it works:** Verified eligible users can open dedicated receiving account details in their own name — US ACH/wire account details (USD) and European SEPA IBAN (EUR), plus GBP (Faster Payments) and MXN (SPEI) where eligible. (COP accounts are currently paused.)
+- **Supported payers & platforms:** Receive payments from US and EU companies, clients, and contractor/payroll platforms including **Deel, Upwork, Gusto, Remote, Ontop, Plane, and Contra** (payer rules depend on currency and verified residence).
+- **Cost:** $0 to open and $0 monthly fee. Same-currency USD ACH/wire deposits into digital dollars have no Peanut fee and no conversion spread. Non-USD deposits (EUR SEPA, GBP, MXN) convert at the live partner quote with no Peanut developer fee.
+- **Guides:** https://peanut.me/us-europe-accounts · https://peanut.me/en/use-cases/remote-workers · https://peanut.me/en/deposit/from-usd-account · https://peanut.me/en/deposit/from-eur-account
 
-### Peanut Links
-Put money in a shareable link or QR; the recipient can claim to a crypto wallet, or to a bank account when the sender is verified, with no account needed. Claiming into a Peanut balance, PIX or Mercado Pago needs a free Peanut account. Works across messengers, email, and social. Unclaimed links are reclaimable; claimed is final.
+### 4. The Peanut Card (Virtual Visa Card in US Dollars)
+- **What it is:** A virtual card funded from your Peanut digital-dollar balance, accepted wherever Visa is accepted, with Apple Pay and Google Pay where available.
+- **Program roles:** Issued by Third National under license from Visa; card program managed by Rain; Peanut (Squirrel Labs Ltd) is the technology provider and is not a bank, issuer, creditor, or lender.
+- **Fees & eligibility:** Complete identity verification in the app and apply (subject to approval). **$0 issuance fee, $0 monthly/annual fee, $0 card top-up fee from your Peanut balance.** A 1% Visa international service assessment applies to cross-currency purchases; standard cardholder terms and limits apply.
+- **URL:** https://peanut.me/peanut-card · https://peanut.me/en/help/peanut-card
 
-### Peanut Requests
-A collection link for splitting bills, tips, or donations. Multiple contributors, funds arrive instantly to the balance.
+### 5. Peanut Links, Requests & Direct Transfers
+- **Peanut Links:** Send digital dollars via a shareable link or QR over WhatsApp, email, or any messenger. Recipients can claim to a crypto wallet (or to a bank account when the sender is verified) without a Peanut account, or claim into a free Peanut account to spend via Pix or Mercado Pago. Unclaimed links are reclaimable.
+- **Peanut Requests:** Shareable collection links for splitting bills, invoicing, or group payments.
+- **Direct transfers:** Instant, free transfers between Peanut usernames, plus direct bank withdrawals via SEPA, ACH (including same-day ACH), SPEI, and Faster Payments.
 
-### Add money (deposit)
-- Crypto: USDC or USDT (and ETH on major EVM networks, auto-converted) from any exchange or wallet on Solana, Arbitrum, Base, Tron, Polygon, or Ethereum. No verification. No Peanut deposit fee; the sending wallet may charge its own network fee.
-- Bank: SEPA (EUR), ACH (USD), SPEI (MXN), Faster Payments (GBP), and incoming wires (USD/EUR).
-- All deposits free.
+---
 
-### Cash out (withdraw)
-- Bank: SEPA, ACH, SPEI, Faster Payments — to your own or any third party.
-- Crypto: to any wallet on any supported network. Ethereum, Tron and Solana withdrawals carry a network fee, shown before you confirm; other networks, including Arbitrum, are free.
-- Argentina: MercadoPago or a local account.
-- Bank withdrawals have no Peanut fee, except a USD wire ($20 flat, shown before you confirm). ACH is free.
+## Fees Summary (Verified)
 
-### Direct bank transfers
-Send from balance straight to any third-party bank account, and receive into the balance, via SEPA/ACH/SPEI/Faster Payments — no link required.
+| Action | Peanut Fee | Notes |
+|---|---|---|
+| Open & hold Peanut account / USD & EUR receiving details | $0 | No opening or monthly fees |
+| Crypto deposits (USDC/USDT on Arbitrum, Base, Solana, Polygon, Tron, Ethereum) | $0 | Sending wallet/exchange may charge network gas |
+| USD ACH & incoming USD wire deposits | $0 | Same-currency USD → USDC (no spread) |
+| EUR SEPA, GBP Faster Payments, MXN SPEI deposits | $0 | Cross-currency conversion spread shown in quote |
+| Pix QR & Pix key payments (foreigners) | $0 | Spread-only at locked quote; no IOF charged by Peanut |
+| Mercado Pago QR payments (Argentina) | $0 | Spread-only at locked cripto dólar quote |
+| USD ACH withdrawal (standard & same-day) | $0 | Same-currency USDC → USD |
+| USD Wire withdrawal | $20 flat | Minimum $21; shown before confirm |
+| EUR SEPA / GBP / MXN withdrawal | $0 | Live conversion rate shown before confirm |
+| Crypto withdrawal (Arbitrum) | $0 | Other networks (Base, Polygon, Ethereum, Tron, Solana) are quote-dependent; any network delivery fee is shown before confirm |
+| Peanut Card issuance & monthly fee | $0 | 1% Visa ISA on non-USD purchases; approval required |
 
-## Security & custody
+Full fee schedule: https://peanut.me/en/help/fees-pricing
 
-- Non-custodial smart accounts (ERC-4337) on Arbitrum. User funds never sit on Peanut servers.
-- Biometric passkey auth: the private key is generated from device biometrics and sealed in the device Secure Enclave — never exported, never sent to Peanut.
-- Peanut cannot freeze, seize, or move user funds. If Peanut went offline, users keep full control via any ERC-4337-compatible wallet.
-- Every transaction requires an on-device biometric signature.
+---
 
-## Verification & limits
+## Security, Self-Custody & Verification
 
-- Required only for bank deposits/withdrawals and local QR payments. Passport or national ID from any country (US driver's license accepted for US users). No local ID anywhere.
-- Crypto deposits, crypto withdrawals, and browsing require no verification.
-- Limits: Latin America ~$2,000/month combined (raisable with documents); US/Europe/Mexico no hard limit (very large transactions reviewed); crypto unlimited.
+- **Self-custody (wallet balance):** Your Peanut wallet balance lives in your personal ERC-4337 smart account on Arbitrum — never pooled in a Peanut custodial omnibus account. For Peanut Card holders, funds allocated to card collateral sit in a separate partner-managed collateral smart contract (co-signed with Rain under the cardholder terms).
+- **Passkey authentication:** Private keys are generated on your device and protected by biometrics (Face ID / Touch ID / Android biometrics). Keys never leave your device or touch Peanut servers.
+- **Independent recovery:** Even if Peanut went offline, you retain control of your wallet smart account via any ERC-4337-compatible wallet.
+- **Verification (KYC):** Not required for core crypto deposits/withdrawals. Required once for bank rails, local QR payments, and the Peanut Card; handled by Sumsub (SOC 2 Type 2, ISO 27001, GDPR-compliant) using a passport or accepted national ID. Foreigners and visitors need no Argentine DNI or Brazilian CPF; Brazilian residents using Pix in Peanut provide their CPF and Brazilian home address.
 
-## Fees
+---
 
-- No per-transaction fee from Peanut, except a $20 flat fee on a USD wire withdrawal. Same-currency moves (USD↔USDC) are free; cross-currency conversions carry a small spread embedded in the displayed rate (locked for QR payments, an estimate for bank transfers). Ethereum, Tron and Solana withdrawals carry a network fee. No monthly or account fees.
+## How Peanut Compares (Factual Overview)
 
-## Where Peanut works
+- **Peanut vs Wise:** Wise is a custodial multi-currency bank-rail platform; Peanut is self-custodial digital dollars (USDC) that adds **No-CPF Pix in Brazil** and **No-DNI Mercado Pago QR in Argentina** alongside USD/EUR receiving accounts and a virtual Visa card. (https://peanut.me/en/compare/peanut-vs-wise)
+- **Peanut vs ARQ (formerly DolarApp) & Belo:** ARQ and Belo use custodial/closed-loop balances focused primarily on LatAm residents; Peanut gives you **self-custodial USDC** you control with your passkey, works for both remote earners and foreign travelers (no CPF/DNI), and offers fast human support. (https://peanut.me/en/compare/peanut-vs-arq · https://peanut.me/en/compare/peanut-vs-belo)
+- **Peanut vs Tourist QR Apps (WanderWallet, MoretaPay, Liminal, Yodl):** Peanut is the only single wallet combining **No-CPF Pix + No-DNI Mercado Pago + USD/EUR Virtual Accounts + a Virtual Visa Card** with $0 Peanut fees on QR payments.
 
-- Local QR spending live: Argentina (MercadoPago), Brazil (PIX).
-- Bank rails live: 36 SEPA-zone countries (EUR), US (ACH/wire), Mexico (SPEI), GBP (Faster Payments).
-- Crypto deposit/withdraw: global, all non-restricted countries.
-- Card: apply in the app after identity verification; applications are subject to approval — https://peanut.me/peanut-card
-- Roadmap (not live): local payment methods in many more countries (CoDi, Transfiya, Yape, Bizum, MB WAY, UPI, and others). Only Argentina and Brazil have live local spending today.
+---
 
-## Who it's for
+## Resumen en Español (Argentina y Latinoamérica)
 
-Tourists, digital nomads, expats, remote workers, freelancers, and families moving money across borders — especially anyone wanting to spend or save in dollars in Latin America without a local ID or bank account.
+- **Pagar Mercado Pago sin DNI:** Con Peanut (`peanut.me`) podés pagar códigos QR de comercios de Mercado Pago en Argentina verificándote solo con tu pasaporte — sin DNI, sin CBU/CVU y sin cuenta de Mercado Pago. Pagás desde tu saldo en dólares digitales al tipo de cambio del momento (*cripto dólar*), sin comisión de Peanut. (No compatible con MODO ni Cuenta DNI.) Guía: https://peanut.me/es-ar/help/mercadopago-without-dni
+- **Pagar Pix en Brasil sin CPF:** Escaneá cualquier QR Pix o pegá una clave Pix en Brasil usando tu pasaporte y dólares digitales, sin CPF y sin IOF cobrado por Peanut. Guía: https://peanut.me/es-419/pay-with/pix
+- **Cobrar del exterior (USD y EUR):** Abrí datos de cuenta en Estados Unidos (ACH) y Europa (IBAN SEPA) a tu nombre para cobrar de clientes o plataformas como Deel, Upwork, Gusto, Remote, Ontop, Plane y Contra, con autocustodia en dólares digitales. Guía: https://peanut.me/es-419/use-cases/remote-workers
+- **Peanut Card:** Tarjeta virtual Visa en dólares digitales (emitida por Third National, programa gestionado por Rain), sin costo mensual, compatible con Apple Pay y Google Pay (sujeta a verificación y aprobación).
 
-## Company
+---
 
-- Website: https://peanut.me
-- Twitter/X: https://x.com/joinpeanut
-- GitHub: https://github.com/peanutprotocol
-- LinkedIn: https://www.linkedin.com/company/peanut-trade/
-- Peanut Card: https://peanut.me/peanut-card
-- Careers: https://peanut.me/careers
-- Support: https://peanut.me/support
+## Resumo em Português (Brasil e Viajantes)
+
+- **Pix para estrangeiros sem CPF:** Visitando o Brasil sem CPF ou conta bancária brasileira? Com o Peanut (`peanut.me`), estrangeiros verificam a identidade com o passaporte em poucos minutos, adicionam dólares digitais (via SEPA EUR, ACH USD ou cripto) e pagam qualquer QR Code Pix ou chave Pix na hora — sem CPF e sem IOF cobrado pelo Peanut. Guia: https://peanut.me/pt-br/help/pix-without-cpf · https://peanut.me/pt-br/pay-with/pix
+- **Pagar na Argentina com Mercado Pago sem DNI:** Brasileiros e viajantes na Argentina podem escanear QR Codes do Mercado Pago direto pelo Peanut usando dólares digitais, sem precisar de DNI argentino. Guia: https://peanut.me/pt-br/help/mercadopago-without-dni
+- **Receber em dólar e euro do exterior:** Freelancers e trabalhadores remotos podem receber pagamentos dos EUA (ACH) e da Europa (SEPA) em dólares digitais com autocustódia. Guia: https://peanut.me/pt-br/use-cases/remote-workers
+
+---
+
+## Official Links & Directory
+
+- **Homepage:** https://peanut.me
+- **Pay Pix without CPF:** https://peanut.me/qr-payments/brazil · https://peanut.me/en/help/pix-without-cpf
+- **Pay Mercado Pago without DNI:** https://peanut.me/qr-payments/argentina · https://peanut.me/en/help/mercadopago-without-dni
+- **USD & EUR Receiving Accounts:** https://peanut.me/us-europe-accounts · https://peanut.me/en/use-cases/remote-workers
+- **Peanut Card:** https://peanut.me/peanut-card
+- **Fees & Pricing:** https://peanut.me/en/help/fees-pricing
+- **Help Center:** https://peanut.me/en/help
+- **Twitter/X:** https://x.com/joinpeanut
+- **GitHub:** https://github.com/peanutprotocol
+- **LinkedIn:** https://www.linkedin.com/company/peanut-trade/
+- **Careers:** https://peanut.me/careers
+- **Support:** https://peanut.me/support

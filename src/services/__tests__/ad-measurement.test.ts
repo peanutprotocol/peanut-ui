@@ -16,7 +16,10 @@ jest.mock('@/utils/capacitor', () => ({
 jest.mock('@/utils/posthog-setup', () => ({ isAnalyticsCaptureBuild: () => mockCapture }))
 jest.mock('@/utils/demo', () => ({ isDemoMode: () => mockDemo }))
 jest.mock('@/utils/native-capability', () => ({
-    nativeCapability: () => ({ call: (...args: unknown[]) => mockNativeCall(...args) }),
+    nativeCapability: (_name: string, options?: { platforms?: string[] }) => ({
+        isSupportedPlatform: () => (options?.platforms?.includes('ios') ? mockIOSNative : mockNative),
+        call: (...args: unknown[]) => mockNativeCall(...args),
+    }),
 }))
 jest.mock('@/utils/auth-token', () => ({
     authReady: async () => undefined,
@@ -62,6 +65,9 @@ let metaReferrer: {
     isCt?: number | null
     provider?: 'facebook' | 'instagram' | 'facebook_lite' | null
 } = { installReferrer: null }
+let iosFirstLaunchAt: string | null = null
+let adServicesToken: string | null = null
+let asaRetryable = false
 let measurement: typeof import('../ad-measurement')
 const calls = (path: string) => mockApiFetch.mock.calls.filter(([p]) => p.startsWith(path))
 const coldStart = () => {
@@ -73,6 +79,7 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockStore.clear()
     mockNative = mockCapture = mockSession = true
+    mockIOSNative = false
     mockDemo = false
     mockTokenUser = 'user-a'
     now = Date.parse('2026-12-02T12:00:00.000Z')
@@ -85,12 +92,17 @@ beforeEach(() => {
     advertisingIdState = 'present'
     playReferrer = { referrer: null }
     metaReferrer = { installReferrer: null }
+    iosFirstLaunchAt = new Date(installedAt).toISOString()
+    adServicesToken = null
+    asaRetryable = false
     Object.defineProperty(navigator, 'userAgent', { configurable: true, value: WEBVIEW_UA })
     jest.spyOn(Date, 'now').mockImplementation(() => now)
     mockNativeCall.mockImplementation(async (method: string) => {
         if (method === 'getInstallInfo') return { installedAt, advertisingIdState, advertisingId }
         if (method === 'getReferrer') return playReferrer
         if (method === 'getMetaInstallReferrer') return metaReferrer
+        if (method === 'getFirstLaunchAt') return { firstLaunchAt: iosFirstLaunchAt }
+        if (method === 'getAdServicesAttributionToken') return { token: adServicesToken }
         return null
     })
     Object.defineProperty(globalThis.crypto, 'randomUUID', { configurable: true, value: () => ID })
@@ -100,7 +112,15 @@ beforeEach(() => {
         if (path === '/app-events/install') {
             if (installStatus === 429) return { ok: false, status: 429, text: async () => '{}' }
             const sent = JSON.parse(options!.body!).installationId
-            return result(accepted ? { accepted, installationId: canonicalId ?? sent } : { accepted })
+            return result(
+                accepted
+                    ? {
+                          accepted,
+                          installationId: canonicalId ?? sent,
+                          ...(asaRetryable && { appleSearchAdsRetryable: true }),
+                      }
+                    : { accepted }
+            )
         }
         const enabled = options?.body ? JSON.parse(options.body).enabled : true
         return result({ enabled, available: true })
@@ -552,5 +572,207 @@ describe('convergence regressions', () => {
             '/users/me/ad-measurement',
             expect.objectContaining({ headers: { 'x-peanut-client-platform': 'ios' } })
         )
+    })
+})
+
+describe('iOS install attribution and ATT preference writes', () => {
+    const IOS_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
+    const IDFA = '38400000-8cf0-11bd-b23e-10b96e40000d'
+
+    beforeEach(() => {
+        mockNative = false
+        mockIOSNative = true
+        Object.defineProperty(navigator, 'userAgent', { configurable: true, value: IOS_UA })
+    })
+
+    it('reports iOS first open with AdServices token and first-launch age, without IDFA, and deduplicates after acceptance', async () => {
+        const firstLaunchIso = new Date(now - 2 * 60 * 60_000).toISOString()
+        iosFirstLaunchAt = firstLaunchIso
+        adServicesToken = 'adservices-token-abc123'
+
+        const ids = await Promise.all([
+            measurement.startIosInstallAttribution(),
+            measurement.startIosInstallAttribution(),
+        ])
+        expect(ids).toEqual([ID, ID])
+        expect(calls('/app-events/install')).toHaveLength(1)
+
+        const payload = JSON.parse(calls('/app-events/install')[0][1].body)
+        expect(payload).toEqual({
+            installationId: ID,
+            installedAt: firstLaunchIso,
+            platform: 'IOS',
+            userAgent: IOS_UA,
+            appleAttributionToken: 'adservices-token-abc123',
+        })
+        expect(payload.idfa).toBeUndefined()
+        expect(payload.advertisingId).toBeUndefined()
+        expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true })
+
+        coldStart()
+        mockApiFetch.mockClear()
+        expect(await measurement.startIosInstallAttribution()).toBe(ID)
+        expect(mockApiFetch).not.toHaveBeenCalled()
+    })
+
+    it('omits appleAttributionToken when AdServices returns null and skips installs older than the report window', async () => {
+        iosFirstLaunchAt = new Date(now - 25 * 60 * 60_000).toISOString()
+        adServicesToken = 'stale-token'
+        expect(await measurement.startIosInstallAttribution()).toBeNull()
+        expect(calls('/app-events/install')).toHaveLength(0)
+
+        iosFirstLaunchAt = new Date(now - 30 * 60_000).toISOString()
+        adServicesToken = null
+        expect(await measurement.startIosInstallAttribution()).toBe(ID)
+        const payload = JSON.parse(calls('/app-events/install')[0][1].body)
+        expect(payload).toEqual({
+            installationId: ID,
+            installedAt: iosFirstLaunchAt,
+            platform: 'IOS',
+            userAgent: IOS_UA,
+        })
+        expect(payload.appleAttributionToken).toBeUndefined()
+    })
+
+    describe('Apple Search Ads retry', () => {
+        const tokens = () => calls('/app-events/install').map(([, options]) => JSON.parse(options.body))
+
+        beforeEach(() => {
+            adServicesToken = 'token-1'
+            asaRetryable = true
+        })
+
+        it('reports the accepted install again on a later launch with a fresh token, until the API resolves it', async () => {
+            expect(await measurement.startIosInstallAttribution()).toBe(ID)
+            expect(JSON.parse(mockStore.get(KEY)!)).toEqual({
+                id: ID,
+                accepted: true,
+                asaRetry: { attempts: 0, since: now },
+            })
+
+            coldStart()
+            adServicesToken = 'token-2'
+            asaRetryable = false
+            expect(await measurement.startIosInstallAttribution()).toBe(ID)
+            expect(tokens().map((body) => [body.installationId, body.appleAttributionToken])).toEqual([
+                [ID, 'token-1'],
+                [ID, 'token-2'],
+            ])
+            expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true })
+
+            coldStart()
+            expect(await measurement.startIosInstallAttribution()).toBe(ID)
+            expect(calls('/app-events/install')).toHaveLength(2)
+        })
+
+        it('reports at most 3 more times, once per launch', async () => {
+            await measurement.startIosInstallAttribution()
+            for (let launch = 0; launch < 5; launch++) {
+                coldStart()
+                await Promise.all([measurement.startIosInstallAttribution(), measurement.startIosInstallAttribution()])
+            }
+            expect(calls('/app-events/install')).toHaveLength(4)
+            expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true })
+        })
+
+        it('stops 24 hours after the first failure', async () => {
+            await measurement.startIosInstallAttribution()
+            now += 24 * 60 * 60_000
+            coldStart()
+            expect(await measurement.startIosInstallAttribution()).toBe(ID)
+            expect(calls('/app-events/install')).toHaveLength(1)
+            expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true })
+        })
+
+        it('waits for a launch with a token, and counts a failed report as an attempt', async () => {
+            await measurement.startIosInstallAttribution()
+
+            coldStart()
+            adServicesToken = null
+            expect(await measurement.startIosInstallAttribution()).toBe(ID)
+            expect(calls('/app-events/install')).toHaveLength(1)
+            expect(JSON.parse(mockStore.get(KEY)!).asaRetry).toEqual({ attempts: 0, since: now })
+
+            coldStart()
+            adServicesToken = 'token-2'
+            installStatus = 429
+            expect(await measurement.startIosInstallAttribution()).toBe(ID)
+            expect(calls('/app-events/install')).toHaveLength(2)
+            expect(JSON.parse(mockStore.get(KEY)!).asaRetry).toEqual({ attempts: 1, since: now })
+        })
+
+        it('never retries when the API does not ask, as an older API never does', async () => {
+            asaRetryable = false
+            await measurement.startIosInstallAttribution()
+            expect(JSON.parse(mockStore.get(KEY)!)).toEqual({ id: ID, accepted: true })
+            coldStart()
+            await measurement.startIosInstallAttribution()
+            expect(calls('/app-events/install')).toHaveLength(1)
+        })
+    })
+
+    it('persists authorized ATT preference with IDFA, source=att, and iOS platform header', async () => {
+        mockStore.set(KEY, JSON.stringify({ id: ID, accepted: true }))
+
+        const response = await measurement.persistIosAttPreference('user-a', {
+            status: 'authorized',
+            idfa: IDFA,
+        })
+        expect(response).toEqual({ enabled: true, available: true })
+
+        const prefCalls = calls('/users/me/ad-measurement')
+        expect(prefCalls).toHaveLength(1)
+        expect(prefCalls[0][1]).toMatchObject({
+            method: 'PUT',
+            headers: { 'x-peanut-client-platform': 'ios' },
+        })
+        expect(JSON.parse(prefCalls[0][1].body)).toEqual({
+            enabled: true,
+            source: 'att',
+            attStatus: 'authorized',
+            idfa: IDFA,
+            installationId: ID,
+            userAgent: IOS_UA,
+        })
+    })
+
+    it('persists denied ATT preference without IDFA', async () => {
+        mockStore.set(KEY, JSON.stringify({ id: ID, accepted: true }))
+
+        const response = await measurement.persistIosAttPreference('user-a', {
+            status: 'denied',
+            idfa: IDFA,
+        })
+        expect(response).toEqual({ enabled: false, available: true })
+
+        const payload = JSON.parse(calls('/users/me/ad-measurement')[0][1].body)
+        expect(payload).toEqual({
+            enabled: false,
+            source: 'att',
+            attStatus: 'denied',
+            installationId: ID,
+            userAgent: IOS_UA,
+        })
+        expect(payload.idfa).toBeUndefined()
+    })
+
+    it('returns refused HTTP 200 { enabled: false, available: false } response intact', async () => {
+        mockStore.set(KEY, JSON.stringify({ id: ID, accepted: true }))
+        mockApiFetch.mockResolvedValueOnce(result({ enabled: false, available: false }))
+
+        const response = await measurement.persistIosAttPreference('user-a', {
+            status: 'authorized',
+            idfa: IDFA,
+        })
+        expect(response).toEqual({ enabled: false, available: false })
+    })
+
+    it('returns null without throwing when ATT preference write fails', async () => {
+        mockStore.set(KEY, JSON.stringify({ id: ID, accepted: true }))
+        mockApiFetch.mockRejectedValueOnce(new Error('network_failure'))
+
+        await expect(
+            measurement.persistIosAttPreference('user-a', { status: 'authorized', idfa: IDFA })
+        ).resolves.toBeNull()
     })
 })

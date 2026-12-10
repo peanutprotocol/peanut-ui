@@ -179,7 +179,7 @@ function useSession(
     )
 }
 
-/** One `attention_decided` per distinct decision, so the trace can be read against `modal_shown`. */
+/** Local dev trace: one console entry per distinct decision. */
 function useDecisionReport(
     decision: Decision,
     state: JourneyState,
@@ -188,7 +188,7 @@ function useDecisionReport(
 ): void {
     const reported = useRef<string | null>(null)
     useEffect(() => {
-        if (!state.userId || !state.userLoaded) return
+        if (!IS_DEV || !state.userId || !state.userLoaded) return
         const key = `${state.userId}:${decision.interrupt}:${decision.zone?.id ?? null}:${decision.zone?.mode ?? ''}:${decision.zone?.underlay ?? ''}:${decision.inline?.id ?? null}:${decision.inline?.slot ?? null}:${decision.banner}:${decision.suspended}:${server ? 'server' : 'local'}:${server?.nextAsk ?? null}`
         if (reported.current === key) return
         reported.current = key
@@ -210,8 +210,7 @@ function useDecisionReport(
             route: session.route,
             session_count: session.count,
         }
-        if (IS_DEV) console.debug('[attention]', payload)
-        posthog.capture(ANALYTICS_EVENTS.ATTENTION_DECIDED, payload)
+        console.debug('[attention]', payload)
     }, [decision, state.userId, state.userLoaded, session.busy, session.route, session.count, server])
 }
 

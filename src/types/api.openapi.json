@@ -488,6 +488,12 @@
 													"google"
 												],
 												"type": "string"
+											},
+											{
+												"enum": [
+													"reddit"
+												],
+												"type": "string"
 											}
 										]
 									},
@@ -756,6 +762,9 @@
 								"schema": {
 									"properties": {
 										"accepted": {
+											"type": "boolean"
+										},
+										"appleSearchAdsRetryable": {
 											"type": "boolean"
 										},
 										"installationId": {

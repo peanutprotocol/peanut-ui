@@ -8,6 +8,26 @@ export async function validateIban(iban: string): Promise<boolean> {
     return isIBAN(iban.replace(/\s+/g, ''))
 }
 
+/**
+ * A Polish account number, completed to its IBAN.
+ *
+ * Polish banks print the account number (NRB) as 26 digits: the IBAN without
+ * its "PL". People type it as printed, and the form called it invalid
+ * (TASK-25794). No other euro country prints its IBAN without the letters, and
+ * a guess across all of them would match a half-typed number.
+ *
+ * Any other value comes back unchanged.
+ */
+export function withPolishIbanCountry(value: string): string {
+    const compact = value.replace(/\s+/g, '')
+    return /^\d{26}$/.test(compact) && isIBAN(`PL${compact}`) ? `PL${value.trim()}` : value
+}
+
+/** True for an entry of digits only: an IBAN with no country letters. */
+export function lacksIbanCountry(value: string): boolean {
+    return /^\d+$/.test(value.replace(/\s+/g, ''))
+}
+
 export function getBridgeTokenName(chainId: string, tokenAddress: string): string | undefined {
     const token = supportedBridgeTokensDictionary
         .find((chain) => chain.chainId === chainId)

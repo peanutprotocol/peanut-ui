@@ -1,8 +1,9 @@
 /**
  * The iOS privacy manifest is a store-binary file: a gap costs another store
  * release. App Store Connect refuses an upload whose own code calls a
- * required-reason API without a declared reason, and the manifest must say
- * "no tracking" because iOS has no ATT prompt (ad events never leave iOS).
+ * required-reason API without a declared reason, and the manifest must declare
+ * ATT opt-in tracking with no tracking domains: the IDFA, plus the data that
+ * goes to ad networks after ATT (hashed email and conversion events).
  */
 import { readdirSync, readFileSync } from 'fs'
 import { join } from 'path'
@@ -18,12 +19,47 @@ const swift = readdirSync(IOS_APP)
 const valueOf = (key: string) => manifest.split(`<key>${key}</key>`)[1]?.split('<key>')[0] ?? ''
 
 describe('iOS privacy manifest', () => {
-    it('declares no tracking and no tracking domains', () => {
-        expect(valueOf('NSPrivacyTracking')).toContain('<false/>')
+    it('declares ATT opt-in tracking for exactly the ad-network data types and no tracking domains', () => {
+        expect(valueOf('NSPrivacyTracking')).toContain('<true/>')
         expect(valueOf('NSPrivacyTrackingDomains')).toMatch(/<array\/>/)
-        for (const entry of manifest.split('<key>NSPrivacyCollectedDataTypeTracking</key>').slice(1)) {
-            expect(entry.trimStart()).toMatch(/^<false\/>/)
+
+        const collectedTypesSection =
+            manifest
+                .split('<key>NSPrivacyCollectedDataTypes</key>')[1]
+                ?.split('<key>NSPrivacyAccessedAPITypes</key>')[0] ?? ''
+        const trackingTypes = collectedTypesSection
+            .split('<dict>')
+            .slice(1)
+            .filter((entry) => /<key>NSPrivacyCollectedDataTypeTracking<\/key>\s*<true\/>/.test(entry))
+            .map((entry) => entry.match(/<key>NSPrivacyCollectedDataType<\/key>\s*<string>([^<]+)<\/string>/)?.[1])
+
+        expect(trackingTypes).toEqual([
+            'NSPrivacyCollectedDataTypeEmailAddress',
+            'NSPrivacyCollectedDataTypeProductInteraction',
+            'NSPrivacyCollectedDataTypeOtherFinancialInfo',
+            'NSPrivacyCollectedDataTypeDeviceID',
+        ])
+
+        const entryFor = (type: string) =>
+            collectedTypesSection
+                .split('<dict>')
+                .slice(1)
+                .find((entry) => entry.includes(`<string>${type}</string>`)) ?? ''
+        for (const type of trackingTypes) {
+            const entry = entryFor(type!)
+            expect(entry).toMatch(/<key>NSPrivacyCollectedDataTypeLinked<\/key>\s*<true\/>/)
+            expect(entry).toContain('<string>NSPrivacyCollectedDataTypePurposeDeveloperAdvertising</string>')
         }
+        // Tracking adds a purpose; it never replaces what the app uses the data for.
+        expect(entryFor('NSPrivacyCollectedDataTypeEmailAddress')).toContain(
+            '<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>'
+        )
+        expect(entryFor('NSPrivacyCollectedDataTypeProductInteraction')).toContain(
+            '<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>'
+        )
+        expect(entryFor('NSPrivacyCollectedDataTypeOtherFinancialInfo')).toContain(
+            '<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>'
+        )
     })
 
     it('declares each collected data type once', () => {

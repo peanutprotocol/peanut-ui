@@ -52,6 +52,16 @@ export function unregisterRetiredSuperProperties(ph: { unregister: (property: st
 type ClientFlagProperties = {
     client_platform: 'android' | 'ios' | 'web'
     binary_version?: string
+    // Same key and values as the API's flag property, so one `api_environment = staging`
+    // release condition turns a flag on for staging web, staging native and the staging API.
+    api_environment: string
+}
+
+/** `production`, `staging`, `preview` or `development`, as the API reports it. */
+export function flagEnvironment(): string {
+    const environment = inferSentryEnvironment()
+    if (environment !== 'native') return environment
+    return isAnalyticsCaptureBuild() ? 'production' : 'staging'
 }
 
 let lastClientFlagProperties: ClientFlagProperties | null = null
@@ -64,6 +74,7 @@ export async function clientFlagProperties(): Promise<ClientFlagProperties> {
     const platform = getPlatform()
     const props: ClientFlagProperties = {
         client_platform: platform === 'android-native' ? 'android' : platform === 'ios-native' ? 'ios' : 'web',
+        api_environment: flagEnvironment(),
     }
     if (props.client_platform !== 'web') {
         const version = await getCachedBinaryVersion()

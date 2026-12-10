@@ -173,7 +173,7 @@ describe('RewardsCard returns after 7 days', () => {
         expect(onDismissed).not.toHaveBeenCalled()
         expect(onSnoozed).toHaveBeenCalledTimes(1)
         const until = onSnoozed.mock.calls[0][0] as number
-        const entry = { snoozedUntil: new Date(until).toISOString(), version: '9.12' }
+        const entry = { snoozedUntil: new Date(until).toISOString(), version: 'v3:9.12' }
         expect(isSilenced(rewards, entry, at(T0 + 6 * DAY_MS))).toBe(true)
         expect(isSilenced(rewards, entry, at(T0 + 8 * DAY_MS))).toBe(false)
         // a changed balance still returns it at once

@@ -8,8 +8,9 @@ import { starLpMetadata } from '@/components/Marketing/StarLp/starLpMetadata'
 export const dynamic = 'force-dynamic'
 
 export const metadata = starLpMetadata({
-    title: 'Get paid from the US and Europe | Peanut',
-    description: 'US account details and a euro IBAN, so clients in the US and Europe can pay you.',
+    title: 'USD & EUR Virtual Accounts | Peanut',
+    description:
+        'Open US ACH account details and a European SEPA IBAN in your name so clients and platforms in the US and Europe can pay you directly into digital dollars.',
     ogTitle: 'Get paid from the US and Europe',
     ogSubtitle: 'US account details and a euro IBAN.',
     path: STAR_LP_ROUTES.usEuAccounts,

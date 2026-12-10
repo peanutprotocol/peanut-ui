@@ -200,6 +200,15 @@ export function SEOFooter({
                         {/* Sits directly under Supported Networks, at the end of
                             the resource links and before the articles. */}
                         <FooterLink href={`/${locale}/status`}>{i18n.footerStatus}</FooterLink>
+                        <FooterLink href="/tools/argentina-tourist-payment-calculator">
+                            {i18n.footerArgentinaQrCalculator}
+                        </FooterLink>
+                        <FooterLink href="/tools/brazil-pix-tourist-calculator">
+                            {i18n.footerBrazilPixCalculator}
+                        </FooterLink>
+                        <FooterLink href="https://www.google.com/preferences/favorites?q=peanut.me" external>
+                            {i18n.footerGoogleFavorites}
+                        </FooterLink>
                         {articles.map((entry) => (
                             <FooterLink key={entry.slug} href={link(entry)}>
                                 {learnMoreLabel(entry)}

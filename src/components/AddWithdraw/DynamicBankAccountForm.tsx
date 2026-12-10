@@ -11,7 +11,12 @@ import BaseSelect, { type BaseSelectOption } from '@/components/0_Bruddle/BaseSe
 import { ALL_COUNTRIES_ALPHA3_TO_ALPHA2 } from '@/components/AddMoney/consts'
 import { useParams, useSearchParams } from 'next/navigation'
 import { useSendFlowOrigin } from '@/hooks/useSendFlowOrigin'
-import { validateIban, validateBankAccount } from '@/utils/bridge-accounts.utils'
+import {
+    lacksIbanCountry,
+    validateBankAccount,
+    validateIban,
+    withPolishIbanCountry,
+} from '@/utils/bridge-accounts.utils'
 import { scrollClearOfBottomNav } from '@/utils/bottom-nav-clearance.utils'
 import {
     addressCountryAlpha2,
@@ -199,9 +204,40 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                 ...initialData,
                 ...restoredOwnIbanDraft?.values,
             },
-            mode: 'onBlur',
-            reValidateMode: 'onSubmit',
+            // Checked as the user types, so Continue is ready while the cursor is
+            // still in the last field. Checked on blur, it stayed grey until the
+            // user left that field, and a complete form looked refused (TASK-25794).
+            mode: 'onChange',
         })
+
+        /**
+         * The provider's yes for each IBAN, asked once.
+         *
+         * Every keystroke in any field checks the whole form, the IBAN as well,
+         * so without this the provider would be asked again on every keystroke.
+         */
+        const supportedIbans = useRef(new Map<string, Promise<boolean>>())
+        const isSupportedIban = (iban: string) => {
+            const key = iban.replace(/\s+/g, '')
+            let check = supportedIbans.current.get(key)
+            if (!check) {
+                check = validateBankAccount(key)
+                supportedIbans.current.set(key, check)
+                // Only a yes is kept. A failed request (a 503) also reads as
+                // no, so a no is asked again next time, as is a request that threw.
+                const forget = () => supportedIbans.current.delete(key)
+                check.then((supported) => supported || forget(), forget)
+            }
+            return check
+        }
+
+        /**
+         * What a field holds once the user is done with it: trimmed, and a Polish
+         * account number typed without its "PL" gets it, in the field, where the
+         * user can see it.
+         */
+        const settledValue = (name: FieldPath<IBankAccountDetails>, value: string) =>
+            isIban && name === 'accountNumber' ? withPolishIbanCountry(value.trim()) : value.trim()
 
         /**
          * Paying out to your own account, which is what nearly every payout is.
@@ -423,7 +459,9 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
             try {
                 if (!corridor) throw new Error(t('unsupportedCountry'))
                 const accountType = corridor.accountType
-                const accountNumber = data[corridor.accountField]
+                // a submit with Enter does not leave the field, so the "PL" may not be in it yet
+                const typedAccount = data[corridor.accountField]
+                const accountNumber = isIban ? withPolishIbanCountry(typedAccount) : typedAccount
 
                 // uk account numbers may be 6-7 digits, pad to 8 for bridge api
                 const cleanedAccountNumber = isUk
@@ -516,7 +554,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
 
                 const result = await onSuccess(payload as AddBankAccountPayload, {
                     ...data,
-                    iban: isIban ? data.accountNumber || iban || '' : '',
+                    iban: isIban ? accountNumber || iban || '' : '',
                     accountNumber: isIban ? '' : data.accountNumber,
                     sortCode: isUk ? data.sortCode : '',
                     country,
@@ -566,9 +604,12 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                 return
             }
             const kind = smartPasteKindFor(name)
-            const value = (kind ? (extractPaymentValue(result.text, kind) ?? result.text) : result.text).trim()
-            // The form validates on blur and a tap on the button never blurs the
-            // input, so validate here and run what the field's blur runs.
+            const value = settledValue(
+                name,
+                kind ? (extractPaymentValue(result.text, kind) ?? result.text) : result.text
+            )
+            // A tap on the button never blurs the input, so validate and touch
+            // here, and run what the field's blur runs.
             setValue(name, value as PathValue<IBankAccountDetails, TName>, {
                 shouldValidate: true,
                 shouldTouch: true,
@@ -628,14 +669,18 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                                         }
                                         className={twMerge('text-body-s', showPaste && 'pr-12')}
                                         onBlur={async (_e) => {
-                                            // remove any whitespace from the input field
-                                            // note: @dev not a great fix, this should also be fixed in the backend
-                                            if (typeof field.value === 'string') {
-                                                field.onChange(field.value.trim())
+                                            const value =
+                                                typeof field.value === 'string' ? settledValue(name, field.value) : ''
+                                            // Written only when it changes: every write checks the
+                                            // form again, and a tap on Continue blurs the field
+                                            // first, so a needless check could grey the button
+                                            // out under that tap.
+                                            if (typeof field.value === 'string' && value !== field.value) {
+                                                field.onChange(value)
                                             }
                                             field.onBlur()
                                             if (onBlur) {
-                                                await onBlur(typeof field.value === 'string' ? field.value.trim() : '')
+                                                await onBlur(value)
                                             }
                                         }}
                                         rightContent={
@@ -749,8 +794,13 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                                       {
                                           required: t('ibanRequired'),
                                           validate: async (val: string) => {
-                                              const isValidIban = await validateIban(val)
-                                              if (!isValidIban) return t('ibanInvalid')
+                                              const iban = withPolishIbanCountry(val)
+                                              const isValidIban = await validateIban(iban)
+                                              if (!isValidIban) {
+                                                  return lacksIbanCountry(iban)
+                                                      ? t('ibanCountryLetters')
+                                                      : t('ibanInvalid')
+                                              }
 
                                               // SEPA routes by IBAN — the country picked on the
                                               // previous screen is cosmetic for a EUR payout. Don't
@@ -758,7 +808,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                                               // false-rejected a German IBAN with Spain selected, and
                                               // blocked UK users withdrawing EUR to a GB IBAN. Gate on
                                               // actual support instead (BE allowedCountries: SEPA/US/CA).
-                                              const isSupported = await validateBankAccount(val)
+                                              const isSupported = await isSupportedIban(iban)
                                               if (!isSupported) return t('ibanUnsupported')
 
                                               return true

@@ -250,10 +250,59 @@ describe('apiFetch', () => {
                     status_code: 200,
                     server_duration_ms: 12.4,
                     outcome: 'success',
+                    sample_rate: 0.02,
                 })
             )
             expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('alice')
             expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('secret')
+        })
+
+        it('drops api_request_completed when outside the 2% sample', async () => {
+            jest.spyOn(Math, 'random').mockReturnValue(0.05)
+            mockFetchWithSentry.mockResolvedValueOnce({
+                ok: true,
+                status: 200,
+                headers: new Headers(),
+            } as Response)
+
+            await apiFetch('/users/me')
+
+            expect(mockCapture).not.toHaveBeenCalled()
+        })
+
+        it('samples slow api_request_problem at 10% while keeping 5xx at 100%', async () => {
+            let tick = 0
+            jest.spyOn(performance, 'now').mockImplementation(() => {
+                // First two calls (startedAt, authWaitMs) at 0ms; finishedAt at 2500ms.
+                const step = tick++ % 3
+                return step === 2 ? 2_500 : 0
+            })
+
+            // Slow 200 sampled OUT (random = 0.5 >= 0.1) -> no problem event
+            jest.spyOn(Math, 'random').mockReturnValue(0.5)
+            mockFetchWithSentry.mockResolvedValueOnce({ ok: true, status: 200, headers: new Headers() } as Response)
+            await apiFetch('/users/me')
+            expect(mockCapture).not.toHaveBeenCalled()
+
+            // Slow 200 sampled IN (first random = 0.5 drops completed, second = 0.05 keeps slow problem)
+            jest.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0.05)
+            mockFetchWithSentry.mockResolvedValueOnce({ ok: true, status: 200, headers: new Headers() } as Response)
+            await apiFetch('/users/me')
+            expect(mockCapture).toHaveBeenCalledTimes(1)
+            expect(mockCapture).toHaveBeenCalledWith(
+                'api_request_problem',
+                expect.objectContaining({ route: '/users/me', problem: 'slow', sample_rate: 0.1 })
+            )
+
+            // Slow 500 ALWAYS emits even when random = 0.99 (no sample_rate property)
+            mockCapture.mockClear()
+            jest.spyOn(Math, 'random').mockReturnValue(0.99)
+            mockFetchWithSentry.mockResolvedValueOnce({ ok: false, status: 503, headers: new Headers() } as Response)
+            await apiFetch('/users/me')
+            expect(mockCapture).toHaveBeenCalledTimes(1)
+            const [, props] = mockCapture.mock.calls[0]
+            expect(props).toMatchObject({ route: '/users/me', status_code: 503, problem: 'server_error' })
+            expect(props).not.toHaveProperty('sample_rate')
         })
 
         it('captures every network failure outside the uniform sample', async () => {

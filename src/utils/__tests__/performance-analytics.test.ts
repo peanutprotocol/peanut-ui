@@ -1,4 +1,12 @@
-import { apiRouteTemplate, parseServerTiming, screenTemplate, shouldSampleApiRequest } from '../performance-analytics'
+import {
+    apiRouteTemplate,
+    parseServerTiming,
+    sampleWebVitals,
+    screenTemplate,
+    shouldSampleApiRequest,
+    shouldSampleScreenTransition,
+    shouldSampleSlowApiProblem,
+} from '../performance-analytics'
 
 describe('performance analytics templates', () => {
     it('templates identifiers by position and removes queries', () => {
@@ -58,8 +66,27 @@ describe('performance analytics templates', () => {
         expect(parseServerTiming('cache;desc="hit"')).toBeUndefined()
     })
 
-    it('uses a uniform ten percent request sample', () => {
-        expect(shouldSampleApiRequest(() => 0.099)).toBe(true)
-        expect(shouldSampleApiRequest(() => 0.1)).toBe(false)
+    it('uses a uniform two percent request sample', () => {
+        expect(shouldSampleApiRequest(() => 0.019)).toBe(true)
+        expect(shouldSampleApiRequest(() => 0.02)).toBe(false)
+    })
+
+    it('uses a uniform ten percent sample for slow API problems and screen transitions', () => {
+        expect(shouldSampleSlowApiProblem(() => 0.099)).toBe(true)
+        expect(shouldSampleSlowApiProblem(() => 0.1)).toBe(false)
+        expect(shouldSampleScreenTransition(() => 0.099)).toBe(true)
+        expect(shouldSampleScreenTransition(() => 0.1)).toBe(false)
+    })
+
+    it('samples $web_vitals at fifteen percent and leaves other events untouched', () => {
+        const vitals = { event: '$web_vitals', properties: { $web_vitals_LCP_value: 1200 } }
+        expect(sampleWebVitals(vitals, () => 0.149)).toEqual({
+            event: '$web_vitals',
+            properties: { $web_vitals_LCP_value: 1200, sample_rate: 0.15 },
+        })
+        expect(sampleWebVitals(vitals, () => 0.15)).toBeNull()
+
+        const other = { event: '$pageview', properties: { $current_url: 'https://peanut.me/home' } }
+        expect(sampleWebVitals(other, () => 0.99)).toBe(other)
     })
 })

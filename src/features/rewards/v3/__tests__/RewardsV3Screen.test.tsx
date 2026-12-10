@@ -231,11 +231,11 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
 
     it.each([
         // the moved balance and what was earned before it are one row: $265.97 + $9.41
-        ['earned $275.38, $265.97 moved', REWARDS_CUTOVER_MOST_UNCLAIMED.after, '$275.38'],
-        ['earned $816.75, $0.02 moved', REWARDS_CUTOVER_MOST_CLAIMED.after, '$816.75'],
-        ['the airdrop only', REWARDS_CUTOVER_AIRDROP_ONLY.after, '$10.00'],
-        ['rewards earned since, and a balance moved', REWARDS_LEGACY, '$23.18'],
-    ])('the history rows add up to earned so far: %s', async (_who, data, lastSeason) => {
+        ['earned $275.38, $265.97 moved', REWARDS_CUTOVER_MOST_UNCLAIMED.after, '$275.38', 'Partly spent'],
+        ['earned $816.75, $0.02 moved', REWARDS_CUTOVER_MOST_CLAIMED.after, '$816.75', 'Partly spent'],
+        ['the airdrop only', REWARDS_CUTOVER_AIRDROP_ONLY.after, '$10.00', 'Available'],
+        ['rewards earned since, and a balance moved', REWARDS_LEGACY, '$23.18', 'Partly spent'],
+    ])('the history rows add up to earned so far: %s', async (_who, data, lastSeason, status) => {
         await renderScreen(data)
         fireEvent.click(screen.getByTestId('rewards-earned'))
         // no row of its own for the moved balance
@@ -244,7 +244,8 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
         // one row like the others, with the moved balance's status and no tap. no expiry: the total sums lots
         // with different dates and money already spent; the balance card names the next expiry
         const row = screen.getByTestId('rewards-history-earned-last-season')
-        expect(row).toHaveTextContent(new RegExp(`^Earned last seasonAvailable\\${lastSeason}$`))
+        // money earned before the cutover is not left to spend, so that part makes the row partly spent
+        expect(row).toHaveTextContent(new RegExp(`^Earned last season${status}\\${lastSeason}$`))
         expect(row).not.toHaveAttribute('role')
         expect(historyCents()).toBe(Math.round(data.earnedSoFarUsd * 100))
         expect(cents(screen.getByTestId('rewards-earned').textContent)).toBe(Math.round(data.earnedSoFarUsd * 100))

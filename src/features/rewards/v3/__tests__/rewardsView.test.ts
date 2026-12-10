@@ -359,7 +359,8 @@ describe('earnedLastSeasonRow', () => {
             // 10.78 earned before + the 8.40 and 4.00 lots
             amountUsd: 23.18,
             refusedUsd: 0,
-            partlySpent: false,
+            // the 10.78 earned before is not left to spend
+            partlySpent: true,
             // no date on a sum of lots with different dates and money already spent
             expiresAt: null,
         })
@@ -372,12 +373,15 @@ describe('earnedLastSeasonRow', () => {
         const spent = { ...airdrop, state: 'SPENT' as const, spentUsd: 4 }
         const expired = { ...airdrop, state: 'EXPIRED' as const }
         const sooner = '2026-12-20T12:00:00.000Z'
-        expect(row([referral, airdrop])).toEqual(['AVAILABLE', false, null, 23.18])
+        // the $10.78 earned before the cutover was already spent, so the $23.18 total is only partly left
+        expect(row([referral, airdrop])).toEqual(['AVAILABLE', true, null, 23.18])
+        // nothing earned before and nothing spent: all of it is left
+        expect(row([referral, airdrop], 0)).toEqual(['AVAILABLE', false, null, 12.4])
         // Chip's case: $10.78 earned before, a lot that expires on 20 Dec and one that expires later. the
         // $23.18 total carries no date, or it would read as all of it expiring on 20 Dec
         expect(row([referral, { ...airdrop, state: 'EXPIRING', expiresAt: sooner }])).toEqual([
             'AVAILABLE',
-            false,
+            true,
             null,
             23.18,
         ])
@@ -386,6 +390,25 @@ describe('earnedLastSeasonRow', () => {
         expect(row([spent])).toEqual(['SPENT', false, null, 14.78])
         expect(row([expired])).toEqual(['EXPIRED', false, null, 14.78])
         expect(row([spent, expired])).toEqual(['EXPIRED', false, null, 18.78])
+    })
+
+    it("is partly spent when the total is more than what is left (Kush's account: $325.02 earned, $265.97 left)", () => {
+        const moved = { ...airdrop, amountUsd: 265.97, spentUsd: 0 }
+        expect(row([moved], 59.05)).toEqual(['AVAILABLE', true, null, 325.02])
+    })
+
+    it('is not partly spent when part of it expired and nothing was spent', () => {
+        const expired = { ...airdrop, state: 'EXPIRED' as const, amountUsd: 10, spentUsd: 0 }
+        const left = { ...referral, amountUsd: 5, spentUsd: 0 }
+        expect(row([expired, left], 0)).toEqual(['AVAILABLE', false, null, 15])
+    })
+
+    it('reads all of it left when nothing was spent, whatever the float sum (0.7 + 0.1)', () => {
+        const lots = [
+            { ...airdrop, amountUsd: 0.7, spentUsd: 0 },
+            { ...airdrop, amountUsd: 0.1, spentUsd: 0 },
+        ]
+        expect(row(lots, 0)).toEqual(['AVAILABLE', false, null, 0.8])
     })
 
     it('is a record with no badge when no balance moved, and null when there is nothing to show', () => {

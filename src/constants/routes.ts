@@ -66,6 +66,7 @@ export const DEDICATED_ROUTES = [
     'peanut-card',
     'request-links',
     'self-custody',
+    'tools', // standalone SEO calculators (web-only)
     'app-help', // static help article JSON for the in-app help drawer
 
     // Future SEO routes (pre-register so catch-all doesn't intercept)
