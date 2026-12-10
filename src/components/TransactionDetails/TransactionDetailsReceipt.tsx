@@ -188,7 +188,8 @@ export const TransactionDetailsReceipt = ({
             <PerkRewardReceipt
                 transaction={transaction}
                 perkRewardData={perkRewardData}
-                amountDisplay={amountDisplay}
+                // a payback is money received, signed like the common receipt's head; a perk keeps its bare amount
+                amountDisplay={isRewardPayback(transaction) ? `${headSign}${amountDisplay}` : amountDisplay}
                 contentRef={contentRef}
                 className={className}
                 actions={
