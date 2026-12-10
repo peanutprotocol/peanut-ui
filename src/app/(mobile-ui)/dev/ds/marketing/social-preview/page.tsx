@@ -38,8 +38,6 @@ const LOCKUP_SPEC: [string, string][] = [
 // the live example: es-AR D-A, because VIVÍS shows the accent drop and EXTERIOR does not
 const EXAMPLE_LOCALE = 'es-AR'
 const EXAMPLE_WIDTH = 280
-// the card renderer's Knerd box starts 0.22 em above the glyphs (render/primitives.tsx KnerdWord)
-const KNERD_BOX_TOP_EM = 0.22
 
 // chat apps crop the centred 630 px square (ruling 8)
 const squareStyle: CSSProperties = {
@@ -52,7 +50,7 @@ function LockupExample() {
     const lines = spec.t === 'default' ? spec.lines : []
     const size = Math.min(...lines.map(({ word }) => knerdFit(word, EXAMPLE_WIDTH, 96)))
     const { labelSize, placements, bottom } = placeLockups(lines, 0, size)
-    const boxStyle: CSSProperties = { height: bottom + KNERD_BOX_TOP_EM * size }
+    const boxStyle: CSSProperties = { height: bottom }
     const labelStyle = (top: number): CSSProperties => ({
         top,
         left: LOCKUP.labelIndent,
@@ -61,7 +59,7 @@ function LockupExample() {
         letterSpacing: LOCKUP.labelLetterSpacing,
         lineHeight: LOCKUP.labelLineHeight,
     })
-    const wordStyle = (top: number): CSSProperties => ({ top, fontSize: size, paddingTop: KNERD_BOX_TOP_EM * size })
+    const wordStyle = (top: number): CSSProperties => ({ top, fontSize: size })
 
     return (
         <div className="overflow-hidden rounded-sm bg-background-brand p-6">
