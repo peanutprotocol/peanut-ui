@@ -1,4 +1,5 @@
 import { defaultCard, unreadableCard } from './default'
+import { profileCard } from './profile'
 import type { CardLocale, CardResult, SubjectKind, SubjectOf } from '../types'
 
 export type CardBuilder<K extends SubjectKind> = (subject: SubjectOf<K>, locale: CardLocale) => CardResult
@@ -10,4 +11,5 @@ export type CardBuilder<K extends SubjectKind> = (subject: SubjectOf<K>, locale:
 export const KIND_BUILDERS: { [K in SubjectKind]?: CardBuilder<K> } = {
     default: defaultCard,
     unreadable: unreadableCard,
+    profile: profileCard,
 }

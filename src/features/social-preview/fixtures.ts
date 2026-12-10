@@ -38,4 +38,15 @@ export const FIXTURES: PreviewFixture[] = [
         },
     },
     { id: 'default.unreadable', subject: { kind: 'unreadable' } },
+    // P, the profile card, in the owner's language (no mock: it keeps its pre-sweep look)
+    { id: 'P.en', subject: { kind: 'profile', person: { name: 'kkonrad' }, initiatorLocale: 'en' } },
+    { id: 'P.es-419', subject: { kind: 'profile', person: { name: 'kkonrad' }, initiatorLocale: 'es-MX' } },
+    { id: 'P.es-AR', subject: { kind: 'profile', person: { name: 'kkonrad' }, initiatorLocale: 'es-AR' } },
+    { id: 'P.pt-BR', subject: { kind: 'profile', person: { name: 'kkonrad' }, initiatorLocale: 'pt-BR' } },
+    // an API without initiatorLocale yet, and a language with no cards: English
+    { id: 'P.no-locale', subject: { kind: 'profile', person: { name: 'kkonrad' } } },
+    { id: 'P.unknown-locale', subject: { kind: 'profile', person: { name: 'kkonrad' }, initiatorLocale: 'fr-FR' } },
+    // the widest 12-character handle the signup rule allows
+    { id: 'P.long-name', subject: { kind: 'profile', person: { name: 'mmmmmmmmmmmm' }, initiatorLocale: 'pt-BR' } },
+    { id: 'P.short-name', subject: { kind: 'profile', person: { name: 'hugo' }, initiatorLocale: 'es-AR' } },
 ]

@@ -2,7 +2,7 @@
 import { FIXTURES } from '../fixtures'
 import { openCard } from '../seal'
 import { socialPreview } from '../social-preview'
-import type { PreviewSubject } from '../types'
+import type { Audience, PreviewSubject } from '../types'
 
 type Image = { url: string; width?: number; height?: number; alt?: string }
 const images = (value: unknown) => value as Image[]
@@ -30,10 +30,11 @@ describe('socialPreview', () => {
                 description: preview.description,
             })
             expect(ogImage).toMatchObject({ width: 1200, height: 630 })
-            expect(ogImage.url).toMatch(/^\/api\/og\/page\?t=[A-Za-z0-9_-]+$/)
+            const audience = ogImage.url.match(/^\/api\/og\/(page|card)\?t=[A-Za-z0-9_-]+$/)?.[1] as Audience
+            expect(audience).toBeDefined()
             expect(twitterImage.url).toBe(ogImage.url)
             expect(twitterImage.alt).toBe(ogImage.alt)
-            expect(openCard(tokenOf(ogImage.url), 'page')).not.toBeNull()
+            expect(openCard(tokenOf(ogImage.url), audience)).not.toBeNull()
         }
     )
 

@@ -56,6 +56,8 @@ export type ApiUser = {
      * fields — the FE renders this directly as the "verified" badge.
      */
     isVerified: boolean
+    /** App language of this user, for link previews (BCP 47). Absent on an older API; null when unknown. */
+    initiatorLocale?: string | null
     badges?: Array<{
         code: string
         name: string

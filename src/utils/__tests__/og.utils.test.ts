@@ -28,13 +28,10 @@ describe('buildOgImageUrl', () => {
         expect(p.get('token')).toBeNull()
     })
 
-    it('request + peanut username + amount 0 (address/profile request)', () => {
-        const p = parse(
-            buildOgImageUrl({ type: 'request', username: 'kkonrad', amount: '0', isPeanutUsername: true }, SITE_URL)
-        ).searchParams
+    it('request + amount 0 (address request)', () => {
+        const p = parse(buildOgImageUrl({ type: 'request', username: 'kkonrad', amount: '0' }, SITE_URL)).searchParams
         expect(p.get('type')).toBe('request')
         expect(p.get('amount')).toBe('0')
-        expect(p.get('isPeanutUsername')).toBe('true')
     })
 
     it('invite has no type param and sets isInvite', () => {
@@ -46,10 +43,7 @@ describe('buildOgImageUrl', () => {
 
     it('omits empty amount/token and false flags', () => {
         const p = parse(
-            buildOgImageUrl(
-                { type: 'send', username: '', amount: '', token: undefined, isReceipt: false, isPeanutUsername: false },
-                SITE_URL
-            )
+            buildOgImageUrl({ type: 'send', username: '', amount: '', token: undefined, isReceipt: false }, SITE_URL)
         ).searchParams
         expect([...p.keys()]).toEqual(['type'])
     })

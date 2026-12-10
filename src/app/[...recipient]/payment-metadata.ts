@@ -7,6 +7,8 @@ import { parseAmountAndToken } from '@/lib/url-parser/parser'
 import { buildOgImageUrl } from '@/utils/og.utils'
 import { couldBeRecipient, isReservedRoute } from '@/constants/routes'
 import { isRequestToken } from '@/utils/request-token.utils'
+import { socialPreview } from '@/features/social-preview/social-preview'
+import { loadProfileSubject } from '@/features/social-preview/subjects/profile'
 
 const NOINDEX = { index: false, follow: false } as const
 const NOINDEX_META = { robots: NOINDEX, alternates: { canonical: null } } as const
@@ -63,11 +65,13 @@ export async function buildPaymentMetadata(segments: string[] | undefined, charg
     const isEnsName = recipient.endsWith('.eth')
     const isAddressOrEns = isEthAddress || isEnsName
 
-    // If params length is 1 that means its a profile link
-    const isPeanutUsername = segments.length === 1 && !isEthAddress && !isEnsName
+    // A bare username is a profile link: the profile card (P), in the owner's language
+    if (segments.length === 1 && !isAddressOrEns && !chargeId) {
+        return { ...socialPreview(await loadProfileSubject(recipient)), ...NOINDEX_META }
+    }
 
     // Determine if we should generate custom OG image
-    const shouldGenerateCustomOG = amount || isAddressOrEns || chargeId || isPeanutUsername
+    const shouldGenerateCustomOG = amount || isAddressOrEns || chargeId
 
     let isPaid = false
     let ogImageUrl = '/metadata-img.png' // Default fallback
@@ -117,7 +121,6 @@ export async function buildPaymentMetadata(segments: string[] | undefined, charg
                     token: amount && token ? token.toUpperCase() : undefined,
                     // only a receipt when there's a chargeId AND it's paid
                     isReceipt: Boolean(chargeId && isPaid),
-                    isPeanutUsername,
                 },
                 siteUrl
             )

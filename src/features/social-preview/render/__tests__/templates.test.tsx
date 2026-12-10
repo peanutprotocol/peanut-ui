@@ -22,6 +22,9 @@ describe('card templates', () => {
                 expect(text.split(word)).toHaveLength(3)
             }
         }
+        if (spec.t === 'profile') {
+            for (const line of [spec.lead, spec.name.toUpperCase(), spec.with]) expect(text).toContain(line)
+        }
     })
 
     it.each(cards)('%s draws only committed art, inlined as data URIs', (_id, { spec }) => {
@@ -30,6 +33,18 @@ describe('card templates', () => {
 
         expect(sources.length).toBeGreaterThan(0)
         for (const src of sources) expect(src).toMatch(/^data:image\/(svg\+xml|png|jpeg);base64,/)
+    })
+
+    it('P fits a long name to the card and keeps a short one at 150 px', () => {
+        const sizeOf = (id: string) => {
+            const [, { spec }] = cards.find(([cardId]) => cardId === id)!
+            const { container } = render(cardElement(spec))
+            return Number.parseFloat(container.querySelector('h2')!.style.fontSize)
+        }
+
+        expect(sizeOf('P.en')).toBe(150)
+        expect(sizeOf('P.long-name')).toBeLessThan(150)
+        expect(sizeOf('P.long-name')).toBeGreaterThan(90)
     })
 
     it('D-A paints the labels last, over the Knerd words and the mascot (satori has no z-index)', () => {

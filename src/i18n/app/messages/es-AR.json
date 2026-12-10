@@ -2612,6 +2612,10 @@
                 "label": "Pagá donde",
                 "word": "VIVÍS"
             }
+        },
+        "profile": {
+            "lead": "Enviá o pedí dinero",
+            "description": "Enviale o pedile dinero a {name} con un toque."
         }
     }
 }

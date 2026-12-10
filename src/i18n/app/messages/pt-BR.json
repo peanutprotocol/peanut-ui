@@ -5951,6 +5951,12 @@
                 "label": "Pague onde",
                 "word": "VIVE"
             }
+        },
+        "profile": {
+            "lead": "Envie ou peça dinheiro",
+            "with": "com",
+            "title": "{name} no Peanut",
+            "description": "Envie ou peça dinheiro para {name} com um toque."
         }
     }
 }

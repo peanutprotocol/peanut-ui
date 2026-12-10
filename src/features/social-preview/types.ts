@@ -84,10 +84,14 @@ export type Lockup = { label: string; word: string }
 type Base = { v: 1; audience: Audience; locale: CardLocale; alt: string }
 
 // One member per template. Each card PR adds its template here and to CARD_TEMPLATES.
-export type CardSpec = Base & { t: 'default'; lines: [Lockup, Lockup] } // D-A
+export type CardSpec = Base &
+    (
+        | { t: 'default'; lines: [Lockup, Lockup] } // D-A
+        | { t: 'profile'; lead: string; name: string; with: string } // P
+    )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
-export const CARD_TEMPLATES: Record<CardSpec['t'], true> = { default: true }
+export const CARD_TEMPLATES: Record<CardSpec['t'], true> = { default: true, profile: true }
 
 export type CardResult = {
     spec: CardSpec

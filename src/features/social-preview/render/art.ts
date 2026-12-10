@@ -15,6 +15,9 @@ export const ART_FILES = {
     'coin-usd-face': 'src/assets/onboarding/coin-usd-face.svg',
     star: 'src/assets/illustrations/star.svg',
     'peanut-waving-hello': 'src/features/social-preview/assets/peanut-waving-hello.png',
+    wordmark: 'src/assets/brand/wordmark.svg',
+    'peanut-icon': 'public/icons/peanut-icon.svg',
+    scribble: 'public/scribble.svg',
 } as const
 
 export type ArtKey = keyof typeof ART_FILES
