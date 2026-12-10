@@ -122,12 +122,12 @@
                 <key>NSPrivacyCollectedDataType</key>
                 <string>NSPrivacyCollectedDataTypeDeviceID</string>
                 <key>NSPrivacyCollectedDataTypeLinked</key>
-                <false/>
+                <true/>
                 <key>NSPrivacyCollectedDataTypeTracking</key>
                 <true/>
                 <key>NSPrivacyCollectedDataTypePurposes</key>
                 <array>
-                    <string>NSPrivacyCollectedDataTypePurposeThirdPartyAdvertising</string>
+                    <string>NSPrivacyCollectedDataTypePurposeDeveloperAdvertising</string>
                 </array>
             </dict>
         </array>

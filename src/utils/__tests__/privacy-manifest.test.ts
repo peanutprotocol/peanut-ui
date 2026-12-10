@@ -33,6 +33,14 @@ describe('iOS privacy manifest', () => {
             .map((entry) => entry.match(/<key>NSPrivacyCollectedDataType<\/key>\s*<string>([^<]+)<\/string>/)?.[1])
 
         expect(trackingTypes).toEqual(['NSPrivacyCollectedDataTypeDeviceID'])
+
+        const deviceIdEntry =
+            collectedTypesSection
+                .split('<dict>')
+                .slice(1)
+                .find((entry) => entry.includes('<string>NSPrivacyCollectedDataTypeDeviceID</string>')) ?? ''
+        expect(deviceIdEntry).toMatch(/<key>NSPrivacyCollectedDataTypeLinked<\/key>\s*<true\/>/)
+        expect(deviceIdEntry).toContain('<string>NSPrivacyCollectedDataTypePurposeDeveloperAdvertising</string>')
     })
 
     it('declares each collected data type once', () => {
