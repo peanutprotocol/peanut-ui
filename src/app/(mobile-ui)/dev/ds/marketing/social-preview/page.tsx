@@ -65,7 +65,7 @@ function LockupExample() {
         <div className="overflow-hidden rounded-sm bg-background-brand p-6">
             <div className="relative" style={boxStyle}>
                 {placements.map(({ word, wordTop }) => (
-                    <div key={word} className="absolute left-0" style={wordStyle(wordTop)}>
+                    <div key={word} className="absolute left-0 flex" style={wordStyle(wordTop)}>
                         <Title text={word} />
                     </div>
                 ))}
