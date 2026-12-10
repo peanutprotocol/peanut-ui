@@ -414,13 +414,13 @@ const AmountInput = ({
         if (!row || !symbol || !input || typeof ResizeObserver === 'undefined' || process.env.NODE_ENV === 'test')
             return
         const resize = () => {
-            const available = row.clientWidth - symbol.offsetWidth - (showConversion ? 48 : 0) - 12
+            const available = row.clientWidth - symbol.offsetWidth - 12
             const canvas = document.createElement('canvas')
             const context = canvas.getContext('2d')
             if (!context) return
             context.font = `700 52px ${getComputedStyle(input).fontFamily}`
             const textWidth = context.measureText(fieldText || input.placeholder).width
-            setAmountFontSize(Math.max(20, Math.min(52, (52 * available) / (textWidth + 8))))
+            setAmountFontSize(Math.max(16, Math.min(52, (52 * available) / (textWidth + 8))))
         }
         resize()
         const observer = new ResizeObserver(resize)
@@ -461,106 +461,141 @@ const AmountInput = ({
         >
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-2">
                 <div
-                    ref={amountRowRef}
-                    className={`flex w-full min-w-0 items-center justify-center gap-1 font-bold ${showConversion ? 'pr-12' : ''}`}
+                    className={`grid w-full min-w-0 items-center gap-x-2 ${showConversion ? 'grid-cols-[minmax(0,1fr)_2rem]' : 'grid-cols-1'}`}
                 >
-                    <label
-                        ref={symbolRef}
-                        className={`text-heading-xs ${displayValue ? 'text-foreground-primary' : 'text-foreground-secondary'}`}
-                    >
-                        {displaySymbol}
-                    </label>
+                    <div ref={amountRowRef} className="flex w-full min-w-0 items-center justify-center gap-1 font-bold">
+                        <label
+                            ref={symbolRef}
+                            className={`text-heading-xs ${displayValue ? 'text-foreground-primary' : 'text-foreground-secondary'}`}
+                        >
+                            {displaySymbol}
+                        </label>
 
-                    {/* Input with fake caret */}
-                    <div className="relative min-w-0">
-                        <input
-                            // h-16, not h-12: text-heading-big-input is 52px on a 64px line box, so a
-                            // 48px input clipped the digits at the baseline
-                            className={`h-16 max-w-full bg-transparent text-heading-big-input text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
-                            style={{ fontSize: amountFontSize }}
-                            placeholder={commaLocale ? '0,00' : '0.00'}
-                            onChange={(e) => {
-                                const other = otherCurrencyInAmountText(e.target.value, displaySymbol)
-                                setOtherCurrency(other)
-                                if (other) {
-                                    // the amount before it was meant to be replaced: keeping it would let Send
-                                    // or Enter go on with it while the field says the paste was refused
+                        {/* Input with fake caret */}
+                        <div className="relative min-w-0">
+                            <input
+                                // h-16, not h-12: text-heading-big-input is 52px on a 64px line box, so a
+                                // 48px input clipped the digits at the baseline
+                                className={`h-16 max-w-full bg-transparent text-heading-big-input text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
+                                style={{ fontSize: amountFontSize }}
+                                placeholder={commaLocale ? '0,00' : '0.00'}
+                                onChange={(e) => {
+                                    const other = otherCurrencyInAmountText(e.target.value, displaySymbol)
+                                    setOtherCurrency(other)
+                                    if (other) {
+                                        // the amount before it was meant to be replaced: keeping it would let Send
+                                        // or Enter go on with it while the field says the paste was refused
+                                        isEditingRef.current = true
+                                        setDisplayValue('')
+                                        setDecimalMark(',')
+                                        setExactAmount('')
+                                        setExactSymbol(displaySymbol)
+                                        return
+                                    }
+                                    const local = commaLocale
+                                        ? readDecimalCommaEdit(fieldText, e.target.value, decimalMark)
+                                        : null
+                                    let value = local ? local.text : e.target.value
+                                    // a digit typed after a point the field already shows is not
+                                    // ambiguous: "1.23" then "4" is 1.234 to someone who sees the point
+                                    const typedAfterPoint =
+                                        shownValue.includes('.') &&
+                                        value.length === shownValue.length + 1 &&
+                                        value.startsWith(shownValue)
+                                    // a decimal-comma field has one reading of "15.000": fifteen thousand
+                                    if (!commaLocale && !typedAfterPoint && isAmbiguousAmountText(value)) return
+                                    const maxDecimals = denominations[displaySymbol].decimals
+                                    const formattedAmount = formatTokenAmount(value, maxDecimals, true)
+                                    if (formattedAmount !== undefined) {
+                                        value = formattedAmount === '.' ? '.' : finiteAmountText(formattedAmount)
+                                    }
+                                    // text the parser rejects leaves the field, and who owns it, as it
+                                    // was: one stray letter used to wipe the whole amount (TASK-23499)
+                                    if (value === '' && e.target.value.trim() !== '') return
                                     isEditingRef.current = true
+                                    if (value === shownValue) return
+                                    onAmountTyped?.(displaySymbol)
+                                    // a payer who emptied the field takes the next suggestion
+                                    suggestionArmedRef.current = value === ''
+                                    setDisplayValue(value)
+                                    setDecimalMark(local?.mark ?? ',')
+                                    setExactAmount(value === '.' ? '' : value)
+                                    setExactSymbol(displaySymbol)
+                                }}
+                                ref={inputRef}
+                                data-testid="amount-input"
+                                aria-invalid={otherCurrency ? true : undefined}
+                                aria-describedby={otherCurrency ? otherCurrencyErrorId : undefined}
+                                inputMode="decimal"
+                                type="text"
+                                value={fieldText}
+                                autoComplete="off"
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        e.preventDefault()
+                                        if (onSubmit) onSubmit()
+                                    }
+                                }}
+                                onFocus={() => setIsFocused(true)}
+                                onBlur={() => {
+                                    setIsFocused(false)
+                                    if (onBlur) onBlur()
+                                }}
+                                disabled={disabled}
+                            />
+                            {/* Fake blinking caret shown when not focused and input is empty */}
+                            {!isFocused && !displayValue && (
+                                <div className="pointer-events-none absolute top-1/2 left-0 h-16 w-[1px] -translate-y-1/2 animate-blink bg-action-primary" />
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Amount and exchange share the same grid column; the swap has its own. */}
+                    {/* Conversion */}
+                    {showConversion &&
+                        (conversionPending ? (
+                            <div className="flex justify-center">
+                                <Loading />
+                            </div>
+                        ) : (
+                            <label
+                                className={`min-w-0 text-center text-heading-card ${!Number(rawAlternativeAmount) ? 'text-foreground-secondary' : ''}`}
+                            >
+                                ≈ {alternativeDisplaySymbol} {conversionLabel}{' '}
+                            </label>
+                        ))}
+                    {showConversion && (
+                        <button
+                            type="button"
+                            aria-label={t('amountInput.switchCurrency')}
+                            disabled={disabled || conversionPending || rawAlternativeAmount === null}
+                            className="col-start-2 row-span-2 row-start-1 cursor-pointer transition-opacity duration-instant focus-visible:outline-[3px] focus-visible:outline-action-focus active:opacity-60"
+                            onClick={(e) => {
+                                e.preventDefault()
+                                isEditingRef.current = true
+                                if (!hasValue) {
                                     setDisplayValue('')
                                     setDecimalMark(',')
                                     setExactAmount('')
-                                    setExactSymbol(displaySymbol)
+                                    setExactSymbol(alternativeDisplaySymbol)
+                                    setDisplaySymbol(alternativeDisplaySymbol)
                                     return
                                 }
-                                const local = commaLocale
-                                    ? readDecimalCommaEdit(fieldText, e.target.value, decimalMark)
-                                    : null
-                                let value = local ? local.text : e.target.value
-                                // a digit typed after a point the field already shows is not
-                                // ambiguous: "1.23" then "4" is 1.234 to someone who sees the point
-                                const typedAfterPoint =
-                                    shownValue.includes('.') &&
-                                    value.length === shownValue.length + 1 &&
-                                    value.startsWith(shownValue)
-                                // a decimal-comma field has one reading of "15.000": fifteen thousand
-                                if (!commaLocale && !typedAfterPoint && isAmbiguousAmountText(value)) return
-                                const maxDecimals = denominations[displaySymbol].decimals
-                                const formattedAmount = formatTokenAmount(value, maxDecimals, true)
-                                if (formattedAmount !== undefined) {
-                                    value = formattedAmount === '.' ? '.' : finiteAmountText(formattedAmount)
-                                }
-                                // text the parser rejects leaves the field, and who owns it, as it
-                                // was: one stray letter used to wipe the whole amount (TASK-23499)
-                                if (value === '' && e.target.value.trim() !== '') return
-                                isEditingRef.current = true
-                                if (value === shownValue) return
-                                onAmountTyped?.(displaySymbol)
-                                // a payer who emptied the field takes the next suggestion
-                                suggestionArmedRef.current = value === ''
-                                setDisplayValue(value)
-                                setDecimalMark(local?.mark ?? ',')
-                                setExactAmount(value === '.' ? '' : value)
-                                setExactSymbol(displaySymbol)
+                                if (rawAlternativeAmount === null) return
+                                setDisplayValue(rawAlternativeAmount ?? '')
+                                setDecimalMark(',')
+                                setDisplaySymbol(alternativeDisplaySymbol)
                             }}
-                            ref={inputRef}
-                            data-testid="amount-input"
-                            aria-invalid={otherCurrency ? true : undefined}
-                            aria-describedby={otherCurrency ? otherCurrencyErrorId : undefined}
-                            inputMode="decimal"
-                            type="text"
-                            value={fieldText}
-                            autoComplete="off"
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                    e.preventDefault()
-                                    if (onSubmit) onSubmit()
-                                }
-                            }}
-                            onFocus={() => setIsFocused(true)}
-                            onBlur={() => {
-                                setIsFocused(false)
-                                if (onBlur) onBlur()
-                            }}
-                            disabled={disabled}
-                        />
-                        {/* Fake blinking caret shown when not focused and input is empty */}
-                        {!isFocused && !displayValue && (
-                            <div className="pointer-events-none absolute top-1/2 left-0 h-16 w-[1px] -translate-y-1/2 animate-blink bg-action-primary" />
-                        )}
-                    </div>
-                </div>
-
-                {/* Conversion */}
-                {showConversion &&
-                    (conversionPending ? (
-                        <Loading />
-                    ) : (
-                        <label
-                            className={`text-heading-card ${!Number(rawAlternativeAmount) ? 'text-foreground-secondary' : ''}`}
                         >
-                            ≈ {alternativeDisplaySymbol} {conversionLabel}{' '}
-                        </label>
-                    ))}
+                            <IconComponent
+                                name="arrow-exchange"
+                                className="rotate-90 cursor-pointer"
+                                width={32}
+                                height={32}
+                            />
+                        </button>
+                    )}
+                </div>
 
                 {/* Balance */}
                 {walletBalance &&
@@ -605,41 +640,6 @@ const AmountInput = ({
                     </FieldError>
                 )}
             </div>
-            {/* Conversion toggle */}
-            {showConversion && (
-                <button
-                    type="button"
-                    aria-label={t('amountInput.switchCurrency')}
-                    disabled={disabled || conversionPending || rawAlternativeAmount === null}
-                    className="absolute top-1/2 right-0 -translate-x-1/2 -translate-y-1/2 transform cursor-pointer transition-opacity duration-instant focus-visible:outline-[3px] focus-visible:outline-action-focus active:opacity-60"
-                    onClick={(e) => {
-                        e.preventDefault()
-                        // keep editing state true - user is interacting, prevent sync from initialAmount
-                        // that could cause feedback loops with async URL state updates
-                        isEditingRef.current = true
-                        // If no meaningful value entered, just switch symbol and keep empty
-                        if (!hasValue) {
-                            setDisplayValue('')
-                            setDecimalMark(',')
-                            setExactAmount('')
-                            setExactSymbol(alternativeDisplaySymbol)
-                            setDisplaySymbol(alternativeDisplaySymbol)
-                            return
-                        }
-                        if (rawAlternativeAmount === null) return
-                        setDisplayValue(rawAlternativeAmount ?? '')
-                        setDecimalMark(',')
-                        setDisplaySymbol(alternativeDisplaySymbol)
-                    }}
-                >
-                    <IconComponent
-                        name={'arrow-exchange'}
-                        className="ml-4 rotate-90 cursor-pointer"
-                        width={32}
-                        height={32}
-                    />
-                </button>
-            )}
             {infoContent}
             {showSlider && !!maxAmount && Number.isFinite(maxAmount) && maxAmount > 0 && (
                 <div className="mt-2 h-14">

@@ -5801,6 +5801,53 @@ export const FIXTURES: Record<string, Fixture> = {
             [`GET /rhino/status/${DEMO_ADDRESS}`]: { status: 'completed', amount: 10 },
         },
     },
+    // Regression states for the reported narrow-phone Pay card, not the withdrawal form.
+    ...Object.fromEntries(
+        [
+            ['small', '120', '0.07'],
+            ['reported', '31210.74', '18.13'],
+            ['large', '1234567.89', '717.54'],
+        ].map(([size, arsAmount, usdAmount]) => [
+            `qr-pay-ars-${size}`,
+            {
+                route: '/qr-pay?qrCode=0002010102110015com.mercadopagoPRIVATE53030325802AR&type=MERCADO_PAGO&t=1',
+                about: `Pay an Argentine merchant ARS ${arsAmount} on a narrow phone, with the amount, exchange line and swap icon aligned.`,
+                waitFor: '[data-testid="amount-input"]',
+                responses: {
+                    'GET /users/me': {
+                        residence: verifiedResidence('AR'),
+                        capabilities: {
+                            rails: [
+                                {
+                                    id: 'manteca.mercadopago_qr_ar',
+                                    provider: 'manteca',
+                                    method: 'MERCADOPAGO_QR_AR',
+                                    channel: 'qr-only',
+                                    country: 'AR',
+                                    currency: 'ARS',
+                                    status: 'enabled',
+                                    operations: { pay: 'enabled' },
+                                },
+                            ],
+                            nextActions: [],
+                            restrictions: [],
+                        },
+                    },
+                    'POST /manteca/qr-payment/init': {
+                        code: `FIXTURE_ARS_${size}`,
+                        type: 'QR3_PAYMENT',
+                        paymentRecipientName: 'Kiosco Ejemplo',
+                        paymentAsset: 'ARS',
+                        paymentAssetAmount: arsAmount,
+                        paymentAgainst: 'USDC',
+                        paymentAgainstAmount: usdAmount,
+                        paymentPrice: '1720.57',
+                        expireAt: '2099-12-31T23:59:59Z',
+                    },
+                },
+            },
+        ])
+    ),
     // ---- merchant Pix QR on Avenia, through the neutral pay routes (TASK-24947 M4) ----
     'qr-pay-avenia-form': {
         route: qrPayRoute(PIX_QR_FIXED_AMOUNT),
