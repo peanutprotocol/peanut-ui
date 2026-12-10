@@ -272,7 +272,7 @@
             },
             "rewards": {
                 "title": "Tienes recompensas esperando",
-                "titleAmount": "Tienes {amount} en Recompensas",
+                "titleAmount": "{amount} en Recompensas",
                 "descriptionSpend": "Gástalo en tu próximo pago con tarjeta o QR",
                 "description": "Abre Recompensas para ver lo que has ganado."
             },
@@ -1801,7 +1801,7 @@
             "inviteFriendsCta": "Invita amigos y gana",
             "savedVsCardCents": "¡ahorraste ~{count, plural, one {# centavo} other {# centavos}} comparado con la tarjeta!",
             "savedVsCardDollars": "¡ahorraste ~${amount} comparado con la tarjeta!",
-            "claimReward": "Mantener presionado para reclamar",
+            "claimReward": "Mantén para reclamar",
             "splitThisBill": "Dividir esta cuenta",
             "seeReceipt": "Ver recibo"
         },

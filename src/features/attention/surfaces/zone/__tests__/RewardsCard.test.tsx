@@ -99,8 +99,8 @@ describe('RewardsCard copy', () => {
     // dollars print as on Home in every locale: a period for the cents
     it.each([
         ['en', 'You have $9.12 in Rewards', 'Spend it on your next card or QR payment'],
-        ['es-419', 'Tienes $9.12 en Recompensas', 'Gástalo en tu próximo pago con tarjeta o QR'],
-        ['es-AR', 'Tenés $9.12 en Recompensas', 'Gastalo en tu próximo pago con tarjeta o QR'],
+        ['es-419', '$9.12 en Recompensas', 'Gástalo en tu próximo pago con tarjeta o QR'],
+        ['es-AR', '$9.12 en Recompensas', 'Gastalo en tu próximo pago con tarjeta o QR'],
         ['pt-BR', '$9.12 em Recompensas', 'Gaste no seu próximo pagamento com cartão ou QR'],
     ] as const)('%s names the balance', (locale, wantTitle, wantDescription) => {
         renderCard(locale)

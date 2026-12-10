@@ -157,7 +157,7 @@
             },
             "rewards": {
                 "title": "Tenés recompensas esperando",
-                "titleAmount": "Tenés {amount} en Recompensas",
+                "titleAmount": "{amount} en Recompensas",
                 "descriptionSpend": "Gastalo en tu próximo pago con tarjeta o QR",
                 "description": "Abrí Recompensas para ver lo que ganaste."
             },
@@ -1036,6 +1036,7 @@
         "success": {
             "earnedHoldToClaim": "¡Ganaste ${amount}! Mantené presionado para reclamar tu recompensa.",
             "holdToClaim": "¡Ganaste una recompensa! Mantené presionado para reclamarla.",
+            "claimReward": "Mantené para reclamar",
             "earnedInviteFriends": "¡Ganaste ${amount}! Invitá amigos para ganar aún más.",
             "inviteFriends": "Invitá amigos para ganar aún más recompensas.",
             "inviteFriendsCta": "Invitá amigos y ganá"
