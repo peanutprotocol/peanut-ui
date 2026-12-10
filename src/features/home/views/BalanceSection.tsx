@@ -1,6 +1,5 @@
 'use client'
 
-import { useEffect } from 'react'
 import { Icon, type IconName } from '@/components/Global/Icons/Icon'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import Loading from '@/components/Global/Loading'
@@ -16,7 +15,7 @@ import { homeDrawerOptions } from '../home-drawer-options'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import posthog from 'posthog-js'
-import { balanceBucket, showsAddMoneyPill } from '../addMoneyPill.utils'
+import { showsAddMoneyPill } from '../addMoneyPill.utils'
 import Image from 'next/image'
 import sparkle from '@/assets/illustrations/sparkle.svg'
 
@@ -79,16 +78,6 @@ export function BalanceSection({
     const showPill = !isHidden && showsAddMoneyPill({ isVerified, balance, isFetching, isStale })
     const trackTap = (action: HomeDrawer) =>
         posthog.capture(ANALYTICS_EVENTS.HOME_SUBMENU_TAPPED, { action, add_cta_active: showPill })
-
-    useEffect(() => {
-        if (!showPill || balance === undefined) return
-        posthog.capture(ANALYTICS_EVENTS.HOME_ADD_CTA_SHOWN, {
-            balance_bucket: balanceBucket(balance),
-            label: 'add_money',
-        })
-        // once each time the pink button appears, not on every balance tick
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [showPill])
 
     const openActionDrawer = (drawer: HomeDrawer) => {
         trackTap(drawer)

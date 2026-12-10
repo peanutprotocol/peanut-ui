@@ -193,3 +193,41 @@ it('never samples named events, $pageview or $exception, even at rate 0', async 
     expect(exception?.event).toBe('$exception')
     expect(JSON.stringify(exception)).not.toContain(SECRET)
 })
+
+it('samples $web_vitals at 15% in before_send, keeping redaction and stamping sample_rate', async () => {
+    const { beforeSend } = await loadConfig()
+    const random = jest.spyOn(Math, 'random')
+    const vitals = (): Event => ({
+        event: '$web_vitals',
+        properties: { $current_url: claimUrl, $web_vitals_LCP_value: 1400 },
+    })
+
+    random.mockReturnValue(0.14)
+    const kept = beforeSend(vitals())
+    expect(kept?.event).toBe('$web_vitals')
+    expect(kept?.properties.sample_rate).toBe(0.15)
+    expect(JSON.stringify(kept)).not.toContain(SECRET)
+
+    random.mockReturnValue(0.15)
+    expect(beforeSend(vitals())).toBeNull()
+})
+
+it('drops control_used in before_send on both web and native', async () => {
+    for (const native of ['false', 'true']) {
+        Object.defineProperty(process.env, 'NODE_ENV', { value: 'production', writable: true, configurable: true })
+        process.env.NEXT_PUBLIC_CAPACITOR_BUILD = native
+        process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test'
+        delete process.env.NEXT_PUBLIC_PERF_BARE
+        mockInit.mockClear()
+        jest.isolateModules(() => require('../../../instrumentation-client'))
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        const beforeSend = mockInit.mock.calls[0][1].before_send as BeforeSend
+
+        expect(
+            beforeSend({
+                event: 'control_used',
+                properties: { flow: 'signup', screen_id: 'landing', control: 'continue', action: 'tap' },
+            })
+        ).toBeNull()
+    }
+})

@@ -15,7 +15,9 @@ import { withoutBrowserTracing } from '@/utils/sentry-integrations'
 import { posthogErrorMirror } from '@/utils/sentry-posthog-mirror'
 import { whenIdle } from '@/utils/defer-analytics'
 import { importWithChunkRetry } from '@/utils/chunk-error-recovery'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { startWebVitalsShim, WEB_VITALS_FLUSH_DELAY_MS } from '@/utils/web-vitals-shim'
+import { sampleWebVitals } from '@/utils/performance-analytics'
 import { isMarketingRoute } from '@/utils/marketing-routes'
 import {
     afterLoadIdle,
@@ -112,6 +114,10 @@ if (
             // already funnels through here, so the suppressor needs no call sites.
             before_send: (event) => {
                 if (isPrivateDataPath(window.location.pathname)) return null
+                // Dropped here (0 PostHog readers) so this cost-cleanup PR does not
+                // churn ~85 active KYC/Signup components and 46 test files; full
+                // removal of useKycControl/useSignupControl is a separate follow-up.
+                if (event?.event === ANALYTICS_EVENTS.CONTROL_USED) return null
                 // Handled WebKit/Chromium connectivity blips: Sentry already filters
                 // this class server-side; exception autocapture must not double-report
                 // it here (TASK-22408).
@@ -138,7 +144,9 @@ if (
                 if (suppressDuplicateLogin(event) === null) return null
                 // Sampling runs last, so every kept event is already redacted.
                 const redacted = redactAdClickIds(redactLinkSecrets(redactQrTelemetry(event)))
-                return sampleAutocapture(redactAutocapture(redacted, window.location.href))
+                const sampled = sampleWebVitals(redacted)
+                if (!sampled) return null
+                return sampleAutocapture(redactAutocapture(sampled, window.location.href))
             },
             // Button and link clicks; before_send scrubs their text and attributes.
             // The `autocapture-sample-rate` flag cuts volume without a release.

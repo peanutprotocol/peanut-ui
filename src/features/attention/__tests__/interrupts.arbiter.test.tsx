@@ -570,14 +570,11 @@ test.each([
     }
 )
 
-test('attention_decided still fires, now with shadow: false', async () => {
+test('attention_decided is no longer emitted to PostHog while prompt lifecycle events stay intact', async () => {
     mockState = state({ consent: TERMS_NEEDED })
     await mount()
-    // "The attention_decided event keeps firing on every distinct decision, now with shadow: false"
-    const decided = events('attention_decided')
-    expect(decided.length).toBeGreaterThan(0)
-    expect(decided[0]).toMatchObject({ shadow: false, interrupt: 'legal-reconsent' })
-    expect(decided.some((payload) => payload.shadow === true)).toBe(false)
+    expect(events('attention_decided')).toEqual([])
+    expect(events('attention_shown')).toHaveLength(1)
 })
 
 test('parity: every ask with an interrupt surface has a component in the real INTERRUPT_SURFACES', () => {

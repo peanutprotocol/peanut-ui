@@ -1,7 +1,11 @@
 'use client'
 
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
-import { screenTemplate } from '@/utils/performance-analytics'
+import {
+    SCREEN_TRANSITION_SAMPLE_RATE,
+    screenTemplate,
+    shouldSampleScreenTransition,
+} from '@/utils/performance-analytics'
 import { usePathname } from 'next/navigation'
 import { parseAsString, useQueryStates } from 'nuqs'
 import posthog from 'posthog-js'
@@ -197,12 +201,14 @@ export function ScreenTransitionTracker() {
                     clearTimeout(pendingExpiryRef.current)
                     pendingExpiryRef.current = null
                 }
+                if (!shouldSampleScreenTransition()) return
                 posthog.capture(ANALYTICS_EVENTS.SCREEN_TRANSITION_COMPLETED, {
                     from_screen: pending.fromScreen,
                     to_screen: screen,
                     duration_ms: Math.max(0, Math.round(now() - pending.startedAt)),
                     trigger: pending.trigger,
                     measurement: 'route_shell_double_raf',
+                    sample_rate: SCREEN_TRANSITION_SAMPLE_RATE,
                 })
             })
         })
