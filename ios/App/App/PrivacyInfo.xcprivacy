@@ -2,21 +2,24 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
     The app target's own privacy manifest. Bundled SDKs (Capacitor, OneSignal,
-    Sentry, Sumsub, Crisp) ship their own. Tracking is declared true because
-    Peanut requests ATT post-signup (outside EU/EEA/UK) and only collects IDFA
-    or sends conversion events when the user explicitly authorizes ATT
-    (peanut-api-ts src/ad-measurement/policy.ts).
+    Sentry, Sumsub, Crisp) ship their own.
+    NSPrivacyTracking stays false and NSPrivacyTrackingDomains is absent: the
+    app connects to no tracking domain (GA is off in Capacitor builds). Our
+    backend sends hashed email and conversion events to ad networks (Meta CAPI,
+    X) only after the user authorizes ATT (peanut-api-ts
+    src/ad-measurement/policy.ts). Apple rejects true with no domains
+    (ITMS-91064), and TN3181 says to set false when the app connects to no
+    tracking domain. Never list api.peanut.me: iOS blocks listed domains for
+    users who decline ATT.
     Collected data types are what the app's own code collects; keep them in
-    step with the App Store Connect privacy label. Email, product interaction
-    and other financial info are also used for tracking: hashed email and
-    conversion events go to ad networks (Meta CAPI, X) after ATT.
+    step with the App Store Connect privacy label. The data types flagged as
+    tracking (email, product interaction, other financial info, IDFA) are the
+    ones that reach ad networks after ATT.
 -->
 <plist version="1.0">
     <dict>
         <key>NSPrivacyTracking</key>
-        <true/>
-        <key>NSPrivacyTrackingDomains</key>
-        <array/>
+        <false/>
         <key>NSPrivacyCollectedDataTypes</key>
         <array>
             <dict>
