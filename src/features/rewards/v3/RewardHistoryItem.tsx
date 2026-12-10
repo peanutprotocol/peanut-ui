@@ -16,12 +16,15 @@ interface RewardHistoryItemProps {
     'data-testid'?: string
 }
 
-/** one reward: why on the first line, its one badge alone on the second, the amount trailing (TransactionCard's shape) */
+/**
+ * one reward: why on the first line, its one badge alone on the second, the amount earned trailing
+ * (TransactionCard's shape), and under the amount the last day to spend what is left of it
+ */
 export function RewardHistoryItem({ row, onExplain, position, 'data-testid': testId }: RewardHistoryItemProps) {
     const t = useReferralOfferTranslations('referralRewards')
-    const { money } = useRewardsFormat()
-    const badge = rewardBadge(row.state)
-    const explainer = rewardExplainer(row.state)
+    const { money, lastUsableDay } = useRewardsFormat()
+    const badge = row.state && rewardBadge(row.state, row.partlySpent)
+    const explainer = row.state && rewardExplainer(row.state)
 
     return (
         <ListItem
@@ -30,8 +33,29 @@ export function RewardHistoryItem({ row, onExplain, position, 'data-testid': tes
             title={
                 row.reason.key === 'reasonInvite' ? t(row.reason.key, { handle: row.reason.handle }) : t(row.reason.key)
             }
-            body={<Badge status={badge.status} customText={t(badge.key)} />}
-            trailing={<span className="text-body-m-semibold">{money(row.amountUsd)}</span>}
+            body={
+                badge ? (
+                    <Badge status={badge.status} customText={t(badge.key)} />
+                ) : (
+                    // a record with no badge keeps the badge line, empty, so every history row has the same
+                    // height (design.md layout: same line count, same slots)
+                    <Badge status="neutral" customText={'\u00A0'} className="invisible" />
+                )
+            }
+            trailing={
+                <div className="flex flex-col items-end">
+                    <span className="text-body-m-semibold">{money(row.amountUsd)}</span>
+                    {row.expiresAt && (
+                        <span className="text-body-s text-foreground-secondary">
+                            {t('expires', {
+                                part: 'all',
+                                amount: money(row.amountUsd),
+                                day: lastUsableDay(row.expiresAt),
+                            })}
+                        </span>
+                    )}
+                </div>
+            }
             onClick={explainer ? () => onExplain(row, explainer) : undefined}
         />
     )

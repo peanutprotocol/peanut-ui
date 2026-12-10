@@ -225,7 +225,7 @@ describe('rewards-v3-example', () => {
         // the avatar wears the same ring and active dot as the row
         expect(within(sheet).getByTestId('friend-progress-ring')).toBeInTheDocument()
         expect(within(sheet).getByRole('img', { name: 'Active' })).toBeInTheDocument()
-        expect(within(sheet).getByText('You earned $20.00 from sam')).toBeInTheDocument()
+        expect(within(sheet).getByText('You earned $20.00 from sam this season')).toBeInTheDocument()
         expect(within(sheet).queryByText('Pending')).not.toBeInTheDocument()
     })
 
@@ -500,7 +500,7 @@ describe('Your circle on /rewards/friends/circle', () => {
         expect(card).not.toHaveClass('-mx-4')
         expect(card).toContainElement(screen.getByTestId('rewards-circle'))
         // filled by column: Active over Not active, then Invited by a friend over Progress to next reward
-        expect(legend).toHaveClass('grid-flow-col', 'grid-cols-2', 'grid-rows-2')
+        expect(legend).toHaveClass('grid-flow-col', 'grid-rows-2', 'justify-between')
         expect(
             within(legend)
                 .getAllByRole('listitem')
@@ -629,15 +629,17 @@ describe('rewards-v3-legacy', () => {
         expect(within(balance).getByText('$12.40 expires Dec 30')).toBeInTheDocument()
     })
 
-    it('lists the migrated lots in the history as one "Added to Rewards" row, Available, with their sum', async () => {
+    it('folds the migrated lots into the "Earned last season" row of the history, Available', async () => {
         renderRoute(REWARDS_LEGACY)
         fireEvent.click(await screen.findByTestId('rewards-earned'))
         const sheet = await screen.findByTestId('rewards-history-sheet')
         expect(within(sheet).getByText('Invite: sam')).toBeInTheDocument()
-        expect(within(sheet).getByText('Added to Rewards')).toBeInTheDocument()
+        expect(within(sheet).queryByText('Added to Rewards')).not.toBeInTheDocument()
+        expect(within(sheet).getByText('Earned last season')).toBeInTheDocument()
         expect(within(sheet).getAllByText('Available')).toHaveLength(2)
-        expect(within(sheet).getByText('$12.40')).toBeInTheDocument()
-        expect(within(sheet).queryByText('$8.40')).not.toBeInTheDocument()
+        // the $12.40 moved plus the $10.78 earned before it
+        expect(within(sheet).getByText('$23.18')).toBeInTheDocument()
+        expect(within(sheet).queryByText('$12.40')).not.toBeInTheDocument()
     })
 
     it('names no old balance, programme or pending amount anywhere on the screen', async () => {

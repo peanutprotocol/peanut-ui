@@ -37,7 +37,7 @@ import { RewardsSeasonRow } from './RewardsSeasonRow'
 import { RewardsSeasonSheet } from './RewardsSeasonSheet'
 import {
     balanceExpiry,
-    earnedBeforeRow,
+    earnedLastSeasonRow,
     friendRewardTotals,
     REWARDS_FRIENDS_PREVIEW,
     rewardHistoryRows,
@@ -85,8 +85,9 @@ export function RewardsV3Screen() {
     const rows = rewardHistoryRows(data.rewards, data.friends, data.paybacks)
     const empty = rewardsEmpty(data)
     const spendUsd = rewardsSpendUsd(data)
-    // before the user's cutover the history has no rows, so the earned row takes no tap and shows no chevron
-    const openHistory = rows.length > 0 ? () => setHistoryOpen(true) : undefined
+    // before the user's cutover the history has no rows, so the earned row takes no tap and shows no chevron.
+    // a moved balance is no row of its own but it is in "Earned last season", so any reward opens the history
+    const openHistory = data.rewards.length > 0 || data.paybacks.length > 0 ? () => setHistoryOpen(true) : undefined
     // a friend row names a next step only while money is on for this user, like a stopped offer otherwise
     const noSteps = offerStopped || !offerLive
     const offer = referralOfferValues()
@@ -237,7 +238,7 @@ export function RewardsV3Screen() {
                 <>
                     <RewardsHistorySheet
                         rows={rows}
-                        earnedBefore={earnedBeforeRow(data)}
+                        earnedLastSeason={earnedLastSeasonRow(data)}
                         open={historyOpen}
                         onClose={() => setHistoryOpen(false)}
                         onExplain={explain}

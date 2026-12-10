@@ -313,12 +313,9 @@ describe('ReceiptActions hierarchy (TASK-22452, TASK-24141)', () => {
             expect(screen.queryByTestId('link-share')).not.toBeInTheDocument()
             // one primary, then More actions
             expect(receiptButtons()).toHaveLength(2)
-            expect(menuRows()).toEqual([
-                'more-action-share-link',
-                'more-action-share-pdf',
-                'more-action-download',
-                'more-action-support',
-            ])
+            // one share row: the link. the pdf stays as a download
+            expect(menuRows()).toEqual(['more-action-share-link', 'more-action-download', 'more-action-support'])
+            expect(screen.queryByTestId('more-action-share-pdf')).not.toBeInTheDocument()
             expect(screen.getByTestId('more-action-share-link')).toHaveTextContent('actions.shareReceipt')
 
             fireEvent.click(primary)
@@ -379,6 +376,8 @@ describe('ReceiptActions hierarchy (TASK-22452, TASK-24141)', () => {
             expect(screen.getByTestId('link-share')).toHaveTextContent('actions.shareReceipt')
             expect(screen.queryByTestId('see-rewards')).not.toBeInTheDocument()
             expect(menuRows()).not.toContain('more-action-share-link')
+            // every other receipt keeps the pdf share in More actions
+            expect(menuRows()).toContain('more-action-share-pdf')
         })
     })
 

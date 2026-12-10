@@ -298,7 +298,8 @@ export function ReceiptActions({
     const moreActions: ReceiptMoreAction[] = []
     if (!isPublic) {
         // the link share a payback moved out of the primary slot
-        if (primaryAction === 'see-rewards' && canShareLink) {
+        const paybackLinkShare = primaryAction === 'see-rewards' && canShareLink
+        if (paybackLinkShare) {
             moreActions.push({
                 icon: 'share',
                 title: t('actions.shareReceipt'),
@@ -323,7 +324,8 @@ export function ReceiptActions({
                 'data-testid': 'more-action-split',
             })
         }
-        if (canSharePdf && primaryAction !== 'share-pdf') {
+        // a payback's menu already shares the receipt by link: one share row, not two (Kush, 10 dec 2026)
+        if (canSharePdf && primaryAction !== 'share-pdf' && !paybackLinkShare) {
             moreActions.push({
                 icon: 'share',
                 title: t('actions.sharePdf'),

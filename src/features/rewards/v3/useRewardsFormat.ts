@@ -16,14 +16,9 @@ export function useRewardsFormat() {
             `$${formatFiniteDisplay(usd, 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'halfExpand' })}`,
         []
     )
-    // an instant (the cutover) shows in the viewer's own time zone, which the intl provider carries
-    const instant = useCallback(
-        // pt-BR's short month ends in its own period ("5 de mar."), which a line without one must not show
-        (iso: string) => withoutTrailingPeriod(format.dateTime(new Date(iso), { day: 'numeric', month: 'short' })),
-        [format]
-    )
     // a calendar date (season end, season start) is the same day everywhere, so it is read in utc
     const calendarDay = useCallback(
+        // pt-BR's short month ends in its own period ("5 de mar."), which a line without one must not show
         (date: string) =>
             withoutTrailingPeriod(format.dateTime(new Date(date), { day: 'numeric', month: 'short', timeZone: 'UTC' })),
         [format]
@@ -42,5 +37,5 @@ export function useRewardsFormat() {
             ),
         [format]
     )
-    return { money, instant, calendarDay, lastUsableDay }
+    return { money, calendarDay, lastUsableDay }
 }

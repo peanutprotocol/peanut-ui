@@ -25,7 +25,7 @@ export function CircleLegend({ sample, showsRing }: CircleLegendProps) {
     const t = useReferralOfferTranslations('referralRewards')
     return (
         <ul
-            className="grid grid-flow-col grid-cols-2 grid-rows-2 gap-x-4 gap-y-2 text-body-xs text-foreground-secondary"
+            className="grid grid-flow-col grid-cols-[repeat(2,minmax(0,auto))] grid-rows-2 justify-between gap-x-4 gap-y-2 text-body-xs text-foreground-secondary"
             data-testid="rewards-circle-legend"
         >
             <li className={ENTRY}>

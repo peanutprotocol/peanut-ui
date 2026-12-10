@@ -33,7 +33,7 @@ import {
     rewardExplainer,
     rewardHistoryRows,
     rewardReasonLabel,
-    earnedBeforeRow,
+    earnedLastSeasonRow,
     rewardsEmpty,
     rewardsSpendUsd,
     rewardsWaitingUsd,
@@ -190,6 +190,11 @@ describe('rewardBadge', () => {
         expect(badge('FORFEITED')).toEqual(['failed', 'Not approved'])
         expect(badge('SPENT')).toEqual(['neutral', 'Spent'])
     })
+
+    it('reads "Partly spent" in the green of "Available" when part of a usable reward is spent', () => {
+        const { status, key } = rewardBadge('AVAILABLE', true)
+        expect([status, catalog[key]]).toEqual(['completed', 'Partly spent'])
+    })
 })
 
 describe('rewardExplainer', () => {
@@ -223,7 +228,7 @@ describe('rewardHistoryRows', () => {
         expect(row(0)).toEqual([[0, 20]])
     })
 
-    it('reads the moved lots as one row with their sum', () => {
+    it('gives the moved lots no row of their own', () => {
         const rows = rewardHistoryRows(REWARDS_LEGACY.rewards, REWARDS_LEGACY.friends, [])
         expect(rows).toEqual([
             {
@@ -233,25 +238,27 @@ describe('rewardHistoryRows', () => {
                 state: 'AVAILABLE',
                 amountUsd: 20,
                 refusedUsd: 0,
-            },
-            {
-                kind: 'reward',
-                id: 'legacy-stateAvailable',
-                reason: { key: 'reasonLegacy' },
-                state: 'AVAILABLE',
-                amountUsd: 12.4,
-                refusedUsd: 0,
+                partlySpent: false,
+                expiresAt: '2027-03-09T12:00:00.000Z',
             },
         ])
     })
 
-    it('keeps an old lot with another badge on its own row', () => {
-        const [referral, airdrop] = REWARDS_LEGACY.rewards.slice(1)
-        const rows = rewardHistoryRows([referral, { ...airdrop, state: 'SPENT' }], [], [])
-        expect(rows.map((row) => [row.kind === 'reward' && row.reason.key, row.state, row.amountUsd])).toEqual([
-            ['reasonLegacy', 'AVAILABLE', 8.4],
-            ['reasonLegacy', 'SPENT', 4],
-        ])
+    it('marks a reward partly spent, and gives it an expiry, only while it can still be spent', () => {
+        const [lot] = REWARDS_LEGACY.rewards
+        const row = (over: Partial<typeof lot>) => {
+            const [r] = rewardHistoryRows([{ ...lot, ...over }], [], [])
+            return r.kind === 'reward' ? [r.partlySpent, r.expiresAt, r.amountUsd] : null
+        }
+        const expiresAt = lot.expiresAt
+        expect(row({})).toEqual([false, expiresAt, 20])
+        expect(row({ spentUsd: 5 })).toEqual([true, expiresAt, 20])
+        expect(row({ state: 'EXPIRING', spentUsd: 5 })).toEqual([true, expiresAt, 20])
+        expect(row({ expiresAt: null })).toEqual([false, null, 20])
+        // nothing left to spend: the status says it all, with no date
+        expect(row({ state: 'SPENT', spentUsd: 20 })).toEqual([false, null, 20])
+        expect(row({ state: 'EXPIRED', spentUsd: 5 })).toEqual([false, null, 20])
+        expect(row({ state: 'LOCKED' })).toEqual([false, null, 20])
     })
 })
 
@@ -335,14 +342,53 @@ describe('rewardsWaitingUsd, the dollars behind home\'s "rewards waiting" card',
     })
 })
 
-describe('earnedBeforeRow', () => {
-    it('is the amount and the cutover date, and null when nothing was earned before', () => {
-        expect(earnedBeforeRow(REWARDS_CUTOVER_MOST_CLAIMED.after)).toEqual({
-            amountUsd: 816.73,
-            at: '2026-12-01T12:00:00.000Z',
+describe('earnedLastSeasonRow', () => {
+    const [, referral, airdrop] = REWARDS_LEGACY.rewards
+    const row = (rewards: (typeof referral)[], earnedBeforeUsd = 10.78) => {
+        const r = earnedLastSeasonRow({ rewards, earnedBeforeUsd })
+        return r && [r.state, r.partlySpent, r.expiresAt, r.amountUsd]
+    }
+
+    it('folds the moved lots into what was earned before the cutover, as one row', () => {
+        expect(earnedLastSeasonRow(REWARDS_LEGACY)).toEqual({
+            kind: 'reward',
+            id: 'earned-last-season',
+            reason: { key: 'earnedLastSeason' },
+            state: 'AVAILABLE',
+            // 10.78 earned before + the 8.40 and 4.00 lots
+            amountUsd: 23.18,
+            refusedUsd: 0,
+            partlySpent: false,
+            expiresAt: referral.expiresAt,
         })
-        expect(earnedBeforeRow(REWARDS_CUTOVER_AIRDROP_ONLY.after)).toBeNull()
-        expect(earnedBeforeRow(REWARDS_NEW_INVITER)).toBeNull()
+        expect(earnedLastSeasonRow(REWARDS_CUTOVER_MOST_CLAIMED.after)?.amountUsd).toBe(816.75)
+        // nothing earned before: the row is the moved airdrop alone
+        expect(earnedLastSeasonRow(REWARDS_CUTOVER_AIRDROP_ONLY.after)?.amountUsd).toBe(10)
+    })
+
+    it('takes its status from the moved lots: usable while any is left, then expired or spent', () => {
+        const spent = { ...airdrop, state: 'SPENT' as const, spentUsd: 4 }
+        const expired = { ...airdrop, state: 'EXPIRED' as const }
+        const sooner = '2026-12-20T12:00:00.000Z'
+        expect(row([referral, airdrop])).toEqual(['AVAILABLE', false, referral.expiresAt, 23.18])
+        // the first usable lot to expire is the date
+        expect(row([referral, { ...airdrop, state: 'EXPIRING', expiresAt: sooner }])).toEqual([
+            'AVAILABLE',
+            false,
+            sooner,
+            23.18,
+        ])
+        expect(row([{ ...referral, spentUsd: 2 }, airdrop])).toEqual(['AVAILABLE', true, referral.expiresAt, 23.18])
+        expect(row([referral, spent])).toEqual(['AVAILABLE', true, referral.expiresAt, 23.18])
+        expect(row([spent])).toEqual(['SPENT', false, null, 14.78])
+        expect(row([expired])).toEqual(['EXPIRED', false, null, 14.78])
+        expect(row([spent, expired])).toEqual(['EXPIRED', false, null, 18.78])
+    })
+
+    it('is a record with no badge when no balance moved, and null when there is nothing to show', () => {
+        expect(row(REWARDS_EXAMPLE.rewards, 93.18)).toEqual([null, false, null, 93.18])
+        expect(earnedLastSeasonRow(REWARDS_NEW_INVITER)).toBeNull()
+        expect(row([], 0)).toBeNull()
     })
 })
 
@@ -359,14 +405,15 @@ describe('rewardReasonLabel', () => {
         expect(catalog.reasonFriend).not.toMatch(/\$|\d|\{/)
     })
 
-    it('names the moved invite balance and the moved airdrop "Added to Rewards"', () => {
+    it('names the moved invite balance and the moved airdrop "Earned last season"', () => {
         expect(rewardReasonLabel({ reason: 'LEGACY_REFERRAL', friendId: null }, friends)).toEqual({
-            key: 'reasonLegacy',
+            key: 'earnedLastSeason',
         })
         expect(rewardReasonLabel({ reason: 'LEGACY_AIRDROP', friendId: null }, friends)).toEqual({
-            key: 'reasonLegacy',
+            key: 'earnedLastSeason',
         })
-        expect(catalog.reasonLegacy).toBe('Added to Rewards')
+        expect(catalog.earnedLastSeason).toBe('Earned last season')
+        expect(catalog.reasonLegacy).toBeUndefined()
     })
 
     it('names the friend an invite Reward came from', () => {
@@ -532,7 +579,7 @@ describe('friend row line and ring', () => {
 
 // decision D2: the user never knew a second programme, so no string of the card, the earned row or the history names one
 describe('the copy of the balance card, the earned row and the history', () => {
-    const KEYS = ['toSpend', 'expires', 'earnedSoFar', 'earnedBefore', 'reasonLegacy'] as const
+    const KEYS = ['toSpend', 'expires', 'earnedSoFar', 'earnedLastSeason', 'statePartlySpent'] as const
     const NAMES_AN_OLD_PROGRAMME =
         /\b(old|legacy|previous|former|program\w*|antig\w+|anterior\w*|viej\w+|velh\w+|legad\w+|pr[eé]vi\w+)\b/i
     const locales = {

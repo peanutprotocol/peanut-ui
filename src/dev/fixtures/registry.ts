@@ -4304,7 +4304,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'rewards-v3-all-states': {
         route: '/rewards',
-        about: 'Referral v3 Rewards with one reward per history badge: On the way, Under review, Available, Expired and Not approved, and a second Not approved reward with nothing paid back ($0.00).',
+        about: 'Referral v3 Rewards with one reward per history badge: On the way, Under review, Available, Partly spent, Expired and Not approved, and a second Not approved reward with nothing paid back ($0.00).',
         responses: { 'GET /rewards': REWARDS_ALL_STATES_REFUSED_UNSPENT },
         completeResponses: ['GET /rewards'],
         views: [
