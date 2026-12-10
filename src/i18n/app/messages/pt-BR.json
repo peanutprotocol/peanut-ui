@@ -3996,7 +3996,8 @@
                 "actingAsIntermediary": "Em nome de quem você envia dinheiro",
                 "nationality": "Sua nacionalidade",
                 "maritalStatus": "Estado civil",
-                "sex": "Gênero"
+                "sex": "Gênero",
+                "foreignTaxCountry": "País de residência fiscal"
             },
             "jobNone": {
                 "last": "Nenhum nos últimos 5 anos",
@@ -4151,7 +4152,11 @@
                 "isFatca": "Tenho cidadania ou residência fiscal nos EUA",
                 "isFep": "Sou obrigado a reportar à UIF",
                 "cityOfBirth": "Cidade de nascimento",
-                "fullName": "Nome completo"
+                "fullName": "Nome completo",
+                "dateOfBirth": "Data de nascimento",
+                "hasForeignTaxRegistration": "Residência fiscal em outro país",
+                "foreignTaxCountry": "País de residência fiscal",
+                "foreignTaxId": "Número fiscal estrangeiro"
             },
             "tax": {
                 "title": {
@@ -5849,6 +5854,9 @@
             "identity_document": "Documento de identidade",
             "payment_purpose": "Motivo do pagamento",
             "sender_relationship": "Relação com quem enviou o dinheiro",
+            "tax_id": "Número fiscal",
+            "birth_details": "Dados de nascimento",
+            "nationality": "Nacionalidade",
             "other": "Outras informações"
         },
         "answerPlaceholder": "Sua resposta",

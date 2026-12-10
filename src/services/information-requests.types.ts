@@ -1,3 +1,5 @@
+import type { PaperworkVerificationField } from '@/app/actions/types/kyc-paperwork-verification.types'
+
 /**
  * A provider's request for more information about the user's own account (a Bridge RFI, mono
  * projects/bridge-rfis.md, sections 3.4 and 3.5, and the phase 3 API plan). The API serves only requests
@@ -22,16 +24,16 @@ export interface InformationRequestSummary {
     provider: 'bridge'
     /** `preparing`: received, the words wait for approval; `open`: the user can answer; `in_review`: answered */
     state: InformationRequestState
-    /** the provider's deadline (ISO 8601) */
-    deadline: string
+    /** the provider's deadline (ISO 8601), or null for an undated due-now customer-record ask */
+    deadline: string | null
     onExpiry: OnExpiry
     itemCount: number
     /** when the request opened (ISO 8601): it places the accounts' Activity rows. An API before it sends none */
     since?: string
 }
 
-/** The answers an item asks for: Bridge's `free_text_explanation` and `document_list`. Every listed kind is required. */
-export type AnswerKind = 'text' | 'document'
+/** The answers an item asks for: text, documents, structured paperwork fields, or a combination. Every listed kind is required. */
+export type AnswerKind = 'text' | 'document' | 'fields'
 
 /**
  * The subject an item is about. It selects our own translated heading; a subject this build does not
@@ -46,6 +48,9 @@ export const INFORMATION_REQUEST_TEMPLATES = [
     'identity_document',
     'payment_purpose',
     'sender_relationship',
+    'tax_id',
+    'birth_details',
+    'nationality',
     'other',
 ] as const
 export type InformationRequestTemplate = (typeof INFORMATION_REQUEST_TEMPLATES)[number]
@@ -57,6 +62,8 @@ export interface InformationRequestItem {
     /** the approved question, in the user's app language */
     question: string
     answerKinds: AnswerKind[]
+    /** structured paperwork fields when `answerKinds` includes `'fields'` */
+    fields?: PaperworkVerificationField[]
 }
 
 /** The last send of the answers, as the API recorded it. */
@@ -72,12 +79,15 @@ export interface InformationRequest extends InformationRequestSummary {
     /** empty unless the request is open */
     items: InformationRequestItem[]
     submission: InformationRequestSubmission | null
+    /** ISO-2 residence country, used to configure country-specific structured fields */
+    residence?: string | null
 }
 
-/** What the user gives for one item: the text as typed and the files, as its kinds ask. */
+/** What the user gives for one item: the text as typed, the files, and structured field answers, as its kinds ask. */
 export interface ItemAnswer {
     text?: string
     files?: File[]
+    fields?: Record<string, string>
 }
 
 /** The API's limits on the answers (mono projects/bridge-rfis.md 9.1). */
@@ -102,6 +112,8 @@ export type AnswerProblem =
     | 'file_too_large'
     | 'files_too_large'
     | 'image_too_small'
+    | 'missing_fields'
+    | 'invalid_field'
 
 /**
  * The outcome of `POST /users/information-requests/:id/answers`.
@@ -115,7 +127,12 @@ export type AnswerProblem =
  */
 export type SendOutcome =
     | { kind: 'sent' }
-    | { kind: 'invalid'; problem: AnswerProblem | 'invalid_answer'; itemId?: string }
+    | {
+          kind: 'invalid'
+          problem: AnswerProblem | 'invalid_answer'
+          itemId?: string
+          fieldErrors?: Record<string, string>
+      }
     | { kind: 'changed' }
     | { kind: 'refused' }
     | { kind: 'failed' }

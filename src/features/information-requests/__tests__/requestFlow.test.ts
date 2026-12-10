@@ -23,6 +23,41 @@ const document: InformationRequestItem = {
     answerKinds: ['document'],
 }
 const both: InformationRequestItem = { id: 'c', template: 'other', question: 'Q', answerKinds: ['text', 'document'] }
+const workFields: InformationRequestItem = {
+    id: 'w',
+    template: 'occupation',
+    question: 'Q',
+    answerKinds: ['fields'],
+    fields: [
+        {
+            key: 'employmentStatus',
+            kind: 'choice',
+            required: true,
+            options: ['employed', 'retired'],
+            value: null,
+        },
+        {
+            key: 'occupation',
+            kind: 'occupation',
+            required: true,
+            options: ['lawyer', 'retired'],
+            everyStatus: false,
+            value: null,
+        },
+    ],
+}
+const taxFields: InformationRequestItem = {
+    id: 't',
+    template: 'tax_id',
+    question: 'Q',
+    answerKinds: ['fields', 'document'],
+    fields: [
+        { key: 'taxId', kind: 'taxId', required: true, format: 'ssn', value: '•••• 1234', masked: true },
+        { key: 'hasForeignTaxRegistration', kind: 'toggle', required: false, value: 'no' },
+        { key: 'foreignTaxCountry', kind: 'country', required: false, value: null },
+        { key: 'foreignTaxId', kind: 'text', required: false, value: null },
+    ],
+}
 const file = (name: string) => new File([new Uint8Array(1)], name, { type: 'application/pdf' })
 const sized = (name: string, size: number, type: string) => ({ name, size, type })
 
@@ -53,6 +88,42 @@ describe('itemAnswered', () => {
         expect(itemAnswered(both, 'typed', [])).toBe(false)
         expect(itemAnswered(both, '', [file('a.pdf')])).toBe(false)
         expect(itemAnswered(both, 'typed', [file('a.pdf')])).toBe(true)
+    })
+
+    it('checks structured fields, respecting jobModeOf, foreign tax conditional fields, and ITIN', () => {
+        expect(itemAnswered(workFields, undefined, [], { employmentStatus: 'employed' })).toBe(false)
+        expect(itemAnswered(workFields, undefined, [], { employmentStatus: 'employed', occupation: 'lawyer' })).toBe(
+            true
+        )
+        expect(itemAnswered(workFields, undefined, [], { employmentStatus: 'retired' })).toBe(true)
+
+        expect(
+            itemAnswered(taxFields, undefined, [file('tax.pdf')], {
+                taxId: '•••• 1234',
+                hasForeignTaxRegistration: 'no',
+            })
+        ).toBe(true)
+        expect(
+            itemAnswered(taxFields, undefined, [file('tax.pdf')], {
+                taxId: '•••• 1234',
+                hasForeignTaxRegistration: 'yes',
+                foreignTaxCountry: 'DE',
+            })
+        ).toBe(false)
+        expect(
+            itemAnswered(taxFields, undefined, [file('tax.pdf')], {
+                taxId: '•••• 1234',
+                hasForeignTaxRegistration: 'yes',
+                foreignTaxCountry: 'DE',
+                foreignTaxId: 'DE12345',
+            })
+        ).toBe(true)
+        expect(
+            itemAnswered(taxFields, undefined, [file('tax.pdf')], {
+                taxId: '912-34-5678',
+                hasForeignTaxRegistration: 'no',
+            })
+        ).toBe(false)
     })
 })
 
@@ -92,6 +163,29 @@ describe('answersToSend', () => {
             { a: [file('x.pdf')], b: [pdf] }
         )
         expect(answers).toEqual({ a: { text: '  from my sister  ' }, b: { files: [pdf] } })
+    })
+
+    it('includes structured fields while excluding hidden conditional fields and untouched masked values', () => {
+        const pdf = file('tax.pdf')
+        const answers = answersToSend(
+            [taxFields],
+            {},
+            { t: [pdf] },
+            {
+                t: {
+                    taxId: '•••• 1234',
+                    hasForeignTaxRegistration: 'no',
+                    foreignTaxCountry: 'FR',
+                    foreignTaxId: 'FR99',
+                },
+            }
+        )
+        expect(answers).toEqual({
+            t: {
+                files: [pdf],
+                fields: { hasForeignTaxRegistration: 'no' },
+            },
+        })
     })
 })
 
@@ -135,8 +229,26 @@ describe('afterSend', () => {
         )
     })
 
+    it('sends the user back to the item whose structured field was refused', () => {
+        expect(
+            afterSend({
+                kind: 'invalid',
+                itemId: 't',
+                problem: 'invalid_field',
+                fieldErrors: { taxId: 'invalid_tax_id' },
+            })
+        ).toEqual({
+            status: { kind: 'ready' },
+            itemFieldErrors: { itemId: 't', fieldErrors: { taxId: 'invalid_tax_id' } },
+        })
+    })
+
     it('reads the request again for a refusal the app checks before it sends', () => {
         expect(afterSend({ kind: 'invalid', itemId: 'a', problem: 'missing_text' }).status).toEqual({
+            kind: 'checking',
+            after: 'changed',
+        })
+        expect(afterSend({ kind: 'invalid', itemId: 't', problem: 'invalid_field' }).status).toEqual({
             kind: 'checking',
             after: 'changed',
         })

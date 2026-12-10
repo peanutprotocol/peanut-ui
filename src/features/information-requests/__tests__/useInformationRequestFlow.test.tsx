@@ -37,6 +37,7 @@ const REQUEST: InformationRequest = {
 }
 
 const DRAFT_KEY = 'peanut:informationRequestDraft:user-1:req-1'
+const FIELDS_DRAFT_KEY = 'peanut:informationRequestFieldsDraft:user-1:req-1'
 const pdf = (name: string) => new File(['%PDF'], name, { type: 'application/pdf' })
 
 function setup(search = '?request=req-1') {
@@ -195,5 +196,89 @@ describe('useInformationRequestFlow', () => {
         await act(() => result.current.send())
         expect(result.current.fileError).toEqual({ itemId: 'address', problem: 'image_too_small' })
         await waitFor(() => expect(urls.at(-1)!.searchParams.get('step')).toBe('2'))
+    })
+
+    describe('structured fields', () => {
+        const STRUCTURED_REQUEST: InformationRequest = {
+            ...REQUEST,
+            residence: 'DE',
+            items: [
+                {
+                    id: 'work',
+                    template: 'occupation',
+                    question: 'Work?',
+                    answerKinds: ['fields'],
+                    fields: [
+                        {
+                            key: 'employmentStatus',
+                            kind: 'choice',
+                            required: true,
+                            options: ['employed', 'retired'],
+                            value: 'employed',
+                        },
+                        {
+                            key: 'occupation',
+                            kind: 'occupation',
+                            required: true,
+                            options: ['lawyer', 'retired'],
+                            everyStatus: false,
+                            value: null,
+                        },
+                    ],
+                },
+                {
+                    id: 'tax',
+                    template: 'tax_id',
+                    question: 'Tax?',
+                    answerKinds: ['fields'],
+                    fields: [{ key: 'taxId', kind: 'taxId', required: true, format: null, value: null }],
+                },
+            ],
+        }
+
+        beforeEach(() => {
+            mockFetchRequest.mockResolvedValue(STRUCTURED_REQUEST)
+        })
+
+        it('seeds defaults, persists field drafts without touching URL, and clears them on send', async () => {
+            mockSendAnswers.mockResolvedValue({ kind: 'sent' })
+            const { result, urls } = setup('?request=req-1')
+            await waitFor(() => expect(result.current.request).toBeDefined())
+            expect(result.current.fields.work.employmentStatus).toBe('employed')
+
+            act(() => result.current.setField('work', 'employmentStatus', 'retired'))
+            expect(result.current.fields.work.occupation).toBe('retired')
+            act(() => result.current.setField('tax', 'taxId', 'DE987654321'))
+
+            expect(JSON.parse(window.sessionStorage.getItem(FIELDS_DRAFT_KEY)!).fields.tax).toEqual({
+                taxId: 'DE987654321',
+            })
+            for (const { queryString } of urls) expect(queryString).not.toContain('DE987654321')
+
+            await act(() => result.current.send())
+            expect(mockSendAnswers).toHaveBeenCalledWith(STRUCTURED_REQUEST, {
+                work: { fields: { employmentStatus: 'retired', occupation: 'retired' } },
+                tax: { fields: { taxId: 'DE987654321' } },
+            })
+            expect(window.sessionStorage.getItem(FIELDS_DRAFT_KEY)).toBeNull()
+        })
+
+        it('routes back to the item and clears a field error when the user edits that field', async () => {
+            mockSendAnswers.mockResolvedValue({
+                kind: 'invalid',
+                itemId: 'tax',
+                problem: 'invalid_field',
+                fieldErrors: { taxId: 'invalid_tax_id' },
+            })
+            const { result, urls } = setup('?request=req-1&step=send')
+            await waitFor(() => expect(result.current.request).toBeDefined())
+            await act(() => result.current.send())
+
+            expect(result.current.fieldErrors.tax).toEqual({ taxId: 'invalid_tax_id' })
+            await waitFor(() => expect(urls.at(-1)!.searchParams.get('step')).toBe('2'))
+
+            act(() => result.current.setField('tax', 'taxId', 'DE111'))
+            expect(result.current.fieldErrors.tax).toEqual({})
+        })
     })
 })

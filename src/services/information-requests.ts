@@ -1,7 +1,12 @@
+import type {
+    PaperworkVerificationField,
+    PaperworkVerificationFieldKind,
+} from '@/app/actions/types/kyc-paperwork-verification.types'
 import type { FeatureReport, FeatureReportEntry } from '@/types/capabilities'
 import { apiFetch } from '@/utils/api-fetch'
 import { customDecoder, decodeApiResponse, decodeApiResponseOrThrow } from '@/utils/api-decode'
-import { finite, list, narrow, nullable, optional, record, text } from '@/utils/json-shape'
+import { bool, finite, list, narrow, nullable, optional, record, text } from '@/utils/json-shape'
+import { kycClientHeaders } from '@/utils/kyc-client-headers'
 import {
     INFORMATION_REQUEST_STATES,
     INFORMATION_REQUEST_TEMPLATES,
@@ -37,12 +42,13 @@ const templateOf = (value: unknown): InformationRequestTemplate =>
 /** One summary, or null when this build cannot read it (a state or a provider a newer API added). */
 function summaryOf(entry: unknown): InformationRequestSummary | null {
     if (!isRecord(entry) || typeof entry.id !== 'string' || !isState(entry.state)) return null
-    if (entry.provider !== 'bridge' || typeof entry.deadline !== 'string') return null
+    if (entry.provider !== 'bridge') return null
+    if (entry.deadline !== undefined && entry.deadline !== null && typeof entry.deadline !== 'string') return null
     return {
         id: entry.id,
         provider: 'bridge',
         state: entry.state,
-        deadline: entry.deadline,
+        deadline: typeof entry.deadline === 'string' ? entry.deadline : null,
         onExpiry: entry.onExpiry === 'pause_account' ? 'pause_account' : 'close_request',
         itemCount: typeof entry.itemCount === 'number' ? entry.itemCount : 0,
         ...(typeof entry.since === 'string' && { since: entry.since }),
@@ -94,33 +100,62 @@ export function withInformationRequests(
     }
 }
 
-const ITEM = record({ id: text, template: text, question: text, answerKinds: list(text) })
+const FIELD = record({
+    key: text,
+    kind: text,
+    required: bool,
+    value: optional(nullable(text)),
+})
+const ITEM = record({
+    id: text,
+    template: text,
+    question: text,
+    answerKinds: list(text),
+    fields: optional(list(FIELD)),
+})
 const REQUEST = record({
     id: text,
     provider: text,
     state: text,
-    deadline: text,
+    deadline: optional(nullable(text)),
     onExpiry: text,
     itemCount: finite,
     version: text,
     items: list(ITEM),
     submission: nullable(record({ status: text, reason: optional(text), at: text })),
     since: optional(text),
+    residence: optional(nullable(text)),
 })
+type RawField = Omit<PaperworkVerificationField, 'kind' | 'value'> & {
+    kind: string
+    value?: string | null
+}
 type RequestBody = {
     id: string
     provider: string
     state: string
-    deadline: string
+    deadline?: string | null
     onExpiry: string
     itemCount: number
     since?: string
     version: string
-    items: { id: string; template: string; question: string; answerKinds: string[] }[]
+    items: { id: string; template: string; question: string; answerKinds: string[]; fields?: RawField[] }[]
     submission: { status: string; reason?: string; at: string } | null
+    residence?: string | null
 }
 
-const ANSWER_KINDS: readonly AnswerKind[] = ['text', 'document']
+const ANSWER_KINDS: readonly AnswerKind[] = ['text', 'document', 'fields']
+const FIELD_KINDS: ReadonlySet<string> = new Set<PaperworkVerificationFieldKind>([
+    'choice',
+    'select',
+    'occupation',
+    'country',
+    'place',
+    'text',
+    'phone',
+    'taxId',
+    'toggle',
+])
 const SUBMISSION_STATUSES: readonly InformationRequestSubmission['status'][] = [
     'sending',
     'unconfirmed',
@@ -150,9 +185,35 @@ function requestOf(body: RequestBody): InformationRequest | null {
     const items = body.items.flatMap((item): InformationRequestItem[] => {
         const answerKinds = ANSWER_KINDS.filter((kind) => item.answerKinds.includes(kind))
         if (!answerKinds.length || answerKinds.length !== item.answerKinds.length) return []
-        return [{ id: item.id, template: templateOf(item.template), question: item.question, answerKinds }]
+        if (answerKinds.includes('fields')) {
+            if (!item.fields?.length || !item.fields.every((field) => FIELD_KINDS.has(field.kind))) return []
+        }
+        const fields = answerKinds.includes('fields')
+            ? item.fields!.map(
+                  (field): PaperworkVerificationField => ({
+                      ...field,
+                      kind: field.kind as PaperworkVerificationFieldKind,
+                      value: field.value ?? null,
+                  })
+              )
+            : undefined
+        return [
+            {
+                id: item.id,
+                template: templateOf(item.template),
+                question: item.question,
+                answerKinds,
+                ...(fields && { fields }),
+            },
+        ]
     })
-    return { ...summary, version: body.version, items, submission: submissionOf(body.submission) }
+    return {
+        ...summary,
+        version: body.version,
+        items,
+        submission: submissionOf(body.submission),
+        ...(body.residence !== undefined && { residence: body.residence }),
+    }
 }
 
 const requestPath = (id: string) => `/users/information-requests/${encodeURIComponent(id)}`
@@ -168,7 +229,7 @@ const REQUEST_DECODER = customDecoder(READ_ROUTE, (body) => {
  * (404: closed, answered long ago, or never served). Throws on a failed read or a body this build cannot read.
  */
 export async function fetchInformationRequest(id: string): Promise<InformationRequest | null> {
-    const response = await apiFetch(requestPath(id), { method: 'GET' })
+    const response = await apiFetch(requestPath(id), { method: 'GET', headers: kycClientHeaders() })
     if (response.status === 404) return null
     return decodeApiResponseOrThrow(response, REQUEST_DECODER, {
         route: READ_ROUTE,
@@ -196,6 +257,8 @@ const ANSWER_PROBLEMS: readonly AnswerProblem[] = [
     'file_too_large',
     'files_too_large',
     'image_too_small',
+    'missing_fields',
+    'invalid_field',
 ]
 
 /** A refusal's body read into an outcome; the status decides where the body says nothing this build knows. */
@@ -204,7 +267,20 @@ function refusalOf(status: number, data: unknown): SendOutcome {
     if (status === 400 || code === 'invalid_answer') {
         const problem = isRecord(data) ? ANSWER_PROBLEMS.find((known) => known === data.problem) : undefined
         const itemId = isRecord(data) && typeof data.itemId === 'string' ? data.itemId : undefined
-        return { kind: 'invalid', problem: problem ?? 'invalid_answer', ...(itemId && { itemId }) }
+        const rawFieldErrors = isRecord(data) && isRecord(data.fieldErrors) ? data.fieldErrors : undefined
+        const fieldErrors = rawFieldErrors
+            ? Object.fromEntries(
+                  Object.entries(rawFieldErrors).filter(
+                      (entry): entry is [string, string] => typeof entry[1] === 'string'
+                  )
+              )
+            : undefined
+        return {
+            kind: 'invalid',
+            problem: problem ?? 'invalid_answer',
+            ...(itemId && { itemId }),
+            ...(fieldErrors && Object.keys(fieldErrors).length > 0 && { fieldErrors }),
+        }
     }
     if (status === 404 || status === 409) return { kind: 'changed' }
     if (status === 422) return { kind: 'refused' }
@@ -222,7 +298,8 @@ function refusalOf(status: number, data: unknown): SendOutcome {
  * provider receives them in one call. The text goes as typed. Multipart cannot cross the native HTTP
  * bridge (`native-http.ts`), so this request takes the WebView's fetch on every platform.
  *
- * Parts: `version` (the item set the user answered), `text.<itemId>` and `file.<itemId>` (one part per file).
+ * Parts: `version` (the item set the user answered), `text.<itemId>`, `file.<itemId>` (one part per file),
+ * and `field.<itemId>.<fieldKey>`.
  */
 export async function sendInformationRequestAnswers(
     request: Pick<InformationRequest, 'id' | 'version'>,
@@ -233,12 +310,16 @@ export async function sendInformationRequestAnswers(
     for (const [itemId, answer] of Object.entries(answers)) {
         if (answer.text) body.append(`text.${itemId}`, answer.text)
         for (const file of answer.files ?? []) body.append(`file.${itemId}`, file, file.name)
+        for (const [fieldKey, value] of Object.entries(answer.fields ?? {})) {
+            if (value) body.append(`field.${itemId}.${fieldKey}`, value)
+        }
     }
     let response: Response
     try {
         response = await apiFetch(`${requestPath(request.id)}/answers`, {
             method: 'POST',
             body,
+            headers: kycClientHeaders(),
             timeoutMs: SEND_TIMEOUT_MS,
         })
     } catch {

@@ -1,3 +1,6 @@
+import type { PaperworkVerificationField } from '@/app/actions/types/kyc-paperwork-verification.types'
+import { isE164 } from '@/features/paperwork-verification/callingCodes'
+import { jobModeOf, looksLikeItin, stepPayload } from '@/features/paperwork-verification/paperworkVerification.utils'
 import {
     ANSWER_FILE_MAX_BYTES,
     ANSWER_FILE_TYPES,
@@ -9,7 +12,7 @@ import {
     type ItemAnswer,
     type SendOutcome,
 } from '@/services/information-requests.types'
-import type { AnswerTexts } from './answerTextDraft'
+import type { AnswerFields, AnswerTexts } from './answerTextDraft'
 
 /**
  * The request flow's decisions, as pure functions: which step the URL names, whether an item has its
@@ -35,11 +38,52 @@ export function stepParam(step: FlowStep): string {
     return step.kind === 'item' ? String(step.index + 1) : step.kind === 'send' ? SEND : SENT
 }
 
-/** An item has its answers when it has every kind it asks for: the text, the files, or both. */
-export function itemAnswered(item: InformationRequestItem, text: string | undefined, files: readonly File[]): boolean {
+/** Visible structured fields of an item, dropping conditional fields whose trigger is off. */
+export function visibleItemFields(
+    fields: readonly PaperworkVerificationField[],
+    values: Readonly<Record<string, string>> = {}
+): PaperworkVerificationField[] {
+    const jobMode = jobModeOf([...fields], values.employmentStatus)
+    const hideForeignTax =
+        fields.some((field) => field.key === 'hasForeignTaxRegistration') && values.hasForeignTaxRegistration !== 'yes'
+    return fields.filter((field) => {
+        if (jobMode === 'none' && field.key === 'occupation') return false
+        if (hideForeignTax && (field.key === 'foreignTaxCountry' || field.key === 'foreignTaxId')) return false
+        return true
+    })
+}
+
+function fieldsAnswered(
+    fields: readonly PaperworkVerificationField[],
+    values: Readonly<Record<string, string>>
+): boolean {
+    if (!fields.length) return false
+    const hasForeignToggle = fields.some((field) => field.key === 'hasForeignTaxRegistration')
+    const foreignTaxOn = values.hasForeignTaxRegistration === 'yes'
+    return visibleItemFields(fields, values).every((field) => {
+        const value = (field.locked ? (field.value ?? '') : (values[field.key] ?? '')).trim()
+        if (field.kind === 'taxId' && looksLikeItin(field.format, value)) return false
+        if (field.kind === 'phone' && value && !isE164(value)) return false
+        if (field.key === 'state' && (field.kind === 'select' || field.kind === 'choice') && (field.required || value))
+            return !!field.options?.includes(value)
+        const required =
+            field.required ||
+            (hasForeignToggle && foreignTaxOn && (field.key === 'foreignTaxCountry' || field.key === 'foreignTaxId'))
+        return !required || field.locked || !!value
+    })
+}
+
+/** An item has its answers when it has every kind it asks for: text, files, structured fields, or a combination. */
+export function itemAnswered(
+    item: InformationRequestItem,
+    text: string | undefined,
+    files: readonly File[],
+    fieldValues: Readonly<Record<string, string>> = {}
+): boolean {
     return (
         (!item.answerKinds.includes('text') || !!text?.trim()) &&
-        (!item.answerKinds.includes('document') || files.length > 0)
+        (!item.answerKinds.includes('document') || files.length > 0) &&
+        (!item.answerKinds.includes('fields') || fieldsAnswered(item.fields ?? [], fieldValues))
     )
 }
 
@@ -79,21 +123,38 @@ export function imageTooSmall(size: { width: number; height: number } | null): b
 /** How many more files an item takes. */
 export const filesLeft = (files: readonly File[]) => Math.max(0, ANSWER_FILES_PER_ITEM - files.length)
 
-/** What the send carries for each item: the text as typed, and the files, only of the kinds it asks for. */
+function fieldPayload(
+    fields: readonly PaperworkVerificationField[],
+    values: Readonly<Record<string, string>>
+): Record<string, string> {
+    const hideForeignTax =
+        fields.some((field) => field.key === 'hasForeignTaxRegistration') && values.hasForeignTaxRegistration !== 'yes'
+    const eligible = hideForeignTax
+        ? fields.filter((field) => field.key !== 'foreignTaxCountry' && field.key !== 'foreignTaxId')
+        : [...fields]
+    return stepPayload(eligible, values)
+}
+
+/** What the send carries for each item: the text as typed, the files, and structured fields, only of the kinds it asks for. */
 export function answersToSend(
     items: readonly InformationRequestItem[],
     texts: AnswerTexts,
-    files: Readonly<Record<string, readonly File[]>>
+    files: Readonly<Record<string, readonly File[]>>,
+    fields: AnswerFields = {}
 ): Record<string, ItemAnswer> {
     return Object.fromEntries(
         items.map((item) => {
             const text = item.answerKinds.includes('text') ? texts[item.id] : undefined
             const itemFiles = item.answerKinds.includes('document') ? (files[item.id] ?? []) : []
+            const itemFields = item.answerKinds.includes('fields')
+                ? fieldPayload(item.fields ?? [], fields[item.id] ?? {})
+                : {}
             return [
                 item.id,
                 {
                     ...(text?.trim() && { text }),
                     ...(itemFiles.length > 0 && { files: [...itemFiles] }),
+                    ...(Object.keys(itemFields).length > 0 && { fields: itemFields }),
                 },
             ]
         })
@@ -137,6 +198,7 @@ const ITEM_PROBLEMS: Readonly<Partial<Record<string, FileProblem>>> = {
 export function afterSend(outcome: SendOutcome): {
     status: SendStatus
     itemProblem?: { itemId: string; problem: FileProblem }
+    itemFieldErrors?: { itemId: string; fieldErrors: Record<string, string> }
 } {
     switch (outcome.kind) {
         case 'sent':
@@ -150,6 +212,17 @@ export function afterSend(outcome: SendOutcome): {
         case 'changed':
             return { status: { kind: 'checking', after: 'changed' } }
         case 'invalid': {
+            if (
+                outcome.problem === 'invalid_field' &&
+                outcome.itemId &&
+                outcome.fieldErrors &&
+                Object.keys(outcome.fieldErrors).length > 0
+            ) {
+                return {
+                    status: { kind: 'ready' },
+                    itemFieldErrors: { itemId: outcome.itemId, fieldErrors: outcome.fieldErrors },
+                }
+            }
             const problem = ITEM_PROBLEMS[outcome.problem]
             // the app checks the other answers before it sends, so another refusal means its copy is out of date
             if (!problem || !outcome.itemId) return { status: { kind: 'checking', after: 'changed' } }

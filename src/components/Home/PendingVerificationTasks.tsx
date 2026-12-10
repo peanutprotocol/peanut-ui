@@ -16,6 +16,7 @@ import type { NextAction } from '@/types/capabilities'
 import {
     bridgeTaskDismissalKey,
     bridgeDocumentActionKey,
+    headsUpDeadline,
     isBridgeDocumentTask,
     isCardDocumentTask,
     bridgeDocumentTaskEntry,
@@ -24,6 +25,7 @@ import {
     selectBridgeTasks,
     selectHomeTasks,
 } from '@/utils/bridge-tasks.utils'
+import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
 import { formatEffectiveDate } from '@/utils/format.utils'
 import { getUserPreferences, updateUserPreferences } from '@/utils/general.utils'
 import Card from '../Global/Card'
@@ -153,9 +155,26 @@ function PendingTasksContent({
     const report = capabilities.features
     const homeTasks = placement === 'home' ? selectHomeTasks(nextActions, report) : null
     // Home: an account's own step shows only while no account works (TASK-25133, spec 6.2)
-    const tasks = homeTasks
+    const baseTasks = homeTasks
         ? homeDueTasks(homeTasks.largeTasks, report ?? UNKNOWN_REPORT)
         : selectBridgeTasks(nextActions, report)
+    const bankRequest = report?.bank.state === 'on' ? report.bank.informationRequest : undefined
+    const bankRequestDeadline =
+        bankRequest?.state === 'open' ? headsUpDeadline(bankRequest.deadline ?? undefined) : undefined
+    const bankRequestTask: NextAction | null =
+        bankRequest && bankRequestDeadline
+            ? {
+                  key: `information-request:${bankRequest.id}`,
+                  kind: 'questions',
+                  purpose: 'information-request',
+                  effectiveDate: bankRequestDeadline,
+              }
+            : null
+    const isInformationRequestTask = useCallback(
+        (task: NextAction) => !!bankRequest && task.key === `information-request:${bankRequest.id}`,
+        [bankRequest]
+    )
+    const tasks = bankRequestTask ? [...baseTasks, bankRequestTask] : baseTasks
     useEffect(() => {
         if (!dismissible || !userId) return
         // Pre-fingerprint native builds (≤1.0.50) persisted this preference as a
@@ -221,6 +240,10 @@ function PendingTasksContent({
 
     const handleOpenTask = useCallback(
         (task: NextAction) => {
+            if (bankRequest && isInformationRequestTask(task)) {
+                router.push(informationRequestHref(bankRequest.id))
+                return
+            }
             if (isSelfieChoice(task)) {
                 setChoiceTask(task)
                 return
@@ -246,7 +269,17 @@ function PendingTasksContent({
             // one. That is a page's worth of prep, and it owns the handoff.
             router.push(ADDITIONAL_VERIFICATION_ROUTE)
         },
-        [router, documentFlow, taskReason, setActiveTosTask, isSelfieChoice, nextActions, report]
+        [
+            bankRequest,
+            isInformationRequestTask,
+            router,
+            documentFlow,
+            taskReason,
+            setActiveTosTask,
+            isSelfieChoice,
+            nextActions,
+            report,
+        ]
     )
 
     const closeTos = useCallback(() => setActiveTosTask(null), [setActiveTosTask])
@@ -269,6 +302,9 @@ function PendingTasksContent({
         }
     }
     const taskCopy = (task: NextAction): { title: string; description: string } => {
+        if (isInformationRequestTask(task)) {
+            return { title: tKyc('documentRequest.title'), description: t('pendingTasks.documentDescription') }
+        }
         const advisory = !!task.effectiveDate
         if (isCardDocumentTask(task)) {
             return {
@@ -343,6 +379,7 @@ function PendingTasksContent({
                     <Carousel>
                         {visibleTasks.map((task) => {
                             const copy = taskCopy(task)
+                            const isInfoRequest = isInformationRequestTask(task)
                             const isHosted = task.kind === 'bridge-hosted'
                             const isCard = isCardDocumentTask(task)
                             const isDocument = task.kind === 'sumsub' && !isCard
@@ -364,7 +401,11 @@ function PendingTasksContent({
                                         )}
                                         <div className="flex size-10 items-center justify-center rounded-full bg-background-icon-bubble-yellow">
                                             <Icon
-                                                name={isHosted || isDocument || isCard ? 'user-id' : 'badge'}
+                                                name={
+                                                    isHosted || isDocument || isCard || isInfoRequest
+                                                        ? 'user-id'
+                                                        : 'badge'
+                                                }
                                                 size={20}
                                             />
                                         </div>
@@ -387,24 +428,26 @@ function PendingTasksContent({
                                             disabled={isDocument && documentFlow.isLoading}
                                             onClick={() => handleOpenTask(task)}
                                         >
-                                            {isCard
-                                                ? t('pendingTasks.cardDocumentCta')
-                                                : isSelfieChoice(task)
-                                                  ? tVerification('drawers.stepCta')
-                                                  : isDocument
-                                                    ? isBridgeDocumentTask(task)
-                                                        ? accountStep
-                                                            ? accountStep.cta
-                                                            : tKyc(
-                                                                  kycActionCtaKey(
-                                                                      { ...task, key: bridgeDocumentActionKey(task) },
-                                                                      taskReason(task)?.code
-                                                                  )
-                                                              )
-                                                        : t('pendingTasks.documentCta')
-                                                    : isHosted
-                                                      ? tKyc('continueVerification')
-                                                      : tKyc('setup.reviewTerms')}
+                                            {isInfoRequest
+                                                ? tVerification('drawers.stepCta')
+                                                : isCard
+                                                  ? t('pendingTasks.cardDocumentCta')
+                                                  : isSelfieChoice(task)
+                                                    ? tVerification('drawers.stepCta')
+                                                    : isDocument
+                                                      ? isBridgeDocumentTask(task)
+                                                          ? accountStep
+                                                              ? accountStep.cta
+                                                              : tKyc(
+                                                                    kycActionCtaKey(
+                                                                        { ...task, key: bridgeDocumentActionKey(task) },
+                                                                        taskReason(task)?.code
+                                                                    )
+                                                                )
+                                                          : t('pendingTasks.documentCta')
+                                                      : isHosted
+                                                        ? tKyc('continueVerification')
+                                                        : tKyc('setup.reviewTerms')}
                                         </Button>
                                         {accountStep && isBridgeDocumentTask(task) && !isSelfieChoice(task) && (
                                             <LinkButton href={accountStep.detailsHref}>

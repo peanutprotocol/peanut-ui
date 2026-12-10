@@ -246,6 +246,101 @@ const STATUS_FIXTURES: Record<string, Fixture> = {
     },
 }
 
+const STRUCTURED_SOF_ITEM: InformationRequest['items'][number] = {
+    id: 'fixture-item-sof',
+    template: 'source_of_funds',
+    question: 'Choose where your money comes from and what you do for work.',
+    answerKinds: ['fields'],
+    fields: [
+        {
+            key: 'sourceOfFunds',
+            kind: 'choice',
+            required: true,
+            options: ['salary', 'savings', 'company_funds'],
+            value: null,
+        },
+        {
+            key: 'employmentStatus',
+            kind: 'choice',
+            required: true,
+            options: ['employed', 'self_employed', 'student', 'retired', 'unemployed'],
+            value: null,
+        },
+        {
+            key: 'occupation',
+            kind: 'occupation',
+            required: true,
+            options: ['software_developer_applications', 'registered_nurse', 'lawyer'],
+            everyStatus: false,
+            value: null,
+        },
+    ],
+}
+
+const STRUCTURED_TAX_DOC_ITEM: InformationRequest['items'][number] = {
+    id: 'fixture-item-tax-doc',
+    template: 'tax_id',
+    question: 'Provide your tax number and a supporting tax document.',
+    answerKinds: ['fields', 'document'],
+    fields: [
+        { key: 'taxId', kind: 'taxId', required: true, format: null, value: null },
+        { key: 'hasForeignTaxRegistration', kind: 'toggle', required: false, value: 'no' },
+        { key: 'foreignTaxCountry', kind: 'country', required: false, value: null },
+        { key: 'foreignTaxId', kind: 'text', required: false, value: null },
+    ],
+}
+
+const STRUCTURED_SEND_TAX_ITEM: InformationRequest['items'][number] = {
+    ...STRUCTURED_TAX_DOC_ITEM,
+    answerKinds: ['fields'],
+}
+
+const STRUCTURED_SOF_REQUEST: InformationRequest = {
+    ...summary('open'),
+    version: 'fixture-version-structured-1',
+    residence: 'DE',
+    submission: null,
+    itemCount: 1,
+    items: [STRUCTURED_SOF_ITEM],
+}
+
+const STRUCTURED_TAX_DOC_REQUEST: InformationRequest = {
+    ...summary('open'),
+    version: 'fixture-version-structured-2',
+    residence: 'DE',
+    submission: null,
+    itemCount: 1,
+    items: [STRUCTURED_TAX_DOC_ITEM],
+}
+
+const STRUCTURED_SEND_REQUEST: InformationRequest = {
+    ...summary('open'),
+    version: 'fixture-version-structured-3',
+    residence: 'DE',
+    submission: null,
+    itemCount: 2,
+    items: [STRUCTURED_SOF_ITEM, STRUCTURED_SEND_TAX_ITEM],
+}
+
+const STRUCTURED_DRAFT = {
+    [`peanut:informationRequestFieldsDraft:demo-user:${REQUEST_ID}`]: JSON.stringify({
+        fields: {
+            'fixture-item-sof': {
+                sourceOfFunds: 'salary',
+                employmentStatus: 'employed',
+                occupation: 'registered_nurse',
+            },
+            'fixture-item-tax-doc': {
+                taxId: '12345678901',
+                hasForeignTaxRegistration: 'yes',
+                foreignTaxCountry: 'FR',
+                foreignTaxId: 'FR99887766',
+            },
+        },
+        updatedAt: Date.now(),
+    }),
+}
+
 export const INFORMATION_REQUEST_FIXTURES: Record<string, Fixture> = {
     'information-request-home-preparing': home(
         'A request arrived and its words wait for approval: the USD and EUR Activity rows read Under review.',
@@ -303,6 +398,40 @@ export const INFORMATION_REQUEST_FIXTURES: Record<string, Fixture> = {
         responses: { ...withRequest(summary('open'), ACTIVATED), [DETAIL]: REQUEST, [ANSWERS]: { status: 'accepted' } },
         completeResponses: ['GET /users/kyc/details', DETAIL, ANSWERS],
         capture: { expectSelector: '[data-testid="information-request-item-1"]' },
+    },
+    'information-request-structured-sof': {
+        route: informationRequestHref(REQUEST_ID),
+        about: 'A structured source-of-funds item rendered via QuestionFields inside the request flow.',
+        responses: {
+            ...withRequest(summary('open'), ACTIVATED),
+            [DETAIL]: STRUCTURED_SOF_REQUEST,
+            [ANSWERS]: { status: 'accepted' },
+        },
+        completeResponses: ['GET /users/kyc/details', DETAIL],
+        capture: { expectSelector: '[data-testid="information-request-item-1"]' },
+    },
+    'information-request-structured-tax-doc': {
+        route: informationRequestHref(REQUEST_ID),
+        about: 'A combined tax ID and document item with conditional foreign tax registration fields.',
+        responses: {
+            ...withRequest(summary('open'), ACTIVATED),
+            [DETAIL]: STRUCTURED_TAX_DOC_REQUEST,
+            [ANSWERS]: { status: 'accepted' },
+        },
+        completeResponses: ['GET /users/kyc/details', DETAIL],
+        capture: { expectSelector: '[data-testid="information-request-item-1"]' },
+    },
+    'information-request-structured-send': {
+        route: `${informationRequestHref(REQUEST_ID)}&step=send`,
+        about: 'Check-and-send summary with structured source-of-funds and tax answers.',
+        sessionStorage: STRUCTURED_DRAFT,
+        responses: {
+            ...withRequest(summary('open'), ACTIVATED),
+            [DETAIL]: STRUCTURED_SEND_REQUEST,
+            [ANSWERS]: { status: 'accepted' },
+        },
+        completeResponses: ['GET /users/kyc/details', DETAIL, ANSWERS],
+        capture: { expectSelector: '[data-testid="information-request-send-step"]' },
     },
     ...SEND_FIXTURES,
     ...STATUS_FIXTURES,

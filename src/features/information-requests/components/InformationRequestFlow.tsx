@@ -50,6 +50,7 @@ export function InformationRequestFlow() {
                 items={items}
                 texts={flow.texts}
                 files={flow.files}
+                fields={flow.fields}
                 status={flow.status}
                 busy={flow.isSending}
                 onEdit={(index) => flow.goTo({ kind: 'item', index })}
@@ -71,7 +72,11 @@ export function InformationRequestFlow() {
             text={flow.texts[item.id] ?? ''}
             files={flow.files[item.id] ?? NO_FILES}
             fileError={flow.fileError?.itemId === item.id ? flow.fileError.problem : null}
+            residence={request.residence ?? null}
+            fieldValues={flow.fields[item.id]}
+            fieldErrors={flow.fieldErrors[item.id]}
             onText={(text) => flow.setText(item.id, text)}
+            onField={(key, value) => flow.setField(item.id, key, value)}
             onAddFiles={(files) => void flow.addFiles(item.id, files)}
             onRemoveFile={(at) => flow.removeFile(item.id, at)}
             onBack={() => (index > 0 ? flow.goTo({ kind: 'item', index: index - 1 }) : leave())}

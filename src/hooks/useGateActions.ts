@@ -7,6 +7,8 @@ import { useModalsContext } from '@/context/ModalsContext'
 import { ADDITIONAL_VERIFICATION_ROUTE } from '@/constants/kyc.consts'
 import type { KYCRegionIntent } from '@/app/actions/types/sumsub.types'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
+import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
+import { useCapabilities } from '@/hooks/useCapabilities'
 import type { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import { gateRemedy, gateSupportCase, type GateState } from '@/utils/capability-gate'
 import { buildSupportCaseMessage, SUPPORT_CASE_MESSAGE_KEYS } from '@/utils/contact-support.utils'
@@ -36,6 +38,7 @@ export function useGateActions(flow: GateFlow) {
     const router = useRouter()
     const { setIsSupportModalOpen, openSupportWithMessage } = useModalsContext()
     const t = useTranslations('kyc')
+    const openBankRequest = useCapabilities()?.capabilities?.features?.bank?.informationRequest
     const { handleInitiateKyc, handleRestartIdentity, handleFixableGate } = flow
 
     const verify = useCallback(
@@ -46,6 +49,10 @@ export function useGateActions(flow: GateFlow) {
                     await handleRestartIdentity()
                     return
                 case 'provider-fix':
+                    if (start.provider === 'BRIDGE' && openBankRequest?.state === 'open') {
+                        router.push(informationRequestHref(openBankRequest.id))
+                        return
+                    }
                     if (gate.kind === 'fixable-rejection') await handleFixableGate(start.provider, gate)
                     return
                 case 'hosted-check':
@@ -68,7 +75,7 @@ export function useGateActions(flow: GateFlow) {
                     return
             }
         },
-        [router, handleInitiateKyc, handleRestartIdentity, handleFixableGate]
+        [router, openBankRequest, handleInitiateKyc, handleRestartIdentity, handleFixableGate]
     )
 
     const contactSupport = useCallback(

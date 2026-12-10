@@ -5,16 +5,20 @@ import { CarouselDots } from '@/components/0_Bruddle/CarouselDots'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import NavHeader from '@/components/Global/NavHeader'
+import { QuestionFields } from '@/features/paperwork-verification/components/QuestionFields'
 import type { InformationRequestItem } from '@/services/information-requests.types'
 import { useTranslations } from 'next-intl'
 import { filesLeft, itemAnswered, type FileProblem } from '../requestFlow'
 import { AnswerTextField } from './AnswerTextField'
 import { DocumentPicker } from './DocumentPicker'
 
+const EMPTY_RECORD: Record<string, string> = {}
+const NOOP_FIELD = () => {}
+
 /**
  * One requested item: our heading for its subject, the approved question, and the answers it asks for
- * (text, a document or photo, or both: each listed kind is required). One title across the flow; the
- * step changes, the title does not.
+ * (text, a document or photo, structured fields, or a combination: each listed kind is required). One title
+ * across the flow; the step changes, the title does not.
  */
 export function RequestItemScreen({
     item,
@@ -23,7 +27,11 @@ export function RequestItemScreen({
     text,
     files,
     fileError,
+    residence = null,
+    fieldValues = EMPTY_RECORD,
+    fieldErrors = EMPTY_RECORD,
     onText,
+    onField = NOOP_FIELD,
     onAddFiles,
     onRemoveFile,
     onBack,
@@ -35,7 +43,11 @@ export function RequestItemScreen({
     text: string
     files: readonly File[]
     fileError: FileProblem | null
+    residence?: string | null
+    fieldValues?: Record<string, string>
+    fieldErrors?: Record<string, string>
     onText: (text: string) => void
+    onField?: (key: string, value: string) => void
     onAddFiles: (files: File[]) => void
     onRemoveFile: (index: number) => void
     onBack: () => void
@@ -60,6 +72,19 @@ export function RequestItemScreen({
                         the session-review transcript built from it show it masked */}
                     <p className="ph-mask text-body-m whitespace-pre-line text-foreground-primary">{item.question}</p>
                 </TitleBlock>
+                {item.answerKinds.includes('fields') && item.fields && item.fields.length > 0 && (
+                    <div className="ph-sensitive">
+                        <QuestionFields
+                            fields={item.fields}
+                            values={fieldValues}
+                            errors={fieldErrors}
+                            residence={residence}
+                            onChange={onField}
+                            sentencesAsHeading={false}
+                            sentenceSize="s"
+                        />
+                    </div>
+                )}
                 {item.answerKinds.includes('text') && (
                     <AnswerTextField id={`information-request-${item.id}`} value={text} onChange={onText} />
                 )}
@@ -77,7 +102,7 @@ export function RequestItemScreen({
                 <Button
                     variant="primary"
                     className="w-full"
-                    disabled={!itemAnswered(item, text, files)}
+                    disabled={!itemAnswered(item, text, files, fieldValues)}
                     onClick={onContinue}
                     data-testid="information-request-continue"
                 >
