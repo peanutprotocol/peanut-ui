@@ -306,8 +306,9 @@ export function TouristPaymentCalculator({
                                             Transparent rate before you pay
                                         </p>
                                         <p className="text-body-m text-foreground-primary">
-                                            Compare this live {qrNetworkName} quote with your card issuer&apos;s current{' '}
-                                            {localCurrencyCode} rate and fees before you confirm.
+                                            Compare this {isLive ? 'live' : 'indicative'} {qrNetworkName} quote with
+                                            your card issuer&apos;s current {localCurrencyCode} rate and fees before you
+                                            confirm.
                                         </p>
                                     </>
                                 ) : (
