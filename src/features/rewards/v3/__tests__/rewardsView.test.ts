@@ -397,6 +397,12 @@ describe('earnedLastSeasonRow', () => {
         expect(row([moved], 59.05)).toEqual(['AVAILABLE', true, null, 325.02])
     })
 
+    it('is not partly spent when part of it expired and nothing was spent', () => {
+        const expired = { ...airdrop, state: 'EXPIRED' as const, amountUsd: 10, spentUsd: 0 }
+        const left = { ...referral, amountUsd: 5, spentUsd: 0 }
+        expect(row([expired, left], 0)).toEqual(['AVAILABLE', false, null, 15])
+    })
+
     it('reads all of it left when nothing was spent, whatever the float sum (0.7 + 0.1)', () => {
         const lots = [
             { ...airdrop, amountUsd: 0.7, spentUsd: 0 },
