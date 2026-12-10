@@ -12,6 +12,8 @@ jest.mock('next/navigation', () => ({ usePathname: () => mockPathname }))
 
 const mockQueryOptions: { queryKey: unknown[]; enabled?: boolean }[] = []
 jest.mock('@tanstack/react-query', () => ({
+    // the shared GET /rewards options pass through as written
+    queryOptions: (options: unknown) => options,
     useQuery: (options: { queryKey: unknown[]; enabled?: boolean }) => {
         mockQueryOptions.push(options)
         // the rewards gate re-renders once after mount, which can refetch the attention query
@@ -129,6 +131,8 @@ test.each([
     expect(mockGeo).toHaveBeenLastCalledWith({ enabled: onHome })
     expect(mockArrival).toHaveBeenLastCalledWith(onHome)
     expect(enabledFor('cashStatus')).toBe(onHome)
+    // GET /rewards says which rewards screen this user has, so Home reads it for every user, and only Home
+    expect(enabledFor('rewards')).toBe(onHome)
     expect(enabledFor(DEPOSIT_ACCOUNTS_QUERY_KEY[0])).toBe(onHome)
     // the terms prompt opens on any route, so its status is read everywhere
     expect(enabledFor(CONSENT_STATUS_QUERY_KEY)).toBe(true)

@@ -58,6 +58,18 @@ jest.mock('@/utils/referral-offer.utils', () => {
     }
 })
 
+// undefined keeps the config's value: ios shows money (decision D7); one suite turns the switch off
+let mockIosShowsMoney: boolean | undefined
+jest.mock('@/constants/referral-v3.consts', () => {
+    const actual = jest.requireActual('@/constants/referral-v3.consts')
+    return {
+        ...actual,
+        get REFERRAL_V3_IOS_SHOWS_MONEY() {
+            return mockIosShowsMoney ?? actual.REFERRAL_V3_IOS_SHOWS_MONEY
+        },
+    }
+})
+
 let mockCountry = 'US'
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
@@ -154,6 +166,7 @@ beforeEach(() => {
     resetAttentionSessionForTests()
     mockSurfaces = { 'referral-invite': ReferralInvitePrompt }
     mockIos = false
+    mockIosShowsMoney = undefined
     mockCountry = 'US'
     mockOfferOpen = undefined
     updateUserPreferences('user-a', { sessionCount: 3 })
@@ -333,15 +346,27 @@ describe('referral v3 invite prompt', () => {
         expect((await screen.findByRole('dialog')).textContent).toMatch(/when they spend \$100, you get \$20/i)
     })
 
-    // every trigger reads the one neutral ios title: the per-trigger titles name money and payments
+    // ios reads what the web reads, as the signup invite screen and the share modal do (decision D7)
+    it('on ios names the trigger and the offer in dollars, like the web', async () => {
+        mockIos = true
+        mockOfferOpen = true
+        mockState = withTrigger('friend-reward')
+        await openApp()
+        const dialog = await screen.findByRole('dialog')
+        expect(screen.getByRole('heading').textContent).toBe('First reward earned')
+        expect(dialog.textContent).toMatch(/when they spend \$100, you get \$20/i)
+    })
+
+    // with the switch off every trigger reads the one neutral ios title: the others name money and payments
     it.each(
         (['friend-reward', 'friend-step', 'deposit', 'third-payment'] as const).flatMap((trigger) =>
             ['US', 'AR'].map((country) => [trigger, country] as const)
         )
     )(
-        'on ios a %s shows the twin: no reward, money, payment, points or offer (residence %s)',
+        'on ios with the money switch off a %s shows the twin: no reward, money, payment, points or offer (residence %s)',
         async (trigger, country) => {
             mockIos = true
+            mockIosShowsMoney = false
             mockCountry = country
             mockState = withTrigger(trigger)
             await openApp()

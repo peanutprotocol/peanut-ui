@@ -10,8 +10,9 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import NavHeader from '@/components/Global/NavHeader'
 import { NAV_CIRCLE_BUTTON_CLASSES } from '@/components/Global/NavHeader/navHeader.consts'
 import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
+import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
 import { useSafeBack } from '@/hooks/useSafeBack'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { useSelfPerson } from '@/lib/person/useSelfPerson'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
@@ -32,9 +33,10 @@ const REWARDS_CIRCLE_PATH = '/rewards/friends/circle'
  * then every friend with the same rows and friend sheet as the rewards screen (Konrad's mock, TASK-25297)
  */
 export function RewardsFriendsScreen() {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const { money } = useRewardsFormat()
     const { isIOSNative } = useNativePlatform()
+    const offerLive = useReferralOfferForMe()
     const me = useSelfPerson()
     // a deep link has no rewards entry in history to go back to
     const onBack = useSafeBack('/rewards')
@@ -45,7 +47,8 @@ export function RewardsFriendsScreen() {
     if (isError || noUser) return <RewardsLoadFailed title={t('peopleInvited')} onPrev={onBack} onRetry={retry} />
     if (isPending) return <Loading variant="mascot" />
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
-    const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED)
+    // no next step on a friend until money is on for this user, like a stopped offer
+    const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED) || !offerLive
     const hasFriends = data.friends.length > 0
 
     return (

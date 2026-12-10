@@ -2,7 +2,7 @@
 
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
@@ -29,7 +29,7 @@ export function InvitedFriendsList({
     statusLine,
     onSelect,
 }: InvitedFriendsListProps) {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const { money } = useRewardsFormat()
     return (
         <ListGroup data-testid="rewards-friends">

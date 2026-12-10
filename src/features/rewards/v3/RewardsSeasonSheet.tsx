@@ -14,7 +14,7 @@ import {
     REFERRAL_V3_REWARD_LIFE_MONTHS,
     REFERRAL_V3_UNLOCK_WAIT_DAYS,
 } from '@/constants/referral-v3.consts'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import type { RewardsResponse } from '@/services/rewards'
 import { useRewardsFormat } from './useRewardsFormat'
 
@@ -30,7 +30,7 @@ interface RewardsSeasonSheetProps {
  * exist (TASK-25702), and the general terms still describe the old revenue share
  */
 export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheetProps) {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const { money, calendarDay } = useRewardsFormat()
     const title = t('seasonTitle', { name: season.name })
 

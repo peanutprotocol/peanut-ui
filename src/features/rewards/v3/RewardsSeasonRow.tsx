@@ -5,7 +5,7 @@ import { SANTA_HAT } from '@/assets/mascot'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import type { RewardsResponse } from '@/services/rewards'
 import { useRewardsFormat } from './useRewardsFormat'
 
@@ -19,7 +19,7 @@ interface RewardsSeasonRowProps {
 
 /** the row under the balance card: the running season and its last invite day, or the next season to come */
 export function RewardsSeasonRow({ season, offerStopped, onOpen }: RewardsSeasonRowProps) {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const { calendarDay } = useRewardsFormat()
 
     if (!season || offerStopped) {

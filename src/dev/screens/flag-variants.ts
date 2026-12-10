@@ -23,7 +23,6 @@ export const FLAGS: Record<string, { values: ReadonlyArray<FlagValue>; baseline:
     'signup-rollout-inviter-suggestions': { values: [true, false], baseline: false },
     // Read with nonProdBypass, which turns it on in every non-production build.
     'stuck-buddy-interventions': { values: [true, false], baseline: true },
-    'rewards-v3-screen': { values: [true, false], baseline: false },
 }
 
 /** Flags no capture can show, and why. */
@@ -38,6 +37,4 @@ export const FLAG_EXEMPTIONS: Record<string, string> = {
         'No fixture reaches the invite: even fixture-home-activated, which reads the flag, shows no invite card with it on.',
     'stuck-buddy-interventions':
         'Driven by deterministic runtime friction signals; no static capture fixture triggers the buddy.',
-    'rewards-v3-screen':
-        'Every rewards-v3- fixture turns it on for its own capture (useRewardsV3Screen), so the on state is captured by name, not by a flag variant.',
 }

@@ -232,7 +232,7 @@
                 },
                 "rewards": {
                     "title": "Tienes puntos esperando",
-                    "description": "Abre Puntos para ver lo que has ganado."
+                    "description": "Abre Recompensas para ver lo que has ganado."
                 }
             },
             "card": {
@@ -272,7 +272,7 @@
             },
             "rewards": {
                 "title": "Tienes recompensas esperando",
-                "description": "Abre Puntos para ver lo que has ganado."
+                "description": "Abre Recompensas para ver lo que has ganado."
             },
             "completeProfile": {
                 "title": "Completa tu perfil",
@@ -5660,8 +5660,10 @@
     },
     "referralRewards": {
         "title": "Recompensas",
-        "toSpend": "Tienes recompensas para gastar con tarjeta o QR.",
-        "expires": "{amount} vence el {day}.",
+        "toSpend": "Para gastar con tarjeta o QR",
+        "expires": "{part, select, all {Vence el {day}} other {{amount} vence el {day}}}",
+        "earnedSoFar": "Total ganado",
+        "earnedBefore": "Ganado antes del {day}",
         "inviteFriends": "Invita amigos",
         "peopleInvited": "Personas invitadas",
         "statusSignedUp": "Registrado",
@@ -5689,7 +5691,7 @@
         "offerNone": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
         "offerNoneHeading": "Invita a tus amigos",
         "seeAll": "Ver todo",
-        "reasonLegacy": "Saldo anterior",
+        "reasonLegacy": "Agregado a Recompensas",
         "rewardAmount": "Recompensa de {amount}",
         "howTitle": "Cómo funcionan las recompensas",
         "howStep1Title": "Un amigo gasta.",
@@ -5708,7 +5710,6 @@
         "paybackPaid": "Devuelto en un {kind, select, QR_PAY {pago QR} other {pago con tarjeta}}",
         "paybackPending": "A devolver en un {kind, select, QR_PAY {pago QR} other {pago con tarjeta}}",
         "iosCopy": {
-            "title": "Red",
             "underReviewBody": "Peanut está revisando esto. No tienes que hacer nada por ahora.",
             "loadFailed": "No se pudo cargar esta página.",
             "paidBackFromRewards": "Con Peanut",

@@ -6,7 +6,7 @@ import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import EmptyState from '@/components/Global/EmptyStates/EmptyState'
 import NavHeader from '@/components/Global/NavHeader'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 
 /** the page a rewards screen shows when GET /rewards fails, under that screen's own header */
 export function RewardsLoadFailed({
@@ -18,7 +18,7 @@ export function RewardsLoadFailed({
     onPrev: () => void
     onRetry: () => void
 }) {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const tCommon = useTranslations('common')
     return (
         <PageContainer>

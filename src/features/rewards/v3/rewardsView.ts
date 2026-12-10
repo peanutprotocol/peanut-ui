@@ -22,6 +22,20 @@ export function balanceExpiry(balance: RewardsBalance): { amountUsd: number; at:
 export const spendableUsd = (usd: number): number =>
     Number(printableUsdc(parseUnits(usd.toFixed(PEANUT_WALLET_TOKEN_DECIMALS), PEANUT_WALLET_TOKEN_DECIMALS)))
 
+/**
+ * the headline: what the user can spend now. the balance plus the balance not moved into it yet
+ * (legacyPendingUsd reads 0 once the user's balance moved, so the same dollars never count twice)
+ */
+export const rewardsSpendUsd = (data: Pick<RewardsResponse, 'balance' | 'legacyPendingUsd'>): number =>
+    spendableUsd(data.balance.availableUsd + (data.legacyPendingUsd ?? 0))
+
+/** home's "rewards waiting" card counts the new balance for a user on the new screen, else what the old screen shows */
+export const rewardsWaitingUsd = (
+    rewards: Pick<RewardsResponse, 'balance' | 'legacyPendingUsd'> | undefined,
+    newScreen: boolean,
+    oldPendingUsd: number | undefined
+): number | undefined => (newScreen && rewards ? rewardsSpendUsd(rewards) : oldPendingUsd)
+
 const SPEND_BAND_KEYS: Record<SpendBand, 'spendUnder100' | 'spend100To10k' | 'spend10kPlus'> = {
     UNDER_100: 'spendUnder100',
     FROM_100_TO_10K: 'spend100To10k',
@@ -112,7 +126,7 @@ export function rewardReasonLabel(
         BUG_BOUNTY: { key: 'reasonBugBounty' },
         APOLOGY: { key: 'reasonApology' },
         WIN_BACK: { key: 'reasonWinBack' },
-        // the v2 cutover moves old invite balances and airdrops here; the user knew both as one old balance
+        // the cutover moves invite balances and airdrops here; the user knew both as one balance
         LEGACY_REFERRAL: { key: 'reasonLegacy' },
         LEGACY_AIRDROP: { key: 'reasonLegacy' },
     }
@@ -126,6 +140,8 @@ export interface RewardHistoryRow {
     reason: RewardReasonLabel
     state: RewardDisplayState
     amountUsd: number
+    /** what the review took back from a refused reward; its amountUsd is only what was paid back before */
+    refusedUsd: number
 }
 
 /** a card or QR payment Rewards paid back, in the same history; its id is the payment's history entry id */
@@ -143,21 +159,23 @@ export type RewardsHistoryRow = RewardHistoryRow | PaybackHistoryRow
 export const paybackReceiptPath = (row: Pick<PaybackHistoryRow, 'id' | 'paymentKind'>): string =>
     `/receipt/${encodeURIComponent(row.id)}?kind=${row.paymentKind}`
 
-/** rewards lists this many friends, newest first as the api sends them; "See all" opens the people invited page */
+/** rewards lists this many friends, in the api's order (active first); "See all" opens the people invited page */
 export const REWARDS_FRIENDS_PREVIEW = 3
 
 // a payback still on its way waits like a reward that has not unlocked
 const isWaiting = (row: RewardsHistoryRow) =>
     row.kind === 'reward' ? row.state === 'LOCKED' || row.state === 'IN_REVIEW' : row.state === 'PENDING'
+// whole cents, so 8.4 + 4 reads 12.4 and not 12.400000000000002
+const cents = (usd: number) => Math.round(usd * 100) / 100
 const isLegacy = (reason: RewardReason) => reason === 'LEGACY_REFERRAL' || reason === 'LEGACY_AIRDROP'
 
 /**
  * the rewards history: each reward and each payment Rewards paid back, waiting rows first, then the latest
- * (a reward by when it was earned, a payback by its date). the old v2 lots read as one "Old balance"
+ * (a reward by when it was earned, a payback by its date). the moved lots read as one "Added to Rewards"
  * row per badge, because the user knew them as one balance, not as separate lots
  */
 export function rewardHistoryRows(
-    rewards: Pick<Reward, 'id' | 'state' | 'reason' | 'friendId' | 'amountUsd' | 'earnedAt'>[],
+    rewards: Pick<Reward, 'id' | 'state' | 'reason' | 'friendId' | 'amountUsd' | 'spentUsd' | 'earnedAt'>[],
     friends: Pick<InvitedFriend, 'id' | 'handle'>[],
     paybacks: RewardPayback[]
 ): RewardsHistoryRow[] {
@@ -172,17 +190,31 @@ export function rewardHistoryRows(
         })
     )
     const legacyByBadge = new Map<string, RewardHistoryRow & { earnedAt: string }>()
-    for (const reward of rewards) {
+    for (const lot of rewards) {
+        // a refused reward keeps only what was already paid back from it: that part stays in "Earned so far",
+        // so the row shows it and the rows still add up. nothing paid back reads $0, so the user still sees
+        // the refusal (Kush, 9 dec 2026)
+        const refused = lot.state === 'FORFEITED'
+        const reward = refused ? { ...lot, amountUsd: lot.spentUsd } : lot
+        const refusedUsd = refused ? cents(lot.amountUsd - lot.spentUsd) : 0
         if (!isLegacy(reward.reason)) {
             const { id, state, amountUsd, earnedAt } = reward
-            rows.push({ kind: 'reward', id, state, amountUsd, earnedAt, reason: rewardReasonLabel(reward, friends) })
+            rows.push({
+                kind: 'reward',
+                id,
+                state,
+                amountUsd,
+                refusedUsd,
+                earnedAt,
+                reason: rewardReasonLabel(reward, friends),
+            })
             continue
         }
         const badgeKey = rewardBadge(reward.state).key
         const row = legacyByBadge.get(badgeKey)
         if (row) {
-            // cents, so 8.4 + 4 reads 12.4 and not 12.400000000000002
-            row.amountUsd = Math.round((row.amountUsd + reward.amountUsd) * 100) / 100
+            row.amountUsd = cents(row.amountUsd + reward.amountUsd)
+            row.refusedUsd = cents(row.refusedUsd + refusedUsd)
             if (reward.earnedAt > row.earnedAt) row.earnedAt = reward.earnedAt
             continue
         }
@@ -191,6 +223,7 @@ export function rewardHistoryRows(
             id: `legacy-${badgeKey}`,
             state: reward.state,
             amountUsd: reward.amountUsd,
+            refusedUsd,
             earnedAt: reward.earnedAt,
             reason: rewardReasonLabel(reward, friends),
         }
@@ -206,11 +239,22 @@ export function rewardHistoryRows(
         .map(({ earnedAt: _earnedAt, ...row }) => row)
 }
 
-/** nothing earned and nobody invited: the screen is only the balance card and the offer */
-export const rewardsEmpty = (data: Pick<RewardsResponse, 'rewards' | 'friends'>): boolean =>
-    data.rewards.length === 0 && data.friends.length === 0
+/**
+ * the history's last row: everything earned before the user's cutover, so the rows add up to "Earned so far".
+ * a record, not money to spend: no badge and no tap. null when there is nothing to show
+ */
+export const earnedBeforeRow = (
+    data: Pick<RewardsResponse, 'earnedBeforeUsd' | 'earnedBeforeDate'>
+): { amountUsd: number; at: string } | null =>
+    data.earnedBeforeUsd > 0 ? { amountUsd: data.earnedBeforeUsd, at: data.earnedBeforeDate } : null
 
-/** ios shows no dollars on rewards until the store allows it (guess, konrad q4) */
+/** nobody invited, nothing to spend and nothing ever earned: the screen is only the balance card and the offer */
+export const rewardsEmpty = (
+    data: Pick<RewardsResponse, 'rewards' | 'friends' | 'balance' | 'legacyPendingUsd' | 'earnedSoFarUsd'>
+): boolean =>
+    data.rewards.length === 0 && data.friends.length === 0 && rewardsSpendUsd(data) === 0 && data.earnedSoFarUsd === 0
+
+/** ios shows dollars like every platform (decided 9 dec, REFERRAL_V3_IOS_SHOWS_MONEY); false brings back the no-money screen */
 export const rewardsShowMoney = (isIOSNative: boolean, iosShowsMoney: boolean): boolean => !isIOSNative || iosShowsMoney
 
 /** peanut stopped the offer by hand, from the api or from the config stand-in */
@@ -229,7 +273,8 @@ export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
 
 /**
  * the second line of a friend row: while the offer runs (and money shows), the friend's next step or
- * that every step is done; otherwise the friend's activity
+ * that every step is done; otherwise the friend's activity. a friend the offer cannot pay (a market outside
+ * it, a cap) has no next step and did not finish any, so the row names no step (R058)
  */
 export type FriendRowLine =
     | { key: 'friendNext'; spendUsd: number; inviterRewardUsd: number }
@@ -237,13 +282,13 @@ export type FriendRowLine =
     | { key: ReturnType<typeof friendStatusKey> }
 
 export function friendRowLine(
-    friend: Pick<InvitedFriend, 'status' | 'nextStep'>,
+    friend: Pick<InvitedFriend, 'status' | 'nextStep' | 'allStepsDone'>,
     showMoney: boolean,
     offerStopped: boolean
 ): FriendRowLine {
     if (!friendFacts(showMoney, offerStopped).nextStep) return { key: friendStatusKey(friend.status) }
-    if (!friend.nextStep) return { key: 'friendAllStepsDone' }
-    return { key: 'friendNext', ...friend.nextStep }
+    if (friend.nextStep) return { key: 'friendNext', ...friend.nextStep }
+    return { key: friend.allStepsDone ? 'friendAllStepsDone' : friendStatusKey(friend.status) }
 }
 
 /** how far the ring on a friend's avatar reaches toward the next step, 0 to 1; 0 draws no ring */

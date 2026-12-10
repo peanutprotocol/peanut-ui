@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { type CardPosition } from '@/components/Global/Card/card.utils'
 import Badge from '@/components/Global/Badges/Badge'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { resolveInAppNavigation } from '@/utils/native-routes'
 import { paybackReceiptPath, type PaybackHistoryRow } from './rewardsView'
 import { useRewardsFormat } from './useRewardsFormat'
@@ -18,7 +18,7 @@ interface PaybackHistoryItemProps {
 
 /** a payment Rewards paid back: what Rewards did to which payment on the first line, its money-movement badge below, a tap opens its receipt */
 export function PaybackHistoryItem({ row, position, 'data-testid': testId }: PaybackHistoryItemProps) {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const router = useRouter()
     const { money } = useRewardsFormat()
 

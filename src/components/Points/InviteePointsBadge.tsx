@@ -11,10 +11,12 @@ interface InviteePointsBadgeProps {
     inView: boolean
     /** usd earned from this invitee (rewards v2) — shown instead of points when available */
     lifetimeEarnedUsd?: number
+    /** false leaves the points out: only the usd earned shows, or nothing when there is none (decision D9) */
+    showPoints?: boolean
 }
 
 /** Invitee badge — primary: $ earned, secondary: points. Same stacked pattern as TransactionCard. */
-const InviteePointsBadge = ({ points, inView, lifetimeEarnedUsd }: InviteePointsBadgeProps) => {
+const InviteePointsBadge = ({ points, inView, lifetimeEarnedUsd, showPoints = true }: InviteePointsBadgeProps) => {
     const t = useTranslations('rewards')
     const animated = useCountUp(points, { duration: 1.2, enabled: inView })
     const pointsLabel = t('pointsAbbrev', { count: points })
@@ -31,13 +33,16 @@ const InviteePointsBadge = ({ points, inView, lifetimeEarnedUsd }: InviteePoints
                         useGrouping: false,
                     })}
                 </span>
-                <span className="text-body-s text-foreground-secondary">
-                    +{formatPoints(animated)} {pointsLabel}
-                </span>
+                {showPoints && (
+                    <span className="text-body-s text-foreground-secondary">
+                        +{formatPoints(animated)} {pointsLabel}
+                    </span>
+                )}
             </div>
         )
     }
 
+    if (!showPoints) return null
     return (
         <p className="text-foreground-secondary">
             +{formatPoints(animated)} {pointsLabel}

@@ -7,7 +7,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { Icon } from '@/components/Global/Icons/Icon'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import type { Person } from '@/lib/person/person.types'
 import { personFrom } from '@/lib/person/person'
 import { useRewardsFormat } from './useRewardsFormat'
@@ -28,7 +28,7 @@ interface RewardsOfferCardProps {
  * sees the chain from their inviter, through them, to the friend they could invite
  */
 export function RewardsOfferCard({ offer, seasonName, inviter, me, onInvite }: RewardsOfferCardProps) {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const { money } = useRewardsFormat()
     const amounts = { reward: money(offer.reward), inviterReward: money(offer.inviterReward) }
     const link = <span aria-hidden className="mt-4 w-5 shrink-0 border-t border-border-default" />

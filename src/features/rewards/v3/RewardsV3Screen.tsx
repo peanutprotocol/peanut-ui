@@ -4,7 +4,10 @@ import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
+import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
+import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
+import { ListItem } from '@/components/0_Bruddle/ListItem'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { Section } from '@/components/0_Bruddle/Section'
@@ -14,7 +17,7 @@ import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/consta
 import { useAuth } from '@/context/authContext'
 import { useModalsContextOptional } from '@/context/ModalsContext'
 import { useSafeBack } from '@/hooks/useSafeBack'
-import { useAppTranslations } from '@/i18n/app/useAppTranslations'
+import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
@@ -31,13 +34,14 @@ import { RewardsSeasonRow } from './RewardsSeasonRow'
 import { RewardsSeasonSheet } from './RewardsSeasonSheet'
 import {
     balanceExpiry,
+    earnedBeforeRow,
     friendRewardTotals,
     REWARDS_FRIENDS_PREVIEW,
     rewardHistoryRows,
     rewardsEmpty,
     rewardsOfferStopped,
     rewardsShowMoney,
-    spendableUsd,
+    rewardsSpendUsd,
     type RewardHistoryRow,
 } from './rewardsView'
 import { useRewards } from './useRewards'
@@ -46,13 +50,14 @@ import { useRewardsFormat } from './useRewardsFormat'
 const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFriendsModal'), { ssr: false })
 
 /**
- * referral v3 rewards: the balance card (with a link to the history, money only), the season row under it, and
- * the newest friends invited with each one's next step (the circle and every friend are behind See all). a new user where the offer runs sees the offer card instead
+ * referral v3 rewards: the balance card (what is left to spend), the "Earned so far" row that opens the history,
+ * the season row, and the first friends invited with each one's next step (the circle and every friend are behind
+ * See all). a user with nobody invited and nothing earned sees the offer card instead, where the offer runs
  */
 export function RewardsV3Screen() {
-    const t = useAppTranslations('referralRewards')
+    const t = useReferralOfferTranslations('referralRewards')
     const offerLive = useReferralOfferForMe()
-    const { money, instant } = useRewardsFormat()
+    const { money, lastUsableDay } = useRewardsFormat()
     const modals = useModalsContextOptional()
     const { user } = useAuth()
     const { isIOSNative } = useNativePlatform()
@@ -75,6 +80,11 @@ export function RewardsV3Screen() {
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED)
     const rows = rewardHistoryRows(data.rewards, data.friends, data.paybacks)
     const empty = rewardsEmpty(data)
+    const spendUsd = rewardsSpendUsd(data)
+    // before the user's cutover the history has no rows, so the earned row takes no tap and shows no chevron
+    const openHistory = rows.length > 0 ? () => setHistoryOpen(true) : undefined
+    // a friend row names a next step only while money is on for this user, like a stopped offer otherwise
+    const noSteps = offerStopped || !offerLive
     const offer = referralOfferValues()
     // the empty card shows the offer only where it runs: the sharer's own market, as the share text decides
     const showsOffer = showMoney && !offerStopped && sharerSeesReferralOffer(user?.residence, offerLive)
@@ -91,7 +101,7 @@ export function RewardsV3Screen() {
     const explain = (row: RewardHistoryRow, explainer: 'howItWorks' | 'notApproved') => {
         setHistoryOpen(false)
         if (explainer === 'howItWorks') setHowItWorksOpen(true)
-        else setNotApprovedUsd(row.amountUsd)
+        else setNotApprovedUsd(row.refusedUsd)
     }
 
     return (
@@ -137,18 +147,18 @@ export function RewardsV3Screen() {
                                     showMoney && (
                                         <div className="flex flex-col items-center gap-1">
                                             {/* the amount leads, the text goes under it (Konrad's review, 8 Dec) */}
-                                            <p className="text-heading-xl text-foreground-primary">
-                                                {money(spendableUsd(data.balance.availableUsd))}
-                                            </p>
+                                            <p className="text-heading-xl text-foreground-primary">{money(spendUsd)}</p>
                                             <p className="text-body-s text-foreground-secondary">{t('toSpend')}</p>
                                             {expiry && (
                                                 <p
                                                     className="text-body-s text-foreground-secondary"
                                                     data-testid="rewards-expiry"
                                                 >
+                                                    {/* one message, since the reader sees one of the two lines */}
                                                     {t('expires', {
+                                                        part: expiry.amountUsd === spendUsd ? 'all' : 'some',
                                                         amount: money(expiry.amountUsd),
-                                                        day: instant(expiry.at),
+                                                        day: lastUsableDay(expiry.at),
                                                     })}
                                                 </p>
                                             )}
@@ -158,17 +168,20 @@ export function RewardsV3Screen() {
                                 <Button variant="primary" className="w-full" onClick={() => setInviteOpen(true)}>
                                     {t('inviteFriends')}
                                 </Button>
-                                {/* the history left the screen: one link to its sheet (Konrad's review, TASK-25297) */}
-                                {showMoney && rows.length > 0 && (
-                                    <LinkButton
-                                        className="mt-2"
-                                        onClick={() => setHistoryOpen(true)}
-                                        data-testid="rewards-history"
-                                    >
-                                        {t('history')}
-                                    </LinkButton>
-                                )}
                             </Card>
+                            {/* everything peanut ever paid the user; its tap opens the history (decision D2) */}
+                            {!empty && showMoney && (data.earnedSoFarUsd > 0 || openHistory) && (
+                                <ListItem
+                                    data-testid="rewards-earned"
+                                    leading={<IconBubble {...CONCEPT_ICONS.rewards} size="s" />}
+                                    title={t('earnedSoFar')}
+                                    trailing={
+                                        <span className="text-body-m-semibold">{money(data.earnedSoFarUsd)}</span>
+                                    }
+                                    chevron={!!openHistory}
+                                    onClick={openHistory}
+                                />
+                            )}
                             {/* the empty card without the offer stays alone, as before the review */}
                             {!empty && seasonRow}
                         </div>
@@ -186,7 +199,7 @@ export function RewardsV3Screen() {
                             <InvitedFriendsList
                                 friends={data.friends.slice(0, REWARDS_FRIENDS_PREVIEW)}
                                 showMoney={showMoney}
-                                offerStopped={offerStopped}
+                                offerStopped={noSteps}
                                 onSelect={setFriend}
                             />
                         </Section>
@@ -198,13 +211,14 @@ export function RewardsV3Screen() {
                 friend={friend}
                 totals={friend ? friendRewardTotals(friend.id, data.rewards) : null}
                 showMoney={showMoney}
-                offerStopped={offerStopped}
+                offerStopped={noSteps}
                 onClose={() => setFriend(null)}
             />
             {showMoney && (
                 <>
                     <RewardsHistorySheet
                         rows={rows}
+                        earnedBefore={earnedBeforeRow(data)}
                         open={historyOpen}
                         onClose={() => setHistoryOpen(false)}
                         onExplain={explain}

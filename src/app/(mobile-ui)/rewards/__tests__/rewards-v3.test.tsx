@@ -1,7 +1,7 @@
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import type { RewardsResponse } from '@/services/rewards'
 import en from '@/i18n/app/messages/en.json'
@@ -9,6 +9,7 @@ import ptBR from '@/i18n/app/messages/pt-BR.json'
 import { renderWithIntl } from '@/test-utils/intl'
 import {
     REWARDS_CIRCLE_CROWDED,
+    REWARDS_CUTOVER_MOST_UNCLAIMED,
     REWARDS_EXAMPLE,
     REWARDS_LEGACY,
     REWARDS_NEW_INVITER,
@@ -34,13 +35,16 @@ jest.mock('@/utils/api-fetch', () => ({
     serverFetch: (...args: unknown[]) => mockApiFetch(...args),
 }))
 jest.mock('@/dev/fixtures/active', () => ({ peekActiveFixture: () => mockFixture }))
-// PostHog has answered rewards-v3-screen off, so only a rewards-v3- fixture turns the screen on
-let mockFlagsLoaded = true
-jest.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlags: () => () => false }))
-jest.mock('@/utils/featureFlag.utils', () => ({
-    ...jest.requireActual('@/utils/featureFlag.utils'),
-    areFeatureFlagsLoaded: () => mockFlagsLoaded,
+// no PostHog flag decides the rewards screen (R017): any flag read on these routes is recorded, and none may happen
+const mockFlagRead = jest.fn((_key: string) => false)
+jest.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlags: () => mockFlagRead }))
+// the money switch is on unless a test turns it off
+let mockOfferLive = true
+jest.mock('@/features/kill-switches/useKillSwitches', () => ({
+    ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
+    useReferralOfferLive: () => mockOfferLive,
 }))
+let mockIosShowsMoney = true
 jest.mock('@/utils/capacitor', () => ({
     ...jest.requireActual('@/utils/capacitor'),
     isIOSNative: () => mockIOS,
@@ -50,6 +54,9 @@ jest.mock('@/constants/referral-v3.consts', () => ({
     ...jest.requireActual('@/constants/referral-v3.consts'),
     get REFERRAL_V3_OFFER_STOPPED() {
         return mockConfigOfferStopped
+    },
+    get REFERRAL_V3_IOS_SHOWS_MONEY() {
+        return mockIosShowsMoney
     },
 }))
 jest.mock('next/navigation', () => ({
@@ -68,7 +75,6 @@ jest.mock('@/features/rewards/RewardsPage', () => ({ RewardsPage: () => <div dat
 import RewardsRoute from '../page'
 import RewardsFriendsRoute from '../friends/page'
 import RewardsCircleRoute from '../friends/circle/page'
-import { REWARDS_V3_FLAG_WAIT_MS } from '@/features/rewards/v3/useRewardsV3Screen'
 import { FIXTURES } from '@/dev/fixtures/registry'
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -86,40 +92,90 @@ beforeEach(() => {
     mockFixture = 'rewards-v3-example'
     mockIOS = false
     mockConfigOfferStopped = false
+    mockOfferLive = true
+    mockIosShowsMoney = true
+    mockFlagRead.mockClear()
     mockAuth = { user: { user: { userId: 'user-1', username: 'mike' } }, isFetchingUser: false }
     mockGetRewards.mockReset()
     mockApiFetch.mockReset()
     mockPush.mockReset()
+    localStorage.clear()
 })
 
-describe('/rewards behind the rewards-v3-screen flag', () => {
-    it('shows the loading state, not the old screen, while PostHog has not answered, then the old screen', async () => {
+/** the api's answer for a user who stays on the rewards screen of before */
+const OFF: RewardsResponse = { ...REWARDS_EXAMPLE, rewardsV3Screen: false }
+
+describe('/rewards: the api decides which rewards screen a user sees (R017)', () => {
+    it('shows the loading state, not the old screen, until GET /rewards answers, then the old screen when the api says so', async () => {
         mockFixture = null
-        mockFlagsLoaded = false
-        jest.useFakeTimers()
-        try {
-            renderRoute(REWARDS_EXAMPLE)
-            expect(screen.queryByTestId('todays-rewards')).not.toBeInTheDocument()
-            // an ad blocker can keep the flags unloaded: past the wait the missing flag reads off
-            act(() => jest.advanceTimersByTime(REWARDS_V3_FLAG_WAIT_MS))
-            expect(screen.getByTestId('todays-rewards')).toBeInTheDocument()
-        } finally {
-            jest.useRealTimers()
-            mockFlagsLoaded = true
+        renderRoute(OFF)
+        expect(screen.queryByTestId('todays-rewards')).not.toBeInTheDocument()
+        expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
+        expect(screen.queryByTestId('rewards-balance')).not.toBeInTheDocument()
+    })
+
+    it('a user whose balance moved gets the new screen with no fixture and no PostHog read', async () => {
+        mockFixture = null
+        renderRoute(REWARDS_CUTOVER_MOST_UNCLAIMED.after)
+        const balance = await screen.findByTestId('rewards-balance')
+        expect(within(balance).getByText('$265.97')).toBeInTheDocument()
+        expect(screen.queryByTestId('todays-rewards')).not.toBeInTheDocument()
+        expect(mockFlagRead).not.toHaveBeenCalled()
+    })
+
+    const renderFailing = (Route = RewardsRoute) => {
+        mockFixture = null
+        mockGetRewards.mockRejectedValue(new Error('down'))
+        return renderWithIntl(
+            <QueryClientProvider client={client()}>
+                <Route />
+            </QueryClientProvider>
+        )
+    }
+
+    // round 2 (Hugo): an api failure must not take the old rewards screen away from the users still on it
+    it.each([
+        ['/rewards', RewardsRoute],
+        ['/rewards/friends', RewardsFriendsRoute],
+    ])(
+        '%s falls back to the old screen when GET /rewards fails for a user not known to be on the new one',
+        async (_route, Route) => {
+            renderFailing(Route)
+            expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
+            expect(screen.queryByText('Rewards did not load.')).not.toBeInTheDocument()
         }
-    })
+    )
 
-    it("shows today's screen while the flag is off and no rewards-v3 fixture runs", () => {
+    it('keeps the load failure, never the old screen, for a user this device last saw on the new screen: the old screen would read $0.00 for a moved balance', async () => {
         mockFixture = null
-        renderRoute(REWARDS_EXAMPLE)
-        expect(screen.getByTestId('todays-rewards')).toBeInTheDocument()
-        expect(mockGetRewards).not.toHaveBeenCalled()
+        const { unmount } = renderRoute(REWARDS_CUTOVER_MOST_UNCLAIMED.after)
+        await screen.findByTestId('rewards-balance')
+        unmount()
+        renderFailing()
+        expect(await screen.findByText('Rewards did not load.')).toBeInTheDocument()
+        expect(screen.queryByTestId('todays-rewards')).not.toBeInTheDocument()
     })
 
-    it("keeps today's screen for any other fixture", () => {
+    it('forgets the new screen once the api puts the user back on the old one', async () => {
+        mockFixture = null
+        renderRoute(REWARDS_CUTOVER_MOST_UNCLAIMED.after).unmount()
+        const { unmount } = renderRoute(OFF)
+        await screen.findByTestId('todays-rewards')
+        unmount()
+        renderFailing()
+        expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
+    })
+
+    it('a rewards-v3- fixture shows the new screen whatever the api says, for previews', async () => {
+        renderRoute(OFF)
+        expect(await screen.findByTestId('rewards-balance')).toBeInTheDocument()
+        expect(screen.queryByTestId('todays-rewards')).not.toBeInTheDocument()
+    })
+
+    it("keeps today's screen for any other fixture", async () => {
         mockFixture = 'rewards'
-        renderRoute(REWARDS_EXAMPLE)
-        expect(screen.getByTestId('todays-rewards')).toBeInTheDocument()
+        renderRoute(OFF)
+        expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
     })
 })
 
@@ -127,22 +183,23 @@ describe('rewards-v3-example', () => {
     it('shows the balance, the first expiry, the season row and the top 3 friends with their next step', async () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         const balance = await screen.findByTestId('rewards-balance')
-        expect(within(balance).getByText('$30')).toBeInTheDocument()
-        expect(within(balance).getByText('$20 expires Mar 5.')).toBeInTheDocument()
-        expect(within(balance).getByText('You have rewards to spend on card or QR.')).toBeInTheDocument()
+        expect(within(balance).getByText('$30.00')).toBeInTheDocument()
+        expect(within(balance).getByText('$20.00 expires Mar 4')).toBeInTheDocument()
+        expect(within(balance).getByText('To spend on card or QR')).toBeInTheDocument()
         expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until Jan 7')
 
-        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Next: $250 spent → +$10')
+        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Next: $250.00 spent → +$10.00')
         expect(screen.getByTestId('rewards-friend-mia')).toBeInTheDocument()
         expect(screen.getByTestId('rewards-friend-tom')).toBeInTheDocument()
         expect(screen.queryByTestId('rewards-friend-ben')).not.toBeInTheDocument()
         expect(document.body.textContent).not.toMatch(/Earned from invites before/)
     })
 
-    it('shows no v2 pending balance: how it reads is not decided and it is never spendable', async () => {
-        renderRoute(REWARDS_SCREEN_DEFAULT)
-        await screen.findByTestId('rewards-balance')
-        expect(screen.queryByText(/12\.4/)).not.toBeInTheDocument()
+    it('counts the balance not moved yet in the headline (decision D2)', async () => {
+        renderRoute(REWARDS_EXAMPLE)
+        const balance = await screen.findByTestId('rewards-balance')
+        // $30.00 in the balance and $12.40 not moved yet
+        expect(within(balance).getByText('$42.40')).toBeInTheDocument()
     })
 
     it('keeps the season block amount-free: name, end date, no step amounts from config', async () => {
@@ -164,11 +221,11 @@ describe('rewards-v3-example', () => {
         fireEvent.click(await screen.findByTestId('rewards-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(within(sheet).getByText('$100 - $10k spent')).toBeInTheDocument()
-        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250 spent+$10')
+        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250.00 spent+$10.00')
         // the avatar wears the same ring and active dot as the row
         expect(within(sheet).getByTestId('friend-progress-ring')).toBeInTheDocument()
         expect(within(sheet).getByRole('img', { name: 'Active' })).toBeInTheDocument()
-        expect(within(sheet).getByText('$20')).toBeInTheDocument()
+        expect(within(sheet).getByText('$20.00')).toBeInTheDocument()
         expect(within(sheet).queryByText('Pending')).not.toBeInTheDocument()
     })
 
@@ -177,7 +234,7 @@ describe('rewards-v3-example', () => {
         fireEvent.click(await screen.findByTestId('rewards-friend-mia'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(within(sheet).getByText('$100 - $10k spent')).toBeInTheDocument()
-        expect(within(sheet).getByText('$20 reward')).toBeInTheDocument()
+        expect(within(sheet).getByText('$20.00 reward')).toBeInTheDocument()
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
         const review = within(sheet).getByTestId('rewards-friend-under-review')
         expect(review.textContent).toBe('This reward needs a closer look. Nothing to do for now.')
@@ -186,7 +243,7 @@ describe('rewards-v3-example', () => {
 
     it('lists every Reward with its one badge in the history, no date on a badge', async () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
-        fireEvent.click(await screen.findByTestId('rewards-history'))
+        fireEvent.click(await screen.findByTestId('rewards-earned'))
         const sheet = await screen.findByTestId('rewards-history-sheet')
         expect(within(sheet).getAllByText('Invite: mia')).toHaveLength(2)
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
@@ -198,8 +255,8 @@ describe('rewards-v3-example', () => {
     it('adds the balance up from the Available rows the history sheet shows (round 6 X2)', async () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         const balance = await screen.findByTestId('rewards-balance')
-        expect(within(balance).getByText('$30')).toBeInTheDocument()
-        fireEvent.click(screen.getByTestId('rewards-history'))
+        expect(within(balance).getByText('$30.00')).toBeInTheDocument()
+        fireEvent.click(screen.getByTestId('rewards-earned'))
         const available = screen
             .getAllByTestId(/^rewards-history-sheet-row-/)
             .filter((row) => within(row).queryByText('Available'))
@@ -207,15 +264,28 @@ describe('rewards-v3-example', () => {
         expect(available.reduce((sum, usd) => sum + usd, 0)).toBe(30)
     })
 
-    it('on iOS shows handle, status and the "Pending" badge only: no dollars, band or next step', async () => {
+    it('on iOS shows the balance, its expiry and the earned row, like every platform (decision D7)', async () => {
         mockIOS = true
+        renderRoute(REWARDS_SCREEN_DEFAULT)
+        const balance = await screen.findByTestId('rewards-balance')
+        expect(within(balance).getByText('$30.00')).toBeInTheDocument()
+        expect(within(balance).getByTestId('rewards-expiry')).toHaveTextContent('$20.00 expires Mar 4')
+        expect(screen.getByTestId('rewards-earned')).toHaveTextContent('Earned so far$113.18')
+        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Next: $250.00 spent → +$10.00')
+    })
+
+    it('with the ios money switch off shows handle, status and the "Pending" badge only: no dollars, band or next step', async () => {
+        mockIOS = true
+        mockIosShowsMoney = false
         renderRoute(REWARDS_EXAMPLE)
         await screen.findByTestId('rewards-balance')
         expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until Jan 7')
         expect(within(screen.getByTestId('rewards-friend-sam')).getByText('Active')).toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-friend-mia')).queryByText('Pending')).not.toBeInTheDocument()
-        expect(document.body.textContent).not.toMatch(/\$|earned|Next|reward/i)
-        expect(screen.queryByTestId('rewards-history')).not.toBeInTheDocument()
+        // the screen title is "Rewards" on ios too (Kush, 9 dec 2026); nothing under it names a reward or money
+        expect(document.body.textContent).toMatch(/^Rewards/)
+        expect(document.body.textContent!.replace(/^Rewards/, '')).not.toMatch(/\$|earned|Next|reward/i)
+        expect(screen.queryByTestId('rewards-earned')).not.toBeInTheDocument()
 
         fireEvent.click(screen.getByTestId('rewards-friend-mia'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
@@ -226,8 +296,25 @@ describe('rewards-v3-example', () => {
         expect(sheet.textContent).not.toMatch(/reward|recompensa/i)
     })
 
-    it('on iOS the load failure names no reward', async () => {
+    // round 2 (Hugo): ios shows dollars, so it reads the same copy as the web, never the neutral twins
+    it('on ios reads the web copy next to the dollars: the load failure and "Earned from friends"', async () => {
         mockIOS = true
+        const { unmount } = renderRoute(REWARDS_EXAMPLE, RewardsFriendsRoute)
+        expect(await screen.findByText('Earned from friends')).toBeInTheDocument()
+        expect(screen.queryByText('Your network')).not.toBeInTheDocument()
+        unmount()
+        mockGetRewards.mockRejectedValue(new Error('down'))
+        renderWithIntl(
+            <QueryClientProvider client={client()}>
+                <RewardsRoute />
+            </QueryClientProvider>
+        )
+        expect(await screen.findByText('Rewards did not load.')).toBeInTheDocument()
+    })
+
+    it('with the ios money switch off the load failure names no reward under the title', async () => {
+        mockIOS = true
+        mockIosShowsMoney = false
         mockGetRewards.mockRejectedValue(new Error('down'))
         renderWithIntl(
             <QueryClientProvider client={client()}>
@@ -235,7 +322,7 @@ describe('rewards-v3-example', () => {
             </QueryClientProvider>
         )
         expect(await screen.findByText('This page did not load.')).toBeInTheDocument()
-        expect(document.body.textContent).not.toMatch(/reward|recompensa/i)
+        expect(document.body.textContent!.replace(/^Rewards/, '')).not.toMatch(/reward|recompensa/i)
     })
 })
 
@@ -315,7 +402,9 @@ describe('circle of friends on /rewards/friends', () => {
     it('shows what the user earned from friends, then the circle and its expand button', async () => {
         renderRoute(REWARDS_EXAMPLE, RewardsFriendsRoute)
         // the friend rewards that unlocked: ben 20 + 1000 + 10 + 20 and mia 20; locked, in review and the bounty stay out
-        expect(await screen.findByTestId('rewards-earned-from-friends')).toHaveTextContent('$1,070Earned from friends')
+        expect(await screen.findByTestId('rewards-earned-from-friends')).toHaveTextContent(
+            '$1,070.00Earned from friends'
+        )
         expect(screen.getByRole('group', { name: 'Circle of friends' })).toBeInTheDocument()
         expect(screen.getByTestId('rewards-circle-expand')).toHaveAttribute('href', '/rewards/friends/circle')
     })
@@ -361,8 +450,9 @@ describe('circle of friends on /rewards/friends', () => {
         expect(screen.queryByTestId('rewards-circle-newest')).not.toBeInTheDocument()
     })
 
-    it('shows no money on ios', async () => {
+    it('shows no money on ios with the ios money switch off', async () => {
         mockIOS = true
+        mockIosShowsMoney = false
         renderRoute(REWARDS_EXAMPLE, RewardsFriendsRoute)
         await screen.findByTestId('rewards-circle')
         expect(screen.queryByTestId('rewards-earned-from-friends')).not.toBeInTheDocument()
@@ -371,16 +461,16 @@ describe('circle of friends on /rewards/friends', () => {
 })
 
 describe('Your circle on /rewards/friends/circle', () => {
-    it("shows today's rewards while the flag is off and no rewards-v3 fixture runs", () => {
+    it("shows today's rewards when the api keeps this user on it and no rewards-v3 fixture runs", async () => {
         mockFixture = null
-        renderRoute(REWARDS_EXAMPLE, RewardsCircleRoute)
-        expect(screen.getByTestId('todays-rewards')).toBeInTheDocument()
+        renderRoute(OFF, RewardsCircleRoute)
+        expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
     })
 
     it("shows what the user earned this season, the circle and the friends' count", async () => {
         renderRoute(REWARDS_EXAMPLE, RewardsCircleRoute)
         expect(await screen.findByRole('heading', { name: 'Your circle' })).toBeInTheDocument()
-        expect(screen.getByTestId('rewards-circle-earned')).toHaveTextContent('You earned $1,070 this season')
+        expect(screen.getByTestId('rewards-circle-earned')).toHaveTextContent('You earned $1,070.00 this season')
         expect(screen.getByTestId('rewards-circle')).toBeInTheDocument()
         expect(screen.getByTestId('rewards-circle-friends')).toHaveTextContent('4 friends2 active')
     })
@@ -398,8 +488,9 @@ describe('Your circle on /rewards/friends/circle', () => {
         expect(await screen.findByTestId('rewards-friend-sheet')).toHaveTextContent('tom')
     })
 
-    it('shows no money on ios', async () => {
+    it('shows no money on ios with the ios money switch off', async () => {
         mockIOS = true
+        mockIosShowsMoney = false
         renderRoute(REWARDS_EXAMPLE, RewardsCircleRoute)
         await screen.findByTestId('rewards-circle-friends')
         expect(screen.queryByTestId('rewards-circle-earned')).not.toBeInTheDocument()
@@ -416,30 +507,31 @@ describe('season', () => {
     it('keeps the balance card and shows the next season row between seasons', async () => {
         renderRoute({ ...REWARDS_EXAMPLE, season: null })
         const balance = await screen.findByTestId('rewards-balance')
-        expect(within(balance).getByText('$30')).toBeInTheDocument()
+        expect(within(balance).getByText('$42.40')).toBeInTheDocument()
         expect(screen.queryByTestId('rewards-season')).not.toBeInTheDocument()
         expect(screen.getByTestId('rewards-next-season')).toBeInTheDocument()
     })
 })
 
 describe('dates', () => {
-    it("prints an expiry in the viewer's time zone and the season end as its calendar date", async () => {
+    it('prints the last usable day of an expiry (argentina, 12 hours before it) and the season end as its calendar date', async () => {
         mockGetRewards.mockResolvedValue({
             ...REWARDS_EXAMPLE,
             balance: {
                 ...REWARDS_EXAMPLE.balance,
-                nextExpiry: { amountUsd: 20, expiresAt: '2027-03-05T01:00:00.000Z' },
+                // 03:00 on 5 mar in argentina, 15:00 on 5 mar for this viewer: the last day to use it is 4 mar
+                nextExpiry: { amountUsd: 20, expiresAt: '2027-03-05T06:00:00.000Z' },
             },
         })
         render(
-            <NextIntlClientProvider locale="en" messages={en} timeZone="America/Argentina/Buenos_Aires">
+            <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Tokyo">
                 <QueryClientProvider client={client()}>
                     <RewardsRoute />
                 </QueryClientProvider>
             </NextIntlClientProvider>
         )
         const balance = await screen.findByTestId('rewards-balance')
-        expect(within(balance).getByText(/\$20 expires Mar 4\./)).toBeInTheDocument()
+        expect(within(balance).getByText(/^\$20.00 expires Mar 4$/)).toBeInTheDocument()
         expect(screen.getByTestId('rewards-season').textContent).toContain('Invite until Jan 7')
     })
 
@@ -459,10 +551,10 @@ describe('dates', () => {
 })
 
 describe('rewards-v3-new-inviter', () => {
-    it('shows only the balance card: no $0, no People invited, no "No invites yet"', async () => {
+    it('shows only the balance card: no $0.00, no People invited, no "No invites yet"', async () => {
         renderRoute(REWARDS_NEW_INVITER)
         const balance = await screen.findByTestId('rewards-balance')
-        expect(within(balance).queryByText('$0')).not.toBeInTheDocument()
+        expect(within(balance).queryByText('$0.00')).not.toBeInTheDocument()
         expect(within(balance).queryByText(/on the way|under review|expires/)).not.toBeInTheDocument()
         expect(within(balance).getByRole('button', { name: 'Invite friends' })).toBeInTheDocument()
         // this user has no residence, so no market is known to run the offer
@@ -470,7 +562,7 @@ describe('rewards-v3-new-inviter', () => {
         expect(screen.queryByText('People invited')).not.toBeInTheDocument()
         expect(screen.queryByText('No invites yet')).not.toBeInTheDocument()
         expect(screen.queryByText(/Earned from invites before/)).not.toBeInTheDocument()
-        expect(screen.queryByTestId('rewards-history')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('rewards-earned')).not.toBeInTheDocument()
     })
 })
 
@@ -478,9 +570,9 @@ describe('rewards-v3-in-review', () => {
     it('shows the pending Reward only in the history sheet, not on the balance card or the friend row', async () => {
         renderRoute(REWARDS_ONE_IN_REVIEW)
         const balance = await screen.findByTestId('rewards-balance')
-        expect(within(balance).getByText('$0')).toBeInTheDocument()
+        expect(within(balance).getByText('$0.00')).toBeInTheDocument()
         expect(screen.queryByText('Pending')).not.toBeInTheDocument()
-        fireEvent.click(screen.getByTestId('rewards-history'))
+        fireEvent.click(screen.getByTestId('rewards-earned'))
         expect(within(await screen.findByTestId('rewards-history-sheet')).getAllByText('Pending')).toHaveLength(1)
     })
 })
@@ -491,32 +583,34 @@ describe('rewards-v3-legacy', () => {
         renderRoute(REWARDS_LEGACY)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$32.40')).toBeInTheDocument()
-        expect(within(balance).getByText('$12.40 expires Dec 31.')).toBeInTheDocument()
+        expect(within(balance).getByText('$12.40 expires Dec 30')).toBeInTheDocument()
     })
 
-    it('lists the migrated lots in the history as one "Old balance" row, Available, with their sum', async () => {
+    it('lists the migrated lots in the history as one "Added to Rewards" row, Available, with their sum', async () => {
         renderRoute(REWARDS_LEGACY)
-        fireEvent.click(await screen.findByTestId('rewards-history'))
+        fireEvent.click(await screen.findByTestId('rewards-earned'))
         const sheet = await screen.findByTestId('rewards-history-sheet')
         expect(within(sheet).getByText('Invite: sam')).toBeInTheDocument()
-        expect(within(sheet).getByText('Old balance')).toBeInTheDocument()
+        expect(within(sheet).getByText('Added to Rewards')).toBeInTheDocument()
         expect(within(sheet).getAllByText('Available')).toHaveLength(2)
         expect(within(sheet).getByText('$12.40')).toBeInTheDocument()
         expect(within(sheet).queryByText('$8.40')).not.toBeInTheDocument()
     })
 
-    it('shows no separate pending amount, even when the api still sends one', async () => {
-        renderRoute({ ...REWARDS_LEGACY, legacyPendingUsd: 7.77 })
-        await screen.findByTestId('rewards-balance')
-        expect(document.body.textContent).not.toMatch(/7\.77|pending/i)
+    it('names no old balance, programme or pending amount anywhere on the screen', async () => {
+        renderRoute(REWARDS_LEGACY)
+        fireEvent.click(await screen.findByTestId('rewards-earned'))
+        await screen.findByTestId('rewards-history-sheet')
+        expect(document.body.textContent).not.toMatch(/\b(old|legacy|previous|program\w*|pending)\b/i)
     })
 
-    it('on iOS hides every amount and the history', async () => {
+    it('with the ios money switch off hides every amount and the history', async () => {
         mockIOS = true
+        mockIosShowsMoney = false
         renderRoute(REWARDS_LEGACY)
         await screen.findByTestId('rewards-balance')
         expect(document.body.textContent).not.toMatch(/\$/)
-        expect(screen.queryByTestId('rewards-history')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('rewards-earned')).not.toBeInTheDocument()
     })
 })
 
@@ -526,9 +620,9 @@ describe('payments paid back (TASK-25308)', () => {
 
     it('says what each payback amount is: paid back on a card payment (Completed), paying back on a QR payment (Pending)', async () => {
         renderRoute(REWARDS_PAYBACKS)
-        fireEvent.click(await screen.findByTestId('rewards-history'))
+        fireEvent.click(await screen.findByTestId('rewards-earned'))
         expect(screen.getByTestId(`rewards-history-sheet-row-${PAID_CARD}`)).toHaveTextContent(
-            /^Paid back on a card paymentCompleted\$20$/
+            /^Paid back on a card paymentCompleted\$20.00$/
         )
         expect(screen.getByTestId(`rewards-history-sheet-row-${PENDING_QR}`)).toHaveTextContent(
             /^Paying back on a QR paymentPending\$2\.50$/
@@ -537,7 +631,7 @@ describe('payments paid back (TASK-25308)', () => {
 
     it('puts the payback still pending among the waiting rows at the top of the history', async () => {
         renderRoute(REWARDS_PAYBACKS)
-        fireEvent.click(await screen.findByTestId('rewards-history'))
+        fireEvent.click(await screen.findByTestId('rewards-earned'))
         const sheet = await screen.findByTestId('rewards-history-sheet')
         expect(within(sheet).getAllByTestId(/^rewards-history-sheet-row-/)[1]).toHaveTextContent(
             'Paying back on a QR paymentPending'
@@ -546,13 +640,14 @@ describe('payments paid back (TASK-25308)', () => {
 
     it("opens the payment's receipt from its row", async () => {
         renderRoute(REWARDS_PAYBACKS)
-        fireEvent.click(await screen.findByTestId('rewards-history'))
+        fireEvent.click(await screen.findByTestId('rewards-earned'))
         fireEvent.click(screen.getByTestId(`rewards-history-sheet-row-${PAID_CARD}`))
         expect(mockPush).toHaveBeenCalledWith(`/receipt/${PAID_CARD}?kind=CARD_SPEND_AUTH`)
     })
 
-    it('on iOS shows no payback row, like every other amount on this screen', async () => {
+    it('with the ios money switch off shows no payback row, like every other amount on this screen', async () => {
         mockIOS = true
+        mockIosShowsMoney = false
         renderRoute(REWARDS_PAYBACKS)
         await screen.findByTestId('rewards-balance')
         expect(document.body.textContent).not.toMatch(/\$|payment/)
@@ -605,11 +700,10 @@ describe('people invited preview', () => {
 })
 
 describe('/rewards/friends', () => {
-    it("shows today's rewards while the flag is off and no rewards-v3 fixture runs", () => {
+    it("shows today's rewards when the api keeps this user on it and no rewards-v3 fixture runs", async () => {
         mockFixture = null
-        renderRoute(REWARDS_CIRCLE_CROWDED, RewardsFriendsRoute)
-        expect(screen.getByTestId('todays-rewards')).toBeInTheDocument()
-        expect(mockGetRewards).not.toHaveBeenCalled()
+        renderRoute({ ...REWARDS_CIRCLE_CROWDED, rewardsV3Screen: false }, RewardsFriendsRoute)
+        expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
     })
 
     it('shows the circle above every friend under People invited', async () => {
@@ -623,7 +717,7 @@ describe('/rewards/friends', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT, RewardsFriendsRoute)
         fireEvent.click(await screen.findByTestId('rewards-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250 spent+$10')
+        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250.00 spent+$10.00')
     })
 
     it('reads the GET /rewards answer rewards already cached, with no loader and no second fetch', async () => {
@@ -643,7 +737,8 @@ describe('/rewards/friends', () => {
             </QueryClientProvider>
         )
         expect(within(screen.getByTestId('rewards-friends')).getAllByRole('button')).toHaveLength(220)
-        expect(mockGetRewards).toHaveBeenCalledTimes(1)
+        // the list paints from the cache above; the route then reads the api once more, as every rewards route visit does
+        expect(mockGetRewards).toHaveBeenCalledTimes(2)
     })
 
     it('shows the rewards load failure under its own title', async () => {

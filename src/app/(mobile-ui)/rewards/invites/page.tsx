@@ -33,6 +33,7 @@ import InviteePointsBadge from '@/components/Points/InviteePointsBadge'
 import { profileUrl } from '@/utils/native-routes'
 import { inviteeDisplayName } from '@/features/rewards/utils'
 import { personFrom } from '@/lib/person/person'
+import { RewardsV3Screen } from '@/features/rewards/v3/RewardsV3Screen'
 import { useRewardsV3ScreenState } from '@/features/rewards/v3/useRewardsV3Screen'
 
 const InvitesPage = () => {
@@ -207,9 +208,11 @@ const InvitesPage = () => {
                                             isVerified={isVerified}
                                         />
                                     </div>
-                                    {/* ios ties no money or points to a friend (app store guideline 3.1.5, review A10) */}
+                                    {/* ios ties no money or points to a friend (app store guideline 3.1.5, review A10).
+                                        no points per friend anywhere: only what they earned you (decision D9) */}
                                     {!nativePlatform.isIOSNative && (
                                         <InviteePointsBadge
+                                            showPoints={false}
                                             points={pointsEarned}
                                             inView={listInView}
                                             lifetimeEarnedUsd={invite.lifetimeEarnedUsd}
@@ -233,6 +236,8 @@ const InvitesRoute = () => {
         if (state === 'on') router.replace('/rewards')
     }, [state, router])
     if (state === 'loading') return <Loading variant="mascot" />
+    // a failed read for a user known to be on the new rewards: the same load failure as /rewards, which retries
+    if (state === 'error') return <RewardsV3Screen />
     return state === 'on' ? null : <InvitesPage />
 }
 

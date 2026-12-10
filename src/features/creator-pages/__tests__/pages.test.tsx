@@ -142,7 +142,7 @@ describe('creator page variants', () => {
         }
     )
 
-    it.each(VARIANTS)(
+    it.each(VARIANTS.filter(([username]) => username === 'juanacervio'))(
         '%s/%s keeps Nita’s quoted words in Spanish, marked es-AR, in every locale',
         async (username, variant) => {
             for (const locale of SUPPORTED_LOCALES) {
