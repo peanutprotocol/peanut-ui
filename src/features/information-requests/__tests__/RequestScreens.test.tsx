@@ -108,6 +108,40 @@ describe('RequestItemScreen with structured fields', () => {
         )
         expect(screen.getByTestId('information-request-continue')).toBeEnabled()
     })
+
+    it('hides the add-file button once item.maxFiles is reached and displays invalid_date error copy', () => {
+        const dobAndDoc: InformationRequestItem = {
+            id: 'dob-doc',
+            template: 'birth_details',
+            question: 'Enter your birth date and upload 2 pages.',
+            answerKinds: ['fields', 'document'],
+            maxFiles: 2,
+            fields: [{ key: 'dateOfBirth', kind: 'text', required: true, value: null }],
+        }
+        const f1 = new File(['%PDF'], 'p1.pdf', { type: 'application/pdf' })
+        const f2 = new File(['%PDF'], 'p2.pdf', { type: 'application/pdf' })
+        renderWithIntl(
+            <RequestItemScreen
+                item={dobAndDoc}
+                index={0}
+                count={1}
+                text=""
+                files={[f1, f2]}
+                fileError={null}
+                fieldValues={{ dateOfBirth: '2020-01-01' }}
+                fieldErrors={{ dateOfBirth: 'invalid_date' }}
+                onText={jest.fn()}
+                onField={jest.fn()}
+                onAddFiles={jest.fn()}
+                onRemoveFile={jest.fn()}
+                onBack={jest.fn()}
+                onContinue={jest.fn()}
+            />
+        )
+        expect(screen.queryByTestId('information-request-add-file')).not.toBeInTheDocument()
+        expect(screen.getByText('Enter a valid date (YYYY-MM-DD), 18 or older.')).toBeInTheDocument()
+        expect(screen.getByTestId('information-request-continue')).toBeDisabled()
+    })
 })
 
 describe('RequestSendScreen with structured fields', () => {
@@ -170,6 +204,63 @@ describe('RequestSendScreen with structured fields', () => {
         )
 
         expect(screen.getByText('XXX.XXX.X12-34')).toBeInTheDocument()
+    })
+
+    it('formats NO_JOB occupation sentinel values using jobNone copy instead of raw status labels', () => {
+        const everyStatusWork: InformationRequestItem = {
+            id: 'work-all',
+            template: 'occupation',
+            question: 'Work?',
+            answerKinds: ['fields'],
+            fields: [
+                {
+                    key: 'employmentStatus',
+                    kind: 'choice',
+                    required: true,
+                    options: ['employed', 'unemployed', 'student'],
+                    value: null,
+                },
+                {
+                    key: 'occupation',
+                    kind: 'occupation',
+                    required: true,
+                    everyStatus: true,
+                    options: ['registered_nurse', 'unemployed', 'student'],
+                    value: null,
+                },
+            ],
+        }
+        const { rerender } = renderWithIntl(
+            <RequestSendScreen
+                items={[everyStatusWork]}
+                texts={{}}
+                files={{}}
+                fields={{ 'work-all': { employmentStatus: 'unemployed', occupation: 'unemployed' } }}
+                status={{ kind: 'ready' }}
+                busy={false}
+                onEdit={jest.fn()}
+                onBack={jest.fn()}
+                onSend={jest.fn()}
+                onCheckAgain={jest.fn()}
+            />
+        )
+        expect(screen.getByText(/None in the last 5 years/)).toBeInTheDocument()
+
+        rerender(
+            <RequestSendScreen
+                items={[everyStatusWork]}
+                texts={{}}
+                files={{}}
+                fields={{ 'work-all': { employmentStatus: 'student', occupation: 'student' } }}
+                status={{ kind: 'ready' }}
+                busy={false}
+                onEdit={jest.fn()}
+                onBack={jest.fn()}
+                onSend={jest.fn()}
+                onCheckAgain={jest.fn()}
+            />
+        )
+        expect(screen.getByText(/Not decided yet/)).toBeInTheDocument()
     })
 })
 

@@ -91,7 +91,7 @@ export function RequestItemScreen({
                 {item.answerKinds.includes('document') && (
                     <DocumentPicker
                         files={files}
-                        canAdd={filesLeft(files) > 0}
+                        canAdd={filesLeft(files, item.maxFiles) > 0}
                         error={fileError}
                         onAdd={onAddFiles}
                         onRemove={onRemoveFile}

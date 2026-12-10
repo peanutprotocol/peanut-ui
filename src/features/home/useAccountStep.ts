@@ -5,6 +5,7 @@ import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccoun
 import { useDepositGateRemediation } from '@/features/deposit-accounts/useDepositGateRemediation'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
 import { accountEntry, entryAction, UNKNOWN_REPORT } from '@/features/kyc-features/report'
+import { isNonUnifiedBridgeAction } from '@/utils/capability-gate'
 import { corridorOf } from '@/features/verification/accountsDrawerModel'
 import { useVerificationDrawer, type AccountCurrency } from '@/features/verification/verificationDrawerParams'
 import { useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
@@ -34,10 +35,12 @@ export function useAccountStep(enabled: boolean) {
             // A new ID document (a Brazilian whose ID has no CPF) is named on the account's entry, while the
             // corridor's gate can read it as another step (the Pix route says "enrol"): start the restart itself.
             const entry = accountEntry(report, feature, currency)
-            // a request for more information opens on the account's drawer, which holds its deadline and its questions
-            if (entry.informationRequest?.state === 'open')
-                return void openDrawer('account', currency as AccountCurrency)
             const action = entryAction(entry, nextActions)
+            const explicitNonUnified =
+                entry.state === 'action_required' && isNonUnifiedBridgeAction(action ?? entry.action)
+            // a request for more information opens on the account's drawer, which holds its deadline and its questions
+            if (!explicitNonUnified && entry.informationRequest?.state === 'open')
+                return void openDrawer('account', currency as AccountCurrency)
             if (action?.kind === 'accept-tos') {
                 // Bridge already confirmed this exact terms variant in this tab: show the waiting accounts drawer instead of re-prompting.
                 if (acceptedTosKeys.has(action.key)) return void openDrawer('accounts')

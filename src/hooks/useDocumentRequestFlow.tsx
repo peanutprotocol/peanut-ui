@@ -10,6 +10,7 @@ import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import type { NextAction } from '@/types/capabilities'
 import { upliftTriggerFromAdvisory } from '@/utils/eea-uplift.utils'
 import { bridgeDocumentActionKey, isBridgeDocumentTask } from '@/utils/bridge-tasks.utils'
+import { isNonUnifiedBridgeAction } from '@/utils/capability-gate'
 
 /**
  * Starts a Sumsub step from wherever it is shown: the task card or the Home
@@ -49,7 +50,13 @@ export function useDocumentRequestFlow(): {
     const start = useCallback(
         (task: NextAction, reasonCode?: string, provider: 'BRIDGE' | 'MANTECA' = 'BRIDGE') => {
             setStartedTaskKey(task.key)
-            if (provider === 'BRIDGE' && openBankRequest?.state === 'open') {
+            const actionKey = isBridgeDocumentTask(task) ? bridgeDocumentActionKey(task) : task.key
+            if (
+                provider === 'BRIDGE' &&
+                openBankRequest?.state === 'open' &&
+                !isNonUnifiedBridgeAction(task) &&
+                !isNonUnifiedBridgeAction(actionKey)
+            ) {
                 router.push(informationRequestHref(openBankRequest.id))
                 return
             }

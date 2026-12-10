@@ -48,11 +48,16 @@ export function useGateActions(flow: GateFlow) {
                 case 'restart-identity':
                     await handleRestartIdentity()
                     return
+                case 'information-request': {
+                    const requestId =
+                        gate.kind === 'fixable-rejection'
+                            ? (gate.informationRequestId ??
+                              (openBankRequest?.state === 'open' ? openBankRequest.id : undefined))
+                            : undefined
+                    if (requestId) router.push(informationRequestHref(requestId))
+                    return
+                }
                 case 'provider-fix':
-                    if (start.provider === 'BRIDGE' && openBankRequest?.state === 'open') {
-                        router.push(informationRequestHref(openBankRequest.id))
-                        return
-                    }
                     if (gate.kind === 'fixable-rejection') await handleFixableGate(start.provider, gate)
                     return
                 case 'hosted-check':

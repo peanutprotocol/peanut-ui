@@ -21,11 +21,13 @@ import { actionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
     accountEntry,
     accountWord,
+    entryAction,
     isBankPostalCodeStep,
     offeredStatusWord,
     UNKNOWN_REPORT,
     type StatusWord,
 } from '@/features/kyc-features/report'
+import { isNonUnifiedBridgeAction } from '@/utils/capability-gate'
 import { entryProviderId } from '@/features/kyc-features/reportFields'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import { useCapabilities } from '@/hooks/useCapabilities'
@@ -130,7 +132,11 @@ function VerificationDrawers() {
     const step = (currency: string) => {
         // a request for more information opens on the account's drawer, which holds its deadline
         const feature = isTransfer(currency) ? 'local' : 'bank'
-        if (accountEntry(report, feature, currency).informationRequest?.state === 'open')
+        const entry = accountEntry(report, feature, currency)
+        const explicitNonUnified =
+            entry.state === 'action_required' &&
+            isNonUnifiedBridgeAction(entryAction(entry, capabilities.nextActions) ?? entry.action)
+        if (!explicitNonUnified && entry.informationRequest?.state === 'open')
             return void open('account', currency as AccountCurrency)
         close()
         // During a verification outage the proof-of-address step would open the provider's broken flow,
@@ -295,9 +301,17 @@ function VerificationDrawers() {
                 if (lockedOut(word)) return afterIdCheck(subject)
                 if (!isAccountDrawerWord(word)) return null
                 const request = entry.informationRequest
+                const explicitNonUnified =
+                    entry.state === 'action_required' &&
+                    isNonUnifiedBridgeAction(entryAction(entry, capabilities.nextActions) ?? entry.action)
                 // the request gives the word while it waits for approval or for the answers; once answered, the
                 // account drawer's own review sentence says it
-                if (request && (word === 'under_review' || word === 'action_needed') && request.state !== 'in_review')
+                if (
+                    request &&
+                    !explicitNonUnified &&
+                    (word === 'under_review' || word === 'action_needed') &&
+                    request.state !== 'in_review'
+                )
                     return (
                         <InformationRequestDrawer
                             open

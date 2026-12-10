@@ -112,6 +112,7 @@ const ITEM = record({
     question: text,
     answerKinds: list(text),
     fields: optional(list(FIELD)),
+    maxFiles: optional(nullable(finite)),
 })
 const REQUEST = record({
     id: text,
@@ -139,7 +140,14 @@ type RequestBody = {
     itemCount: number
     since?: string
     version: string
-    items: { id: string; template: string; question: string; answerKinds: string[]; fields?: RawField[] }[]
+    items: {
+        id: string
+        template: string
+        question: string
+        answerKinds: string[]
+        fields?: RawField[]
+        maxFiles?: number | null
+    }[]
     submission: { status: string; reason?: string; at: string } | null
     residence?: string | null
 }
@@ -197,6 +205,10 @@ function requestOf(body: RequestBody): InformationRequest | null {
                   })
               )
             : undefined
+        const maxFiles =
+            typeof item.maxFiles === 'number' && Number.isInteger(item.maxFiles) && item.maxFiles > 0
+                ? item.maxFiles
+                : undefined
         return [
             {
                 id: item.id,
@@ -204,6 +216,7 @@ function requestOf(body: RequestBody): InformationRequest | null {
                 question: item.question,
                 answerKinds,
                 ...(fields && { fields }),
+                ...(maxFiles !== undefined && { maxFiles }),
             },
         ]
     })

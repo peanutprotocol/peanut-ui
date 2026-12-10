@@ -1,4 +1,5 @@
 import type { FeatureReport, FeatureReportEntry, NextAction } from '@/types/capabilities'
+import { offeredStatusWord } from '@/features/kyc-features/report'
 import { BRIDGE_HOSTED_SELFIE_PURPOSE, type ProviderIdRequestReason } from '@/constants/kyc.consts'
 
 /**
@@ -82,6 +83,47 @@ export function reportTasks(
     return tasks
 }
 
+export const INFORMATION_REQUEST_BANK_TASK_KEY = 'information-request:bank'
+
+function anyWorkingAccount(report: FeatureReport): boolean {
+    return (
+        report.bank.state === 'on' ||
+        report.local.state === 'on' ||
+        Object.values(report.bank.accounts).some((entry) => offeredStatusWord(entry) === 'available') ||
+        Object.values(report.local.accounts).some((entry) => offeredStatusWord(entry) === 'available')
+    )
+}
+
+/**
+ * The Home/Verification task for an open Bridge information request:
+ * - active working bank (`state === 'on'`): shown once its deadline enters the 30-day heads-up window;
+ * - blocked/setting-up bank (`state !== 'on'`): shown as a due-now task when no account works yet.
+ */
+export function bankInformationRequestTask(
+    report: FeatureReport | undefined,
+    now: Date = new Date()
+): NextAction | null {
+    const request = report?.bank.informationRequest
+    if (!report || request?.state !== 'open') return null
+    if (report.bank.state === 'on') {
+        const effectiveDate = headsUpDeadline(request.deadline ?? undefined, now)
+        return effectiveDate
+            ? {
+                  key: INFORMATION_REQUEST_BANK_TASK_KEY,
+                  kind: 'questions',
+                  purpose: 'bridge-information-request',
+                  effectiveDate,
+              }
+            : null
+    }
+    if (anyWorkingAccount(report)) return null
+    return {
+        key: INFORMATION_REQUEST_BANK_TASK_KEY,
+        kind: 'questions',
+        purpose: 'bridge-information-request',
+    }
+}
+
 /**
  * The Home split of the verification tasks. Home shows one CTA surface at a
  * time: the large task card or the carousel, never both.
@@ -100,6 +142,7 @@ export function selectHomeTasks(
     const cardTask = selectCardDocumentTask(nextActions, report)
     const bridgeTasks = selectBridgeDocumentTasks(nextActions, report)
     const blockingKeys = new Set(bridgeTasks.map((task) => bridgeDocumentActionKey(task)))
+    const infoRequestTask = bankInformationRequestTask(report, now)
     return {
         largeTasks: [
             ...tasks.filter(
@@ -108,6 +151,7 @@ export function selectHomeTasks(
             ),
             ...bridgeTasks,
             ...(cardTask ? [cardTask] : []),
+            ...(infoRequestTask ? [infoRequestTask] : []),
         ],
         documentSlide: tasks.find(
             (task) => !blockingKeys.has(task.key) && isDocumentRequest(task) && !isInFinalWeek(task.effectiveDate, now)

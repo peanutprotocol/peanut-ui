@@ -35,11 +35,27 @@ jest.mock('@/hooks/useCapabilities', () => ({
     }),
 }))
 
-const TASK: NextAction = {
+const POA_TASK: NextAction = {
     key: 'bridge-document:sumsub:proof_of_address',
     kind: 'sumsub',
     purpose: 'unlock-bridge',
     levelKey: 'proof_of_address',
+}
+
+const ADDRESS_TASK: NextAction = {
+    key: 'bridge-document:sumsub:address_of_residence',
+    kind: 'sumsub',
+    purpose: 'unlock-bridge',
+    levelKey: 'address_of_residence',
+}
+
+const UNIFIED_TASK: NextAction = {
+    key: 'sumsub:eea_uplift',
+    kind: 'sumsub',
+    purpose: 'unlock-bridge-sepa',
+    levelKey: 'eea_uplift',
+    effectiveDate: '2027-01-04',
+    requirementKey: 'place_of_birth_missing',
 }
 
 describe('useDocumentRequestFlow', () => {
@@ -48,7 +64,7 @@ describe('useDocumentRequestFlow', () => {
         mockBankRequest = undefined
     })
 
-    it('routes BRIDGE starts to the open bank information request instead of Sumsub self-heal', () => {
+    it('launches Sumsub for proof_of_address and address_of_residence even when a Bridge information request is open', () => {
         mockBankRequest = {
             id: 'req-open-2',
             provider: 'bridge',
@@ -59,7 +75,35 @@ describe('useDocumentRequestFlow', () => {
         }
         const { result } = renderHook(() => useDocumentRequestFlow())
 
-        act(() => result.current.start(TASK, 'proof_of_address', 'BRIDGE'))
+        act(() => result.current.start(POA_TASK, 'proof_of_address', 'BRIDGE'))
+        expect(mockPush).not.toHaveBeenCalled()
+        expect(mockHandleFixableRejection).toHaveBeenCalledWith({
+            provider: 'BRIDGE',
+            actionKey: 'sumsub:proof_of_address',
+            reasonCode: 'proof_of_address',
+        })
+
+        act(() => result.current.start(ADDRESS_TASK, 'address_of_residence', 'BRIDGE'))
+        expect(mockPush).not.toHaveBeenCalled()
+        expect(mockHandleFixableRejection).toHaveBeenCalledWith({
+            provider: 'BRIDGE',
+            actionKey: 'sumsub:address_of_residence',
+            reasonCode: 'address_of_residence',
+        })
+    })
+
+    it('routes unified Bridge tasks to the open bank information request instead of Sumsub self-heal', () => {
+        mockBankRequest = {
+            id: 'req-open-2',
+            provider: 'bridge',
+            state: 'open',
+            deadline: '2027-01-04T00:00:00.000Z',
+            onExpiry: 'close_request',
+            itemCount: 1,
+        }
+        const { result } = renderHook(() => useDocumentRequestFlow())
+
+        act(() => result.current.start(UNIFIED_TASK, undefined, 'BRIDGE'))
 
         expect(mockPush).toHaveBeenCalledWith('/settings/verification/request?request=req-open-2')
         expect(mockHandleFixableRejection).not.toHaveBeenCalled()
@@ -77,7 +121,7 @@ describe('useDocumentRequestFlow', () => {
         }
         const { result } = renderHook(() => useDocumentRequestFlow())
 
-        act(() => result.current.start(TASK, 'pep_documentation', 'MANTECA'))
+        act(() => result.current.start(POA_TASK, 'pep_documentation', 'MANTECA'))
 
         expect(mockPush).not.toHaveBeenCalled()
         expect(mockHandleFixableRejection).toHaveBeenCalledWith({

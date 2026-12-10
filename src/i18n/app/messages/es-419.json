@@ -4207,6 +4207,7 @@
                 "invalidCountry": "Elige un país de la lista.",
                 "tooLong": "Es demasiado largo. Usa menos de 100 caracteres.",
                 "invalidText": "Usa solo letras, números y signos de puntuación.",
+                "invalidDate": "Ingresa una fecha válida (AAAA-MM-DD), mayor de 18 años.",
                 "invalidPostalCode": "Ingresa un código postal de 6 dígitos.",
                 "invalid": "Revisa esta respuesta.",
                 "retry": "No pudimos guardarlo. Revisa tu conexión e inténtalo de nuevo.",

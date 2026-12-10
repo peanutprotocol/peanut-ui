@@ -130,6 +130,7 @@ const TEXT_REQUEST: InformationRequest = { ...REQUEST, itemCount: 2, items: REQU
 /** The fixture user's draft of both answers: the flow keeps typed answers in session storage, never in the URL. */
 const DRAFT = {
     [`peanut:informationRequestDraft:demo-user:${REQUEST_ID}`]: JSON.stringify({
+        version: 'fixture-version-1',
         texts: { 'fixture-item-funds': 'My salary as a nurse.', 'fixture-item-work': 'Nurse at a public hospital.' },
         updatedAt: Date.now(),
     }),
@@ -324,6 +325,7 @@ const STRUCTURED_SEND_REQUEST: InformationRequest = {
 
 const STRUCTURED_DRAFT = {
     [`peanut:informationRequestFieldsDraft:demo-user:${REQUEST_ID}`]: JSON.stringify({
+        version: 'fixture-version-structured-3',
         fields: {
             'fixture-item-sof': {
                 sourceOfFunds: 'salary',

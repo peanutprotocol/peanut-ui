@@ -778,14 +778,57 @@ describe('PendingVerificationTasks — active bank account advisory information 
         render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
         fireEvent.click(screen.getByRole('button', { name: /dismiss/i }))
         expect(mockUpdatePreferences).toHaveBeenCalledWith('user-1', {
-            pendingVerificationTasksDismissed: [`information-request:req-advisory-2||${dueSoon}`],
+            pendingVerificationTasksDismissed: [`information-request:bank||${dueSoon}`],
         })
         expect(screen.getByTestId('when-empty')).toBeInTheDocument()
 
-        mockStoredDismissal = [`information-request:req-advisory-2||${dueSoon}`]
+        mockStoredDismissal = [`information-request:bank||${dueSoon}`]
         render(<PendingVerificationTasks placement="profile" />)
         expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
+    })
+
+    it('is non-dismissible on Home in its final week (<7d)', () => {
+        const urgentDue = daysFromNow(3)
+        mockBankInformationRequest = {
+            id: 'req-urgent-1',
+            provider: 'bridge',
+            state: 'open',
+            deadline: urgentDue,
+            onExpiry: 'pause_account',
+            itemCount: 1,
+        }
+        mockStoredDismissal = [`information-request:bank||${urgentDue}`]
+        render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
+    })
+
+    it('renders a blocking information request on Home when bank is setting_up and no account works', () => {
+        mockRails = [
+            {
+                id: 'bridge.ach_us',
+                provider: 'bridge',
+                method: 'ACH_US',
+                channel: 'bank',
+                country: 'US',
+                currency: 'USD',
+                status: 'requires-info',
+            },
+        ]
+        mockBankInformationRequest = {
+            id: 'req-blocking-1',
+            provider: 'bridge',
+            state: 'open',
+            deadline: null,
+            onExpiry: 'close_request',
+            itemCount: 1,
+        }
+        render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+        expect(mockRouterPush).toHaveBeenCalledWith('/settings/verification/request?request=req-blocking-1')
     })
 
     it('does not render when deadline is null or outside the heads-up window', () => {

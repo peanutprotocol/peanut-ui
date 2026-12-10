@@ -60,15 +60,32 @@ export function useInformationRequestFlow() {
 
     const [texts, setTexts] = useState<AnswerTexts>({})
     const [fieldDrafts, setFieldDrafts] = useState<AnswerFields>({})
-    // the account is known after the first render: the session's draft loads then
-    useEffect(() => {
-        setTexts(readAnswerTexts(userId, requestId))
-        setFieldDrafts(readAnswerFields(userId, requestId))
-    }, [userId, requestId])
     const [files, setFiles] = useState<Record<string, File[]>>({})
     const [fileError, setFileError] = useState<{ itemId: string; problem: FileProblem } | null>(null)
     const [fieldErrors, setFieldErrors] = useState<Record<string, Record<string, string>>>({})
     const [sendStatus, setStatus] = useState<SendStatus>({ kind: 'ready' })
+    const hydratedScopeRef = useRef<string | null>(null)
+    const scopeKey = userId && requestId ? `${userId}:${requestId}` : null
+
+    useEffect(() => {
+        hydratedScopeRef.current = null
+        setTexts({})
+        setFieldDrafts({})
+        setFiles({})
+        setFileError(null)
+        setFieldErrors({})
+        setStatus({ kind: 'ready' })
+    }, [userId, requestId])
+
+    // Hydrate once per (userId, requestId) when request.version lands so a later version bump from
+    // `items_changed` in the same session keeps the user's in-memory answers intact.
+    useEffect(() => {
+        if (!scopeKey || !request?.version) return
+        if (hydratedScopeRef.current === scopeKey) return
+        hydratedScopeRef.current = scopeKey
+        setTexts(readAnswerTexts(userId, requestId, request.version))
+        setFieldDrafts(readAnswerFields(userId, requestId, request.version))
+    }, [scopeKey, userId, requestId, request?.version])
     // a refusal the API recorded holds after a reload too: the user must not answer and send again
     const status: SendStatus =
         sendStatus.kind === 'ready' && request && refusedByProvider(request) ? { kind: 'refused' } : sendStatus
@@ -79,10 +96,10 @@ export function useInformationRequestFlow() {
         (itemId: string, text: string) =>
             setTexts((current) => {
                 const next = { ...current, [itemId]: text }
-                keepAnswerTexts(userId, requestId, next)
+                keepAnswerTexts(userId, requestId, next, request?.version)
                 return next
             }),
-        [userId, requestId]
+        [userId, requestId, request?.version]
     )
 
     const fields = useMemo<AnswerFields>(() => {
@@ -106,7 +123,7 @@ export function useInformationRequestFlow() {
                         ? withEmploymentStatus(itemFields, merged, value)
                         : { ...merged, [key]: value }
                 const next = { ...current, [itemId]: updated }
-                keepAnswerFields(userId, requestId, next)
+                keepAnswerFields(userId, requestId, next, request?.version)
                 return next
             })
             setFieldErrors((current) => {
@@ -116,30 +133,34 @@ export function useInformationRequestFlow() {
                 return { ...current, [itemId]: rest }
             })
         },
-        [items, request?.residence, requestId, userId]
+        [items, request?.residence, request?.version, requestId, userId]
     )
 
     /**
-     * Adds the files the provider takes, up to three an item; the first one it does not take says why. A JPG
-     * or PNG too small to read is refused here, so the user does not learn it at send time.
+     * Adds the files the provider takes, up to the item's cap (default 3); the first one it does not take says why.
+     * A JPG or PNG too small to read is refused here, so the user does not learn it at send time.
      */
-    const addFiles = useCallback(async (itemId: string, picked: readonly File[]) => {
-        const checked = await Promise.all(
-            picked.map(async (file): Promise<{ file: File; problem: FileProblem | null }> => {
-                const problem = fileProblem(file)
-                if (problem || !measurable(file)) return { file, problem }
-                return { file, problem: imageTooSmall(await imageSize(file)) ? 'image_too_small' : null }
+    const addFiles = useCallback(
+        async (itemId: string, picked: readonly File[]) => {
+            const checked = await Promise.all(
+                picked.map(async (file): Promise<{ file: File; problem: FileProblem | null }> => {
+                    const problem = fileProblem(file)
+                    if (problem || !measurable(file)) return { file, problem }
+                    return { file, problem: imageTooSmall(await imageSize(file)) ? 'image_too_small' : null }
+                })
+            )
+            const problem = checked.find((entry) => entry.problem)?.problem ?? null
+            setFileError(problem ? { itemId, problem } : null)
+            const accepted = checked.filter((entry) => !entry.problem).map((entry) => entry.file)
+            if (!accepted.length) return
+            const itemMaxFiles = items.find((item) => item.id === itemId)?.maxFiles
+            setFiles((current) => {
+                const held = current[itemId] ?? []
+                return { ...current, [itemId]: [...held, ...accepted.slice(0, filesLeft(held, itemMaxFiles))] }
             })
-        )
-        const problem = checked.find((entry) => entry.problem)?.problem ?? null
-        setFileError(problem ? { itemId, problem } : null)
-        const accepted = checked.filter((entry) => !entry.problem).map((entry) => entry.file)
-        if (!accepted.length) return
-        setFiles((current) => {
-            const held = current[itemId] ?? []
-            return { ...current, [itemId]: [...held, ...accepted.slice(0, filesLeft(held))] }
-        })
-    }, [])
+        },
+        [items]
+    )
 
     const removeFile = useCallback((itemId: string, index: number) => {
         setFileError(null)
@@ -151,7 +172,9 @@ export function useInformationRequestFlow() {
     const finish = useCallback(() => {
         forgetAnswerTexts(userId, requestId)
         forgetAnswerFields(userId, requestId)
+        setTexts({})
         setFieldDrafts({})
+        setFileError(null)
         setFieldErrors({})
         setFiles({})
         // the accounts' word comes from `/users/me`: read it again, so every row says Under review

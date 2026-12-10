@@ -9,6 +9,7 @@ import {
     filesOverRequestLimit,
     flowStep,
     imageTooSmall,
+    isValidAdultDate,
     measurable,
     itemAnswered,
     refusedByProvider,
@@ -124,6 +125,40 @@ describe('itemAnswered', () => {
                 hasForeignTaxRegistration: 'no',
             })
         ).toBe(false)
+        expect(
+            itemAnswered(taxFields, undefined, [file('tax.pdf')], {
+                taxId: '000000000',
+                hasForeignTaxRegistration: 'no',
+            })
+        ).toBe(false)
+        expect(
+            itemAnswered(taxFields, undefined, [file('tax.pdf')], {
+                taxId: '000-00-0000',
+                hasForeignTaxRegistration: 'no',
+            })
+        ).toBe(false)
+    })
+
+    it('validates dateOfBirth format, calendar date, >= 1900, and age >= 18', () => {
+        const dobItem: InformationRequestItem = {
+            id: 'dob',
+            template: 'birth_details',
+            question: 'DOB?',
+            answerKinds: ['fields'],
+            fields: [{ key: 'dateOfBirth', kind: 'text', required: true, value: null }],
+        }
+        const now = new Date('2026-12-10T12:00:00Z')
+        expect(isValidAdultDate('1992-03-18', now)).toBe(true)
+        expect(isValidAdultDate('2008-12-10', now)).toBe(true)
+        expect(isValidAdultDate('2008-12-11', now)).toBe(false)
+        expect(isValidAdultDate('2000-02-29', now)).toBe(true)
+        expect(isValidAdultDate('2001-02-29', now)).toBe(false)
+        expect(isValidAdultDate('2000-02-30', now)).toBe(false)
+        expect(isValidAdultDate('1899-12-31', now)).toBe(false)
+        expect(isValidAdultDate('1992-3-18', now)).toBe(false)
+        expect(itemAnswered(dobItem, undefined, [], { dateOfBirth: '2000-02-30' })).toBe(false)
+        expect(itemAnswered(dobItem, undefined, [], { dateOfBirth: '2020-01-01' })).toBe(false)
+        expect(itemAnswered(dobItem, undefined, [], { dateOfBirth: '1992-03-18' })).toBe(true)
     })
 })
 
@@ -148,9 +183,11 @@ describe('fileProblem', () => {
 })
 
 describe('filesLeft', () => {
-    it('allows three files an item', () => {
+    it('allows three files an item by default and honors custom maxFiles', () => {
         expect(filesLeft([])).toBe(3)
         expect(filesLeft([file('a'), file('b'), file('c')])).toBe(0)
+        expect(filesLeft([file('a')], 2)).toBe(1)
+        expect(filesLeft([file('a'), file('b')], 2)).toBe(0)
     })
 })
 

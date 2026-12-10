@@ -14,9 +14,10 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useDocumentRequestFlow } from '@/hooks/useDocumentRequestFlow'
 import type { NextAction } from '@/types/capabilities'
 import {
+    bankInformationRequestTask,
     bridgeTaskDismissalKey,
     bridgeDocumentActionKey,
-    headsUpDeadline,
+    INFORMATION_REQUEST_BANK_TASK_KEY,
     isBridgeDocumentTask,
     isCardDocumentTask,
     bridgeDocumentTaskEntry,
@@ -158,23 +159,13 @@ function PendingTasksContent({
     const baseTasks = homeTasks
         ? homeDueTasks(homeTasks.largeTasks, report ?? UNKNOWN_REPORT)
         : selectBridgeTasks(nextActions, report)
-    const bankRequest = report?.bank.state === 'on' ? report.bank.informationRequest : undefined
-    const bankRequestDeadline =
-        bankRequest?.state === 'open' ? headsUpDeadline(bankRequest.deadline ?? undefined) : undefined
-    const bankRequestTask: NextAction | null =
-        bankRequest && bankRequestDeadline
-            ? {
-                  key: `information-request:${bankRequest.id}`,
-                  kind: 'questions',
-                  purpose: 'information-request',
-                  effectiveDate: bankRequestDeadline,
-              }
-            : null
+    const bankRequest = report?.bank.informationRequest
+    const profileInfoTask = placement === 'profile' ? bankInformationRequestTask(report) : null
+    const tasks = profileInfoTask ? [...baseTasks, profileInfoTask] : baseTasks
     const isInformationRequestTask = useCallback(
-        (task: NextAction) => !!bankRequest && task.key === `information-request:${bankRequest.id}`,
-        [bankRequest]
+        (task: NextAction) => task.key === INFORMATION_REQUEST_BANK_TASK_KEY,
+        []
     )
-    const tasks = bankRequestTask ? [...baseTasks, bankRequestTask] : baseTasks
     useEffect(() => {
         if (!dismissible || !userId) return
         // Pre-fingerprint native builds (≤1.0.50) persisted this preference as a

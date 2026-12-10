@@ -137,6 +137,7 @@ describe('fetchInformationRequest', () => {
                 template: 'tax_id',
                 question: 'Tax ID?',
                 answerKinds: ['fields', 'document'],
+                maxFiles: 2,
                 fields: [{ key: 'taxId', kind: 'taxId', required: true, format: null, value: null }],
             },
             {
@@ -188,6 +189,8 @@ describe('fetchInformationRequest', () => {
         expect(request!.items[2].fields).toEqual([
             { key: 'taxId', kind: 'taxId', required: true, format: null, value: null },
         ])
+        expect(request!.items[2].maxFiles).toBe(2)
+        expect(request!.items[0].maxFiles).toBeUndefined()
     })
 
     it('accepts a null deadline on the detail response', async () => {

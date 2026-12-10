@@ -1,6 +1,12 @@
 import type { PaperworkVerificationField } from '@/app/actions/types/kyc-paperwork-verification.types'
 import { isE164 } from '@/features/paperwork-verification/callingCodes'
-import { jobModeOf, looksLikeItin, stepPayload } from '@/features/paperwork-verification/paperworkVerification.utils'
+import {
+    jobModeOf,
+    looksLikeItin,
+    maskedUntouched,
+    stepPayload,
+} from '@/features/paperwork-verification/paperworkVerification.utils'
+import { isZeroTaxId } from '@/features/paperwork-verification/taxIdChecks'
 import {
     ANSWER_FILE_MAX_BYTES,
     ANSWER_FILE_TYPES,
@@ -53,6 +59,24 @@ export function visibleItemFields(
     })
 }
 
+const ADULT_AGE_YEARS = 18
+const MIN_BIRTH_YEAR = 1900
+
+/** True for a real YYYY-MM-DD calendar date from 1900 onward belonging to someone 18 or older. */
+export function isValidAdultDate(value: string, now: Date = new Date()): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+    const [year, month, day] = value.split('-').map(Number)
+    if (year < MIN_BIRTH_YEAR || month < 1 || month > 12 || day < 1 || day > 31) return false
+    const date = new Date(Date.UTC(year, month - 1, day))
+    if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return false
+    const cutoffYear = now.getFullYear() - ADULT_AGE_YEARS
+    const cutoffMonth = now.getMonth() + 1
+    const cutoffDay = now.getDate()
+    if (year > cutoffYear) return false
+    if (year === cutoffYear && (month > cutoffMonth || (month === cutoffMonth && day > cutoffDay))) return false
+    return true
+}
+
 function fieldsAnswered(
     fields: readonly PaperworkVerificationField[],
     values: Readonly<Record<string, string>>
@@ -62,7 +86,13 @@ function fieldsAnswered(
     const foreignTaxOn = values.hasForeignTaxRegistration === 'yes'
     return visibleItemFields(fields, values).every((field) => {
         const value = (field.locked ? (field.value ?? '') : (values[field.key] ?? '')).trim()
-        if (field.kind === 'taxId' && looksLikeItin(field.format, value)) return false
+        if (
+            field.kind === 'taxId' &&
+            !maskedUntouched(field, { ...values }) &&
+            (looksLikeItin(field.format, value) || (!!value && isZeroTaxId(value)))
+        )
+            return false
+        if (field.key === 'dateOfBirth' && !field.locked && value && !isValidAdultDate(value)) return false
         if (field.kind === 'phone' && value && !isE164(value)) return false
         if (field.key === 'state' && (field.kind === 'select' || field.kind === 'choice') && (field.required || value))
             return !!field.options?.includes(value)
@@ -121,7 +151,8 @@ export function imageTooSmall(size: { width: number; height: number } | null): b
 }
 
 /** How many more files an item takes. */
-export const filesLeft = (files: readonly File[]) => Math.max(0, ANSWER_FILES_PER_ITEM - files.length)
+export const filesLeft = (files: readonly File[], maxFiles = ANSWER_FILES_PER_ITEM) =>
+    Math.max(0, maxFiles - files.length)
 
 function fieldPayload(
     fields: readonly PaperworkVerificationField[],

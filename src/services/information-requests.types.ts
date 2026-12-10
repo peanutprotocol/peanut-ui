@@ -64,6 +64,8 @@ export interface InformationRequestItem {
     answerKinds: AnswerKind[]
     /** structured paperwork fields when `answerKinds` includes `'fields'` */
     fields?: PaperworkVerificationField[]
+    /** per-item file cap when the API sets one; defaults to ANSWER_FILES_PER_ITEM */
+    maxFiles?: number
 }
 
 /** The last send of the answers, as the API recorded it. */

@@ -3,11 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import type { ReactNode } from 'react'
 import type { InformationRequest, ItemAnswer } from '@/services/information-requests.types'
+import { forgetAllInformationRequestDrafts, sweepExpiredInformationRequestDrafts } from '../answerTextDraft'
 import { useInformationRequestFlow } from '../useInformationRequestFlow'
 
 const mockFetchUser = jest.fn()
+let mockUserId: string | undefined = 'user-1'
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ userId: 'user-1', fetchUser: mockFetchUser }),
+    useAuth: () => ({ userId: mockUserId, fetchUser: mockFetchUser }),
 }))
 
 const mockFetchRequest = jest.fn()
@@ -55,6 +57,7 @@ function setup(search = '?request=req-1') {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockUserId = 'user-1'
     window.sessionStorage.clear()
     mockFetchRequest.mockResolvedValue(REQUEST)
 })
@@ -79,13 +82,34 @@ describe('useInformationRequestFlow', () => {
         expect(urls.at(-1)!.searchParams.get('step')).toBe('2')
     })
 
-    it('restores the typed answer after a reload of the session', async () => {
+    it('restores the typed answer after a reload of the session when version matches and discards stale versions', async () => {
         window.sessionStorage.setItem(
             DRAFT_KEY,
-            JSON.stringify({ texts: { funds: 'From my sister' }, updatedAt: Date.now() })
+            JSON.stringify({ version: 'v1', texts: { funds: 'From my sister' }, updatedAt: Date.now() })
         )
-        const { result } = setup()
+        const { result, unmount } = setup()
         await waitFor(() => expect(result.current.texts).toEqual({ funds: 'From my sister' }))
+        unmount()
+
+        window.sessionStorage.setItem(
+            DRAFT_KEY,
+            JSON.stringify({ version: 'v0', texts: { funds: 'Stale draft' }, updatedAt: Date.now() })
+        )
+        const { result: staleResult } = setup()
+        await waitFor(() => expect(staleResult.current.request).toBeDefined())
+        expect(staleResult.current.texts).toEqual({})
+        expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull()
+    })
+
+    it('honors per-item maxFiles cap when adding files', async () => {
+        mockFetchRequest.mockResolvedValue({
+            ...REQUEST,
+            items: [{ ...REQUEST.items[1], maxFiles: 2 }],
+        })
+        const { result } = setup()
+        await waitFor(() => expect(result.current.request).toBeDefined())
+        await act(() => result.current.addFiles('address', [pdf('1.pdf'), pdf('2.pdf'), pdf('3.pdf')]))
+        expect(result.current.files.address.map((file) => file.name)).toEqual(['1.pdf', '2.pdf'])
     })
 
     it('refuses a file the provider does not take and holds three files an item', async () => {
@@ -240,7 +264,7 @@ describe('useInformationRequestFlow', () => {
             mockFetchRequest.mockResolvedValue(STRUCTURED_REQUEST)
         })
 
-        it('seeds defaults, persists field drafts without touching URL, and clears them on send', async () => {
+        it('seeds defaults, excludes taxId/foreignTaxId from storage, preserves cleared fields, and clears on send', async () => {
             mockSendAnswers.mockResolvedValue({ kind: 'sent' })
             const { result, urls } = setup('?request=req-1')
             await waitFor(() => expect(result.current.request).toBeDefined())
@@ -249,10 +273,12 @@ describe('useInformationRequestFlow', () => {
             act(() => result.current.setField('work', 'employmentStatus', 'retired'))
             expect(result.current.fields.work.occupation).toBe('retired')
             act(() => result.current.setField('tax', 'taxId', 'DE987654321'))
+            act(() => result.current.setField('tax', 'foreignTaxId', 'FR112233'))
 
-            expect(JSON.parse(window.sessionStorage.getItem(FIELDS_DRAFT_KEY)!).fields.tax).toEqual({
-                taxId: 'DE987654321',
-            })
+            const stored = JSON.parse(window.sessionStorage.getItem(FIELDS_DRAFT_KEY)!)
+            expect(stored.version).toBe('v1')
+            expect(stored.fields.work).toEqual({ employmentStatus: 'retired', occupation: 'retired' })
+            expect(stored.fields.tax).toBeUndefined()
             for (const { queryString } of urls) expect(queryString).not.toContain('DE987654321')
 
             await act(() => result.current.send())
@@ -260,6 +286,37 @@ describe('useInformationRequestFlow', () => {
                 work: { fields: { employmentStatus: 'retired', occupation: 'retired' } },
                 tax: { fields: { taxId: 'DE987654321' } },
             })
+            expect(window.sessionStorage.getItem(FIELDS_DRAFT_KEY)).toBeNull()
+            expect(result.current.texts).toEqual({})
+            expect(result.current.fileError).toBeNull()
+        })
+
+        it('preserves explicitly cleared prefilled field values across reload and supports draft cleanup helpers', async () => {
+            window.sessionStorage.setItem(
+                FIELDS_DRAFT_KEY,
+                JSON.stringify({
+                    version: 'v1',
+                    fields: { work: { employmentStatus: '' } },
+                    updatedAt: Date.now(),
+                })
+            )
+            const { result } = setup('?request=req-1')
+            await waitFor(() => expect(result.current.request).toBeDefined())
+            expect(result.current.fields.work.employmentStatus).toBe('')
+
+            window.sessionStorage.setItem(
+                DRAFT_KEY,
+                JSON.stringify({ version: 'v1', texts: { funds: 'expired' }, updatedAt: Date.now() - 8 * 86400_000 })
+            )
+            sweepExpiredInformationRequestDrafts()
+            expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull()
+
+            window.sessionStorage.setItem(
+                DRAFT_KEY,
+                JSON.stringify({ version: 'v1', texts: { funds: 'active' }, updatedAt: Date.now() })
+            )
+            forgetAllInformationRequestDrafts()
+            expect(window.sessionStorage.getItem(DRAFT_KEY)).toBeNull()
             expect(window.sessionStorage.getItem(FIELDS_DRAFT_KEY)).toBeNull()
         })
 

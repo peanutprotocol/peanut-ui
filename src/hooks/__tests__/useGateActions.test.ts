@@ -30,10 +30,22 @@ const mockFlow = {
     handleFixableGate: jest.fn(),
 }
 
-const fixableGate: GateState = {
+const poaGate: GateState = {
+    kind: 'fixable-rejection',
+    userMessage: 'Proof of address needed',
+    actionKey: 'sumsub:proof_of_address',
+}
+
+const addressGate: GateState = {
+    kind: 'fixable-rejection',
+    userMessage: 'Address needed',
+    actionKey: 'sumsub:address_of_residence',
+}
+
+const infoRequestGate: GateState = {
     kind: 'fixable-rejection',
     userMessage: 'More information needed',
-    actionKey: 'sumsub:proof_of_address',
+    informationRequestId: 'req-open-1',
 }
 
 describe('useGateActions', () => {
@@ -42,7 +54,18 @@ describe('useGateActions', () => {
         mockBankRequest = undefined
     })
 
-    it('routes Bridge provider-fix directly to the open information request when one exists', async () => {
+    it('routes information-request remedy directly to /settings/verification/request', async () => {
+        const { result } = renderHook(() => useGateActions(mockFlow))
+
+        await act(async () => {
+            await result.current.verify(infoRequestGate, { provider: 'BRIDGE' })
+        })
+
+        expect(mockPush).toHaveBeenCalledWith('/settings/verification/request?request=req-open-1')
+        expect(mockFlow.handleFixableGate).not.toHaveBeenCalled()
+    })
+
+    it('keeps explicit sumsub:proof_of_address and sumsub:address_of_residence on handleFixableGate even when a Bridge request is open', async () => {
         mockBankRequest = {
             id: 'req-open-1',
             provider: 'bridge',
@@ -54,35 +77,15 @@ describe('useGateActions', () => {
         const { result } = renderHook(() => useGateActions(mockFlow))
 
         await act(async () => {
-            await result.current.verify(fixableGate, { provider: 'BRIDGE' })
+            await result.current.verify(poaGate, { provider: 'BRIDGE' })
         })
-
-        expect(mockPush).toHaveBeenCalledWith('/settings/verification/request?request=req-open-1')
-        expect(mockFlow.handleFixableGate).not.toHaveBeenCalled()
-    })
-
-    it('falls back to handleFixableGate when the request is not open or the provider is Manteca', async () => {
-        mockBankRequest = {
-            id: 'req-prep-1',
-            provider: 'bridge',
-            state: 'preparing',
-            deadline: null,
-            onExpiry: 'close_request',
-            itemCount: 1,
-        }
-        const { result } = renderHook(() => useGateActions(mockFlow))
-
-        await act(async () => {
-            await result.current.verify(fixableGate, { provider: 'BRIDGE' })
-        })
-        expect(mockFlow.handleFixableGate).toHaveBeenCalledWith('BRIDGE', fixableGate)
+        expect(mockFlow.handleFixableGate).toHaveBeenCalledWith('BRIDGE', poaGate)
         expect(mockPush).not.toHaveBeenCalled()
 
-        mockBankRequest = { ...mockBankRequest, state: 'open' }
-        const { result: mantecaResult } = renderHook(() => useGateActions(mockFlow))
         await act(async () => {
-            await mantecaResult.current.verify(fixableGate, { provider: 'MANTECA' })
+            await result.current.verify(addressGate, { provider: 'BRIDGE' })
         })
-        expect(mockFlow.handleFixableGate).toHaveBeenCalledWith('MANTECA', fixableGate)
+        expect(mockFlow.handleFixableGate).toHaveBeenCalledWith('BRIDGE', addressGate)
+        expect(mockPush).not.toHaveBeenCalled()
     })
 })

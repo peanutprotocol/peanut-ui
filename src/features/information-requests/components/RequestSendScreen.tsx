@@ -10,7 +10,7 @@ import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import NavHeader from '@/components/Global/NavHeader'
 import type { PaperworkVerificationField } from '@/app/actions/types/kyc-paperwork-verification.types'
 import { humanizeOccupation, useOccupationLabels } from '@/features/paperwork-verification/occupations/labels'
-import { maskedUntouched } from '@/features/paperwork-verification/paperworkVerification.utils'
+import { jobModeOf, maskedUntouched, NO_JOB } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { useOptionLabel } from '@/features/paperwork-verification/useOptionLabel'
 import type { InformationRequestItem } from '@/services/information-requests.types'
 import { formatMaskedCpf } from '@/utils/br-tax-id.utils'
@@ -49,6 +49,7 @@ export function RequestSendScreen({
     onCheckAgain: () => void
 }) {
     const t = useTranslations('informationRequest')
+    const tPaperwork = useTranslations('kyc.paperworkVerification')
     const tRoot = useTranslations()
     const locale = useLocale()
     const optionLabel = useOptionLabel()
@@ -59,12 +60,17 @@ export function RequestSendScreen({
 
     const formatField = (
         field: PaperworkVerificationField,
-        values: Readonly<Record<string, string>>
+        values: Readonly<Record<string, string>>,
+        itemFieldsList: readonly PaperworkVerificationField[]
     ): string | undefined => {
         const value = (field.locked ? (field.value ?? '') : (values[field.key] ?? '')).trim()
         if (!value) return undefined
         if (field.kind === 'country') return localizedCountryName(locale, value, value)
-        if (field.kind === 'occupation') return occupationLabels?.[value] ?? humanizeOccupation(value)
+        if (field.kind === 'occupation') {
+            const jobMode = jobModeOf([...itemFieldsList], values.employmentStatus)
+            if (NO_JOB[jobMode] === value) return tPaperwork(`jobNone.${jobMode}` as never)
+            return occupationLabels?.[value] ?? humanizeOccupation(value)
+        }
         if (field.kind === 'choice' || field.kind === 'select')
             return field.optionLabels?.[value] ?? optionLabel(field.key, value)
         if (field.kind === 'toggle') return tRoot(value === 'yes' ? 'profile.details.yes' : 'profile.details.no')
@@ -77,11 +83,10 @@ export function RequestSendScreen({
     const summary = (item: InformationRequestItem) => {
         const values = itemFields(item)
         if (!itemAnswered(item, texts[item.id], itemFiles(item), values)) return t('noAnswer')
+        const fieldsList = item.answerKinds.includes('fields') ? visibleItemFields(item.fields ?? [], values) : []
         return [
             item.answerKinds.includes('text') ? texts[item.id]?.trim() : undefined,
-            ...(item.answerKinds.includes('fields')
-                ? visibleItemFields(item.fields ?? [], values).map((field) => formatField(field, values))
-                : []),
+            ...fieldsList.map((field) => formatField(field, values, item.fields ?? [])),
             ...(item.answerKinds.includes('document') ? itemFiles(item).map((file) => file.name) : []),
         ]
             .filter(Boolean)
