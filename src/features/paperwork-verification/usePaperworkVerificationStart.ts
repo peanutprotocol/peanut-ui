@@ -75,10 +75,9 @@ export function usePaperworkVerificationStart(): () => Promise<string | null> {
         if (degraded || isRegionRestricted) return null
         if (!userId) return '/verify'
         const key = [...PAPERWORK_VERIFICATION_PLAN_QUERY_KEY, userId]
-        const route = (plan: KycDocumentPlan | null) =>
-            identityStartRefusalPath(plan?.unavailableReason) ?? (plan?.flow === null ? null : '/verify')
+        const route = (plan: KycDocumentPlan | null) => identityStartRefusalPath(plan?.unavailableReason) ?? '/verify'
         const cached = queryClient.getQueryState<KycDocumentPlan | null>(key)
-        if (cached?.status === 'success' && cached.data?.flow !== null) {
+        if (cached?.status === 'success') {
             void queryClient.invalidateQueries({ queryKey: key })
             return route(cached.data ?? null)
         }

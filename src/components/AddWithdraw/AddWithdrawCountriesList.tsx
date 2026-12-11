@@ -38,9 +38,9 @@ import { getCountryCodeForWithdraw } from '@/utils/withdraw.utils'
 import { hasBridgeBankCorridor, SEPA_DESTINATION, SEPA_PATH } from '@/components/AddWithdraw/bank-corridors'
 import { DeviceType, useDeviceType } from '@/hooks/useGetDeviceType'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
-import { InitiateKycModal } from '@/components/Kyc/InitiateKycModal'
+import { KycGateModal } from '@/components/Kyc/KycGateModal'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import type { NextAction } from '@/types/capabilities'
 import {
@@ -53,9 +53,7 @@ import {
     type GateState,
 } from '@/utils/capability-gate'
 import { railJurisdictionForBank } from '@/utils/bridge.utils'
-import { useBankRegionIntent } from '@/hooks/useBankRegionIntent'
-import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
-import { providerForRegionIntent } from '@/utils/regions.utils'
+import { getBankRegionIntent } from '@/utils/regions.utils'
 import { useTosGuard } from '@/hooks/useTosGuard'
 import { useWaitingOnProviderModal } from '@/hooks/useWaitingOnProviderModal'
 import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
@@ -133,7 +131,7 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
     // inline sumsub kyc flow for bridge bank users who need verification
     // regionIntent is NOT passed here to avoid creating a backend record on mount.
     // intent is passed at call time, derived from the destination country.
-    const sumsubFlow = useMultiPhaseKycFlow({
+    const sumsubFlow = useSumsubKycFlow({
         onKycSuccess: () => {
             setIsKycModalOpen(false)
             // The `view: 'form'` branch below renders DynamicBankAccountForm —
@@ -269,8 +267,6 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
     // them. The prior unscoped `isBankRailUnderReview` check did exactly that
     // and dead-ended ready users behind a "You're all set / Go back" modal.
     const { gateFor, nextActions } = useCapabilities()
-    const bankRegionIntent = useBankRegionIntent()
-    const bridgeProviderId = useBridgeProviderId()
     const bankCountry = useMemo(() => railJurisdictionForBank(currentCountry?.id), [currentCountry?.id])
     // This screen serves both the add-money (deposit) and withdraw flows. Gate on
     // the operation that matches the flow — a withdraw-enabled but deposit-blocked
@@ -596,12 +592,11 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
     if (view === 'form' && flow === 'withdraw' && !hasBridgeBankCorridor(currentCountry.id)) return null
     if (mantecaForwardPath) return null
 
-    const verifyEntry = { intent: bankRegionIntent(currentCountry), targetCountry: currentCountry?.id }
+    const verifyEntry = { intent: getBankRegionIntent(currentCountry), targetCountry: currentCountry?.id }
     // shared modals — rendered once regardless of view (form vs list)
     const sharedModals = (
         <>
-            <InitiateKycModal
-                cooldownActive={!!sumsubFlow.errorCooldown}
+            <KycGateModal
                 visible={isKycModalOpen}
                 source={flow === 'withdraw' ? 'withdraw_bank' : 'unlock_payments'}
                 onClose={dismissKyc}
@@ -619,11 +614,6 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                 nextAction={gate.kind === 'fixable-rejection' ? gate.nextAction : undefined}
                 nextActions={modalNextActions}
                 pendingSince={gate.kind === 'waiting-on-provider' ? gate.pendingSince : undefined}
-                providerId={
-                    providerForRegionIntent(bankRegionIntent(currentCountry)) === 'bridge'
-                        ? bridgeProviderId
-                        : undefined
-                }
             />
             <BridgeTosStep
                 visible={showBridgeTos}
@@ -648,7 +638,7 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                 message={pendingModal.message}
                 onContactSupport={pendingModal.onContactSupport}
             />
-            <SumsubKycModals flow={sumsubFlow} onCooldownClose={dismissKyc} />
+            <SumsubKycModals flow={sumsubFlow} />
         </>
     )
 

@@ -695,7 +695,7 @@ export function gateFromEntry(
 }
 
 /**
- * Map a gate kind to an `InitiateKycModal` variant. Identical mapping to the
+ * Map a gate kind to a `KycGateModal` variant. Identical mapping to the
  * old `getKycModalVariant(BridgeGateAction['type'])`, just over the new kinds.
  */
 export function getKycModalVariant(
@@ -713,7 +713,7 @@ export function getKycModalVariant(
 }
 
 /**
- * Resolve the InitiateKycModal variant for a gate. Adds the residence refusals
+ * Resolve the KycGateModal variant for a gate. Adds the residence refusals
  * on top of the base kind->variant map, so the add/withdraw entry points don't
  * each re-implement the check:
  *   - `uk_resident_blocked` → 'region-unavailable', whose copy names UK

@@ -3,7 +3,7 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useEeaUpliftFunnel } from '@/hooks/useEeaUpliftFunnel'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import type { NextAction } from '@/types/capabilities'
 import { upliftTriggerFromAdvisory } from '@/utils/eea-uplift.utils'
 import { bridgeDocumentActionKey, isBridgeDocumentTask } from '@/utils/bridge-tasks.utils'
@@ -35,7 +35,7 @@ export function useDocumentRequestFlow(): {
         trackCompleted: trackUpliftCompleted,
         reset: resetUpliftFunnel,
     } = useEeaUpliftFunnel('verification-tasks')
-    const kycFlow = useMultiPhaseKycFlow({
+    const kycFlow = useSumsubKycFlow({
         onKycApproved: () => trackUpliftCompleted(),
         onManualClose: resetUpliftFunnel,
     })

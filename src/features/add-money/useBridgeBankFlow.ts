@@ -7,19 +7,19 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useAuth } from '@/context/authContext'
 import { useOnrampFlow } from '@/context/OnrampFlowContext'
 import { useLimitsValidation } from '@/features/limits/hooks/useLimitsValidation'
-import { useBankRegionIntent } from '@/hooks/useBankRegionIntent'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useCreateOnramp, GENERIC_ONRAMP_ERROR } from '@/hooks/useCreateOnramp'
 import { useSubmissionKey } from '@/hooks/useSubmissionKey'
 import { useCurrency } from '@/hooks/useCurrency'
 import { useEeaUpliftFunnel } from '@/hooks/useEeaUpliftFunnel'
 import { useGateActions } from '@/hooks/useGateActions'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useTosGuard } from '@/hooks/useTosGuard'
 import { useWaitingOnProviderModal } from '@/hooks/useWaitingOnProviderModal'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { getCurrencyConfig, getMinimumAmount, railJurisdictionForBank } from '@/utils/bridge.utils'
+import { getBankRegionIntent } from '@/utils/regions.utils'
 import { gateRemedy, nextDepositStep } from '@/utils/capability-gate'
 import { headsUpDeadline } from '@/utils/bridge-tasks.utils'
 import { upliftTriggerFromGate } from '@/utils/eea-uplift.utils'
@@ -89,7 +89,7 @@ export function useBridgeBankFlow() {
         reset: resetUpliftFunnel,
     } = useEeaUpliftFunnel('deposit')
 
-    const sumsubFlow = useMultiPhaseKycFlow({
+    const sumsubFlow = useSumsubKycFlow({
         // Fire completed at Sumsub approval (verification submitted), not at
         // end-of-flow — so it isn't lost if the user drops during the
         // post-approval ToS / preparing steps.
@@ -133,7 +133,6 @@ export function useBridgeBankFlow() {
     // this page in a "Setting up your account…" wait loop. Unknown country
     // → undefined → falls back to channel-only filter.
     const { gateFor, nextActions } = useCapabilities()
-    const bankRegionIntent = useBankRegionIntent()
     const bankCountry = useMemo(() => railJurisdictionForBank(selectedCountry?.id), [selectedCountry?.id])
     const gate = useMemo(() => gateFor('deposit', { channel: 'bank', country: bankCountry }), [gateFor, bankCountry])
     // bridge re-verification ("we're reviewing your details") modal for the
@@ -256,8 +255,8 @@ export function useBridgeBankFlow() {
     }, [rawTokenAmount, validateAmount, setError])
 
     const verifyEntry = useMemo(
-        () => ({ intent: bankRegionIntent(selectedCountry), targetCountry: selectedCountry?.id }),
-        [bankRegionIntent, selectedCountry]
+        () => ({ intent: getBankRegionIntent(selectedCountry), targetCountry: selectedCountry?.id }),
+        [selectedCountry]
     )
     const handleVerify = () => gateActions.verify(gate, { provider: 'BRIDGE', ...verifyEntry })
 

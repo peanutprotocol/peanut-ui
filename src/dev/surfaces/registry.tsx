@@ -53,7 +53,7 @@ import EasterEggDrawer from '@/components/Global/EasterEggDrawer'
 import { GuestVerificationModal } from '@/components/Global/GuestVerificationModal'
 import InviteFriendsModal from '@/components/Global/InviteFriendsModal'
 import UnsupportedBrowserModal from '@/components/Global/UnsupportedBrowserModal'
-import { InitiateKycModal } from '@/components/Kyc/InitiateKycModal'
+import { KycGateModal } from '@/components/Kyc/KycGateModal'
 import { KycReverificationPendingModal } from '@/components/Kyc/KycReverificationPendingModal'
 import { KycVerificationInProgressModal } from '@/components/Kyc/KycVerificationInProgressModal'
 import { KycActionRequiredModal } from '@/components/Kyc/modals/KycActionRequiredModal'
@@ -988,9 +988,9 @@ export const SURFACES: Record<string, Surface> = {
         ...SURFACE_META['20-a-setupnotificationsmodal'],
         render: () => <SetupNotificationsPrompt visible onAllow={noop} onClose={noop} />,
     },
-    '22-b-initiatekycmodal': {
-        ...SURFACE_META['22-b-initiatekycmodal'],
-        render: () => <InitiateKycModal visible onClose={noop} onVerify={noop} />,
+    '22-b-kycgatemodal': {
+        ...SURFACE_META['22-b-kycgatemodal'],
+        render: () => <KycGateModal visible variant="provider_rejection" onClose={noop} onVerify={noop} />,
     },
     '23-b-kycreverificationpendingmodal': {
         ...SURFACE_META['23-b-kycreverificationpendingmodal'],

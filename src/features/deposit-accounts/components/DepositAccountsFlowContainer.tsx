@@ -127,7 +127,7 @@ export function DepositAccountsFlowContainer({ onExit }: DepositAccountsFlowCont
                     }
                 }}
                 review={review}
-                // the verify button's start (InitiateKycModal) sends a check left part way to /verify,
+                // the verify button's start sends a check left part way to /verify,
                 // which continues it at its step
                 idCheck={idCheckGate(identity, isTerminalFailure)}
                 workingRouteFor={(corridor) => {

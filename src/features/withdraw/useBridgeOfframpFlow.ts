@@ -32,7 +32,7 @@ import { createOfframp, confirmOfframp } from '@/app/actions/offramp'
 import { API_ERROR_CODES, ApiError } from '@/services/api-error'
 import { useAuth } from '@/context/authContext'
 import { useTosGuard } from '@/hooks/useTosGuard'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { useWaitingOnProviderModal } from '@/hooks/useWaitingOnProviderModal'
 import { useEeaUpliftFunnel } from '@/hooks/useEeaUpliftFunnel'
 import { headsUpDeadline } from '@/utils/bridge-tasks.utils'
@@ -319,7 +319,7 @@ export function useBridgeOfframpFlow() {
         reset: resetUpliftFunnel,
     } = useEeaUpliftFunnel('withdraw')
 
-    const sumsubFlow = useMultiPhaseKycFlow({
+    const sumsubFlow = useSumsubKycFlow({
         // Fire completed at Sumsub approval (verification submitted), not at
         // end-of-flow — so it isn't lost if the user drops during the
         // post-approval ToS / preparing steps.

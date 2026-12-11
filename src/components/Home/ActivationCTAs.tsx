@@ -17,11 +17,8 @@ import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useVerification } from '@/hooks/useVerification'
 import { REGION_RESTRICTED_CTA_HREF } from '@/components/Kyc/KycRegionRestrictedContent'
 import { useAuth } from '@/context/authContext'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
-import { VERIFIED_PAGE_PATH } from '@/features/add-money/verified/verifiedRows'
 import { useBlockedCard } from '@/hooks/useBlockedCard'
 import { useCapabilities } from '@/hooks/useCapabilities'
-import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useIdentityCheckStart } from '@/features/paperwork-verification/useIdentityCheckStart'
 import { UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { signupIntentsOf } from '@/features/kyc-features/reportFields'
@@ -72,11 +69,8 @@ export default function ActivationCTAs({
 
     const { rejection, contactSupport } = useIdentityRefusal()
 
-    // A check started here is self-started: its approval ends on the verified page (actions such as the
-    // document re-upload are not, and keep their modals).
-    const kycFlow = useMultiPhaseKycFlow({ onIdentityVerified: () => router.push(VERIFIED_PAGE_PATH) })
-    // The checklist's Verify row: the same start the sign-up Verify start offers.
-    const identityCheck = useIdentityCheckStart(kycFlow)
+    // The checklist's Verify row: the same /verify start the sign-up Verify start offers.
+    const identityCheck = useIdentityCheckStart()
 
     const verification = useMemo((): ChecklistVerification => {
         const report = capabilities.features ?? UNKNOWN_REPORT
@@ -160,7 +154,6 @@ export default function ActivationCTAs({
                 />
                 {identityCheck.modals}
                 {accountStep.modals}
-                <SumsubKycModals flow={kycFlow} />
             </>
         )
 
@@ -203,7 +196,6 @@ export default function ActivationCTAs({
                     {step.ctaLabel}
                 </Button>
             </div>
-            <SumsubKycModals flow={kycFlow} />
         </Card>
     )
 }

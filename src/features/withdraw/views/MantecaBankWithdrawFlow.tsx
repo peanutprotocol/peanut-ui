@@ -45,6 +45,7 @@ import { useRainCardOverview } from '@/hooks/useRainCardOverview'
 import { useState, useMemo, useContext, useEffect, useCallback, useId, useRef, useSyncExternalStore } from 'react'
 import { sleepUnlessCancelled } from '@/utils/cancellable-wait'
 import { useRouter } from 'next/navigation'
+import { paperworkVerificationEntryRoute } from '@/features/paperwork-verification/paperworkVerificationEntry'
 import { useAuth } from '@/context/authContext'
 import { AccountType } from '@/interfaces/interfaces'
 import { useReturnTo, useSafeBack } from '@/hooks/useSafeBack'
@@ -77,9 +78,9 @@ import { captureNetworkTriagedFailure, isNetworkLayerFailure } from '@/utils/net
 import { criticalFlowTags } from '@/utils/sentry-critical-flow'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { deriveProviderRejection } from '@/utils/provider-rejection.utils'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
-import { InitiateKycModal } from '@/components/Kyc/InitiateKycModal'
+import { KycGateModal } from '@/components/Kyc/KycGateModal'
 import { usePendingTransactions } from '@/hooks/wallet/usePendingTransactions'
 import { PointsAction } from '@/services/services.types'
 import { usePointsConfetti } from '@/hooks/usePointsConfetti'
@@ -411,8 +412,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
 
     // inline sumsub kyc flow for manteca users who need LATAM verification
     // regionIntent is NOT passed here to avoid creating a backend record on mount.
-    // intent is passed at call time: handleInitiateKyc('LATAM')
-    const sumsubFlow = useMultiPhaseKycFlow({})
+    const sumsubFlow = useSumsubKycFlow({})
     const [showKycModal, setShowKycModal] = useState(false)
     const [rejectedCountry, setRejectedCountry] = useState<string | null>(null)
 
@@ -1399,11 +1399,8 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     return (
         <div className="flex min-h-inherit flex-col gap-8">
             {/* Explicit withdraw source keeps the KYC modal from offering add-money fallback routes. */}
-            <InitiateKycModal
+            <KycGateModal
                 source="withdraw_bank"
-                cooldownActive={!!sumsubFlow.errorCooldown}
-                prepPath="extended"
-                taxIdCountry={selectedCountry?.id === 'AR' ? 'AR' : undefined}
                 ctaTestId="kyc-identity-gate-cta"
                 visible={showKycModal}
                 onClose={() => setShowKycModal(false)}
@@ -1427,8 +1424,12 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                         const opened = await sumsubFlow.handleFixableRejection(mantecaRejection)
                         if (opened) setShowKycModal(false)
                     } else {
-                        const opened = await sumsubFlow.handleInitiateKyc('LATAM', undefined, true, selectedCountry?.id)
-                        if (opened) setShowKycModal(false)
+                        const path = await paperworkVerificationEntryRoute({
+                            intent: 'LATAM',
+                            targetCountry: selectedCountry?.id,
+                        })
+                        setShowKycModal(false)
+                        router.push(path ?? '/verify')
                     }
                 }}
                 isLoading={sumsubFlow.isLoading}
@@ -1448,7 +1449,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                 reasonCode={mantecaRejection.reasonCode ?? undefined}
                 verifyEntry={{ intent: 'LATAM', targetCountry: selectedCountry?.id }}
             />
-            <SumsubKycModals flow={sumsubFlow} onCooldownClose={() => setShowKycModal(false)} />
+            <SumsubKycModals flow={sumsubFlow} />
             <KycControlFlowProvider value="kyc_provider_request">
                 <SumsubKycWrapper
                     visible={limitIncreaseFlow.showWrapper}
@@ -1456,7 +1457,6 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     onClose={limitIncreaseFlow.handleClose}
                     onComplete={limitIncreaseFlow.handleSdkComplete}
                     onRefreshToken={limitIncreaseFlow.refreshToken}
-                    isMultiLevel
                 />
             </KycControlFlowProvider>
             <NavHeader
@@ -1561,9 +1561,11 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     </WithdrawAddMoneyActions>
                     {/* The price lock runs from this step, so its failure shows here.
                         An amount error already shows under the input. */}
-                    {(errorMessage || sumsubFlow.error) && !amountError && (
+                    {(errorMessage || sumsubFlow.error || limitIncreaseFlow.error) && !amountError && (
                         <Callout priority="error">
-                            <CooldownErrorText message={(errorMessage || sumsubFlow.error)!} />
+                            <CooldownErrorText
+                                message={(errorMessage || sumsubFlow.error || limitIncreaseFlow.error)!}
+                            />
                         </Callout>
                     )}
                 </div>
@@ -1730,9 +1732,11 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                             {quoteUpdatedNotice}
                         </Callout>
                     )}
-                    {(errorMessage || sumsubFlow.error) && (
+                    {(errorMessage || sumsubFlow.error || limitIncreaseFlow.error) && (
                         <Callout priority="error">
-                            <CooldownErrorText message={(errorMessage || sumsubFlow.error)!} />
+                            <CooldownErrorText
+                                message={(errorMessage || sumsubFlow.error || limitIncreaseFlow.error)!}
+                            />
                         </Callout>
                     )}
                 </div>

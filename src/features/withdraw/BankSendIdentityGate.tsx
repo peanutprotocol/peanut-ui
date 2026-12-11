@@ -6,19 +6,20 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import Loading from '@/components/Global/Loading'
 import NavHeader from '@/components/Global/NavHeader'
-import { InitiateKycModal } from '@/components/Kyc/InitiateKycModal'
-import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
+import { KycGateModal } from '@/components/Kyc/KycGateModal'
 import { KycActionRequired } from '@/components/Kyc/states/KycActionRequired'
 import { KycFailed } from '@/components/Kyc/states/KycFailed'
 import { KycProcessing } from '@/components/Kyc/states/KycProcessing'
 import { KycRegionRestricted } from '@/components/Kyc/states/KycRegionRestricted'
 import { useAuth } from '@/context/authContext'
 import { useModalsContext } from '@/context/ModalsContext'
+import { useIdentityCheckStart } from '@/features/paperwork-verification/useIdentityCheckStart'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useVerification } from '@/hooks/useVerification'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useSendFlowOrigin } from '@/hooks/useSendFlowOrigin'
+import { useWebSocket } from '@/hooks/useWebSocket'
+import type { SumsubKycStatus } from '@/app/actions/types/sumsub.types'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { refusalLineKey } from '@/utils/identity-rejection.utils'
@@ -42,23 +43,29 @@ function IdentityGate({ children }: { children: ReactNode }) {
     const control = useKycControl('kyc-status', 'kyc_status')
     const { user, logoutUser, fetchUser } = useAuth()
     const { setIsSupportModalOpen } = useModalsContext()
-    const { identity, status, isRegionRestricted, isTerminalFailure, isEmailCollision, needsDocumentRestart } =
-        useIdentityVerification()
-    // a final decision reads the one rule: a duplicate is titled and explained as on every other screen
+    const { identity, status, isRegionRestricted, isTerminalFailure, isEmailCollision } = useIdentityVerification()
     const refusal = useIdentityRefusal()
     const { identityVerified: isVerified } = useVerification()
-    // No destination has been chosen yet: start the same identity check as
-    // Home. Country/provider enrollment remains with the destination's gate.
-    const flow = useMultiPhaseKycFlow({})
+    const identityCheck = useIdentityCheckStart({ source: 'send' })
     const userId = user?.user.userId
+    const [liveKycStatus, setLiveKycStatus] = useState<SumsubKycStatus | undefined>(undefined)
     const [approvalRefreshCycle, setApprovalRefreshCycle] = useState(0)
     const [approvalRefreshExhausted, setApprovalRefreshExhausted] = useState(false)
-    // A returning user may be waiting on a check started elsewhere, outside
-    // the local submission window. Retry stale/failed reads independently of
-    // the generic rail poller; never overlap reads or carry them across accounts.
+
+    useWebSocket({
+        username: user?.user.username ?? undefined,
+        autoConnect: true,
+        onSumsubKycStatusUpdate: (newStatus) => {
+            setLiveKycStatus(newStatus as SumsubKycStatus)
+        },
+    })
+
+    // A returning user may be waiting on a check started elsewhere. Retry
+    // stale/failed reads independently of the generic rail poller; never
+    // overlap reads or carry them across accounts.
     useEffect(() => {
         setApprovalRefreshExhausted(false)
-        if (!userId || isVerified || flow.liveKycStatus !== 'APPROVED') return
+        if (!userId || isVerified || liveKycStatus !== 'APPROVED') return
         let cancelled = false
         let timer: ReturnType<typeof setTimeout> | undefined
         let attempt = 0
@@ -68,8 +75,7 @@ function IdentityGate({ children }: { children: ReactNode }) {
                 if (cancelled) return
                 if (profile?.user.userId === userId && isIdentityVerified(profile.identityVerification)) return
             } catch {
-                // The user query reports the read error. Keep the processing
-                // state and retry rather than treating a failed read as a verdict.
+                // Keep the processing state and retry rather than treating a failed read as a verdict.
             }
             if (cancelled) return
             const delay = APPROVAL_REFRESH_DELAYS_MS[attempt++]
@@ -81,12 +87,9 @@ function IdentityGate({ children }: { children: ReactNode }) {
             cancelled = true
             clearTimeout(timer)
         }
-    }, [userId, isVerified, flow.liveKycStatus, fetchUser, approvalRefreshCycle])
+    }, [userId, isVerified, liveKycStatus, fetchUser, approvalRefreshCycle])
 
-    const onVerify = async () => {
-        if (needsDocumentRestart) await flow.handleRestartIdentity()
-        else await flow.handleInitiateKyc()
-    }
+    const onVerify = () => void identityCheck.start()
     const onContactSupport = () => setIsSupportModalOpen(true)
 
     const content = () => {
@@ -95,7 +98,7 @@ function IdentityGate({ children }: { children: ReactNode }) {
 
         if (status === 'not_started') {
             return (
-                <InitiateKycModal
+                <KycGateModal
                     visible
                     presentation="page"
                     source="send"
@@ -104,10 +107,6 @@ function IdentityGate({ children }: { children: ReactNode }) {
                     onClose={onBack}
                     onVerify={onVerify}
                     onContactSupport={onContactSupport}
-                    cooldownActive={!!flow.errorCooldown}
-                    isLoading={flow.isLoading}
-                    error={flow.error}
-                    // no destination yet: the identity check alone, as Home starts it
                     verifyEntry={{}}
                 />
             )
@@ -132,7 +131,6 @@ function IdentityGate({ children }: { children: ReactNode }) {
                         rejectLabels={identity.rejectLabels}
                         reviewedAt={identity.reviewedAt}
                         onRetry={onVerify}
-                        isLoading={flow.isLoading}
                         isTerminal={isTerminalFailure}
                         onContactSupport={isTerminalFailure ? refusal.contactSupport : onContactSupport}
                         terminalMessage={
@@ -149,7 +147,6 @@ function IdentityGate({ children }: { children: ReactNode }) {
                 ) : (
                     <KycActionRequired
                         onResume={onVerify}
-                        isLoading={flow.isLoading}
                         actionMessage={identity.actionMessage}
                         rejectLabels={identity.rejectLabels}
                         isEmailCollision={isEmailCollision}
@@ -157,7 +154,7 @@ function IdentityGate({ children }: { children: ReactNode }) {
                         onLogOut={() => void logoutUser()}
                     />
                 )}
-                {approvalRefreshExhausted && flow.liveKycStatus === 'APPROVED' && (
+                {approvalRefreshExhausted && liveKycStatus === 'APPROVED' && (
                     <Button
                         variant="secondary"
                         onClick={() => {
@@ -168,7 +165,6 @@ function IdentityGate({ children }: { children: ReactNode }) {
                         {tCommon('retry')}
                     </Button>
                 )}
-                {flow.error && <p className="text-body-s text-foreground-error">{flow.error}</p>}
             </PageStack>
         )
     }
@@ -176,8 +172,7 @@ function IdentityGate({ children }: { children: ReactNode }) {
     return (
         <>
             {content()}
-            {/* Keep the active SDK/progress host mounted when approval reveals the flow. */}
-            <SumsubKycModals flow={flow} onCooldownClose={onBack} />
+            {identityCheck.modals}
         </>
     )
 }

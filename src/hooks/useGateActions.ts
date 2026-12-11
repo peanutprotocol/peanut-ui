@@ -7,15 +7,15 @@ import { useModalsContext } from '@/context/ModalsContext'
 import { ADDITIONAL_VERIFICATION_ROUTE } from '@/constants/kyc.consts'
 import type { KYCRegionIntent } from '@/app/actions/types/sumsub.types'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
-import type { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import type { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { gateRemedy, gateSupportCase, type GateState } from '@/utils/capability-gate'
 import { buildSupportCaseMessage, SUPPORT_CASE_MESSAGE_KEYS } from '@/utils/contact-support.utils'
-import { paperworkVerificationFeaturePath } from '@/features/paperwork-verification/paperworkVerificationEntry'
+import {
+    paperworkVerificationEntryRoute,
+    paperworkVerificationFeaturePath,
+} from '@/features/paperwork-verification/paperworkVerificationEntry'
 
-type GateFlow = Pick<
-    ReturnType<typeof useMultiPhaseKycFlow>,
-    'handleInitiateKyc' | 'handleRestartIdentity' | 'handleFixableGate'
->
+type GateFlow = Pick<ReturnType<typeof useSumsubKycFlow>, 'handleRestartIdentity' | 'handleFixableGate'>
 
 /** What a fresh start needs: the provider whose fix it is, and where verification opens. */
 export interface GateStart {
@@ -27,16 +27,12 @@ export interface GateStart {
 
 /**
  * The CTA behind every bank gate, in one place (see {@link gateRemedy}).
- *
- * Each bank surface used to carry its own copy of this dispatch, and the
- * copies drifted: one sent `restart-identity` into a fresh verification, all
- * of them sent Bridge's hosted check into a resubmit that cannot clear it.
  */
 export function useGateActions(flow: GateFlow) {
     const router = useRouter()
     const { setIsSupportModalOpen, openSupportWithMessage } = useModalsContext()
     const t = useTranslations('kyc')
-    const { handleInitiateKyc, handleRestartIdentity, handleFixableGate } = flow
+    const { handleRestartIdentity, handleFixableGate } = flow
 
     const verify = useCallback(
         async (gate: GateState, start: GateStart) => {
@@ -57,18 +53,19 @@ export function useGateActions(flow: GateFlow) {
                     return
                 case 'verify':
                 case 'enroll': {
-                    const crossRegion = remedy === 'enroll' || undefined
-                    await (start.corridor
-                        ? handleInitiateKyc(start.intent, undefined, crossRegion, start.targetCountry, start.corridor)
-                        : handleInitiateKyc(start.intent, undefined, crossRegion, start.targetCountry))
+                    const path = await paperworkVerificationEntryRoute({
+                        intent: start.intent,
+                        corridor: start.corridor,
+                        targetCountry: start.targetCountry,
+                    })
+                    router.push(path ?? '/verify')
                     return
                 }
                 default:
-                    // support, the email sheet, terms and waits have their own doors
                     return
             }
         },
-        [router, handleInitiateKyc, handleRestartIdentity, handleFixableGate]
+        [router, handleRestartIdentity, handleFixableGate]
     )
 
     const contactSupport = useCallback(

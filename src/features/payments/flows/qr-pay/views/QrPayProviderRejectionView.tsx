@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
@@ -49,17 +48,12 @@ export function QrPayProviderRejectionView() {
             : identityRestartReason === QR_IDENTITY_RESTART_PENDING_CODE
               ? ({ copy: 'restartPending', icon: 'check-circle' } as const)
               : ({ copy: 'unreadable', icon: 'upload-cloud' } as const)
-    // A restart cooldown replaces the rejection prompt: the cooldown modal
-    // (from SumsubKycModals below) is the one actionable surface, and
-    // dismissing it leaves the flow rather than re-offering a restart that
-    // the backend refuses anyway.
-    const [kycPromptDismissed, setKycPromptDismissed] = useState(false)
 
     return (
         <PageStack>
             <NavHeader title={tNav('pay')} />
             <ActionModal
-                visible={!kycPromptDismissed && !sumsubFlow.errorCooldown}
+                visible
                 onClose={onBack}
                 title={
                     isFixable
@@ -118,13 +112,7 @@ export function QrPayProviderRejectionView() {
                             },
                 ]}
             />
-            <SumsubKycModals
-                flow={sumsubFlow}
-                onCooldownClose={() => {
-                    setKycPromptDismissed(true)
-                    onBack()
-                }}
-            />
+            <SumsubKycModals flow={sumsubFlow} />
         </PageStack>
     )
 }

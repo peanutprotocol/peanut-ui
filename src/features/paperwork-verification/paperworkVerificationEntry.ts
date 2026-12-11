@@ -2,7 +2,7 @@ import { findKycDocumentPlan, getKycDocumentStatus, getKycFeatures } from '@/app
 import type { KYCRegionIntent } from '@/app/actions/types/sumsub.types'
 import type { PaperworkVerificationFeature } from '@/app/actions/types/kyc-paperwork-verification.types'
 import type { KycPlanFeature } from '@/app/actions/types/kyc-reverification.types'
-import { PAPERWORK_VERIFICATION_FLOW, type KycDocumentPlan } from '@/app/actions/types/kyc-workflow.types'
+import { type KycDocumentPlan } from '@/app/actions/types/kyc-workflow.types'
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import type { FeatureReport } from '@/types/capabilities'
@@ -50,10 +50,10 @@ export function entryFeature({
 }
 
 /**
- * Where a Verify tap goes for a Smart Paperwork Verification user: /verify before approval,
- * the add-later screen for a feature the API's report says is not opened yet or
- * refused (it asks what the feature still misses, or explains the refusal), or
- * null for today's flow, a feature already underway, or a status that cannot be read.
+ * Where a Verify tap goes: /verify before approval (or when plan/status cannot be read,
+ * never falling back to legacy POST /users/identity), the add-later screen for a feature
+ * the API's report says is not opened yet or refused, or null when identity is already
+ * approved and no add-later screen applies.
  */
 export async function paperworkVerificationRoute(
     plan: KycDocumentPlan | null,
@@ -65,15 +65,11 @@ export async function paperworkVerificationRoute(
     if (plan?.entry?.kind === 'reverify_for_feature')
         return featureReverificationPath(plan.entry, currentReverificationDestination())
     if (!plan || plan.flow === undefined) return '/verify'
-    if (plan.flow !== PAPERWORK_VERIFICATION_FLOW) return null
     const readStatus = () => getKycDocumentStatus(signal)
-    // a failed read is unknown, not unverified: retry once, then keep today's start,
-    // which the API refuses with paperwork_verification_required if /verify is still due
     const status = await readStatus()
         .catch(() => (signal?.aborted ? null : readStatus()))
         .catch(() => null)
     if (signal?.aborted) throw signal.reason
-    if (status === null) return null
     if (!status || !APPROVED_STATUSES.has(status)) return '/verify'
     if (!feature) return null
     const state = report?.[feature]?.state
@@ -91,15 +87,14 @@ export interface PaperworkVerificationEntry {
 }
 
 /**
- * Where an entry point's Verify goes for a Smart Paperwork Verification user,
- * read before any start modal opens. A failed read goes to verification recovery.
+ * Where an entry point's Verify goes, read before any start modal opens.
+ * Never falls back to legacy POST /users/identity: an unreadable plan goes to /verify.
  */
 export async function paperworkVerificationEntryRoute(
     entry: PaperworkVerificationEntry,
     signal?: AbortSignal
 ): Promise<string | null> {
     const feature = entry.feature ?? entryFeature(entry)
-    // The report read at the tap: fresh, and a failed read falls back to the plan's saved features.
     try {
         const plan = await (feature
             ? findKycDocumentPlan('entry', signal, feature)
@@ -107,7 +102,7 @@ export async function paperworkVerificationEntryRoute(
               ? findKycDocumentPlan('entry', signal)
               : findKycDocumentPlan('entry'))
         const report =
-            plan?.flow === PAPERWORK_VERIFICATION_FLOW && !plan.unavailableReason && !plan.entry
+            plan && !plan.unavailableReason && !plan.entry
                 ? await Promise.resolve()
                       .then(() => (signal ? getKycFeatures(signal) : getKycFeatures()))
                       .catch(() => undefined)
