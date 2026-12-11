@@ -1,3 +1,4 @@
+import type { PageCardInput } from '@/features/social-preview/types'
 import type { MarketingQrContext } from '@/features/marketing-qr/contract'
 import type { ReactNode } from 'react'
 import type { StaticImageData } from 'next/image'
@@ -245,13 +246,8 @@ export interface StarLpMetadataInput {
     description: string
     /** Route path, e.g. '/peanut-card'. */
     path: string
-    /**
-     * Headline on the generated OG card. Defaults to `title` without its
-     * ' | Peanut' suffix, since the card already shows the logo.
-     */
-    ogTitle?: string
-    /** Subtitle on the generated OG card. */
-    ogSubtitle?: string
+    /** The page's social card: chip, pre-label, Knerd kicker, line and art (plan section 2.3, feature pages) */
+    card?: PageCardInput
 }
 
 /* ── animation kit ── */

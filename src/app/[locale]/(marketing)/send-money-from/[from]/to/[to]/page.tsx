@@ -1,7 +1,7 @@
 import { notFound } from 'next/navigation'
 import { type Metadata } from 'next'
 import { generateMetadata as metadataHelper } from '@/app/metadata'
-import { CORRIDORS, getCountryName } from '@/data/seo'
+import { CORRIDORS, getCountryName, localCountryName } from '@/data/seo'
 import { SUPPORTED_LOCALES, getAlternatesFor, isValidLocale } from '@/i18n/config'
 import { getTranslations } from '@/i18n'
 import { ContentPage } from '@/components/Marketing/ContentPage'
@@ -45,6 +45,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
             description,
             canonical: `/${contentLocale}/send-money-from/${from}/to/${to}`,
             dynamicOg: true,
+            card: { kicker: mdxContent.frontmatter.og_kicker, entity: localCountryName(to, contentLocale) },
         }),
         alternates: {
             canonical: `/${contentLocale}/send-money-from/${from}/to/${to}`,

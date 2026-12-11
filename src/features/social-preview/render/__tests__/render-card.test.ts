@@ -48,4 +48,25 @@ describe('card re-encoding', () => {
         expect(response.headers.get('content-type')).toBe('image/png')
         expect(await sharp(body).metadata()).toMatchObject({ format: 'png', isPalette: true })
     })
+
+    it('serves the story card, a photo card, as a JPEG and every other headline template as a PNG', async () => {
+        const { spec } = cardFor(
+            {
+                kind: 'page',
+                locale: 'en',
+                title: 'Lynn: QR payments',
+                description: 'D',
+                canonical: '/en/stories/lynn',
+                headline: 'Lynn: QR payments',
+                card: { entity: 'Lynn' },
+            },
+            'en'
+        )
+        const response = await renderCard(spec)
+
+        expect(spec.t).toBe('story')
+        expect(response.headers.get('content-type')).toBe('image/jpeg')
+        expect(await sharp(new Uint8Array(await response.arrayBuffer())).metadata()).toMatchObject({ format: 'jpeg' })
+        expect(CARD_FORMAT).toMatchObject({ headline: 'png', compare: 'png', number: 'png', help: 'png', plain: 'png' })
+    })
 })

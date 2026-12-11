@@ -15,6 +15,24 @@ export const ART_FILES = {
     'coin-usd-face': 'src/assets/onboarding/coin-usd-face.svg',
     star: 'src/assets/illustrations/star.svg',
     'peanut-waving-hello': 'src/features/social-preview/assets/peanut-waving-hello.png',
+    // headline family (H1-H10)
+    'flag-ar': 'src/assets/illustrations/flag-ar.svg',
+    'flag-br': 'src/assets/illustrations/flag-br.svg',
+    'mercado-pago': 'src/assets/payment-apps/mercado-pago.svg',
+    pix: 'src/assets/payment-apps/pix.svg',
+    'peanut-card-hand': 'src/assets/cards/peanut-card-hand.svg',
+    'peanut-walking': 'src/features/social-preview/assets/peanut-walking.png',
+    'phone-buddy': 'src/features/social-preview/assets/phone-buddy.png',
+    'ar-mate': 'src/features/social-preview/assets/ar-mate.png',
+    'br-tucano': 'src/features/social-preview/assets/br-tucano.png',
+    'co-arepa': 'src/features/social-preview/assets/co-arepa.png',
+    'mx-taco': 'src/features/social-preview/assets/mx-taco.png',
+    'us-eu-details-usd': 'src/features/social-preview/assets/us-eu-details-usd.png',
+    'request-links-pay': 'src/features/social-preview/assets/request-links-pay.png',
+    'self-custody-home': 'src/features/social-preview/assets/self-custody-home.png',
+    'qr-brazil-pay': 'src/features/social-preview/assets/qr-brazil-pay.png',
+    'story-lynn': 'src/features/social-preview/assets/story-lynn.png',
+    'story-mei': 'src/features/social-preview/assets/story-mei.png',
 } as const
 
 export type ArtKey = keyof typeof ART_FILES

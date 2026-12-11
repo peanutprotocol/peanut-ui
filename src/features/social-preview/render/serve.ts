@@ -28,6 +28,9 @@ export async function renderSealedCard(
     { params }: { params: Promise<{ audience: string }> }
 ): Promise<Response> {
     const { audience } = await params
+    // /api/og/marketing drew headlines from the query string until sp3. Shares
+    // cached before then still point at it: give them the site default, never their text.
+    if (audience === 'marketing') return redirectToDefault()
     if (!isAudience(audience)) return new Response(null, { status: 404 })
 
     const url = new URL(req.url)

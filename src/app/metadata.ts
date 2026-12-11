@@ -1,5 +1,6 @@
 import { BASE_URL } from '@/constants/general.consts'
 import { socialPreview } from '@/features/social-preview/social-preview'
+import type { PageCardInput } from '@/features/social-preview/types'
 import { IOS_APP_STORE_ID } from '@/constants/migration.consts'
 import { isNoindexRoute } from '@/constants/seo-route-policy'
 import { OG_LOCALE_MAP } from '@/i18n/config'
@@ -19,19 +20,19 @@ export function generateMetadata({
     description,
     dynamicOg = false,
     ogSubtitle,
-    ogTitle,
     keywords,
     canonical,
     locale,
+    card,
 }: {
     title: string
     description: string
-    /** Generate a branded OG image dynamically from the title. Without it the page gets the site default card. */
+    /** Draw the page's own headline card (H1-H10). Without it the page gets the site default card. */
     dynamicOg?: boolean
-    /** Subtitle shown on dynamic OG image */
+    /** Line under the headline card's kicker when the headline gives none */
     ogSubtitle?: string
-    /** Headline on the dynamic OG image. Defaults to `title`. */
-    ogTitle?: string
+    /** What the page says about its own card: kicker, the name to lift into Knerd, art (plan 2.3) */
+    card?: PageCardInput
     keywords?: string
     /** Canonical URL path (e.g. '/careers') or full URL. Resolved against metadataBase. */
     canonical?: string
@@ -42,9 +43,19 @@ export function generateMetadata({
      */
     locale?: Locale
 }): Metadata {
-    const ogImage = `/api/og/marketing?title=${encodeURIComponent(ogTitle ?? title)}${ogSubtitle ? `&subtitle=${encodeURIComponent(ogSubtitle)}` : ''}`
-    // D-A in the page's language; its alt is the page title
-    const preview = dynamicOg ? null : socialPreview({ kind: 'default', locale, title, description })
+    // the page's headline card, else D-A, in the language of the page's prose
+    const preview = dynamicOg
+        ? socialPreview({
+              kind: 'page',
+              locale: locale ?? 'en',
+              title,
+              description,
+              canonical,
+              headline: title,
+              subline: ogSubtitle,
+              card,
+          })
+        : socialPreview({ kind: 'default', locale, title, description })
 
     return {
         title,
@@ -53,14 +64,7 @@ export function generateMetadata({
         icons: { icon: '/favicon.ico' },
         keywords,
         openGraph: {
-            ...(preview?.openGraph ?? {
-                type: 'website',
-                title,
-                description,
-                siteName: 'Peanut',
-                // the generated card's alt is its own text, not the page title
-                images: [{ url: ogImage, width: 1200, height: 630, alt: ogTitle ?? title }],
-            }),
+            ...preview.openGraph,
             url: canonical ? `${BASE_URL}${canonical}` : BASE_URL,
             ...(locale
                 ? {
@@ -71,14 +75,7 @@ export function generateMetadata({
                   }
                 : {}),
         },
-        twitter: preview?.twitter ?? {
-            card: 'summary_large_image',
-            title,
-            description,
-            images: [ogImage],
-            creator: '@joinpeanut',
-            site: '@joinpeanut',
-        },
+        twitter: preview.twitter,
         applicationName: process.env.NODE_ENV === 'development' ? 'Peanut Dev' : 'Peanut',
         ...(canonical ? { alternates: { canonical } } : {}),
         // Public pages only: app routes have no canonical or sit under an app prefix.

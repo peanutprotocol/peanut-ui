@@ -16,10 +16,15 @@ export const metadata = metadataHelper({
     title: 'Argentina Tourist Payment Calculator (QR vs Card) | Peanut',
     description:
         'Estimate paying Mercado Pago QR with Peanut (no DNI, live Peanut ARS/USD rate) vs a hypothetical foreign card FX fee scenario in Argentina. Free travel calculator.',
+    card: {
+        chip: 'Calculator',
+        pre: 'Tourist payments in',
+        kicker: 'ARGENTINA',
+        line: 'What a card, cash and Peanut cost you',
+        art: 'ar-mate',
+    },
     canonical: PAGE_PATH,
     dynamicOg: true,
-    ogTitle: 'Argentina Tourist Payment Calculator',
-    ogSubtitle: 'Live Peanut Mercado Pago QR rate vs a hypothetical foreign card fee scenario.',
     locale: 'en',
 })
 

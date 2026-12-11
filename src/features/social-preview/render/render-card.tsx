@@ -4,7 +4,13 @@ import sharp from 'sharp'
 import { CARD_HEIGHT, CARD_WIDTH } from '../social-preview'
 import type { CardSpec } from '../types'
 import { cardFonts } from './fonts'
+import { CompareCard } from './templates/compare'
 import { DefaultCard } from './templates/default'
+import { HeadlineCard } from './templates/headline'
+import { HelpCard } from './templates/help'
+import { NumberCard } from './templates/number'
+import { PlainCard } from './templates/plain'
+import { StoryCard } from './templates/story'
 
 type Template = CardSpec['t']
 type SpecOf<T extends Template> = Extract<CardSpec, { t: T }>
@@ -12,6 +18,12 @@ type SpecOf<T extends Template> = Extract<CardSpec, { t: T }>
 /** One renderer per template. Each card PR adds its template here. */
 const TEMPLATES: { [T in Template]: (spec: SpecOf<T>) => ReactElement } = {
     default: (spec) => <DefaultCard spec={spec} />,
+    headline: (spec) => <HeadlineCard spec={spec} />,
+    compare: (spec) => <CompareCard spec={spec} />,
+    number: (spec) => <NumberCard spec={spec} />,
+    story: (spec) => <StoryCard spec={spec} />,
+    help: (spec) => <HelpCard spec={spec} />,
+    plain: (spec) => <PlainCard spec={spec} />,
 }
 
 export type CardFormat = 'png' | 'jpeg'
@@ -19,6 +31,12 @@ export type CardFormat = 'png' | 'jpeg'
 /** Flat cards are palette PNGs; photo cards (story, creator, merchant) are JPEGs. */
 export const CARD_FORMAT: Record<Template, CardFormat> = {
     default: 'png',
+    headline: 'png',
+    compare: 'png',
+    number: 'png',
+    story: 'jpeg',
+    help: 'png',
+    plain: 'png',
 }
 
 /**

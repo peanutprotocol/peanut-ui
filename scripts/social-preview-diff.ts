@@ -49,6 +49,12 @@ const MASKS: Record<string, Mask[]> = {
         { l: 46, t: 57, w: 558, h: 159 },
         { l: 46, t: 230, w: 384, h: 159 },
     ],
+    // H1, H7, H9: the Knerd kicker box only (reference ink + 8 px). The kicker
+    // is fitted by measured width too; plan 4.2 allows this mask and no other.
+    // (Placed mid-table so sibling PRs that add rows at the ends merge cleanly.)
+    H1: [{ l: 46, t: 160, w: 731, h: 127 }],
+    H7: [{ l: 47, t: 114, w: 527, h: 170 }],
+    H9: [{ l: 46, t: 158, w: 750, h: 176 }],
     'D-A.es-AR': [
         { l: 46, t: 56, w: 558, h: 160 },
         { l: 46, t: 229, w: 384, h: 172 },

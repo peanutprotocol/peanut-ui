@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import type { ArtKey } from './render/art'
 
 /*
  * Social preview (Open Graph card) types. Plan and rulings: mono
@@ -60,6 +61,7 @@ export type PreviewSubject =
           canonical?: string
           headline: string
           subline?: string
+          card?: PageCardInput
       }
     | {
           kind: 'blog'
@@ -75,19 +77,71 @@ export type PreviewSubject =
     | { kind: 'default'; locale?: string; title?: string; description?: string }
     | { kind: 'unreadable' }
 
+/**
+ * What a page may say about its own headline card (plan section 2.3). Every
+ * field is optional: without them the card comes from the headline and the
+ * page type.
+ */
+export type PageCardInput = {
+    chip?: string
+    pre?: string
+    kicker?: string
+    line?: string
+    /** the name to lift into Knerd (country, competitor, person) when it occurs in the headline */
+    entity?: string
+    art?: ArtKey
+    photo?: ArtKey
+}
+
 export type SubjectKind = PreviewSubject['kind']
 export type SubjectOf<K extends SubjectKind> = Extract<PreviewSubject, { kind: K }>
 
 /** A Knerd lockup: a Montserrat label above a Knerd word (ruling 7) */
 export type Lockup = { label: string; word: string }
 
+export type Ground = 'pink' | 'yellow' | 'sky' | 'green' | 'cream'
+
+/** The art beside a headline: a country sticker with its flag (H1, H2), a logo disc (H3), or one image (H5, H9) */
+export type HeadlineArt =
+    | { kind: 'sticker-flag'; sticker?: ArtKey; flag?: ArtKey }
+    | { kind: 'disc'; logo: ArtKey }
+    | { kind: 'single'; art: ArtKey }
+
 type Base = { v: 1; audience: Audience; locale: CardLocale; alt: string }
 
 // One member per template. Each card PR adds its template here and to CARD_TEMPLATES.
-export type CardSpec = Base & { t: 'default'; lines: [Lockup, Lockup] } // D-A
+export type CardSpec = Base &
+    (
+        | { t: 'default'; lines: [Lockup, Lockup] } // D-A
+        // H1 H2 H3 H5 H9; size is the fitted Knerd size of the kicker
+        | {
+              t: 'headline'
+              ground: Ground
+              chip: string
+              pre?: string
+              kicker: string
+              size: number
+              line?: string
+              art?: HeadlineArt
+              footer: string
+          }
+        | { t: 'compare'; chip: string; vs: string; right: string; line: string; footer: string } // H4
+        | { t: 'number'; chip: string; number: string; line: string; flag?: ArtKey; footer: string } // H6
+        | { t: 'story'; chip: string; kicker: string; line: string; photo: ArtKey; footer: string } // H7
+        | { t: 'help'; chip: string; title: string; footer: string } // H8
+        | { t: 'plain'; ground: Ground; title: string; footer: string } // H10
+    )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
-export const CARD_TEMPLATES: Record<CardSpec['t'], true> = { default: true }
+export const CARD_TEMPLATES: Record<CardSpec['t'], true> = {
+    default: true,
+    headline: true,
+    compare: true,
+    number: true,
+    story: true,
+    help: true,
+    plain: true,
+}
 
 export type CardResult = {
     spec: CardSpec

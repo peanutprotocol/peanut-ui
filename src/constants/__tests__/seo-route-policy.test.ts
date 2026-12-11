@@ -28,7 +28,7 @@ const criticalAppRoutes = [
     '/fix-card-signature',
 ]
 
-const crawlablePublicRoutes = ['/lp', '/api/og/marketing', '/m/stain', '/m/badigitalnomads']
+const crawlablePublicRoutes = ['/lp', '/api/og/page', '/m/stain', '/m/badigitalnomads']
 
 /** Google's robots.txt matching: a prefix, or an exact path when the rule ends in '$'. */
 function robotsRuleMatches(rule: string, path: string): boolean {
@@ -69,9 +69,8 @@ describe('SEO route policy', () => {
         ])
     })
 
-    it('keeps personalized OG images private without suppressing marketing OG images', () => {
+    it('keeps personalized OG images private without suppressing page OG images', () => {
         expect(receivesNoindexHeader('/api/og')).toBe(true)
-        expect(receivesNoindexHeader('/api/og/marketing')).toBe(false)
         // sealed social preview cards: person cards stay out of search, page cards may be indexed
         expect(receivesNoindexHeader('/api/og/card')).toBe(true)
         expect(receivesNoindexHeader('/api/og/page')).toBe(false)
@@ -108,16 +107,12 @@ describe('SEO route policy', () => {
         await expect(renderedRobotsHeader(route)).resolves.toBe('noindex, nofollow')
     })
 
-    it.each([
-        '/lp',
-        '/api/og/marketing?title=Peanut',
-        '/api/og/page?t=x',
-        '/m/stain',
-        '/en/pay-with/pix',
-        ...Object.values(STAR_LP_ROUTES),
-    ])('does not render a noindex header for %s through Next route matching', async (route) => {
-        await expect(renderedRobotsHeader(route)).resolves.toBeNull()
-    })
+    it.each(['/lp', '/api/og/page?t=x', '/m/stain', '/en/pay-with/pix', ...Object.values(STAR_LP_ROUTES)])(
+        'does not render a noindex header for %s through Next route matching',
+        async (route) => {
+            await expect(renderedRobotsHeader(route)).resolves.toBeNull()
+        }
+    )
 
     it('has no duplicate or malformed route entries', () => {
         expect(new Set(NOINDEX_ROUTE_PREFIXES).size).toBe(NOINDEX_ROUTE_PREFIXES.length)

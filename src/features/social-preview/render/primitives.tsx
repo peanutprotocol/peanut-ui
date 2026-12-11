@@ -1,7 +1,9 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import { art, type ArtKey } from './art'
+import { LOCKUP, placeLockups } from '../lockup'
 import { CARD_HEIGHT, CARD_WIDTH } from '../social-preview'
 import type { Lockup } from '../types'
+import { knerdSafe } from '../format'
 
 /*
  * Layout primitives for the satori renderer: a 1:1 port of the approved mock
@@ -128,9 +130,88 @@ export function Text({
     )
 }
 
+/**
+ * pill(): an ink pill with the label centred in surface white, weight 800.
+ * Without w, the width grows with the text as in the mock (40 + 17 per character).
+ */
+export function Pill({
+    children,
+    l,
+    t,
+    w = 40 + [...children].length * 17,
+    h = 50,
+    size = 24,
+}: {
+    children: string
+    l: number
+    t: number
+    w?: number
+    h?: number
+    size?: number
+}) {
+    return (
+        <div
+            style={abs(l, t, w, h, {
+                background: COLORS.ink,
+                color: COLORS.surface,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'Montserrat',
+                fontSize: size,
+                fontWeight: 800,
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap',
+            })}
+        >
+            {children}
+        </div>
+    )
+}
+
 /** bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing. */
 export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h: number; style: Style }) {
     return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })} />
+}
+
+export const WRAP_LINE_HEIGHT = 1.14
+
+/**
+ * wrap(): Montserrat that wraps at spaces, line-height 1.14. Callers size it
+ * to at most maxLines (format.ts wrapSize); the box clips anything below as a
+ * last guard.
+ */
+export function Wrap({
+    children,
+    l,
+    t,
+    w,
+    size,
+    maxLines,
+    weight = 800,
+}: {
+    children: string
+    l: number
+    t: number
+    w: number
+    size: number
+    maxLines: number
+    weight?: 600 | 700 | 800
+}) {
+    return (
+        <div
+            style={abs(l, t, w, Math.ceil(maxLines * size * WRAP_LINE_HEIGHT), {
+                fontFamily: 'Montserrat',
+                fontSize: size,
+                fontWeight: weight,
+                lineHeight: WRAP_LINE_HEIGHT,
+                color: COLORS.ink,
+                overflow: 'hidden',
+            })}
+        >
+            {children}
+        </div>
+    )
 }
 
 /**
@@ -167,7 +248,13 @@ function KnerdWord({ word, size }: { word: string; size: number }) {
     )
 }
 
-/** kn(): a Knerd word in a box of width w, vertically centred, justified by align. */
+/**
+ * kn(): a Knerd word in a box of width w, vertically centred, justified by
+ * align. A word with a character Knerd lacks (a user's word: an og_kicker, a
+ * name) is drawn whole in Montserrat 800 at 0.62 x the size: satori would
+ * otherwise switch fonts for that word anyway (plan section 1.6). Rotation
+ * goes in style.
+ */
 export function Knerd({
     word,
     l,
@@ -175,6 +262,7 @@ export function Knerd({
     w,
     size,
     align = 'left',
+    style = {},
 }: {
     word: string
     l: number
@@ -182,48 +270,54 @@ export function Knerd({
     w: number
     size: number
     align?: Align
+    style?: Style
 }) {
     return (
-        <div style={abs(l, t, w, undefined, { alignItems: 'center', justifyContent: JUSTIFY[align] })}>
-            <KnerdWord word={word} size={size} />
+        <div style={abs(l, t, w, undefined, { alignItems: 'center', justifyContent: JUSTIFY[align], ...style })}>
+            {knerdSafe(word) ? (
+                <KnerdWord word={word} size={size} />
+            ) : (
+                <div
+                    style={{
+                        fontFamily: 'Montserrat',
+                        fontWeight: 800,
+                        fontSize: Math.round(0.62 * size),
+                        whiteSpace: 'nowrap',
+                    }}
+                >
+                    {word}
+                </div>
+            )}
         </div>
     )
 }
 
-// a mark above the capital needs room under the label (ruling 7)
-const ACCENTED_CAPITAL = /[ÁÉÍÓÚÃÕÂÊÔÑÜ]/
-
 /**
- * stack(), ruling 7: label size = 0.5 x Knerd size; Knerd top = label top +
- * 0.95 x label size (+0.1 x Knerd size for an accented capital); next pair =
- * Knerd top + 0.9 x Knerd size + 10. Returns the two layers apart, because the
- * labels must be painted last, over the Knerd words and the art.
+ * stack(): the lockup rule (ruling 7, numbers in ../lockup.ts). Returns the two
+ * layers apart, because the labels must be painted last, over the Knerd words
+ * and the art.
  */
 export function lockupLayers(
     pairs: readonly Lockup[],
     { l, t, w, size }: { l: number; t: number; w: number; size: number }
 ): { words: ReactElement[]; labels: ReactElement[] } {
-    const labelSize = Math.floor(0.5 * size)
-    const words: ReactElement[] = []
-    const labels: ReactElement[] = []
-    let y = t
-    for (const [i, { label, word }] of pairs.entries()) {
-        const wordTop = y + labelSize * 0.95 + (ACCENTED_CAPITAL.test(word.toUpperCase()) ? 0.1 * size : 0)
-        words.push(<Knerd key={`w${i}`} word={word} l={l} t={wordTop} w={w} size={size} />)
-        labels.push(
-            <Text
-                key={`l${i}`}
-                l={l + 10}
-                t={y}
-                w={w}
-                size={labelSize}
-                style={{ letterSpacing: '-0.03em', lineHeight: 0.95 }}
-            >
-                {label}
-            </Text>
-        )
-        y = wordTop + 0.9 * size + 10
-    }
+    const { labelSize, placements } = placeLockups(pairs, t, size)
+    const words = placements.map(({ word, wordTop }, i) => (
+        <Knerd key={`w${i}`} word={word} l={l} t={wordTop} w={w} size={size} />
+    ))
+    const labels = placements.map(({ label, labelTop }, i) => (
+        <Text
+            key={`l${i}`}
+            l={l + LOCKUP.labelIndent}
+            t={labelTop}
+            w={w}
+            size={labelSize}
+            weight={LOCKUP.labelWeight}
+            style={{ letterSpacing: LOCKUP.labelLetterSpacing, lineHeight: LOCKUP.labelLineHeight }}
+        >
+            {label}
+        </Text>
+    ))
     return { words, labels }
 }
 

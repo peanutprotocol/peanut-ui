@@ -52,6 +52,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
             title: `${i18n.helpCenter} | Peanut`,
             description: i18n.helpCenterDescription,
             canonical: `/${locale}/help`,
+            dynamicOg: true,
         }),
         alternates: {
             canonical: `/${locale}/help`,

@@ -5951,6 +5951,41 @@
                 "label": "Spend",
                 "word": "LOCALLY"
             }
+        },
+        "page": {
+            "vs": "vs",
+            "chip": {
+                "country": "Country",
+                "send": "Send money",
+                "receive": "Receive money",
+                "payWith": "How to pay",
+                "deposit": "Deposit",
+                "withdraw": "Withdraw",
+                "compare": "Compare",
+                "useCase": "Guide",
+                "story": "Story",
+                "help": "Help",
+                "hub": "Guides",
+                "pricing": "Pricing",
+                "networks": "Networks"
+            },
+            "hub": {
+                "content": {
+                    "pre": "All about Peanut",
+                    "kicker": "EXPLORE",
+                    "line": "Guides, countries and stories"
+                },
+                "help": {
+                    "pre": "Peanut",
+                    "kicker": "HELP",
+                    "line": "Answers to common questions"
+                },
+                "stories": {
+                    "pre": "Peanut",
+                    "kicker": "STORIES",
+                    "line": "People who use Peanut"
+                }
+            }
         }
     }
 }

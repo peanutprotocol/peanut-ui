@@ -19,6 +19,7 @@ const KINDS = Object.keys(en.socialPreview).filter((key) => key !== 'common') as
 const fixture = (tag: string) => ({
     common: { footer: `${tag} footer`, openPeanut: `${tag} open`, monthsShort: `${tag} months` },
     default: { pair1: { label: `${tag} l1`, word: `${tag} W1` }, pair2: { label: `${tag} l2`, word: `${tag} W2` } },
+    page: en.socialPreview.page,
 })
 const fixtureCatalogs = (): Catalogs => ({
     en: fixture('en'),
