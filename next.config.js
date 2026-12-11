@@ -382,6 +382,10 @@ let nextConfig = {
             // badge art for the badge card (I4), named by src/types/badge-assets.json
             './public/badges/*.svg',
             './public/badges/*.png',
+            // merchant (I3) photos, used in place
+            './public/merchants/stain/timeout-hero.jpg',
+            './public/merchants/stain/profile.jpg',
+            './public/merchants/badigitalnomads/coworking.jpg',
         ],
         '/go/[...key]': ['./src/content/content/go-links/*.json'],
     },

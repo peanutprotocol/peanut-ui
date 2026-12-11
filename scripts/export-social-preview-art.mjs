@@ -36,6 +36,10 @@ const ART = [
     ['qr-brazil-pay.png', 'src/assets/star-lp/qr-brazil-pay.webp', [320, 380]],
     ['story-lynn.png', 'src/content/content/stories/lynn/lynn.png', [440, 538], 'cover'],
     ['story-mei.png', 'src/content/content/stories/mei/mei.png', [440, 538], 'cover'],
+    // I2, Nita's creator card. Her page's public folder is web-only, so app code reads these copies
+    ['e1-paper.png', 'public/creator-pages/juanacervio/e1-paper.jpg', [1200, 630]],
+    ['e1-nita-wordmark.png', 'public/creator-pages/juanacervio/e1-nita-wordmark.webp', [230, 97]],
+    ['e1-nita-cutout.png', 'public/creator-pages/juanacervio/e1-nita-cutout.webp', [306, 600]],
 ]
 
 async function cover(file, width, height) {

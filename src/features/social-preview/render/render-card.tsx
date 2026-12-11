@@ -7,6 +7,8 @@ import { cardFonts } from './fonts'
 import { AppCard } from './templates/app'
 import { CompareCard } from './templates/compare'
 import { BlogCard } from './templates/blog'
+import { BadgeCard } from './templates/badge'
+import { CreatorCard } from './templates/creator'
 import { DefaultCard } from './templates/default'
 import { HeadlineCard } from './templates/headline'
 import { HelpCard } from './templates/help'
@@ -16,6 +18,7 @@ import { StoryCard } from './templates/story'
 import { ProfileCard } from './templates/profile'
 import { BadgeCard } from './templates/badge'
 import { InviteCard } from './templates/invite'
+import { MerchantCard } from './templates/merchant'
 
 type Template = CardSpec['t']
 type SpecOf<T extends Template> = Extract<CardSpec, { t: T }>
@@ -34,6 +37,8 @@ const TEMPLATES: { [T in Template]: (spec: SpecOf<T>) => ReactElement } = {
     profile: (spec) => <ProfileCard spec={spec} />,
     invite: (spec) => <InviteCard spec={spec} />,
     badge: (spec) => <BadgeCard spec={spec} />,
+    creator: (spec) => <CreatorCard spec={spec} />,
+    merchant: (spec) => <MerchantCard spec={spec} />,
 }
 
 export type CardFormat = 'png' | 'jpeg'
@@ -52,6 +57,8 @@ export const CARD_FORMAT: Record<Template, CardFormat> = {
     profile: 'png',
     invite: 'png',
     badge: 'png',
+    creator: 'jpeg',
+    merchant: 'jpeg',
 }
 
 /**

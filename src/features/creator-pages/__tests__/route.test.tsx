@@ -75,11 +75,45 @@ describe('/c/<username>', () => {
             'accept-language': 'es-419',
             'x-vercel-ip-country': 'AR',
         })
-        expect(await generateMetadata(params('juanacervio'))).toEqual({
+        expect(await generateMetadata(params('juanacervio'))).toMatchObject({
             title: 'Invitación de Nita',
             robots: { index: false, follow: false },
         })
         expect(await generateMetadata(params('someoneelse'))).toEqual({ robots: { index: false, follow: false } })
+    })
+
+    // bug 5: the creator page had the generic card and title
+    it('shows the creator card (I2) in the page language, and the invite card (I1) for a creator without one', async () => {
+        const { generateMetadata } = await import('@/app/c/[username]/page')
+        const { openCard } = await import('@/features/social-preview/seal')
+        const cardOf = async (username: string) => {
+            const metadata = await generateMetadata(params(username))
+            const [image] = metadata.openGraph?.images as Array<{ url: string }>
+            const [twitterImage] = metadata.twitter?.images as Array<{ url: string }>
+            expect(twitterImage.url).toBe(image.url)
+            const url = new URL(image.url, 'https://peanut.me')
+            return {
+                metadata,
+                spec: openCard(url.searchParams.get('t') ?? '', url.pathname === '/api/og/card' ? 'card' : 'page'),
+            }
+        }
+        mockHeaders = new Headers({ 'user-agent': 'Mozilla/5.0', 'accept-language': 'es-AR' })
+
+        const nita = await cardOf('juanacervio')
+        expect(nita.spec).toMatchObject({ t: 'creator', locale: 'es-AR', cta: 'Sumate con Nita' })
+        expect(nita.metadata).toMatchObject({
+            description: 'Yo cobro del exterior con Peanut.',
+            openGraph: { title: 'Invitación de Nita' },
+        })
+
+        // the tab keeps the page title; the preview is the invite card
+        const squirrel = await cardOf('squirrel')
+        expect(squirrel.spec).toMatchObject({ t: 'invite', locale: 'es-AR', intro: 'squirrel te invita a' })
+        expect(squirrel.metadata.title).toBe('Peanut no es un banco')
+
+        // a crawler gets English (landing-page rule, ruling 5)
+        mockHeaders = new Headers({ 'user-agent': 'WhatsApp/2.23', 'accept-language': 'es-AR' })
+        expect((await cardOf('juanacervio')).spec).toMatchObject({ t: 'creator', locale: 'en', cta: 'Join with Nita' })
     })
 
     it('titles the tab in the page language, English for crawlers and unsupported languages', async () => {

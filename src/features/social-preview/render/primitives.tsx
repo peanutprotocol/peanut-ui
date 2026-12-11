@@ -89,6 +89,38 @@ export function Img({
     )
 }
 
+/**
+ * im() with background-size: cover: a committed photo that fills its box,
+ * cropped around the centre. A radius rounds the photo itself (the I3 logo disc).
+ */
+export function Photo({
+    art: key,
+    l,
+    t,
+    w,
+    h,
+    radius,
+}: {
+    art: ArtKey
+    l: number
+    t: number
+    w: number
+    h: number
+    radius?: number
+}) {
+    return (
+        <div style={abs(l, t, w, h)}>
+            <img
+                src={art(key).src}
+                alt=""
+                width={w}
+                height={h}
+                style={clean({ width: w, height: h, objectFit: 'cover', borderRadius: radius })}
+            />
+        </div>
+    )
+}
+
 type Align = 'left' | 'center' | 'right'
 const JUSTIFY: Record<Align, string> = { left: 'flex-start', center: 'center', right: 'flex-end' }
 

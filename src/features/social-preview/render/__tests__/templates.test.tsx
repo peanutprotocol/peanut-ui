@@ -38,6 +38,13 @@ describe('card templates', () => {
             // a long name is cut again to fit the card
             expect(text).toContain(spec.badgeName.slice(0, 8))
         }
+        if (spec.t === 'creator') {
+            for (const line of [spec.line, spec.cta]) expect(text).toContain(line)
+        }
+        if (spec.t === 'merchant') {
+            expectKnerd(spec.word)
+            for (const line of [spec.name, '×', spec.line]) expect(text).toContain(line)
+        }
     })
 
     it.each([
@@ -132,6 +139,37 @@ describe('card templates', () => {
             expect(firstKnerd).toBeLessThan(lastArt)
             expect(layers.slice(lastArt + 1, -1).every((el) => el.querySelector('img') === null)).toBe(true)
         }
+    })
+
+    it('I2 draws the creator’s paper, wordmark and cut-out, then the logo', () => {
+        const [, { spec }] = cards.find(([id]) => id === 'I2')!
+        const { container } = render(cardElement(spec))
+        const sources = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))
+
+        expect(sources).toEqual([
+            art('e1-paper').src,
+            art('e1-nita-wordmark').src,
+            art('e1-nita-cutout').src,
+            art('logo-lockup').src,
+        ])
+    })
+
+    it('I3 draws the photo and the round logo; without them, the pink panel and no disc', () => {
+        const [, { spec }] = cards.find(([id]) => id === 'I3')!
+        const photoCard = render(cardElement(spec)).container
+        const sources = [...photoCard.querySelectorAll('img')].map((img) => img.getAttribute('src'))
+        expect(sources).toEqual([
+            art('merchant:stain:photo').src,
+            art('merchant:stain:logo').src,
+            art('logo-lockup').src,
+        ])
+
+        const bare = { ...(spec as Extract<typeof spec, { t: 'merchant' }>), photo: undefined, logo: undefined }
+        const bareCard = render(cardElement(bare)).container
+        expect([...bareCard.querySelectorAll('img')].map((img) => img.getAttribute('src'))).toEqual([
+            art('logo-lockup').src,
+        ])
+        expect(bareCard.textContent).toContain('Stain Coffee')
     })
 
     it('I4 draws the badge’s committed art', () => {

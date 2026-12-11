@@ -51,9 +51,20 @@ describe('social preview art and fonts', () => {
     it.each(Object.keys(ART_FILES) as ArtKey[])('%s reads with its natural size', (key) => {
         const { src, width, height } = art(key)
 
-        expect(src).toMatch(/^data:image\/(svg\+xml|png);base64,/)
+        expect(src).toMatch(/^data:image\/(svg\+xml|png|jpeg);base64,/)
         expect(width).toBeGreaterThan(0)
         expect(height).toBeGreaterThan(0)
+    })
+
+    it('reads a JPEG photo’s size from its frame header', () => {
+        expect(art('merchant:stain:photo')).toMatchObject({ width: 750, height: 562 })
+        expect(art('merchant:stain:photo').src).toMatch(/^data:image\/jpeg;base64,/)
+    })
+
+    it('uses the PNG exports of the creator art at the size the card draws them', () => {
+        expect(art('e1-paper')).toMatchObject({ width: 240, height: 240 })
+        expect(art('e1-nita-wordmark')).toMatchObject({ width: 230, height: 97 })
+        expect(art('e1-nita-cutout')).toMatchObject({ width: 306, height: 600 })
     })
 
     it('uses the frame-0 PNG export of the waving mascot, never WebP (satori cannot read it)', () => {
