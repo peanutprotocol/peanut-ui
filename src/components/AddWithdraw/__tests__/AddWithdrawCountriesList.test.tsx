@@ -224,27 +224,26 @@ jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ setIsSupportModalOpen: jest.fn() }),
 }))
 // useTosGuard is real: its own unscoped deposit read is what the ToS regressions below exercise
-let mockCooldown: { retryAt?: string } | null = null
 let mockShowWrapper = false
-const mockDismissCooldown = jest.fn()
 beforeEach(() => {
-    mockCooldown = null
     mockShowWrapper = false
-    mockDismissCooldown.mockClear()
 })
-const mockHandleInitiateKyc = jest.fn()
 const mockHandleRestartIdentity = jest.fn()
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({
-        handleInitiateKyc: mockHandleInitiateKyc,
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({
         handleRestartIdentity: mockHandleRestartIdentity,
         handleSelfHealResubmit: jest.fn(),
+        handleFixableGate: jest.fn(),
         isLoading: false,
         error: null,
-        errorCooldown: mockCooldown,
-        dismissErrorCooldown: mockDismissCooldown,
         showWrapper: mockShowWrapper,
     }),
+}))
+const mockPaperworkEntryRoute = jest.fn()
+jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    ...jest.requireActual('@/features/paperwork-verification/paperworkVerificationEntry'),
+    paperworkVerificationEntryRoute: (...args: unknown[]) => mockPaperworkEntryRoute(...args),
+    paperworkVerificationFeaturePath: (feature: string) => `/verify?mode=reverify&feature=${feature}`,
 }))
 // back leaves for the list the country was picked from; the history rewind
 // itself is covered in src/hooks/__tests__/useSafeBack.test.ts
@@ -354,9 +353,9 @@ jest.mock('@/components/Kyc/ProvideEmailStep', () => ({
     __esModule: true,
     default: (props: any) => (props.visible ? <div data-testid="provide-email-sheet" /> : null),
 }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({
-    InitiateKycModal: (props: any) =>
-        props.visible && !props.cooldownActive ? (
+jest.mock('@/components/Kyc/KycGateModal', () => ({
+    KycGateModal: (props: any) =>
+        props.visible ? (
             <div
                 data-testid="initiate-kyc-modal"
                 data-variant={props.variant}
@@ -375,6 +374,7 @@ jest.mock('next/image', () => ({ __esModule: true, default: ({ alt }: { alt: str
 describe('AddWithdrawCountriesList — bank gate', () => {
     beforeEach(() => {
         mockPush.mockClear()
+        mockPaperworkEntryRoute.mockReset().mockResolvedValue('/verify')
     })
 
     it('P0 regression: ready gate + a pending sibling bank rail still lets the user proceed', () => {
@@ -393,7 +393,7 @@ describe('AddWithdrawCountriesList — bank gate', () => {
         expect(screen.queryByTestId('initiate-kyc-modal')).toBeNull()
     })
 
-    it('forwards capabilities nextActions to InitiateKycModal so Bridge gates can offer hosted selfie', () => {
+    it('forwards capabilities nextActions to KycGateModal so Bridge gates can offer hosted selfie', () => {
         const poaAction = { key: 'sumsub:proof_of_address', kind: 'sumsub', levelKey: 'proof_of_address' }
         const selfieAction = { key: 'bridge:hosted-selfie', kind: 'bridge-hosted-selfie' }
         mockUseCapabilities.mockReturnValue({
@@ -480,7 +480,7 @@ describe('AddWithdrawCountriesList — bank gate', () => {
         })
 
         expect(mockHandleRestartIdentity).toHaveBeenCalled()
-        expect(mockHandleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
     })
 
     // provide-email is a self-serve gate (one email unblocks the rail) — it must
@@ -730,22 +730,6 @@ describe('AddWithdrawCountriesList — new-account submit hand-off (Chip round 1
     })
 })
 
-describe('restart cooldown in add and withdraw flows', () => {
-    it.each(['add', 'withdraw'] as const)('shows the shared dated cooldown for %s', (flow) => {
-        mockCooldown = { retryAt: '2026-09-08T18:57:00Z' }
-        render(<AddWithdrawCountriesList flow={flow} />)
-        expect(screen.getByText('Give it a little time')).toBeInTheDocument()
-        expect(screen.getByText(/You can try again after/)).toHaveTextContent(
-            // the modal shows the local date, so derive it the same way or the day shifts by timezone
-            new Date('2026-09-08T18:57:00Z').toLocaleString('en-US', { month: 'short', day: 'numeric' })
-        )
-        expect(screen.queryByText('Too many requests')).not.toBeInTheDocument()
-        expect(screen.queryByText('Contact support')).not.toBeInTheDocument()
-        fireEvent.click(screen.getByText("I'll try later"))
-        expect(mockDismissCooldown).toHaveBeenCalledTimes(1)
-    })
-})
-
 describe('EUR own-account withdrawal through verification', () => {
     const bankUrl = '/withdraw?country=euro-area&step=form'
     const bankDetails: OwnIbanDraft = {
@@ -810,7 +794,7 @@ describe('EUR own-account withdrawal through verification', () => {
         mockAuthUser = verificationRequired('withdraw-user')
         mockFetchUser.mockResolvedValue(mockAuthUser)
         mockOwnIbanDraft = bankDetails
-        mockHandleInitiateKyc.mockImplementation(() => mockPush('/verify'))
+        mockPaperworkEntryRoute.mockReset().mockResolvedValue('/verify')
         mockNuqsParams = { step: 'form' }
         setCapabilities('needs-identity', [])
     })
@@ -821,7 +805,7 @@ describe('EUR own-account withdrawal through verification', () => {
         mockParams.country = 'testland'
         mockOwnIbanDraft = null
         mockAuthUser = fetchedProfile([])
-        mockHandleInitiateKyc.mockReset()
+        mockPaperworkEntryRoute.mockReset()
         mockFetchUser.mockReset().mockResolvedValue(undefined)
         jest.mocked(addBankAccount).mockReset()
         jest.restoreAllMocks()
@@ -835,7 +819,9 @@ describe('EUR own-account withdrawal through verification', () => {
             const { rerender } = rtlRender(formAt(url))
             expect(await submit()).toMatchObject({ error: 'gate_blocked' })
             expect(addBankAccount).not.toHaveBeenCalled()
-            fireEvent.click(screen.getByTestId('initiate-kyc-verify'))
+            await act(async () => {
+                fireEvent.click(screen.getByTestId('initiate-kyc-verify'))
+            })
             expect(mockPush).toHaveBeenCalledWith('/verify')
 
             rerender(formAt('/verify?step=id'))
@@ -918,31 +904,6 @@ describe('EUR own-account withdrawal through verification', () => {
         rerender(formAt(nextBankUrl))
         expect(formProps().restoredOwnIbanDraft).toBeUndefined()
     })
-})
-
-it('the SDK takes over from the bank initiation prompt', () => {
-    setCapabilities('needs-identity', [])
-    const { rerender } = render(<AddWithdrawCountriesList flow="add" />)
-    fireEvent.click(screen.getByTestId('method-bank'))
-    expect(screen.getByTestId('initiate-kyc-modal')).toBeInTheDocument()
-    mockShowWrapper = true
-    rerender(withProviders(<AddWithdrawCountriesList flow="add" />))
-    expect(screen.queryByTestId('initiate-kyc-modal')).not.toBeInTheDocument()
-})
-
-it('closing a cooldown also closes the underlying bank initiation prompt', async () => {
-    setCapabilities('needs-identity', [])
-    const { rerender } = render(<AddWithdrawCountriesList flow="add" />)
-    fireEvent.click(screen.getByTestId('method-bank'))
-    expect(screen.getByTestId('initiate-kyc-modal')).toBeInTheDocument()
-    mockCooldown = { retryAt: '2026-09-08T18:57:00Z' }
-    rerender(withProviders(<AddWithdrawCountriesList flow="add" />))
-    expect(screen.queryByTestId('initiate-kyc-modal')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByText("I'll try later"))
-    mockCooldown = null
-    rerender(withProviders(<AddWithdrawCountriesList flow="add" />))
-    expect(screen.queryByTestId('initiate-kyc-modal')).not.toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByText("I'll try later")).not.toBeInTheDocument())
 })
 
 describe('bank country back navigation', () => {

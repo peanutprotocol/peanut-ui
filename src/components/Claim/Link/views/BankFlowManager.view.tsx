@@ -41,17 +41,20 @@ import { getCountryCodeForWithdraw } from '@/utils/withdraw.utils'
 import { sendLinksApi } from '@/services/sendLinks'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
-import { useBankRegionIntent } from '@/hooks/useBankRegionIntent'
-import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
-import { providerForRegionIntent } from '@/utils/regions.utils'
+import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
+import {
+    entryFeature,
+    paperworkVerificationEntryRoute,
+    paperworkVerificationFeaturePath,
+} from '@/features/paperwork-verification/paperworkVerificationEntry'
+import { getBankRegionIntent } from '@/utils/regions.utils'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useCapabilities } from '@/hooks/useCapabilities'
-import { gateRemedy, getKycModalVariant, getGateUserMessage, getGateReasonCode } from '@/utils/capability-gate'
+import { gateRemedy, resolveKycModalVariant, getGateUserMessage, getGateReasonCode } from '@/utils/capability-gate'
 import { useTosGuard } from '@/hooks/useTosGuard'
 import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
-import { InitiateKycModal } from '@/components/Kyc/InitiateKycModal'
+import { KycGateModal } from '@/components/Kyc/KycGateModal'
 import { KycReverificationPendingModal } from '@/components/Kyc/KycReverificationPendingModal'
 import ProvideEmailStep from '@/components/Kyc/ProvideEmailStep'
 import { useWaitingOnProviderModal } from '@/hooks/useWaitingOnProviderModal'
@@ -117,8 +120,6 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     // leverage the sender's KYC and bypass `gate` entirely below), so this reads
     // the *claimer's* own capabilities. See utils/capability-gate.ts.
     const { gateFor, nextActions } = useCapabilities()
-    const bankRegionIntent = useBankRegionIntent()
-    const bridgeProviderId = useBridgeProviderId()
     const { banking: isBankRestricted } = useResidenceRestrictions()
     // local states for this component
     const [localBankDetails, setLocalBankDetails] = useState<BankAccountWithId | null>(null)
@@ -153,7 +154,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     // inline sumsub kyc flow for users who need verification
     // regionIntent is NOT passed here to avoid creating a backend record on mount.
     // intent is passed at call time, derived from the destination country.
-    const sumsubFlow = useMultiPhaseKycFlow({
+    const sumsubFlow = useSumsubKycFlow({
         onKycSuccess: async () => {
             if (justCompletedKyc) return
             setIsKycModalOpen(false)
@@ -399,13 +400,12 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     // claim path refuses inside handleSuccess, and the modal has to exist where
     // that refusal happens or the submit is a silent no-op.
     const verifyEntry = {
-        intent: bankRegionIntent(bankRailCountry ?? selectedCountry),
+        intent: getBankRegionIntent(bankRailCountry ?? selectedCountry),
         targetCountry: selectedCountry?.id,
     }
     const kycModal = (
         <>
-            <InitiateKycModal
-                cooldownActive={!!sumsubFlow.errorCooldown}
+            <KycGateModal
                 visible={showKycModal}
                 onClose={() => setShowKycModal(false)}
                 onVerify={() => gateActions.verify(gate, { provider: 'BRIDGE', ...verifyEntry })}
@@ -417,17 +417,12 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 }}
                 isLoading={sumsubFlow.isLoading}
                 error={sumsubFlow.error}
-                variant={getKycModalVariant(gate.kind)}
+                variant={resolveKycModalVariant(gate)}
                 providerMessage={getGateUserMessage(gate)}
                 reasonCode={getGateReasonCode(gate)}
                 nextAction={gate.kind === 'fixable-rejection' ? gate.nextAction : undefined}
                 nextActions={nextActions}
                 pendingSince={gate.kind === 'waiting-on-provider' ? gate.pendingSince : undefined}
-                providerId={
-                    providerForRegionIntent(bankRegionIntent(bankRailCountry ?? selectedCountry)) === 'bridge'
-                        ? bridgeProviderId
-                        : undefined
-                }
             />
             <ProvideEmailStep
                 visible={showProvideEmail}
@@ -440,7 +435,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 message={pendingModal.message}
                 onContactSupport={pendingModal.onContactSupport}
             />
-            <SumsubKycModals flow={sumsubFlow} onCooldownClose={() => setShowKycModal(false)} />
+            <SumsubKycModals flow={sumsubFlow} />
         </>
     )
 
@@ -454,20 +449,13 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
         // scenario 1: receiver needs KYC
         // name and email are now collected by sumsub sdk — no need to save them beforehand
         if (bankClaimType === BankClaimType.ReceiverKycNeeded && !justCompletedKyc) {
-            // This branch opens the SDK without going through InitiateKycModal, so
-            // the residence choke point never sees it. A ROW intent still mints a
-            // general-level token, which is a verification this residence cannot
-            // turn into a bank rail — hand it to the modal for the honest ending.
             if (isBankRestricted) {
                 setShowKycModal(true)
                 return {}
             }
-            await sumsubFlow.handleInitiateKyc(
-                bankRegionIntent(bankRailCountry ?? selectedCountry),
-                undefined,
-                undefined,
-                selectedCountry?.id
-            )
+            const target = await paperworkVerificationEntryRoute(verifyEntry)
+            const fallbackFeature = entryFeature(verifyEntry)
+            router.push(target ?? (fallbackFeature ? paperworkVerificationFeaturePath(fallbackFeature) : '/verify'))
             return {}
         }
 

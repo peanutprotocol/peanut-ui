@@ -13,6 +13,7 @@ import { markSubmitted } from '@/hooks/useSubmissionWindow'
 import { getUserPreferences, updateUserPreferences } from '@/utils/general.utils'
 import { selectMantecaCapNudge } from '@/utils/capability-gate'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
+import { identityStartRefusalPath } from '@/features/paperwork-verification/paperworkVerificationEntry'
 
 /**
  * How long a local submission suppresses the CTA on its own.
@@ -146,6 +147,11 @@ export function useCapNudge() {
                     router.push(featureReverificationPath(response.entry, returnTo))
                     return
                 }
+                const refusalPath = identityStartRefusalPath(response.code)
+                if (refusalPath) {
+                    router.push(refusalPath)
+                    return
+                }
                 if (response.error || !response.data?.token) {
                     // Inline, not silent: a dead primary CTA on a limits screen reads
                     // as "the raise isn't available to me".
@@ -171,6 +177,13 @@ export function useCapNudge() {
         if (response.code === 'feature_reverification_required' && response.entry) {
             setToken(null)
             router.push(featureReverificationPath(response.entry, returnTo))
+            return ''
+        }
+        const refusalPath = identityStartRefusalPath(response.code)
+        if (refusalPath) {
+            setToken(null)
+            router.push(refusalPath)
+            return ''
         }
         if (!response.data?.token) throw new Error(response.error ?? 'Failed to refresh token')
         return response.data.token

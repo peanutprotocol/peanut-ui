@@ -1,20 +1,10 @@
-/**
- * The residence choke point. Every gate that opens this modal unlocks a bank
- * rail, and pre-KYC none of them can tell that the user's residence rules bank
- * rails out — there is no rail to carry `uk_resident_blocked` and no rejection
- * to set `isRegionRestricted`. Without the check here they all offer an ID
- * check that unlocks nothing.
- */
 /** @jest-environment jsdom */
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
-import { InitiateKycModal } from '../InitiateKycModal'
+import { KycGateModal } from '../KycGateModal'
 
 let mockRestrictions = { banking: false, card: false }
-// Remind me later's profile write is useRemindLater's own suite
-jest.mock('@/components/Setup/redesign/VerifyStart/useRemindLater', () => ({ useRemindLater: () => jest.fn() }))
-jest.mock('@/components/Setup/components/SetupLanguageSwitcher', () => ({ SetupLanguageSwitcher: () => null }))
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => mockRestrictions,
 }))
@@ -26,23 +16,28 @@ jest.mock('@/hooks/useIdentityVerification', () => ({
 
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
 
+jest.mock('@/app/actions/kyc-workflow', () => ({
+    findKycDocumentPlan: jest.fn(async () => ({ available: true, flow: 'verify-once', routes: [] })),
+    getKycDocumentStatus: jest.fn(async () => 'NOT_STARTED'),
+    getKycFeatures: jest.fn(async () => undefined),
+}))
+
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({
-    useRouter: () => ({ push: mockPush }),
-    // NavHeader mounts the maintenance Banner, which reads the pathname
+    useRouter: () => ({ push: mockPush, replace: jest.fn() }),
     usePathname: () => '/kyc',
 }))
 
 const onVerify = jest.fn()
 
-const renderModal = (props: Partial<React.ComponentProps<typeof InitiateKycModal>> = {}) =>
+const renderModal = (props: Partial<React.ComponentProps<typeof KycGateModal>> = {}) =>
     render(
         <IntlWrapper>
-            <InitiateKycModal visible onClose={jest.fn()} onVerify={onVerify} {...props} />
+            <KycGateModal visible onClose={jest.fn()} onVerify={onVerify} {...props} />
         </IntlWrapper>
     )
 
-describe('InitiateKycModal — residence check', () => {
+describe('KycGateModal — residence check', () => {
     beforeEach(() => {
         mockRestrictions = { banking: false, card: false }
         mockIsRegionRestricted = false
@@ -50,16 +45,11 @@ describe('InitiateKycModal — residence check', () => {
         mockPush.mockClear()
     })
 
-    it('offers the ID check intro when banking is available', () => {
-        renderModal()
-        expect(screen.getByRole('heading', { name: 'Verify your identity' })).toBeInTheDocument()
-        expect(screen.getByTestId('kyc-initiate-cta')).toHaveTextContent('Verify identity · 2 min')
-    })
-
-    it("marks the cross-region continue with the caller's test id", () => {
-        renderModal({ variant: 'cross_region', ctaTestId: 'kyc-identity-gate-cta' })
-        expect(screen.getByTestId('kyc-identity-gate-cta')).toHaveTextContent('Verify identity · 2 min')
+    it('redirects unlock offers to /verify rather than rendering a legacy start dialog', async () => {
+        renderModal({ verifyEntry: { corridor: 'SEPA_EU' } })
         expect(screen.queryByTestId('kyc-initiate-cta')).not.toBeInTheDocument()
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/verify'))
+        expect(onVerify).not.toHaveBeenCalled()
     })
 
     it('replaces the unlock offer when the residence rules out bank rails', () => {
@@ -90,16 +80,12 @@ describe('InitiateKycModal — residence check', () => {
         expect(screen.getByText('Not available for UK residents')).toBeInTheDocument()
     })
 
-    // page presentation drops the visible heading for the generic unlock offer;
-    // the unavailable ending is not generic and must keep its own title
     it('shows the unavailable title in page presentation, not the generic nav title', () => {
         mockRestrictions = { banking: true, card: false }
         renderModal({ presentation: 'page', navTitle: 'Unlock payments' })
         expect(screen.getByRole('heading', { name: 'Not available in this country' })).toBeInTheDocument()
     })
 
-    // api#1738: a rail refused for a (possibly pending) residence the device
-    // restriction read cannot see still ends on the neutral screen
     it('shows the country-neutral screen for a residence_bank_restricted rail, without the UK copy', () => {
         renderModal({ variant: 'bank-unavailable' })
         expect(screen.getByText('Not available in this country')).toBeInTheDocument()
@@ -115,7 +101,7 @@ describe('InitiateKycModal — residence check', () => {
     })
 })
 
-describe('InitiateKycModal — a requirement the approved identity never collected', () => {
+describe('KycGateModal — a requirement the approved identity never collected', () => {
     beforeEach(() => {
         mockRestrictions = { banking: false, card: false }
         mockIsRegionRestricted = false
@@ -161,7 +147,7 @@ describe('InitiateKycModal — a requirement the approved identity never collect
     )
 })
 
-describe('InitiateKycModal — a requirement the app cannot collect', () => {
+describe('KycGateModal — a requirement the app cannot collect', () => {
     beforeEach(() => {
         mockRestrictions = { banking: false, card: false }
         mockIsRegionRestricted = false

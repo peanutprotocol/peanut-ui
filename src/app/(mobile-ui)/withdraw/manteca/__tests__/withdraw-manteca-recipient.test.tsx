@@ -75,16 +75,14 @@ jest.mock('@/utils/regions.utils', () => ({
     ...jest.requireActual('@/utils/regions.utils'),
     deriveProviderRejection: () => null,
 }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({
         isLoading: false,
         error: null,
-        phase: null,
-        start: jest.fn(),
-        reset: jest.fn(),
-        config: null,
-        sdkToken: null,
-        handleInitiateKyc: jest.fn(),
+        showWrapper: false,
+        handleRestartIdentity: jest.fn(),
+        handleFixableRejection: jest.fn(),
+        handleSelfHealResubmit: jest.fn(),
     }),
 }))
 jest.mock('@/hooks/useCurrency', () => ({
@@ -107,7 +105,7 @@ jest.mock('@/context/ModalsContext', () => ({
     useModalsContextOptional: () => undefined,
     useModalsContext: () => ({ setIsSupportModalOpen: jest.fn(), openSupportWithMessage: jest.fn() }),
 }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({ InitiateKycModal: () => null }))
+jest.mock('@/components/Kyc/KycGateModal', () => ({ KycGateModal: () => null }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('@/components/Kyc/SumsubKycWrapper', () => ({ SumsubKycWrapper: () => null }))
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))

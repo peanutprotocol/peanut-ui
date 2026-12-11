@@ -3,6 +3,7 @@ import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import posthog from 'posthog-js'
 import { renderWithIntl } from '@/test-utils/intl'
 import {
+    findKycDocumentPlan,
     getKycReplacementPlan,
     resumeKycDocumentAttempt,
     startKycDocumentReplacement,
@@ -30,6 +31,7 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/app/actions/kyc-paperwork-verification', () => ({ getKycDetails: jest.fn() }))
 jest.mock('@/app/actions/kyc-workflow', () => ({
     refreshKycIdentityStatus: jest.fn(async () => undefined),
+    findKycDocumentPlan: jest.fn(),
     getKycReplacementPlan: jest.fn(),
     resumeKycDocumentAttempt: jest.fn(),
     startKycDocumentReplacement: jest.fn(),
@@ -364,11 +366,36 @@ describe('IdentityRestartFlow', () => {
         )
     })
 
-    it('an identity the restart plan does not cover goes Home, to today’s restart', async () => {
+    it('redirects unapproved paperwork-verification accounts to /verify when no replacement plan exists', async () => {
         mockPlan.mockResolvedValue(null)
+        jest.mocked(findKycDocumentPlan).mockResolvedValue({ ...plan, flow: 'verify-once' })
         renderFlow()
-        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'))
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verify'))
         expect(mockReplacement).not.toHaveBeenCalled()
+    })
+
+    it('shows residence-not-supported instead of bouncing to /home when no replacement plan exists', async () => {
+        mockPlan.mockResolvedValue(null)
+        jest.mocked(findKycDocumentPlan).mockResolvedValue({
+            ...plan,
+            available: false,
+            flow: null,
+            unavailableReason: 'residence_not_supported',
+        })
+        renderFlow()
+        expect(await screen.findByText(/residen|country|where you live|region|location/i)).toBeInTheDocument()
+        expect(mockReplace).not.toHaveBeenCalledWith('/home')
+    })
+
+    it('shows a support fallback screen instead of silently bouncing to /home when ineligible for restart', async () => {
+        mockPlan.mockResolvedValue(null)
+        jest.mocked(findKycDocumentPlan).mockResolvedValue({ ...plan, available: false, flow: null })
+        renderFlow()
+        expect(await screen.findByTestId('verify-restart-support')).toBeInTheDocument()
+        expect(screen.getByTestId('verify-restart-home')).toBeInTheDocument()
+        expect(mockReplace).not.toHaveBeenCalledWith('/home')
+        fireEvent.click(screen.getByTestId('verify-restart-home'))
+        expect(mockPush).toHaveBeenCalledWith('/home')
     })
 
     it('a failed load offers a retry', async () => {

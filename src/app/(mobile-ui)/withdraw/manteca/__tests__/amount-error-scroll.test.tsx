@@ -57,7 +57,7 @@ jest.mock('@/hooks/useVerification', () => ({
 jest.mock('@/hooks/wallet/usePendingTransactions', () => ({
     usePendingTransactions: () => ({ hasPendingTransactions: false }),
 }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
+jest.mock('@/hooks/useSumsubKycFlow', () => ({ useSumsubKycFlow: () => ({}) }))
 jest.mock('@/hooks/useSumsubActionFlow', () => ({ useSumsubActionFlow: () => ({}) }))
 jest.mock('@/hooks/useLimits', () => ({ useLimits: () => ({}) }))
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({ useLimitsValidation: () => ({ isBlocking: false }) }))
@@ -68,7 +68,7 @@ jest.mock('@/features/limits/utils', () => ({
 jest.mock('@/hooks/usePointsCalculation', () => ({ usePointsCalculation: () => ({}) }))
 jest.mock('@/hooks/usePointsConfetti', () => ({ usePointsConfetti: () => {} }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({ InitiateKycModal: () => null }))
+jest.mock('@/components/Kyc/KycGateModal', () => ({ KycGateModal: () => null }))
 jest.mock('@/components/Kyc/SumsubKycWrapper', () => ({ SumsubKycWrapper: () => null }))
 jest.mock('@/components/Global/NavHeader', () => ({
     __esModule: true,

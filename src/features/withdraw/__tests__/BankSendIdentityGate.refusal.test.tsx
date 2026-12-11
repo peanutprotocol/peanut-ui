@@ -9,10 +9,13 @@ import { BankSendIdentityGate } from '../BankSendIdentityGate'
 
 let mockIdentity: IdentityVerification
 const mockOpenSupport = jest.fn()
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }), usePathname: () => '/withdraw' }))
 jest.mock('@/hooks/useSendFlowOrigin', () => ({ useSendFlowOrigin: () => ({ isBankFromSend: true }) }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({ isLoading: false }) }))
-jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
+jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
+jest.mock('@/features/paperwork-verification/usePaperworkVerificationStart', () => ({
+    usePaperworkVerificationStart: () => async () => '/verify',
+}))
 jest.mock('@/hooks/useVerification', () => ({ useVerification: () => ({ identityVerified: false }) }))
 jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => ({

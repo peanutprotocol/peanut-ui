@@ -1,27 +1,13 @@
 /**
  * Wire-level tests for how a backend refusal becomes a client-side result.
- *
- * These assert against the RESPONSE BODY, not against a mocked return value of
- * `initiateSumsubKyc`. That distinction is the point: the two failure modes
- * below both live in the translation from body to result, so a test that mocks
- * the action away cannot see either of them.
- *
- * The backend's `error` field is overloaded — a machine code on these routes,
- * human prose on older ones — while `userMessage` is always prose. Getting
- * that wrong either shows a raw code to the user or silently loses the
- * terminal classification and restores a futile retry.
  */
-
 import {
-    initiateSumsubKyc,
     initiateSelfHealResubmission,
     startKycAction,
     isTerminalActionCode,
     restartIdentityVerification,
     startHostedVerification,
     refreshKycState,
-    refreshVerificationSession,
-    getVerificationSession,
 } from '@/app/actions/sumsub'
 import { serverFetch } from '@/utils/api-fetch'
 
@@ -40,92 +26,11 @@ const respondWith = (status: number, body: unknown, retryAfter?: string) => {
 
 beforeEach(() => mockFetch.mockReset())
 
-describe('initiateSumsubKyc — Smart Paperwork Verification users', () => {
-    it('asks the API to refuse today\u2019s start to a user on the new flow', async () => {
-        respondWith(200, { token: 't', applicantId: 'a', status: 'NOT_STARTED' })
-        await initiateSumsubKyc({ regionIntent: 'EU' })
-        expect(mockFetch).toHaveBeenCalledWith(
-            '/users/identity',
-            expect.objectContaining({ headers: expect.objectContaining({ 'x-kyc-client': '4' }) })
-        )
-    })
-
-    it('reads the refusal as its own code, so the app can send the user to /verify', async () => {
-        respondWith(409, { error: 'paperwork_verification_required', code: 'paperwork_verification_required' })
-        const result = await initiateSumsubKyc({ regionIntent: 'EU' })
-        expect(result.code).toBe('paperwork_verification_required')
-        expect(result.data).toBeUndefined()
-    })
-})
-
-describe('explicit QR identity request', () => {
-    it('posts only the QR feature and accepts the pool approval without an SDK token', async () => {
-        const approval = { token: null, applicantId: 'applicant-1', status: 'APPROVED' }
-        respondWith(200, approval)
-        await expect(initiateSumsubKyc({ feature: 'qr' })).resolves.toMatchObject({ data: approval })
-        const [path, request] = mockFetch.mock.calls[0]
-        expect(path).toBe('/users/identity')
-        expect(request?.method).toBe('POST')
-        expect(JSON.parse(String(request?.body))).toEqual({ feature: 'qr' })
-    })
-
-    it.each([
-        [409, 'feature_not_open', undefined],
-        [503, 'feature_setup_unavailable', '2'],
-    ] as const)('preserves the QR refusal contract for %s %s', async (status, code, retryAfter) => {
-        const copy = 'QR payments are unavailable for this account.'
-        respondWith(status, { code, userMessage: copy, message: copy, error: copy }, retryAfter)
-        const result = await initiateSumsubKyc({ feature: 'qr' })
-        expect(result).toMatchObject({ code, error: copy })
-        expect(result.retryAfter).toBe(retryAfter)
-        expect(result.data).toBeUndefined()
-    })
-})
-
-describe('initiateSumsubKyc — backend refusals', () => {
-    it('classifies a permanent Manteca nationality refusal as terminal AND keeps its message', () => {
-        return (async () => {
-            respondWith(400, {
-                error: 'manteca_us_nationality_restricted',
-                userMessage: 'Payments from this country are not available for US citizens at this time.',
-            })
-
-            const result = await initiateSumsubKyc({ regionIntent: 'LATAM', crossRegion: true })
-
-            expect(isTerminalActionCode(result.code)).toBe(true)
-            expect(result.error).toMatch(/US citizens/i)
-            // the machine code must never be the thing the user reads
-            expect(result.error).not.toMatch(/manteca_us_nationality_restricted/)
-        })()
-    })
-
-    it('never renders a bare machine code as prose when userMessage is absent', async () => {
-        // The failure mode: `error` is truthy, so a naive `userMessage || error`
-        // treats the code itself as the display string.
-        respondWith(400, { error: 'target_country_required' })
-
-        const result = await initiateSumsubKyc({ regionIntent: 'LATAM', crossRegion: true })
-
-        expect(isTerminalActionCode(result.code)).toBe(true)
-        expect(result.error).not.toBe('target_country_required')
-        expect(result.error).toBeTruthy()
-    })
-
-    it('keeps prose from older routes that put it in `error`, and leaves it retriable', async () => {
-        respondWith(503, { error: 'We could not verify your eligibility right now. Please try again shortly.' })
-
-        const result = await initiateSumsubKyc({ regionIntent: 'LATAM', crossRegion: true })
-
-        expect(result.error).toMatch(/try again shortly/i)
-        // a transient failure must NOT be classified terminal
-        expect(isTerminalActionCode(result.code)).toBe(false)
-    })
-
+describe('initiateSelfHealResubmission — error classification', () => {
     it('never shows a 4xx developer string; userMessage still wins', async () => {
         respondWith(404, { error: 'No provider rejection found' })
         const result = await initiateSelfHealResubmission('BRIDGE')
         expect(result.error).not.toMatch(/no provider rejection found/i)
-        // TASK-24909: nothing to answer, so the copy offers no retry
         expect(result.code).toBe('resubmit_unavailable')
 
         respondWith(400, { error: 'No identity verification found', userMessage: 'Start the ID check first.' })
@@ -135,30 +40,6 @@ describe('initiateSumsubKyc — backend refusals', () => {
     it('keeps the retry copy for a resubmit that failed on our side', async () => {
         respondWith(500, {})
         expect((await initiateSelfHealResubmission('BRIDGE')).code).toBe('resubmit_failed')
-    })
-
-    it('falls back to canned copy with a code when the backend says nothing', async () => {
-        respondWith(500, {})
-
-        const result = await initiateSumsubKyc({ regionIntent: 'EU', crossRegion: true })
-
-        expect(result.code).toBe('initiate_failed')
-        expect(isTerminalActionCode(result.code)).toBe(false)
-    })
-
-    it('passes a successful body straight through', async () => {
-        respondWith(200, { token: 'tok', applicantId: 'app_1', status: 'PENDING' })
-
-        const result = await initiateSumsubKyc({ regionIntent: 'EU' })
-
-        expect(result.data?.token).toBe('tok')
-        expect(result.error).toBeUndefined()
-        expect(mockFetch).toHaveBeenCalledWith(
-            '/users/identity',
-            expect.objectContaining({
-                headers: { 'x-residence-format': 'compact', 'x-kyc-client': '4' },
-            })
-        )
     })
 })
 
@@ -199,8 +80,6 @@ describe('restartIdentityVerification — wire shape', () => {
         expect(mockFetch).toHaveBeenLastCalledWith('/users/identity/restart', expect.objectContaining({ body: '{}' }))
     })
 
-    // The backend resolves the intent from the declared residence and can
-    // overrule what we asked for, so the resolved value has to reach the caller.
     it('surfaces the intent the backend resolved, not the one we sent', async () => {
         mockFetch.mockResolvedValue({
             ok: true,
@@ -210,10 +89,6 @@ describe('restartIdentityVerification — wire shape', () => {
         expect(result.data?.regionIntent).toBe('LATAM')
     })
 
-    // The response is unvalidated JSON and the caller stores this in the ref
-    // `refreshToken` replays to `initiateSumsubKyc` — so an unrecognised value
-    // would not merely read as single-level, it would be sent BACK to the API on
-    // the next refresh. Dropping it lets the caller keep the intent it had.
     it('drops an unrecognised resolved intent rather than storing it', async () => {
         mockFetch.mockResolvedValue({
             ok: true,
@@ -293,48 +168,6 @@ it('uses Retry-After for infrastructure rate limits', async () => {
     expect((await restartIdentityVerification()).cooldown?.retryAt).toBe('2026-09-08T18:57:00.000Z')
 })
 
-describe('startKycAction — durable session contract', () => {
-    const session = {
-        id: 'session-1',
-        generation: 3,
-        targetCountry: 'BR',
-        externalActionId: 'manteca-user-attempt-3-BR',
-        state: 'SUBMISSION_PENDING',
-        reasonCode: null,
-        isMultiLevel: false,
-    }
-    it.each(['REVIEW_PENDING', 'SUBMISSION_PENDING', 'PROVIDER_PENDING', 'READY', 'CORRECTION_REQUIRED', 'BLOCKED'])(
-        'keeps a %s response without a token',
-        async (state) => {
-            respondWith(200, {
-                levelName: 'manteca-kyc',
-                externalActionId: session.externalActionId,
-                session: { ...session, state },
-            })
-            const result = await startKycAction('manteca-kyc-action:BR')
-            expect(result.error).toBeUndefined()
-            expect(result.data?.session).toEqual({ ...session, state })
-            expect(result.data?.token).toBeUndefined()
-        }
-    )
-    it('keeps generation ownership when collection returns a token', async () => {
-        respondWith(200, {
-            sumsubAccessToken: 'token',
-            levelName: 'manteca-kyc',
-            session: { ...session, state: 'COLLECTING' },
-        })
-        expect(await startKycAction('manteca-kyc-action:BR')).toMatchObject({
-            data: { token: 'token', session: { id: 'session-1', generation: 3 } },
-        })
-    })
-    it('still rejects a success response with neither a token nor a session', async () => {
-        respondWith(200, { levelName: 'manteca-kyc' })
-        expect((await startKycAction('manteca-kyc-action:BR')).code).toBe('invalid_response')
-    })
-})
-
-// api#1738: resubmit refuses a residence the bank rails are closed to with a
-// 403 carrying `code` + `userMessage`. It is permanent, and never read as prose.
 describe('residence refusals (code field)', () => {
     it.each(['residence_bank_restricted', 'uk_resident_blocked'])(
         '%s on resubmit is terminal and keeps the user message',
@@ -354,8 +187,23 @@ describe('residence refusals (code field)', () => {
     )
 })
 
-describe('startKycAction — an action Sumsub already reviewed', () => {
-    it('reports it as completed instead of an invalid response', async () => {
+describe('startKycAction — token and completion responses', () => {
+    it('returns the Sumsub access token and metadata', async () => {
+        respondWith(200, {
+            sumsubAccessToken: 'token',
+            levelName: 'provider-rfi-proof-of-address',
+            externalActionId: 'supplement-1',
+        })
+        expect(await startKycAction('supplement:bridge')).toEqual({
+            data: {
+                token: 'token',
+                levelName: 'provider-rfi-proof-of-address',
+                externalActionId: 'supplement-1',
+            },
+        })
+    })
+
+    it('reports completed status instead of an invalid response', async () => {
         mockFetch.mockResolvedValue({
             ok: true,
             status: 200,
@@ -370,7 +218,7 @@ describe('startKycAction — an action Sumsub already reviewed', () => {
         })
     })
 
-    it('still refuses a body with neither a token, a session nor a completed status', async () => {
+    it('refuses a body with neither a token nor a completed status', async () => {
         mockFetch.mockResolvedValue({
             ok: true,
             status: 200,
@@ -380,7 +228,6 @@ describe('startKycAction — an action Sumsub already reviewed', () => {
     })
 })
 
-// A supplement the gate no longer asks for: the 409 names the step to take instead.
 describe('startKycAction — a supplement that is no longer needed', () => {
     it.each([
         ['requirements_uncollectable', 'contact-support'],
@@ -415,7 +262,6 @@ describe('startKycAction — a supplement that is no longer needed', () => {
     })
 })
 
-// The bodies POST /users/identity/resubmit and POST /users/kyc/start-action send when a provider asks for a new ID.
 describe('a provider asking for a new ID names the identity restart', () => {
     const redirect = {
         code: 'RESTART_IDENTITY',
@@ -473,16 +319,6 @@ describe('a provider asking for a new ID names the identity restart', () => {
     })
 })
 
-describe('workflow feature-selection conflict', () => {
-    it.each(['code', 'error'])('preserves a 409 selection code from %s beside readable prose', async (field) => {
-        respondWith(409, { [field]: 'feature_selection_required', userMessage: 'Choose the features to set up.' })
-        await expect(initiateSumsubKyc({ regionIntent: 'NA', crossRegion: true })).resolves.toEqual({
-            code: 'feature_selection_required',
-            error: 'Choose the features to set up.',
-        })
-    })
-})
-
 describe('KYC client version on every request', () => {
     it.each([
         ['restart', () => restartIdentityVerification()],
@@ -490,24 +326,12 @@ describe('KYC client version on every request', () => {
         ['hosted action', () => startHostedVerification()],
         ['Sumsub action', () => startKycAction('supplement:bridge')],
         ['state refresh', () => refreshKycState()],
-        ['session token', () => refreshVerificationSession({ id: 'session-1', generation: 1 })],
-        ['session read', () => getVerificationSession('session-1')],
-    ])('%s identifies this app as client v2', async (_name, call) => {
+    ])('%s identifies this app as client v3', async (_name, call) => {
         respondWith(200, { token: 'token', applicantId: 'app', targetCountry: 'PT' })
         await call()
         expect(mockFetch).toHaveBeenCalledTimes(1)
         expect(mockFetch.mock.calls[0][1]?.headers).toMatchObject({ 'x-kyc-client': '4' })
     })
-})
-
-it.each(['local', 'bank'])('preserves the server-selected %s feature on a 409', async (feature) => {
-    respondWith(409, { code: 'feature_selection_required', feature })
-    expect(await initiateSumsubKyc()).toMatchObject({ code: 'feature_selection_required', feature })
-})
-
-it.each([undefined, 'card', {}, 2])('does not trust an unknown selection feature %p', async (feature) => {
-    respondWith(409, { code: 'feature_selection_required', feature })
-    expect(await initiateSumsubKyc()).not.toHaveProperty('feature')
 })
 
 describe('R17 start-action supplement_changed wire response', () => {
@@ -527,21 +351,13 @@ describe('R17 start-action supplement_changed wire response', () => {
     })
 })
 
-// TASK-24947 M5: a Manteca session for Brazil, refused because the user's Pix moved to another provider
 describe('a Manteca Brazil session refused with PIX_PROVIDER_MOVED keeps its code', () => {
-    const MOVED = {
-        error: 'provider_moved',
-        code: 'PIX_PROVIDER_MOVED',
-        userMessage: 'Pix now runs through another partner.',
-    }
-
-    it('on the identity start, so the app can send the user to the Pix flow', async () => {
-        respondWith(409, MOVED)
-        const result = await initiateSumsubKyc({ regionIntent: 'LATAM', targetCountry: 'BR' })
-        expect(result).toMatchObject({ code: 'PIX_PROVIDER_MOVED', error: MOVED.userMessage })
-    })
-
     it('on start-action', async () => {
+        const MOVED = {
+            error: 'provider_moved',
+            code: 'PIX_PROVIDER_MOVED',
+            userMessage: 'Pix now runs through another partner.',
+        }
         respondWith(409, MOVED)
         const result = await startKycAction('sumsub:manteca_br')
         expect(result).toMatchObject({ code: 'PIX_PROVIDER_MOVED', error: MOVED.userMessage })
@@ -560,61 +376,40 @@ describe('startHostedVerification — Bridge owes nothing (TASK-25642)', () => {
     })
 })
 
-describe('initiateSumsubKyc — indeterminate abort and decode outcomes', () => {
-    it('rethrows signal.reason when the signal aborts during response.json()', async () => {
-        const controller = new AbortController()
-        const abortReason = new DOMException('Stage cancelled', 'AbortError')
-        mockFetch.mockResolvedValue({
-            ok: true,
-            status: 200,
-            headers: { get: () => null },
-            json: async () => {
-                controller.abort(abortReason)
-                throw abortReason
-            },
-        } as unknown as Response)
+describe('startKycAction — tokenless Manteca action sessions', () => {
+    const baseSession = {
+        id: 'session-1',
+        generation: 1,
+        reasonCode: null,
+        targetCountry: 'AR',
+        externalActionId: 'manteca-u1-AR',
+        isMultiLevel: false,
+    }
 
-        await expect(initiateSumsubKyc({ regionIntent: 'EU' }, 'user-1', controller.signal)).rejects.toBe(abortReason)
+    it('routes tokenless CORRECTION_REQUIRED and BLOCKED sessions to contact-support fallback', async () => {
+        respondWith(200, { session: { ...baseSession, state: 'CORRECTION_REQUIRED' } })
+        expect(await startKycAction('manteca-kyc-action:AR')).toMatchObject({
+            fallback: 'contact-support',
+            reason: 'manteca_action_correction_required',
+        })
+
+        respondWith(200, { session: { ...baseSession, state: 'BLOCKED' } })
+        expect(await startKycAction('manteca-kyc-action:AR')).toMatchObject({
+            fallback: 'contact-support',
+            reason: 'manteca_action_expired',
+        })
     })
 
-    it('throws when a signal-bound 200 response has truncated JSON so the caller reconciles before retry', async () => {
-        const controller = new AbortController()
-        mockFetch.mockResolvedValue({
-            ok: true,
-            status: 200,
-            headers: { get: () => null },
-            json: async () => {
-                throw new SyntaxError('Unexpected end of JSON input')
-            },
-        } as unknown as Response)
+    it('routes tokenless pending sessions to wait fallback and completed sessions to completed', async () => {
+        respondWith(200, { session: { ...baseSession, state: 'REVIEW_PENDING' } })
+        expect(await startKycAction('manteca-kyc-action:AR')).toMatchObject({
+            code: 'verification_processing',
+            fallback: 'wait',
+        })
 
-        await expect(initiateSumsubKyc({ regionIntent: 'EU' }, 'user-1', controller.signal)).rejects.toThrow(
-            'Failed to initiate identity verification'
-        )
-    })
-
-    it('throws when a signal-bound 200 response fails schema decoding', async () => {
-        const controller = new AbortController()
-        respondWith(200, { unexpected: true })
-
-        await expect(initiateSumsubKyc({ regionIntent: 'EU' }, 'user-1', controller.signal)).rejects.toThrow(
-            'Failed to initiate identity verification'
-        )
-    })
-
-    it('keeps returning invalid_response when no signal is bound', async () => {
-        mockFetch.mockResolvedValue({
-            ok: true,
-            status: 200,
-            headers: { get: () => null },
-            json: async () => {
-                throw new SyntaxError('Unexpected end of JSON input')
-            },
-        } as unknown as Response)
-
-        await expect(initiateSumsubKyc({ regionIntent: 'EU' })).resolves.toEqual({
-            error: 'Failed to initiate identity verification',
-            code: 'invalid_response',
+        respondWith(200, { session: { ...baseSession, state: 'COMPLETED' } })
+        expect(await startKycAction('manteca-kyc-action:AR')).toEqual({
+            data: { levelName: '', externalActionId: 'manteca-u1-AR', completed: true },
         })
     })
 })

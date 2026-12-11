@@ -9,7 +9,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import type { NextAction } from '@/types/capabilities'
 import { ADDITIONAL_VERIFICATION_ROUTE } from '@/constants/kyc.consts'
-import { InitiateKycModal } from '../InitiateKycModal'
+import { KycGateModal } from '../KycGateModal'
 
 const mockPush = jest.fn()
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
@@ -38,10 +38,10 @@ const selfie: NextAction = {
     currency: 'EUR',
 }
 
-const renderModal = (props: Partial<React.ComponentProps<typeof InitiateKycModal>> = {}) =>
+const renderModal = (props: Partial<React.ComponentProps<typeof KycGateModal>> = {}) =>
     render(
         <IntlWrapper>
-            <InitiateKycModal
+            <KycGateModal
                 visible
                 onClose={jest.fn()}
                 onVerify={jest.fn()}
@@ -55,7 +55,7 @@ const renderModal = (props: Partial<React.ComponentProps<typeof InitiateKycModal
 
 beforeEach(() => mockPush.mockClear())
 
-describe('InitiateKycModal — the selfie Bridge takes in place of the proof of address', () => {
+describe('KycGateModal — the selfie Bridge takes in place of the proof of address', () => {
     it.each(['page', 'modal'] as const)(
         '%s: the step reads as one more step, and Continue opens the selfie and the upload',
         (presentation) => {
@@ -69,7 +69,6 @@ describe('InitiateKycModal — the selfie Bridge takes in place of the proof of 
             expect(screen.queryByRole('button', { name: 'Take a selfie' })).not.toBeInTheDocument()
 
             fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-            // the drawer says the user picks one of the two
             expect(screen.getByRole('heading', { name: 'Choose one' })).toBeInTheDocument()
             expect(screen.getByText('A selfie or a proof of address is enough.')).toBeInTheDocument()
             fireEvent.click(screen.getByRole('button', { name: 'Take a selfie' }))

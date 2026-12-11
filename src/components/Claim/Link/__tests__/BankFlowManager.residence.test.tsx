@@ -12,20 +12,25 @@ import { IntlWrapper } from '@/test-utils/intl'
 import { BankFlowManager } from '../views/BankFlowManager.view'
 
 let mockRestrictions = { banking: false, card: false }
+let mockGateKind: { kind: string; reason?: { code: string } } = { kind: 'needs-identity' }
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => mockRestrictions,
 }))
 
-const handleInitiateKyc = jest.fn()
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({
-        handleInitiateKyc,
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({
         handleRestartIdentity: jest.fn(),
         handleSelfHealResubmit: jest.fn(),
+        handleFixableGate: jest.fn(),
         isLoading: false,
         error: null,
         showWrapper: false,
     }),
+}))
+const mockPaperworkEntryRoute = jest.fn()
+jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    ...jest.requireActual('@/features/paperwork-verification/paperworkVerificationEntry'),
+    paperworkVerificationEntryRoute: (...args: unknown[]) => mockPaperworkEntryRoute(...args),
 }))
 
 // the seam: expose the form's onSuccess as a button so the test can submit
@@ -64,7 +69,7 @@ jest.mock('@/context/authContext', () => ({
     useOptionalAuth: () => ({ user: null }),
 }))
 jest.mock('@/hooks/useCapabilities', () => ({
-    useCapabilities: () => ({ gateFor: () => ({ kind: 'needs-identity' }) }),
+    useCapabilities: () => ({ gateFor: () => mockGateKind }),
 }))
 jest.mock('@/hooks/useSavedAccounts', () => ({ __esModule: true, default: () => [] }))
 jest.mock('../../useClaimLink', () => ({ __esModule: true, default: () => ({ claimLink: jest.fn() }) }))
@@ -76,9 +81,10 @@ jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ setIsSu
 // the SDK host renders a headless-ui Transition that needs a `show` prop it
 // only gets from real flow state; irrelevant to the branch under test
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
+const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({
     useSearchParams: () => new URLSearchParams(),
-    useRouter: () => ({ push: jest.fn() }),
+    useRouter: () => ({ push: mockPush }),
     // NavHeader mounts the maintenance Banner, which reads the pathname
     usePathname: () => '/claim',
 }))
@@ -104,8 +110,10 @@ const renderFlow = () =>
 
 describe('BankFlowManager — bank-restricted residence', () => {
     beforeEach(() => {
-        handleInitiateKyc.mockClear()
+        mockPaperworkEntryRoute.mockReset().mockResolvedValue('/verify')
+        mockPush.mockClear()
         mockRestrictions = { banking: false, card: false }
+        mockGateKind = { kind: 'needs-identity' }
     })
 
     it('starts verification when the residence can hold a bank rail', async () => {
@@ -113,7 +121,8 @@ describe('BankFlowManager — bank-restricted residence', () => {
         await act(async () => {
             fireEvent.click(screen.getByTestId('submit-bank-form'))
         })
-        expect(handleInitiateKyc).toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).toHaveBeenCalled()
+        expect(mockPush).toHaveBeenCalledWith('/verify')
     })
 
     it('never opens the SDK for a residence no bank provider onboards', async () => {
@@ -122,7 +131,19 @@ describe('BankFlowManager — bank-restricted residence', () => {
         await act(async () => {
             fireEvent.click(screen.getByTestId('submit-bank-form'))
         })
-        expect(handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
+        expect(mockPush).not.toHaveBeenCalled()
         expect(screen.getByText('Not available in this country')).toBeInTheDocument()
+    })
+
+    it('routes uk_resident_blocked claimers to the UK region-unavailable modal variant', async () => {
+        mockRestrictions = { banking: true, card: false }
+        mockGateKind = { kind: 'blocked-rejection', reason: { code: 'uk_resident_blocked' } }
+        renderFlow()
+        await act(async () => {
+            fireEvent.click(screen.getByTestId('submit-bank-form'))
+        })
+        expect(screen.getByText('Not available for UK residents')).toBeInTheDocument()
+        expect(screen.queryByText('Not available in this country')).not.toBeInTheDocument()
     })
 })

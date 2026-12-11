@@ -397,4 +397,19 @@ describe('CapNudgeCard', () => {
         render(<CapNudgeCard />)
         expect(screen.getByRole('button', { name: /verify income/i })).toBeInTheDocument()
     })
+
+    it.each([
+        ['paperwork_verification_required', '/verify'],
+        ['residence_not_supported', '/verify?reason=residence_not_supported'],
+    ] as const)('redirects cleanly on %s without surfacing an inline error', async (code, expectedPath) => {
+        mockRails = [mantecaRail({ hintActions: ['sumsub:source_of_funds'] })]
+        mockNextActions = [raiseAction]
+        mockStartKycAction.mockResolvedValue({ error: 'Refused', code })
+
+        render(<CapNudgeCard />)
+        fireEvent.click(screen.getByRole('button', { name: /verify income/i }))
+
+        await waitFor(() => expect(mockRouterPush).toHaveBeenCalledWith(expectedPath))
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
 })

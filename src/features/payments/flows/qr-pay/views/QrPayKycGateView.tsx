@@ -1,6 +1,5 @@
 'use client'
 
-import { useState } from 'react'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
@@ -24,24 +23,25 @@ export function QrPayKycGateView() {
     const tCommon = useTranslations('common')
     const tRoot = useTranslations()
     const { gate, methodIcon, onBack } = useQrPayFlow()
-    const { kycGateState, sumsubFlow, startVerification } = gate
-    const refused = sumsubFlow.isQrUnlockRefused
-    // A restart cooldown replaces the unlock prompt: the cooldown modal (from
-    // SumsubKycModals below) is the one actionable surface, and dismissing it
-    // leaves the flow rather than re-offering a verification that cannot start.
-    const [kycPromptDismissed, setKycPromptDismissed] = useState(false)
+    const {
+        kycGateState,
+        sumsubFlow,
+        startVerification,
+        isUnlocking = false,
+        unlockError,
+        isQrUnlockRefused = false,
+        isQrUnlockBlocked = false,
+    } = gate
+    const refused = isQrUnlockRefused
     const { identity, isTerminalFailure } = useIdentityVerification()
     const idCheck = idCheckGate(identity, isTerminalFailure)
-    const requiresIdentity =
-        !kycPromptDismissed && !sumsubFlow.errorCooldown && kycGateState === QrKycState.REQUIRES_IDENTITY_VERIFICATION
+    const requiresIdentity = kycGateState === QrKycState.REQUIRES_IDENTITY_VERIFICATION
     // The sent ID check is in review: the gate says so, and never sends the user to verify again (TASK-25514).
     const idInReview = requiresIdentity && idCheck === 'wait'
     const unlockOffered = requiresIdentity && !idInReview
-    // a Smart Paperwork Verification user starts on /verify, never on this offer.
-    // this view is the whole page, so it replaces itself (TASK-25011). The check ends back on this scan, as
-    // "Add $X" returns to it (ui#4339): the scan lives in this URL, and the remount shows the form again for a tap
+    const isIdentityVerified = identity.status === 'verified'
     const redirecting = usePaperworkVerificationRedirect(
-        unlockOffered && !refused,
+        unlockOffered && !refused && !isIdentityVerified,
         { feature: 'qr' },
         undefined,
         true,
@@ -55,8 +55,11 @@ export function QrPayKycGateView() {
                 visible={refused || (unlockOffered && !redirecting)}
                 onClose={onBack}
                 title={t(refused ? 'kyc.blockedTitle' : 'kyc.unlockTitle')}
-                description={refused ? (sumsubFlow.error ?? t('kyc.blockedDescription')) : t('kyc.unlockDescription')}
-                // the payment method's brand mark when known, else the QR pay concept (pink)
+                description={
+                    refused
+                        ? (unlockError ?? sumsubFlow.error ?? t('kyc.blockedDescription'))
+                        : t('kyc.unlockDescription')
+                }
                 {...(methodIcon
                     ? {
                           tone: 'info' as const,
@@ -65,13 +68,12 @@ export function QrPayKycGateView() {
                     : { concept: 'qrPay' as const })}
                 ctas={[
                     {
-                        // a check left part way continues on the same start, which picks it up where it stopped
                         text: refused
                             ? t('maintenance.goBack')
                             : idCheck === 'resume'
                               ? tCommon('continue')
                               : t('kyc.unlockCta'),
-                        disabled: !refused && (sumsubFlow.isLoading || sumsubFlow.isQrUnlockBlocked),
+                        disabled: !refused && (isUnlocking || sumsubFlow.isLoading || isQrUnlockBlocked),
                         onClick: refused ? onBack : startVerification,
                         variant: 'primary',
                         shadowSize: '4',
@@ -89,9 +91,6 @@ export function QrPayKycGateView() {
                 icon="clock"
                 ctas={[{ text: tCommon('gotIt'), onClick: onBack, variant: 'primary', shadowSize: '4' }]}
             />
-            {/* Re-uploading cannot change a jurisdictional refusal, so this
-                surface owes the same one honest ending the drawer and
-                InitiateKycModal give — never the unlock offer above. */}
             <KycRegionRestrictedModal visible={kycGateState === QrKycState.REGION_RESTRICTED} onClose={onBack} />
             <ActionModal
                 visible={!refused && kycGateState === QrKycState.IDENTITY_VERIFICATION_IN_PROGRESS}
@@ -103,7 +102,7 @@ export function QrPayKycGateView() {
                 ctas={[
                     {
                         text: tCommon('continue'),
-                        disabled: sumsubFlow.isLoading || sumsubFlow.isQrUnlockBlocked,
+                        disabled: isUnlocking || sumsubFlow.isLoading || isQrUnlockBlocked,
                         onClick: () => startVerification(),
                         variant: 'primary',
                         shadowSize: '4',
@@ -112,13 +111,7 @@ export function QrPayKycGateView() {
                 ]}
                 tertiaryCta={{ text: t('kyc.notNow'), onClick: onBack }}
             />
-            <SumsubKycModals
-                flow={sumsubFlow}
-                onCooldownClose={() => {
-                    setKycPromptDismissed(true)
-                    onBack()
-                }}
-            />
+            <SumsubKycModals flow={sumsubFlow} />
         </PageStack>
     )
 }

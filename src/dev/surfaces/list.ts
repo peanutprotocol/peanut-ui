@@ -298,7 +298,7 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         name: 'SetupNotificationsModal',
         path: 'Notifications/SetupNotificationsModal.tsx',
     },
-    '22-b-initiatekycmodal': { name: 'InitiateKycModal (default)', path: 'Kyc/InitiateKycModal.tsx' },
+    '22-b-kycgatemodal': { name: 'KycGateModal (provider rejection)', path: 'Kyc/KycGateModal.tsx' },
     '23-b-kycreverificationpendingmodal': {
         name: 'KycReverificationPendingModal',
         path: 'Kyc/KycReverificationPendingModal.tsx',

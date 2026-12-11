@@ -275,7 +275,7 @@ export const CardPage: FC = () => {
                 return <ApplicationStatusScreen variant="pending" onPrev={onBack} />
             case 'pending-application':
                 return view.variant === 'setup-hold' ? (
-                    <CardHoldScreen holdReason={holdReason} kycFlow={kycFlow} onPrev={onBack} />
+                    <CardHoldScreen holdReason={holdReason} onPrev={onBack} />
                 ) : (
                     <ApplicationStatusScreen variant={view.variant} onPrev={onBack} />
                 )

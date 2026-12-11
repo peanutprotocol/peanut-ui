@@ -5,13 +5,11 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import { Section } from '@/components/0_Bruddle/Section'
 import Card from '@/components/Global/Card'
 import { KycStatusDrawer } from '@/components/Kyc/KycStatusDrawer'
-import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { StepTimeline, type StepTimelineRow } from '@/features/paperwork-verification/components/StepTimeline'
 import { useIdentityCheckStart } from '@/features/paperwork-verification/useIdentityCheckStart'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
@@ -32,8 +30,7 @@ export function VerificationIdCheck() {
     const progress = useIdCheckProgress(stage === 'not_started' || stage === 'part_way')
     const { setIsSupportModalOpen } = useModalsContext()
     const refusal = useIdentityRefusal()
-    const kycFlow = useMultiPhaseKycFlow({})
-    const identityCheck = useIdentityCheckStart(kycFlow, { source: 'payment_methods' })
+    const identityCheck = useIdentityCheckStart({ source: 'payment_methods' })
     const [statusOpen, setStatusOpen] = useState(false)
     // keeps the drawer mounted while the verification it started runs
     const [keepStatusMounted, setKeepStatusMounted] = useState(false)
@@ -133,7 +130,6 @@ export function VerificationIdCheck() {
         <>
             {notice()}
             {identityCheck.modals}
-            <SumsubKycModals flow={kycFlow} />
             {(statusOpen || keepStatusMounted) && (
                 <KycStatusDrawer
                     isOpen={statusOpen}

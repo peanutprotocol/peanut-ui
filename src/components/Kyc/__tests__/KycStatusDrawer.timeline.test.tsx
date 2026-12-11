@@ -15,18 +15,9 @@ let mockOneShot: boolean | undefined
 jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => mockIdentity,
 }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({
-        handleInitiateKyc: jest.fn(),
-        handleRestartIdentity: jest.fn(),
-        isLoading: false,
-        error: null,
-    }),
-}))
 jest.mock('@/app/actions/kyc-workflow', () => ({ isPaperworkVerificationIdentity: jest.fn() }))
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
-jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ setIsSupportModalOpen: jest.fn() }),
     useModalsContextOptional: () => undefined,

@@ -63,7 +63,7 @@ jest.mock('@/components/AddMoney/components/MantecaDepositShareDetails', () => (
 }))
 
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({ InitiateKycModal: () => null }))
+jest.mock('@/components/Kyc/KycGateModal', () => ({ KycGateModal: () => null }))
 
 const mockDeposit = jest.fn()
 // no open order: the amount step creates an order only once that lookup has answered
@@ -90,7 +90,7 @@ jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: (
 jest.mock('@/hooks/useVerification', () => ({
     useVerification: () => ({ identityVerified: true, canUse: () => true }),
 }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({ isLoading: false, error: null }) }))
+jest.mock('@/hooks/useSumsubKycFlow', () => ({ useSumsubKycFlow: () => ({ isLoading: false, error: null }) }))
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
     useLimitsValidation: () => ({ currency: 'ARS' }),
 }))

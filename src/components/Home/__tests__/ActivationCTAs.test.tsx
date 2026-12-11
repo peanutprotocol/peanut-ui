@@ -123,9 +123,13 @@ jest.mock('@/components/Home/GettingStartedChecklist', () => ({
         </div>
     ),
 }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({
-    InitiateKycModal: ({ visible, onVerify }: { visible: boolean; onVerify: () => void }) =>
-        visible ? <button onClick={onVerify}>initiate-kyc-modal</button> : null,
+let mockKycDegraded = false
+jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => mockKycDegraded }))
+jest.mock('@/components/Kyc/KycDegradedModal', () => ({
+    KycDegradedModal: ({ visible }: { visible: boolean }) => (visible ? <div>degraded-modal</div> : null),
+}))
+jest.mock('@/components/Kyc/modals/KycRegionRestrictedModal', () => ({
+    KycRegionRestrictedModal: ({ visible }: { visible: boolean }) => (visible ? <div>region-modal</div> : null),
 }))
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({
@@ -141,23 +145,7 @@ jest.mock('next/navigation', () => ({
 }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
-let mockShowWrapper = false
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({
-        handleRestartIdentity: mockRestartIdentity,
-        handleInitiateKyc: mockInitiateKyc,
-        showWrapper: mockShowWrapper,
-    }),
-}))
-jest.mock('@/components/Kyc/SumsubKycModals', () => ({
-    SumsubKycModals: () => null,
-}))
-const mockStartQrCheck = jest.fn()
-jest.mock('@/features/payments/flows/qr-pay/useQrIdentityCheck', () => ({
-    useQrIdentityCheck: () => ({ start: mockStartQrCheck, modals: null }),
-}))
-
-let mockPaperworkVerification: () => Promise<string | null> = () => Promise.resolve(null)
+let mockPaperworkVerification: () => Promise<string | null> = () => Promise.resolve('/verify')
 jest.mock('@/features/paperwork-verification/usePaperworkVerificationStart', () => ({
     usePaperworkVerificationStart: () => mockPaperworkVerification,
 }))
@@ -196,8 +184,8 @@ beforeEach(() => {
     mockRejectLabels = undefined
     mockIdentityStatus = 'not_started'
     mockFeatures = undefined
-    mockShowWrapper = false
-    mockPaperworkVerification = () => Promise.resolve(null)
+    mockKycDegraded = false
+    mockPaperworkVerification = () => Promise.resolve('/verify')
 })
 
 describe('ActivationCTAs — residence restrictions', () => {
@@ -215,50 +203,25 @@ describe('ActivationCTAs — residence restrictions', () => {
 })
 
 describe('ActivationCTAs — the Verify row starts the ID check in place', () => {
-    it('opens the shared start modal, whose Verify starts the one ID check (no corridor)', async () => {
-        render(<ActivationCTAs onboarding={NEW_USER} />)
-        expect(screen.queryByText('initiate-kyc-modal')).not.toBeInTheDocument()
-        fireEvent.click(screen.getByText('start-identity-check'))
-        fireEvent.click(await screen.findByText('initiate-kyc-modal'))
-        expect(mockInitiateKyc).toHaveBeenCalledWith()
-        expect(mockPush).not.toHaveBeenCalled()
-    })
-
-    it('a Smart Paperwork Verification user goes straight to the question screens', async () => {
-        mockPaperworkVerification = () => Promise.resolve('/verify')
+    it('routes straight to /verify and records home as the verify source', async () => {
         render(<ActivationCTAs onboarding={NEW_USER} />)
         fireEvent.click(screen.getByText('start-identity-check'))
         await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/verify'))
-        expect(screen.queryByText('initiate-kyc-modal')).not.toBeInTheDocument()
-        // the Verify start /verify shows reports Home's Verify row as its entry (TASK-25063)
         expect(startVerifySource()).toBe('home')
     })
 
-    it('a tap before the plan loads waits for it instead of opening the start modal', async () => {
+    it('a tap before the plan loads coalesces double taps to one /verify navigation', async () => {
         let answer: (value: string | null) => void = () => {}
         mockPaperworkVerification = () => new Promise<string | null>((resolve) => (answer = resolve))
         render(<ActivationCTAs onboarding={NEW_USER} />)
         fireEvent.click(screen.getByText('start-identity-check'))
         fireEvent.click(screen.getByText('start-identity-check'))
-        expect(screen.queryByText('initiate-kyc-modal')).not.toBeInTheDocument()
         await act(async () => answer('/verify'))
         expect(mockPush).toHaveBeenCalledTimes(1)
         expect(mockPush).toHaveBeenCalledWith('/verify')
-        expect(screen.queryByText('initiate-kyc-modal')).not.toBeInTheDocument()
     })
 
-    it('closes the start modal when the SDK opens, so the SDK is the only modal in front', async () => {
-        const { rerender } = render(<ActivationCTAs onboarding={NEW_USER} />)
-        fireEvent.click(screen.getByText('start-identity-check'))
-        fireEvent.click(await screen.findByText('initiate-kyc-modal'))
-        expect(screen.getByText('initiate-kyc-modal')).toBeInTheDocument()
-        mockShowWrapper = true
-        rerender(<ActivationCTAs onboarding={NEW_USER} />)
-        expect(screen.queryByText('initiate-kyc-modal')).not.toBeInTheDocument()
-    })
-
-    it('a Smart Paperwork Verification user goes to the questions even where bank rails are closed', async () => {
-        mockPaperworkVerification = () => Promise.resolve('/verify')
+    it('routes to /verify even where bank rails are closed', async () => {
         for (const restrictions of [
             { banking: true, card: false },
             { banking: true, card: true },
@@ -269,26 +232,16 @@ describe('ActivationCTAs — the Verify row starts the ID check in place', () =>
             fireEvent.click(screen.getByText('start-identity-check'))
             await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/verify'))
             expect(mockPush).not.toHaveBeenCalledWith('/card')
-            expect(mockStartQrCheck).not.toHaveBeenCalled()
             unmount()
         }
     })
 
-    it('a legacy user where bank rails are closed but the card is open starts at the card', async () => {
-        mockResidenceRestrictions = { banking: true, card: false }
+    it('opens the degraded drawer when verification is down', async () => {
+        mockKycDegraded = true
         render(<ActivationCTAs onboarding={NEW_USER} />)
         fireEvent.click(screen.getByText('start-identity-check'))
-        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/card'))
-        expect(screen.queryByText('initiate-kyc-modal')).not.toBeInTheDocument()
-    })
-
-    it('a legacy user where bank rails and the card are closed starts the QR ID check', async () => {
-        mockResidenceRestrictions = { banking: true, card: true }
-        render(<ActivationCTAs onboarding={NEW_USER} />)
-        fireEvent.click(screen.getByText('start-identity-check'))
-        await waitFor(() => expect(mockStartQrCheck).toHaveBeenCalled())
+        expect(await screen.findByText('degraded-modal')).toBeInTheDocument()
         expect(mockPush).not.toHaveBeenCalled()
-        expect(screen.queryByText('initiate-kyc-modal')).not.toBeInTheDocument()
     })
 })
 
@@ -309,7 +262,7 @@ describe('ActivationCTAs — an ID check that ended on a final decision', () => 
         expect(mockOpenSupport).toHaveBeenCalledWith(
             expect.stringMatching(/^Hi! My ID check didn’t go through[\s\S]*reason: identity_rejected/)
         )
-        expect(mockInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPush).not.toHaveBeenCalled()
     })
 
     it('a duplicate filed under regulations too says the duplicate message, as every screen does', () => {

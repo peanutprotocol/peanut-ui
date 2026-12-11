@@ -109,8 +109,8 @@ let mockKycFlow: {
     handleSelfHealResubmit: jest.Mock
     handleFixableRejection?: jest.Mock
 }
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => mockKycFlow,
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => mockKycFlow,
 }))
 const mockHandleFixableRejection = jest.fn()
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({

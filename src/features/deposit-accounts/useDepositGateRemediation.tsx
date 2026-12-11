@@ -1,13 +1,12 @@
 'use client'
 
 import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
-import { InitiateKycModal } from '@/components/Kyc/InitiateKycModal'
+import { KycGateModal } from '@/components/Kyc/KycGateModal'
 import ProvideEmailStep from '@/components/Kyc/ProvideEmailStep'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { useTosGuard } from '@/hooks/useTosGuard'
 import { useCapabilities } from '@/hooks/useCapabilities'
-import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { useGateActions } from '@/hooks/useGateActions'
 import { entryAction } from '@/features/kyc-features/report'
 import type { NextAction } from '@/types/capabilities'
@@ -37,8 +36,7 @@ import { AddressLaunchModal } from './components/AddressLaunchModal'
 /**
  * What the gate banner's button actually does, and the UI it needs mounted.
  *
- * Every kind used to end in `handleInitiateKyc()`. That is wrong four ways:
- * a terms block wants the terms sheet, a missing email wants the email sheet,
+ * A terms block wants the terms sheet, a missing email wants the email sheet,
  * a fixable rejection wants a resubmit rather than a fresh run, and none of
  * them render at all unless the Sumsub hosts are on the page. So the dispatch
  * and the hosts live together here, mirroring what /add-money mounts, and the
@@ -58,7 +56,7 @@ export function useDepositGateRemediation(): {
     const queryClient = useQueryClient()
     // The corridor the address step was opened for, read when the SDK reports the submission.
     const addressCorridor = useRef<DepositCorridor | undefined>(undefined)
-    const sumsubFlow = useMultiPhaseKycFlow({
+    const sumsubFlow = useSumsubKycFlow({
         onActionSubmitted: (key) => {
             if (key !== RESIDENCE_ADDRESS_ACTION_KEY) return
             if (addressCorridor.current) trackAddressStepSubmitted(addressCorridor.current)
@@ -70,7 +68,6 @@ export function useDepositGateRemediation(): {
     const { capabilities, gateFor, nextActions } = useCapabilities()
     const { openTos, showBridgeTos, hideTos } = useTosGuard()
     const gateActions = useGateActions(sumsubFlow)
-    const bridgeProviderId = useBridgeProviderId()
     const [postalGate, setPostalGate] = useState<GateState>()
     const [showProvideEmail, setShowProvideEmail] = useState(false)
     const [kycModalGate, setKycModalGate] = useState<GateState | undefined>()
@@ -230,7 +227,6 @@ export function useDepositGateRemediation(): {
         addressLaunch?.owner === owner &&
         !!addressLaunch &&
         !sumsubFlow.showWrapper &&
-        !sumsubFlow.errorCooldown &&
         (addressStarting || !!addressError)
     const modals = (
         <>
@@ -261,8 +257,7 @@ export function useDepositGateRemediation(): {
                     gateActions.contactSupport(addressLaunch.gate)
                 }}
             />
-            <InitiateKycModal
-                cooldownActive={!!sumsubFlow.errorCooldown}
+            <KycGateModal
                 visible={kycModalGate !== undefined && kycModalOwner.current === owner}
                 onClose={() => setKycModalGate(undefined)}
                 onVerify={async () => {
@@ -295,9 +290,6 @@ export function useDepositGateRemediation(): {
                 reasonCode={(kycModalGate && getGateReasonCode(kycModalGate)) || undefined}
                 nextAction={kycModalGate?.kind === 'fixable-rejection' ? kycModalGate.nextAction : undefined}
                 nextActions={nextActions}
-                providerId={
-                    kycCorridor && DEPOSIT_RAILS[kycCorridor].provider === 'bridge' ? bridgeProviderId : undefined
-                }
                 verifyEntry={{ corridor: kycCorridor }}
             />
             <BridgeTosStep
@@ -316,13 +308,7 @@ export function useDepositGateRemediation(): {
                 onComplete={() => setShowProvideEmail(false)}
                 onSkip={() => setShowProvideEmail(false)}
             />
-            <SumsubKycModals
-                flow={sumsubFlow}
-                onCooldownClose={() => {
-                    setKycModalGate(undefined)
-                    if (addressLaunch) closeAddressLaunch()
-                }}
-            />
+            <SumsubKycModals flow={sumsubFlow} />
         </>
     )
 

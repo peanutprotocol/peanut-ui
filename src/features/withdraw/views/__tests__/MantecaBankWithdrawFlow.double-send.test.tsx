@@ -107,8 +107,8 @@ jest.mock('@/hooks/useVerification', () => ({
     useVerification: () => ({ identityVerified: true, canUse: () => true }),
 }))
 jest.mock('@/utils/provider-rejection.utils', () => ({ deriveProviderRejection: () => ({ state: 'none' }) }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({ isModalOpen: false, errorCooldown: null, error: null }),
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({ isModalOpen: false, error: null }),
 }))
 jest.mock('@/hooks/usePointsCalculation', () => ({
     usePointsCalculation: () => ({ pointsData: null, pointsDivRef: { current: null } }),
@@ -195,7 +195,7 @@ jest.mock('@/components/Global/ValidatedInput', () => ({
 }))
 jest.mock('@/components/0_Bruddle/BaseSelect', () => ({ __esModule: true, default: Nothing }))
 jest.mock('@/components/Profile/AvatarWithBadge', () => ({ __esModule: true, default: Nothing }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({ InitiateKycModal: Nothing }))
+jest.mock('@/components/Kyc/KycGateModal', () => ({ KycGateModal: Nothing }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: Nothing }))
 jest.mock('@/components/Kyc/SumsubKycWrapper', () => ({ SumsubKycWrapper: Nothing }))
 jest.mock('@/features/limits/components/LimitsWarningCard', () => ({ __esModule: true, default: Nothing }))

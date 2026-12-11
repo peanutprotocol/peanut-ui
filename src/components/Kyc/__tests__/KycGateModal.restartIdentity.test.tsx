@@ -1,14 +1,8 @@
-/**
- * The restart variant serves two causes. A document from a country the payment
- * method does not take asks for a different document. An approval with no
- * identity document on file (api#1776) asks for a first one. The reason code
- * picks the copy.
- */
 /** @jest-environment jsdom */
 import React from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
-import { InitiateKycModal } from '../InitiateKycModal'
+import { KycGateModal } from '../KycGateModal'
 
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => ({ banking: false, card: false }),
@@ -22,14 +16,14 @@ jest.mock('next/navigation', () => ({
     usePathname: () => '/add-money/argentina/manteca',
 }))
 
-const renderModal = (props: Partial<React.ComponentProps<typeof InitiateKycModal>> = {}) =>
+const renderModal = (props: Partial<React.ComponentProps<typeof KycGateModal>> = {}) =>
     render(
         <IntlWrapper>
-            <InitiateKycModal visible onClose={jest.fn()} onVerify={jest.fn()} {...props} />
+            <KycGateModal visible onClose={jest.fn()} onVerify={jest.fn()} {...props} />
         </IntlWrapper>
     )
 
-describe('InitiateKycModal — restart_identity', () => {
+describe('KycGateModal — restart_identity', () => {
     it('asks for a first document when the approval has none', () => {
         const onVerify = jest.fn()
         renderModal({ variant: 'restart_identity', reasonCode: 'identity_document_missing', onVerify })

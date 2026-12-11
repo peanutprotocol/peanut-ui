@@ -1,27 +1,24 @@
 import { featureReport } from '@/test-utils/featureReport.fixture'
 import type { NextAction } from '@/types/capabilities'
-import { act, renderHook } from '@testing-library/react'
+import { act } from '@testing-library/react'
+import { renderHookWithIntl as renderHook } from '@/test-utils/intl'
+import { activateKycFeature } from '@/app/actions/kyc-feature-activation'
 import { useQrIdentityCheck } from '../useQrIdentityCheck'
 
-// The QR ID check started from Home. An approval enables only the pay-only QR
-// rails, which the flow's bank finish line never counts, so the hook closes
-// the flow once the QR-pay gate opens. A failed start is a toast.
-
-const mockFlow = {
-    handleInitiateKyc: jest.fn(),
-    handleUnlockQr: jest.fn(),
-    handleRestartIdentity: jest.fn(),
-    completeFlow: jest.fn(),
-    showWrapper: false,
-    isModalOpen: false,
-    error: null as string | null,
-}
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => mockFlow }))
-jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
+const mockPush = jest.fn()
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
+jest.mock('@/app/actions/kyc-feature-activation', () => ({ activateKycFeature: jest.fn() }))
+jest.mock('@/components/Kyc/KycDegradedModal', () => ({ KycDegradedModal: () => null }))
+jest.mock('@/components/Kyc/modals/KycRegionRestrictedModal', () => ({ KycRegionRestrictedModal: () => null }))
 const mockToastError = jest.fn()
 jest.mock('@/components/0_Bruddle/Toast', () => ({ useToast: () => ({ error: mockToastError }) }))
-jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
-let mockCanPay = false
+const mockFetchUser = jest.fn()
+jest.mock('@/context/authContext', () => ({
+    useAuth: () => ({ user: { user: { userId: 'u1' } }, fetchUser: mockFetchUser }),
+}))
+jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
+let mockIdentityVerified = false
+jest.mock('@/hooks/useVerification', () => ({ useVerification: () => ({ identityVerified: mockIdentityVerified }) }))
 let mockNextActions: NextAction[] = []
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({
@@ -33,7 +30,7 @@ jest.mock('@/hooks/useCapabilities', () => ({
                     identity: { status: 'not_started' },
                     residence: null,
                 }),
-                qr: mockCanPay ? { state: 'on' } : { state: 'action_required', action: 'verify' },
+                qr: { state: 'action_required', action: 'verify' },
             },
         },
         railsForProvider: () => [],
@@ -47,51 +44,50 @@ jest.mock('@/hooks/useIdentityVerification', () => ({
 
 beforeEach(() => {
     jest.clearAllMocks()
-    mockCanPay = false
+    mockIdentityVerified = false
     mockNextActions = []
-    Object.assign(mockFlow, { showWrapper: false, isModalOpen: false, error: null })
+    mockFetchUser.mockResolvedValue(null)
 })
 
 describe('useQrIdentityCheck', () => {
-    it('starts the verification QR pay starts', () => {
+    it('routes unverified users straight to /verify', async () => {
         const { result } = renderHook(() => useQrIdentityCheck())
-        act(() => result.current.start())
-        expect(mockFlow.handleUnlockQr).toHaveBeenCalledWith()
-        expect(mockFlow.handleInitiateKyc).not.toHaveBeenCalled()
+        await act(async () => {
+            result.current.start()
+        })
+        expect(mockPush).toHaveBeenCalledWith('/verify')
+        expect(activateKycFeature).not.toHaveBeenCalled()
     })
 
-    // TASK-22698: the start route answers "already approved" for this user and
-    // opens nothing, so the slide must restart the identity check.
-    it('restarts the identity check when the approval lost its identity evidence', () => {
+    it('restarts the identity check via /verify?step=id&restart=1 when identity evidence is missing', async () => {
         mockNextActions = [{ key: 'restart-identity', kind: 'restart-identity', purpose: 'identity_missing' }]
         const { result } = renderHook(() => useQrIdentityCheck())
-        act(() => result.current.start())
-        expect(mockFlow.handleRestartIdentity).toHaveBeenCalledTimes(1)
-        expect(mockFlow.handleInitiateKyc).not.toHaveBeenCalled()
+        await act(async () => {
+            result.current.start()
+        })
+        expect(mockPush).toHaveBeenCalledWith('/verify?step=id&restart=1')
+        expect(activateKycFeature).not.toHaveBeenCalled()
     })
 
-    it('closes the flow once QR pay opens, instead of waiting for a bank rail', () => {
-        const { result, rerender } = renderHook(() => useQrIdentityCheck())
-        act(() => result.current.start())
-        mockFlow.isModalOpen = true
-        rerender()
-        expect(mockFlow.completeFlow).not.toHaveBeenCalled()
-        mockCanPay = true
-        rerender()
-        expect(mockFlow.completeFlow).toHaveBeenCalledTimes(1)
+    it('activates qr feature in place for already-verified users and refreshes user', async () => {
+        mockIdentityVerified = true
+        jest.mocked(activateKycFeature).mockResolvedValue({ kind: 'report', report: { state: 'setting_up' } } as never)
+        const { result } = renderHook(() => useQrIdentityCheck())
+        await act(async () => {
+            result.current.start()
+        })
+        expect(activateKycFeature).toHaveBeenCalledWith('qr')
+        expect(mockFetchUser).toHaveBeenCalledTimes(1)
+        expect(mockPush).not.toHaveBeenCalled()
     })
 
-    it('never closes a flow it did not start', () => {
-        mockCanPay = true
-        mockFlow.isModalOpen = true
-        renderHook(() => useQrIdentityCheck())
-        expect(mockFlow.completeFlow).not.toHaveBeenCalled()
-    })
-
-    it('a failed start is a toast, not a tap that does nothing', () => {
-        const { rerender } = renderHook(() => useQrIdentityCheck())
-        mockFlow.error = 'Could not initiate verification. Please try again.'
-        rerender()
-        expect(mockToastError).toHaveBeenCalledWith('Could not initiate verification. Please try again.')
+    it('shows a toast when qr activation fails', async () => {
+        mockIdentityVerified = true
+        jest.mocked(activateKycFeature).mockResolvedValue({ kind: 'error', message: 'Failed' } as never)
+        const { result } = renderHook(() => useQrIdentityCheck())
+        await act(async () => {
+            result.current.start()
+        })
+        expect(mockToastError).toHaveBeenCalledTimes(1)
     })
 })

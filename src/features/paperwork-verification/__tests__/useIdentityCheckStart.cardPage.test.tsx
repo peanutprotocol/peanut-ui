@@ -1,68 +1,74 @@
 /**
- * The legacy start sends a user whose banking is closed and whose card is open to /card. Started from the card
- * page itself (the card hold's "Verify identity", the card's add-money drawer), that push opened nothing
- * (TASK-24764, Chip on ui#4514). There it restarts the document when one is due, and otherwise opens support.
+ * Every verification entry point (card hold, home, drawers) routes through
+ * IdentityRestartFlow (`/verify?step=id&restart=1`) when a document restart is
+ * due, or `/verify` otherwise, while honoring outage and region short-circuits.
  */
-import { act, renderHook } from '@testing-library/react'
-import type { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { act, render, renderHook, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import type { VerifySource } from '../verifySource'
 import { useIdentityCheckStart } from '../useIdentityCheckStart'
 
 const mockPush = jest.fn()
-const mockOpenSupport = jest.fn()
 let mockNeedsDocumentRestart = false
+let mockIsKycDegraded = false
+let mockIsRegionRestricted = false
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush, replace: jest.fn() }) }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
-jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: mockOpenSupport }) }))
-jest.mock('@/features/payments/flows/qr-pay/useQrIdentityCheck', () => ({
-    useQrIdentityCheck: () => ({ start: jest.fn(), modals: null }),
-}))
-// a legacy identity: no Smart Paperwork path
 jest.mock('@/features/paperwork-verification/usePaperworkVerificationStart', () => ({
-    usePaperworkVerificationStart: () => async () => null,
+    usePaperworkVerificationStart: () => async () => '/verify',
 }))
-jest.mock('@/hooks/useResidenceRestrictions', () => ({
-    useResidenceRestrictions: () => ({ banking: true, card: false }),
+jest.mock('@/hooks/useKycDegraded', () => ({
+    useKycDegraded: () => mockIsKycDegraded,
 }))
 jest.mock('@/hooks/useIdentityVerification', () => ({
-    useIdentityVerification: () => ({ needsDocumentRestart: mockNeedsDocumentRestart }),
+    useIdentityVerification: () => ({
+        needsDocumentRestart: mockNeedsDocumentRestart,
+        isRegionRestricted: mockIsRegionRestricted,
+    }),
 }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({ InitiateKycModal: () => null }))
-
-const handleInitiateKyc = jest.fn()
-const handleRestartIdentity = jest.fn()
-const kycFlow = { showWrapper: false, handleInitiateKyc, handleRestartIdentity } as unknown as ReturnType<
-    typeof useMultiPhaseKycFlow
->
+jest.mock('@/components/Kyc/KycDegradedModal', () => ({
+    KycDegradedModal: ({ visible }: { visible: boolean }) => (visible ? <div>degraded</div> : null),
+}))
+jest.mock('@/components/Kyc/modals/KycRegionRestrictedModal', () => ({
+    KycRegionRestrictedModal: ({ visible }: { visible: boolean }) => (visible ? <div>region-restricted</div> : null),
+}))
 
 async function startFrom(source: VerifySource) {
-    const { result } = renderHook(() => useIdentityCheckStart(kycFlow, { source }))
+    const { result } = renderHook(() => useIdentityCheckStart({ source }))
     await act(() => result.current.start())
+    return result.current
 }
 
 beforeEach(() => {
     jest.clearAllMocks()
     mockNeedsDocumentRestart = false
+    mockIsKycDegraded = false
+    mockIsRegionRestricted = false
 })
 
-it('on the card page, restarts the document when one is due instead of reopening /card', async () => {
+it('on the card page, routes to /verify?step=id&restart=1 when a document restart is due', async () => {
     mockNeedsDocumentRestart = true
     await startFrom('card')
-    expect(handleRestartIdentity).toHaveBeenCalledTimes(1)
-    expect(mockPush).not.toHaveBeenCalled()
-    expect(mockOpenSupport).not.toHaveBeenCalled()
+    expect(mockPush).toHaveBeenCalledWith('/verify?step=id&restart=1')
 })
 
-it('on the card page, opens support when no step opens there', async () => {
-    await startFrom('card')
-    expect(mockOpenSupport).toHaveBeenCalledTimes(1)
-    expect(mockPush).not.toHaveBeenCalled()
-    expect(handleRestartIdentity).not.toHaveBeenCalled()
-    expect(handleInitiateKyc).not.toHaveBeenCalled()
-})
-
-it('anywhere else, the card stays the door', async () => {
+it('opens /verify directly when no restart is due', async () => {
     await startFrom('home')
-    expect(mockPush).toHaveBeenCalledWith('/card')
-    expect(mockOpenSupport).not.toHaveBeenCalled()
+    expect(mockPush).toHaveBeenCalledWith('/verify')
+})
+
+it('opens the outage drawer instead of navigating when KYC is degraded', async () => {
+    mockIsKycDegraded = true
+    const hook = await startFrom('card')
+    expect(mockPush).not.toHaveBeenCalled()
+    render(<>{hook.modals as ReactNode}</>)
+    expect(screen.getByText('degraded')).toBeInTheDocument()
+})
+
+it('opens the region-restricted drawer instead of navigating when jurisdiction is blocked', async () => {
+    mockIsRegionRestricted = true
+    const hook = await startFrom('home')
+    expect(mockPush).not.toHaveBeenCalled()
+    render(<>{hook.modals as ReactNode}</>)
+    expect(screen.getByText('region-restricted')).toBeInTheDocument()
 })

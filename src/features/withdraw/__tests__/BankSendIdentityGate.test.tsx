@@ -23,9 +23,10 @@ afterEach(() => {
 })
 
 let mockParams = new URLSearchParams()
+const mockRouterPush = jest.fn()
 jest.mock('next/navigation', () => ({
     useSearchParams: () => mockParams,
-    useRouter: () => ({ push: jest.fn() }),
+    useRouter: () => ({ push: mockRouterPush }),
 }))
 let mockUser: object | null = {}
 const mockLogout = jest.fn()
@@ -38,19 +39,13 @@ jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: (
 let mockIdentityVerified = false
 jest.mock('@/hooks/useVerification', () => ({ useVerification: () => ({ identityVerified: mockIdentityVerified }) }))
 const mockStart = jest.fn()
-const mockRestart = jest.fn()
-const mockUseKycFlow = jest.fn()
-let mockFlowError: string | null = null
-let mockLiveKycStatus: string | undefined
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => {
-        mockUseKycFlow()
-        return {
-            handleInitiateKyc: mockStart,
-            handleRestartIdentity: mockRestart,
-            error: mockFlowError,
-            liveKycStatus: mockLiveKycStatus,
-        }
+jest.mock('@/features/paperwork-verification/useIdentityCheckStart', () => ({
+    useIdentityCheckStart: () => ({ start: mockStart, modals: null }),
+}))
+let mockOnSumsubStatus: ((status: string) => void) | undefined
+jest.mock('@/hooks/useWebSocket', () => ({
+    useWebSocket: (opts: { onSumsubKycStatusUpdate?: (status: string) => void }) => {
+        mockOnSumsubStatus = opts.onSumsubKycStatusUpdate
     },
 }))
 const mockBack = jest.fn()
@@ -81,21 +76,14 @@ jest.mock('@/components/Global/NavHeader', () => ({
     __esModule: true,
     default: ({ onPrev }: { onPrev: () => void }) => <button onClick={onPrev}>Back</button>,
 }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({
-    InitiateKycModal: (props: { onVerify: () => void; onBack: () => void; presentation: string; error?: string }) => (
+jest.mock('@/components/Kyc/KycGateModal', () => ({
+    KycGateModal: (props: { onVerify: () => void; onBack: () => void; presentation: string; error?: string }) => (
         <div data-testid="kyc-prep" data-presentation={props.presentation}>
             <button onClick={props.onVerify}>Verify</button>
             <button onClick={props.onBack}>Back</button>
             {props.error}
         </div>
     ),
-}))
-const mockSdkUnmount = jest.fn()
-jest.mock('@/components/Kyc/SumsubKycModals', () => ({
-    SumsubKycModals: () => {
-        useEffect(() => () => mockSdkUnmount(), [])
-        return <div data-testid="sdk-host" />
-    },
 }))
 jest.mock('@/components/Kyc/KYCStatusDrawerItem', () => ({
     KYCStatusDrawerItem: ({ status }: { status: string }) => <div data-testid={`status-${status}`} />,
@@ -129,8 +117,7 @@ beforeEach(() => {
     mockParams = new URLSearchParams('method=bank')
     mockUser = { user: { userId: 'alice' } }
     mockFetchUser.mockReset().mockResolvedValue(null)
-    mockFlowError = null
-    mockLiveKycStatus = undefined
+    mockOnSumsubStatus = undefined
     setIdentity('not_started')
 })
 
@@ -142,7 +129,6 @@ describe('Send → Bank identity entry', () => {
             actionMessage: 'private-status-error',
             rejectLabels: ['private-rejection-label'],
         }
-        mockFlowError = 'private-status-error'
         render(tree())
         fireEvent.click(screen.getByRole('button', { name: 'Back' }))
         fireEvent.click(screen.getByRole('button', { name: 'Retry verification' }))
@@ -183,7 +169,7 @@ describe('Send → Bank identity entry', () => {
         expectControls('send')
     })
 
-    it('lets InitiateKycModal own its controls instead of duplicating them in shared callbacks', () => {
+    it('lets KycGateModal own its controls instead of duplicating them in shared callbacks', () => {
         render(tree())
         fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
         fireEvent.click(screen.getByRole('button', { name: 'Back' }))
@@ -216,7 +202,7 @@ describe('Send → Bank identity entry', () => {
         expect(mockFlowMounted).not.toHaveBeenCalled()
     })
 
-    it('reveals the requested route after approval and keeps the SDK host mounted', () => {
+    it('reveals the requested route after approval', () => {
         const { rerender } = render(tree())
         setIdentity('processing')
         rerender(tree())
@@ -228,7 +214,6 @@ describe('Send → Bank identity entry', () => {
         rerender(tree())
         expect(screen.getByLabelText('Bank details')).toBeInTheDocument()
         expect(mockFlowMounted).toHaveBeenCalledTimes(1)
-        expect(mockSdkUnmount).not.toHaveBeenCalled()
     })
 
     it('verified users proceed immediately; a background refresh keeps the form mounted', () => {
@@ -244,8 +229,9 @@ describe('Send → Bank identity entry', () => {
         setIdentity('processing')
         const { rerender } = render(tree())
         expect(mockFetchUser).not.toHaveBeenCalled()
-        mockLiveKycStatus = 'APPROVED'
-        rerender(tree())
+        act(() => {
+            mockOnSumsubStatus?.('APPROVED')
+        })
         expect(mockFetchUser).toHaveBeenCalledTimes(1)
         expect(mockStart).not.toHaveBeenCalled()
         expect(mockFlowMounted).not.toHaveBeenCalled()
@@ -261,7 +247,7 @@ describe('Send → Bank identity entry', () => {
             mockParams = new URLSearchParams(params)
             render(tree())
             expect(screen.getByLabelText('Bank details')).toBeInTheDocument()
-            expect(mockUseKycFlow).not.toHaveBeenCalled()
+            expect(mockStart).not.toHaveBeenCalled()
         }
     )
 
@@ -273,21 +259,13 @@ describe('Send → Bank identity entry', () => {
         expect(mockFlowMounted).not.toHaveBeenCalled()
     })
 
-    it('keeps a failed start on the verification step with its error', () => {
-        mockFlowError = 'Please try again'
-        render(tree())
-        expect(screen.getByText('Please try again')).toBeInTheDocument()
-        expect(mockFlowMounted).not.toHaveBeenCalled()
-    })
-
-    it('resumes action-required verification, restarting when the API requires a document', () => {
+    it('resumes action-required verification via the shared start hook', () => {
         setIdentity('action_required')
         mockIdentity.identity = { status: 'action_required', actionMessage: 'Continue verification' }
         mockIdentity.needsDocumentRestart = true
         render(tree())
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-        expect(mockRestart).toHaveBeenCalledWith()
-        expect(mockStart).not.toHaveBeenCalled()
+        expect(mockStart).toHaveBeenCalledWith()
         expect(mockFlowMounted).not.toHaveBeenCalled()
     })
 
@@ -336,13 +314,17 @@ describe('cross-device approval refresh recovery', () => {
     beforeEach(() => {
         jest.useFakeTimers()
         setIdentity('processing')
-        mockLiveKycStatus = 'APPROVED'
     })
     afterEach(() => jest.useRealTimers())
 
     const advance = async (ms: number) => {
         await act(async () => {
             jest.advanceTimersByTime(ms)
+        })
+    }
+    const triggerApproved = () => {
+        act(() => {
+            mockOnSumsubStatus?.('APPROVED')
         })
     }
     const profile = (status: string, userId = 'alice') => ({ user: { userId }, identityVerification: { status } })
@@ -353,6 +335,7 @@ describe('cross-device approval refresh recovery', () => {
             .mockResolvedValueOnce(profile('processing'))
             .mockResolvedValueOnce(profile('verified'))
         const view = render(tree())
+        triggerApproved()
         await advance(0)
         expect(mockFetchUser).toHaveBeenCalledTimes(1)
         expect(mockFetchUser).toHaveBeenLastCalledWith({ throwOnError: true })
@@ -367,11 +350,11 @@ describe('cross-device approval refresh recovery', () => {
         setIdentity('verified')
         view.rerender(tree())
         expect(screen.getByLabelText('Bank details')).toBeInTheDocument()
-        expect(mockSdkUnmount).not.toHaveBeenCalled()
     })
 
     it('bounds automatic retries and offers a fresh user-initiated retry', async () => {
         render(tree())
+        triggerApproved()
         await advance(0)
         for (const delay of [1000, 2000, 4000, 8000, 8000]) await advance(delay)
         expect(mockFetchUser).toHaveBeenCalledTimes(6)
@@ -396,6 +379,7 @@ describe('cross-device approval refresh recovery', () => {
                 })
         )
         const view = render(tree())
+        triggerApproved()
         await advance(60000)
         expect(mockFetchUser).toHaveBeenCalledTimes(1)
         await act(async () => {
@@ -408,6 +392,7 @@ describe('cross-device approval refresh recovery', () => {
 
     it('stops retries when the selector becomes verified', async () => {
         const view = render(tree())
+        triggerApproved()
         await advance(0)
         setIdentity('verified')
         view.rerender(tree())
@@ -425,6 +410,7 @@ describe('cross-device approval refresh recovery', () => {
                 })
         )
         const view = render(tree())
+        triggerApproved()
         mockUser = { user: { userId: 'bob' } }
         mockFetchUser.mockResolvedValueOnce(profile('processing', 'bob'))
         view.rerender(tree())

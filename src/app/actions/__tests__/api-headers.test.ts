@@ -105,21 +105,22 @@ describe('action functions Content-Type headers', () => {
         expect(headers['Content-Type']).toBe('application/json')
     })
 
-    it('should include Content-Type in initiateSumsubKyc', async () => {
-        const { initiateSumsubKyc } = require('@/app/actions/sumsub')
-        await initiateSumsubKyc()
+    it('should include Content-Type in restartIdentityVerification', async () => {
+        const { restartIdentityVerification } = require('@/app/actions/sumsub')
+        await restartIdentityVerification()
 
         const headers = getLastCallHeaders()
         expect(headers['Content-Type']).toBe('application/json')
     })
 
-    it('names the KYC client version on every identity initiate', async () => {
-        const { initiateSumsubKyc } = require('@/app/actions/sumsub')
-        await initiateSumsubKyc()
-        expect(getLastCallUrl()).toBe('https://api.test.com/users/identity')
+    it('names the KYC client version on active KYC action requests', async () => {
+        const { restartIdentityVerification, startKycAction } = require('@/app/actions/sumsub')
+        await restartIdentityVerification('LATAM')
+        expect(getLastCallUrl()).toBe('https://api.test.com/users/identity/restart')
         expect(getLastCallHeaders()['x-kyc-client']).toBe('4')
 
-        await initiateSumsubKyc({ regionIntent: 'LATAM', crossRegion: true, targetCountry: 'AR' })
+        await startKycAction('supplement:bridge')
+        expect(getLastCallUrl()).toBe('https://api.test.com/users/kyc/start-action')
         expect(getLastCallHeaders()['x-kyc-client']).toBe('4')
         expect(getLastCallHeaders()['Authorization']).toBe('Bearer test-token')
     })

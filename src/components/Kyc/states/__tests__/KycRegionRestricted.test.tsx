@@ -3,7 +3,7 @@ import { renderWithIntl } from '@/test-utils/intl'
 import { type ReactNode } from 'react'
 import { KycRegionRestricted } from '../KycRegionRestricted'
 import { KycRegionRestrictedModal } from '../../modals/KycRegionRestrictedModal'
-import { InitiateKycModal } from '../../InitiateKycModal'
+import { KycGateModal } from '../../KycGateModal'
 
 let mockRegionRestricted = false
 // Remind me later's profile write is useRemindLater's own suite
@@ -14,7 +14,7 @@ jest.mock('@/hooks/useIdentityVerification', () => ({
 }))
 let mockKycDegraded = false
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => mockKycDegraded }))
-// InitiateKycModal also checks the residence; unrestricted keeps these
+// KycGateModal also checks the residence; unrestricted keeps these
 // cases about the outage and region-rejection short-circuits alone.
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => ({ banking: false, card: false }),
@@ -129,7 +129,7 @@ describe('region-restricted drawer state', () => {
     })
 })
 
-describe('InitiateKycModal — verification-outage short-circuit', () => {
+describe('KycGateModal — verification-outage short-circuit', () => {
     // Outage outranks everything, including the region screen: opening the SDK
     // during an outage burns an attempt against a wall regardless of state.
     const variants = ['default', 'blocked', 'provider_rejection', 'restart_identity', 'cross_region'] as const
@@ -141,7 +141,7 @@ describe('InitiateKycModal — verification-outage short-circuit', () => {
 
     it.each(variants)('overrides the %s variant with the outage message', (variant) => {
         mockKycDegraded = true
-        renderWithIntl(<InitiateKycModal visible onClose={jest.fn()} onVerify={jest.fn()} variant={variant} />)
+        renderWithIntl(<KycGateModal visible onClose={jest.fn()} onVerify={jest.fn()} variant={variant} />)
         expect(screen.getByText('Verification is temporarily down')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: /notify me/i })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /unlock/i })).not.toBeInTheDocument()
@@ -150,21 +150,21 @@ describe('InitiateKycModal — verification-outage short-circuit', () => {
     it('outranks even the region-restricted screen', () => {
         mockKycDegraded = true
         mockRegionRestricted = true
-        renderWithIntl(<InitiateKycModal visible onClose={jest.fn()} onVerify={jest.fn()} />)
+        renderWithIntl(<KycGateModal visible onClose={jest.fn()} onVerify={jest.fn()} />)
         expect(screen.getByText('Verification is temporarily down')).toBeInTheDocument()
         expect(screen.queryByText(/doesn't accept documents issued in your country/i)).not.toBeInTheDocument()
     })
 })
 
-describe('InitiateKycModal — region-restricted short-circuit', () => {
-    // The six bank/withdraw gates compute their variant from a rail gate that
+describe('KycGateModal — region-restricted short-circuit', () => {
+    // The bank/withdraw gates compute their variant from a rail gate that
     // cannot see WHY identity failed. Whatever they ask for, a region-restricted
     // user must never be offered verification or support.
     const variants = ['default', 'blocked', 'provider_rejection', 'restart_identity', 'cross_region'] as const
 
     it.each(variants)('overrides the %s variant with the region screen', (variant) => {
         mockRegionRestricted = true
-        renderWithIntl(<InitiateKycModal visible onClose={jest.fn()} onVerify={jest.fn()} variant={variant} />)
+        renderWithIntl(<KycGateModal visible onClose={jest.fn()} onVerify={jest.fn()} variant={variant} />)
 
         expect(screen.getByText(/doesn't accept documents issued in your country/i)).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /unlock/i })).not.toBeInTheDocument()
@@ -175,21 +175,11 @@ describe('InitiateKycModal — region-restricted short-circuit', () => {
     it('never starts a Sumsub flow — the CTA navigates instead of verifying', () => {
         mockRegionRestricted = true
         const onVerify = jest.fn()
-        renderWithIntl(<InitiateKycModal visible onClose={jest.fn()} onVerify={onVerify} variant="default" />)
+        renderWithIntl(<KycGateModal visible onClose={jest.fn()} onVerify={onVerify} variant="default" />)
 
         fireEvent.click(screen.getByText('Send or request money'))
 
         expect(onVerify).not.toHaveBeenCalled()
         expect(push).toHaveBeenCalledWith('/send')
-    })
-
-    it('leaves every other user on the normal unlock flow', () => {
-        mockRegionRestricted = false
-        const onVerify = jest.fn()
-        renderWithIntl(<InitiateKycModal visible onClose={jest.fn()} onVerify={onVerify} variant="default" />)
-
-        expect(screen.getByRole('heading', { name: 'Verify your identity' })).toBeInTheDocument()
-        fireEvent.click(screen.getByTestId('kyc-initiate-cta'))
-        expect(onVerify).toHaveBeenCalledTimes(1)
     })
 })

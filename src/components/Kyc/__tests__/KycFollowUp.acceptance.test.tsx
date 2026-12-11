@@ -3,7 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl as render, renderHookWithIntl as renderHook } from '@/test-utils/intl'
 import { useWaitingOnProviderModal } from '@/hooks/useWaitingOnProviderModal'
 import { KycReverificationPendingModal } from '../KycReverificationPendingModal'
-import { InitiateKycModal } from '../InitiateKycModal'
+import { KycGateModal } from '../KycGateModal'
 
 const mockSupport = jest.fn()
 jest.mock('@/context/ModalsContext', () => ({
@@ -17,10 +17,8 @@ jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
 
 const slowMessage =
     "This is taking longer than usual. Our payment partner is still reviewing your details. Contact support and we'll check on it."
-const renderModal = (props: Partial<React.ComponentProps<typeof InitiateKycModal>>) =>
-    render(
-        <InitiateKycModal visible onClose={jest.fn()} onVerify={jest.fn()} variant="provider_rejection" {...props} />
-    )
+const renderModal = (props: Partial<React.ComponentProps<typeof KycGateModal>>) =>
+    render(<KycGateModal visible onClose={jest.fn()} onVerify={jest.fn()} variant="provider_rejection" {...props} />)
 
 beforeEach(() => jest.clearAllMocks())
 

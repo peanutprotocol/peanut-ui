@@ -26,9 +26,8 @@ beforeEach(() => {
     mockStatus.mockResolvedValue('NOT_STARTED')
 })
 
-// Every entry point reads this before its start modal: a verify-once user never sees that modal.
 describe('paperworkVerificationEntryRoute', () => {
-    it('names /verify, or the entry\u2019s add-later screen, from the entry itself', async () => {
+    it('names /verify, or the entry’s add-later screen, from the entry itself', async () => {
         jest.mocked(findKycDocumentPlan).mockResolvedValue(plan())
         await expect(paperworkVerificationEntryRoute({ corridor: 'SEPA_EU' })).resolves.toBe('/verify')
 
@@ -38,38 +37,42 @@ describe('paperworkVerificationEntryRoute', () => {
             '/verify?feature=local'
         )
 
-        // Confirmed legacy stays in the modal. A failed read goes to verification recovery.
+        // Legacy flow: null still routes to /verify (never falls back to POST /users/identity).
+        mockStatus.mockResolvedValue('NOT_STARTED')
         jest.mocked(findKycDocumentPlan).mockResolvedValue(plan({ available: false, flow: null }))
-        await expect(paperworkVerificationEntryRoute({ corridor: 'SEPA_EU' })).resolves.toBeNull()
+        await expect(paperworkVerificationEntryRoute({ corridor: 'SEPA_EU' })).resolves.toBe('/verify')
         jest.mocked(findKycDocumentPlan).mockRejectedValue(new Error('KYC plan unavailable'))
         await expect(paperworkVerificationEntryRoute({ corridor: 'SEPA_EU' })).resolves.toBe('/verify')
+
+        jest.mocked(findKycDocumentPlan).mockResolvedValue(plan({ unavailableReason: 'residence_not_supported' }))
+        await expect(paperworkVerificationEntryRoute({ corridor: 'SEPA_EU' })).resolves.toBe(
+            '/verify?reason=residence_not_supported'
+        )
     })
 })
 
 describe('paperworkVerificationRoute', () => {
-    it('keeps today’s flow when the server does not put the user on Smart Paperwork Verification', async () => {
-        await expect(paperworkVerificationRoute(plan({ available: false, flow: null }), null)).resolves.toBeNull()
+    it('routes both non-paperwork plans and unreadable plans to /verify', async () => {
+        await expect(paperworkVerificationRoute(plan({ available: false, flow: null }), null)).resolves.toBe('/verify')
         await expect(paperworkVerificationRoute(null, null)).resolves.toBe('/verify')
         expect(mockStatus).not.toHaveBeenCalled()
     })
 
-    it('sends a user who is not verified yet to the questions', async () => {
+    it('sends a user who is not verified yet to /verify', async () => {
         await expect(paperworkVerificationRoute(plan(), 'bank')).resolves.toBe('/verify')
         mockStatus.mockResolvedValue('IN_REVIEW')
         await expect(paperworkVerificationRoute(plan(), null)).resolves.toBe('/verify')
     })
 
-    it('treats a failed status read as unknown: retries once, then keeps today\u2019s start', async () => {
-        // one blip: the retry answers
+    it('treats a failed status read as unverified after retrying once, routing to /verify', async () => {
         mockStatus.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce('APPROVED')
         await expect(paperworkVerificationRoute(plan(), 'bank')).resolves.toBe('/verify?feature=bank')
         expect(mockStatus).toHaveBeenCalledTimes(2)
 
         mockStatus.mockClear()
-        // still failing: a verified user must not land on /verify
         mockStatus.mockRejectedValue(new Error('server error'))
-        await expect(paperworkVerificationRoute(plan(), 'bank')).resolves.toBeNull()
-        await expect(paperworkVerificationRoute(plan(), null)).resolves.toBeNull()
+        await expect(paperworkVerificationRoute(plan(), 'bank')).resolves.toBe('/verify')
+        await expect(paperworkVerificationRoute(plan(), null)).resolves.toBe('/verify')
         expect(mockStatus).toHaveBeenCalledTimes(4)
     })
 
@@ -86,7 +89,6 @@ describe('paperworkVerificationRoute', () => {
     it('keeps retry and final rejection in Smart Paperwork Verification', async () => {
         mockStatus.mockResolvedValue('ACTION_REQUIRED')
         await expect(paperworkVerificationRoute(plan(), null)).resolves.toBe('/verify')
-        // a check that errored decided nothing: /verify offers the retry
         mockStatus.mockResolvedValue('FAILED' as never)
         await expect(paperworkVerificationRoute(plan(), null)).resolves.toBe('/verify')
         mockStatus.mockResolvedValue('REJECTED')
@@ -108,6 +110,16 @@ describe('paperworkVerificationRoute', () => {
             paperworkVerificationRoute(plan({ features: { qr: true, bank: false, local: true, card: true } }), 'local')
         ).resolves.toBeNull()
         await expect(paperworkVerificationRoute(plan(), null)).resolves.toBeNull()
+    })
+
+    it('routes non-paperwork approved accounts with a known feature to add-later instead of /verify -> /home', async () => {
+        mockStatus.mockResolvedValue('APPROVED')
+        await expect(
+            paperworkVerificationRoute(
+                plan({ available: false, flow: null, features: { qr: true, bank: false, local: false, card: false } }),
+                'bank'
+            )
+        ).resolves.toBe('/verify?feature=bank')
     })
 })
 

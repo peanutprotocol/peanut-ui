@@ -4,7 +4,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { IntlWrapper } from '@/test-utils/intl'
 import { loadMessages } from '@/i18n/app/messages'
-import { InitiateKycModal } from '../InitiateKycModal'
+import { KycGateModal } from '../KycGateModal'
 
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => ({ banking: false, card: false }),
@@ -20,10 +20,10 @@ jest.mock('next/navigation', () => ({
 
 const bankAction = { key: 'manteca-kyc-action:AR', kind: 'sumsub', purpose: 'unlock-manteca-bank' } as const
 
-const renderModal = (props: Partial<React.ComponentProps<typeof InitiateKycModal>> = {}) =>
+const renderModal = (props: Partial<React.ComponentProps<typeof KycGateModal>> = {}) =>
     render(
         <IntlWrapper>
-            <InitiateKycModal
+            <KycGateModal
                 visible
                 onClose={jest.fn()}
                 onVerify={jest.fn()}
@@ -36,31 +36,31 @@ const renderModal = (props: Partial<React.ComponentProps<typeof InitiateKycModal
     )
 
 describe('Manteca bank action copy', () => {
-    it.each(['manteca_action_incomplete', 'manteca_action_expired'])(
-        '%s continues bank setup without suggesting a document upload',
-        (reasonCode) => {
-            const onVerify = jest.fn()
-            renderModal({ reasonCode, onVerify })
-
-            expect(screen.getByRole('heading', { name: 'Finish bank setup' })).toBeInTheDocument()
-            const button = screen.getByRole('button', { name: 'Continue verification' })
-            expect(button.querySelector('svg')).toBeNull()
-            expect(screen.queryByRole('button', { name: 'Upload document' })).not.toBeInTheDocument()
-            fireEvent.click(button)
-            expect(onVerify).toHaveBeenCalledTimes(1)
-        }
-    )
-
-    it('keeps correction wording and invokes verification once without an upload icon', () => {
+    it('manteca_action_incomplete continues bank setup without suggesting a document upload', () => {
         const onVerify = jest.fn()
-        renderModal({ reasonCode: 'manteca_action_correction_required', onVerify })
+        renderModal({ reasonCode: 'manteca_action_incomplete', onVerify })
 
-        expect(screen.getByRole('heading', { name: 'Correct bank verification details' })).toBeInTheDocument()
-        const button = screen.getByRole('button', { name: 'Correct details' })
+        expect(screen.getByRole('heading', { name: 'Finish bank setup' })).toBeInTheDocument()
+        const button = screen.getByRole('button', { name: 'Continue verification' })
         expect(button.querySelector('svg')).toBeNull()
+        expect(screen.queryByRole('button', { name: 'Upload document' })).not.toBeInTheDocument()
         fireEvent.click(button)
         expect(onVerify).toHaveBeenCalledTimes(1)
     })
+
+    it.each(['manteca_action_expired', 'manteca_action_correction_required'])(
+        '%s routes to support instead of a retired verification step',
+        (reasonCode) => {
+            const onVerify = jest.fn()
+            const onContactSupport = jest.fn()
+            renderModal({ reasonCode, onVerify, onContactSupport })
+
+            const button = screen.getByRole('button', { name: 'Contact support' })
+            fireEvent.click(button)
+            expect(onContactSupport).toHaveBeenCalledTimes(1)
+            expect(onVerify).not.toHaveBeenCalled()
+        }
+    )
 
     it.each(['requirements_missing', 'eea_tin_reupload'])(
         '%s retains its document upload wording and icon',
@@ -94,7 +94,7 @@ describe('Manteca bank action copy', () => {
         const messages = await loadMessages(locale)
         render(
             <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
-                <InitiateKycModal
+                <KycGateModal
                     visible
                     onClose={jest.fn()}
                     onVerify={jest.fn()}

@@ -176,8 +176,8 @@ jest.mock('@/hooks/useTosGuard', () => ({
 }))
 
 let mockShowWrapper = false
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({
         isLoading: false,
         showWrapper: mockShowWrapper,
         handleSelfHealResubmit: jest.fn(),

@@ -13,7 +13,7 @@ import NavHeader from '@/components/Global/NavHeader'
 import RateUnavailable from '@/components/Global/RateUnavailable'
 import { AttentionSlot } from '@/features/attention/AttentionSlot'
 import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
-import { InitiateKycModal } from '@/components/Kyc/InitiateKycModal'
+import { KycGateModal } from '@/components/Kyc/KycGateModal'
 import { KycReverificationPendingModal } from '@/components/Kyc/KycReverificationPendingModal'
 import ProvideEmailStep from '@/components/Kyc/ProvideEmailStep'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
@@ -30,8 +30,6 @@ import {
     isDepositStepReady,
 } from '@/utils/capability-gate'
 import { useBridgeBankFlow } from '../useBridgeBankFlow'
-import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
-import { getBankRegionIntent, providerForRegionIntent } from '@/utils/regions.utils'
 
 // The Bridge SEPA bank deposit page. Only mounted for non-Manteca countries — the
 // AddMoneyBankPage wrapper bounces BR/AR away before this ever renders, so none of
@@ -79,7 +77,6 @@ export function BridgeBankOnrampView() {
         setShowProvideEmail,
         onrampData,
     } = useBridgeBankFlow()
-    const bridgeProviderId = useBridgeProviderId()
     // Peanut's fee on this currency, from the same quote the API charges with;
     // 0 everywhere but EUR, and on EUR while the fee is off. EUR waits for the
     // quote: without it the fee line cannot show, and the transfer would carry
@@ -94,9 +91,6 @@ export function BridgeBankOnrampView() {
         enabled: localCurrency !== 'USD',
     })
     const feeQuotePending = localCurrency === 'EUR' && (isFeeQuoteLoading || isFeeQuoteError)
-    // the destination's intent; a residence no bank onboards gets the bank-unavailable screen, which names no provider
-    const kycProviderId =
-        providerForRegionIntent(getBankRegionIntent(selectedCountry)) === 'bridge' ? bridgeProviderId : undefined
 
     // Show loading while user is being fetched and no step in URL yet
     if (!urlState.step && user === null) {
@@ -144,9 +138,8 @@ export function BridgeBankOnrampView() {
                 {/* The verify CTA starts the Sumsub run, so its host has to be
                     mounted in THIS branch — the inputAmount branch below is not
                     rendered here, and without this the button was a dead end. */}
-                <SumsubKycModals flow={sumsubFlow} onCooldownClose={onBack} />
-                <InitiateKycModal
-                    cooldownActive={!!sumsubFlow.errorCooldown}
+                <SumsubKycModals flow={sumsubFlow} />
+                <KycGateModal
                     visible
                     presentation="page"
                     // Reached from Add money, so it keeps that title; the same
@@ -164,7 +157,6 @@ export function BridgeBankOnrampView() {
                     nextAction={gate.kind === 'fixable-rejection' ? gate.nextAction : undefined}
                     nextActions={nextActions}
                     pendingSince={gate.kind === 'waiting-on-provider' ? gate.pendingSince : undefined}
-                    providerId={kycProviderId}
                     verifyEntry={verifyEntry}
                 />
             </>
@@ -279,8 +271,7 @@ export function BridgeBankOnrampView() {
                     onConfirm={handleWarningConfirm}
                 />
 
-                <InitiateKycModal
-                    cooldownActive={!!sumsubFlow.errorCooldown}
+                <KycGateModal
                     visible={showKycModal}
                     onClose={() => {
                         // dismiss = abandon: clear the uplift latch so a later
@@ -302,7 +293,6 @@ export function BridgeBankOnrampView() {
                     nextAction={gate.kind === 'fixable-rejection' ? gate.nextAction : undefined}
                     nextActions={nextActions}
                     pendingSince={gate.kind === 'waiting-on-provider' ? gate.pendingSince : undefined}
-                    providerId={kycProviderId}
                     verifyEntry={verifyEntry}
                 />
 
@@ -313,13 +303,7 @@ export function BridgeBankOnrampView() {
                     onContactSupport={pendingModal.onContactSupport}
                 />
 
-                <SumsubKycModals
-                    flow={sumsubFlow}
-                    onCooldownClose={() => {
-                        setShowKycModal(false)
-                        resetUpliftFunnel()
-                    }}
-                />
+                <SumsubKycModals flow={sumsubFlow} />
 
                 <ProvideEmailStep
                     visible={showProvideEmail}
