@@ -51,8 +51,8 @@ jest.mock('@/context/ModalsContext', () => ({
 }))
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({ isLoading: false, error: null }),
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({ isLoading: false, error: null }),
 }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('@/hooks/useEeaUpliftFunnel', () => ({

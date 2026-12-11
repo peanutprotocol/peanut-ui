@@ -84,9 +84,9 @@ describe('action functions should NOT include apiKey in body', () => {
         expect(body).not.toHaveProperty('apiKey')
     })
 
-    it('should not include apiKey in initiateSumsubKyc body', async () => {
-        const { initiateSumsubKyc } = require('@/app/actions/sumsub')
-        await initiateSumsubKyc()
+    it('should not include apiKey in startKycAction body', async () => {
+        const { startKycAction } = require('@/app/actions/sumsub')
+        await startKycAction('supplement:bridge')
 
         const body = getLastCallBody()
         expect(body).not.toBeNull()

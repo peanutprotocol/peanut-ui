@@ -1,0 +1,71 @@
+/** @jest-environment jsdom */
+import React from 'react'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { IntlWrapper } from '@/test-utils/intl'
+import { KycGateModal } from '../KycGateModal'
+
+jest.mock('@/hooks/useResidenceRestrictions', () => ({
+    useResidenceRestrictions: () => ({ banking: false, card: false }),
+}))
+jest.mock('@/hooks/useIdentityVerification', () => ({
+    useIdentityVerification: () => ({ isRegionRestricted: false }),
+}))
+jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
+jest.mock('next/navigation', () => ({
+    useRouter: () => ({ push: jest.fn() }),
+    usePathname: () => '/add-money/argentina/manteca',
+}))
+
+const renderModal = (props: Partial<React.ComponentProps<typeof KycGateModal>> = {}) =>
+    render(
+        <IntlWrapper>
+            <KycGateModal visible onClose={jest.fn()} onVerify={jest.fn()} {...props} />
+        </IntlWrapper>
+    )
+
+describe('KycGateModal — restart_identity', () => {
+    it('asks for a first document when the approval has none', () => {
+        const onVerify = jest.fn()
+        renderModal({ variant: 'restart_identity', reasonCode: 'identity_document_missing', onVerify })
+
+        expect(screen.getByText('Complete your verification')).toBeInTheDocument()
+        expect(
+            screen.getByText('We need an identity document and a selfie to complete your verification.')
+        ).toBeInTheDocument()
+        expect(screen.queryByText('Verify with a different document')).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByRole('button', { name: 'Verify identity' }))
+        expect(onVerify).toHaveBeenCalled()
+    })
+
+    it('keeps the different-document copy for a document from an unsupported country', () => {
+        renderModal({ variant: 'restart_identity', reasonCode: 'country_not_supported' })
+
+        expect(screen.getByRole('button', { name: 'Verify with a different document' })).toBeInTheDocument()
+        expect(
+            screen.getByText(
+                'This payment method needs a document from a supported country. You can verify with a different ID.'
+            )
+        ).toBeInTheDocument()
+        expect(screen.queryByText('Complete your verification')).not.toBeInTheDocument()
+    })
+
+    it('asks for a different document when the one on file cannot be used for the account', () => {
+        const onVerify = jest.fn()
+        renderModal({
+            variant: 'restart_identity',
+            reasonCode: 'identity_document_insufficient',
+            providerMessage: 'Backend English prose',
+            onVerify,
+        })
+
+        expect(
+            screen.getByText(
+                "The document you verified with can't be used for this account. Verify again with a different ID document."
+            )
+        ).toBeInTheDocument()
+        expect(screen.queryByText('Backend English prose')).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Verify with a different document' }))
+        expect(onVerify).toHaveBeenCalled()
+    })
+})

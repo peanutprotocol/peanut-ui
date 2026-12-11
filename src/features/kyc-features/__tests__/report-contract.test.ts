@@ -8,7 +8,7 @@ import { closeRefusedCorridors } from '@/features/deposit-accounts/reportClosure
 import { DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import { selectQrKycGate } from '@/features/payments/flows/qr-pay/qrKycGate.utils'
-import { deriveCapabilityPhaseSignals } from '@/hooks/useMultiPhaseKycFlow'
+import { deriveCapabilityPhaseSignals } from '@/utils/kyc-phase-signals'
 import type { FeatureReport, FeatureReportEntry, NextAction, UserCapabilities } from '@/types/capabilities'
 import { selectHomeTasks } from '@/utils/bridge-tasks.utils'
 import { deriveGate, type GateState } from '@/utils/capability-gate'

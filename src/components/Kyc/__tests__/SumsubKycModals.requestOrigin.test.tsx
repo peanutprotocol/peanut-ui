@@ -6,8 +6,8 @@ import posthog from 'posthog-js'
 import { renderWithIntl } from '@/test-utils/intl'
 import { withFeatureReport } from '@/test-utils/featureReport.fixture'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
-import { initiateSelfHealResubmission, initiateSumsubKyc, startKycAction } from '@/app/actions/sumsub'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { initiateSelfHealResubmission, startKycAction } from '@/app/actions/sumsub'
+import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { useDocumentRequestFlow } from '@/hooks/useDocumentRequestFlow'
 import type { NextAction } from '@/types/capabilities'
 import { SumsubKycModals } from '../SumsubKycModals'
@@ -22,9 +22,6 @@ jest.mock('@/app/actions/kyc-workflow', () => ({
 }))
 jest.mock('@/app/actions/sumsub', () => ({
     ...jest.requireActual('@/app/actions/sumsub'),
-    initiateSumsubKyc: jest.fn(),
-    getVerificationSession: jest.fn(),
-    refreshVerificationSession: jest.fn(),
     initiateSelfHealResubmission: jest.fn(),
     restartIdentityVerification: jest.fn(),
     startKycAction: jest.fn(),
@@ -130,9 +127,9 @@ const completeSdk = () =>
         mockSdk.onComplete?.()
     })
 
-let flow: ReturnType<typeof useMultiPhaseKycFlow>
+let flow: ReturnType<typeof useSumsubKycFlow>
 function FlowHarness() {
-    flow = useMultiPhaseKycFlow({})
+    flow = useSumsubKycFlow({})
     return <SumsubKycModals flow={flow} />
 }
 
@@ -147,7 +144,7 @@ afterEach(() => {
         expect(payload).not.toContain(secret)
 })
 
-it('keeps a provider action the provider request through its SDK and the modal after it, until a legacy start', async () => {
+it('keeps a provider action the provider request through its SDK and the modal after it', async () => {
     jest.mocked(startKycAction).mockResolvedValue({
         data: { token: 'private-token', levelName: 'provider-rfi-pep' },
     } as never)
@@ -167,16 +164,6 @@ it('keeps a provider action the provider request through its SDK and the modal a
         ['kyc_provider_request', 'id-check', 'continue:tap'],
         ['kyc_provider_request', 'poa', 'not_now:tap'],
     ])
-
-    capture.mockClear()
-    jest.mocked(initiateSumsubKyc).mockResolvedValue({
-        data: { token: 'private-token', applicantId: 'applicant', status: 'PENDING' },
-    } as never)
-    await act(async () => {
-        await flow.handleInitiateKyc('ROW')
-    })
-    tap('frame-close')
-    expect(controls()).toEqual([['kyc_legacy', 'id-check', 'close:tap']])
 })
 
 it("labels a Home document request's SDK shell and progress modal as the provider request", async () => {

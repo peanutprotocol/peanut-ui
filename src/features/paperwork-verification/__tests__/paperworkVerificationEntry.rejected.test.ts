@@ -1,4 +1,4 @@
-/** Fix E: new-flow action-required users stay in their verification flow; a rejected attempt leaves it. */
+/** Rejected or action-required identities route directly to /verify rather than legacy initiation. */
 import { findKycDocumentPlan, getKycDocumentStatus } from '@/app/actions/kyc-workflow'
 import { PAPERWORK_VERIFICATION_FLOW, type KycDocumentPlan } from '@/app/actions/types/kyc-workflow.types'
 import { paperworkVerificationEntryRoute, paperworkVerificationRoute } from '../paperworkVerificationEntry'
@@ -14,7 +14,6 @@ const newFlowPlan = {
     features: { qr: true, bank: false, local: false, card: false },
     routes: [],
 } as KycDocumentPlan
-// The API marks a REJECTED attempt unsupported: the plan has no flow.
 const rejectedPlan = { ...newFlowPlan, available: false, flow: null } as KycDocumentPlan
 
 beforeEach(() => {
@@ -30,15 +29,12 @@ it('a one-shot ACTION_REQUIRED identity is handled in /verify without legacy ent
     await expect(paperworkVerificationEntryRoute({ corridor: 'SEPA_EU' })).resolves.toBe('/verify')
 })
 
-it('a REJECTED attempt the API keeps on the flow is handled in /verify', async () => {
+it('a REJECTED attempt routes to /verify', async () => {
     jest.mocked(getKycDocumentStatus).mockResolvedValue('REJECTED')
     await expect(paperworkVerificationRoute(newFlowPlan, 'bank')).resolves.toBe('/verify')
     await expect(paperworkVerificationEntryRoute({ corridor: 'SEPA_EU' })).resolves.toBe('/verify')
-})
 
-it('a REJECTED attempt off the flow keeps the entry’s own start', async () => {
     jest.mocked(findKycDocumentPlan).mockResolvedValue(rejectedPlan)
-    jest.mocked(getKycDocumentStatus).mockResolvedValue('REJECTED')
-    await expect(paperworkVerificationRoute(rejectedPlan, 'bank')).resolves.toBeNull()
-    await expect(paperworkVerificationEntryRoute({ corridor: 'SEPA_EU' })).resolves.toBeNull()
+    await expect(paperworkVerificationRoute(rejectedPlan, 'bank')).resolves.toBe('/verify')
+    await expect(paperworkVerificationEntryRoute({ corridor: 'SEPA_EU' })).resolves.toBe('/verify')
 })

@@ -8,12 +8,11 @@ import { AdditionalVerificationView } from '../AdditionalVerificationView'
 import { BridgeTermsCard } from '../BridgeTermsCard'
 import { BridgeTosStep } from '../BridgeTosStep'
 import { DocumentRequestState } from '../DocumentRequestState'
-import { InitiateKycModal } from '../InitiateKycModal'
+import { KycGateModal } from '../KycGateModal'
 import { KycStatusDrawer } from '../KycStatusDrawer'
 import { KycStatusItem } from '../KycStatusItem'
 import { KycVerificationInProgressModal } from '../KycVerificationInProgressModal'
 import { KycReverificationPendingModal } from '../KycReverificationPendingModal'
-import { KycRestartCooldownModal } from '../KycRestartCooldownModal'
 import ProvideEmailStep from '../ProvideEmailStep'
 import { SumsubHelpModal } from '../SumsubHelpModal'
 import { SumsubSdkErrorView } from '../SumsubSdkErrorView'
@@ -201,12 +200,7 @@ jest.mock('@/context/ModalsContext', () => ({
 }))
 let mockIdentity: Partial<UseIdentityVerificationResult>
 jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => mockIdentity }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({
-        handleInitiateKyc: jest.fn().mockResolvedValue(undefined),
-        handleRestartIdentity: jest.fn().mockResolvedValue(undefined),
-        isLoading: false,
-    }),
+jest.mock('@/utils/kyc-phase-signals', () => ({
     resolveBridgeTosClose: jest.fn(),
 }))
 
@@ -376,25 +370,16 @@ it('records an email edit once per mount, save and exits without any email paylo
 })
 
 it('records initiate recovery/back/dismiss, with shared provider CTA counted once', () => {
-    const view = renderWithIntl(
-        <InitiateKycModal visible variant="restart_identity" onClose={close} onVerify={close} />
-    )
+    const view = renderWithIntl(<KycGateModal visible variant="restart_identity" onClose={close} onVerify={close} />)
     tap('Verify with a different document')
     tap('drawer-dismiss')
     view.rerender(
-        <InitiateKycModal
-            visible
-            variant="blocked"
-            presentation="page"
-            onBack={close}
-            onClose={close}
-            onVerify={close}
-        />
+        <KycGateModal visible variant="blocked" presentation="page" onBack={close} onClose={close} onVerify={close} />
     )
     tap('Back')
     tap('Contact support')
     view.rerender(
-        <InitiateKycModal
+        <KycGateModal
             visible
             variant="provider_rejection"
             presentation="page"
@@ -422,19 +407,13 @@ it('records initiate recovery/back/dismiss, with shared provider CTA counted onc
 
 it('names the initiate CTA by what it does, with the privacy help beside it', () => {
     const view = renderWithIntl(
-        <InitiateKycModal
-            visible
-            onClose={close}
-            onVerify={close}
-            onContactSupport={close}
-            error="private typed reason"
-        />
+        <KycGateModal visible onClose={close} onVerify={close} onContactSupport={close} error="private typed reason" />
     )
     tap('Contact support')
     tap(/doesn.t store/i)
     // A supplement in review keeps its Got it even when the start errored.
     view.rerender(
-        <InitiateKycModal
+        <KycGateModal
             visible
             reasonCode="requirements_in_review"
             onClose={close}
@@ -539,19 +518,6 @@ it('records provider pending home/support and close', () => {
             ['home', 'tap'],
             ['kyc_status', 'dismiss'],
             ['support', 'tap'],
-        ],
-        'kyc_status'
-    )
-})
-
-it('records cooldown acknowledgement and dismissal', () => {
-    renderWithIntl(<KycRestartCooldownModal cooldown={{}} onClose={close} />)
-    tap("I'll try later")
-    tap('modal-dismiss')
-    expectControls(
-        [
-            ['got_it', 'tap'],
-            ['cooldown', 'dismiss'],
         ],
         'kyc_status'
     )
@@ -729,7 +695,7 @@ it.each(['pending', 'pending-identity', 'manual-review', 'requires-support', 're
 
 it('records the outage Notify me beside its notify event', () => {
     mockDegraded = true
-    renderWithIntl(<InitiateKycModal visible onClose={close} onVerify={close} />)
+    renderWithIntl(<KycGateModal visible onClose={close} onVerify={close} />)
     tap(/notify me/i)
     tap('Got it')
     expectControls(

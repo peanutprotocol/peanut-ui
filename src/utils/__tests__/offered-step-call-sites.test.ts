@@ -5,7 +5,6 @@
  */
 import {
     initiateSelfHealResubmission,
-    initiateSumsubKyc,
     restartIdentityVerification,
     startHostedVerification,
     startKycAction,
@@ -92,27 +91,6 @@ const CALL_SITES: Array<[string, () => Promise<unknown>, string, OfferedStep, st
         () => restartIdentityVerification('LATAM'),
         'POST /users/identity/restart',
         'identity_restart',
-        'LATAM',
-    ],
-    [
-        'initiateSumsubKyc correction',
-        () => initiateSumsubKyc({ regionIntent: 'LATAM', targetCountry: 'AR', correctSession: true }),
-        'POST /users/identity',
-        'identity_correction',
-        'AR',
-    ],
-    [
-        'initiateSumsubKyc QR unlock',
-        () => initiateSumsubKyc({ feature: 'qr' }),
-        'POST /users/identity',
-        'qr_unlock',
-        'qr',
-    ],
-    [
-        'initiateSumsubKyc start',
-        () => initiateSumsubKyc({ regionIntent: 'LATAM' }),
-        'POST /users/identity',
-        'identity_start',
         'LATAM',
     ],
     [
