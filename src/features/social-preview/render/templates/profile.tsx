@@ -1,4 +1,4 @@
-import { fitPx } from '../../format'
+import { fitPx, textWidth } from '../../format'
 import type { CardSpec } from '../../types'
 import { art } from '../art'
 import { COLORS } from '../primitives'
@@ -7,8 +7,9 @@ const NAME_SIZE = 150
 const NAME_LETTER_SPACING_EM = -0.05
 // the card's 48 px padding on both sides holds the scribble; the name stays inside the scribble's ends
 const SCRIBBLE_MAX_W = 1200 - 2 * 48
-// inside the scribble's ellipse with room to spare: at 960 px the end letters touched its stroke
 const NAME_MAX_W = 880
+// the scribble's ellipse narrows at its ends, so it reaches this far past the name on each side
+const SCRIBBLE_REACH = 60
 
 /**
  * P, the profile card, kept as it was before the sweep ("the profile card
@@ -21,8 +22,13 @@ const NAME_MAX_W = 880
 export function ProfileCard({ spec }: { spec: Extract<CardSpec, { t: 'profile' }> }) {
     const name = spec.name.toUpperCase()
     const nameSize = fitPx('montserrat-600', name, NAME_MAX_W, NAME_SIZE, NAME_LETTER_SPACING_EM)
-    // the old card's width guess (0.9 em a letter), at the fitted size and kept on the card
-    const scribbleWidth = Math.min(Math.round(name.length * 0.9 * nameSize) + 80, SCRIBBLE_MAX_W)
+    // the old card's width guess (0.9 em a letter), at the fitted size and kept on the card; never narrower
+    // than the measured name, which wide letters (MMMM) make wider than the guess
+    const measured = textWidth('montserrat-600', name, nameSize, NAME_LETTER_SPACING_EM)
+    const scribbleWidth = Math.min(
+        Math.max(Math.round(name.length * 0.9 * nameSize) + 80, Math.round(measured) + 2 * SCRIBBLE_REACH),
+        SCRIBBLE_MAX_W
+    )
     // the scribble's height and offset shrink with a fitted name, so its stroke stays off the line below
     const scale = nameSize / NAME_SIZE
     return (
