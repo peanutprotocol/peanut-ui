@@ -1,9 +1,17 @@
 import { Suspense } from 'react'
 import { generateMetadata as metadataHelper } from '@/app/metadata'
+import { HeroBackNav } from '@/components/Marketing/HeroBackNav'
 import { JsonLd } from '@/components/Marketing/JsonLd'
+import { Band } from '@/components/Marketing/StarLp/Band'
+import { CloseFold } from '@/components/Marketing/StarLp/CloseFold'
+import { SectionTitle } from '@/components/Marketing/StarLp/SectionTitle'
+import { StarLpCta } from '@/components/Marketing/StarLp/StarLpCta'
 import { StarLpFaq } from '@/components/Marketing/StarLp/StarLpFaq'
+import { StarLpMarquee } from '@/components/Marketing/StarLp/StarLpMarquee'
 import { StarLpPage } from '@/components/Marketing/StarLp/StarLpPage'
-import { fetchUsdArsRate } from '@/components/Marketing/StarLp/starLpFx'
+import { TrustBand } from '@/components/Marketing/StarLp/TrustBand'
+import { STAR_LP_TRUST_LINE } from '@/components/Marketing/StarLp/starLp.consts'
+import { fetchUsdArsCardRate, fetchUsdArsRate } from '@/components/Marketing/StarLp/starLpFx'
 import type { StarLpFaqItem } from '@/components/Marketing/StarLp/starLp.types'
 import { TouristPaymentCalculator } from '@/components/Marketing/Tools/TouristPaymentCalculator'
 import { BASE_URL } from '@/constants/general.consts'
@@ -15,13 +23,22 @@ const PAGE_PATH = '/tools/argentina-tourist-payment-calculator'
 export const metadata = metadataHelper({
     title: 'Argentina Tourist Payment Calculator (QR vs Card) | Peanut',
     description:
-        'Estimate paying Mercado Pago QR with Peanut (no DNI, live Peanut ARS/USD rate) vs a hypothetical foreign card FX fee scenario in Argentina. Free travel calculator.',
+        'Compare paying Mercado Pago QR with Peanut (no DNI, live Peanut ARS/USD rate) against your foreign card in Argentina. Free travel calculator.',
     canonical: PAGE_PATH,
     dynamicOg: true,
     ogTitle: 'Argentina Tourist Payment Calculator',
-    ogSubtitle: 'Live Peanut Mercado Pago QR rate vs a hypothetical foreign card fee scenario.',
+    ogSubtitle: 'Live Peanut Mercado Pago QR rate vs your foreign card in Argentina.',
     locale: 'en',
 })
+
+const HERO_SEAM: string[] = ['Mercado Pago QRs', 'Your passport', 'Live ARS rate', '$0 Peanut fee']
+const TRUST_SEAM: string[] = [
+    'Up to USD 2,000 per payment',
+    'No local bank',
+    'No Mercado Pago account',
+    'Rate shown first',
+]
+const CLOSE_SEAM: string[] = ['Self-custodial', 'Passkey', 'Dollars', 'Pay by QR']
 
 const FAQS: StarLpFaqItem[] = [
     {
@@ -32,7 +49,7 @@ const FAQS: StarLpFaqItem[] = [
     {
         id: 'card-vs-qr',
         question: 'Why does a foreign card cost more than Mercado Pago QR in Argentina?',
-        answer: 'Many foreign cards add a 1%–3% foreign transaction fee and settle at the regulated card MEP rate, which can deliver fewer pesos per dollar than the live market (cripto dólar) rate depending on the day and your card issuer.',
+        answer: 'Many foreign cards add a 1%–3% foreign transaction fee and settle at the foreign-card tourist rate (near MEP), which can deliver fewer pesos per dollar than the live market (cripto dólar) rate depending on the day and your card issuer.',
     },
     {
         id: 'peanut-fee',
@@ -47,9 +64,12 @@ const FAQS: StarLpFaqItem[] = [
 ]
 
 export default async function ArgentinaTouristCalculatorPage() {
-    const reading = await fetchUsdArsRate()
+    const [reading, cardRate] = await Promise.all([fetchUsdArsRate(), fetchUsdArsCardRate()])
     const liveRate = reading.tier === 'live' ? (reading.quote?.rate ?? null) : null
     const rateTimestamp = reading.tier === 'live' ? reading.quote?.fetchedAt : undefined
+    const liveCardRate = cardRate?.rate ?? null
+    const liveCardSourceLabel = cardRate?.sourceLabel ?? ''
+    const cardRateTimestamp = cardRate?.effectiveAt ?? cardRate?.fetchedAt
 
     const toolSchema = {
         '@context': 'https://schema.org',
@@ -62,7 +82,7 @@ export default async function ArgentinaTouristCalculatorPage() {
                 operatingSystem: 'Web',
                 offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
                 description:
-                    "Free calculator pairing Peanut's live Mercado Pago QR rate (no DNI required) with a hypothetical foreign card fee scenario in Argentina.",
+                    "Free calculator comparing Peanut's live Mercado Pago QR rate (no DNI required) against a foreign card in Argentina.",
                 publisher: { '@id': `${BASE_URL}/#organization` },
             },
             {
@@ -81,22 +101,21 @@ export default async function ArgentinaTouristCalculatorPage() {
     }
 
     return (
-        <StarLpPage>
+        <StarLpPage marketingPage="qr-argentina">
             <JsonLd data={toolSchema} />
-            <section className="bg-background-page px-4 pt-24 pb-16 md:px-8 md:pt-32">
-                <div className="mx-auto mb-10 max-w-3xl text-center">
-                    <p className="mb-3 text-label-m tracking-wide text-foreground-secondary uppercase">
-                        Free Travel Tool · Live ARS/USD Rate
+            <div className="relative">
+                <HeroBackNav fallbackHref="/qr-payments/argentina" />
+                <Band ground="pink" width="hub" align="center" className="pt-16 pb-6 md:pt-16 md:pb-8">
+                    <SectionTitle as="h1">Argentina Tourist Payment Calculator</SectionTitle>
+                    <p className="mx-auto mt-3 max-w-xl text-body-m text-foreground-over-color-primary md:text-body-l">
+                        Compare Mercado Pago QR with Peanut against your foreign card. Passport only, no DNI.
                     </p>
-                    <h1 className="text-heading-l text-foreground-primary md:text-heading-xl">
-                        Argentina Tourist Payment Calculator
-                    </h1>
-                    <p className="mt-4 text-body-l text-foreground-secondary">
-                        Compare paying Mercado Pago merchant QR codes with Peanut (no DNI, passport only) against your
-                        foreign credit or debit card. Adjust your bank&apos;s FX fee to estimate your trip cost.
-                    </p>
-                </div>
+                </Band>
+            </div>
 
+            <StarLpMarquee between={['pink', 'cream']} words={HERO_SEAM} />
+
+            <Band ground="cream" className="pt-6 pb-16 md:pt-8 md:pb-16">
                 <Suspense>
                     <TouristPaymentCalculator
                         countryName="Argentina"
@@ -106,11 +125,14 @@ export default async function ArgentinaTouristCalculatorPage() {
                         liveRate={liveRate}
                         fallbackRate={1200}
                         rateTimestamp={rateTimestamp}
+                        liveCardRate={liveCardRate}
+                        liveCardSourceLabel={liveCardSourceLabel}
+                        cardRateTimestamp={cardRateTimestamp}
                         defaultAmountUsd={1000}
                         defaultCardFxFeePct={3}
                         defaultCardRateGapPct={0}
                         cardRateGapLabel="Assumed card network vs QR rate gap (optional)"
-                        cardRateGapHint="Foreign cards settle at the card MEP rate; adjust 0%–10% to match your bank's daily spread."
+                        cardRateGapHint="Foreign cards settle at the card tourist rate; adjust 0%–10% to match your bank's daily spread."
                         presets={[
                             { label: '$40 Dinner', usd: 40 },
                             { label: '$250 Weekend', usd: 250 },
@@ -125,9 +147,21 @@ export default async function ArgentinaTouristCalculatorPage() {
                         guideLabel="Read the full Mercado Pago without DNI guide"
                     />
                 </Suspense>
-            </section>
+            </Band>
 
             <StarLpFaq id="faq" items={FAQS} inLanguage="en" />
+            <TrustBand text={STAR_LP_TRUST_LINE} />
+            <StarLpMarquee between={['black', 'pink']} ground="sky" words={TRUST_SEAM} />
+            <CloseFold
+                title="Scan it"
+                line="Verify with your passport before you land."
+                cta={
+                    <StarLpCta qrPlacement="close" ground="pink">
+                        Create an account
+                    </StarLpCta>
+                }
+            />
+            <StarLpMarquee between={['pink', 'black']} words={CLOSE_SEAM} />
         </StarLpPage>
     )
 }
