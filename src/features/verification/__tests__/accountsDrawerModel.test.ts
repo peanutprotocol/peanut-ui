@@ -374,6 +374,25 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         })
         expect(mixed.sharedStep).toBeUndefined()
 
+        // Distinct non-unified actions (e.g. base ToS vs SEPA v2 ToS) stay distinct even if an open informationRequest is attached
+        const openIr = {
+            id: 'ir-1',
+            provider: 'bridge' as const,
+            state: 'open' as const,
+            deadline: null,
+            onExpiry: 'close_request' as const,
+            itemCount: 1,
+        }
+        const distinctTosWithIr = model({
+            report: report({
+                USD: e('action_required', { action: 'accept-tos', informationRequest: openIr }),
+                EUR: e('action_required', { action: 'accept-tos-sepa', informationRequest: openIr }),
+                GBP: e('ready'),
+                MXN: e('ready'),
+            }),
+        })
+        expect(distinctTosWithIr.sharedStep).toBeUndefined()
+
         // A working bank account already available: no shared step promotion
         const withWorking = model({
             ...holding('ACH_US'),

@@ -237,6 +237,7 @@ export interface paths {
                         /** Format: uuid */
                         advertisingId?: string;
                         advertisingIdState?: "present" | "none" | "unknown";
+                        appleAttributionToken?: string;
                         /** Format: uuid */
                         installationId: string;
                         /** Format: date-time */
@@ -17424,6 +17425,7 @@ export interface paths {
                 header: {
                     Authorization: string;
                     "api-key"?: string;
+                    "x-kyc-client"?: string;
                 };
                 path?: never;
                 cookie?: never;
@@ -17511,8 +17513,7 @@ export interface paths {
                                     };
                                 };
                                 informationRequests?: {
-                                    /** Format: date-time */
-                                    deadline: string;
+                                    deadline: string | null;
                                     id: string;
                                     itemCount: number;
                                     onExpiry: "pause_account" | "close_request";
@@ -18888,6 +18889,7 @@ export interface paths {
                 header: {
                     Authorization: string;
                     "api-key"?: string;
+                    "x-kyc-client"?: string;
                 };
                 path: {
                     id: string;
@@ -18935,19 +18937,36 @@ export interface paths {
                          *     }
                          */
                         "application/json": {
-                            /** Format: date-time */
-                            deadline: string;
+                            deadline: string | null;
                             id: string;
                             itemCount: number;
                             items: {
-                                answerKinds: ("text" | "document")[];
+                                answerKinds: ("text" | "document" | "fields")[];
+                                fields?: {
+                                    checks?: string[];
+                                    countryField?: string;
+                                    everyStatus?: boolean;
+                                    format?: ("ssn" | "cuit" | "cpf" | "rut" | "curp" | "cc") | null;
+                                    key: string;
+                                    kind: "choice" | "select" | "occupation" | "country" | "place" | "text" | "phone" | "taxId" | "toggle";
+                                    locked?: boolean;
+                                    masked?: boolean;
+                                    optionLabels?: {
+                                        [key: string]: string;
+                                    };
+                                    options?: string[];
+                                    required: boolean;
+                                    value: string | null;
+                                }[];
                                 id: string;
+                                maxFiles?: number;
                                 question: string;
-                                template: "source_of_funds" | "occupation" | "account_purpose" | "expected_activity" | "proof_of_address" | "identity_document" | "payment_purpose" | "sender_relationship" | "other";
+                                template: "source_of_funds" | "occupation" | "account_purpose" | "expected_activity" | "proof_of_address" | "identity_document" | "payment_purpose" | "sender_relationship" | "other" | "tax_id" | "birth_details" | "nationality";
                             }[];
                             onExpiry: "pause_account" | "close_request";
                             /** @enum {string} */
                             provider: "bridge";
+                            residence?: string | null;
                             /** Format: date-time */
                             since: string;
                             state: "preparing" | "open" | "in_review";
@@ -18969,9 +18988,12 @@ export interface paths {
                     content: {
                         "application/json": {
                             code: string;
+                            fieldErrors?: {
+                                [key: string]: string;
+                            };
                             itemId?: string;
                             message: string;
-                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small" | "missing_fields" | "invalid_field";
                         };
                     };
                 };
@@ -19000,6 +19022,7 @@ export interface paths {
                 header: {
                     Authorization: string;
                     "api-key"?: string;
+                    "x-kyc-client"?: string;
                 };
                 path: {
                     id: string;
@@ -19048,9 +19071,12 @@ export interface paths {
                     content: {
                         "application/json": {
                             code: string;
+                            fieldErrors?: {
+                                [key: string]: string;
+                            };
                             itemId?: string;
                             message: string;
-                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small" | "missing_fields" | "invalid_field";
                         };
                     };
                 };
@@ -19062,9 +19088,12 @@ export interface paths {
                     content: {
                         "application/json": {
                             code: string;
+                            fieldErrors?: {
+                                [key: string]: string;
+                            };
                             itemId?: string;
                             message: string;
-                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small" | "missing_fields" | "invalid_field";
                         };
                     };
                 };
@@ -19076,9 +19105,12 @@ export interface paths {
                     content: {
                         "application/json": {
                             code: string;
+                            fieldErrors?: {
+                                [key: string]: string;
+                            };
                             itemId?: string;
                             message: string;
-                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small" | "missing_fields" | "invalid_field";
                         };
                     };
                 };
@@ -19090,9 +19122,12 @@ export interface paths {
                     content: {
                         "application/json": {
                             code: string;
+                            fieldErrors?: {
+                                [key: string]: string;
+                            };
                             itemId?: string;
                             message: string;
-                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small" | "missing_fields" | "invalid_field";
                         };
                     };
                 };
@@ -19104,9 +19139,12 @@ export interface paths {
                     content: {
                         "application/json": {
                             code: string;
+                            fieldErrors?: {
+                                [key: string]: string;
+                            };
                             itemId?: string;
                             message: string;
-                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small" | "missing_fields" | "invalid_field";
                         };
                     };
                 };
@@ -19118,9 +19156,12 @@ export interface paths {
                     content: {
                         "application/json": {
                             code: string;
+                            fieldErrors?: {
+                                [key: string]: string;
+                            };
                             itemId?: string;
                             message: string;
-                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small";
+                            problem?: "missing_item" | "unknown_item" | "missing_text" | "text_too_long" | "missing_document" | "too_many_files" | "file_type" | "file_too_large" | "files_too_large" | "image_too_small" | "missing_fields" | "invalid_field";
                         };
                     };
                 };
@@ -21720,6 +21761,7 @@ export interface paths {
                 header: {
                     Authorization: string;
                     "api-key"?: string;
+                    "x-kyc-client"?: string;
                 };
                 path?: never;
                 cookie?: never;
@@ -21930,6 +21972,7 @@ export interface paths {
                     Authorization: string;
                     "api-key"?: string;
                     "x-residence-format"?: string;
+                    "x-kyc-client"?: string;
                 };
                 path?: never;
                 cookie?: never;
@@ -22017,8 +22060,7 @@ export interface paths {
                                     };
                                 };
                                 informationRequests?: {
-                                    /** Format: date-time */
-                                    deadline: string;
+                                    deadline: string | null;
                                     id: string;
                                     itemCount: number;
                                     onExpiry: "pause_account" | "close_request";
@@ -22327,10 +22369,13 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        attStatus?: "authorized" | "denied" | "restricted" | "not_determined";
                         enabled: boolean;
                         /** Format: uuid */
+                        idfa?: string;
+                        /** Format: uuid */
                         installationId?: string;
-                        source?: "signup" | "settings";
+                        source?: "signup" | "settings" | "att";
                         userAgent?: string;
                     };
                 };

@@ -26,7 +26,8 @@ import { upliftTriggerFromGate } from '@/utils/eea-uplift.utils'
 import { formatUsdcBalance } from '@/utils/balance.utils'
 import { addMoneyCountryUrl } from '@/utils/native-routes'
 import { useTranslations } from 'next-intl'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
+import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
 import { useQueryState, useQueryStates, parseAsString, parseAsStringEnum } from 'nuqs'
 import posthog from 'posthog-js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
@@ -132,7 +133,8 @@ export function useBridgeBankFlow() {
     // unrelated jurisdiction (e.g. a ghost BANK_TRANSFER_AR row) can't keep
     // this page in a "Setting up your account…" wait loop. Unknown country
     // → undefined → falls back to channel-only filter.
-    const { gateFor, nextActions } = useCapabilities()
+    const router = useRouter()
+    const { capabilities, gateFor, nextActions } = useCapabilities()
     const bankRegionIntent = useBankRegionIntent()
     const bankCountry = useMemo(() => railJurisdictionForBank(selectedCountry?.id), [selectedCountry?.id])
     const gate = useMemo(() => gateFor('deposit', { channel: 'bank', country: bankCountry }), [gateFor, bankCountry])
@@ -143,7 +145,13 @@ export function useBridgeBankFlow() {
     // gate's `advisory`). The rail works until that date, so the deposit never
     // waits on it: inside the heads-up window the screen shows a notice, and the verification starts
     // from the Home and Accounts task cards (PendingVerificationTasks).
-    const advisoryDeadline = headsUpDeadline(gate.kind === 'ready' ? gate.advisory?.effectiveDate : undefined)
+    const bankRequest = capabilities?.features?.bank?.informationRequest
+    const advisoryDeadline = headsUpDeadline(
+        gate.kind === 'ready'
+            ? (gate.advisory?.effectiveDate ??
+                  (bankRequest?.state === 'open' ? (bankRequest.deadline ?? undefined) : undefined))
+            : undefined
+    )
     const { guardWithTos, showBridgeTos, hideTos } = useTosGuard()
     const gateActions = useGateActions(sumsubFlow)
 
@@ -282,6 +290,10 @@ export function useBridgeBankFlow() {
              */
             if (remedy === 'wait') {
                 pendingModal.open()
+                return
+            }
+            if (remedy === 'information-request' && gate.kind === 'fixable-rejection' && gate.informationRequestId) {
+                router.push(informationRequestHref(gate.informationRequestId))
                 return
             }
             if (remedy === 'accept-tos') {

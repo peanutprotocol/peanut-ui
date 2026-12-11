@@ -306,7 +306,7 @@ it('requests the compact residence contract and exposes nested country/status to
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(mockApiFetch).toHaveBeenCalledWith(
         '/users/me',
-        expect.objectContaining({ headers: { 'x-residence-format': 'compact' } })
+        expect.objectContaining({ headers: { 'x-residence-format': 'compact', 'x-kyc-client': '4' } })
     )
     expect(result.current.data?.residence?.verified?.country).toBe('PT')
     expect(result.current.data?.residence?.declared?.status).toBe('COLLECTING')

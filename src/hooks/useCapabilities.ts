@@ -215,11 +215,14 @@ export function useCapabilities(): UseCapabilitiesResult {
     const gateFor = useCallback(
         (op: RailOperation, scope?: GateScope): GateState =>
             deriveGate(
-                { ...capabilityStateForProfile(user, isFetchingUser), features: capabilities.features },
+                {
+                    ...capabilityStateForProfile(user ? { ...user, capabilities } : user, isFetchingUser),
+                    features: capabilities.features,
+                },
                 op,
                 scope
             ),
-        [user, isFetchingUser, capabilities.features]
+        [user, capabilities, isFetchingUser]
     )
 
     const bankRails = useCallback(

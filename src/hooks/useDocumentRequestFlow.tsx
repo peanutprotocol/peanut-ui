@@ -1,12 +1,16 @@
 'use client'
 
 import { useCallback, useState, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
+import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
+import { useCapabilities } from '@/hooks/useCapabilities'
 import { useEeaUpliftFunnel } from '@/hooks/useEeaUpliftFunnel'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import type { NextAction } from '@/types/capabilities'
 import { upliftTriggerFromAdvisory } from '@/utils/eea-uplift.utils'
 import { bridgeDocumentActionKey, isBridgeDocumentTask } from '@/utils/bridge-tasks.utils'
+import { isNonUnifiedBridgeAction } from '@/utils/capability-gate'
 
 /**
  * Starts a Sumsub step from wherever it is shown: the task card or the Home
@@ -29,6 +33,8 @@ export function useDocumentRequestFlow(): {
     error: string | null
     modals: ReactNode
 } {
+    const router = useRouter()
+    const openBankRequest = useCapabilities()?.capabilities?.features?.bank?.informationRequest
     const [startedTaskKey, setStartedTaskKey] = useState<string | null>(null)
     const {
         trackStarted: trackUpliftStarted,
@@ -44,6 +50,16 @@ export function useDocumentRequestFlow(): {
     const start = useCallback(
         (task: NextAction, reasonCode?: string, provider: 'BRIDGE' | 'MANTECA' = 'BRIDGE') => {
             setStartedTaskKey(task.key)
+            const actionKey = isBridgeDocumentTask(task) ? bridgeDocumentActionKey(task) : task.key
+            if (
+                provider === 'BRIDGE' &&
+                openBankRequest?.state === 'open' &&
+                !isNonUnifiedBridgeAction(task) &&
+                !isNonUnifiedBridgeAction(actionKey)
+            ) {
+                router.push(informationRequestHref(openBankRequest.id))
+                return
+            }
             const upliftTrigger = task.effectiveDate
                 ? upliftTriggerFromAdvisory({
                       effectiveDate: task.effectiveDate,
@@ -65,7 +81,7 @@ export function useDocumentRequestFlow(): {
                 void handleSelfHealResubmit('BRIDGE', task.requirementKey)
             }
         },
-        [handleSelfHealResubmit, handleFixableRejection, trackUpliftStarted]
+        [router, openBankRequest, handleSelfHealResubmit, handleFixableRejection, trackUpliftStarted]
     )
 
     return {

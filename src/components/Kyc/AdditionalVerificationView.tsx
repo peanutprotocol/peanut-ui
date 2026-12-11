@@ -103,11 +103,13 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
               : bankReady
                 ? 'ready'
                 : 'done'
-        const bubbleIcon = nativeStepPending ? 'user-id' : bankInReview ? 'clock' : 'check-circle'
-        const bubbleColor = nativeStepPending || bankInReview ? 'yellow' : 'green'
-        const destination = bankReady ? '/add-money' : IDENTITY_ROUTE
-        const description = bankInReview ? t('inReviewDescription') : t(`${panel}.description`)
-        const ctaLabel = bankInReview ? t('done.cta') : t(`${panel}.cta`)
+        const isReviewPanel = panel === 'inReview' || panel === 'selfieInReview'
+        const bubbleIcon = nativeStepPending ? 'user-id' : isReviewPanel ? 'clock' : 'check-circle'
+        const bubbleColor = nativeStepPending || isReviewPanel ? 'yellow' : 'green'
+        const destination = panel === 'ready' ? '/add-money' : IDENTITY_ROUTE
+        const description =
+            panel === 'inReview' || panel === 'selfieInReview' ? t('inReviewDescription') : t(`${panel}.description`)
+        const ctaLabel = panel === 'inReview' || panel === 'selfieInReview' ? t('done.cta') : t(`${panel}.cta`)
         return (
             <PageStack gap="6">
                 <NavHeader title={t('title')} onPrev={handleBack} />

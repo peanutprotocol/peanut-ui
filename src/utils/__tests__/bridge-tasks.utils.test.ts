@@ -1,9 +1,11 @@
 import {
     ADVISORY_FINAL_WEEK_DAYS,
     ADVISORY_HEADS_UP_WINDOW_DAYS,
+    bankInformationRequestTask,
     bridgeTaskDismissalKey,
     hasNativeBridgeStep,
     headsUpDeadline,
+    INFORMATION_REQUEST_BANK_TASK_KEY,
     isCardDocumentTask,
     isInFinalWeek,
     offersBridgeSelfie,
@@ -179,6 +181,68 @@ describe('selectHomeTasks — one CTA surface on Home', () => {
         expect(isInFinalWeek(due(ADVISORY_FINAL_WEEK_DAYS), now)).toBe(true)
         expect(isInFinalWeek(due(ADVISORY_FINAL_WEEK_DAYS + 1), now)).toBe(false)
         expect(isInFinalWeek(undefined, now)).toBe(false)
+    })
+
+    describe('bankInformationRequestTask', () => {
+        const openReq = (deadline: string | null) => ({
+            id: 'creq_1',
+            provider: 'bridge' as const,
+            state: 'open' as const,
+            deadline,
+            onExpiry: 'pause_account' as const,
+            itemCount: 1,
+        })
+
+        it('returns a dated task when bank is active (on) and deadline is within 30 days', () => {
+            const report = emptyReport()
+            report.bank = { state: 'on', accounts: {}, informationRequest: openReq(due(10)) }
+            const task = bankInformationRequestTask(report, now)
+            expect(task).toEqual({
+                key: INFORMATION_REQUEST_BANK_TASK_KEY,
+                kind: 'questions',
+                purpose: 'bridge-information-request',
+                effectiveDate: due(10),
+            })
+            expect(selectHomeTasks([], report, now).largeTasks).toContainEqual(task)
+        })
+
+        it('returns an undated due-now task when bank is active (on) and deadline is null', () => {
+            const report = emptyReport()
+            report.bank = { state: 'on', accounts: {}, informationRequest: openReq(null) }
+            const task = bankInformationRequestTask(report, now)
+            expect(task).toEqual({
+                key: INFORMATION_REQUEST_BANK_TASK_KEY,
+                kind: 'questions',
+                purpose: 'bridge-information-request',
+            })
+            expect(task?.effectiveDate).toBeUndefined()
+            expect(selectHomeTasks([], report, now).largeTasks).toContainEqual(task)
+        })
+
+        it('returns null when bank is active (on) and deadline is >30 days out', () => {
+            const report = emptyReport()
+            report.bank = { state: 'on', accounts: {}, informationRequest: openReq(due(45)) }
+            expect(bankInformationRequestTask(report, now)).toBeNull()
+        })
+
+        it('returns a due-now task when bank is not active and no other account works', () => {
+            const report = emptyReport()
+            report.bank = { state: 'setting_up', accounts: {}, informationRequest: openReq(null) }
+            const task = bankInformationRequestTask(report, now)
+            expect(task).toEqual({
+                key: INFORMATION_REQUEST_BANK_TASK_KEY,
+                kind: 'questions',
+                purpose: 'bridge-information-request',
+            })
+            expect(selectHomeTasks([], report, now).largeTasks).toContainEqual(task)
+        })
+
+        it('returns null when bank is not active but another account works', () => {
+            const report = emptyReport()
+            report.local = { state: 'on', accounts: { ARS: { state: 'on' } } }
+            report.bank = { state: 'setting_up', accounts: {}, informationRequest: openReq(null) }
+            expect(bankInformationRequestTask(report, now)).toBeNull()
+        })
     })
 })
 

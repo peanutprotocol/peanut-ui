@@ -18,6 +18,7 @@ import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositAccountView, DepositCorridor, UnavailableCorridor } from '@/features/deposit-accounts/types'
 import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
+import { isNonUnifiedBridgeAction } from '@/utils/capability-gate'
 import { waitIsLate } from './waitIsLate'
 
 /** What the link beside a row does. */
@@ -156,6 +157,7 @@ function stepLink(
 
 function stepKeyOf(entry: FeatureReportEntry): string | null {
     if (isBankPostalCodeStep(entry)) return 'postal:invalid_bank_postal_code'
+    if (entry.state === 'action_required' && isNonUnifiedBridgeAction(entry.action)) return entry.action ?? null
     if (entry.informationRequest?.state === 'open') return `info-request:${entry.informationRequest.id}`
     return entry.action ?? null
 }

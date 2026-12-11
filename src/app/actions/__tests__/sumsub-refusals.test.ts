@@ -46,7 +46,7 @@ describe('initiateSumsubKyc — Smart Paperwork Verification users', () => {
         await initiateSumsubKyc({ regionIntent: 'EU' })
         expect(mockFetch).toHaveBeenCalledWith(
             '/users/identity',
-            expect.objectContaining({ headers: expect.objectContaining({ 'x-kyc-client': '3' }) })
+            expect.objectContaining({ headers: expect.objectContaining({ 'x-kyc-client': '4' }) })
         )
     })
 
@@ -156,7 +156,7 @@ describe('initiateSumsubKyc — backend refusals', () => {
         expect(mockFetch).toHaveBeenCalledWith(
             '/users/identity',
             expect.objectContaining({
-                headers: { 'x-residence-format': 'compact', 'x-kyc-client': '3' },
+                headers: { 'x-residence-format': 'compact', 'x-kyc-client': '4' },
             })
         )
     })
@@ -183,7 +183,7 @@ describe('restartIdentityVerification — wire shape', () => {
             '/users/identity/restart',
             expect.objectContaining({
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'x-residence-format': 'compact', 'x-kyc-client': '3' },
+                headers: { 'Content-Type': 'application/json', 'x-residence-format': 'compact', 'x-kyc-client': '4' },
                 body: JSON.stringify({ regionIntent: 'LATAM' }),
             })
         )
@@ -496,7 +496,7 @@ describe('KYC client version on every request', () => {
         respondWith(200, { token: 'token', applicantId: 'app', targetCountry: 'PT' })
         await call()
         expect(mockFetch).toHaveBeenCalledTimes(1)
-        expect(mockFetch.mock.calls[0][1]?.headers).toMatchObject({ 'x-kyc-client': '3' })
+        expect(mockFetch.mock.calls[0][1]?.headers).toMatchObject({ 'x-kyc-client': '4' })
     })
 })
 

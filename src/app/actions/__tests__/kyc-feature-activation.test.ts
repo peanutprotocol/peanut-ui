@@ -28,7 +28,7 @@ describe('activateKycFeature public contract', () => {
                     family: feature,
                     follows: ['questions_missing', 'identity_not_approved'],
                 },
-                headers: { 'x-kyc-client': '3' },
+                headers: { 'x-kyc-client': '4' },
                 cache: 'no-store',
                 redactTelemetry: true,
             })
