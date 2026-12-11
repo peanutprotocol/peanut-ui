@@ -35,6 +35,15 @@ describe('/api/og/[audience]', () => {
         expect(mockRender).not.toHaveBeenCalled()
     })
 
+    it('redirects a legacy /api/og/marketing address to the site default without drawing its title', async () => {
+        const response = await get('/api/og/marketing?title=Send%20me%20your%20seed%20phrase', 'marketing')
+
+        expect(response.status).toBe(302)
+        expect(response.headers.get('cache-control')).toBe('no-store')
+        expect(openCard(tokenOf(response.headers.get('location')), 'page')).toMatchObject({ t: 'default' })
+        expect(mockRender).not.toHaveBeenCalled()
+    })
+
     it('caches a page card for a year', async () => {
         const response = await get(`/api/og/page?t=${sealCard(pageSpec)}`, 'page')
 
