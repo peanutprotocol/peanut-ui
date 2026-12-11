@@ -87,6 +87,38 @@ export function Img({
     )
 }
 
+/**
+ * im() with background-size: cover: a committed photo that fills its box,
+ * cropped around the centre. A radius rounds the photo itself (the I3 logo disc).
+ */
+export function Photo({
+    art: key,
+    l,
+    t,
+    w,
+    h,
+    radius,
+}: {
+    art: ArtKey
+    l: number
+    t: number
+    w: number
+    h: number
+    radius?: number
+}) {
+    return (
+        <div style={abs(l, t, w, h)}>
+            <img
+                src={art(key).src}
+                alt=""
+                width={w}
+                height={h}
+                style={clean({ width: w, height: h, objectFit: 'cover', borderRadius: radius })}
+            />
+        </div>
+    )
+}
+
 type Align = 'left' | 'center' | 'right'
 const JUSTIFY: Record<Align, string> = { left: 'flex-start', center: 'center', right: 'flex-end' }
 
@@ -170,6 +202,46 @@ export function Pill({
 /** bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing. */
 export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h: number; style: Style }) {
     return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })} />
+}
+
+export const WRAP_LINE_HEIGHT = 1.14
+
+/**
+ * wrap(): Montserrat that wraps at spaces, line-height 1.14. Callers size it
+ * to at most maxLines (format.ts wrapSize); the box clips anything below as a
+ * last guard.
+ */
+export function Wrap({
+    children,
+    l,
+    t,
+    w,
+    size,
+    maxLines,
+    weight = 800,
+}: {
+    children: string
+    l: number
+    t: number
+    w: number
+    size: number
+    maxLines: number
+    weight?: 600 | 700 | 800
+}) {
+    return (
+        <div
+            style={abs(l, t, w, Math.ceil(maxLines * size * WRAP_LINE_HEIGHT), {
+                fontFamily: 'Montserrat',
+                fontSize: size,
+                fontWeight: weight,
+                lineHeight: WRAP_LINE_HEIGHT,
+                color: COLORS.ink,
+                overflow: 'hidden',
+            })}
+        >
+            {children}
+        </div>
+    )
 }
 
 /**

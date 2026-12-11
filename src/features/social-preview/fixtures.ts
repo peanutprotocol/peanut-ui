@@ -1,4 +1,4 @@
-import type { Money, Person, PreviewSubject } from './types'
+import type { CreatorArt, Money, Person, PreviewSubject } from './types'
 
 /*
  * Every card the gallery (/dev/social-previews), the render diff and the tests
@@ -22,6 +22,14 @@ export const EDGE = {
 } as const
 
 const KONRAD: Person = { name: 'konrad' }
+
+// Nita's creator card as src/features/creator-pages/link-preview.ts builds it from her registry entry;
+// a creator-pages test keeps these copies equal to the registry
+const NITA_ART: CreatorArt = { paper: 'e1-paper', wordmark: 'e1-nita-wordmark', cutout: 'e1-nita-cutout' }
+const nita = (id: string, locale: string, title: string, line: string, cta: string): PreviewFixture => ({
+    id,
+    subject: { kind: 'creator', username: 'juanacervio', locale, card: { title, art: NITA_ART, line, cta } },
+})
 // the mock's badge: MOST_RESTAURANTS_DEVCON draws public/badges/foodie.svg
 const FOODIE = { code: 'MOST_RESTAURANTS_DEVCON', name: 'Foodie' }
 
@@ -71,4 +79,16 @@ export const FIXTURES: PreviewFixture[] = [
         id: 'I4.png-art',
         subject: { kind: 'invite', inviter: KONRAD, badge: { code: 'OFFRAMP_USER', name: 'Offramp' } },
     },
+
+    // I2 creator, in the page's language (mock parity: es-AR, Nita)
+    nita('I2', 'es-ar', 'Invitación de Nita', 'Yo cobro del exterior con Peanut.', 'Sumate con Nita'),
+    nita('I2.en', 'en', 'Nita’s invite', 'I get paid from abroad with Peanut.', 'Join with Nita'),
+    nita('I2.es-419', 'es-419', 'Invitación de Nita', 'Cobro del exterior con Peanut.', 'Únete con Nita'),
+    nita('I2.pt-BR', 'pt-br', 'Convite da Nita', 'Eu recebo do exterior com o Peanut.', 'Entre com a Nita'),
+    // a creator page without its own card: I1 with the creator as the inviter
+    { id: 'I2.no-card', subject: { kind: 'creator', username: 'squirrel', locale: 'es-ar' } },
+    // I3 merchant (mock parity: Stain Coffee)
+    { id: 'I3', subject: { kind: 'merchant', slug: 'stain' } },
+    // a photo and no logo file: no disc
+    { id: 'I3.no-logo', subject: { kind: 'merchant', slug: 'badigitalnomads' } },
 ]

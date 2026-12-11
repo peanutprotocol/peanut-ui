@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import type { ArtKey } from './render/art'
 
 /*
  * Social preview (Open Graph card) types. Plan and rulings: mono
@@ -48,8 +49,8 @@ export type PreviewSubject =
       } & Started)
     | ({ kind: 'invite'; inviter: Person; badge?: { code: string; name: string } } & Started)
     | ({ kind: 'profile'; person: Person } & Started)
-    // the landing-page language rule, not the initiator's (ruling 5)
-    | { kind: 'creator'; username: string; locale: string }
+    // the landing-page language rule, not the initiator's (ruling 5); card: the creator's own I2, in that language
+    | { kind: 'creator'; username: string; locale: string; card?: CreatorCardInput }
     | { kind: 'merchant'; slug: string }
     | { kind: 'app' }
     | {
@@ -86,6 +87,16 @@ type Base = { v: 1; audience: Audience; locale: CardLocale; alt: string }
 /** A badge's committed art, by badge code (render/art.ts resolves it) */
 export type BadgeArtKey = `badge:${string}`
 
+/** A creator card's art (I2): the paper ground, the creator's wordmark and their cut-out photo */
+export type CreatorArt = { paper: ArtKey; wordmark: ArtKey; cutout: ArtKey }
+
+/**
+ * What a creator page says about its own card, in the page's language. It
+ * arrives in the subject because only web-only code may read the creator
+ * registry (eslint WEB_ONLY_FEATURE_IMPORT_RESTRICTION).
+ */
+export type CreatorCardInput = { title: string; art: CreatorArt; line: string; cta: string }
+
 // One member per template. Each card PR adds its template here and to CARD_TEMPLATES.
 export type CardSpec = Base &
     (
@@ -99,10 +110,19 @@ export type CardSpec = Base &
               line: string
               cta: string
           } // I4
+        | { t: 'creator'; art: CreatorArt; line: string; cta: string } // I2
+        // the Knerd word arrives in the spec, as on I1: templates hold no text
+        | { t: 'merchant'; name: string; word: string; photo?: ArtKey; logo?: ArtKey; line: string } // I3
     )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
-export const CARD_TEMPLATES: Record<CardSpec['t'], true> = { default: true, invite: true, badge: true }
+export const CARD_TEMPLATES: Record<CardSpec['t'], true> = {
+    default: true,
+    invite: true,
+    badge: true,
+    creator: true,
+    merchant: true,
+}
 
 export type CardResult = {
     spec: CardSpec

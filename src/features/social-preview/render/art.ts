@@ -18,6 +18,14 @@ export const ART_FILES = {
     star: 'src/assets/illustrations/star.svg',
     sparkle: 'src/assets/illustrations/sparkle.svg',
     'peanut-waving-hello': 'src/features/social-preview/assets/peanut-waving-hello.png',
+    // creator card (I2): Nita's page art (ruling 11)
+    'e1-paper': 'public/creator-pages/juanacervio/e1-paper.jpg',
+    'e1-nita-wordmark': 'src/features/social-preview/assets/e1-nita-wordmark.png',
+    'e1-nita-cutout': 'src/features/social-preview/assets/e1-nita-cutout.png',
+    // merchant card (I3): the merchant page's own photos; BA Digital Nomads has no logo file
+    'merchant:stain:photo': 'public/merchants/stain/timeout-hero.jpg',
+    'merchant:stain:logo': 'public/merchants/stain/profile.jpg',
+    'merchant:badigitalnomads:photo': 'public/merchants/badigitalnomads/coworking.jpg',
 } as const
 
 /** A fixed art file, or a badge's art (public/badges, through the badge manifest) */
@@ -25,7 +33,7 @@ export type ArtKey = keyof typeof ART_FILES | BadgeArtKey
 /** A data URI and the file's natural size, for contain-fitting inside a box */
 export type Art = { src: string; width: number; height: number }
 
-const MIME = { '.svg': 'image/svg+xml', '.png': 'image/png' } as const
+const MIME = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' } as const
 
 const loaded = new Map<ArtKey, Art>()
 
@@ -58,9 +66,21 @@ function svgSize(svg: string): [number, number] {
     return [width, height]
 }
 
-// PNG keeps its size in the IHDR chunk; JPEG art arrives with the photo cards (sp3, sp8)
+// PNG keeps its size in the IHDR chunk; JPEG in its start-of-frame segment
 function rasterSize(bytes: Buffer): [number, number] {
-    const isPng = bytes.readUInt32BE(0) === 0x89504e47
-    if (!isPng) throw new Error('social preview art: only PNG raster art is registered')
-    return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)]
+    if (bytes.readUInt32BE(0) === 0x89504e47) return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)]
+    if (bytes.readUInt16BE(0) === 0xffd8) return jpegSize(bytes)
+    throw new Error('social preview art: only PNG and JPEG raster art is registered')
+}
+
+// walks the segments after SOI; SOF0-SOF15 (not DHT C4, JPG C8, DAC CC) hold height, then width
+function jpegSize(bytes: Buffer): [number, number] {
+    let at = 2
+    while (at + 9 < bytes.length && bytes[at] === 0xff) {
+        const marker = bytes[at + 1]
+        if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc)
+            return [bytes.readUInt16BE(at + 7), bytes.readUInt16BE(at + 5)]
+        at += 2 + bytes.readUInt16BE(at + 2)
+    }
+    throw new Error('social preview art: a JPEG without a frame header')
 }
