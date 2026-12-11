@@ -99,7 +99,7 @@
         "scanQr": "Scan QR"
     },
     "home": {
-        "rewards": "Points",
+        "rewards": "Rewards",
         "activation": {
             "verificationIssue": {
                 "title": "Verification issue"
@@ -679,11 +679,6 @@
                 "isFatca": "US citizen or tax resident",
                 "isFep": "UIF reporting duty",
                 "idNationality": "Nationality on your ID"
-            }
-        },
-        "iosCopy": {
-            "menu": {
-                "rewards": "Network"
             }
         }
     },
