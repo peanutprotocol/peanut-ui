@@ -96,6 +96,13 @@ export interface AccountsDrawerModel {
      * support, as the one-account drawer does (`waitIsLate`)
      */
     lateWait: boolean
+    /**
+     * When no bank account works yet and every "Action needed" bank row points to the exact same step
+     * (e.g. one Bridge proof-of-address or terms step), the drawer promotes that step to its primary CTA.
+     */
+    sharedStep?: AccountRow
+    /** True when two or more bank rows share `sharedStep`, so the drawer explains one step unlocks them. */
+    sharedStepMultiple?: boolean
 }
 
 export interface AccountsDrawerInput {
@@ -145,6 +152,12 @@ function stepLink(
     // a closed account, like a refused one, reopens only through support
     if (word === 'not_approved' || word === 'closed') return { link: 'support' }
     return {}
+}
+
+function stepKeyOf(entry: FeatureReportEntry): string | null {
+    if (isBankPostalCodeStep(entry)) return 'postal:invalid_bank_postal_code'
+    if (entry.informationRequest?.state === 'open') return `info-request:${entry.informationRequest.id}`
+    return entry.action ?? null
 }
 
 /**
@@ -229,6 +242,15 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         (row.word === 'getting_ready' || row.word === 'under_review') &&
         waitIsLate(entryOf(report, row.currency).since, input.now)
     const allWords = [...words, ...transfers.map((row) => row.word)]
+    const hasWorkingBank = words.includes('available')
+    const actionMine = mine.filter((row) => row.word === 'action_needed')
+    const sharedStepKeys =
+        !locked && !hasWorkingBank && actionMine.length > 0 && actionMine.every((row) => row.link === 'step')
+            ? new Set(actionMine.map((row) => stepKeyOf(entryOf(report, row.currency))))
+            : null
+    const sharedStep =
+        sharedStepKeys && sharedStepKeys.size === 1 && !sharedStepKeys.has(null) ? actionMine[0] : undefined
+
     return {
         word: accountsGroupWord(report, Object.fromEntries(heldRows.map((row) => [row.currency, row.word]))),
         mine,
@@ -242,7 +264,8 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         // a review has no set time: while no bank account works, the working route keeps the user able to add money
         otherWays:
             allWords.includes('not_approved') || (allWords.includes('under_review') && !words.includes('available')),
-        hasWorkingBank: words.includes('available'),
+        hasWorkingBank,
         lateWait: [...mine, ...transfers].some(late),
+        ...(sharedStep ? { sharedStep, sharedStepMultiple: actionMine.length > 1 } : {}),
     }
 }

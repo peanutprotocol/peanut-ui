@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/0_Bruddle/Button'
@@ -74,6 +75,8 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
         selectBridgeTasks(nextActions, capabilities.features).find((action) => action.kind === 'bridge-hosted') ??
         selectBridgeSelfie(nextActions)
     const isSelfie = hostedTask?.purpose === BRIDGE_HOSTED_SELFIE_PURPOSE
+    const wasSelfieRef = useRef(false)
+    if (isSelfie) wasSelfieRef.current = true
     // The hosted task stood down because a Bridge rail carries a Sumsub step:
     // the document Bridge asked for is collected in the app, not at the vendor.
     const nativeStepPending = !hostedTask && hasNativeBridgeStep(nextActions, capabilities.features)
@@ -86,9 +89,25 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
 
     // Loaded, and there is no hosted task to start. Either the app collects
     // the item itself (say so, and point at the upload) or the task is gone:
-    // completed, or the partner stopped asking.
+    // under provider review, ready to open an account, or no longer needed.
     if (!isLoadingCapabilities && !hostedTask) {
-        const panel = nativeStepPending ? 'nativeInstead' : 'done'
+        const bankState = capabilities.features?.bank?.state
+        const bankInReview = bankState === 'setting_up' || bankState === 'pending'
+        const bankReady = bankState === 'on'
+        const panel = nativeStepPending
+            ? 'nativeInstead'
+            : bankInReview
+              ? wasSelfieRef.current
+                  ? 'selfieInReview'
+                  : 'inReview'
+              : bankReady
+                ? 'ready'
+                : 'done'
+        const bubbleIcon = nativeStepPending ? 'user-id' : bankInReview ? 'clock' : 'check-circle'
+        const bubbleColor = nativeStepPending || bankInReview ? 'yellow' : 'green'
+        const destination = bankReady ? '/add-money' : IDENTITY_ROUTE
+        const description = bankInReview ? t('inReviewDescription') : t(`${panel}.description`)
+        const ctaLabel = bankInReview ? t('done.cta') : t(`${panel}.cta`)
         return (
             <PageStack gap="6">
                 <NavHeader title={t('title')} onPrev={handleBack} />
@@ -96,24 +115,21 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
                     <Card
                         className="flex flex-col items-center gap-3 p-4 text-center"
                         data-testid={nativeStepPending ? 'hosted-task-native-instead' : 'hosted-task-done'}
+                        data-state={panel}
                     >
-                        <IconBubble
-                            icon={nativeStepPending ? 'user-id' : 'check-circle'}
-                            size="l"
-                            color={nativeStepPending ? 'yellow' : 'green'}
-                        />
+                        <IconBubble icon={bubbleIcon} size="l" color={bubbleColor} />
                         <p className="text-body-m-semibold">{t(`${panel}.title`)}</p>
-                        <p className="text-body-s text-foreground-secondary">{t(`${panel}.description`)}</p>
+                        <p className="text-body-s text-foreground-secondary">{description}</p>
                         <Button
                             variant="primary"
                             shadowSize="4"
                             className="mt-1"
                             onClick={() => {
                                 track('done', 'tap')
-                                router.replace(IDENTITY_ROUTE)
+                                router.replace(destination)
                             }}
                         >
-                            {t(`${panel}.cta`)}
+                            {ctaLabel}
                         </Button>
                     </Card>
                 </PageStack.Center>
@@ -136,6 +152,11 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
                     </p>
                     {/* The selfie replaces the proof of address: the only thing to have ready is the selfie. */}
                     <KycPrepChecklist items={isSelfie ? ['selfie'] : undefined} />
+                    {isSelfie && (
+                        <p className="text-body-xs text-foreground-secondary" data-testid="hosted-selfie-return-hint">
+                            {t('selfieReturnHint')}
+                        </p>
+                    )}
                     {/* Callout, not a bare <p>: it carries role="alert", so a
                         screen reader hears the failure instead of leaving focus on
                         a CTA that silently did nothing. */}

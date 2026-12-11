@@ -196,6 +196,18 @@ export function AccountsDrawer({
                             {waitMessage}
                         </p>
                     )}
+                    {!workingRouteLeads &&
+                        !waitMessage &&
+                        !model.lateWait &&
+                        model.sharedStep &&
+                        model.sharedStepMultiple && (
+                            <p
+                                className="text-body-m text-foreground-secondary"
+                                data-testid="verification-accounts-shared-step"
+                            >
+                                {t('sharedStepBody')}
+                            </p>
+                        )}
                     <div className="flex flex-col items-start gap-1">
                         {model.lateWait && (
                             <LinkButton onClick={onLateWait}>{tRoot('verification.late.messageUs')}</LinkButton>
@@ -216,6 +228,22 @@ export function AccountsDrawer({
                         >
                             {tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind })}
                         </Button>
+                    ) : model.sharedStep ? (
+                        <>
+                            <Button
+                                variant="primary"
+                                className="w-full"
+                                onClick={() => onLink('step', model.sharedStep!)}
+                                data-testid="verification-shared-step-cta"
+                            >
+                                {linkLabel(model.sharedStep)}
+                            </Button>
+                            <div className="mt-2 flex justify-center">
+                                <LinkButton onClick={onClose} data-testid="verification-accounts-not-now">
+                                    {t('notNow')}
+                                </LinkButton>
+                            </div>
+                        </>
                     ) : (
                         <Button variant="primary" className="w-full" onClick={onClose}>
                             {tCommon('gotIt')}

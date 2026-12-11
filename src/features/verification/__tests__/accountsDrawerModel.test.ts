@@ -356,6 +356,31 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         const m = model({ report: report({}, { ARS: e('pending') }), residenceIso2s: ['AR'] })
         expect(m.transfers).toEqual([])
     })
+
+    it('promotes a single shared Bridge step when all Action needed bank rows share one step and no bank works', () => {
+        const poa = e('action_required', { action: 'sumsub:proof_of_address' })
+        const shared = model({ report: report({ USD: poa, EUR: poa, GBP: poa, MXN: poa }) })
+        expect(shared.sharedStep).toMatchObject({ corridor: 'ACH_US', currency: 'USD', link: 'step' })
+        expect(shared.sharedStepMultiple).toBe(true)
+
+        // Two distinct steps (address vs hosted): no single shared step
+        const mixed = model({
+            report: report({
+                USD: ADDRESS,
+                EUR: e('action_required', { action: 'bridge-hosted:eur' }),
+                GBP: e('ready'),
+                MXN: e('ready'),
+            }),
+        })
+        expect(mixed.sharedStep).toBeUndefined()
+
+        // A working bank account already available: no shared step promotion
+        const withWorking = model({
+            ...holding('ACH_US'),
+            report: report({ USD: e('on'), EUR: poa, GBP: poa, MXN: poa }),
+        })
+        expect(withWorking.sharedStep).toBeUndefined()
+    })
 })
 
 // Release 171 review round 2 (finding 5): a wait of over a week escalates here too, as the one-account drawer does

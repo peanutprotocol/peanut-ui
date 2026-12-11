@@ -172,4 +172,34 @@ describe('review, action and refusal states (Release 172)', () => {
         fireEvent.click(screen.getByTestId('verification-account-link-EUR'))
         expect(onLink).toHaveBeenCalledWith('step', postalRow)
     })
+
+    it('replaces Got it with the shared step primary CTA and a tertiary Not now link when all bank rows share one step', () => {
+        const usdPoa: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'action_needed', link: 'step' }
+        const eurPoa: AccountRow = { corridor: 'SEPA_EU', currency: 'EUR', word: 'action_needed', link: 'step' }
+        const onClose = jest.fn()
+        const onLink = jest.fn()
+        renderWithIntl(
+            <AccountsDrawer
+                open
+                onClose={onClose}
+                model={model([usdPoa, eurPoa], { sharedStep: usdPoa, sharedStepMultiple: true })}
+                providers={{ accounts: 'bridge', transfers: [] }}
+                onLink={onLink}
+                onContactSupport={jest.fn()}
+                onLateWait={jest.fn()}
+                onOtherWays={jest.fn()}
+            />
+        )
+        expect(screen.queryByRole('button', { name: messages.common.gotIt })).toBeNull()
+        expect(screen.getByTestId('verification-accounts-shared-step')).toHaveTextContent(
+            messages.verification.drawers.sharedStepBody
+        )
+        const primary = screen.getByTestId('verification-shared-step-cta')
+        expect(primary).toHaveTextContent(messages.verification.drawers.stepCta)
+        fireEvent.click(primary)
+        expect(onLink).toHaveBeenCalledWith('step', usdPoa)
+
+        fireEvent.click(screen.getByTestId('verification-accounts-not-now'))
+        expect(onClose).toHaveBeenCalledTimes(1)
+    })
 })

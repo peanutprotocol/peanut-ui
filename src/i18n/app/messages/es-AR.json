@@ -45,7 +45,9 @@
             "firstPaymentCardOnlyNote": "Pedí la Peanut Card",
             "firstPaymentHeldCardNote": "Pagá con la tarjeta",
             "firstPaymentHeldCardQrNote": "Pagá con la tarjeta o un QR",
-            "continueIdCheck": "Continuá la verificación"
+            "continueIdCheck": "Continuá la verificación",
+            "addMoneyOpenAccount": "Cuenta en {currency} lista · Copiá los datos",
+            "addMoneyOpenAccounts": "Cuentas listas · Copiá los datos"
         },
         "fundingSetup": {
             "updateTitle": "Actualización de pagos con tarjeta",
@@ -1866,6 +1868,13 @@
         "hostedPrep": {
             "done": {
                 "title": "Acá ya no queda nada por hacer"
+            },
+            "selfieReturnHint": "Al terminar, cerrá la página del navegador para volver a Peanut.",
+            "nativeInstead": {
+                "description": "Nuestro proveedor pidió un documento. La verificación externa no puede recibirlo; cargalo en Verificación."
+            },
+            "ready": {
+                "description": "Configurá una cuenta para obtener tus datos bancarios."
             }
         },
         "correction": {
@@ -2578,7 +2587,8 @@
         },
         "actionSummary": {
             "takeSelfie": "Sacar una selfie"
-        }
+        },
+        "bankReadyToast": "Tus cuentas bancarias están listas. Abrí Agregar dinero para configurar una."
     },
     "informationRequest": {
         "deadlinePause": "Respondé a más tardar el {deadline}. Sin tu respuesta, nuestro proveedor va a pausar esta cuenta después de esa fecha.",

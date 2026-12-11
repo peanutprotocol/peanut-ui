@@ -136,7 +136,9 @@
             "documentsInReview": "Documentos en revisión",
             "continueIdCheck": "Continúa la verificación",
             "selfieRetake": "Hay que tomar otra selfie",
-            "rowStatus": "{name} · {status}"
+            "rowStatus": "{name} · {status}",
+            "addMoneyOpenAccount": "Cuenta en {currency} lista · Copia los datos",
+            "addMoneyOpenAccounts": "Cuentas listas · Copia los datos"
         },
         "fundingSetup": {
             "updateTitle": "Actualización de pagos con tarjeta",
@@ -3487,7 +3489,9 @@
             "completeTitle": "Listo",
             "completeDescription": "Tu cuenta está lista para usarse.",
             "verifyingStillGoing": "Esta verificación necesita una revisión más detallada. Puedes cerrar esta pantalla; te avisaremos cuando haya una decisión.",
-            "closeAndNotify": "Cerrar y avisarme"
+            "closeAndNotify": "Cerrar y avisarme",
+            "documentReceivedTitle": "Documento recibido",
+            "documentReceivedDescription": "Nuestro proveedor está revisando tu documento. Por ahora no hay nada que hacer. Te avisaremos cuando esté listo."
         },
         "wrapper": {
             "troubleTitle": "¿Necesitas ayuda?",
@@ -3871,21 +3875,34 @@
         },
         "hostedPrep": {
             "title": "Qué esperar",
-            "description": "Nuestro socio de pagos necesita algunas cosas más antes de que funcionen tus transferencias bancarias.",
-            "descriptionAdvisory": "Nuestro socio de pagos necesita algunas cosas más para que tus transferencias bancarias sigan funcionando.",
-            "descriptionSelfie": "Nuestro socio de pagos acepta una selfie en su página en lugar del comprobante de domicilio.",
-            "checking": "Consultando con nuestro socio de pagos…",
-            "stillPending": "Si terminaste la verificación, no hace falta hacer nada más. El estado puede tardar unos minutos en actualizarse, o de 1 a 3 días hábiles si lo revisa una persona. Volver a empezar crea una verificación nueva.",
+            "description": "Nuestro proveedor necesita algunas cosas más antes de que funcionen tus transferencias bancarias.",
+            "descriptionAdvisory": "Nuestro proveedor necesita algunas cosas más para que tus transferencias bancarias sigan funcionando.",
+            "descriptionSelfie": "Nuestro proveedor acepta una selfie en su página en lugar del comprobante de domicilio.",
+            "checking": "Consultando con nuestro proveedor…",
+            "stillPending": "Si terminaste la verificación, no hace falta hacer nada más. El estado puede tardar unos minutos en actualizarse, o más tiempo si lo revisa una persona. Volver a empezar crea una verificación nueva.",
             "done": {
                 "title": "Aquí ya no queda nada por hacer",
-                "description": "Este paso de verificación ya no es necesario. Tu estado actual está en tu perfil.",
+                "description": "Este paso de verificación ya no es necesario. Tu estado actual está en Verificación.",
                 "cta": "Ver estado"
             },
             "nativeInstead": {
                 "title": "El documento se carga desde la app",
-                "description": "Nuestro socio de pagos pidió un documento. La verificación externa no puede recibirlo; la carga desde tu perfil, sí.",
-                "cta": "Ir al perfil"
-            }
+                "description": "Nuestro proveedor pidió un documento. La verificación externa no puede recibirlo; cárgalo en Verificación.",
+                "cta": "Ir a Verificación"
+            },
+            "selfieReturnHint": "Al terminar, cierra la página del navegador para volver a Peanut.",
+            "inReview": {
+                "title": "Verificación recibida"
+            },
+            "selfieInReview": {
+                "title": "Selfie recibida"
+            },
+            "ready": {
+                "title": "Cuentas bancarias disponibles",
+                "description": "Configura una cuenta para obtener tus datos bancarios.",
+                "cta": "Abrir una cuenta"
+            },
+            "inReviewDescription": "Nuestro proveedor está revisando tu solicitud. Por ahora no hay nada que hacer. Te avisaremos cuando esté lista."
         },
         "correction": {
             "title": "Corrige los datos de verificación bancaria",
@@ -5809,7 +5826,8 @@
             "depositCrypto": "Depositar cripto",
             "bankTitle": "Transferencia bancaria",
             "afterIdCheck": "Se habilita después de la verificación de identidad.",
-            "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar."
+            "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar.",
+            "sharedStepBody": "Un solo paso habilita estas cuentas."
         },
         "actionSummary": {
             "answerQuestions": "Responder preguntas",
@@ -5835,7 +5853,9 @@
             "idCheck": "Verificación en revisión",
             "body": "Está tardando más de lo normal.",
             "messageUs": "Contactar soporte"
-        }
+        },
+        "bankReadyToast": "Tus cuentas bancarias están listas. Abre Agregar dinero para configurar una.",
+        "localReadyToast": "Tus transferencias en {currency} están listas."
     },
     "informationRequest": {
         "needed": "Nuestro proveedor necesita más información para abrir esta cuenta.",
