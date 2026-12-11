@@ -31,6 +31,7 @@ const EXCLUDED_COMPONENT_DIRS = [
     'components/LandingPage/',
     'components/Marketing/',
     'components/og/',
+    'features/social-preview/render/',
     'app/dev/',
     'app/(mobile-ui)/dev/',
     'features/payment-network-explorer/',

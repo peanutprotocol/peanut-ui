@@ -60,12 +60,17 @@ export async function generateMetadata({
     const origin = (await getOrigin()) || BASE_URL
     const ogImageUrl = buildOgImageUrl(receiptOgImageParams(transactionDetails), origin)
 
-    return generateBaseMetadata({
+    const baseMetadata = generateBaseMetadata({
         title,
         description,
-        image: ogImageUrl,
         keywords: 'crypto receipt, transaction receipt, payment receipt, Peanut Protocol',
     })
+    // the receipt keeps its own legacy card until it moves to the social preview generator (TASK-24052, sp11)
+    return {
+        ...baseMetadata,
+        openGraph: { ...baseMetadata.openGraph, images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title }] },
+        twitter: { ...baseMetadata.twitter, images: [ogImageUrl] },
+    }
 }
 
 export default async function ReceiptPage({

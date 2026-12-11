@@ -1,0 +1,264 @@
+import type { CSSProperties, ReactElement, ReactNode } from 'react'
+import { art, type ArtKey } from './art'
+import { CARD_HEIGHT, CARD_WIDTH } from '../social-preview'
+import type { Lockup } from '../types'
+
+/*
+ * Layout primitives for the satori renderer: a 1:1 port of the approved mock
+ * builder (mono local/social-previews-review-2026-12-10/mocks-3/build_all.py,
+ * im, tx, kn, bx, card, LOGO, site_band, stack) with the same coordinates.
+ * Every element sits absolutely on a 1200 x 630 card. Plan section 1.6.
+ *
+ * Satori quirks this file absorbs: it throws on a style key whose value is
+ * undefined (clean), it has no ::after (Knerd is two stacked texts), and it has
+ * no z-index (templates order the tree: Knerd words, then art, then labels).
+ */
+
+export const COLORS = {
+    pink: '#ff90e8',
+    yellow: '#ffc900',
+    sky: '#90a8ed',
+    green: '#29cc6a',
+    cream: '#faf4f0',
+    surface: '#ffffff',
+    ink: '#000000',
+    ink2: '#5f646d',
+} as const
+
+type Style = Record<string, string | number | undefined>
+
+/** Drops keys whose value is undefined: satori throws on them. */
+export const clean = (style: Style): CSSProperties =>
+    Object.fromEntries(Object.entries(style).filter(([, value]) => value !== undefined)) as CSSProperties
+
+const abs = (l: number, t: number, w?: number, h?: number, extra: Style = {}): CSSProperties =>
+    clean({ position: 'absolute', left: l, top: t, width: w, height: h, display: 'flex', ...extra })
+
+/** The card: 1200 x 630, Montserrat, ink text, with the mock's 3 px inset ink frame painted last. */
+export function Card({ ground, children }: { ground: string; children: ReactNode }) {
+    return (
+        <div
+            style={{
+                width: CARD_WIDTH,
+                height: CARD_HEIGHT,
+                display: 'flex',
+                position: 'relative',
+                overflow: 'hidden',
+                background: ground,
+                fontFamily: 'Montserrat',
+                color: COLORS.ink,
+            }}
+        >
+            {children}
+            <div
+                style={abs(0, 0, CARD_WIDTH, CARD_HEIGHT, {
+                    boxSizing: 'border-box',
+                    border: `3px solid ${COLORS.ink}`,
+                })}
+            />
+        </div>
+    )
+}
+
+/** im(): a committed image, contained and centred in its box; rotation goes in style. */
+export function Img({
+    art: key,
+    l,
+    t,
+    w,
+    h,
+    style = {},
+}: {
+    art: ArtKey
+    l: number
+    t: number
+    w: number
+    h: number
+    style?: Style
+}) {
+    const { src, width, height } = art(key)
+    const scale = Math.min(w / width, h / height)
+    const iw = Math.round(width * scale)
+    const ih = Math.round(height * scale)
+    return (
+        <div style={abs(l, t, w, h, { alignItems: 'center', justifyContent: 'center', ...style })}>
+            <img src={src} alt="" width={iw} height={ih} style={{ width: iw, height: ih }} />
+        </div>
+    )
+}
+
+type Align = 'left' | 'center' | 'right'
+const JUSTIFY: Record<Align, string> = { left: 'flex-start', center: 'center', right: 'flex-end' }
+
+/** tx(): one line of Montserrat, never wrapped. Callers fit or cut it first (format.ts). */
+export function Text({
+    children,
+    l,
+    t,
+    w,
+    size,
+    weight = 800,
+    align = 'left',
+    style = {},
+}: {
+    children: string
+    l: number
+    t: number
+    w: number
+    size: number
+    weight?: 600 | 700 | 800
+    align?: Align
+    style?: Style
+}) {
+    return (
+        <div
+            style={abs(l, t, w, undefined, {
+                fontFamily: 'Montserrat',
+                fontSize: size,
+                fontWeight: weight,
+                lineHeight: 1.1,
+                color: COLORS.ink,
+                whiteSpace: 'nowrap',
+                justifyContent: JUSTIFY[align],
+                ...style,
+            })}
+        >
+            {children}
+        </div>
+    )
+}
+
+/** bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing. */
+export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h: number; style: Style }) {
+    return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })} />
+}
+
+/**
+ * The `.pn-knerd` word: white Knerd Filled with a black Knerd Outline copy
+ * shifted up and left. Satori has no ::after, so the outline is a second text.
+ */
+function KnerdWord({ word, size }: { word: string; size: number }) {
+    const layer = (fontFamily: string, color: string): Style => ({
+        fontFamily,
+        fontSize: size,
+        lineHeight: 0.68,
+        letterSpacing: '-0.065em',
+        color,
+        whiteSpace: 'nowrap',
+        textTransform: 'uppercase',
+        display: 'flex',
+        padding: `${0.22 * size}px ${0.06 * size}px ${0.12 * size}px ${0.04 * size}px`,
+    })
+    return (
+        <div style={{ position: 'relative', display: 'flex' }}>
+            <div style={clean(layer('Knerd Filled', COLORS.surface))}>{word}</div>
+            <div
+                style={clean({
+                    ...layer('Knerd Outline', COLORS.ink),
+                    position: 'absolute',
+                    left: 0,
+                    top: 0,
+                    transform: `translate(${-0.045 * size}px, ${-0.03 * size}px)`,
+                })}
+            >
+                {word}
+            </div>
+        </div>
+    )
+}
+
+/** kn(): a Knerd word in a box of width w, vertically centred, justified by align. */
+export function Knerd({
+    word,
+    l,
+    t,
+    w,
+    size,
+    align = 'left',
+}: {
+    word: string
+    l: number
+    t: number
+    w: number
+    size: number
+    align?: Align
+}) {
+    return (
+        <div style={abs(l, t, w, undefined, { alignItems: 'center', justifyContent: JUSTIFY[align] })}>
+            <KnerdWord word={word} size={size} />
+        </div>
+    )
+}
+
+// a mark above the capital needs room under the label (ruling 7)
+const ACCENTED_CAPITAL = /[ÁÉÍÓÚÃÕÂÊÔÑÜ]/
+
+/**
+ * stack(), ruling 7: label size = 0.5 x Knerd size; Knerd top = label top +
+ * 0.95 x label size (+0.1 x Knerd size for an accented capital); next pair =
+ * Knerd top + 0.9 x Knerd size + 10. Returns the two layers apart, because the
+ * labels must be painted last, over the Knerd words and the art.
+ */
+export function lockupLayers(
+    pairs: readonly Lockup[],
+    { l, t, w, size }: { l: number; t: number; w: number; size: number }
+): { words: ReactElement[]; labels: ReactElement[] } {
+    const labelSize = Math.floor(0.5 * size)
+    const words: ReactElement[] = []
+    const labels: ReactElement[] = []
+    let y = t
+    for (const [i, { label, word }] of pairs.entries()) {
+        const wordTop = y + labelSize * 0.95 + (ACCENTED_CAPITAL.test(word.toUpperCase()) ? 0.1 * size : 0)
+        words.push(<Knerd key={`w${i}`} word={word} l={l} t={wordTop} w={w} size={size} />)
+        labels.push(
+            <Text
+                key={`l${i}`}
+                l={l + 10}
+                t={y}
+                w={w}
+                size={labelSize}
+                style={{ letterSpacing: '-0.03em', lineHeight: 0.95 }}
+            >
+                {label}
+            </Text>
+        )
+        y = wordTop + 0.9 * size + 10
+    }
+    return { words, labels }
+}
+
+/** LOGO(): the logo lockup at width w. */
+export const Logo = ({ l, t, w = 190 }: { l: number; t: number; w?: number }) => (
+    <Img art="logo-lockup" l={l} t={t} w={w} h={Math.round(w * 0.235)} />
+)
+
+/** site_band(): white footer band, logo left, the site line right-aligned. */
+export function siteBand(line: string): ReactElement[] {
+    return [
+        <Box
+            key="band"
+            l={0}
+            t={538}
+            w={CARD_WIDTH}
+            h={92}
+            style={{ background: COLORS.surface, borderTop: `3px solid ${COLORS.ink}` }}
+        />,
+        <Logo key="logo" l={56} t={562} />,
+        ...(line
+            ? [
+                  <Text
+                      key="line"
+                      l={520}
+                      t={568}
+                      w={624}
+                      size={28}
+                      weight={600}
+                      align="right"
+                      style={{ color: COLORS.ink2 }}
+                  >
+                      {line}
+                  </Text>,
+              ]
+            : []),
+    ]
+}

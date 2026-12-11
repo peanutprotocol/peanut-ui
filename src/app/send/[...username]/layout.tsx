@@ -12,7 +12,6 @@ export async function generateMetadata({ params }: { params: Promise<{ username:
     const baseMetadata = generateBaseMetadata({
         title: defaultTitle,
         description: defaultDescription,
-        image: '/metadata-img.png',
         keywords: 'crypto send, P2P send, digital dollar send',
     })
 

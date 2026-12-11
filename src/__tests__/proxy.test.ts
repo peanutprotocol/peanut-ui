@@ -91,7 +91,15 @@ describe('API cache policy', () => {
         expect(response.headers.get('Surrogate-Control')).toBeNull()
     })
 
-    it.each(['/api/rooms', '/api/exchange-rate/', '/api/exchange-rate-history'])(
+    // a crawler re-reads a card image often; the route sets a year (page) or a day (card)
+    it.each(['/api/og/page?t=x', '/api/og/card?t=x'])('lets the sealed card route %s own its cache headers', (path) => {
+        const response = runProxy(path)
+
+        expect(response.headers.get('Cache-Control')).toBeNull()
+        expect(response.headers.get('Surrogate-Control')).toBeNull()
+    })
+
+    it.each(['/api/rooms', '/api/exchange-rate/', '/api/exchange-rate-history', '/api/og', '/api/og/marketing'])(
         'keeps no-store on every other API path: %s',
         (path) => {
             const response = runProxy(path)

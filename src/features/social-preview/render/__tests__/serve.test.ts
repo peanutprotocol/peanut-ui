@@ -1,0 +1,87 @@
+/** @jest-environment node */
+import { captureException } from '@sentry/nextjs'
+import { cardFor } from '../../card-for'
+import { openCard, sealCard } from '../../seal'
+import { renderCard } from '../render-card'
+import { renderSealedCard } from '../serve'
+
+jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
+jest.mock('../render-card', () => ({ renderCard: jest.fn() }))
+
+const mockRender = jest.mocked(renderCard)
+const pageSpec = cardFor({ kind: 'default', locale: 'es-AR' }, 'es-AR').spec
+const cardSpec = { ...pageSpec, audience: 'card' as const }
+
+const get = (path: string, audience: string) =>
+    renderSealedCard(new Request(`https://peanut.me${path}`), { params: Promise.resolve({ audience }) })
+
+// one character changed inside the ciphertext (the last one may only carry padding bits)
+const tamper = (token: string) => token.slice(0, 20) + (token[20] === 'A' ? 'B' : 'A') + token.slice(21)
+
+const tokenOf = (location: string | null) => new URL(location!, 'https://peanut.me').searchParams.get('t')!
+
+describe('/api/og/[audience]', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockRender.mockImplementation(
+            async () => new Response(new Uint8Array([1]), { headers: { 'Content-Type': 'image/png' } })
+        )
+    })
+
+    it.each(['og', 'pages', 'CARD', ''])('answers 404 for the unknown audience "%s"', async (audience) => {
+        const response = await get(`/api/og/${audience}?t=${sealCard(pageSpec)}`, audience)
+
+        expect(response.status).toBe(404)
+        expect(mockRender).not.toHaveBeenCalled()
+    })
+
+    it('caches a page card for a year', async () => {
+        const response = await get(`/api/og/page?t=${sealCard(pageSpec)}`, 'page')
+
+        expect(response.status).toBe(200)
+        expect(mockRender).toHaveBeenCalledWith(pageSpec)
+        expect(response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+        expect(response.headers.get('content-type')).toBe('image/png')
+    })
+
+    it('caches a person card for a day', async () => {
+        const response = await get(`/api/og/card?t=${sealCard(cardSpec)}`, 'card')
+
+        expect(response.status).toBe(200)
+        expect(response.headers.get('cache-control')).toBe('public, max-age=86400, s-maxage=86400')
+    })
+
+    // a forged or broken address must never draw its text
+    it.each([
+        ['no token', ''],
+        ['a garbage token', '?t=hello'],
+        ['a tampered token', `?t=${tamper(sealCard(cardSpec))}`],
+        ['a page token on the person route', `?t=${sealCard(pageSpec)}`],
+    ])('redirects %s to the English site default, uncached', async (_case, query) => {
+        const response = await get(`/api/og/card${query}`, 'card')
+
+        expect(response.status).toBe(302)
+        expect(response.headers.get('cache-control')).toBe('no-store')
+        const location = response.headers.get('location')
+        expect(location).toMatch(/^\/api\/og\/page\?t=/)
+        expect(openCard(tokenOf(location), 'page')).toMatchObject({ t: 'default', locale: 'en' })
+        expect(mockRender).not.toHaveBeenCalled()
+    })
+
+    it('reports a render failure and redirects to the site default', async () => {
+        mockRender.mockRejectedValueOnce(new Error('satori failed'))
+        const response = await get(`/api/og/page?t=${sealCard(pageSpec)}`, 'page')
+
+        expect(response.status).toBe(302)
+        expect(response.headers.get('cache-control')).toBe('no-store')
+        expect(captureException).toHaveBeenCalledWith(expect.any(Error), expect.anything())
+    })
+
+    it('answers 500 when the site default itself fails, instead of redirecting to itself', async () => {
+        const fallback = (await get('/api/og/page?t=x', 'page')).headers.get('location')!
+        mockRender.mockRejectedValueOnce(new Error('satori failed'))
+        const response = await get(fallback, 'page')
+
+        expect(response.status).toBe(500)
+    })
+})

@@ -72,6 +72,9 @@ describe('SEO route policy', () => {
     it('keeps personalized OG images private without suppressing marketing OG images', () => {
         expect(receivesNoindexHeader('/api/og')).toBe(true)
         expect(receivesNoindexHeader('/api/og/marketing')).toBe(false)
+        // sealed social preview cards: person cards stay out of search, page cards may be indexed
+        expect(receivesNoindexHeader('/api/og/card')).toBe(true)
+        expect(receivesNoindexHeader('/api/og/page')).toBe(false)
     })
 
     it('lets crawlers fetch card images while the rest of /api/ stays disallowed', () => {
@@ -95,16 +98,20 @@ describe('SEO route policy', () => {
         expect(receivesNoindexHeader(route)).toBe(false)
     })
 
-    it.each(['/home', '/home/activity', '/invite?code=abc&lid=campaign', '/api/og?type=send&username=alice&amount=10'])(
-        'renders a noindex header for %s through Next route matching',
-        async (route) => {
-            await expect(renderedRobotsHeader(route)).resolves.toBe('noindex, nofollow')
-        }
-    )
+    it.each([
+        '/home',
+        '/home/activity',
+        '/invite?code=abc&lid=campaign',
+        '/api/og?type=send&username=alice&amount=10',
+        '/api/og/card?t=x',
+    ])('renders a noindex header for %s through Next route matching', async (route) => {
+        await expect(renderedRobotsHeader(route)).resolves.toBe('noindex, nofollow')
+    })
 
     it.each([
         '/lp',
         '/api/og/marketing?title=Peanut',
+        '/api/og/page?t=x',
         '/m/stain',
         '/en/pay-with/pix',
         ...Object.values(STAR_LP_ROUTES),

@@ -1,7 +1,7 @@
 import { cardFor } from './card-for'
 import { resolveCardLocale } from './language'
 import { sealCard } from './seal'
-import type { PreviewSubject, SocialPreview } from './types'
+import type { CardSpec, PreviewSubject, SocialPreview } from './types'
 
 export const CARD_WIDTH = 1200
 export const CARD_HEIGHT = 630
@@ -16,7 +16,7 @@ export const CARD_HEIGHT = 630
  */
 export function socialPreview(subject: PreviewSubject): SocialPreview {
     const { spec, title, description, ogType } = cardFor(subject, resolveCardLocale(subject))
-    const url = `/api/og/${spec.audience}?t=${sealCard(spec)}`
+    const url = cardImageUrl(spec)
     return {
         title,
         description,
@@ -37,3 +37,6 @@ export function socialPreview(subject: PreviewSubject): SocialPreview {
         },
     }
 }
+
+/** The card's image address, relative: /api/og/<audience>?t=<sealed spec> */
+export const cardImageUrl = (spec: CardSpec): string => `/api/og/${spec.audience}?t=${sealCard(spec)}`

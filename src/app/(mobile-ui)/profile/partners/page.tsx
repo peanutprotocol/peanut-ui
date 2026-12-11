@@ -6,7 +6,6 @@ export const metadata = generateMetadata({
     title: 'Who handles the money | Peanut',
     description:
         'Peanut is self-custodial software. Licensed partners process bank transfers, Pix, QR payments and the card.',
-    image: '/metadata-img.png',
 })
 
 export default function PartnersPage() {
