@@ -145,6 +145,21 @@ export function useDepositGateRemediation(): {
         }
     }, [sumsubFlow.showWrapper])
 
+    // If the live capability gate settles to a non-actionable state (under review,
+    // provisioning, or ready) while the remediation sheet is open — e.g. right after
+    // a Sumsub document upload or a background refresh — close the stale action sheet.
+    useEffect(() => {
+        if (!kycModalGate) return
+        const liveGate = gateFor('deposit', kycCorridor ? { railId: railIdFor(kycCorridor) } : { channel: 'bank' })
+        if (
+            liveGate.kind === 'pending' ||
+            liveGate.kind === 'waiting-on-provider' ||
+            (liveGate.kind === 'ready' && kycModalGate.kind !== 'restart-identity')
+        ) {
+            setKycModalGate(undefined)
+        }
+    }, [kycModalGate, kycCorridor, gateFor])
+
     const resolveGate = (gate: GateState, corridor?: DepositCorridor) => {
         setKycCorridor(corridor)
         if (

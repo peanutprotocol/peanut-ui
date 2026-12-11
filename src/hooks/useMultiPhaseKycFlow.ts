@@ -11,6 +11,7 @@ import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useSumsubReloadResume, type KycResumeState } from '@/hooks/useSumsubReloadResume'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
+import { markProviderActionSubmitted } from '@/hooks/useSubmittedProviderActions'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import { entryAction, reportEntry, UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { getBridgeTosLink, confirmBridgeTos } from '@/app/actions/users'
@@ -454,6 +455,7 @@ export const useMultiPhaseKycFlow = ({
         handleSelfHealResubmit,
         handleStartAction,
         getActionKey,
+        getSubmittedActionKey,
         isProviderRequest,
         handleFixableRejection,
         handleFixableGate,
@@ -559,6 +561,11 @@ export const useMultiPhaseKycFlow = ({
         (source: SumsubSubmissionSource = 'sdk_submitted') => {
             originalHandleSdkSubmitted()
             reportedRejectionRef.current = null
+            const submittedActionKey = getSubmittedActionKey?.() ?? getActionKey?.()
+            if (submittedActionKey) {
+                markProviderActionSubmitted(user?.user?.userId, submittedActionKey)
+                markSubmitted()
+            }
             // The address step is not an identity submission (handleSdkComplete reports it).
             if (getActionKey() === RESIDENCE_ADDRESS_ACTION_KEY) return
             captureSubmission(source)
@@ -573,12 +580,19 @@ export const useMultiPhaseKycFlow = ({
             originalHandleSdkComplete,
             originalHandleSdkSubmitted,
             getActionKey,
+            getSubmittedActionKey,
+            user?.user?.userId,
         ]
     )
 
     // wrap handleSdkComplete to track real-time flow
     const handleSdkComplete = useCallback(() => {
         reportedRejectionRef.current = null
+        const submittedActionKey = getSubmittedActionKey?.() ?? getActionKey?.()
+        if (submittedActionKey) {
+            markProviderActionSubmitted(user?.user?.userId, submittedActionKey)
+            markSubmitted()
+        }
         // Not an identity submission: no KYC_SUBMITTED, no approval to wait for.
         if (getActionKey() === RESIDENCE_ADDRESS_ACTION_KEY) {
             originalHandleSdkComplete()
@@ -607,11 +621,13 @@ export const useMultiPhaseKycFlow = ({
     }, [
         originalHandleSdkComplete,
         getActionKey,
+        getSubmittedActionKey,
         handleSumsubApproved,
         isActionFlow,
         captureSubmission,
         verificationSession,
         onActionSubmitted,
+        user?.user?.userId,
     ])
 
     // Existing Android PWAs can cold-reload after opening the camera or gallery.

@@ -136,7 +136,9 @@
             "documentsInReview": "Documents in review",
             "continueIdCheck": "Continue the ID check",
             "selfieRetake": "The selfie needs a retake",
-            "rowStatus": "{name} · {status}"
+            "rowStatus": "{name} · {status}",
+            "addMoneyOpenAccount": "{currency} account ready · Copy details",
+            "addMoneyOpenAccounts": "Accounts ready · Copy details"
         },
         "fundingSetup": {
             "updateTitle": "Card payments update",
@@ -3487,7 +3489,9 @@
             "completeTitle": "All set",
             "completeDescription": "Your account is ready to go.",
             "verifyingStillGoing": "This check needs a closer look. You can close this; we'll notify you when there's a decision.",
-            "closeAndNotify": "Close and notify me"
+            "closeAndNotify": "Close and notify me",
+            "documentReceivedTitle": "Document received",
+            "documentReceivedDescription": "Our provider is reviewing your document. Nothing to do for now. We'll notify you when it's ready."
         },
         "wrapper": {
             "troubleTitle": "Need a hand?",
@@ -3871,21 +3875,34 @@
         },
         "hostedPrep": {
             "title": "What to expect",
-            "description": "Our payment partner needs a few more things before your bank transfers work.",
-            "descriptionAdvisory": "Our payment partner needs a few more things to keep your bank transfers working.",
-            "descriptionSelfie": "Our payment partner accepts a selfie on its page in place of the proof of address.",
-            "checking": "Checking with our payment partner…",
-            "stillPending": "If you finished the check, there is nothing more to do. The status can take a few minutes to update, or 1 to 3 business days if a reviewer looks at it. Starting again creates a new check.",
+            "description": "Our provider needs a few more things before your bank transfers work.",
+            "descriptionAdvisory": "Our provider needs a few more things to keep your bank transfers working.",
+            "descriptionSelfie": "Our provider accepts a selfie on its page in place of the proof of address.",
+            "checking": "Checking with our provider…",
+            "stillPending": "If you finished the check, there is nothing more to do. The status can take a few minutes to update, or longer if a reviewer looks at it. Starting again creates a new check.",
             "done": {
                 "title": "Nothing left to do here",
-                "description": "This verification step is no longer needed. Your current status is on your profile.",
+                "description": "This verification step is no longer needed. Your current status is in Verification.",
                 "cta": "See status"
             },
             "nativeInstead": {
                 "title": "Upload the document in the app instead",
-                "description": "Our payment partner asked for a document. The hosted check cannot collect it; the upload in your profile can.",
-                "cta": "Go to profile"
-            }
+                "description": "Our provider asked for a document. The hosted check cannot collect it; upload it in Verification instead.",
+                "cta": "Go to Verification"
+            },
+            "selfieReturnHint": "When finished, close the browser page to return to Peanut.",
+            "inReview": {
+                "title": "Verification received"
+            },
+            "selfieInReview": {
+                "title": "Selfie received"
+            },
+            "ready": {
+                "title": "Bank accounts available",
+                "description": "Set up an account to get your bank details.",
+                "cta": "Open an account"
+            },
+            "inReviewDescription": "Our provider is reviewing your request. Nothing to do for now. We'll notify you when it's ready."
         },
         "correction": {
             "title": "Correct bank verification details",
@@ -5815,7 +5832,8 @@
             "depositCrypto": "Deposit crypto",
             "bankTitle": "Bank transfer",
             "afterIdCheck": "This opens after the ID check.",
-            "afterIdRefused": "The documents were not accepted, so this cannot be set up."
+            "afterIdRefused": "The documents were not accepted, so this cannot be set up.",
+            "sharedStepBody": "One step unlocks these accounts."
         },
         "actionSummary": {
             "answerQuestions": "Answer questions",
@@ -5841,7 +5859,9 @@
             "idCheck": "ID check in review",
             "body": "This is taking longer than usual.",
             "messageUs": "Contact support"
-        }
+        },
+        "bankReadyToast": "Your bank accounts are ready. Open Add money to set one up.",
+        "localReadyToast": "Your {currency} transfers are ready."
     },
     "informationRequest": {
         "needed": "Our provider needs more information to open this account.",
