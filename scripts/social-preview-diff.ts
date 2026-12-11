@@ -57,6 +57,11 @@ const MASKS: Record<string, Mask[]> = {
         { l: 46, t: 57, w: 558, h: 159 },
         { l: 46, t: 230, w: 385, h: 159 },
     ],
+    // H1, H7, H9: the Knerd kicker box only (reference ink + 8 px). The kicker
+    // is fitted by measured width too; plan 4.2 allows this mask and no other.
+    H1: [{ l: 46, t: 160, w: 731, h: 127 }],
+    H7: [{ l: 47, t: 114, w: 527, h: 170 }],
+    H9: [{ l: 46, t: 158, w: 750, h: 176 }],
 }
 const MASK_FILL = [128, 128, 128, 255]
 
