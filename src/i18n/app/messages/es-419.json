@@ -2866,7 +2866,7 @@
             "converted": "Convertido",
             "bank": "Banco",
             "pixTransactionId": "ID de transacción Pix",
-            "pixPayerNote": "Este Pix sale del banco de nuestro proveedor: {legalName} ({taxId}), vía {bank}."
+            "pixPayerNote": "Enviado vía Pix por {legalName} ({taxId}), a través de su banco {bank}."
         },
         "returnedReason": "El banco devolvió este pago.",
         "returnedReasonThirdParty": "Salió de la cuenta de otra persona, y esta cuenta no la acepta.",

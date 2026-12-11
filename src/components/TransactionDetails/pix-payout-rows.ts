@@ -50,15 +50,12 @@ export interface PixPayoutRows {
 }
 
 /**
- * The rows of an Avenia Pix payout receipt (TASK-25651, D3 and D4): one config for the details card
- * and the PDF. Null for any other entry, Manteca and Bridge Pix included: only an Avenia payout
- * carries `pixPayout`.
+ * The rows of an Avenia Pix payout receipt (TASK-25651): one config for the details card and the
+ * PDF. Null for any other entry, Manteca and Bridge Pix included: only an Avenia payout carries
+ * `pixPayout`.
  * - From: the sender (`receiptSenderName`).
- * - To: the holder the key lookup named, or a QR payment's merchant. A payout to the user's own key
- *   names the sender instead (D3): the lookup's legal name never reaches a shared link. A
- *   withdrawal opened before the lookup's verdict was kept (`ownAccount` null) paid the user's own
- *   key too. A payout to another person's key whose holder the lookup did not name has no To row:
- *   the key row names it.
+ * - To: the holder the key lookup named, or a QR payment's merchant. Absent when the lookup did
+ *   not return a holder name (the key row still names it).
  * - Bank: the payee's bank. The Pix key itself is the account row (`receiptAccountIdentifier`).
  */
 export function pixPayoutRows(
@@ -69,10 +66,9 @@ export function pixPayoutRows(
     if (!payout) return null
     const from = receiptSenderName(transaction, owner)
     const holder = payout.holderName ? normalizeMerchantName(payout.holderName) : undefined
-    const paidOwnKey = payout.ownAccount === true || (payout.ownAccount === null && payout.pixKey !== null && !holder)
     return {
         from,
-        to: paidOwnKey ? from : holder,
+        to: holder,
         bank: payout.bankName ?? undefined,
         endToEndId: payout.endToEndId ?? undefined,
     }

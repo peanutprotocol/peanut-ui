@@ -27,7 +27,7 @@ const model: ReceiptPdfModel = {
         {
             label: 'From',
             value: 'demo',
-            note: "This Pix transfer comes from our provider's bank: AVENIA SOCIEDADE PRESTADORA DE SERVICOS DE ATIVOS VIRTUAIS LTDA (CNPJ 50.224.164/0001-70), via Stark Bank.",
+            note: 'Sent via Pix by AVENIA SOCIEDADE PRESTADORA DE SERVICOS DE ATIVOS VIRTUAIS LTDA (CNPJ 50.224.164/0001-70), through its bank Stark Bank.',
         },
         { label: 'To', value: 'kkonrad' },
         { label: 'Fee', value: '0.5' },

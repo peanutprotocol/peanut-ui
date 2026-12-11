@@ -407,16 +407,46 @@ describe('ReceiptDetailsCard — Pix payout rows', () => {
         expect(screen.queryByText('Created')).not.toBeInTheDocument()
     })
 
-    it('shows the Avenia payer tooltip on the From row when tapped', () => {
+    it('shows the Avenia payer tooltip on the From row on tap and keyboard focus', () => {
         renderWithIntl(<Card transaction={send} isPublic />)
         const trigger = screen.getByTestId('pix-payer-info')
+        const button = trigger.querySelector('button')!
+        expect(button).toBeInTheDocument()
         expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
 
-        fireEvent.click(trigger)
+        fireEvent.focus(button)
         const tooltip = screen.getByRole('tooltip')
+        expect(button).toHaveAttribute('aria-describedby', tooltip.id)
         expect(tooltip).toHaveTextContent('AVENIA SOCIEDADE PRESTADORA DE SERVICOS DE ATIVOS VIRTUAIS LTDA')
         expect(tooltip).toHaveTextContent('CNPJ 50.224.164/0001-70')
         expect(tooltip).toHaveTextContent('Stark Bank')
+
+        fireEvent.keyDown(button, { key: 'Escape' })
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+        fireEvent.click(trigger)
+        expect(screen.getByRole('tooltip')).toBeInTheDocument()
+    })
+
+    it('shows the Pix key holder name in To even on an own-account withdrawal', () => {
+        const ownWithdrawal = {
+            ...send,
+            direction: 'bank_withdraw',
+            extraDataForDrawer: {
+                ...send.extraDataForDrawer,
+                senderName: 'abstaging',
+                pixPayout: {
+                    pixKey: 'balinda.centar@gmail.com',
+                    holderName: 'ALEKSANDAR BALINDA',
+                    bankName: 'Banco Inter S.A.',
+                    ownAccount: true,
+                    endToEndId: E2E,
+                },
+            },
+        } as unknown as TransactionDetails
+        renderWithIntl(<Card transaction={ownWithdrawal} isPublic />)
+        expect(screen.getByText('From').parentElement!.parentElement).toHaveTextContent('abstaging')
+        expect(screen.getByText('To').parentElement!.parentElement).toHaveTextContent('Aleksandar Balinda')
     })
 
     it('omits the Pix payer tooltip on a non-Avenia From row', () => {

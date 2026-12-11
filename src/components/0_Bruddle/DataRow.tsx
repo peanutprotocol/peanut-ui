@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { twMerge } from '@/utils/tw'
 import CopyToClipboard from '@/components/Global/CopyToClipboard'
 import { Icon } from '@/components/Global/Icons/Icon'
@@ -47,71 +48,81 @@ export const DataRow = ({
     wrapLabel = false,
     wrapValue = false,
     stacked = false,
-}: DataRowProps) => (
-    <div
-        className={twMerge(
-            'ds-data-row flex w-full items-center justify-between gap-3 py-3',
-            stacked && 'flex-col items-start gap-1',
-            onClick &&
-                'cursor-pointer transition-colors duration-instant focus-visible:outline-[3px] focus-visible:outline-action-focus active:bg-background-disabled'
-        )}
-        onClick={onClick}
-        role={onClick ? 'button' : undefined}
-        tabIndex={onClick ? 0 : undefined}
-        onKeyDown={
-            onClick
-                ? (event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault()
-                          onClick()
+}: DataRowProps) => {
+    const tooltipId = useId()
+    return (
+        <div
+            className={twMerge(
+                'ds-data-row flex w-full items-center justify-between gap-3 py-3',
+                stacked && 'flex-col items-start gap-1',
+                onClick &&
+                    'cursor-pointer transition-colors duration-instant focus-visible:outline-[3px] focus-visible:outline-action-focus active:bg-background-disabled'
+            )}
+            onClick={onClick}
+            role={onClick ? 'button' : undefined}
+            tabIndex={onClick ? 0 : undefined}
+            onKeyDown={
+                onClick
+                    ? (event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault()
+                              onClick()
+                          }
                       }
-                  }
-                : undefined
-        }
-        translate="no"
-    >
-        <div className={twMerge('relative flex shrink-0 items-center', wrapLabel && 'min-w-0 flex-1 shrink')}>
-            <span className="ds-data-row-label text-body-s text-foreground-secondary">{label}</span>
-            {moreInfoText && (
-                <div className="relative z-20 flex items-center justify-center px-2 print:hidden">
-                    <Tooltip content={moreInfoText} position="right" triggerTestId={moreInfoTestId}>
-                        <Icon name="info" size={16} />
-                    </Tooltip>
+                    : undefined
+            }
+            translate="no"
+        >
+            <div className={twMerge('relative flex shrink-0 items-center', wrapLabel && 'min-w-0 flex-1 shrink')}>
+                <span className="ds-data-row-label text-body-s text-foreground-secondary">{label}</span>
+                {moreInfoText && (
+                    <div className="relative z-20 flex items-center justify-center px-2 print:hidden">
+                        <Tooltip content={moreInfoText} position="right" triggerTestId={moreInfoTestId} id={tooltipId}>
+                            <button
+                                type="button"
+                                aria-label={typeof label === 'string' ? label : undefined}
+                                aria-describedby={tooltipId}
+                                className="inline-flex items-center justify-center rounded-sm focus-visible:outline-[3px] focus-visible:outline-action-focus"
+                            >
+                                <Icon name="info" size={16} />
+                            </button>
+                        </Tooltip>
+                    </div>
+                )}
+            </div>
+            {loading ? (
+                <Loading />
+            ) : (
+                <div
+                    className={twMerge(
+                        'ds-data-row-value flex min-w-0 items-center justify-end gap-2 text-right text-label-l text-foreground-primary',
+                        wrapLabel && 'shrink-0',
+                        stacked && 'w-full justify-start text-left'
+                    )}
+                >
+                    {/* min-w-0 + break-words: a single unbreakable token (wallet
+                    address, tx hash) must wrap inside the card, not stretch
+                    the row and escape the layout. */}
+                    <span
+                        className={twMerge(
+                            'min-w-0 break-words',
+                            allowCopy && typeof value === 'string' && !wrapValue && 'ds-data-row-copyable-value'
+                        )}
+                    >
+                        {value}
+                    </span>
+                    {allowCopy && typeof value === 'string' && (
+                        <CopyToClipboard
+                            textToCopy={copyValue ?? value}
+                            onCopy={onCopy}
+                            fill="black"
+                            iconSize="4"
+                            className="shrink-0 print:hidden"
+                        />
+                    )}
+                    {trailing}
                 </div>
             )}
         </div>
-        {loading ? (
-            <Loading />
-        ) : (
-            <div
-                className={twMerge(
-                    'ds-data-row-value flex min-w-0 items-center justify-end gap-2 text-right text-label-l text-foreground-primary',
-                    wrapLabel && 'shrink-0',
-                    stacked && 'w-full justify-start text-left'
-                )}
-            >
-                {/* min-w-0 + break-words: a single unbreakable token (wallet
-                    address, tx hash) must wrap inside the card, not stretch
-                    the row and escape the layout. */}
-                <span
-                    className={twMerge(
-                        'min-w-0 break-words',
-                        allowCopy && typeof value === 'string' && !wrapValue && 'ds-data-row-copyable-value'
-                    )}
-                >
-                    {value}
-                </span>
-                {allowCopy && typeof value === 'string' && (
-                    <CopyToClipboard
-                        textToCopy={copyValue ?? value}
-                        onCopy={onCopy}
-                        fill="black"
-                        iconSize="4"
-                        className="shrink-0 print:hidden"
-                    />
-                )}
-                {trailing}
-            </div>
-        )}
-    </div>
-)
+    )
+}
