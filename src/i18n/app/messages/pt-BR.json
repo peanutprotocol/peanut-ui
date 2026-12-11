@@ -5683,6 +5683,8 @@
         "statePartlyExpired": "Expirado em parte",
         "stateSpentAndExpired": "Gasto e expirado",
         "stateNotMovedYet": "Ainda não movido",
+        "amountLeft": "restam {amount}",
+        "expiresOn": "vence {day}",
         "amountExpired": "{amount} expirado",
         "amountMovesSoon": "{amount} chega em breve",
         "lastSeasonPaidOutBefore": "Pago antes da transferência",

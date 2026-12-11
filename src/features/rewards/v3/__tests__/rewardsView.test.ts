@@ -359,7 +359,7 @@ describe('earnedLastSeasonRow', () => {
         expect(view([lot({ amountUsd: 50 })])).toEqual({
             badge: 'stateAvailable/completed',
             amount: 50,
-            line: { key: 'expires', amountUsd: 50, at: DAY_1 },
+            line: { key: 'left', amountUsd: 50, at: DAY_1 },
         })
     })
 
@@ -372,7 +372,7 @@ describe('earnedLastSeasonRow', () => {
         expect(r).toEqual({
             amountUsd: 325.02,
             badge: { status: 'completed', key: 'statePartlySpent' },
-            line: { key: 'expires', amountUsd: 265.97, at: DAY_1 },
+            line: { key: 'left', amountUsd: 265.97, at: DAY_1 },
             breakdown: {
                 paidOutBeforeUsd: 59.05,
                 spentUsd: 0,
@@ -391,7 +391,7 @@ describe('earnedLastSeasonRow', () => {
         expect(view([lot({ amountUsd: 40 }), lot({ amountUsd: 10, state: 'EXPIRED' })])).toEqual({
             badge: 'statePartlyExpired/completed',
             amount: 50,
-            line: { key: 'expires', amountUsd: 40, at: DAY_1 },
+            line: { key: 'left', amountUsd: 40, at: DAY_1 },
         })
     })
 
@@ -401,13 +401,13 @@ describe('earnedLastSeasonRow', () => {
         )
     })
 
-    it('two expiry days: the line names the part that expires first, the breakdown each day', () => {
+    it('two expiry days: the line names the total left and the first day, with no "from"; the breakdown each day', () => {
         const r = earnedLastSeasonRow({
             rewards: [lot({ amountUsd: 15, expiresAt: DAY_2 }), lot({ amountUsd: 60 })],
             earnedBeforeUsd: 0,
         })
         expect(r?.badge?.key).toBe('stateAvailable')
-        expect(r?.line).toEqual({ key: 'expires', amountUsd: 60, at: DAY_1 })
+        expect(r?.line).toEqual({ key: 'left', amountUsd: 75, at: DAY_1 })
         expect(r?.breakdown.leftUsd).toBe(75)
         expect(r?.breakdown.lastDays).toEqual([
             { amountUsd: 60, at: DAY_1 },
@@ -479,7 +479,7 @@ describe('earnedLastSeasonRow', () => {
         expect(view([lot({ amountUsd: 0.7 }), lot({ amountUsd: 0.1 })])).toEqual({
             badge: 'stateAvailable/completed',
             amount: 0.8,
-            line: { key: 'expires', amountUsd: 0.8, at: DAY_1 },
+            line: { key: 'left', amountUsd: 0.8, at: DAY_1 },
         })
     })
 
@@ -725,6 +725,8 @@ describe('the copy of the balance card, the earned row and the history', () => {
         'statePartlyExpired',
         'stateSpentAndExpired',
         'stateNotMovedYet',
+        'amountLeft',
+        'expiresOn',
         'amountExpired',
         'amountMovesSoon',
         'lastSeasonPaidOutBefore',
@@ -747,6 +749,13 @@ describe('the copy of the balance card, the earned row and the history', () => {
         for (const key of KEYS) {
             expect(locales[locale][key]).toEqual(expect.any(String))
             expect(locales[locale][key]).not.toMatch(NAMES_AN_OLD_PROGRAMME)
+        }
+    })
+
+    it('the last season row says no "from" in any locale', () => {
+        for (const copy of Object.values(locales)) {
+            for (const key of ['amountLeft', 'expiresOn'])
+                expect(String(copy[key])).not.toMatch(/\b(from|desde|a partir de)\b/i)
         }
     })
 

@@ -239,9 +239,12 @@ export function rewardHistoryRows(
         .map(({ earnedAt: _earnedAt, ...row }) => row)
 }
 
-/** the second line on the right of the last season row: one sentence, or none when the badge says it all */
+/**
+ * the secondary text on the right of the last season row, or none when the badge says it all. money left is two
+ * segments, "$X left" and "expires <day>": the total left and the first day any of it expires (no "from")
+ */
 export type LastSeasonLine =
-    | { key: 'expires'; amountUsd: number; at: string }
+    | { key: 'left'; amountUsd: number; at: string | null }
     | { key: 'amountExpired'; amountUsd: number }
     | { key: 'amountMovesSoon'; amountUsd: number }
 
@@ -314,8 +317,8 @@ export function earnedLastSeasonRow(
         else if (spentAny) badge = PARTLY_SPENT
         else if (expiredAny) badge = { status: 'completed', key: 'statePartlyExpired' }
         else badge = REWARD_BADGES.AVAILABLE
-        // the part that expires first: all that is left when it all expires the same day
-        if (lastDays[0]) line = { key: 'expires', ...lastDays[0] }
+        // all that is left, with the first day any of it expires; the breakdown names each day
+        line = { key: 'left', amountUsd: leftUsd, at: lastDays[0]?.at ?? null }
     } else if (spentAny && expiredAny) {
         badge = { status: 'neutral', key: 'stateSpentAndExpired' }
         line = { key: 'amountExpired', amountUsd: expiredUsd }

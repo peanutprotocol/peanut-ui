@@ -244,7 +244,7 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
         // one row like the others: the moved balance's status, the amount earned and what is left of it
         const row = screen.getByTestId('rewards-history-earned-last-season')
         // money earned before the cutover is not left to spend, so that part makes the row partly spent
-        expect(row).toHaveTextContent(new RegExp(`^Last season${status}\\${lastSeason}\\${left} expires 30 Dec$`))
+        expect(row).toHaveTextContent(new RegExp(`^Last season${status}\\${lastSeason}\\${left} leftexpires 30 Dec$`))
         expect(historyCents()).toBe(Math.round(data.earnedSoFarUsd * 100))
         expect(cents(screen.getByTestId('rewards-earned').textContent)).toBe(Math.round(data.earnedSoFarUsd * 100))
     })
@@ -394,7 +394,7 @@ describe('the history', () => {
         expect(ghost).toHaveClass('col-start-1', 'row-start-1', 'flex-col', 'gap-0.5')
         expect(ghost?.children).toHaveLength(2)
         expect(ghost?.parentElement).toHaveClass('grid', 'items-center')
-        expect(within(last).getByText('Last season')).toHaveClass('col-start-1', 'row-start-1')
+        expect(within(last).getByText('Last season').parentElement).toHaveClass('col-start-1', 'row-start-1')
         // a row with a badge has no copy
         expect(list[1].querySelector('.invisible')).not.toBeInTheDocument()
         // its tap opens the breakdown
@@ -429,8 +429,12 @@ describe('the history', () => {
     })
 
     it.each([
-        ['partly spent', { spentUsd: 1 }, /^Last seasonPartly spent\$23\.18\$10\.40 expires 30 Dec$/],
-        ['expiring soon', { state: 'EXPIRING' as const }, /^Last seasonExpiring soon\$23\.18\$12\.40 expires 30 Dec$/],
+        ['partly spent', { spentUsd: 1 }, /^Last seasonPartly spent\$23\.18\$10\.40 leftexpires 30 Dec$/],
+        [
+            'expiring soon',
+            { state: 'EXPIRING' as const },
+            /^Last seasonExpiring soon\$23\.18\$12\.40 leftexpires 30 Dec$/,
+        ],
         ['spent', { state: 'SPENT' as const }, /^Last seasonSpent\$23\.18$/],
         // the $10.78 paid out before the move counts as spent
         ['expired', { state: 'EXPIRED' as const }, /^Last seasonSpent and expired\$23\.18\$12\.40 expired$/],
@@ -451,6 +455,24 @@ describe('the history', () => {
         expect(screen.getByTestId('rewards-history-earned-last-season')).toHaveTextContent(
             /^Last seasonNot moved yet\$93\.18\$12\.40 moves soon$/
         )
+    })
+
+    it('"Last season" keeps its title and badge on one line; what is left is two segments that may wrap', async () => {
+        await renderScreen(REWARDS_LEGACY)
+        fireEvent.click(screen.getByTestId('rewards-earned'))
+        const row = screen.getByTestId('rewards-history-earned-last-season')
+        expect(within(row).getByText('Last season')).toHaveClass('whitespace-nowrap')
+        expect(within(row).getByText('Partly spent').closest('.whitespace-nowrap')).toBeInTheDocument()
+        // the left column never shrinks; the trailing column takes the width that remains
+        expect(row).toHaveClass('[&>div:first-child]:shrink-0', '[&>div:last-child]:min-w-0')
+        const left = within(row).getByTestId('last-season-left')
+        const expires = within(row).getByTestId('last-season-expires')
+        expect(left).toHaveTextContent(/^\$12\.40 left$/)
+        expect(expires).toHaveTextContent(/^expires 30 Dec$/)
+        // each segment stays whole; the day wraps under the amount when both do not fit
+        expect(left).toHaveClass('whitespace-nowrap')
+        expect(expires).toHaveClass('whitespace-nowrap')
+        expect(left.parentElement).toHaveClass('flex-wrap', 'justify-end')
     })
 
     it('a tap on "Last season" opens its breakdown: zero rows hidden, except what is left', async () => {
@@ -482,7 +504,11 @@ describe('the history', () => {
             ),
         })
         fireEvent.click(screen.getByTestId('rewards-earned'))
-        expect(screen.getByTestId('rewards-history-earned-last-season')).toHaveTextContent(/\$8\.40 expires 30 Dec$/)
+        // the total left and the first day, with no "from"
+        const row = screen.getByTestId('rewards-history-earned-last-season')
+        expect(within(row).getByTestId('last-season-left')).toHaveTextContent(/^\$12\.40 left$/)
+        expect(within(row).getByTestId('last-season-expires')).toHaveTextContent(/^expires 30 Dec$/)
+        expect(row).not.toHaveTextContent(/from/)
         fireEvent.click(screen.getByTestId('rewards-history-earned-last-season'))
         const sheet = screen.getByTestId('rewards-last-season-sheet')
         expect(Array.from(sheet.querySelectorAll('.ds-data-row')).map((row) => row.textContent)).toEqual([
