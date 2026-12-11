@@ -7,9 +7,9 @@ import type { SectionTitleProps } from './starLp.types'
  * `star-lp-section-title` sets it solid (globals.css) so commas clear the next
  * line. For a two-sentence title, wrap each sentence in `<span className="block">`.
  */
-export function SectionTitle({ children, size = 'fold', className }: SectionTitleProps) {
+export function SectionTitle({ children, size = 'fold', as: Tag = 'h2', className }: SectionTitleProps) {
     return (
-        <h2
+        <Tag
             className={twMerge(
                 'font-roboto-flex-extrabold star-lp-section-title font-extraBlack text-balance uppercase',
                 SECTION_TITLE_CLASS[size],
@@ -17,6 +17,6 @@ export function SectionTitle({ children, size = 'fold', className }: SectionTitl
             )}
         >
             {children}
-        </h2>
+        </Tag>
     )
 }

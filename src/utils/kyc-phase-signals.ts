@@ -10,27 +10,39 @@ import type { IUserProfile } from '@/interfaces/interfaces'
 import type { FeatureReportEntry, UserCapabilities } from '@/types/capabilities'
 import { railJurisdictionForBank } from '@/utils/bridge.utils'
 
+export type CapabilityActionScope = 'card' | 'local' | 'bank'
+
 /**
  * Phase-transition signals for the preparing -> tos -> complete orchestrator,
  * read from the API's feature report entry for the account the flow opens:
- * the target country's, else the intent's (LATAM the local account, EU the
- * euro one, NA the dollar one), else the bank feature.
+ * an explicit `featureScope` (`card` | `local` | `bank`), else the target
+ * country's, else the intent's (LATAM the local account, EU the euro one,
+ * NA the dollar one), else the bank feature.
  */
 export function deriveCapabilityPhaseSignals(
     capabilities: UserCapabilities | undefined,
     intent?: KYCRegionIntent,
-    targetCountry?: string
+    targetCountry?: string,
+    featureScope?: CapabilityActionScope
 ) {
     const report = capabilities?.features ?? UNKNOWN_REPORT
     const nextActions = capabilities?.nextActions ?? []
-    const country =
-        railJurisdictionForBank(targetCountry) ?? (intent === 'EU' ? 'EU' : intent === 'NA' ? 'US' : undefined)
-    const entry = country
-        ? reportEntry(report, 'deposit', { channel: 'bank', country })
-        : intent === 'LATAM'
-          ? report.local
-          : reportEntry(report, 'deposit', { channel: 'bank' })
-    const entries = [entry, report.bank, report.local, report.card]
+    const country = featureScope
+        ? undefined
+        : (railJurisdictionForBank(targetCountry) ?? (intent === 'EU' ? 'EU' : intent === 'NA' ? 'US' : undefined))
+    const entry =
+        featureScope === 'card'
+            ? report.card
+            : featureScope === 'local'
+              ? report.local
+              : featureScope === 'bank'
+                ? reportEntry(report, 'deposit', { channel: 'bank' })
+                : country
+                  ? reportEntry(report, 'deposit', { channel: 'bank', country })
+                  : intent === 'LATAM'
+                    ? report.local
+                    : reportEntry(report, 'deposit', { channel: 'bank' })
+    const entries = featureScope ? [entry] : [entry, report.bank, report.local, report.card]
     const noticeKind = (candidate: FeatureReportEntry): KycCompletionNotice['kind'] | null => {
         const action = entryAction(candidate, nextActions)
         if (
@@ -48,11 +60,14 @@ export function deriveCapabilityPhaseSignals(
         return null
     }
     const kind = noticeKind(entry)
-    const accounts = country
-        ? Object.entries({ ...report.bank.accounts, ...report.local.accounts }).filter(
-              ([, account]) => account === entry
-          )
-        : Object.entries(entry === report.local ? report.local.accounts : report.bank.accounts)
+    const accounts =
+        featureScope === 'card'
+            ? []
+            : country
+              ? Object.entries({ ...report.bank.accounts, ...report.local.accounts }).filter(
+                    ([, account]) => account === entry
+                )
+              : Object.entries(entry === report.local ? report.local.accounts : report.bank.accounts)
     const currencies = accounts.filter(([, account]) => noticeKind(account) === kind).map(([currency]) => currency)
     const completionNotice: KycCompletionNotice | null = kind ? { kind, currencies } : null
     return {

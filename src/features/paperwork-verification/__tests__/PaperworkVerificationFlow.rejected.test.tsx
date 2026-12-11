@@ -260,10 +260,28 @@ describe('a rejected identity on /verify', () => {
         expect(mockReplace).not.toHaveBeenCalled()
     })
 
-    it('a retryable identity off the flow still goes Home', async () => {
+    it('shows a support fallback screen instead of bouncing Home when a retryable legacy identity has no plan flow', async () => {
         mockIdentity = { status: 'action_required', oneShot: true }
         jest.mocked(getKycDocumentStatus).mockResolvedValue('ACTION_REQUIRED')
         renderFlow()
-        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'))
+        expect(await screen.findByText('We couldn’t verify your ID')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
+        expect(mockReplace).not.toHaveBeenCalled()
+    })
+
+    it('redirects to feature reverification when plan includes reverify_for_feature on a null flow', async () => {
+        jest.mocked(findKycDocumentPlan).mockResolvedValue({
+            ...plan,
+            available: false,
+            flow: null,
+            entry: {
+                kind: 'reverify_for_feature',
+                feature: 'bank',
+                targetProvider: 'BRIDGE',
+                attemptId: 'att-reverify',
+            },
+        })
+        renderFlow()
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/verify?mode=reverify&feature=bank'))
     })
 })

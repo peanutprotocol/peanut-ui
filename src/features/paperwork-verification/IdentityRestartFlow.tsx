@@ -4,18 +4,25 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { parseAsString, useQueryStates } from 'nuqs'
 import { useLocale, useTranslations } from 'next-intl'
+import { Button } from '@/components/0_Bruddle/Button'
 import { SumsubKycWrapper } from '@/components/Kyc/SumsubKycWrapper'
 import { ANALYTICS_EVENTS, type AnalyticsEvent } from '@/constants/analytics.consts'
 import { useAuth } from '@/context/authContext'
+import { useModalsContextOptional } from '@/context/ModalsContext'
 import { useFlowStepper } from '@/hooks/useFlowStepper'
 import {
+    findKycDocumentPlan,
     getKycReplacementPlan,
     refreshKycIdentityStatus,
     resumeKycDocumentAttempt,
     startKycDocumentReplacement,
     type KycReplacementResult,
 } from '@/app/actions/kyc-workflow'
-import type { KycAttemptSession, KycDocumentPlan } from '@/app/actions/types/kyc-workflow.types'
+import {
+    PAPERWORK_VERIFICATION_FLOW,
+    type KycAttemptSession,
+    type KycDocumentPlan,
+} from '@/app/actions/types/kyc-workflow.types'
 import type { PaperworkVerificationDocument } from '@/app/actions/types/kyc-paperwork-verification.types'
 import { identityDocuments } from '@/utils/kyc-document-plan.utils'
 import { getKycDetails } from '@/app/actions/kyc-paperwork-verification'
@@ -26,7 +33,9 @@ import { IdentityDocumentScreen } from './components/IdentityDocumentScreen'
 import { DOCUMENT_KEYS } from './paperworkVerification.utils'
 import { VERIFY_RESTART_PARAM } from './paperworkVerificationEntry'
 import { LoadFailed, VerifyLoading } from './components/LoadScreens'
+import { ResidenceNotSupportedScreen } from './components/ResidenceNotSupportedScreen'
 import { StepsScreen } from './components/StepsScreen'
+import { VerifyFooter, VerifyHeroLayout } from './components/VerifyLayout'
 import {
     trackPaperworkVerification,
     PaperworkVerificationTrackingProvider,
@@ -51,8 +60,15 @@ type Failure = Extract<KycReplacementResult, { kind: 'failed' }>
  */
 export function IdentityRestartFlow({ onExit }: { onExit: () => void }) {
     const router = useRouter()
+    const t = useTranslations('kyc')
+    const tCommon = useTranslations('common')
+    const modals = useModalsContextOptional()
     const [state, setState] = useState<
-        { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; plan: KycDocumentPlan; nationality: string | null }
+        | { kind: 'loading' }
+        | { kind: 'failed' }
+        | { kind: 'residence-not-supported' }
+        | { kind: 'unavailable' }
+        | { kind: 'ready'; plan: KycDocumentPlan; nationality: string | null }
     >({ kind: 'loading' })
     // A load must not re-run because the router object changed identity.
     const routerRef = useRef(router)
@@ -62,9 +78,17 @@ export function IdentityRestartFlow({ onExit }: { onExit: () => void }) {
         setState({ kind: 'loading' })
         try {
             const [plan, details] = await Promise.all([getKycReplacementPlan(), getKycDetails()])
-            // Every other identity restarts through today's flow, which starts from Home.
             if (!plan) {
-                routerRef.current.replace('/home')
+                const docPlan = await findKycDocumentPlan('verify').catch(() => null)
+                if (docPlan?.unavailableReason === 'residence_not_supported') {
+                    setState({ kind: 'residence-not-supported' })
+                    return
+                }
+                if (docPlan?.flow === PAPERWORK_VERIFICATION_FLOW) {
+                    routerRef.current.replace('/verify')
+                    return
+                }
+                setState({ kind: 'unavailable' })
                 return
             }
             setState({ kind: 'ready', plan, nationality: details.nationality })
@@ -80,6 +104,47 @@ export function IdentityRestartFlow({ onExit }: { onExit: () => void }) {
     useEffect(() => {
         void load()
     }, [load])
+
+    if (state.kind === 'residence-not-supported') return <ResidenceNotSupportedScreen onBack={onExit} />
+    if (state.kind === 'unavailable')
+        return (
+            <PaperworkVerificationTrackingProvider
+                value={{ flow: 'paperwork_verification', residence: null, restart: true }}
+            >
+                <VerifyHeroLayout
+                    pose="sad"
+                    statusTone="error"
+                    onBack={onExit}
+                    title={t('initiate.titleBlocked')}
+                    description={t('initiate.descriptionBlocked')}
+                    footer={
+                        <VerifyFooter
+                            actions={
+                                <Button
+                                    shadowSize="4"
+                                    className="w-full"
+                                    onClick={() => modals?.setIsSupportModalOpen(true)}
+                                    data-testid="verify-restart-support"
+                                >
+                                    {tCommon('contactSupport')}
+                                </Button>
+                            }
+                            secondary={
+                                <Button
+                                    variant="secondary"
+                                    shadowSize="4"
+                                    className="w-full"
+                                    onClick={() => router.push('/home')}
+                                    data-testid="verify-restart-home"
+                                >
+                                    {tCommon('goToHome')}
+                                </Button>
+                            }
+                        />
+                    }
+                />
+            </PaperworkVerificationTrackingProvider>
+        )
 
     if (state.kind !== 'ready')
         return (

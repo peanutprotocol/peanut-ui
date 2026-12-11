@@ -39,8 +39,9 @@ export function QrPayKycGateView() {
     // The sent ID check is in review: the gate says so, and never sends the user to verify again (TASK-25514).
     const idInReview = requiresIdentity && idCheck === 'wait'
     const unlockOffered = requiresIdentity && !idInReview
+    const isIdentityVerified = identity.status === 'verified'
     const redirecting = usePaperworkVerificationRedirect(
-        unlockOffered && !refused,
+        unlockOffered && !refused && !isIdentityVerified,
         { feature: 'qr' },
         undefined,
         true,

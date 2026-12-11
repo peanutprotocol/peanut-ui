@@ -165,4 +165,13 @@ describe('the QR gate by where the ID check stands', () => {
         expect(findKycDocumentPlan).not.toHaveBeenCalled()
         expect(mockReplace).not.toHaveBeenCalled()
     })
+
+    it('verified identity on /qr-pay stays in the unlock gate instead of auto-redirecting to /verify', async () => {
+        mockIdentity = { status: 'verified' }
+        renderView()
+        expect(screen.getByText('Unlock QR payments')).toBeInTheDocument()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        expect(findKycDocumentPlan).not.toHaveBeenCalled()
+        expect(mockReplace).not.toHaveBeenCalled()
+    })
 })

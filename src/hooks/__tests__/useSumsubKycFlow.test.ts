@@ -511,3 +511,48 @@ describe('KYC entry handlers report whether the SDK opened', () => {
         expect(result.current.showWrapper).toBe(false)
     })
 })
+
+describe('useSumsubKycFlow — identityStartRefusalPath on startKycAction', () => {
+    beforeEach(() => {
+        mockStartAction.mockReset()
+        mockRouterPush.mockReset()
+    })
+
+    it.each([
+        ['paperwork_verification_required', '/verify'],
+        ['residence_not_supported', '/verify?reason=residence_not_supported'],
+    ] as const)('handleStartAction redirects cleanly on %s without showing an error', async (code, path) => {
+        mockStartAction.mockResolvedValue({ error: 'Refused', code: code as never })
+        const { result } = renderHook(() => useSumsubKycFlow())
+
+        let opened = true
+        await act(async () => {
+            opened = await result.current.handleStartAction('sumsub:source_of_funds')
+        })
+
+        expect(opened).toBe(false)
+        expect(mockRouterPush).toHaveBeenCalledWith(path)
+        expect(result.current.error).toBeNull()
+        expect(result.current.showWrapper).toBe(false)
+    })
+
+    it('refreshToken redirects cleanly and returns empty string on identityStartRefusalPath', async () => {
+        mockStartAction
+            .mockResolvedValueOnce({ data: { token: 'tok-1', levelName: 'provider-rfi-sof' } })
+            .mockResolvedValueOnce({ error: 'Verify first', code: 'paperwork_verification_required' as never })
+        const { result } = renderHook(() => useSumsubKycFlow())
+
+        await act(async () => {
+            await result.current.handleStartAction('sumsub:source_of_funds')
+        })
+
+        let refreshed = 'unset'
+        await act(async () => {
+            refreshed = await result.current.refreshToken()
+        })
+
+        expect(refreshed).toBe('')
+        expect(mockRouterPush).toHaveBeenCalledWith('/verify')
+        expect(result.current.showWrapper).toBe(false)
+    })
+})

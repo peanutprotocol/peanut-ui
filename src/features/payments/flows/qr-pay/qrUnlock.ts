@@ -38,13 +38,16 @@ export async function resolveQrUnlock({
         if (result.code === 'feature_not_open') {
             return { action: 'refused' }
         }
-        return { action: 'navigate', path: verifyTarget }
+        if (result.code === 'identity_not_approved') {
+            return { action: 'navigate', path: verifyTarget }
+        }
+        return { action: 'error' }
     }
     if (result.kind === 'report') {
         if (result.report.state === 'refused') return { action: 'refused' }
-        if (result.report.state === 'ready' || result.report.state === 'not_requested') {
-            return { action: 'navigate', path: verifyTarget }
-        }
+        if (result.report.state === 'not_requested') return { action: 'error' }
+        // Already-verified users stay in the QR gate and refresh capabilities rather than
+        // bouncing into /verify (which redirects approved non-paperwork accounts to /home).
         return { action: 'refresh' }
     }
     return { action: 'error' }

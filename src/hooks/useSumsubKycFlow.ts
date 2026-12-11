@@ -21,16 +21,32 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { REASON_CODE_KEYS, reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import { useAuth } from '@/context/authContext'
-import { paperworkVerificationRestartPath } from '@/features/paperwork-verification/paperworkVerificationEntry'
+import {
+    identityStartRefusalPath,
+    paperworkVerificationRestartPath,
+} from '@/features/paperwork-verification/paperworkVerificationEntry'
 import { verifySourceProperty } from '@/features/paperwork-verification/verifySource'
 import { pixFlowPath } from '@/features/pix/pixRoute.utils'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
+import {
+    applySubmittedProviderActions,
+    getSubmittedProviderActionKeys,
+    markProviderActionSubmitted,
+    providerResubmitMarker,
+    useSubmittedProviderActionKeys,
+} from '@/hooks/useSubmittedProviderActions'
 import { useWebSocket } from '@/hooks/useWebSocket'
 import { type KycModalPhase, type IUserProfile } from '@/interfaces/interfaces'
 import { API_ERROR_CODES } from '@/services/api-error'
-import { deriveCapabilityPhaseSignals, resolveBridgeTosClose } from '@/utils/kyc-phase-signals'
+import { readInformationRequests, withInformationRequests } from '@/services/information-requests'
+import type { UserCapabilities } from '@/types/capabilities'
+import {
+    type CapabilityActionScope,
+    deriveCapabilityPhaseSignals,
+    resolveBridgeTosClose,
+} from '@/utils/kyc-phase-signals'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
 
 interface UseSumsubKycFlowOptions {
@@ -75,6 +91,59 @@ const getKycPollDelayMs = (elapsedMs: number): number => {
     return KYC_POLL_MAX_DELAY_MS
 }
 
+function actionScopeForKey(key: string, capabilities?: UserCapabilities): CapabilityActionScope | undefined {
+    if (key === 'supplement:rain' || key.startsWith('sumsub:rain')) return 'card'
+    if (
+        key === 'supplement:manteca' ||
+        key.includes('pep_documentation') ||
+        key.includes('fep_documentation') ||
+        key.startsWith('manteca')
+    ) {
+        return 'local'
+    }
+    if (key === 'supplement:bridge' || key.startsWith('bridge')) return 'bank'
+
+    const features = capabilities?.features
+    if (features) {
+        if (features.card?.action === key) return 'card'
+        if (
+            features.local?.action === key ||
+            Object.values(features.local?.accounts ?? {}).some((account) => account.action === key)
+        ) {
+            return 'local'
+        }
+        if (
+            features.bank?.action === key ||
+            Object.values(features.bank?.accounts ?? {}).some((account) => account.action === key)
+        ) {
+            return 'bank'
+        }
+    }
+
+    const descriptor = capabilities?.nextActions?.find((action) => action.key === key)
+    if (descriptor?.feature === 'card' || descriptor?.purpose === 'rain-card') return 'card'
+    if (
+        descriptor?.feature === 'local' ||
+        descriptor?.purpose?.includes('manteca') ||
+        descriptor?.purpose?.includes('local')
+    ) {
+        return 'local'
+    }
+    if (descriptor?.feature === 'bank' || descriptor?.purpose?.includes('bridge')) return 'bank'
+    return undefined
+}
+
+function projectCapabilitiesForSubmittedActions(
+    raw: UserCapabilities | undefined,
+    submittedKeys: ReadonlySet<string>
+): UserCapabilities | undefined {
+    if (!raw?.features || submittedKeys.size === 0) return raw
+    const requests = readInformationRequests(raw)
+    const withRequests = requests.length ? withInformationRequests(raw.features, requests) : raw.features
+    const projected = applySubmittedProviderActions(withRequests, raw.nextActions, submittedKeys)
+    return projected === raw.features ? raw : { ...raw, features: projected }
+}
+
 /**
  * Active Sumsub verification hook for post-approval RFIs, supplements, and self-heal
  * document resubmissions (`startKycAction` and `initiateSelfHealResubmission`), plus
@@ -90,8 +159,9 @@ export const useSumsubKycFlow = ({
     onActionSubmitted,
 }: UseSumsubKycFlowOptions = {}) => {
     const { user, fetchUser } = useAuth()
-    const actionOwnerRef = useRef(user?.user?.userId)
-    actionOwnerRef.current = user?.user?.userId
+    const userId = user?.user?.userId
+    const actionOwnerRef = useRef(userId)
+    actionOwnerRef.current = userId
     const acquisitionSource = user?.invitedBy ? 'referred' : 'organic'
     const sdkSubmittedRef = useRef(false)
     const addressGeneration = useRef(0)
@@ -101,7 +171,7 @@ export const useSumsubKycFlow = ({
         return () => {
             addressGeneration.current += 1
         }
-    }, [user?.user?.userId])
+    }, [userId])
 
     const router = useRouter()
     const t = useTranslations('kyc')
@@ -124,6 +194,7 @@ export const useSumsubKycFlow = ({
     const [liveKycStatus, setLiveKycStatus] = useState<SumsubKycStatus | undefined>(undefined)
     const [isActionFlow, setIsActionFlow] = useState(false)
     const [isProviderRequest, setIsProviderRequest] = useState(false)
+    const [actionScope, setActionScope] = useState<CapabilityActionScope | undefined>(undefined)
 
     // multi-phase modal state
     const [modalPhase, setModalPhase] = useState<KycModalPhase>('verifying')
@@ -154,11 +225,21 @@ export const useSumsubKycFlow = ({
     const userInitiatedRef = useRef(false)
     const selfHealProviderRef = useRef<'BRIDGE' | 'MANTECA' | null>(null)
     const selfHealRequirementKeyRef = useRef<string | undefined>(undefined)
+    const isSelfHealFlowRef = useRef(false)
     const actionKeyRef = useRef<string | null>(null)
+    // Exact capability action key (or provider resubmit marker) for optimistic
+    // post-SDK-submit "Under review" projection across both start-action and self-heal.
+    const submittedActionKeyRef = useRef<string | null>(null)
+    const actionScopeRef = useRef<CapabilityActionScope | undefined>(undefined)
     const isActionFlowRef = useRef(false)
     isActionFlowRef.current = isActionFlow
 
     const { capabilities } = useCapabilities()
+    const submittedActionKeys = useSubmittedProviderActionKeys(userId)
+    const projectedCapabilities = useMemo(
+        () => projectCapabilitiesForSubmittedActions(capabilities, submittedActionKeys),
+        [capabilities, submittedActionKeys]
+    )
     const {
         allSettled,
         needsTos,
@@ -166,7 +247,10 @@ export const useSumsubKycFlow = ({
         supplementKey,
         supplementInReview,
         completionNotice: nextNotice,
-    } = useMemo(() => deriveCapabilityPhaseSignals(capabilities), [capabilities])
+    } = useMemo(
+        () => deriveCapabilityPhaseSignals(projectedCapabilities, undefined, undefined, actionScope),
+        [projectedCapabilities, actionScope]
+    )
 
     const clearPreparingTimer = useCallback(() => {
         if (preparingTimerRef.current) {
@@ -184,6 +268,11 @@ export const useSumsubKycFlow = ({
         setIsProviderRequest(false)
     }, [])
 
+    const clearActionScope = useCallback(() => {
+        actionScopeRef.current = undefined
+        setActionScope(undefined)
+    }, [])
+
     const finishFlow = useCallback(
         (notify: boolean) => {
             if (finishedRef.current) return
@@ -194,6 +283,8 @@ export const useSumsubKycFlow = ({
                 ...verifySourceProperty(),
             })
             isRealtimeFlowRef.current = false
+            isSelfHealFlowRef.current = false
+            clearActionScope()
             setForceShowModal(false)
             setModalPhase('verifying')
             setPreparingTimedOut(false)
@@ -207,7 +298,14 @@ export const useSumsubKycFlow = ({
             if (completionNoticeRef.current) onManualClose?.()
             else onKycSuccess?.()
         },
-        [onKycSuccess, onManualClose, clearPreparingTimer, closeVerificationProgressModal, acquisitionSource]
+        [
+            onKycSuccess,
+            onManualClose,
+            clearPreparingTimer,
+            closeVerificationProgressModal,
+            clearActionScope,
+            acquisitionSource,
+        ]
     )
     const completeFlow = useCallback(() => finishFlow(true), [finishFlow])
 
@@ -234,10 +332,11 @@ export const useSumsubKycFlow = ({
     const handleSumsubApproved = useCallback(async () => {
         if (finishedRef.current || completionNoticeRef.current) return
         const generation = flowGenerationRef.current
+        const isSelfHeal = isSelfHealFlowRef.current
         markSubmitted()
         onKycApproved?.()
 
-        if (isRealtimeFlowRef.current) {
+        if (isRealtimeFlowRef.current && !isSelfHeal) {
             setModalPhase('preparing')
             setForceShowModal(true)
         }
@@ -247,6 +346,7 @@ export const useSumsubKycFlow = ({
             updatedUser = await fetchUser()
         } catch {
             if (generation !== flowGenerationRef.current) return
+            if (isSelfHeal) return
             setModalPhase('preparing')
             setForceShowModal(true)
             setPreparingTimedOut(true)
@@ -255,20 +355,26 @@ export const useSumsubKycFlow = ({
         if (generation !== flowGenerationRef.current || completionNoticeRef.current) return
 
         if (!updatedUser?.capabilities) {
+            if (isSelfHeal) return
             clearPreparingTimer()
             completeFlow()
             return
         }
 
+        const freshCapabilities = projectCapabilitiesForSubmittedActions(
+            updatedUser.capabilities,
+            getSubmittedProviderActionKeys(actionOwnerRef.current)
+        )
         const {
             needsTos: freshNeedsTos,
             anyPending,
             notOpened,
+            allBlocked: freshAllBlocked,
             allSettled: freshAllSettled,
             supplementKey: freshSupplementKey,
             supplementInReview: freshSupplementInReview,
             completionNotice: freshNotice,
-        } = deriveCapabilityPhaseSignals(updatedUser?.capabilities)
+        } = deriveCapabilityPhaseSignals(freshCapabilities, undefined, undefined, actionScopeRef.current)
 
         if (freshNeedsTos) {
             setModalPhase('bridge_tos')
@@ -295,27 +401,61 @@ export const useSumsubKycFlow = ({
             return
         }
 
+        if (freshAllBlocked) {
+            clearPreparingTimer()
+            setForceShowModal(false)
+            setModalPhase('verifying')
+            closeVerificationProgressModal()
+            return
+        }
+
+        // First-time card applicants complete `supplement:rain` while `report.card.state` is still `'ready'`
+        // or optimistically `'setting_up'` until `applyForCard` submits to Rain.
+        if (
+            actionScopeRef.current === 'card' &&
+            submittedSupplementsRef.current.size > 0 &&
+            (notOpened || !anyPending)
+        ) {
+            clearPreparingTimer()
+            completeFlow()
+            return
+        }
+
         if (anyPending || (notOpened && isRealtimeFlowRef.current)) {
+            if (isSelfHeal) return
             setModalPhase('preparing')
             setForceShowModal(true)
             return
         }
 
-        if (freshAllSettled) completeFlow()
-        else {
+        if (freshAllSettled) {
+            completeFlow()
+        } else if (!isSelfHeal) {
             setModalPhase('preparing')
             setForceShowModal(true)
         }
-    }, [fetchUser, clearPreparingTimer, completeFlow, askForSupplement, onKycApproved, showCompletionNotice])
+    }, [
+        fetchUser,
+        clearPreparingTimer,
+        completeFlow,
+        askForSupplement,
+        onKycApproved,
+        showCompletionNotice,
+        closeVerificationProgressModal,
+    ])
 
     const openReverification = useCallback(
         (entry: FeatureReverificationEntry, returnTo: string | null) => {
             userInitiatedRef.current = false
+            submittedActionKeyRef.current = null
+            isSelfHealFlowRef.current = false
+            clearActionScope()
             setShowWrapper(false)
+            setIsActionFlow(false)
             setIsVerificationProgressModalOpen(false)
             router.push(featureReverificationPath(entry, returnTo))
         },
-        [router]
+        [router, clearActionScope]
     )
 
     const followPixRoute = useCallback(async () => {
@@ -343,7 +483,7 @@ export const useSumsubKycFlow = ({
             setIsLoading(false)
             setAccessToken(null)
         }
-    }, [user?.user?.userId])
+    }, [userId])
 
     // listen for sumsub kyc status updates via websocket
     useWebSocket({
@@ -460,6 +600,11 @@ export const useSumsubKycFlow = ({
         (source: SumsubSubmissionSource = 'sdk_submitted') => {
             sdkSubmittedRef.current = true
             reportedRejectionRef.current = null
+            const submittedActionKey = submittedActionKeyRef.current ?? actionKeyRef.current
+            if (submittedActionKey) {
+                markProviderActionSubmitted(actionOwnerRef.current, submittedActionKey)
+                markSubmitted()
+            }
             if (actionKeyRef.current === RESIDENCE_ADDRESS_ACTION_KEY) return
             captureSubmission(source)
         },
@@ -471,13 +616,24 @@ export const useSumsubKycFlow = ({
         showWrapperRef.current = false
         reportedRejectionRef.current = null
         const completedAction = actionKeyRef.current
+        const submittedActionKey = submittedActionKeyRef.current ?? completedAction
         const wasActionFlow = isActionFlowRef.current
+        if (submittedActionKey) {
+            markProviderActionSubmitted(actionOwnerRef.current, submittedActionKey)
+            markSubmitted()
+        }
         selfHealProviderRef.current = null
         selfHealRequirementKeyRef.current = undefined
         actionKeyRef.current = null
+        submittedActionKeyRef.current = null
 
+        // The address step is reviewed apart from the identity (TASK-24662): there
+        // is no approval to wait on here, and the screen that offered it says
+        // when Sumsub has checked it.
         if (completedAction === RESIDENCE_ADDRESS_ACTION_KEY) {
             userInitiatedRef.current = false
+            isSelfHealFlowRef.current = false
+            clearActionScope()
             setShowWrapper(false)
             setIsActionFlow(false)
             markSubmitted()
@@ -498,16 +654,21 @@ export const useSumsubKycFlow = ({
         if (wasActionFlow) {
             void handleSumsubApproved()
         }
-    }, [captureSubmission, liveKycStatus, onActionSubmitted, handleSumsubApproved])
+    }, [captureSubmission, liveKycStatus, onActionSubmitted, handleSumsubApproved, clearActionScope])
 
     const handleClose = useCallback(() => {
         addressGeneration.current += 1
         showWrapperRef.current = false
-        if (!sdkSubmittedRef.current) userInitiatedRef.current = false
+        if (!sdkSubmittedRef.current) {
+            userInitiatedRef.current = false
+            submittedActionKeyRef.current = null
+            isSelfHealFlowRef.current = false
+            clearActionScope()
+        }
         setShowWrapper(false)
         setIsActionFlow(false)
         onManualClose?.()
-    }, [onManualClose])
+    }, [onManualClose, clearActionScope])
 
     const refreshAddressGeneration = addressGeneration.current
     const refreshIsAddressAction = actionKeyRef.current === RESIDENCE_ADDRESS_ACTION_KEY
@@ -516,7 +677,7 @@ export const useSumsubKycFlow = ({
         const returnTo = currentReverificationDestination()
         const staleAddress = () =>
             (refreshIsAddressAction || actionKeyRef.current === RESIDENCE_ADDRESS_ACTION_KEY) &&
-            (actionOwnerRef.current !== user?.user?.userId || addressGeneration.current !== refreshAddressGeneration)
+            (actionOwnerRef.current !== userId || addressGeneration.current !== refreshAddressGeneration)
         if (staleAddress()) throw new Error('Address verification session changed')
 
         if (actionKeyRef.current) {
@@ -526,6 +687,18 @@ export const useSumsubKycFlow = ({
             if (response.code === 'feature_reverification_required' && response.entry) {
                 openReverification(response.entry, returnTo)
                 throw new Error(response.error || 'Re-verification required')
+            }
+            const refusalPath = identityStartRefusalPath(response.code)
+            if (refusalPath) {
+                userInitiatedRef.current = false
+                submittedActionKeyRef.current = null
+                isSelfHealFlowRef.current = false
+                clearActionScope()
+                setShowWrapper(false)
+                setIsActionFlow(false)
+                setIsVerificationProgressModalOpen(false)
+                router.push(refusalPath)
+                return ''
             }
             if (response.error || !response.data?.token) {
                 throw new Error(response.error || 'Failed to refresh action token')
@@ -547,20 +720,27 @@ export const useSumsubKycFlow = ({
         }
 
         throw new Error('No active verification session')
-    }, [user?.user?.userId, refreshAddressGeneration, refreshIsAddressAction, openReverification])
+    }, [userId, refreshAddressGeneration, refreshIsAddressAction, openReverification, router, clearActionScope])
 
     // Every identity restart routes cleanly to IdentityRestartFlow on /verify?step=id&restart=1.
     const handleRestartIdentity = useCallback(async (): Promise<boolean> => {
         setIsProviderRequest(false)
         userInitiatedRef.current = false
+        submittedActionKeyRef.current = null
+        isSelfHealFlowRef.current = false
+        clearActionScope()
         setShowWrapper(false)
         setIsVerificationProgressModalOpen(false)
         router.push(paperworkVerificationRestartPath())
         return false
-    }, [router])
+    }, [router, clearActionScope])
 
     const handleSelfHealResubmit = useCallback(
-        async (provider: 'BRIDGE' | 'MANTECA', requirementKey?: string): Promise<boolean> => {
+        async (
+            provider: 'BRIDGE' | 'MANTECA',
+            requirementKey?: string,
+            actionKey?: string | null
+        ): Promise<boolean> => {
             setIsLoading(true)
             setError(null)
             setIsTerminalError(false)
@@ -569,7 +749,12 @@ export const useSumsubKycFlow = ({
             userInitiatedRef.current = true
             selfHealProviderRef.current = provider
             selfHealRequirementKeyRef.current = requirementKey
+            isSelfHealFlowRef.current = true
             actionKeyRef.current = null
+            submittedActionKeyRef.current = actionKey || providerResubmitMarker(provider)
+            const scope: CapabilityActionScope = provider === 'MANTECA' ? 'local' : 'bank'
+            actionScopeRef.current = scope
+            setActionScope(scope)
             setIsActionFlow(false)
             setIsProviderRequest(true)
 
@@ -580,6 +765,8 @@ export const useSumsubKycFlow = ({
                     userInitiatedRef.current = false
                     selfHealProviderRef.current = null
                     selfHealRequirementKeyRef.current = undefined
+                    submittedActionKeyRef.current = null
+                    isSelfHealFlowRef.current = false
                     return await handleRestartIdentity()
                 }
 
@@ -588,6 +775,9 @@ export const useSumsubKycFlow = ({
                     selfHealProviderRef.current = null
                     selfHealRequirementKeyRef.current = undefined
                     actionKeyRef.current = null
+                    submittedActionKeyRef.current = null
+                    isSelfHealFlowRef.current = false
+                    clearActionScope()
                     if (isTerminalActionCode(response.code)) setIsTerminalError(true)
                     setError(actionErrorMessage(response))
                     return false
@@ -603,6 +793,9 @@ export const useSumsubKycFlow = ({
                     selfHealProviderRef.current = null
                     selfHealRequirementKeyRef.current = undefined
                     actionKeyRef.current = null
+                    submittedActionKeyRef.current = null
+                    isSelfHealFlowRef.current = false
+                    clearActionScope()
                     setError(t('errorResubmitFailed'))
                     return false
                 }
@@ -611,6 +804,9 @@ export const useSumsubKycFlow = ({
                 selfHealProviderRef.current = null
                 selfHealRequirementKeyRef.current = undefined
                 actionKeyRef.current = null
+                submittedActionKeyRef.current = null
+                isSelfHealFlowRef.current = false
+                clearActionScope()
                 const message = e instanceof Error ? e.message : t('unexpectedError')
                 setError(message)
                 return false
@@ -618,12 +814,12 @@ export const useSumsubKycFlow = ({
                 setIsLoading(false)
             }
         },
-        [t, actionErrorMessage, handleRestartIdentity]
+        [t, actionErrorMessage, handleRestartIdentity, clearActionScope]
     )
 
     const handleStartAction = useCallback(
-        async (key: string): Promise<boolean> => {
-            const owner = user?.user?.userId
+        async (key: string, scopeOverride?: CapabilityActionScope): Promise<boolean> => {
+            const owner = userId
             const returnTo = currentReverificationDestination()
             if (key === RESIDENCE_ADDRESS_ACTION_KEY && actionOwnerRef.current !== owner) return false
             const generation = ++addressGeneration.current
@@ -632,6 +828,9 @@ export const useSumsubKycFlow = ({
                 key === RESIDENCE_ADDRESS_ACTION_KEY &&
                 (actionOwnerRef.current !== owner || addressGeneration.current !== generation)
             if (staleAddress()) return false
+            const resolvedScope = actionScopeForKey(key, capabilities) ?? scopeOverride
+            actionScopeRef.current = resolvedScope
+            setActionScope(resolvedScope)
             setIsTerminalError(false)
             setIsVerificationProgressModalOpen(false)
             setShowWrapper(false)
@@ -640,7 +839,9 @@ export const useSumsubKycFlow = ({
             userInitiatedRef.current = true
             selfHealProviderRef.current = null
             selfHealRequirementKeyRef.current = undefined
+            isSelfHealFlowRef.current = false
             actionKeyRef.current = null
+            submittedActionKeyRef.current = null
             setIsProviderRequest(true)
 
             try {
@@ -664,8 +865,19 @@ export const useSumsubKycFlow = ({
                     openReverification(response.entry, returnTo)
                     return false
                 }
+                const refusalPath = identityStartRefusalPath(response.code)
+                if (refusalPath) {
+                    userInitiatedRef.current = false
+                    clearActionScope()
+                    setShowWrapper(false)
+                    setIsActionFlow(false)
+                    setIsVerificationProgressModalOpen(false)
+                    router.push(refusalPath)
+                    return false
+                }
                 if (response.fallback) {
                     userInitiatedRef.current = false
+                    clearActionScope()
                     if (response.fallback === 'restart-identity') return await handleRestartIdentity()
                     if (response.fallback === 'contact-support') {
                         setIsTerminalError(true)
@@ -677,16 +889,19 @@ export const useSumsubKycFlow = ({
                 }
                 if (response.code === API_ERROR_CODES.PIX_PROVIDER_MOVED) {
                     userInitiatedRef.current = false
+                    clearActionScope()
                     await followPixRoute()
                     return false
                 }
                 if (response.error || !response.data?.token) {
                     userInitiatedRef.current = false
+                    clearActionScope()
                     if (isTerminalActionCode(response.code)) setIsTerminalError(true)
                     setError(response.error ? actionErrorMessage(response) : t('errorStartActionFailed'))
                     return false
                 }
                 actionKeyRef.current = key
+                submittedActionKeyRef.current = key
                 setAccessToken(response.data.token)
                 setIsActionFlow(true)
                 sdkSubmittedRef.current = false
@@ -695,6 +910,7 @@ export const useSumsubKycFlow = ({
             } catch (e: unknown) {
                 if (staleAddress()) return false
                 userInitiatedRef.current = false
+                clearActionScope()
                 const message = e instanceof Error ? e.message : t('unexpectedError')
                 setError(message)
                 return false
@@ -706,14 +922,17 @@ export const useSumsubKycFlow = ({
             }
         },
         [
-            user?.user?.userId,
+            userId,
+            capabilities,
             t,
             tIdentity,
             followPixRoute,
             actionErrorMessage,
-            handleSumsubApproved,
+            completeFlow,
             handleRestartIdentity,
             openReverification,
+            router,
+            clearActionScope,
         ]
     )
 
@@ -723,8 +942,8 @@ export const useSumsubKycFlow = ({
             (rejection.provider === 'MANTECA' ||
                 rejection.reasonCode === 'residence_unresolved' ||
                 rejection.actionKey.startsWith('supplement:'))
-                ? handleStartAction(rejection.actionKey)
-                : handleSelfHealResubmit(rejection.provider),
+                ? handleStartAction(rejection.actionKey, rejection.provider === 'MANTECA' ? 'local' : 'bank')
+                : handleSelfHealResubmit(rejection.provider, undefined, rejection.actionKey),
         [handleStartAction, handleSelfHealResubmit]
     )
 
@@ -774,6 +993,7 @@ export const useSumsubKycFlow = ({
             if (allBlocked) {
                 clearPreparingTimer()
                 setForceShowModal(false)
+                setModalPhase('verifying')
                 closeVerificationProgressModal()
                 return
             }
@@ -860,7 +1080,11 @@ export const useSumsubKycFlow = ({
                 }
                 const refreshed = await fetchUser()
                 if (generation !== flowGenerationRef.current || completionNoticeRef.current) return
-                const signals = deriveCapabilityPhaseSignals(refreshed?.capabilities)
+                const projected = projectCapabilitiesForSubmittedActions(
+                    refreshed?.capabilities,
+                    getSubmittedProviderActionKeys(actionOwnerRef.current)
+                )
+                const signals = deriveCapabilityPhaseSignals(projected, undefined, undefined, actionScopeRef.current)
                 if (signals.completionNotice) showCompletionNotice(signals.completionNotice)
                 else if (signals.allSettled) completeFlow()
                 else {
@@ -884,10 +1108,13 @@ export const useSumsubKycFlow = ({
         flowGenerationRef.current += 1
         posthog.capture(ANALYTICS_EVENTS.KYC_ABANDONED, { phase: modalPhase })
         isRealtimeFlowRef.current = false
+        isSelfHealFlowRef.current = false
+        clearActionScope()
         setForceShowModal(false)
+        setModalPhase('verifying')
         clearPreparingTimer()
         closeVerificationProgressModal()
-    }, [clearPreparingTimer, closeVerificationProgressModal, modalPhase, completeFlow])
+    }, [clearPreparingTimer, closeVerificationProgressModal, modalPhase, completeFlow, clearActionScope])
 
     const handleStartSupplement = useCallback(async () => {
         if (!pendingSupplement) return
@@ -917,8 +1144,15 @@ export const useSumsubKycFlow = ({
         return 'slow'
     }, [preparingElapsed])
 
-    const depositBlocked = !showWrapper && allBlocked && !supplementKey && modalPhase === 'preparing'
+    const depositBlocked =
+        !showWrapper &&
+        allBlocked &&
+        !supplementKey &&
+        modalPhase === 'preparing' &&
+        actionScope !== 'card' &&
+        actionScope !== 'local'
     const getActionKey = useCallback(() => actionKeyRef.current, [])
+    const getSubmittedActionKey = useCallback(() => submittedActionKeyRef.current, [])
 
     return {
         blockIfFinal,
@@ -928,6 +1162,7 @@ export const useSumsubKycFlow = ({
         handleSelfHealResubmit,
         handleStartAction,
         getActionKey,
+        getSubmittedActionKey,
         isProviderRequest,
         handleFixableRejection,
         handleFixableGate,

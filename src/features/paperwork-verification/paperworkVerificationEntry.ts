@@ -64,7 +64,7 @@ export async function paperworkVerificationRoute(
     if (plan?.unavailableReason === 'residence_not_supported') return RESIDENCE_NOT_SUPPORTED_PATH
     if (plan?.entry?.kind === 'reverify_for_feature')
         return featureReverificationPath(plan.entry, currentReverificationDestination())
-    if (!plan || plan.flow !== PAPERWORK_VERIFICATION_FLOW) return '/verify'
+    if (!plan || (plan.flow !== PAPERWORK_VERIFICATION_FLOW && !feature)) return '/verify'
     const readStatus = () => getKycDocumentStatus(signal)
     const status = await readStatus()
         .catch(() => (signal?.aborted ? null : readStatus()))
@@ -102,7 +102,7 @@ export async function paperworkVerificationEntryRoute(
               ? findKycDocumentPlan('entry', signal)
               : findKycDocumentPlan('entry'))
         const report =
-            plan?.flow === PAPERWORK_VERIFICATION_FLOW && !plan.unavailableReason && !plan.entry
+            plan && !plan.unavailableReason && !plan.entry && (plan.flow === PAPERWORK_VERIFICATION_FLOW || !!feature)
                 ? await Promise.resolve()
                       .then(() => (signal ? getKycFeatures(signal) : getKycFeatures()))
                       .catch(() => undefined)

@@ -26,7 +26,11 @@ import { offersBridgeSelfie } from '@/utils/bridge-tasks.utils'
 import { BridgeSelfieChoiceDrawer } from '@/components/Kyc/BridgeSelfieChoiceDrawer'
 import { isBridgeProcessingSlow } from '@/utils/kyc-processing.utils'
 import Loading from '@/components/Global/Loading'
-import type { PaperworkVerificationEntry } from '@/features/paperwork-verification/paperworkVerificationEntry'
+import {
+    entryFeature,
+    paperworkVerificationFeaturePath,
+    type PaperworkVerificationEntry,
+} from '@/features/paperwork-verification/paperworkVerificationEntry'
 import { usePaperworkVerificationRedirect } from '@/features/paperwork-verification/usePaperworkVerificationRedirect'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
 import type { VerifySource } from '@/features/paperwork-verification/verifySource'
@@ -166,6 +170,10 @@ export const KycGateModal = ({
         controlFlow
     )
     const isUnlockOffer = resolvedVariant === 'default' || isCrossRegion || isCountryPayments
+    const isUnlockRecovery = isUnlockOffer && !error && !isSupplementInReview && !slow
+    const recoveryFeature = verifyEntry ? (verifyEntry.feature ?? entryFeature(verifyEntry)) : null
+    const recoveryTarget =
+        recoveryFeature && recoveryFeature !== 'qr' ? paperworkVerificationFeaturePath(recoveryFeature) : '/verify'
     const redirecting = usePaperworkVerificationRedirect(
         visible && isUnlockOffer && !isKycDegraded && !isRegionRestricted && !error,
         verifyEntry,
@@ -178,7 +186,7 @@ export const KycGateModal = ({
         if (isRegionUnavailable) return t('initiate.titleRegionUnavailable')
         if (isBankUnavailable) return t('initiate.titleBankUnavailable')
         if (isSupplementInReview || slow) return t('processingTitle')
-        if (isBlocked) return t('initiate.titleBlocked')
+        if (isBlocked || isUnlockRecovery) return t('initiate.titleBlocked')
         if (isDocumentMissing) return t('initiate.titleIdentityDocumentMissing')
         if (isRestartIdentity) return t('initiate.titleRestartIdentity')
         if (isHostedCheck) return tHome('pendingTasks.verifyTitle')
@@ -193,7 +201,7 @@ export const KycGateModal = ({
         if (isSupplementInReview || slow) return resolvedProviderMessage
         if (isHostedCheck) return tHome('pendingTasks.verifyDescription')
         if (isSelfieChoice) return tVerification('drawers.stepBody')
-        if (isBlocked) return resolvedProviderMessage || t('initiate.descriptionBlocked')
+        if (isBlocked || isUnlockRecovery) return resolvedProviderMessage || t('initiate.descriptionBlocked')
         if (isRestartIdentity) return resolvedProviderMessage || t('initiate.descriptionRestartIdentity')
         if (isProviderRejection) return resolvedProviderMessage || t('initiate.descriptionProviderRejection')
         return resolvedProviderMessage
@@ -217,6 +225,16 @@ export const KycGateModal = ({
                 text: tCommon('contactSupport'),
                 onClick: onContactSupport ?? onClose,
                 control: 'support',
+            }
+        }
+        if (isUnlockRecovery) {
+            return {
+                text: tCommon('continue'),
+                onClick: () => {
+                    if (presentation === 'modal') onClose()
+                    router.push(recoveryTarget)
+                },
+                control: 'continue',
             }
         }
         if (isRegionUnavailable) {
@@ -264,7 +282,18 @@ export const KycGateModal = ({
             : { label: tCommon('contactSupport'), onClick: onContactSupport ?? onClose, control: 'support' }
         : slow && !error
           ? { label: tCommon('gotIt'), onClick: onClose, control: 'got_it' }
-          : undefined
+          : isUnlockRecovery
+            ? onContactSupport
+                ? {
+                      label: tCommon('contactSupport'),
+                      onClick: () => {
+                          if (presentation === 'modal') onClose()
+                          onContactSupport()
+                      },
+                      control: 'support',
+                  }
+                : { label: tCommon('close'), onClick: onClose, control: 'close' }
+            : undefined
 
     const onCta = () => {
         control.track(cta.control, 'tap')
@@ -291,17 +320,21 @@ export const KycGateModal = ({
         return <KycRegionRestrictedModal visible={visible} onClose={onClose} />
     }
 
-    // Legacy unlock offers never render a legacy Sumsub start dialog; if no /verify redirect applies, stay closed.
-    if (isUnlockOffer && !error && !isSupplementInReview && !slow) {
-        return null
-    }
+    if (!visible) return null
 
     const isErrorState =
         !!error || isBlocked || isRestartIdentity || isProviderRejection || isRegionUnavailable || isBankUnavailable
     const iconName = (
-        isSupplementInReview ? 'clock' : isProviderRejection ? 'user-id' : isErrorState ? 'alert' : 'badge'
+        isSupplementInReview
+            ? 'clock'
+            : isProviderRejection
+              ? 'user-id'
+              : isErrorState || isUnlockRecovery
+                ? 'alert'
+                : 'badge'
     ) as IconName
-    const iconColor = isSupplementInReview || isProviderRejection ? 'yellow' : isErrorState ? 'red' : 'blue'
+    const iconColor =
+        isSupplementInReview || isProviderRejection || isUnlockRecovery ? 'yellow' : isErrorState ? 'red' : 'blue'
 
     if (presentation === 'page') {
         if (!visible) return null

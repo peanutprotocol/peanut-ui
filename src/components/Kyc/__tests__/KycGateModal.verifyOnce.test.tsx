@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import React from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { KycGateModal } from '../KycGateModal'
 
@@ -21,6 +21,7 @@ jest.mock('@/components/Kyc/modals/KycRegionRestrictedModal', () => ({
 }))
 const mockEntryRoute = jest.fn<Promise<string | null>, unknown[]>(async () => '/verify')
 jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    ...jest.requireActual('@/features/paperwork-verification/paperworkVerificationEntry'),
     paperworkVerificationEntryRoute: (...args: unknown[]) => mockEntryRoute(...args),
 }))
 
@@ -62,4 +63,57 @@ it('keeps the opener in history when the unlock is a modal', async () => {
 
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/verify'))
     expect(mockReplace).not.toHaveBeenCalled()
+})
+
+it('renders a non-null recovery card on page presentation when entry route resolves to null', async () => {
+    mockEntryRoute.mockResolvedValue(null)
+    const onContactSupport = jest.fn()
+    render(
+        <IntlWrapper>
+            <KycGateModal
+                visible
+                presentation="page"
+                variant="cross_region"
+                navTitle="Add money"
+                onClose={jest.fn()}
+                onVerify={jest.fn()}
+                onContactSupport={onContactSupport}
+                verifyEntry={{ corridor: 'ACH_US' }}
+            />
+        </IntlWrapper>
+    )
+
+    const continueBtn = await screen.findByRole('button', { name: 'Continue' })
+    expect(continueBtn).toBeInTheDocument()
+    fireEvent.click(continueBtn)
+    expect(mockPush).toHaveBeenCalledWith('/verify?feature=bank')
+
+    const supportBtn = screen.getByRole('button', { name: 'Contact support' })
+    fireEvent.click(supportBtn)
+    expect(onContactSupport).toHaveBeenCalledTimes(1)
+})
+
+it('renders a non-null recovery drawer on modal presentation when entry route resolves to null', async () => {
+    mockEntryRoute.mockResolvedValue(null)
+    const onClose = jest.fn()
+    render(
+        <IntlWrapper>
+            <KycGateModal
+                visible
+                presentation="modal"
+                variant="default"
+                onClose={onClose}
+                onVerify={jest.fn()}
+                verifyEntry={{}}
+            />
+        </IntlWrapper>
+    )
+
+    const continueBtn = await screen.findByRole('button', { name: 'Continue' })
+    expect(continueBtn).toBeInTheDocument()
+    fireEvent.click(continueBtn)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(mockPush).toHaveBeenCalledWith('/verify')
+
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
 })

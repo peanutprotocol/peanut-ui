@@ -111,6 +111,16 @@ describe('paperworkVerificationRoute', () => {
         ).resolves.toBeNull()
         await expect(paperworkVerificationRoute(plan(), null)).resolves.toBeNull()
     })
+
+    it('routes non-paperwork approved accounts with a known feature to add-later instead of /verify -> /home', async () => {
+        mockStatus.mockResolvedValue('APPROVED')
+        await expect(
+            paperworkVerificationRoute(
+                plan({ available: false, flow: null, features: { qr: true, bank: false, local: false, card: false } }),
+                'bank'
+            )
+        ).resolves.toBe('/verify?feature=bank')
+    })
 })
 
 describe('entryFeature', () => {

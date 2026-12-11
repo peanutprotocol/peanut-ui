@@ -42,12 +42,16 @@ import { sendLinksApi } from '@/services/sendLinks'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
 import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
-import { paperworkVerificationEntryRoute } from '@/features/paperwork-verification/paperworkVerificationEntry'
+import {
+    entryFeature,
+    paperworkVerificationEntryRoute,
+    paperworkVerificationFeaturePath,
+} from '@/features/paperwork-verification/paperworkVerificationEntry'
 import { getBankRegionIntent } from '@/utils/regions.utils'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useCapabilities } from '@/hooks/useCapabilities'
-import { gateRemedy, getKycModalVariant, getGateUserMessage, getGateReasonCode } from '@/utils/capability-gate'
+import { gateRemedy, resolveKycModalVariant, getGateUserMessage, getGateReasonCode } from '@/utils/capability-gate'
 import { useTosGuard } from '@/hooks/useTosGuard'
 import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
 import { KycGateModal } from '@/components/Kyc/KycGateModal'
@@ -413,7 +417,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 }}
                 isLoading={sumsubFlow.isLoading}
                 error={sumsubFlow.error}
-                variant={getKycModalVariant(gate.kind)}
+                variant={resolveKycModalVariant(gate)}
                 providerMessage={getGateUserMessage(gate)}
                 reasonCode={getGateReasonCode(gate)}
                 nextAction={gate.kind === 'fixable-rejection' ? gate.nextAction : undefined}
@@ -450,7 +454,8 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 return {}
             }
             const target = await paperworkVerificationEntryRoute(verifyEntry)
-            router.push(target ?? '/verify')
+            const fallbackFeature = entryFeature(verifyEntry)
+            router.push(target ?? (fallbackFeature ? paperworkVerificationFeaturePath(fallbackFeature) : '/verify'))
             return {}
         }
 

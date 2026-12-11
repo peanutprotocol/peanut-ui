@@ -143,6 +143,7 @@ jest.mock('@/utils/capability-gate', () => ({
     gateRemedy: (...args: [never]) => jest.requireActual('@/utils/capability-gate').gateRemedy(...args),
     isDuplicateAccountGate: () => false,
     getKycModalVariant: () => 'needs_kyc',
+    resolveKycModalVariant: () => 'needs_kyc',
     getGateUserMessage: () => undefined,
     getGateReasonCode: () => undefined,
 }))

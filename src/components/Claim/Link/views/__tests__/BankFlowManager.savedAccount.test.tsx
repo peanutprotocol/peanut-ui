@@ -79,6 +79,7 @@ jest.mock('@/hooks/useSumsubKycFlow', () => ({
 }))
 const mockPaperworkEntryRoute = jest.fn()
 jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    ...jest.requireActual('@/features/paperwork-verification/paperworkVerificationEntry'),
     paperworkVerificationEntryRoute: (...args: unknown[]) => mockPaperworkEntryRoute(...args),
     paperworkVerificationFeaturePath: (feature: string) => `/verify?mode=reverify&feature=${feature}`,
 }))
@@ -92,6 +93,7 @@ jest.mock('@/utils/capability-gate', () => ({
     gateRemedy: (...args: [never]) => jest.requireActual('@/utils/capability-gate').gateRemedy(...args),
     isDuplicateAccountGate: () => false,
     getKycModalVariant: () => 'needs_kyc',
+    resolveKycModalVariant: () => 'needs_kyc',
     getGateUserMessage: () => undefined,
     getGateReasonCode: () => undefined,
 }))

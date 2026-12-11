@@ -408,6 +408,13 @@ export function useCardFlow() {
                     void restartIdentity()
                     return
                 }
+                const refusalPath = identityStartRefusalPath(response.code)
+                if (refusalPath) {
+                    setInformationSession(null)
+                    if (refusalPath === '/verify') markVerifySource('card')
+                    router.push(refusalPath)
+                    return
+                }
                 if (response.error || !response.data?.token) {
                     setInformationError(
                         response.code ? t('informationStartFailed') : (response.error ?? t('informationStartFailed'))
@@ -428,9 +435,16 @@ export function useCardFlow() {
     const refreshInformationToken = useCallback(async () => {
         if (!informationSession) throw new Error('No card information action to refresh')
         const response = await startKycAction(informationSession.key)
+        const refusalPath = identityStartRefusalPath(response.code)
+        if (refusalPath) {
+            setInformationSession(null)
+            if (refusalPath === '/verify') markVerifySource('card')
+            router.push(refusalPath)
+            return ''
+        }
         if (!response.data?.token) throw new Error(response.error ?? 'Failed to refresh token')
         return response.data.token
-    }, [informationSession])
+    }, [informationSession, router])
 
     // Once the backend's own state takes over (the rail's sumsub action gives
     // way to the review-wait state, an approval, or a different ask), drop the

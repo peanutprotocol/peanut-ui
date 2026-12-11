@@ -538,4 +538,24 @@ describe("Rain's selfie-and-ID ask (needsVerification) on the card", () => {
         expect(openSdkTokens()).toEqual([])
         expect(screen.queryByText('Take a selfie and a photo of your ID.')).not.toBeInTheDocument()
     })
+
+    it('redirects to /verify when a card information start-action refuses with paperwork_verification_required', async () => {
+        const tinAction: NextAction = {
+            key: 'sumsub:tax_identification_number',
+            kind: 'sumsub',
+            purpose: 'rain-card',
+            levelKey: 'tax_identification_number',
+        }
+        setCapabilities({ cardActions: [tinAction] })
+        mockFetch.mockResolvedValueOnce({
+            ok: false,
+            status: 409,
+            json: async () => ({ code: 'paperwork_verification_required', error: 'Verify first' }),
+        } as unknown as Response)
+        render()
+
+        fireEvent.click(screen.getByRole('button', { name: /tax/i }))
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/verify'))
+        expect(openSdkTokens()).toEqual([])
+    })
 })

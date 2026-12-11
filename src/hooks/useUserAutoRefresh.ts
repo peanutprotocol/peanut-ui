@@ -47,6 +47,35 @@ function hasSettingUpFeature(report: FeatureReport | undefined): boolean {
     return entries.some((entry) => entry?.state === 'setting_up' && !entry.inReview)
 }
 
+function hasAwaitingProviderUpdateFeature(report: FeatureReport | undefined): boolean {
+    if (!report) return false
+    const entries: (FeatureReportEntry | undefined)[] = [
+        report.qr,
+        report.card,
+        report.bank,
+        report.local,
+        ...Object.values(report.bank?.accounts ?? {}),
+        ...Object.values(report.local?.accounts ?? {}),
+    ]
+    return entries.some(
+        (entry) =>
+            entry?.state === 'setting_up' ||
+            (entry?.state === 'action_required' && entry.action !== 'verify' && entry.action !== 'activate')
+    )
+}
+
+/**
+ * Whether any feature or rail is awaiting a provider manual review or external action
+ * (e.g. Bridge PoA review or Persona selfie). Doesn't poll on an interval, but triggers
+ * an immediate `/users/me` catch-up when returning to the foreground within the 5m query staleTime.
+ */
+export function hasAwaitingProviderUpdate(user: IUserProfile | null | undefined): boolean {
+    const capabilities = user?.capabilities
+    if (!capabilities) return false
+    if (capabilities.rails?.some((rail) => rail.status === 'pending' || rail.status === 'requires-info')) return true
+    return hasAwaitingProviderUpdateFeature(capabilities.features)
+}
+
 /**
  * Whether any rail, deposit route, or feature is actively provisioning and expected to settle soon.
  * Catches both created `pending` rails and post-approval `setting_up` features before a rail row exists.
@@ -73,6 +102,7 @@ export function useUserAutoRefresh({
 
     const hasPreparing = hasPreparingCapability(user)
     const shouldPoll = hasPreparing || isInWindow
+    const shouldCatchUpOnFocus = shouldPoll || hasAwaitingProviderUpdate(user)
 
     // Latest predicate in a ref so the interval body can re-evaluate without
     // restarting the timer.
@@ -90,18 +120,18 @@ export function useUserAutoRefresh({
     const inFlightRef = useRef(false)
 
     useEffect(() => {
-        if (!shouldPoll) return
+        if (!shouldCatchUpOnFocus) return
 
         let cancelled = false
         let timer: ReturnType<typeof setInterval> | null = null
 
-        const triggerRefresh = (skipWhenHidden: boolean) => {
+        const triggerRefresh = (skipWhenHidden: boolean, fromFocus = false) => {
             if (cancelled) return
             // app lock engaged: the session is paused, not over — skip the
             // tick without tearing the interval down
             if (getLockState() === 'locked') return
             if (skipWhenHidden && typeof document !== 'undefined' && document.hidden) return
-            if (!hasPreparingRef.current && !isInSubmissionWindow()) {
+            if (!fromFocus && !hasPreparingRef.current && !isInSubmissionWindow()) {
                 if (timer) clearInterval(timer)
                 timer = null
                 return
@@ -118,11 +148,18 @@ export function useUserAutoRefresh({
                 })
         }
 
-        const tick = () => triggerRefresh(true)
-        const fastMsLeft = (pollingSinceRef.current ?? Date.now()) + USER_AUTO_REFRESH_FAST_WINDOW_MS - Date.now()
-        timer = setInterval(tick, fastMsLeft > 0 ? USER_AUTO_REFRESH_INTERVAL_MS : USER_AUTO_REFRESH_SLOW_INTERVAL_MS)
+        const tick = () => triggerRefresh(true, false)
+        const fastMsLeft = shouldPoll
+            ? (pollingSinceRef.current ?? Date.now()) + USER_AUTO_REFRESH_FAST_WINDOW_MS - Date.now()
+            : 0
+        if (shouldPoll) {
+            timer = setInterval(
+                tick,
+                fastMsLeft > 0 ? USER_AUTO_REFRESH_INTERVAL_MS : USER_AUTO_REFRESH_SLOW_INTERVAL_MS
+            )
+        }
         const slowDownTimer =
-            fastMsLeft > 0
+            shouldPoll && fastMsLeft > 0
                 ? setTimeout(() => {
                       if (!timer) return
                       clearInterval(timer)
@@ -130,9 +167,9 @@ export function useUserAutoRefresh({
                   }, fastMsLeft)
                 : null
 
-        const handleFocus = () => triggerRefresh(true)
+        const handleFocus = () => triggerRefresh(true, true)
         const handleVisibilityChange = () => {
-            if (document.visibilityState === 'visible') triggerRefresh(false)
+            if (document.visibilityState === 'visible') triggerRefresh(false, true)
         }
 
         if (typeof window !== 'undefined') window.addEventListener('focus', handleFocus)
@@ -146,5 +183,5 @@ export function useUserAutoRefresh({
             if (typeof document !== 'undefined')
                 document.removeEventListener('visibilitychange', handleVisibilityChange)
         }
-    }, [shouldPoll, fetchUser])
+    }, [shouldPoll, shouldCatchUpOnFocus, fetchUser])
 }

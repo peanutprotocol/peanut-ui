@@ -1030,6 +1030,10 @@ export const SURFACES: Record<string, Surface> = {
             />
         ),
     },
+    '24-e-kyc-document-received': {
+        ...SURFACE_META['24-e-kyc-document-received'],
+        render: () => <KycVerificationInProgressModal isOpen onClose={noop} isProviderRequest />,
+    },
     '25-b-kycactionrequiredmodal': {
         ...SURFACE_META['25-b-kycactionrequiredmodal'],
         render: () => (

@@ -187,4 +187,104 @@ describe('post-submit Bridge ToS and supplement progression on useSumsubKycFlow'
         })
         expect(result.current.modalPhase).toBe('bridge_tos')
     })
+
+    it('completes supplement:rain for a bank-restricted (JP) user without railsUnavailableError or stuck preparing phase', async () => {
+        const onKycSuccess = jest.fn()
+        const jpCaps: UserCapabilities = {
+            rails: [],
+            restrictions: [],
+            nextActions: [],
+            features: {
+                qr: { state: 'on' },
+                card: { state: 'ready' },
+                local: { state: 'refused', accounts: {} },
+                bank: { state: 'refused', accounts: {} },
+            },
+        }
+        mockCapabilities = jpCaps
+        mockFetchUser.mockResolvedValue({ capabilities: jpCaps })
+
+        const { result } = renderHook(() => useSumsubKycFlow({ onKycSuccess }))
+        await act(async () => {
+            await result.current.handleStartAction('supplement:rain')
+        })
+        await act(async () => {
+            result.current.handleSdkComplete()
+        })
+
+        expect(onKycSuccess).toHaveBeenCalledTimes(1)
+        expect(result.current.error).toBeNull()
+        expect(result.current.isTerminalError).toBe(false)
+        expect(result.current.modalPhase).toBe('verifying')
+        expect(result.current.isModalOpen).toBe(false)
+    })
+
+    it('resets modalPhase to verifying when allBlocked closes a card flow', async () => {
+        const refusedCardCaps: UserCapabilities = {
+            rails: [],
+            restrictions: [],
+            nextActions: [],
+            features: {
+                qr: { state: 'on' },
+                card: { state: 'refused' },
+                local: { state: 'refused', accounts: {} },
+                bank: { state: 'refused', accounts: {} },
+            },
+        }
+        mockCapabilities = refusedCardCaps
+        mockFetchUser.mockResolvedValue({ capabilities: refusedCardCaps })
+
+        const { result } = renderHook(() => useSumsubKycFlow({}))
+        await act(async () => {
+            await result.current.handleStartAction('supplement:rain')
+        })
+        await act(async () => {
+            result.current.handleSdkComplete()
+        })
+
+        expect(result.current.isModalOpen).toBe(false)
+        expect(result.current.modalPhase).toBe('verifying')
+        expect(result.current.error).toBeNull()
+        expect(result.current.isTerminalError).toBe(false)
+    })
+
+    it('does not hijack supplement:rain into bridge_tos or supplement:bridge when bank owes ToS or PoA', async () => {
+        const onKycSuccess = jest.fn()
+        const bankBlockedCaps: UserCapabilities = {
+            rails: [],
+            restrictions: [],
+            nextActions: [
+                { key: 'accept-tos', kind: 'accept-tos', purpose: 'unlock-bridge', feature: 'bank' },
+                { key: 'supplement:bridge', kind: 'sumsub', purpose: 'requirements_missing', feature: 'bank' },
+            ],
+            features: {
+                qr: { state: 'on' },
+                card: { state: 'ready' },
+                local: { state: 'ready', accounts: {} },
+                bank: {
+                    state: 'action_required',
+                    action: 'accept-tos',
+                    accounts: {
+                        USD: { state: 'action_required', action: 'accept-tos' },
+                        EUR: { state: 'action_required', action: 'supplement:bridge' },
+                    },
+                },
+            },
+        }
+        mockCapabilities = bankBlockedCaps
+        mockFetchUser.mockResolvedValue({ capabilities: bankBlockedCaps })
+
+        const { result } = renderHook(() => useSumsubKycFlow({ onKycSuccess }))
+        await act(async () => {
+            await result.current.handleStartAction('supplement:rain')
+        })
+        await act(async () => {
+            result.current.handleSdkComplete()
+        })
+
+        expect(onKycSuccess).toHaveBeenCalledTimes(1)
+        expect(result.current.modalPhase).not.toBe('bridge_tos')
+        expect(result.current.modalPhase).not.toBe('supplement')
+        expect(result.current.isModalOpen).toBe(false)
+    })
 })

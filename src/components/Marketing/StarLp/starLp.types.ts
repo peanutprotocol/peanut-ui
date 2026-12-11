@@ -30,6 +30,7 @@ export type SectionTitleSize = 'fold' | 'display'
 export interface SectionTitleProps {
     children: ReactNode
     size?: SectionTitleSize
+    as?: 'h1' | 'h2'
     className?: string
 }
 
@@ -406,6 +407,25 @@ export interface StarLpFxRate {
  * `live` up to 30 minutes, `lastKnown` up to 12 hours, then `none`.
  */
 export type StarLpFxReading = { tier: 'live' | 'lastKnown'; quote: StarLpFxRate } | { tier: 'none'; quote: null }
+
+/** A live foreign-card tourist rate from /fx/card-rate (e.g. Visa CITE or Fiserv for ARS). */
+export interface StarLpCardRate {
+    currency: string
+    /** Local-currency units per 1 USD on the foreign card network before issuer fees. */
+    rate: number
+    /** Optional simultaneous Peanut USD→currency rate returned by /fx/card-rate. */
+    peanutRate?: number
+    /** Optional effectiveAt timestamp of Peanut's rate leg. */
+    peanutEffectiveAt?: string | null
+    /** Raw upstream source identifier (e.g. 'visa_cite', 'fiserv_turista'). */
+    source: string
+    /** Display-ready label for UI copy (e.g. 'Visa CITE', 'Fiserv'), or empty string when generic. */
+    sourceLabel: string
+    /** Backend `generatedAt`, ISO. */
+    fetchedAt: string
+    /** Backend `cardEffectiveAt` / `effectiveAt`: when the card network published the quote, ISO. */
+    effectiveAt: string
+}
 
 export interface TillStickerProps {
     /** The rail's mark above the line: a `@/assets/payment-apps` SVG import. */

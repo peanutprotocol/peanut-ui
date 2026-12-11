@@ -13,6 +13,7 @@ import type { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { gateRemedy, gateSupportCase, type GateState } from '@/utils/capability-gate'
 import { buildSupportCaseMessage, SUPPORT_CASE_MESSAGE_KEYS } from '@/utils/contact-support.utils'
 import {
+    entryFeature,
     paperworkVerificationEntryRoute,
     paperworkVerificationFeaturePath,
 } from '@/features/paperwork-verification/paperworkVerificationEntry'
@@ -70,7 +71,10 @@ export function useGateActions(flow: GateFlow) {
                         corridor: start.corridor,
                         targetCountry: start.targetCountry,
                     })
-                    router.push(path ?? '/verify')
+                    const fallbackFeature = entryFeature(start)
+                    router.push(
+                        path ?? (fallbackFeature ? paperworkVerificationFeaturePath(fallbackFeature) : '/verify')
+                    )
                     return
                 }
                 default:

@@ -7,6 +7,9 @@ import { renderWithIntl } from '@/test-utils/intl'
 import { withFeatureReport } from '@/test-utils/featureReport.fixture'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { initiateSelfHealResubmission, startKycAction } from '@/app/actions/sumsub'
+import { getKycDocumentStatus } from '@/app/actions/kyc-workflow'
+import messages from '@/i18n/app/messages/en.json'
+import { __resetSubmittedProviderActionsForTests } from '@/hooks/useSubmittedProviderActions'
 import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { useDocumentRequestFlow } from '@/hooks/useDocumentRequestFlow'
 import type { NextAction } from '@/types/capabilities'
@@ -32,7 +35,7 @@ jest.mock('@/utils/capacitor', () => ({ isCapacitor: () => false, isAndroidNativ
 const mockFetchUser = jest.fn()
 const mockSetIsSupportModalOpen = jest.fn()
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ fetchUser: mockFetchUser, user: { user: { username: 'test' } } }),
+    useAuth: () => ({ fetchUser: mockFetchUser, user: { user: { userId: 'u-1', username: 'test' } } }),
 }))
 jest.mock('@/hooks/useCapabilities', () => ({ useCapabilities: () => ({ capabilities: undefined }) }))
 jest.mock('@/hooks/useSumsubReloadResume', () => ({ useSumsubReloadResume: jest.fn() }))
@@ -135,6 +138,7 @@ function FlowHarness() {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    __resetSubmittedProviderActionsForTests()
     mockSdk = {}
     mockFetchUser.mockResolvedValue(parkedOnProofOfAddress)
 })
@@ -202,4 +206,71 @@ it("labels a Home document request's SDK shell and progress modal as the provide
         ['kyc_provider_request', 'id-check', 'continue:tap'],
         ['kyc_provider_request', 'id-checking', 'home:tap'],
     ])
+})
+
+it('shows Document received (not Checking ID or 1 more step needed) after self-heal resubmit even when identity poll reads APPROVED', async () => {
+    jest.useFakeTimers()
+    try {
+        jest.mocked(initiateSelfHealResubmission).mockResolvedValue({ data: { token: 'private-token' } } as never)
+        jest.mocked(getKycDocumentStatus).mockResolvedValue('APPROVED')
+        const bankActionRequired = {
+            capabilities: withFeatureReport(
+                {
+                    rails: [
+                        {
+                            id: 'bridge.sepa_eu',
+                            provider: 'bridge',
+                            channel: 'bank',
+                            country: 'EU',
+                            currency: 'EUR',
+                            status: 'requires-info',
+                            blockingActions: ['sumsub:proof_of_address'],
+                            resolved: {
+                                status: 'fixable',
+                                nextAction: {
+                                    key: 'sumsub:proof_of_address',
+                                    kind: 'sumsub',
+                                    purpose: 'unlock-bridge',
+                                    levelKey: 'proof_of_address',
+                                },
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'sumsub:proof_of_address',
+                            kind: 'sumsub',
+                            purpose: 'unlock-bridge',
+                            levelKey: 'proof_of_address',
+                        },
+                    ],
+                    restrictions: [],
+                } as never,
+                { identity: { status: 'verified' } }
+            ),
+        }
+        mockFetchUser.mockResolvedValue(bankActionRequired)
+
+        renderWithIntl(<FlowHarness />)
+        await act(async () => {
+            await flow.handleSelfHealResubmit('BRIDGE', 'private-requirement', 'sumsub:proof_of_address')
+        })
+        await completeSdk()
+
+        expect(screen.getByText(messages.kyc.progress.documentReceivedTitle)).toBeInTheDocument()
+        expect(screen.queryByText(messages.kyc.progress.verifyingTitle)).not.toBeInTheDocument()
+
+        // Advance past the 5s identity status poll (returns already-APPROVED identity).
+        await act(async () => {
+            jest.advanceTimersByTime(5_500)
+            await Promise.resolve()
+            await Promise.resolve()
+        })
+
+        expect(screen.getByText(messages.kyc.progress.documentReceivedTitle)).toBeInTheDocument()
+        expect(screen.queryByText(messages.kyc.progress.verifyingTitle)).not.toBeInTheDocument()
+        expect(screen.queryByText(/needs? one more step/i)).not.toBeInTheDocument()
+    } finally {
+        jest.useRealTimers()
+    }
 })

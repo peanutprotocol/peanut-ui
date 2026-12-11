@@ -165,6 +165,7 @@ export function useSumsubActionFlow({ fetchToken, onSuccess, onNeedsSupport }: U
         if (refusalPath) {
             setShowWrapper(false)
             router.push(refusalPath)
+            return ''
         }
         if (response.error || !response.data?.token) {
             throw new Error(response.error || 'Failed to refresh token')
