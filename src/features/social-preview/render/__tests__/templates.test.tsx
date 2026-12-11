@@ -98,6 +98,15 @@ describe('card templates', () => {
             for (const { label } of spec.rows) expect(text).toContain(label)
             for (const line of [spec.totalLabel, spec.total, spec.paid]) expect(text).toContain(line)
         }
+        if (spec.t === 'request' || spec.t === 'pot') {
+            // Knerd is two stacked texts: the white fill and the offset outline
+            expect(text.split(spec.amount).length).toBeGreaterThanOrEqual(3)
+            const lines =
+                spec.t === 'request'
+                    ? [spec.intro, spec.note, spec.cta, spec.ctaSub]
+                    : [spec.intro, spec.goal, spec.payers, spec.cta]
+            for (const line of lines) if (line) expect(text).toContain(line)
+        }
     })
 
     it.each(cards)('%s draws only committed art, inlined as data URIs', (_id, { spec }) => {
@@ -264,6 +273,28 @@ describe('card templates', () => {
         const long = slipOf('T2.long-names')
         expect(long.texts.slice(0, 4)).toEqual(['De', expect.stringMatching(/…$/), 'Para', expect.stringMatching(/…$/)])
         expect(long.totalSize).toBeLessThan(50)
+    })
+
+    it('M2 draws the bar and the coin only with a goal, the fill as wide as the progress', () => {
+        const barOf = (id: string) => {
+            const [, { spec }] = cards.find(([cardId]) => cardId === id)!
+            const { container } = render(cardElement(spec))
+            // the bar is the 600 x 48 box; the fill is its only child
+            const bar = [...container.querySelectorAll('div')].find(
+                (el) => el.style.width === '600px' && el.style.height === '48px'
+            )
+            const fill = bar?.firstElementChild as HTMLElement | undefined
+            // the coin is the last image; its box is centred on the fill's right edge
+            const images = [...container.querySelectorAll('img')]
+            const coin = images.length > 1 ? (images.at(-1)!.parentElement as HTMLElement).style.left : null
+            return { images: images.length, fill: fill?.style.width ?? null, coin }
+        }
+
+        // logo and coin; the mock has the coin at 676 for 0.7
+        expect(barOf('M2')).toEqual({ images: 2, fill: '420px', coin: '676px' })
+        expect(barOf('M2.full')).toEqual({ images: 2, fill: '600px', coin: '856px' })
+        // logo only
+        expect(barOf('M2.no-goal')).toEqual({ images: 1, fill: null, coin: null })
     })
 })
 

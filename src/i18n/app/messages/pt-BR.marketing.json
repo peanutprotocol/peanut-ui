@@ -318,6 +318,27 @@
             "paid": "Pago",
             "title": "{from} pagou {amount} para {to}",
             "description": "Pago em {day}"
+        },
+        "request": {
+            "intro": "{name} te pede",
+            "cta": "Toque para pagar",
+            "ctaSub": "Sem taxa do Peanut",
+            "title": "{name} te pede {amount}",
+            "description": "Toque para pagar. Sem taxa do Peanut."
+        },
+        "pot": {
+            "intro": "A vaquinha de {name}",
+            "goal": "de {goal}",
+            "payersOne": "{count} pessoa já contribuiu",
+            "payersOther": "{count} pessoas já contribuíram",
+            "cta": "Toque para colocar sua parte",
+            "title": "A vaquinha de {name}: {amount} de {goal}",
+            "titleNoGoal": "A vaquinha de {name}: {amount}",
+            "description": "{payers}. Toque para colocar sua parte."
+        },
+        "requestClosed": {
+            "title": "Esta cobrança está encerrada",
+            "line": "Pedido por {name}"
         }
     }
 }

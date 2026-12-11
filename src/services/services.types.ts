@@ -136,6 +136,8 @@ export interface TRequestResponse {
         }
     }
     totalCollectedAmount: number
+    /** the requester's app language, for link previews; null when unknown. Absent before peanut-api-ts#2550. */
+    initiatorLocale?: string | null
 }
 
 export interface ChargeEntry {
@@ -316,6 +318,8 @@ export interface TRequestChargeResponse {
         userId: string
         username: string
     }
+    /** the requester's app language, for link previews; null when unknown. Absent before peanut-api-ts#2550. */
+    initiatorLocale?: string | null
     requestLink: {
         uuid: string
         recipientAddress: string

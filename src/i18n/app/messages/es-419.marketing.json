@@ -318,6 +318,27 @@
             "paid": "Pagado",
             "title": "{from} le pagó {amount} a {to}",
             "description": "Pagado el {day}"
+        },
+        "request": {
+            "intro": "{name} te pide",
+            "cta": "Toca para pagar",
+            "ctaSub": "Sin comisión de Peanut",
+            "title": "{name} te pide {amount}",
+            "description": "Toca para pagar. Sin comisión de Peanut."
+        },
+        "pot": {
+            "intro": "El pozo de {name}",
+            "goal": "de {goal}",
+            "payersOne": "{count} persona ya puso",
+            "payersOther": "{count} personas ya pusieron",
+            "cta": "Toca para poner tu parte",
+            "title": "El pozo de {name}: {amount} de {goal}",
+            "titleNoGoal": "El pozo de {name}: {amount}",
+            "description": "{payers}. Toca para poner tu parte."
+        },
+        "requestClosed": {
+            "title": "Esta solicitud está cerrada",
+            "line": "Lo pidió {name}"
         }
     }
 }
