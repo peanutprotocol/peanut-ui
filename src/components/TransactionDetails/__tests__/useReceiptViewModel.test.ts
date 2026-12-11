@@ -505,10 +505,10 @@ describe('Pix payout rows (TASK-25651)', () => {
         expect(vm.accountCopyable).toBe(false)
     })
 
-    test("a withdrawal to the user's own key names the sender in To, Show full name off", () => {
+    test("a withdrawal to the user's own key shows the Pix key holder name in To", () => {
         const owner = vmOf(pixPayout({ ownAccount: true, holderName: 'DEMO LEGAL NAME' }), false)
-        expect(owner.pixPayoutRows?.to).toBe('demo')
-        // the shared copy arrives without the holder
+        expect(owner.pixPayoutRows?.from).toBe('demo')
+        expect(owner.pixPayoutRows?.to).toBe('Demo Legal Name')
         const shared = vmOf(
             withDrawer(
                 {},
@@ -517,7 +517,7 @@ describe('Pix payout rows (TASK-25651)', () => {
                     senderName: 'demo',
                     pixPayout: {
                         pixKey: '***.444.777-**',
-                        holderName: null,
+                        holderName: 'DEMO LEGAL NAME',
                         bankName: 'Nubank',
                         ownAccount: true,
                         endToEndId: E2E,
@@ -526,11 +526,13 @@ describe('Pix payout rows (TASK-25651)', () => {
             ),
             true
         )
-        expect(shared.pixPayoutRows?.to).toBe('demo')
+        expect(shared.pixPayoutRows?.to).toBe('Demo Legal Name')
     })
 
-    test('a withdrawal opened before the lookup verdict was kept names the sender in To', () => {
-        expect(vmOf(pixPayout({ ownAccount: null, holderName: null }), false).pixPayoutRows?.to).toBe('demo')
+    test('a withdrawal with no holder name has no To row', () => {
+        const vm = vmOf(pixPayout({ ownAccount: null, holderName: null }), false)
+        expect(vm.pixPayoutRows?.to).toBeUndefined()
+        expect(vm.rowVisibilityConfig.to).toBe(false)
     })
 
     // Chip, ui#4463: a lookup can name no holder; a send to another person's key never names the sender
