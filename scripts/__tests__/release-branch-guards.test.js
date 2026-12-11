@@ -969,10 +969,10 @@ describe('an unchanged bundle ships nothing, and any doubt releases', () => {
 /*
  * Store builds follow the sprint: Release 173 ships 1.73.0. Before this, every
  * main merge built for the stores and the store went 1.51 to 1.58 in one week.
- * Only the release merge that opens the sprint line, a changed native surface,
- * or a manual dispatch may use a store version.
+ * Only the first store build of the sprint line, a changed native surface, or a
+ * manual dispatch may use a store version.
  */
-describe('a store build only for a sprint release or a native change', () => {
+describe('a store build only when the sprint has none, or for a native change', () => {
     const native = fs.readFileSync(path.join(workflowsDir, 'release-native.yml'), 'utf8')
 
     function decisionShell() {
@@ -986,23 +986,11 @@ describe('a store build only for a sprint release or a native change', () => {
             .join('\n')
     }
 
-    function decide({
-        event = 'workflow_run',
-        conclusion = 'success',
-        unchanged = '',
-        headRef = 'dev',
-        ghFails = false,
-        next = '1.73.0',
-    } = {}) {
+    function decide({ event = 'workflow_run', conclusion = 'success', unchanged = '', next = '1.73.0' } = {}) {
         const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'store-build-decision-'))
         const script = `
-            gh() {
-                printf '%s\\n' "$*" >> "$CALLS"
-                [ "$GH_FAILS" = true ] && return 1
-                [ -z "$HEAD_REF" ] || printf '%s\\n' "$HEAD_REF"
-            }
             node() {
-                [ "$*" = 'scripts/release-version.mjs native' ] || return 1
+                [ "$*" = 'scripts/release-version.mjs native' ] && [ -n "$NEXT" ] || return 1
                 printf '%s\\n' "$NEXT"
             }
             ${decisionShell()}
@@ -1014,29 +1002,21 @@ describe('a store build only for a sprint release or a native change', () => {
                 ...process.env,
                 GITHUB_EVENT_NAME: event,
                 GITHUB_OUTPUT: path.join(dir, 'output'),
-                GITHUB_REPOSITORY: 'peanutprotocol/peanut-ui',
                 OTA_CONCLUSION: event === 'workflow_run' ? conclusion : '',
                 OTA_UNCHANGED: unchanged,
                 SOURCE_SHA: 'a'.repeat(40),
-                HEAD_REF: headRef,
-                GH_FAILS: String(ghFails),
                 NEXT: next,
-                CALLS: path.join(dir, 'calls'),
             },
         })
-        const read = (file) =>
-            fs.existsSync(path.join(dir, file)) ? fs.readFileSync(path.join(dir, file), 'utf8') : ''
-        const outcome = { status: result.status, skip: read('output').includes('skip=true'), calls: read('calls') }
+        const output = fs.existsSync(path.join(dir, 'output')) ? fs.readFileSync(path.join(dir, 'output'), 'utf8') : ''
         fs.rmSync(dir, { recursive: true, force: true })
-        return outcome
+        return { status: result.status, skip: output.includes('skip=true') }
     }
 
     it.each([
-        ['the weekly release merge from dev that opens the sprint line', {}],
-        ['a point release from a release branch that opens the line', { headRef: 'release/173.1' }],
-        ['a manual dispatch, even of a hotfix', { event: 'workflow_dispatch', headRef: 'hotfix/x' }],
-        ['a hotfix whose native surface changed', { conclusion: 'failure', headRef: 'hotfix/x' }],
-        ['a commit whose PR cannot be read', { ghFails: true }],
+        ['the first push of the sprint, whatever its PR', {}],
+        ['a manual dispatch in a sprint that has a store build', { event: 'workflow_dispatch', next: '1.73.3' }],
+        ['a native-surface change in a sprint that has a store build', { conclusion: 'failure', next: '1.73.3' }],
     ])('builds for %s', (_case, options) => {
         const result = decide(options)
         expect(result.status).toBe(0)
@@ -1044,10 +1024,7 @@ describe('a store build only for a sprint release or a native change', () => {
     })
 
     it.each([
-        ['a hotfix', { headRef: 'hotfix/itms-91064-privacy-manifest' }],
-        ['a landing-page PR', { headRef: 'feat/palermo-poster-page' }],
-        ['a commit no PR merged', { headRef: '' }],
-        ['a second release merge in the sprint', { next: '1.73.3' }],
+        ['a later push in the sprint', { next: '1.73.3' }],
         ['a release whose bundle production already serves', { unchanged: 'true' }],
     ])('ships %s by OTA only', (_case, options) => {
         const result = decide(options)
@@ -1055,10 +1032,7 @@ describe('a store build only for a sprint release or a native change', () => {
         expect(result.skip).toBe(true)
     })
 
-    it('asks GitHub for the PR merged as exactly this commit into main', () => {
-        const { calls } = decide()
-        expect(calls).toContain(`repos/peanutprotocol/peanut-ui/commits/${'a'.repeat(40)}/pulls`)
-        expect(calls).toContain(`select(.merge_commit_sha == "${'a'.repeat(40)}" and .base.ref == "main")`)
-        expect(native).toContain('pull-requests: read')
+    it('fails rather than guess when the resolver fails', () => {
+        expect(decide({ next: '' }).status).not.toBe(0)
     })
 })

@@ -1,11 +1,10 @@
 name: App Release Android & iOS
 
 # After a main-push OTA, build that same main commit for both stores when it
-# needs a store build: the first release merge of the sprint (Release 173 ships
-# 1.73.0), or a push whose native surface changed (its OTA failed the native
-# preflight). Every other main push (hotfix, landing page, a later release in
-# the same sprint without native change) ships by OTA only and uses no store
-# version. Only the first completion of a push-triggered main OTA may start this
+# needs a store build: the sprint has none yet (the Monday release merge opens
+# the line: Release 173 ships 1.73.0), or the push changed the native surface
+# (its OTA failed the native preflight). Every other main push in the sprint
+# ships by OTA only and uses no store version. Only the first completion of a push-triggered main OTA may start this
 # workflow. The version is resolved here, not typed, so iOS and Android share
 # the same native version even though existing installs remain on different
 # versions.
@@ -16,7 +15,8 @@ name: App Release Android & iOS
 # the tag is written as the record of what shipped. If either platform fails,
 # both production channels stay as they were, no tag is written, the run fails,
 # and #🔥-notifs gets an alert. To retry, dispatch this workflow on main with the
-# main tip SHA; a fresh reviewed main update also starts another attempt.
+# main tip SHA; while the sprint still has no store build, the next main push
+# also starts another attempt.
 #
 # Ships to TestFlight and the Play `internal` track. Promotion to App Store review
 # and to Play production stays a manual step in the respective consoles.
@@ -60,8 +60,6 @@ jobs:
         permissions:
             contents: read
             actions: read
-            # Which PR made the commit: a release merge or not.
-            pull-requests: read
         outputs:
             version: ${{ steps.resolve.outputs.version }}
             sha: ${{ steps.guard.outputs.sha }}
@@ -167,14 +165,13 @@ jobs:
                   node-version: '22'
 
             # A dispatch and a native-incompatible OTA always build. A
-            # successful OTA builds only for a release merge (a PR from dev or a
-            # release/* branch into main) that opens the sprint's line: the next
-            # store version ends in .0 (scripts/release-version.mjs). If the
-            # merged PR cannot be read, it builds, as before.
+            # successful OTA builds only while the sprint's line has no store
+            # build: the next store version ends in .0
+            # (scripts/release-version.mjs). So a release whose run fails, or
+            # stops because main moved, is retried by the next main push.
             - name: Decide whether this push needs a store build
               id: store_build
               env:
-                  GH_TOKEN: ${{ github.token }}
                   OTA_CONCLUSION: ${{ github.event.workflow_run.conclusion || '' }}
                   OTA_UNCHANGED: ${{ steps.ota_unchanged.outputs.found || '' }}
                   SOURCE_SHA: ${{ steps.guard.outputs.sha }}
@@ -187,25 +184,13 @@ jobs:
                       echo "manual dispatch or changed native surface: store build"
                       exit 0
                   fi
-                  if ! HEAD_REF="$(gh api "repos/$GITHUB_REPOSITORY/commits/$SOURCE_SHA/pulls" --jq ".[] | select(.merge_commit_sha == \"$SOURCE_SHA\" and .base.ref == \"main\") | .head.ref")"; then
-                      echo "::warning::could not read the PR that made ${SOURCE_SHA:0:7}; building for the stores as before"
-                      exit 0
-                  fi
-                  case "$HEAD_REF" in
-                      dev | release/*) ;;
-                      *)
-                          echo "::notice::${SOURCE_SHA:0:7} is not a release merge (PR head: ${HEAD_REF:-none}) and its native surface is unchanged; it ships by OTA only"
-                          echo "skip=true" >> "$GITHUB_OUTPUT"
-                          exit 0
-                          ;;
-                  esac
                   NEXT="$(node scripts/release-version.mjs native)"
                   if [ "${NEXT##*.}" != 0 ]; then
                       echo "::notice::this sprint already has a store build and ${SOURCE_SHA:0:7} changes nothing native; it ships by OTA only (a store build now would be $NEXT)"
                       echo "skip=true" >> "$GITHUB_OUTPUT"
                       exit 0
                   fi
-                  echo "release merge from $HEAD_REF opens the sprint line: store build $NEXT"
+                  echo "the sprint has no store build yet: store build $NEXT"
 
             # Stop when main moved by more than web-only paths
             # (scripts/release-web-only-paths.json): a later main-push OTA starts
