@@ -3,8 +3,8 @@ import { serverFetch } from '@/utils/api-fetch'
 import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { parseFxRateQuote } from '@/utils/fx.utils'
 import { STAR_LP_FX_BACKOFF_MS, starLpFxBackoff } from './starLpFxBackoff'
-import { starLpFxReading } from './starLpFx.utils'
-import type { StarLpFxRate, StarLpFxReading } from './starLp.types'
+import { STAR_LP_FX_LAST_KNOWN_MAX_AGE_MS, STAR_LP_FX_LIVE_MAX_AGE_MS, starLpFxReading } from './starLpFx.utils'
+import type { StarLpCardRate, StarLpFxRate, StarLpFxReading } from './starLp.types'
 
 /**
  * Indicative rates for the star LPs, read on the server from the same public
@@ -28,6 +28,79 @@ const FETCH_TIMEOUT_MS = 8_000
 // The snapshot can be old after a quiet spell while the API is fine. One more
 // read is tried in the render, kept short so an outage costs a visitor at most this.
 const REFRESH_TIMEOUT_MS = 2_000
+const CARD_RATE_TIMEOUT_MS = 2_500
+const MAX_CARD_RATE_EFFECTIVE_AGE_MS = 7 * 24 * 60 * 60 * 1000
+const MAX_CARD_RATE_CLOCK_SKEW_MS = 6 * 60 * 60 * 1000
+const PLAIN_DECIMAL_RE = /^(?:0|[1-9]\d*)(?:\.\d{1,18})?$/
+
+function parsePositiveCardRate(value: unknown): number | null {
+    if (typeof value === 'number') {
+        return Number.isFinite(value) && value > 0 && value <= 1e12 ? value : null
+    }
+    if (typeof value === 'string' && PLAIN_DECIMAL_RE.test(value)) {
+        const parsed = Number(value)
+        return Number.isFinite(parsed) && parsed > 0 && parsed <= 1e12 ? parsed : null
+    }
+    return null
+}
+
+function parseIsoTimestamp(value: unknown): { iso: string; ms: number } | null {
+    if (typeof value !== 'string') return null
+    const ms = Date.parse(value)
+    if (!Number.isFinite(ms)) return null
+    return { iso: value, ms }
+}
+
+function formatCardRateSource(rawSource: unknown, rawLabel: unknown): { source: string; sourceLabel: string } {
+    const label = typeof rawLabel === 'string' ? rawLabel.trim() : ''
+    const source = typeof rawSource === 'string' ? rawSource.trim() : ''
+    if (label && label.length <= 32) {
+        return { source: source || label, sourceLabel: label }
+    }
+    const lower = source.toLowerCase()
+    if (lower.includes('visa')) return { source, sourceLabel: 'Visa CITE' }
+    if (lower.includes('fiserv')) return { source, sourceLabel: 'Fiserv' }
+    if (lower.includes('payway')) return { source, sourceLabel: 'Payway' }
+    if (lower.includes('mastercard')) return { source, sourceLabel: 'Mastercard' }
+    if (!source || lower === 'live') return { source: source || 'live', sourceLabel: '' }
+    return { source, sourceLabel: source.length <= 24 ? source : '' }
+}
+
+function parseCardRateQuote(body: unknown, currency: string, nowMs = Date.now()): StarLpCardRate | null {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    const data = body as Record<string, unknown>
+    if (data.currency !== undefined && String(data.currency).toUpperCase() !== currency) return null
+
+    const rate = parsePositiveCardRate(data.rate ?? data.cardRate ?? data.unitsPerUsd ?? data.officialUsdRate)
+    if (rate === null) return null
+
+    const fetchedStamp = parseIsoTimestamp(data.generatedAt ?? data.fetchedAt)
+    const effectiveStamp = parseIsoTimestamp(data.effectiveAt)
+    if (data.effectiveAt !== undefined && data.effectiveAt !== null && effectiveStamp === null) return null
+    if (
+        effectiveStamp &&
+        (nowMs - effectiveStamp.ms > MAX_CARD_RATE_EFFECTIVE_AGE_MS + MAX_CARD_RATE_CLOCK_SKEW_MS ||
+            nowMs - effectiveStamp.ms < -MAX_CARD_RATE_CLOCK_SKEW_MS)
+    ) {
+        return null
+    }
+    if (
+        fetchedStamp &&
+        (nowMs - fetchedStamp.ms > STAR_LP_FX_LAST_KNOWN_MAX_AGE_MS + MAX_CARD_RATE_CLOCK_SKEW_MS ||
+            nowMs - fetchedStamp.ms < -MAX_CARD_RATE_CLOCK_SKEW_MS)
+    ) {
+        return null
+    }
+
+    const fetchedAt = fetchedStamp?.iso ?? new Date(nowMs).toISOString()
+    const effectiveAt = effectiveStamp?.iso ?? fetchedAt
+    const { source, sourceLabel } = formatCardRateSource(
+        data.source ?? data.provider ?? data.network,
+        data.sourceLabel ?? data.providerLabel
+    )
+
+    return { currency, rate, source, sourceLabel, fetchedAt, effectiveAt }
+}
 
 /** One validated read of /fx/rate. Throws on any failure, so a cached snapshot is never replaced by nothing. */
 async function readStarLpFxQuote(from: string, to: string, timeoutMs: number): Promise<StarLpFxRate> {
@@ -73,6 +146,14 @@ const readSnapshot = unstable_cache(
     { revalidate: STAR_LP_FX_REVALIDATE_S }
 )
 
+function isBackingOff(key: string): boolean {
+    return Date.now() < (starLpFxBackoff.get(key) ?? 0)
+}
+
+function recordBackoff(key: string): void {
+    starLpFxBackoff.set(key, Date.now() + STAR_LP_FX_BACKOFF_MS)
+}
+
 /** The pair's quote with the tier it may print in. Never throws. */
 export async function fetchStarLpFxReading(fromCurrency: string, toCurrency: string): Promise<StarLpFxReading> {
     const from = fromCurrency.toUpperCase()
@@ -82,23 +163,21 @@ export async function fetchStarLpFxReading(fromCurrency: string, toCurrency: str
     // cold read when there is no snapshot, the direct read when the snapshot is old.
     const cold = `${from}|${to}|cold`
     const refresh = `${from}|${to}|refresh`
-    const waiting = (key: string) => Date.now() < (starLpFxBackoff.get(key) ?? 0)
-    const fail = (key: string) => starLpFxBackoff.set(key, Date.now() + STAR_LP_FX_BACKOFF_MS)
-    if (waiting(cold)) return starLpFxReading(null, Date.now())
+    if (isBackingOff(cold)) return starLpFxReading(null, Date.now())
     let snapshot: StarLpFxRate
     try {
         snapshot = await readSnapshot(from, to)
     } catch {
         // no snapshot at all, and the read that just ran failed
-        fail(cold)
+        recordBackoff(cold)
         return starLpFxReading(null, Date.now())
     }
     const reading = starLpFxReading(snapshot, Date.now())
-    if (reading.tier === 'live' || waiting(refresh)) return reading
+    if (reading.tier === 'live' || isBackingOff(refresh)) return reading
     try {
         return starLpFxReading(await readStarLpFxQuote(from, to, REFRESH_TIMEOUT_MS), Date.now())
     } catch {
-        fail(refresh)
+        recordBackoff(refresh)
         return reading
     }
 }
@@ -125,4 +204,96 @@ export function fetchEurUsdRate() {
 /** BRL per USD at Manteca's sell price: the rate a Pix payment executes at. Live only. */
 export function fetchUsdBrlRate() {
     return fetchStarLpFxRate('USD', 'BRL')
+}
+
+async function readStarLpCardRate(currency: string, timeoutMs: number): Promise<StarLpCardRate> {
+    const code = currency.toUpperCase()
+    const query = new URLSearchParams({ currency: code })
+    const response = await serverFetch(`/fx/card-rate?${query.toString()}`, {
+        includeAuth: false,
+        credentials: 'omit',
+        redirect: 'error',
+        timeoutMs,
+        signal: AbortSignal.timeout(timeoutMs),
+        silentTimeout: true,
+        callerReportsFailures: true,
+        cache: 'no-store',
+    })
+    if (!response.ok) throw new Error(`/fx/card-rate ${code} returned ${response.status}`)
+    const decoded = await decodeApiResponse(
+        response,
+        customDecoder<StarLpCardRate>('GET /fx/card-rate', (body) => parseCardRateQuote(body, code)),
+        {
+            route: '/fx/card-rate',
+            method: 'GET',
+            fallbackMessage: `/fx/card-rate ${code} is off-contract or stale`,
+        }
+    )
+    if (!decoded.ok) throw new Error(decoded.error)
+    return decoded.data
+}
+
+const readCardRateSnapshot = unstable_cache(
+    (_kind: string, currency: string) => readStarLpCardRate(currency, CARD_RATE_TIMEOUT_MS),
+    ['star-lp-card-rate-snapshot'],
+    { revalidate: STAR_LP_FX_REVALIDATE_S }
+)
+
+function isCardRateFresh(quote: StarLpCardRate, nowMs: number): boolean {
+    const effectiveMs = Date.parse(quote.effectiveAt)
+    const fetchedMs = Date.parse(quote.fetchedAt)
+    if (!Number.isFinite(effectiveMs) || !Number.isFinite(fetchedMs)) return false
+    const effectiveAge = nowMs - effectiveMs
+    const fetchedAge = nowMs - fetchedMs
+    return (
+        effectiveAge <= MAX_CARD_RATE_EFFECTIVE_AGE_MS + MAX_CARD_RATE_CLOCK_SKEW_MS &&
+        effectiveAge >= -MAX_CARD_RATE_CLOCK_SKEW_MS &&
+        fetchedAge <= STAR_LP_FX_LAST_KNOWN_MAX_AGE_MS + MAX_CARD_RATE_CLOCK_SKEW_MS &&
+        fetchedAge >= -MAX_CARD_RATE_CLOCK_SKEW_MS
+    )
+}
+
+/**
+ * Live foreign-card tourist rate (Visa CITE / Fiserv) from `/fx/card-rate?currency=ARS`.
+ * Short ~2.5s budget and graceful `null` on 404/503/network error so callers fall back
+ * cleanly until the backend endpoint deploys or during upstream outages. Never throws.
+ */
+export async function fetchUsdArsCardRate(): Promise<StarLpCardRate | null> {
+    const currency = 'ARS'
+    const coldKey = `CARD|${currency}|cold`
+    const refreshKey = `CARD|${currency}|refresh`
+
+    if (isBackingOff(coldKey)) return null
+
+    let snapshot: StarLpCardRate
+    try {
+        snapshot = await readCardRateSnapshot('card', currency)
+    } catch {
+        recordBackoff(coldKey)
+        return null
+    }
+
+    const nowMs = Date.now()
+    if (!isCardRateFresh(snapshot, nowMs)) {
+        if (isBackingOff(refreshKey)) return null
+        try {
+            const fresh = await readStarLpCardRate(currency, REFRESH_TIMEOUT_MS)
+            return isCardRateFresh(fresh, Date.now()) ? fresh : null
+        } catch {
+            recordBackoff(refreshKey)
+            return null
+        }
+    }
+
+    const fetchedAge = nowMs - Date.parse(snapshot.fetchedAt)
+    if (fetchedAge > STAR_LP_FX_LIVE_MAX_AGE_MS && !isBackingOff(refreshKey)) {
+        try {
+            const fresh = await readStarLpCardRate(currency, REFRESH_TIMEOUT_MS)
+            return isCardRateFresh(fresh, Date.now()) ? fresh : snapshot
+        } catch {
+            recordBackoff(refreshKey)
+        }
+    }
+
+    return snapshot
 }

@@ -7,8 +7,10 @@ export interface TouristCalculatorInput {
     peanutRate: number
     /** Foreign card issuer FX fee percentage (0 to 5, e.g. 3 for 3%). */
     cardFxFeePct: number
-    /** Estimated card network exchange-rate gap vs Peanut QR rate in percent (0 to 15, e.g. 2.5 for 2.5% fewer local units per USD). */
+    /** Estimated card network exchange-rate gap vs Peanut QR rate in percent (0 to 25). Ignored when `liveCardRate` is set. */
     cardRateGapPct: number
+    /** Live foreign-card tourist rate (local currency units per 1 USD before issuer fee). */
+    liveCardRate?: number | null
 }
 
 export interface TouristCalculatorResult {
@@ -55,8 +57,11 @@ export function calculateTouristPaymentComparison(input: TouristCalculatorInput)
         }
     }
 
-    // Card delivers fewer local units per USD by `cardRateGapPct`, then issuer adds `cardFxFeePct` on USD settlement.
-    const cardBaseRate = peanutRate * (1 - cardRateGapPct / 100)
+    // When a live foreign-card rate is present, apply only the user's issuer FX fee on top of it.
+    // Otherwise derive a hypothetical rate from Peanut's QR rate less the modeled card-network gap.
+    const hasLiveCardRate =
+        typeof input.liveCardRate === 'number' && Number.isFinite(input.liveCardRate) && input.liveCardRate > 0
+    const cardBaseRate = hasLiveCardRate ? (input.liveCardRate as number) : peanutRate * (1 - cardRateGapPct / 100)
     const cardEffectiveRate = cardBaseRate / (1 + cardFxFeePct / 100)
 
     if (input.mode === 'usd') {

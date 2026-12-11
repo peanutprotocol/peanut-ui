@@ -1,5 +1,10 @@
 /** @jest-environment node */
-import { fetchStarLpFxRate, fetchStarLpFxReading, fetchUsdArsRate } from '@/components/Marketing/StarLp/starLpFx'
+import {
+    fetchStarLpFxRate,
+    fetchStarLpFxReading,
+    fetchUsdArsCardRate,
+    fetchUsdArsRate,
+} from '@/components/Marketing/StarLp/starLpFx'
 import { STAR_LP_FX_BACKOFF_MS, starLpFxBackoff } from '@/components/Marketing/StarLp/starLpFxBackoff'
 import { serverFetch } from '@/utils/api-fetch'
 
@@ -195,5 +200,99 @@ describe('fetchStarLpFxRate (Brazil, US/EU)', () => {
             to: 'USD',
             source: 'bridge',
         })
+    })
+})
+
+describe('fetchUsdArsCardRate', () => {
+    beforeEach(() => {
+        mockFetch.mockReset()
+        mockSnapshots.clear()
+        mockBackgroundReads.length = 0
+        starLpFxBackoff.clear()
+        now('2026-10-20T14:31:00.000Z')
+    })
+
+    afterEach(() => jest.restoreAllMocks())
+
+    it('reads live Visa CITE card rate with 2.5s timeout and clean source label', async () => {
+        mockFetch.mockResolvedValue(
+            ok({
+                currency: 'ARS',
+                rate: '1545.12',
+                source: 'visa_cite',
+                effectiveAt: '2026-10-20T14:00:00.000Z',
+                generatedAt: READ_AT,
+            })
+        )
+
+        await expect(fetchUsdArsCardRate()).resolves.toEqual({
+            currency: 'ARS',
+            rate: 1545.12,
+            source: 'visa_cite',
+            sourceLabel: 'Visa CITE',
+            fetchedAt: READ_AT,
+            effectiveAt: '2026-10-20T14:00:00.000Z',
+        })
+        const [url, init] = mockFetch.mock.calls[0]
+        expect(url).toBe('/fx/card-rate?currency=ARS')
+        expect(init).toMatchObject({
+            includeAuth: false,
+            timeoutMs: 2500,
+            silentTimeout: true,
+            callerReportsFailures: true,
+            cache: 'no-store',
+        })
+    })
+
+    it('supports Fiserv provider payload shape and numeric cardRate', async () => {
+        mockFetch.mockResolvedValue(
+            ok({
+                currency: 'ARS',
+                cardRate: 1510.5,
+                provider: 'fiserv',
+                effectiveAt: '2026-10-20T12:00:00.000Z',
+            })
+        )
+
+        await expect(fetchUsdArsCardRate()).resolves.toMatchObject({
+            currency: 'ARS',
+            rate: 1510.5,
+            source: 'fiserv',
+            sourceLabel: 'Fiserv',
+        })
+    })
+
+    it.each([
+        ['a 404 before BE deploy', { ok: false, status: 404, json: async () => ({ error: 'NOT_FOUND' }) }],
+        ['a 503 upstream failure', { ok: false, status: 503, json: async () => ({ error: 'FX_UNAVAILABLE' }) }],
+        [
+            'a stale effectiveAt (>7d)',
+            ok({ currency: 'ARS', rate: '1545.12', effectiveAt: '2026-10-01T00:00:00.000Z' }),
+        ],
+        ['invalid JSON', { ok: true, status: 200, json: async () => Promise.reject(new SyntaxError('x')) }],
+    ])('returns null gracefully on %s', async (_label, response) => {
+        mockFetch.mockResolvedValue(response as unknown as Response)
+
+        await expect(fetchUsdArsCardRate()).resolves.toBeNull()
+    })
+
+    it('returns null on network error and backs off for 60s', async () => {
+        down()
+
+        await expect(fetchUsdArsCardRate()).resolves.toBeNull()
+        await expect(fetchUsdArsCardRate()).resolves.toBeNull()
+        expect(mockFetch).toHaveBeenCalledTimes(1)
+
+        now(new Date(Date.parse('2026-10-20T14:31:00.000Z') + STAR_LP_FX_BACKOFF_MS).toISOString())
+        mockFetch.mockResolvedValue(
+            ok({
+                currency: 'ARS',
+                rate: '1545.12',
+                source: 'visa',
+                effectiveAt: '2026-10-20T14:00:00.000Z',
+                generatedAt: '2026-10-20T14:32:00.000Z',
+            })
+        )
+        await expect(fetchUsdArsCardRate()).resolves.toMatchObject({ rate: 1545.12, sourceLabel: 'Visa CITE' })
     })
 })
