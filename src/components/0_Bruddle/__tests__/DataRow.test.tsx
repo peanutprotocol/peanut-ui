@@ -66,4 +66,11 @@ describe('DataRow', () => {
             'FIXTURE-RECEIPT-IDENTIFIER-FULL-VALUE'
         )
     })
+
+    test('moreInfoText renders a keyboard-focusable button with a 44px hit-area extension', () => {
+        render(<DataRow label="From" value="abstaging" moreInfoText="Sent via Pix by Avenia." />)
+        const button = screen.getByRole('button', { name: 'From' })
+        expect(button).toHaveClass('relative', 'after:absolute', 'after:-inset-3.5')
+        expect(button).toHaveAttribute('aria-describedby')
+    })
 })

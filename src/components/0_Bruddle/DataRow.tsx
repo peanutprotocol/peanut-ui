@@ -78,11 +78,12 @@ export const DataRow = ({
                 {moreInfoText && (
                     <div className="relative z-20 flex items-center justify-center px-2 print:hidden">
                         <Tooltip content={moreInfoText} position="right" triggerTestId={moreInfoTestId} id={tooltipId}>
+                            {/* 16px icon stays visually compact; pseudo-element expands the hit area to 44x44px. */}
                             <button
                                 type="button"
                                 aria-label={typeof label === 'string' ? label : undefined}
                                 aria-describedby={tooltipId}
-                                className="inline-flex items-center justify-center rounded-sm focus-visible:outline-[3px] focus-visible:outline-action-focus"
+                                className="relative inline-flex items-center justify-center rounded-sm after:absolute after:-inset-3.5 focus-visible:outline-[3px] focus-visible:outline-action-focus"
                             >
                                 <Icon name="info" size={16} />
                             </button>
