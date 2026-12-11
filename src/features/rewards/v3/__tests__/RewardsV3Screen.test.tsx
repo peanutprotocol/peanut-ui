@@ -738,7 +738,7 @@ describe('empty', () => {
     })
 
     it('says only "share your link" in a market with no offer, with no season row', async () => {
-        mockCountry = 'US'
+        mockCountry = 'IN'
         const card = await renderScreen(REWARDS_NEW_INVITER)
         expect(within(card).getByText('Share your link so friends can join you on Peanut.')).toBeInTheDocument()
         expect(screen.queryByText(/\$/)).not.toBeInTheDocument()
