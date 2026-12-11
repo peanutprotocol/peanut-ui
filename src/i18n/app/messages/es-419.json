@@ -6064,7 +6064,7 @@
         },
         "requestClosed": {
             "title": "Esta solicitud está cerrada",
-            "line": "Lo pidió {name}"
+            "line": "Solicitada por {name}"
         }
     }
 }

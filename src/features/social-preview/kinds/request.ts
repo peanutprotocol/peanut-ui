@@ -71,7 +71,9 @@ function potCard(
     locale: CardLocale
 ): CardResult {
     const { locale: cardLocale, strings } = resolveCardStrings('pot', locale)
-    const { card } = strings
+    const { card, common } = strings
+    // a paid-off request is closed: nobody can add a share any more
+    const closed = subject.status === 'closed'
     const amount = formatAmount(received, cardLocale)
     // the loader gives both in one currency; a goal in another one could not fill a bar
     const goal = asked && asked.currency === received.currency ? formatAmount(asked, cardLocale) : undefined
@@ -99,10 +101,10 @@ function potCard(
                   }
                 : {}),
             payers,
-            cta: card.cta,
+            cta: closed ? common.openPeanut : card.cta,
         },
         title,
-        description: fillIn(card.description, { payers }),
+        description: closed ? `${payers}.` : fillIn(card.description, { payers }),
         ogType: 'website',
     }
 }

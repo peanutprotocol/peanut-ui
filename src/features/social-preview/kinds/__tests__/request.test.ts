@@ -144,6 +144,18 @@ describe('a request someone paid into (M2)', () => {
         expect(spec).toMatchObject({ t: 'pot', progress: 1, amount: 'USD 120', goal: 'of USD 120' })
     })
 
+    it.each([
+        ['en', 'Open Peanut', '7 people have chipped in.'],
+        ['es-AR', 'Abrir Peanut', '7 personas ya pusieron.'],
+        ['pt-BR', 'Abrir o Peanut', '7 pessoas já contribuíram.'],
+    ])('never asks for a share once a paid-off request closed, in %s', (tag, cta, description) => {
+        const { preview, spec } = specOf(
+            paidInto({ status: 'closed', received: { amount: '120', currency: 'USD' }, initiatorLocale: tag })
+        )
+        expect(spec).toMatchObject({ t: 'pot', cta })
+        expect(preview.description).toBe(description)
+    })
+
     it('has no goal and no bar when no amount was asked', () => {
         const { preview, spec } = specOf(paidInto({ asked: undefined }))
 
@@ -157,7 +169,7 @@ describe('a request someone paid into (M2)', () => {
 describe('the other request states', () => {
     it.each([
         ['en', 'This request is closed', 'Requested by konrad', 'Open Peanut'],
-        ['es-AR', 'Esta solicitud está cerrada', 'Lo pidió konrad', 'Abrir Peanut'],
+        ['es-AR', 'Esta solicitud está cerrada', 'Solicitada por konrad', 'Abrir Peanut'],
         ['pt-BR', 'Esta cobrança está encerrada', 'Pedido por konrad', 'Abrir o Peanut'],
     ])('a closed request names the requester and no amount, in %s', (tag, title, line, cta) => {
         const { preview, spec } = specOf(paidInto({ status: 'closed', initiatorLocale: tag }))
