@@ -89,7 +89,7 @@ import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { hasNativeSession } from '@/utils/auth-token'
 import { deepLinkToNativePath } from '@/utils/native-routes'
-import { claimBootRedirect, hasDeepLinkNavigated, markDeepLinkNavigated } from '@/utils/deep-link-state'
+import { deepLinkTargetFailed, hasDeepLinkNavigated, markDeepLinkNavigated } from '@/utils/deep-link-state'
 import { isDemoMode } from '@/utils/demo'
 
 export default function RootRedirect() {
@@ -105,15 +105,11 @@ export default function RootRedirect() {
         const { pathname, search, hash } = window.location
         if (pathname !== '/' && pathname !== '/index.html') {
             const target = deepLinkToNativePath(pathname + search + hash)
-            if (target) {
-                // A route this bundle does not ship reloads the same URL: the
-                // second try opens the root by a full load, which a query write
-                // (EmailClickCapture removing msg) cannot cancel.
-                if (!claimBootRedirect(target)) {
-                    window.location.replace('/')
-                    return
-                }
-                markDeepLinkNavigated()
+            // A target the document before this one just navigated to is a
+            // route this bundle does not ship: routing there again reloads
+            // forever (TASK-25775). Home or setup below instead.
+            if (target && !deepLinkTargetFailed(target)) {
+                markDeepLinkNavigated(target)
                 router.replace(target)
                 return
             }

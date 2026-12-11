@@ -1,15 +1,18 @@
-import { claimBootRedirect } from '../deep-link-state'
+import { deepLinkTargetFailed, markDeepLinkNavigated } from '../deep-link-state'
 
-// Made-up id: the shape of the notice link that looped on a bundle without its page.
-const TARGET = '/settings/verification/request/?request=made-up-request&msg=kyc.provider_additional_docs_required'
+// Made-up id. A push opens the link as the API sends it; after the route fetch fails, Next loads it with the
+// native export's trailing slash (iOS) or without it (Android), and RootRedirect reads it from there.
+const LINK = '/settings/verification/request?request=made-up-request&msg=kyc.provider_additional_docs_required'
+const RELOADED = '/settings/verification/request/?request=made-up-request&msg=kyc.provider_additional_docs_required'
 
-/** The document a failed boot redirect loads next: new module state, the same session storage. */
-const nextDocument = (): typeof claimBootRedirect => {
-    let claim: typeof claimBootRedirect = () => true
+/** The document a failed navigation loads next: new module state, the same session storage. */
+const nextDocument = (): typeof deepLinkTargetFailed => {
+    let failed: typeof deepLinkTargetFailed = () => false
     jest.isolateModules(() => {
-        claim = (require('../deep-link-state') as { claimBootRedirect: typeof claimBootRedirect }).claimBootRedirect
+        failed = (require('../deep-link-state') as { deepLinkTargetFailed: typeof deepLinkTargetFailed })
+            .deepLinkTargetFailed
     })
-    return claim
+    return failed
 }
 
 beforeEach(() => {
@@ -17,33 +20,30 @@ beforeEach(() => {
     jest.useRealTimers()
 })
 
-describe('claimBootRedirect (TASK-25775)', () => {
-    it('lets a boot redirect run, then refuses the same target on the reload its failure causes', () => {
-        expect(claimBootRedirect(TARGET)).toBe(true)
-        const second = nextDocument()
-        expect(second(TARGET)).toBe(false)
-        // the root the second document opens instead routes nowhere deep, so the loop ends here
+describe('deepLinkTargetFailed (TASK-25775)', () => {
+    it('says the navigation failed when the next document loads the link it navigated to', () => {
+        markDeepLinkNavigated(LINK)
+        expect(nextDocument()(RELOADED)).toBe(true)
+        expect(nextDocument()(LINK)).toBe(true)
     })
 
-    it('lets a different target through', () => {
-        expect(claimBootRedirect(TARGET)).toBe(true)
-        expect(nextDocument()('/profile/statements/?from=2026-11-01&to=2026-11-30')).toBe(true)
+    it('says nothing failed for a document at another link, or with no navigation before it', () => {
+        expect(nextDocument()(RELOADED)).toBe(false)
+        markDeepLinkNavigated(LINK)
+        expect(nextDocument()('/profile/statements/?from=2026-11-01&to=2026-11-30')).toBe(false)
     })
 
-    it('lets the same target through again once the earlier redirect is long past', () => {
+    it('says nothing failed once the navigation is long past', () => {
         jest.useFakeTimers()
         jest.setSystemTime(new Date('2026-12-11T10:00:00Z'))
-        expect(claimBootRedirect(TARGET)).toBe(true)
+        markDeepLinkNavigated(LINK)
         jest.setSystemTime(new Date('2026-12-11T10:00:11Z'))
-        expect(nextDocument()(TARGET)).toBe(true)
+        expect(nextDocument()(RELOADED)).toBe(false)
     })
 
-    it('lets the redirect run when session storage cannot be read', () => {
-        const getItem = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
-            throw new Error('blocked')
-        })
-        expect(claimBootRedirect(TARGET)).toBe(true)
-        expect(claimBootRedirect(TARGET)).toBe(true)
-        getItem.mockRestore()
+    it('keeps a claim link password out of session storage', () => {
+        markDeepLinkNavigated('/claim?c=42161&v=v4.3&i=7#p=made-up-password')
+        expect(JSON.stringify({ ...sessionStorage })).not.toContain('made-up-password')
+        expect(nextDocument()('/claim/?c=42161&v=v4.3&i=7#p=made-up-password')).toBe(true)
     })
 })
