@@ -34,19 +34,25 @@ export function LastSeasonSheet({ row, onClose }: LastSeasonSheetProps) {
                                 <DataRow
                                     label={t('lastSeasonPaidOutBefore')}
                                     value={money(row.breakdown.paidOutBeforeUsd)}
+                                    wrapLabel
                                 />
                             )}
                             {row.breakdown.spentUsd > 0 && (
-                                <DataRow label={t('lastSeasonSpentSince')} value={money(row.breakdown.spentUsd)} />
+                                <DataRow
+                                    label={t('lastSeasonSpentSince')}
+                                    value={money(row.breakdown.spentUsd)}
+                                    wrapLabel
+                                />
                             )}
                             {row.breakdown.expiredUsd > 0 && (
-                                <DataRow label={t('stateExpired')} value={money(row.breakdown.expiredUsd)} />
+                                <DataRow label={t('stateExpired')} value={money(row.breakdown.expiredUsd)} wrapLabel />
                             )}
-                            <DataRow label={t('lastSeasonLeft')} value={money(row.breakdown.leftUsd)} />
+                            <DataRow label={t('lastSeasonLeft')} value={money(row.breakdown.leftUsd)} wrapLabel />
                             {row.breakdown.lastDays.length === 1 ? (
                                 <DataRow
                                     label={t('lastSeasonLastDay')}
                                     value={lastUsableDay(row.breakdown.lastDays[0].at)}
+                                    wrapLabel
                                 />
                             ) : (
                                 row.breakdown.lastDays.map((part) => (

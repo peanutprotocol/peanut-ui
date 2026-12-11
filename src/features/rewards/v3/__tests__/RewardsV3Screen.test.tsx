@@ -494,12 +494,18 @@ describe('the history', () => {
         expect(screen.queryByTestId('rewards-history-sheet')).not.toBeInTheDocument()
         const sheet = screen.getByTestId('rewards-last-season-sheet')
         expect(within(sheet).getByText('Earned last season')).toBeInTheDocument()
-        expect(Array.from(sheet.querySelectorAll('.ds-data-row')).map((row) => row.textContent)).toEqual([
+        const rows = Array.from(sheet.querySelectorAll('.ds-data-row'))
+        expect(rows.map((row) => row.textContent)).toEqual([
             'Paid out before the move$10.78',
             'Spent since the move$2.00',
             'Left to spend$10.40',
             'Last day30 Dec',
         ])
+        // text labels wrap instead of pushing the value out on narrow screens
+        for (const row of rows) {
+            expect(row.querySelector('.ds-data-row-label')?.parentElement).toHaveClass('min-w-0', 'flex-1')
+            expect(row.querySelector('.ds-data-row-value')).toHaveClass('shrink-0')
+        }
     })
 
     it('the breakdown names each last day when what is left expires on two days', async () => {
@@ -517,12 +523,20 @@ describe('the history', () => {
         expect(row).not.toHaveTextContent(/from/)
         fireEvent.click(screen.getByTestId('rewards-history-earned-last-season'))
         const sheet = screen.getByTestId('rewards-last-season-sheet')
-        expect(Array.from(sheet.querySelectorAll('.ds-data-row')).map((row) => row.textContent)).toEqual([
+        const rows = Array.from(sheet.querySelectorAll('.ds-data-row'))
+        expect(rows.map((r) => r.textContent)).toEqual([
             'Paid out before the move$10.78',
             'Left to spend$12.40',
-            '$8.40last day 30 Dec',
-            '$4.00last day 20 Jan',
+            '$8.40Last day 30 Dec',
+            '$4.00Last day 20 Jan',
         ])
+        // multi-day rows have short dollar labels and leave the width to the date value
+        for (const r of rows.slice(0, 2)) {
+            expect(r.querySelector('.ds-data-row-label')?.parentElement).toHaveClass('flex-1')
+        }
+        for (const r of rows.slice(2)) {
+            expect(r.querySelector('.ds-data-row-label')?.parentElement).not.toHaveClass('flex-1')
+        }
     })
 
     it('opens How rewards work from an On the way row, with the wait from the config and the Pending callout', async () => {

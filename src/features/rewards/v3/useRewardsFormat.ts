@@ -1,7 +1,7 @@
 'use client'
 
 import { useFormatter, useLocale } from 'next-intl'
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { formatFiniteDisplay } from '@/utils/currency'
 import { withoutTrailingPeriod } from '@/utils/referral-offer.utils'
 
@@ -29,17 +29,22 @@ export function useRewardsFormat() {
     // (peanut-api-ts src/rewards/reward-notices.ts lastUsableDay), whatever the viewer's time zone
     // day before month in every locale ("9 Jan", "9 ene", "9 jan"): en-US would print "Jan 9" and pt-BR
     // "9 de jan", which the history's last row has no room for (Kush, 11 dec 2026)
-    const lastUsableDay = useCallback(
-        (expiresAt: string) => {
-            const parts = new Intl.DateTimeFormat(locale, {
+    const lastUsableDayFormatter = useMemo(
+        () =>
+            new Intl.DateTimeFormat(locale, {
                 day: 'numeric',
                 month: 'short',
                 timeZone: 'America/Argentina/Buenos_Aires',
-            }).formatToParts(new Date(Date.parse(expiresAt) - 12 * 60 * 60 * 1000))
+            }),
+        [locale]
+    )
+    const lastUsableDay = useCallback(
+        (expiresAt: string) => {
+            const parts = lastUsableDayFormatter.formatToParts(new Date(Date.parse(expiresAt) - 12 * 60 * 60 * 1000))
             const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value
             return withoutTrailingPeriod(`${part('day')} ${part('month')}`)
         },
-        [locale]
+        [lastUsableDayFormatter]
     )
     return { money, calendarDay, lastUsableDay }
 }

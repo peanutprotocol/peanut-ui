@@ -36,4 +36,19 @@ describe('useRewardsFormat lastUsableDay', () => {
         const { result } = renderHook(() => useRewardsFormat(), { wrapper: inLocale(locale) })
         expect(result.current.lastUsableDay('2026-12-31T12:00:00.000Z')).toBe(day)
     })
+
+    it('reuses one Intl.DateTimeFormat instance across calls for the same locale', () => {
+        const dtfSpy = jest.spyOn(Intl, 'DateTimeFormat')
+        try {
+            const { result, rerender } = renderHook(() => useRewardsFormat(), { wrapper: inLocale('en') })
+            const countAfterMount = dtfSpy.mock.calls.length
+            expect(result.current.lastUsableDay('2026-12-31T12:00:00.000Z')).toBe('30 Dec')
+            expect(result.current.lastUsableDay('2027-01-21T12:00:00.000Z')).toBe('20 Jan')
+            rerender()
+            expect(result.current.lastUsableDay('2027-02-15T12:00:00.000Z')).toBe('14 Feb')
+            expect(dtfSpy.mock.calls.length).toBe(countAfterMount)
+        } finally {
+            dtfSpy.mockRestore()
+        }
+    })
 })
