@@ -7,7 +7,8 @@ const NAME_SIZE = 150
 const NAME_LETTER_SPACING_EM = -0.05
 // the card's 48 px padding on both sides holds the scribble; the name stays inside the scribble's ends
 const SCRIBBLE_MAX_W = 1200 - 2 * 48
-const NAME_MAX_W = 960
+// inside the scribble's ellipse with room to spare: at 960 px the end letters touched its stroke
+const NAME_MAX_W = 880
 
 /**
  * P, the profile card, kept as it was before the sweep ("the profile card
