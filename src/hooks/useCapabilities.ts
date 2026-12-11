@@ -198,8 +198,8 @@ export function useCapabilities(): UseCapabilitiesResult {
 
     const gateFor = useCallback(
         (op: RailOperation, scope?: GateScope): GateState =>
-            deriveGate(capabilityStateForProfile(user, isFetchingUser), op, scope),
-        [user, isFetchingUser]
+            deriveGate(capabilityStateForProfile(user ? { ...user, capabilities } : user, isFetchingUser), op, scope),
+        [user, capabilities, isFetchingUser]
     )
 
     const bankRails = useCallback(

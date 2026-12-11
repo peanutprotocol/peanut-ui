@@ -40,6 +40,7 @@ import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { getCountryCodeForWithdraw } from '@/utils/withdraw.utils'
 import { sendLinksApi } from '@/services/sendLinks'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
 import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { paperworkVerificationEntryRoute } from '@/features/paperwork-verification/paperworkVerificationEntry'
 import { getBankRegionIntent } from '@/utils/regions.utils'
@@ -88,8 +89,8 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     }
     // props and basic setup
     const { onCustom, claimLinkData, setTransactionHash } = props
-    const { user, fetchUser } = useAuth()
     const router = useRouter()
+    const { user, fetchUser } = useAuth()
     const campaignTag = badgeCampaignForLegacyWire(useSearchParams())
 
     // state from the centralized context
@@ -265,6 +266,12 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 // provider review or a rail still provisioning: there's no user
                 // action to take, so the KYC modal would falsely imply one
                 if (remedy === 'wait') pendingModal.open()
+                else if (
+                    remedy === 'information-request' &&
+                    gate.kind === 'fixable-rejection' &&
+                    gate.informationRequestId
+                )
+                    router.push(informationRequestHref(gate.informationRequestId))
                 else if (remedy === 'accept-tos') guardWithTos()
                 else if (remedy === 'provide-email') setShowProvideEmail(true)
                 else setShowKycModal(true)

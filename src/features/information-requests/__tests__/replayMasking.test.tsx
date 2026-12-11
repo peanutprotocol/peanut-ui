@@ -4,9 +4,10 @@
  * whole (`ph-mask`), and a tap on a row that shows them is sent without its text (`ph-sensitive`). Our
  * own headings stay readable. Made-up data only.
  */
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import type { InformationRequestItem } from '@/services/information-requests.types'
+import { AnswerPicker } from '@/features/paperwork-verification/components/AnswerPicker'
 import { RequestItemScreen } from '../components/RequestItemScreen'
 import { RequestSendScreen } from '../components/RequestSendScreen'
 
@@ -60,4 +61,23 @@ it('masks the answers on the send step, and sends a tap on their row without tex
     expect(answer).toHaveClass('ph-mask')
     expect(answer.closest('.ph-sensitive')).not.toBeNull()
     expect(screen.getByText('Source of funds').closest('.ph-mask')).toBeNull()
+})
+
+it('marks AnswerPicker drawer content with ph-mask and ph-sensitive', () => {
+    renderWithIntl(
+        <AnswerPicker
+            field={{
+                key: 'sourceOfFunds',
+                kind: 'choice',
+                required: true,
+                options: ['salary'],
+                value: null,
+            }}
+            value=""
+            onChange={jest.fn()}
+        />
+    )
+    fireEvent.click(screen.getByTestId('verify-pick-sourceOfFunds'))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toHaveClass('ph-mask', 'ph-sensitive')
 })

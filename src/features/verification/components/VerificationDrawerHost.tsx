@@ -20,11 +20,13 @@ import { actionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
     accountEntry,
     accountWord,
+    entryAction,
     isBankPostalCodeStep,
     offeredStatusWord,
     UNKNOWN_REPORT,
     type StatusWord,
 } from '@/features/kyc-features/report'
+import { isNonUnifiedBridgeAction } from '@/utils/capability-gate'
 import { entryProviderId } from '@/features/kyc-features/reportFields'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import { useCapabilities } from '@/hooks/useCapabilities'
@@ -90,7 +92,7 @@ function VerificationDrawers() {
     const tRoot = useTranslations()
     const router = useRouter()
     const { openSupportWithMessage } = useModalsContext()
-    const { capabilities, isLoading: capabilitiesLoading } = useCapabilities()
+    const { capabilities, nextActions, isLoading: capabilitiesLoading } = useCapabilities()
     const { disabledMantecaCurrencies } = useKillSwitches()
     const { identity, isTerminalFailure } = useIdentityVerification()
     const refusal = useIdentityRefusal()
@@ -114,6 +116,7 @@ function VerificationDrawers() {
     }, [drawer])
 
     const report = capabilities.features ?? UNKNOWN_REPORT
+    const resolvedNextActions = capabilities.nextActions ?? nextActions ?? []
     const residenceIso2 = residenceIso2s[0]
     const locked = !isVerified
     // the push waits for the drawer's own URL write: a nuqs write that lands after router.push starts makes
@@ -127,7 +130,11 @@ function VerificationDrawers() {
     const step = (currency: string) => {
         // a request for more information opens on the account's drawer, which holds its deadline
         const feature = isTransfer(currency) ? 'local' : 'bank'
-        if (accountEntry(report, feature, currency).informationRequest?.state === 'open')
+        const entry = accountEntry(report, feature, currency)
+        const explicitNonUnified =
+            entry.state === 'action_required' &&
+            isNonUnifiedBridgeAction(entryAction(entry, resolvedNextActions) ?? entry.action)
+        if (!explicitNonUnified && entry.informationRequest?.state === 'open')
             return void open('account', currency as AccountCurrency)
         close()
         // During a verification outage the proof-of-address step would open the provider's broken flow,
@@ -292,9 +299,17 @@ function VerificationDrawers() {
                 if (lockedOut(word)) return afterIdCheck(subject)
                 if (!isAccountDrawerWord(word)) return null
                 const request = entry.informationRequest
+                const explicitNonUnified =
+                    entry.state === 'action_required' &&
+                    isNonUnifiedBridgeAction(entryAction(entry, resolvedNextActions) ?? entry.action)
                 // the request gives the word while it waits for approval or for the answers; once answered, the
                 // account drawer's own review sentence says it
-                if (request && (word === 'under_review' || word === 'action_needed') && request.state !== 'in_review')
+                if (
+                    request &&
+                    !explicitNonUnified &&
+                    (word === 'under_review' || word === 'action_needed') &&
+                    request.state !== 'in_review'
+                )
                     return (
                         <InformationRequestDrawer
                             open
@@ -325,7 +340,7 @@ function VerificationDrawers() {
                         providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
                         addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
                         postalStep={isBankPostalCodeStep(entry)}
-                        actionSummary={actionSummaryKey(entry, capabilities.nextActions)}
+                        actionSummary={actionSummaryKey(entry, resolvedNextActions)}
                         reasonCode={entry.reason}
                         since={entry.since}
                         workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}

@@ -64,7 +64,7 @@ describe('restartIdentityVerification — wire shape', () => {
             '/users/identity/restart',
             expect.objectContaining({
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'x-residence-format': 'compact', 'x-kyc-client': '3' },
+                headers: { 'Content-Type': 'application/json', 'x-residence-format': 'compact', 'x-kyc-client': '4' },
                 body: JSON.stringify({ regionIntent: 'LATAM' }),
             })
         )
@@ -330,7 +330,7 @@ describe('KYC client version on every request', () => {
         respondWith(200, { token: 'token', applicantId: 'app', targetCountry: 'PT' })
         await call()
         expect(mockFetch).toHaveBeenCalledTimes(1)
-        expect(mockFetch.mock.calls[0][1]?.headers).toMatchObject({ 'x-kyc-client': '3' })
+        expect(mockFetch.mock.calls[0][1]?.headers).toMatchObject({ 'x-kyc-client': '4' })
     })
 })
 

@@ -12,6 +12,7 @@ import { entryAction } from '@/features/kyc-features/report'
 import type { NextAction } from '@/types/capabilities'
 import {
     gateFromEntry,
+    gateRemedy,
     getGateReasonCode,
     getGateUserMessage,
     resolveKycModalVariant,
@@ -172,6 +173,17 @@ export function useDepositGateRemediation(): {
                 return
             case 'blocked-rejection':
                 gateActions.contactSupport(gate)
+                return
+            case 'fixable-rejection':
+                if (gateRemedy(gate) === 'information-request') {
+                    void gateActions.verify(gate, {
+                        provider: corridor && DEPOSIT_RAILS[corridor].provider === 'manteca' ? 'MANTECA' : 'BRIDGE',
+                        corridor,
+                    })
+                    return
+                }
+                kycModalOwner.current = owner
+                setKycModalGate(gate)
                 return
             default:
                 // needs-identity, needs-enrollment, fixable-rejection,

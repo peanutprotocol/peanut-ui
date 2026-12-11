@@ -273,7 +273,7 @@ export function AnswerPicker({
                     <SentencePill field={field} value={value} shown={shown} title={title} invalid={invalid} />
                 )}
             </DrawerTrigger>
-            <DrawerContent>
+            <DrawerContent className="ph-mask ph-sensitive">
                 {/* A search keeps one height while results filter, so the sheet does not jump. */}
                 <div className={searchable ? 'flex min-h-[75vh] flex-col gap-4 pb-4' : 'flex flex-col gap-4 pb-4'}>
                     <DrawerTitle>{title}</DrawerTitle>

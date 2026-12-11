@@ -46,12 +46,14 @@ import type { NextAction } from '@/types/capabilities'
 import {
     capabilityStateForProfile,
     deriveGate,
+    gateRemedy,
     resolveKycModalVariant,
     getGateUserMessage,
     getGateReasonCode,
     isVerifiableGate,
     type GateState,
 } from '@/utils/capability-gate'
+import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
 import { railJurisdictionForBank } from '@/utils/bridge.utils'
 import { getBankRegionIntent } from '@/utils/regions.utils'
 import { useTosGuard } from '@/hooks/useTosGuard'
@@ -337,6 +339,14 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                 setHeldMethod({ method, countryPath: currentCountry?.path ?? '' })
                 return true
             }
+            if (
+                gateRemedy(gate) === 'information-request' &&
+                gate.kind === 'fixable-rejection' &&
+                gate.informationRequestId
+            ) {
+                router.push(informationRequestHref(gate.informationRequestId))
+                return true
+            }
             if (!isVerifiableGate(gate.kind) && gate.kind !== 'accept-tos') {
                 // provider doing internal review (Bridge KYC review, post_processing)
                 // or a rail still provisioning: no user action to take. Say so —
@@ -392,6 +402,19 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                     nextActions: fetchedCapabilities.nextActions,
                     seenUser: userRef.current,
                 })
+            if (
+                gateRemedy(settled) === 'information-request' &&
+                settled.kind === 'fixable-rejection' &&
+                settled.informationRequestId
+            ) {
+                if (draftOrigin) {
+                    const draft = formRef.current?.getOwnIbanDraft?.()
+                    if (draft) kycDraft?.remember(draftOrigin, draft)
+                    else kycDraft?.clear()
+                }
+                router.push(informationRequestHref(settled.informationRequestId))
+                return { error: 'gate_blocked', silent: true }
+            }
             if (!isVerifiableGate(settled.kind) && settled.kind !== 'accept-tos') {
                 // provider doing internal review or a rail still provisioning:
                 // no user action available — show the wait, not a KYC modal

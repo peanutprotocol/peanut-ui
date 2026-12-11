@@ -7,6 +7,8 @@ import { useModalsContext } from '@/context/ModalsContext'
 import { ADDITIONAL_VERIFICATION_ROUTE } from '@/constants/kyc.consts'
 import type { KYCRegionIntent } from '@/app/actions/types/sumsub.types'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
+import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
+import { useCapabilities } from '@/hooks/useCapabilities'
 import type { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { gateRemedy, gateSupportCase, type GateState } from '@/utils/capability-gate'
 import { buildSupportCaseMessage, SUPPORT_CASE_MESSAGE_KEYS } from '@/utils/contact-support.utils'
@@ -32,6 +34,7 @@ export function useGateActions(flow: GateFlow) {
     const router = useRouter()
     const { setIsSupportModalOpen, openSupportWithMessage } = useModalsContext()
     const t = useTranslations('kyc')
+    const openBankRequest = useCapabilities()?.capabilities?.features?.bank?.informationRequest
     const { handleRestartIdentity, handleFixableGate } = flow
 
     const verify = useCallback(
@@ -41,6 +44,15 @@ export function useGateActions(flow: GateFlow) {
                 case 'restart-identity':
                     await handleRestartIdentity()
                     return
+                case 'information-request': {
+                    const requestId =
+                        gate.kind === 'fixable-rejection'
+                            ? (gate.informationRequestId ??
+                              (openBankRequest?.state === 'open' ? openBankRequest.id : undefined))
+                            : undefined
+                    if (requestId) router.push(informationRequestHref(requestId))
+                    return
+                }
                 case 'provider-fix':
                     if (gate.kind === 'fixable-rejection') await handleFixableGate(start.provider, gate)
                     return
@@ -65,7 +77,7 @@ export function useGateActions(flow: GateFlow) {
                     return
             }
         },
-        [router, handleRestartIdentity, handleFixableGate]
+        [router, openBankRequest, handleRestartIdentity, handleFixableGate]
     )
 
     const contactSupport = useCallback(

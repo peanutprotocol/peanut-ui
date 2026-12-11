@@ -138,8 +138,11 @@ export function reportEntry(
 }
 
 /** The descriptor behind an entry's action, when it is a `nextActions` key. */
-export function entryAction(entry: FeatureReportEntry, nextActions: readonly NextAction[]): NextAction | undefined {
-    return entry.action ? nextActions.find((action) => action.key === entry.action) : undefined
+export function entryAction(
+    entry: FeatureReportEntry,
+    nextActions: readonly NextAction[] = []
+): NextAction | undefined {
+    return entry.action ? (nextActions ?? []).find((action) => action.key === entry.action) : undefined
 }
 
 /** The entry when it is refused and only support can lift it (a provider's final rejection); else undefined. */

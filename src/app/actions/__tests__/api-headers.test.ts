@@ -117,17 +117,17 @@ describe('action functions Content-Type headers', () => {
         const { restartIdentityVerification, startKycAction } = require('@/app/actions/sumsub')
         await restartIdentityVerification('LATAM')
         expect(getLastCallUrl()).toBe('https://api.test.com/users/identity/restart')
-        expect(getLastCallHeaders()['x-kyc-client']).toBe('3')
+        expect(getLastCallHeaders()['x-kyc-client']).toBe('4')
 
         await startKycAction('supplement:bridge')
         expect(getLastCallUrl()).toBe('https://api.test.com/users/kyc/start-action')
-        expect(getLastCallHeaders()['x-kyc-client']).toBe('3')
+        expect(getLastCallHeaders()['x-kyc-client']).toBe('4')
         expect(getLastCallHeaders()['Authorization']).toBe('Bearer test-token')
     })
 
-    it.each(['getBridgeTosLink', 'confirmBridgeTos'])('marks %s as KYC client v2', async (action) => {
+    it.each(['getBridgeTosLink', 'confirmBridgeTos'])('marks %s as KYC client v4', async (action) => {
         await require('@/app/actions/users')[action]()
-        expect(getLastCallHeaders()['x-kyc-client']).toBe('3')
+        expect(getLastCallHeaders()['x-kyc-client']).toBe('4')
     })
 
     it('should include Content-Type in updateUserById', async () => {

@@ -24,12 +24,14 @@ export function PixUnavailableScreen({
     route,
     reason: givenReason,
     description: line,
+    statusTitle,
     onBack,
 }: {
     title: string
     route: CapabilityRoute | undefined
     reason?: CapabilityRoute['reason']
     description?: string
+    statusTitle?: string
     onBack?: () => void
 }) {
     const t = useTranslations()
@@ -46,7 +48,7 @@ export function PixUnavailableScreen({
             <PageStack.Center>
                 <EmptyState
                     icon="alert"
-                    title={t('pix.unavailableTitle')}
+                    title={statusTitle ?? t('pix.unavailableTitle')}
                     description={description}
                     cta={
                         <Button

@@ -158,8 +158,11 @@ export function ClosedRowDrawer({
                           }
                         : undefined
                 return {
-                    title: t('list.badgeNotOffered'),
-                    body: pixRefusalLine(reason),
+                    title:
+                        kind === 'residence'
+                            ? tRoot('pix.deposit.residenceUnavailableTitle')
+                            : t('list.badgeNotOffered'),
+                    body: kind === 'residence' ? tRoot('pix.deposit.residenceUnavailable') : pixRefusalLine(reason),
                     cta: routeCta ?? support ?? { label: tCommon('gotIt') },
                     link: routeCta ? support : undefined,
                 }

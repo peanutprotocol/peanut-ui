@@ -158,7 +158,7 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
                         ? tErrors('providerRejected')
                         : // no BRL deposit for a resident of another country (ruled 2026-11-14): no "try again"
                           code === API_ERROR_CODES.PIX_RESIDENCE_NOT_SUPPORTED
-                          ? tShared('residenceNotServed')
+                          ? tDeposit('residenceUnavailable')
                           : tShared('unavailable')
             )
         } finally {

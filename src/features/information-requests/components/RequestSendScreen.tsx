@@ -8,9 +8,17 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import NavHeader from '@/components/Global/NavHeader'
+import type { PaperworkVerificationField } from '@/app/actions/types/kyc-paperwork-verification.types'
+import { humanizeOccupation, useOccupationLabels } from '@/features/paperwork-verification/occupations/labels'
+import { jobModeOf, maskedUntouched, NO_JOB } from '@/features/paperwork-verification/paperworkVerification.utils'
+import { useOptionLabel } from '@/features/paperwork-verification/useOptionLabel'
 import type { InformationRequestItem } from '@/services/information-requests.types'
-import { useTranslations } from 'next-intl'
-import { filesOverRequestLimit, itemAnswered, type SendStatus } from '../requestFlow'
+import { formatMaskedCpf } from '@/utils/br-tax-id.utils'
+import { localizedCountryName } from '@/utils/country-name.utils'
+import { useLocale, useTranslations } from 'next-intl'
+import { filesOverRequestLimit, itemAnswered, visibleItemFields, type SendStatus } from '../requestFlow'
+
+const EMPTY_FIELDS: Record<string, string> = {}
 
 /**
  * The last step: every answer at a glance, each row back to its step, and the one send. The answers go
@@ -21,6 +29,7 @@ export function RequestSendScreen({
     items,
     texts,
     files,
+    fields = {},
     status,
     busy,
     onEdit,
@@ -31,6 +40,7 @@ export function RequestSendScreen({
     items: readonly InformationRequestItem[]
     texts: Readonly<Record<string, string>>
     files: Readonly<Record<string, readonly File[]>>
+    fields?: Readonly<Record<string, Readonly<Record<string, string>>>>
     status: SendStatus
     busy: boolean
     onEdit: (index: number) => void
@@ -39,19 +49,50 @@ export function RequestSendScreen({
     onCheckAgain: () => void
 }) {
     const t = useTranslations('informationRequest')
+    const tPaperwork = useTranslations('kyc.paperworkVerification')
     const tRoot = useTranslations()
+    const locale = useLocale()
+    const optionLabel = useOptionLabel()
+    const hasOccupation = items.some((item) => item.fields?.some((field) => field.kind === 'occupation'))
+    const occupationLabels = useOccupationLabels(hasOccupation)
     const itemFiles = (item: InformationRequestItem) => files[item.id] ?? []
-    // the answer as typed, then the files by name; an item the questions gained since reads "No answer yet"
-    const summary = (item: InformationRequestItem) =>
-        itemAnswered(item, texts[item.id], itemFiles(item))
-            ? [
-                  item.answerKinds.includes('text') ? texts[item.id]?.trim() : undefined,
-                  ...(item.answerKinds.includes('document') ? itemFiles(item).map((file) => file.name) : []),
-              ]
-                  .filter(Boolean)
-                  .join(', ')
-            : t('noAnswer')
-    const complete = items.every((item) => itemAnswered(item, texts[item.id], itemFiles(item)))
+    const itemFields = (item: InformationRequestItem) => fields[item.id] ?? EMPTY_FIELDS
+
+    const formatField = (
+        field: PaperworkVerificationField,
+        values: Readonly<Record<string, string>>,
+        itemFieldsList: readonly PaperworkVerificationField[]
+    ): string | undefined => {
+        const value = (field.locked ? (field.value ?? '') : (values[field.key] ?? '')).trim()
+        if (!value) return undefined
+        if (field.kind === 'country') return localizedCountryName(locale, value, value)
+        if (field.kind === 'occupation') {
+            const jobMode = jobModeOf([...itemFieldsList], values.employmentStatus)
+            if (NO_JOB[jobMode] === value) return tPaperwork(`jobNone.${jobMode}` as never)
+            return occupationLabels?.[value] ?? humanizeOccupation(value)
+        }
+        if (field.kind === 'choice' || field.kind === 'select')
+            return field.optionLabels?.[value] ?? optionLabel(field.key, value)
+        if (field.kind === 'toggle') return tRoot(value === 'yes' ? 'profile.details.yes' : 'profile.details.no')
+        if (field.kind === 'taxId' && field.format === 'cpf' && maskedUntouched(field, { ...values }))
+            return formatMaskedCpf(value)
+        return value
+    }
+
+    // the answer as typed, then structured fields, then the files by name; an item the questions gained since reads "No answer yet"
+    const summary = (item: InformationRequestItem) => {
+        const values = itemFields(item)
+        if (!itemAnswered(item, texts[item.id], itemFiles(item), values)) return t('noAnswer')
+        const fieldsList = item.answerKinds.includes('fields') ? visibleItemFields(item.fields ?? [], values) : []
+        return [
+            item.answerKinds.includes('text') ? texts[item.id]?.trim() : undefined,
+            ...fieldsList.map((field) => formatField(field, values, item.fields ?? [])),
+            ...(item.answerKinds.includes('document') ? itemFiles(item).map((file) => file.name) : []),
+        ]
+            .filter(Boolean)
+            .join(', ')
+    }
+    const complete = items.every((item) => itemAnswered(item, texts[item.id], itemFiles(item), itemFields(item)))
     const tooLarge = filesOverRequestLimit(files)
     const unknown = status.kind === 'checking' || status.kind === 'check_failed'
 

@@ -668,6 +668,10 @@ export const SURFACES: Record<string, Surface> = {
         ...SURFACE_META['deposit-residence-door'],
         render: () => <ClosedRowDrawer closed={{ kind: 'residence', corridor: 'PIX_BR' }} onClose={() => {}} />,
     },
+    'deposit-pix-route-residence': {
+        ...SURFACE_META['deposit-pix-route-residence'],
+        render: () => <ClosedRowDrawer closed={{ kind: 'pix-route' }} onClose={() => {}} />,
+    },
     'deposit-account-limit-held': {
         ...SURFACE_META['deposit-account-limit-held'],
         render: () => (

@@ -23,6 +23,16 @@ import { withFeatureReport } from '@/test-utils/featureReport.fixture'
 
 let mockNextActions: NextAction[] = []
 let mockRails: RailCapability[] = []
+let mockBankInformationRequest:
+    | {
+          id: string
+          provider: 'bridge'
+          state: 'preparing' | 'open' | 'in_review'
+          deadline: string | null
+          onExpiry: 'pause_account' | 'close_request'
+          itemCount: number
+      }
+    | undefined
 // A task-only fixture states the API's account answers explicitly. Rail-based
 // fixtures use the report helper, with the resolver's named action attached.
 const mockCapabilities = () => {
@@ -51,6 +61,9 @@ const mockCapabilities = () => {
                 { state: action.effectiveDate ? 'on' : 'action_required', action: action.key },
             ])
         )
+    }
+    if (mockBankInformationRequest) {
+        capabilities.features!.bank.informationRequest = mockBankInformationRequest
     }
     return capabilities
 }
@@ -127,6 +140,7 @@ describe('PendingVerificationTasks', () => {
     beforeEach(() => {
         mockNextActions = []
         mockRails = []
+        mockBankInformationRequest = undefined
         mockFetchUser.mockReset()
         mockFetchUser.mockResolvedValue(null)
         mockRouterPush.mockReset()
@@ -707,5 +721,152 @@ describe('PendingVerificationTasks — the Manteca bank step (TASK-25673)', () =
             expect.objectContaining({ provider: 'MANTECA', actionKey: mantecaStep.key })
         )
         expect(mockHandleSelfHealResubmit).not.toHaveBeenCalled()
+    })
+})
+
+describe('PendingVerificationTasks — active bank account advisory information request', () => {
+    const enabledUsdRail: RailCapability = {
+        id: 'bridge.ach_us',
+        provider: 'bridge',
+        method: 'ACH_US',
+        channel: 'bank',
+        country: 'US',
+        currency: 'USD',
+        status: 'enabled',
+    }
+
+    beforeEach(() => {
+        mockNextActions = []
+        mockRails = [enabledUsdRail]
+        mockStoredDismissal = undefined
+        mockUpdatePreferences.mockReset()
+        mockRouterPush.mockReset()
+        mockUserId = 'user-1'
+        mockBankInformationRequest = undefined
+    })
+
+    it('renders an advisory card with deadline and navigates to the request flow on tap', () => {
+        const dueSoon = daysFromNow(10)
+        mockBankInformationRequest = {
+            id: 'req-advisory-1',
+            provider: 'bridge',
+            state: 'open',
+            deadline: dueSoon,
+            onExpiry: 'pause_account',
+            itemCount: 1,
+        }
+        render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
+
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.getByText(`Complete before ${formatEffectiveDate(dueSoon, 'en')}`)).toBeInTheDocument()
+        expect(screen.queryByTestId('when-empty')).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+        expect(mockRouterPush).toHaveBeenCalledWith('/settings/verification/request?request=req-advisory-1')
+    })
+
+    it('is dismissible on Home and non-dismissible on Profile', () => {
+        const dueSoon = daysFromNow(10)
+        mockBankInformationRequest = {
+            id: 'req-advisory-2',
+            provider: 'bridge',
+            state: 'open',
+            deadline: dueSoon,
+            onExpiry: 'pause_account',
+            itemCount: 1,
+        }
+        render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
+        fireEvent.click(screen.getByRole('button', { name: /dismiss/i }))
+        expect(mockUpdatePreferences).toHaveBeenCalledWith('user-1', {
+            pendingVerificationTasksDismissed: [`information-request:bank||${dueSoon}`],
+        })
+        expect(screen.getByTestId('when-empty')).toBeInTheDocument()
+
+        mockStoredDismissal = [`information-request:bank||${dueSoon}`]
+        render(<PendingVerificationTasks placement="profile" />)
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
+    })
+
+    it('is non-dismissible on Home in its final week (<7d)', () => {
+        const urgentDue = daysFromNow(3)
+        mockBankInformationRequest = {
+            id: 'req-urgent-1',
+            provider: 'bridge',
+            state: 'open',
+            deadline: urgentDue,
+            onExpiry: 'pause_account',
+            itemCount: 1,
+        }
+        mockStoredDismissal = [`information-request:bank||${urgentDue}`]
+        render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
+    })
+
+    it('renders a blocking information request on Home when bank is setting_up and no account works', () => {
+        mockRails = [
+            {
+                id: 'bridge.ach_us',
+                provider: 'bridge',
+                method: 'ACH_US',
+                channel: 'bank',
+                country: 'US',
+                currency: 'USD',
+                status: 'requires-info',
+            },
+        ]
+        mockBankInformationRequest = {
+            id: 'req-blocking-1',
+            provider: 'bridge',
+            state: 'open',
+            deadline: null,
+            onExpiry: 'close_request',
+            itemCount: 1,
+        }
+        render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+        expect(mockRouterPush).toHaveBeenCalledWith('/settings/verification/request?request=req-blocking-1')
+    })
+
+    it('renders an undated, non-dismissible card on Home and Profile when bank is active and deadline is null', () => {
+        mockBankInformationRequest = {
+            id: 'req-nodate',
+            provider: 'bridge',
+            state: 'open',
+            deadline: null,
+            onExpiry: 'close_request',
+            itemCount: 1,
+        }
+        mockStoredDismissal = ['information-request:bank||due-now']
+        const { rerender } = render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
+        expect(screen.queryByText(/Complete before/i)).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+        expect(mockRouterPush).toHaveBeenCalledWith('/settings/verification/request?request=req-nodate')
+
+        mockRouterPush.mockClear()
+        rerender(<PendingVerificationTasks placement="profile" />)
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+        expect(mockRouterPush).toHaveBeenCalledWith('/settings/verification/request?request=req-nodate')
+    })
+
+    it('does not render when bank is active and deadline is outside the 30-day heads-up window', () => {
+        mockBankInformationRequest = {
+            id: 'req-future',
+            provider: 'bridge',
+            state: 'open',
+            deadline: '2099-10-01',
+            onExpiry: 'pause_account',
+            itemCount: 1,
+        }
+        const { container } = render(<PendingVerificationTasks placement="home" />)
+        expect(container).toBeEmptyDOMElement()
     })
 })

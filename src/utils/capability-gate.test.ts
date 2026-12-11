@@ -11,6 +11,7 @@ import {
     getKycModalVariant,
     resolveKycModalVariant,
     isTerminalRailRejection,
+    isVerifiableGate,
     type CapabilityState,
     type GateState,
 } from './capability-gate'
@@ -1163,6 +1164,7 @@ describe('gateRemedy — each gate kind leads to the step that resolves it', () 
         [{ kind: 'needs-identity' }, 'verify'],
         [{ kind: 'needs-enrollment' }, 'enroll'],
         [{ kind: 'fixable-rejection', userMessage: null, actionKey: 'sumsub:proof_of_address' }, 'provider-fix'],
+        [{ kind: 'fixable-rejection', userMessage: null, informationRequestId: 'creq_1' }, 'information-request'],
         [{ kind: 'fixable-rejection', userMessage: null }, 'provider-fix'],
         [
             {
@@ -1681,4 +1683,98 @@ describe('deriveGate — a verified user with no rail for an account kind', () =
         }
         expect(deriveGate(verified, 'deposit', { country: 'BR' }).kind).toBe('needs-identity')
     })
+})
+
+describe('deriveGate — unified Bridge informationRequest vs non-unified steps', () => {
+    const openReq = {
+        id: 'creq_123',
+        provider: 'bridge' as const,
+        state: 'open' as const,
+        deadline: null,
+        onExpiry: 'close_request' as const,
+        itemCount: 1,
+    }
+
+    test('setting_up wait:bridge with open informationRequest resolves to information-request remedy', () => {
+        const waitAction: NextAction = { key: 'wait:bridge', kind: 'wait', purpose: 'bridge-review' }
+        const input = withBankEntry(state([], [waitAction]), {
+            state: 'setting_up',
+            inReview: true,
+            reason: 'bridge_processing',
+            action: 'wait:bridge',
+            informationRequest: openReq,
+        })
+        const gate = deriveGate(input, 'deposit', { channel: 'bank' })
+        expect(gate).toMatchObject({ kind: 'fixable-rejection', informationRequestId: 'creq_123' })
+        expect(gateRemedy(gate)).toBe('information-request')
+        expect(isVerifiableGate(gate.kind)).toBe(true)
+    })
+
+    test('capabilityStateForProfile enriches features from capabilities.informationRequests', () => {
+        const profile = {
+            identityVerification: { status: 'verified' },
+            capabilities: {
+                rails: [],
+                nextActions: [{ key: 'wait:bridge', kind: 'wait', purpose: 'bridge-review' }],
+                restrictions: [],
+                informationRequests: [openReq],
+                features: {
+                    qr: { state: 'on' },
+                    local: { state: 'ready', accounts: {} },
+                    card: { state: 'on' },
+                    bank: {
+                        state: 'setting_up',
+                        inReview: true,
+                        reason: 'bridge_processing',
+                        action: 'wait:bridge',
+                        accounts: {},
+                    },
+                },
+            },
+        } as unknown as Parameters<typeof capabilityStateForProfile>[0]
+        const gate = deriveGate(capabilityStateForProfile(profile, false), 'deposit', { channel: 'bank' })
+        expect(gate).toMatchObject({ kind: 'fixable-rejection', informationRequestId: 'creq_123' })
+        expect(gateRemedy(gate)).toBe('information-request')
+    })
+
+    test.each([
+        [
+            'sumsub:proof_of_address',
+            { key: 'sumsub:proof_of_address', kind: 'sumsub' as const, purpose: 'unlock-bridge' },
+            'provider-fix',
+        ],
+        [
+            'sumsub:address_of_residence',
+            { key: 'sumsub:address_of_residence', kind: 'sumsub' as const, purpose: 'address' },
+            'provider-fix',
+        ],
+        ['accept-tos', { key: 'accept-tos', kind: 'accept-tos' as const, purpose: 'accept-bridge-tos' }, 'accept-tos'],
+        [
+            'accept-tos:sepa',
+            { key: 'accept-tos:sepa', kind: 'accept-tos' as const, purpose: 'accept-bridge-tos-sepa' },
+            'accept-tos',
+        ],
+        [
+            'restart-identity',
+            { key: 'restart-identity', kind: 'restart-identity' as const, purpose: 'id_expired' },
+            'restart-identity',
+        ],
+        ['provide-email', { key: 'provide-email', kind: 'provide-email' as const, purpose: 'email' }, 'provide-email'],
+        [
+            'bridge-hosted',
+            { key: 'bridge-hosted', kind: 'bridge-hosted' as const, purpose: 'bridge-additional-verification' },
+            'hosted-check',
+        ],
+    ])(
+        'does not hijack explicit non-unified action %s when an informationRequest is open',
+        (actionKey, actionObj, expectedRemedy) => {
+            const input = withBankEntry(state([], [actionObj]), {
+                state: 'action_required',
+                action: actionKey,
+                informationRequest: openReq,
+            })
+            const gate = deriveGate(input, 'deposit', { channel: 'bank' })
+            expect(gateRemedy(gate)).toBe(expectedRemedy)
+        }
+    )
 })

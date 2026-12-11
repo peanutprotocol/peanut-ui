@@ -61,6 +61,13 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         captureState: ['closed=residence', 'corridor=PIX_BR', 'residence=PT (approved)'],
         expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
     },
+    'deposit-pix-route-residence': {
+        name: 'Closed Pix row drawer — deposits unavailable outside Brazil',
+        path: 'features/deposit-accounts/components/ClosedRowDrawer.tsx',
+        shotFixture: 'profile-accounts-pix-route-residence',
+        captureState: ['closed=pix-route', 'residence=DE', 'reason=residence_not_served'],
+        expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
+    },
     'deposit-account-limit-held': {
         name: 'Account limit drawer — the held accounts lead, each opening its details',
         path: 'features/deposit-accounts/components/ClosedRowDrawer.tsx',
