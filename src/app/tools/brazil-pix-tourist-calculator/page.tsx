@@ -1,8 +1,16 @@
 import { Suspense } from 'react'
 import { generateMetadata as metadataHelper } from '@/app/metadata'
+import { HeroBackNav } from '@/components/Marketing/HeroBackNav'
 import { JsonLd } from '@/components/Marketing/JsonLd'
+import { Band } from '@/components/Marketing/StarLp/Band'
+import { CloseFold } from '@/components/Marketing/StarLp/CloseFold'
+import { SectionTitle } from '@/components/Marketing/StarLp/SectionTitle'
+import { StarLpCta } from '@/components/Marketing/StarLp/StarLpCta'
 import { StarLpFaq } from '@/components/Marketing/StarLp/StarLpFaq'
+import { StarLpMarquee } from '@/components/Marketing/StarLp/StarLpMarquee'
 import { StarLpPage } from '@/components/Marketing/StarLp/StarLpPage'
+import { TrustBand } from '@/components/Marketing/StarLp/TrustBand'
+import { STAR_LP_TRUST_LINE } from '@/components/Marketing/StarLp/starLp.consts'
 import { fetchUsdBrlRate } from '@/components/Marketing/StarLp/starLpFx'
 import type { StarLpFaqItem } from '@/components/Marketing/StarLp/starLp.types'
 import { TouristPaymentCalculator } from '@/components/Marketing/Tools/TouristPaymentCalculator'
@@ -22,6 +30,10 @@ export const metadata = metadataHelper({
     ogSubtitle: 'Live BRL/USD Pix QR calculator for travelers — no CPF required.',
     locale: 'en',
 })
+
+const HERO_SEAM: string[] = ['Pix QR', 'No CPF needed', 'Live BRL rate', 'No Peanut fee']
+const TRUST_SEAM: string[] = ['Passport and a selfie', 'Verify once', 'No Brazilian bank', 'No CPF']
+const CLOSE_SEAM: string[] = ['Self-custodial', 'Passkey', 'Dollars', 'Rate before you confirm']
 
 const FAQS: StarLpFaqItem[] = [
     {
@@ -76,21 +88,21 @@ export default async function BrazilPixTouristCalculatorPage() {
     }
 
     return (
-        <StarLpPage>
+        <StarLpPage marketingPage="qr-brazil">
             <JsonLd data={toolSchema} />
-            <section className="bg-background-page px-4 pt-24 pb-16 md:px-8 md:pt-32">
-                <div className="mx-auto mb-10 max-w-3xl text-center">
-                    <p className="mb-3 text-label-m tracking-wide text-foreground-secondary uppercase">
-                        Live BRL/USD Travel Tool
-                    </p>
-                    <h1 className="text-heading-l text-foreground-primary md:text-heading-xl">
-                        Brazil Pix Tourist Calculator
-                    </h1>
-                    <p className="mt-4 text-body-l text-foreground-secondary">
+            <div className="relative">
+                <HeroBackNav fallbackHref="/qr-payments/brazil" />
+                <Band ground="pink" width="hub" align="center" className="pt-16 pb-6 md:pt-16 md:pb-8">
+                    <SectionTitle as="h1">Brazil Pix Tourist Calculator</SectionTitle>
+                    <p className="mx-auto mt-3 max-w-xl text-body-m text-foreground-over-color-primary md:text-body-l">
                         Estimate Pix QR payments in reais with no CPF needed.
                     </p>
-                </div>
+                </Band>
+            </div>
 
+            <StarLpMarquee between={['pink', 'cream']} words={HERO_SEAM} />
+
+            <Band ground="cream" className="pt-6 pb-16 md:pt-8 md:pb-16">
                 <Suspense>
                     <TouristPaymentCalculator
                         countryName="Brazil"
@@ -120,10 +132,22 @@ export default async function BrazilPixTouristCalculatorPage() {
                         guideLabel="Read the full Pix without CPF guide"
                     />
                 </Suspense>
-            </section>
+            </Band>
 
             <StarLpFaq id="faq" items={FAQS} inLanguage="en" />
-            <div className="bg-background-page px-4 pb-12 md:px-8">
+            <TrustBand text={STAR_LP_TRUST_LINE} />
+            <StarLpMarquee between={['black', 'pink']} ground="sky" words={TRUST_SEAM} />
+            <CloseFold
+                title="Pix it"
+                line="Verify with your passport before you land."
+                cta={
+                    <StarLpCta qrPlacement="close" ground="pink">
+                        Create an account
+                    </StarLpCta>
+                }
+            />
+            <StarLpMarquee between={['pink', 'cream']} words={CLOSE_SEAM} />
+            <div className="bg-background-page px-6 py-8 md:px-4">
                 <p className="mx-auto max-w-4xl text-body-xs text-foreground-secondary">
                     Tax information on this page is general information, not tax advice. Tax treatment depends on the
                     transaction, your circumstances, and current rules. Consult a qualified tax professional about your
