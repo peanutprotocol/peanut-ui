@@ -1,7 +1,31 @@
+import { PROVIDERS } from '@/constants/providers.consts'
 import { personFrom } from '@/lib/person/person'
 import type { WirePerson } from '@/lib/person/person.types'
+import type { ProviderId } from '@/types/provider.types'
 import { type TransactionDetails } from './transactionTransformer'
 import { normalizeMerchantName } from './transaction-details.utils'
+
+/** The provider legal entity and settlement bank that send outgoing Pix payouts. */
+export interface PixPayoutPayer {
+    legalName: string
+    taxId: string
+    bank: string
+}
+
+/**
+ * The bank-level payer behind a Pix payout, read from the provider registry.
+ * Null when the provider has no confirmed legal entity, tax ID, or settlement bank.
+ */
+export function pixPayoutPayer(providerId: ProviderId | null | undefined): PixPayoutPayer | null {
+    if (!providerId) return null
+    const provider = PROVIDERS[providerId]
+    if (!provider?.legalName || !provider.taxId || !provider.payoutBank) return null
+    return {
+        legalName: provider.legalName,
+        taxId: provider.taxId,
+        bank: provider.payoutBank,
+    }
+}
 
 /**
  * The sender a receipt names: the full name when Show full name is on, else the username. The

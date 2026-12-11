@@ -406,4 +406,22 @@ describe('ReceiptDetailsCard — Pix payout rows', () => {
         expect(screen.getByText('Completed')).toBeInTheDocument()
         expect(screen.queryByText('Created')).not.toBeInTheDocument()
     })
+
+    it('shows the Avenia payer tooltip on the From row when tapped', () => {
+        renderWithIntl(<Card transaction={send} isPublic />)
+        const trigger = screen.getByTestId('pix-payer-info')
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+        fireEvent.click(trigger)
+        const tooltip = screen.getByRole('tooltip')
+        expect(tooltip).toHaveTextContent('AVENIA SOCIEDADE PRESTADORA DE SERVICOS DE ATIVOS VIRTUAIS LTDA')
+        expect(tooltip).toHaveTextContent('CNPJ 50.224.164/0001-70')
+        expect(tooltip).toHaveTextContent('Stark Bank')
+    })
+
+    it('omits the Pix payer tooltip on a non-Avenia From row', () => {
+        renderWithIntl(<Card transaction={vaDeposit()} />)
+        expect(screen.getByText('From')).toBeInTheDocument()
+        expect(screen.queryByTestId('pix-payer-info')).not.toBeInTheDocument()
+    })
 })

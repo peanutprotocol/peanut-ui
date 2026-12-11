@@ -8,6 +8,7 @@ interface DataRowProps {
     label: React.ReactNode
     value: React.ReactNode
     moreInfoText?: string
+    moreInfoTestId?: string
     loading?: boolean
     allowCopy?: boolean
     copyValue?: string
@@ -36,6 +37,7 @@ export const DataRow = ({
     label,
     value,
     moreInfoText,
+    moreInfoTestId,
     loading,
     allowCopy,
     copyValue,
@@ -71,8 +73,8 @@ export const DataRow = ({
         <div className={twMerge('relative flex shrink-0 items-center', wrapLabel && 'min-w-0 flex-1 shrink')}>
             <span className="ds-data-row-label text-body-s text-foreground-secondary">{label}</span>
             {moreInfoText && (
-                <div className="relative z-20 flex items-center justify-center px-2">
-                    <Tooltip content={moreInfoText} position="right">
+                <div className="relative z-20 flex items-center justify-center px-2 print:hidden">
+                    <Tooltip content={moreInfoText} position="right" triggerTestId={moreInfoTestId}>
                         <Icon name="info" size={16} />
                     </Tooltip>
                 </div>

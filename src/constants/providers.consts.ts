@@ -104,6 +104,7 @@ export const PROVIDERS: Record<ProviderId, ProviderRecord> = {
         legalName: 'AVENIA SOCIEDADE PRESTADORA DE SERVICOS DE ATIVOS VIRTUAIS LTDA',
         registeredOffice: ['Rua Tabapuã 82, conj. 301 e 302, Itaim Bibi', 'São Paulo, SP 04533-000'],
         taxId: 'CNPJ 50.224.164/0001-70',
+        payoutBank: 'Stark Bank',
         regulator: 'BCB: pedido de autorização em exame (Resolução BCB 520/2025)',
         role: 'aveniaBr',
         userContract: true,

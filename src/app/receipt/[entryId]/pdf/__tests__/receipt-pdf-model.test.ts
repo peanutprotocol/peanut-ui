@@ -633,6 +633,43 @@ describe('buildReceiptPdfModel — Pix payout', () => {
         expect(row(model, 'transaction.rows.pixTransactionId')).toBe(E2E)
     })
 
+    test('attaches the Avenia payer bank note to the From row on the PDF', () => {
+        const model = buildReceiptPdfModel(pixSend({}), t, 'en', owner(false))
+        const fromRow = model.rows.find((r) => r.label === 'transaction.officialReceipt.pdf.from')
+        expect(fromRow?.note).toBe(
+            'transaction.rows.pixPayerNote:{"legalName":"AVENIA SOCIEDADE PRESTADORA DE SERVICOS DE ATIVOS VIRTUAIS LTDA","taxId":"CNPJ 50.224.164/0001-70","bank":"Stark Bank"}'
+        )
+    })
+
+    test('omits the From row note when the provider has no confirmed payout bank', () => {
+        const model = buildReceiptPdfModel(
+            withOverrides(
+                {
+                    direction: 'send',
+                    userName: 'Bruno Lima',
+                    currency: { amount: '100.00', code: 'BRL' },
+                },
+                {
+                    provider: 'MANTECA',
+                    isPix: true,
+                    senderName: 'Demo User',
+                    pixPayout: {
+                        pixKey: '11144477735',
+                        holderName: 'BRUNO LIMA',
+                        bankName: 'Nubank',
+                        ownAccount: false,
+                        endToEndId: E2E,
+                    },
+                }
+            ),
+            t,
+            'en'
+        )
+        const fromRow = model.rows.find((r) => r.label === 'transaction.officialReceipt.pdf.from')
+        expect(fromRow?.value).toBe('Demo User')
+        expect(fromRow?.note).toBeUndefined()
+    })
+
     test("the owner's PDF names the sender by full name when Show full name is on", () => {
         const model = buildReceiptPdfModel(pixSend({}), t, 'en', owner(true))
         expect(row(model, 'transaction.officialReceipt.pdf.from')).toBe('Demo User')
