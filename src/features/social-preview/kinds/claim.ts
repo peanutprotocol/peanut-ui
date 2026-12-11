@@ -42,7 +42,7 @@ function closedClaimCard(subject: SubjectOf<'claim'>, name: string, locale: Card
     const { claimedTitle, cancelledTitle, sentOn, sentBy } = strings.card
     const date = subject.sentOn ? formatCardDate(subject.sentOn, strings.common.monthsShort) : null
     // a cancelled link was never collected: it names the sender, not the day
-    const line = subject.status === 'claimed' && date ? fillIn(sentOn, { name, date }) : fillIn(sentBy, { name })
+    const line = subject.status === 'claimed' && date ? fillIn(sentOn, { name, day: date }) : fillIn(sentBy, { name })
     const title = subject.status === 'claimed' ? claimedTitle : cancelledTitle
     return {
         spec: {

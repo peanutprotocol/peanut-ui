@@ -2624,7 +2624,7 @@
             "title": "{name} te mandó {amount}"
         },
         "claimClosed": {
-            "sentOn": "{name} lo mandó el {date}",
+            "sentOn": "{name} lo mandó el {day}",
             "sentBy": "Lo mandó {name}"
         }
     }

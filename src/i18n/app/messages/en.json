@@ -5967,7 +5967,7 @@
         "claimClosed": {
             "claimedTitle": "This link was already collected",
             "cancelledTitle": "This link was cancelled",
-            "sentOn": "{name} sent it on {date}",
+            "sentOn": "{name} sent it on {day}",
             "sentBy": "Sent by {name}"
         }
     }
