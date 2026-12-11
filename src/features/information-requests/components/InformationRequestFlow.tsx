@@ -24,10 +24,12 @@ export function InformationRequestFlow() {
     const { step, items, request } = flow
 
     if (flow.isLoading) return <Loading variant="mascot" coverFullScreen />
+    // the API stops serving a request once no account waits on it, so the read after this send can find none
+    if (flow.status.kind === 'sent') return <RequestSentScreen onDone={leave} />
     if (flow.isError && request === undefined)
         return <RequestStatusScreen kind="read_failed" onLeave={leave} onRetry={() => void flow.retryRead()} />
     if (!request) return <RequestStatusScreen kind="closed" onLeave={leave} onRetry={leave} />
-    if (flow.status.kind === 'sent' || answersTaken(request)) return <RequestSentScreen onDone={leave} />
+    if (answersTaken(request)) return <RequestSentScreen onDone={leave} />
     if (request.state === 'preparing') return <RequestStatusScreen kind="preparing" onLeave={leave} onRetry={leave} />
     // the provider's system refused the submission before any review: nothing arrived, and sending again cannot help
     if (flow.status.kind === 'refused')
