@@ -1,6 +1,7 @@
 /** @jest-environment node */
 
 import {
+    CARD_IMAGE_CRAWL_ALLOW_PATHS,
     GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS,
     MARKETING_CRAWL_ALLOW_PATHS,
     NOINDEX_EXACT_ROUTES,
@@ -27,7 +28,7 @@ const criticalAppRoutes = [
     '/fix-card-signature',
 ]
 
-const crawlablePublicRoutes = ['/lp', '/api/og/marketing', '/m/stain', '/m/badigitalnomads']
+const crawlablePublicRoutes = ['/lp', '/api/og/page', '/m/stain', '/m/badigitalnomads']
 
 /** Google's robots.txt matching: a prefix, or an exact path when the rule ends in '$'. */
 function robotsRuleMatches(rule: string, path: string): boolean {
@@ -68,9 +69,17 @@ describe('SEO route policy', () => {
         ])
     })
 
-    it('keeps personalized OG images private without suppressing marketing OG images', () => {
-        expect(receivesNoindexHeader('/api/og')).toBe(true)
-        expect(receivesNoindexHeader('/api/og/marketing')).toBe(false)
+    it('keeps personalized OG images private without suppressing page OG images', () => {
+        // sealed social preview cards: person cards stay out of search, page cards may be indexed
+        expect(receivesNoindexHeader('/api/og/card')).toBe(true)
+        expect(receivesNoindexHeader('/api/og/page')).toBe(false)
+    })
+
+    it('lets crawlers fetch card images while the rest of /api/ stays disallowed', () => {
+        for (const path of ['/api/og/page', '/api/og/card']) {
+            expect(robotsAllows(path, CARD_IMAGE_CRAWL_ALLOW_PATHS, ROBOTS_DISALLOWED_PATHS)).toBe(true)
+        }
+        expect(robotsAllows('/api/user', CARD_IMAGE_CRAWL_ALLOW_PATHS, ROBOTS_DISALLOWED_PATHS)).toBe(false)
     })
 
     it.each(criticalAppRoutes)('keeps %s out of the index', (route) => {
@@ -87,22 +96,19 @@ describe('SEO route policy', () => {
         expect(receivesNoindexHeader(route)).toBe(false)
     })
 
-    it.each(['/home', '/home/activity', '/invite?code=abc&lid=campaign', '/api/og?type=send&username=alice&amount=10'])(
+    it.each(['/home', '/home/activity', '/invite?code=abc&lid=campaign', '/api/og/card?t=x'])(
         'renders a noindex header for %s through Next route matching',
         async (route) => {
             await expect(renderedRobotsHeader(route)).resolves.toBe('noindex, nofollow')
         }
     )
 
-    it.each([
-        '/lp',
-        '/api/og/marketing?title=Peanut',
-        '/m/stain',
-        '/en/pay-with/pix',
-        ...Object.values(STAR_LP_ROUTES),
-    ])('does not render a noindex header for %s through Next route matching', async (route) => {
-        await expect(renderedRobotsHeader(route)).resolves.toBeNull()
-    })
+    it.each(['/lp', '/api/og/page?t=x', '/m/stain', '/en/pay-with/pix', ...Object.values(STAR_LP_ROUTES)])(
+        'does not render a noindex header for %s through Next route matching',
+        async (route) => {
+            await expect(renderedRobotsHeader(route)).resolves.toBeNull()
+        }
+    )
 
     it('has no duplicate or malformed route entries', () => {
         expect(new Set(NOINDEX_ROUTE_PREFIXES).size).toBe(NOINDEX_ROUTE_PREFIXES.length)
@@ -110,7 +116,12 @@ describe('SEO route policy', () => {
         expect(new Set(ROBOTS_DISALLOWED_PATHS).size).toBe(ROBOTS_DISALLOWED_PATHS.length)
         expect(new Set(GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS).size).toBe(GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS.length)
 
-        for (const path of [...NOINDEX_ROUTE_PREFIXES, ...ROBOTS_DISALLOWED_PATHS, ...MARKETING_CRAWL_ALLOW_PATHS]) {
+        for (const path of [
+            ...NOINDEX_ROUTE_PREFIXES,
+            ...ROBOTS_DISALLOWED_PATHS,
+            ...MARKETING_CRAWL_ALLOW_PATHS,
+            ...CARD_IMAGE_CRAWL_ALLOW_PATHS,
+        ]) {
             expect(path).toMatch(/^\/[a-z0-9/-]+\/?$/)
         }
     })

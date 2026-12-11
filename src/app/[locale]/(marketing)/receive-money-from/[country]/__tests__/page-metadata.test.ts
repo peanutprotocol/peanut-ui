@@ -4,6 +4,7 @@ jest.mock('@/app/metadata', () => ({
 jest.mock('@/data/seo', () => ({
     RECEIVE_SOURCES: ['india', 'france'],
     getCountryName: (country: string) => (country === 'india' ? 'India' : 'France'),
+    localCountryName: (country: string) => (country === 'india' ? 'Índia' : 'França'),
 }))
 jest.mock('@/i18n/config', () => ({
     SUPPORTED_LOCALES: ['en', 'pt-br'],
@@ -84,6 +85,14 @@ describe('receiving page metadata opt-in', () => {
             description: 'Options for France',
             canonical: '/en/receive-money-from/france',
             alternates: { canonical: '/en/receive-money-from/france' },
+        })
+    })
+
+    it('draws the text card with the country as its Knerd word, like the sibling routes (bug 9)', async () => {
+        readContent.mockReturnValue({ frontmatter: { title: 'Legacy', description: 'Legacy' }, body: '' })
+        expect(await generateMetadata(params('india'))).toMatchObject({
+            dynamicOg: true,
+            card: { entity: 'Índia' },
         })
     })
 

@@ -5,6 +5,7 @@ import { SUPPORTED_LOCALES, getAlternatesFor, isValidLocale } from '@/i18n/confi
 import { getTranslations } from '@/i18n'
 import { ContentPage } from '@/components/Marketing/ContentPage'
 import {
+    contentCard,
     contentArticleMetadata,
     readPageContentLocalized,
     listPublishedSlugs,
@@ -42,6 +43,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
             description: mdxContent.frontmatter.description,
             canonical: `/${contentLocale}/use-cases/${slug}`,
             dynamicOg: true,
+            card: contentCard(mdxContent.frontmatter),
         }),
         alternates: {
             canonical: `/${contentLocale}/use-cases/${slug}`,

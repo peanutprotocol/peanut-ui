@@ -41,10 +41,10 @@ const NOINDEX_ROUTE_PREFIXES = Object.freeze([
     '/fix-card-signature',
 ])
 
-// Personalized images can include usernames and payment amounts. Keep only
-// the base endpoint out of search; `/api/og/marketing` is a separate public
-// route used by indexable landing pages.
-const NOINDEX_EXACT_ROUTES = Object.freeze(['/api/og'])
+// Personalized images can include usernames and payment amounts. Keep the
+// legacy base endpoint and the sealed person cards (`/api/og/card`) out of
+// search; `/api/og/page` serves indexable public pages.
+const NOINDEX_EXACT_ROUTES = Object.freeze(['/api/og/card'])
 
 // These paths should not be crawled at all. A route can be both noindex and
 // disallowed: the HTTP directive protects it if a crawler reaches it through
@@ -89,9 +89,16 @@ const GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS = Object.freeze([
     '/invite?code=',
 ])
 
-// Public pages and images that share prefixes with app routes or private APIs.
-// The longer allow wins over the app/API disallow for every crawler group.
-const MARKETING_CRAWL_ALLOW_PATHS = Object.freeze(['/request-links', '/qr-payments/', '/api/og/marketing'])
+// Public pages that share prefixes with app routes.
+// The longer allow wins over the app disallow for every crawler group.
+const MARKETING_CRAWL_ALLOW_PATHS = Object.freeze(['/request-links', '/qr-payments/'])
+
+// Link-preview card images. Chat apps (WhatsApp, Telegram, Facebook, Slack,
+// Discord) fetch them under their own user agents and drop the image when
+// robots.txt blocks it, so every crawler group must allow them. `/api/og`
+// (7 chars) beats the `/api/` disallow (5) by longest match. Person cards stay
+// out of search through the X-Robots-Tag header (NOINDEX_EXACT_ROUTES).
+const CARD_IMAGE_CRAWL_ALLOW_PATHS = Object.freeze(['/api/og'])
 
 const NOINDEX_HEADER = Object.freeze({ key: 'X-Robots-Tag', value: 'noindex, nofollow' })
 
@@ -129,6 +136,7 @@ function buildNoindexHeaderRules() {
 }
 
 module.exports = {
+    CARD_IMAGE_CRAWL_ALLOW_PATHS,
     GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS,
     MARKETING_CRAWL_ALLOW_PATHS,
     NOINDEX_HEADER,

@@ -11,8 +11,13 @@ export const metadata = starLpMetadata({
     title: 'Pay Mercado Pago QRs Without a DNI | Peanut',
     description:
         'Pay Mercado Pago QR codes in Argentina with your passport — no DNI or local bank account required. Add digital dollars, see the live peso rate, and scan.',
-    ogTitle: 'No DNI? No problem.',
-    ogSubtitle: 'Pay Mercado Pago QRs in Argentina with your passport.',
+    card: {
+        chip: 'QR payments',
+        pre: 'No DNI?',
+        kicker: 'NO PROBLEM',
+        line: 'Pay Mercado Pago QRs in Argentina with your passport.',
+        art: 'mercado-pago',
+    },
     path: STAR_LP_ROUTES.qrArgentina,
 })
 

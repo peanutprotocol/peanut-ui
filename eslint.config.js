@@ -557,7 +557,7 @@ module.exports = [
         // OG images render through Satori (next/og ImageResponse), which supports
         // only a subset of HTML/CSS and cannot render next/image — raw <img> with
         // explicit width/height is the required form here, not an oversight.
-        files: ['src/components/og/**', 'src/app/api/og/**'],
+        files: ['src/features/social-preview/render/**'],
         rules: { '@next/next/no-img-element': 'off' },
     },
     {

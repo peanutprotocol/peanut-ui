@@ -30,6 +30,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
             title: `${getTranslations(locale).storiesTitle} | Peanut`,
             description: getTranslations(locale).storiesSubtitle,
             canonical: `/${locale}/stories`,
+            dynamicOg: true,
         }),
         alternates: {
             canonical: `/${locale}/stories`,

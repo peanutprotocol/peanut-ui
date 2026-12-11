@@ -10,6 +10,7 @@ const withBundleAnalyzer =
 const redirectsConfig = require('./redirects.json')
 const { buildNoindexHeaderRules } = require('./src/constants/seo-route-policy')
 const { googleAdsRemarketingHosts } = require('./csp-google-domains')
+const { HTML_LIMITED_BOT_UA_RE_STRING } = require('next/dist/shared/lib/router/utils/is-bot')
 
 /**
  * Same-origin collector for violation reports (src/app/api/csp-report). It
@@ -343,6 +344,14 @@ let nextConfig = {
     // and overwrite mono's shared instructions on `next dev`.
     agentRules: false,
 
+    // Link-preview crawlers missing from Next's default list get the metadata
+    // streamed into <body>, where they never look, so the card does not unfurl.
+    // Next keeps only the pattern's source and applies it case-insensitively.
+    htmlLimitedBots: new RegExp(
+        HTML_LIMITED_BOT_UA_RE_STRING + '|Signal|Viber|Mastodon|Pinterest|Snapchat|Bluesky|Bsky',
+        'i'
+    ),
+
     // Transpile packages for better compatibility
     transpilePackages: ['@squirrel-labs/peanut-sdk'],
 
@@ -354,8 +363,30 @@ let nextConfig = {
     // file tracer — include them for the deployed serverless function.
     outputFileTracingIncludes: {
         '/receipt/[entryId]/pdf': ['./src/assets/fonts/*.ttf'],
-        '/api/og': ['./src/assets/brand/*.svg'],
-        '/api/og/marketing': ['./src/assets/brand/*.svg'],
+        // the social preview renderer reads its fonts and art from disk (src/features/social-preview/render/art.ts)
+        '/api/og/[audience]': [
+            './src/assets/fonts/*.ttf',
+            './src/assets/brand/*.svg',
+            './src/features/social-preview/assets/*',
+            './src/assets/onboarding/coin-usd-face.svg',
+            './src/assets/illustrations/star.svg',
+            './src/assets/illustrations/flag-ar.svg',
+            './src/assets/illustrations/flag-br.svg',
+            './src/assets/payment-apps/mercado-pago.svg',
+            './src/assets/payment-apps/pix.svg',
+            './src/assets/illustrations/sparkle.svg',
+            './src/assets/cards/peanut-card-hand.svg',
+            './src/assets/illustrations/hand-thumbs-up.svg',
+            './public/icons/peanut-icon.svg',
+            './public/scribble.svg',
+            // badge art for the badge card (I4), named by src/types/badge-assets.json
+            './public/badges/*.svg',
+            './public/badges/*.png',
+            // merchant (I3) photos, used in place
+            './public/merchants/stain/timeout-hero.jpg',
+            './public/merchants/stain/profile.jpg',
+            './public/merchants/badigitalnomads/coworking.jpg',
+        ],
         '/go/[...key]': ['./src/content/content/go-links/*.json'],
     },
 

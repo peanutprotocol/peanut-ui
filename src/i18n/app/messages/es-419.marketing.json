@@ -209,5 +209,136 @@
                 "answer": "Peanut Card es virtual. No hay una tarjeta física disponible."
             }
         }
+    },
+    "socialPreview": {
+        "common": {
+            "footer": "Cobra del exterior. Paga donde vives.",
+            "openPeanut": "Abrir Peanut",
+            "monthsShort": "ene feb mar abr may jun jul ago sep oct nov dic"
+        },
+        "default": {
+            "pair1": {
+                "label": "Cobra del",
+                "word": "EXTERIOR"
+            },
+            "pair2": {
+                "label": "Paga donde",
+                "word": "VIVES"
+            }
+        },
+        "page": {
+            "vs": "vs",
+            "chip": {
+                "country": "País",
+                "send": "Enviar dinero",
+                "receive": "Recibir dinero",
+                "payWith": "Cómo pagar",
+                "deposit": "Depositar",
+                "withdraw": "Retirar",
+                "compare": "Comparativa",
+                "useCase": "Guía",
+                "story": "Historia",
+                "help": "Ayuda",
+                "hub": "Guías",
+                "pricing": "Precios",
+                "networks": "Redes"
+            },
+            "hub": {
+                "content": {
+                    "pre": "Todo sobre Peanut",
+                    "kicker": "EXPLORA",
+                    "line": "Guías, países e historias"
+                },
+                "help": {
+                    "pre": "Peanut",
+                    "kicker": "AYUDA",
+                    "line": "Respuestas a preguntas comunes"
+                },
+                "stories": {
+                    "pre": "Peanut",
+                    "kicker": "HISTORIAS",
+                    "line": "Personas que usan Peanut"
+                }
+            }
+        },
+        "blog": {
+            "chip": "Blog",
+            "tags": {
+                "earn": {
+                    "kicker": "GANA"
+                },
+                "rewards": {
+                    "kicker": "RECOMPENSAS"
+                },
+                "brazil": {
+                    "kicker": "BRASIL"
+                },
+                "card": {
+                    "kicker": "TARJETA"
+                }
+            }
+        },
+        "profile": {
+            "lead": "Envía o pide dinero",
+            "with": "con",
+            "title": "{name} en Peanut",
+            "description": "Envíale o pídele dinero a {name} con un toque."
+        },
+        "invite": {
+            "intro": "{name} te invita a",
+            "word": "PEANUT",
+            "cta": "Toca para unirte",
+            "title": "{name} te invita a Peanut"
+        },
+        "badge": {
+            "kickerTop": "INSIGNIA",
+            "kickerBottom": "DESBLOQUEADA",
+            "line": "{name} la ganó en Peanut",
+            "cta": "Consigue la tuya",
+            "title": "{name} desbloqueó {badge} en Peanut",
+            "description": "Únete a Peanut y consigue la tuya."
+        },
+        "claim": {
+            "kicker": "PARA TI",
+            "intro": "{name} te envió",
+            "cta": "Toca para recibirlo",
+            "title": "{name} te envió {amount}"
+        },
+        "claimClosed": {
+            "claimedTitle": "Este link ya se cobró",
+            "cancelledTitle": "Este link fue cancelado",
+            "sentOn": "{name} lo envió el {day}",
+            "sentBy": "Lo envió {name}"
+        },
+        "receipt": {
+            "from": "De",
+            "to": "Para",
+            "date": "Fecha",
+            "total": "Total",
+            "paid": "Pagado",
+            "title": "{from} le pagó {amount} a {to}",
+            "description": "Pagado el {day}"
+        },
+        "request": {
+            "intro": "{name} te pide",
+            "cta": "Toca para pagar",
+            "ctaSub": "Sin comisión de Peanut",
+            "title": "{name} te pide {amount}",
+            "description": "Toca para pagar. Sin comisión de Peanut."
+        },
+        "pot": {
+            "intro": "El pozo de {name}",
+            "goal": "de {goal}",
+            "payersOne": "{count} persona ya puso",
+            "payersOther": "{count} personas ya pusieron",
+            "cta": "Toca para poner tu parte",
+            "title": "El pozo de {name}: {amount} de {goal}",
+            "titleNoGoal": "El pozo de {name}: {amount}",
+            "description": "{payers}. Toca para poner tu parte."
+        },
+        "requestClosed": {
+            "title": "Esta solicitud está cerrada",
+            "line": "Lo pidió {name}"
+        }
     }
 }

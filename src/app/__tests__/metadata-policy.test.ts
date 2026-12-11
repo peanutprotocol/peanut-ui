@@ -1,3 +1,5 @@
+import type { Metadata } from 'next'
+
 jest.mock('next/font/google', () => ({
     Roboto_Flex: () => ({ variable: '--font-roboto' }),
 }))
@@ -22,6 +24,9 @@ import { landingMetadata } from '@/lib/seo/landing'
 import { starLpMetadata } from '@/components/Marketing/StarLp/starLpMetadata'
 import { metadata as homeMetadata } from '../(mobile-ui)/home/layout'
 import { metadata as kycSuccessMetadata } from '../kyc/success/layout'
+import { metadata as appMetadata } from '../app/layout'
+import { metadata as qrCodeMetadata } from '../(mobile-ui)/qr/[code]/layout'
+import { openCard } from '@/features/social-preview/seal'
 
 const ORIGINAL_BASE_URL = process.env.NEXT_PUBLIC_BASE_URL
 
@@ -73,6 +78,37 @@ describe('route metadata ownership', () => {
     it('lets public landing leaves own their canonical URLs', () => {
         expect(landingMetadata(DEFAULT_LOCALE).alternates).toMatchObject({ canonical: '/' })
         expect(lpMetadata.alternates).toEqual({ canonical: '/' })
+    })
+})
+
+/** The template id of the card a page's og:image draws */
+function cardTemplate(metadata: Metadata): string | undefined {
+    const [image] = metadata.openGraph?.images as { url: string }[]
+    const token = new URL(image.url, 'https://peanut.me').searchParams.get('t')!
+    return openCard(token, 'page')?.t
+}
+
+describe('entry page previews', () => {
+    it('gives /lp the English landing title, description and card', () => {
+        const landing = landingMetadata(DEFAULT_LOCALE)
+
+        expect(lpMetadata.title).toBe(landing.title)
+        expect(lpMetadata.description).toBe(landing.description)
+        expect(lpMetadata.openGraph?.images).toEqual(landing.openGraph?.images)
+        expect(lpMetadata.twitter?.images).toEqual(landing.twitter?.images)
+    })
+
+    it('gives /app its own title and the app card (I5), and keeps it out of search', () => {
+        expect(appMetadata.title).toBe('Get the Peanut app')
+        expect(cardTemplate(appMetadata)).toBe('app')
+        expect(appMetadata.twitter).toMatchObject({ card: 'summary_large_image' })
+        expect(appMetadata.robots).toEqual({ index: false, follow: false })
+    })
+
+    it('gives /qr/<code> the site default card and keeps it out of search', () => {
+        expect(cardTemplate(qrCodeMetadata)).toBe('default')
+        expect(qrCodeMetadata.twitter).toMatchObject({ card: 'summary_large_image' })
+        expect(qrCodeMetadata.robots).toEqual({ index: false, follow: false })
     })
 })
 

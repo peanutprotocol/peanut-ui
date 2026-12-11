@@ -396,6 +396,9 @@ export type HistoryEntry = {
     isRequestLink?: boolean // true if the transaction is a request pot link
     charges?: ChargeEntry[]
     totalAmountCollected?: number
+    /** App language of the payer (BCP 47), for the receipt's link preview; GET /history/:entryId only.
+     *  Null when unknown; absent on an API before peanut-api-ts#2550. */
+    initiatorLocale?: string | null
 }
 
 export function isFinalState(transaction: Pick<HistoryEntry, 'status'>): boolean {
