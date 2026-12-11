@@ -184,7 +184,7 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$30.00')).toBeInTheDocument()
-        expect(within(balance).getByText('$20.00 expires Mar 4')).toBeInTheDocument()
+        expect(within(balance).getByText('$20.00 expires 4 Mar')).toBeInTheDocument()
         expect(within(balance).getByText('To spend on card or QR')).toBeInTheDocument()
         expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until Jan 7')
 
@@ -252,7 +252,7 @@ describe('rewards-v3-example', () => {
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
         expect(within(sheet).getAllByText('Available')).toHaveLength(2)
         expect(within(sheet).getAllByText('Spent')).toHaveLength(2)
-        expect(sheet.textContent).not.toMatch(/until|Mar 5/)
+        expect(sheet.textContent).not.toMatch(/until|5 Mar/)
     })
 
     it('adds the balance up from the Available rows the history sheet shows (round 6 X2)', async () => {
@@ -272,7 +272,7 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$30.00')).toBeInTheDocument()
-        expect(within(balance).getByTestId('rewards-expiry')).toHaveTextContent('$20.00 expires Mar 4')
+        expect(within(balance).getByTestId('rewards-expiry')).toHaveTextContent('$20.00 expires 4 Mar')
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent('Earned so far$113.18')
         expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Next: $250.00 spent → +$10.00')
     })
@@ -611,7 +611,7 @@ describe('dates', () => {
             </NextIntlClientProvider>
         )
         const balance = await screen.findByTestId('rewards-balance')
-        expect(within(balance).getByText(/^\$20.00 expires Mar 4$/)).toBeInTheDocument()
+        expect(within(balance).getByText(/^\$20.00 expires 4 Mar$/)).toBeInTheDocument()
         expect(screen.getByTestId('rewards-season').textContent).toContain('Invite until Jan 7')
     })
 
@@ -663,22 +663,24 @@ describe('rewards-v3-legacy', () => {
         renderRoute(REWARDS_LEGACY)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$32.40')).toBeInTheDocument()
-        expect(within(balance).getByText('$12.40 expires Dec 30')).toBeInTheDocument()
+        expect(within(balance).getByText('$12.40 expires 30 Dec')).toBeInTheDocument()
     })
 
-    it('folds the migrated lots into the "Earned last season" row of the history, Partly spent', async () => {
+    it('folds the migrated lots into the "Last season" row of the history, Partly spent', async () => {
         renderRoute(REWARDS_LEGACY)
         fireEvent.click(await screen.findByTestId('rewards-earned'))
         const sheet = await screen.findByTestId('rewards-history-sheet')
         expect(within(sheet).getByText('Invite: sam')).toBeInTheDocument()
         expect(within(sheet).queryByText('Added to Rewards')).not.toBeInTheDocument()
-        expect(within(sheet).getByText('Earned last season')).toBeInTheDocument()
+        expect(within(sheet).getByText('Last season')).toBeInTheDocument()
         // the invite stays Available; the last season row is Partly spent: the $10.78 earned before is not left
         expect(within(sheet).getAllByText('Available')).toHaveLength(1)
         expect(within(sheet).getByText('Partly spent')).toBeInTheDocument()
         // the $12.40 moved plus the $10.78 earned before it
         expect(within(sheet).getByText('$23.18')).toBeInTheDocument()
         expect(within(sheet).queryByText('$12.40')).not.toBeInTheDocument()
+        expect(within(sheet).getByTestId('last-season-left')).toHaveTextContent('$12.40 left')
+        expect(within(sheet).getByTestId('last-season-expires')).toHaveTextContent('expires 30 Dec')
     })
 
     it('names no old balance, programme or pending amount anywhere on the screen', async () => {

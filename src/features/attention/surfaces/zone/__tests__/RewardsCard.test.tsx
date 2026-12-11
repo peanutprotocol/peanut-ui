@@ -1,6 +1,6 @@
 /**
- * TASK-25833 item 12: Home's rewards card names the balance, in every locale, and returns 7 days after a tap or a
- * close. On iOS it follows the rewards screen's gate (REFERRAL_V3_IOS_SHOWS_MONEY).
+ * TASK-25833 item 12: Home's rewards card names the balance, in every locale, and returns 7 days after a close.
+ * A tap opens Rewards and keeps the card. On iOS it follows the rewards screen's gate (REFERRAL_V3_IOS_SHOWS_MONEY).
  */
 import type { ComponentType, ReactNode } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
@@ -162,12 +162,9 @@ describe('RewardsCard returns after 7 days', () => {
     beforeEach(() => jest.spyOn(Date, 'now').mockReturnValue(T0))
     afterEach(() => jest.restoreAllMocks())
 
-    it.each([
-        ['a tap', () => fireEvent.click(screen.getByTestId('title'))],
-        ['a close', () => fireEvent.click(screen.getByText('close'))],
-    ])('%s silences the ask on day 6 and not on day 8', (_name, answer) => {
+    it('a close silences the ask on day 6 and not on day 8', () => {
         const { onSnoozed, onActed, onDismissed } = renderCard()
-        answer()
+        fireEvent.click(screen.getByText('close'))
         // never the permanent answers
         expect(onActed).not.toHaveBeenCalled()
         expect(onDismissed).not.toHaveBeenCalled()
@@ -180,10 +177,13 @@ describe('RewardsCard returns after 7 days', () => {
         expect(isSilenced(rewards, entry, at(T0 + DAY_MS, 12))).toBe(false)
     })
 
-    it('a tap opens Rewards and reports the tap', () => {
-        const { onAction } = renderCard()
+    it('a tap opens Rewards, reports the tap and keeps the card', () => {
+        const { onAction, onSnoozed, onActed, onDismissed } = renderCard()
         fireEvent.click(screen.getByTestId('title'))
         expect(mockPush).toHaveBeenCalledWith('/rewards')
         expect(onAction).toHaveBeenCalledWith({ cta: 'open_rewards' })
+        expect(onSnoozed).not.toHaveBeenCalled()
+        expect(onActed).not.toHaveBeenCalled()
+        expect(onDismissed).not.toHaveBeenCalled()
     })
 })
