@@ -163,19 +163,24 @@ describe('card templates', () => {
     })
 
     it('M2 draws the bar and the coin only with a goal, the fill as wide as the progress', () => {
-        const coinsAndFill = (id: string) => {
+        const barOf = (id: string) => {
             const [, { spec }] = cards.find(([cardId]) => cardId === id)!
             const { container } = render(cardElement(spec))
-            const fill = [...container.querySelectorAll('div')].find(
-                (el) => el.style.background === 'rgb(255, 201, 0)' && el.style.height === '48px'
+            // the bar is the 600 x 48 box; the fill is its only child
+            const bar = [...container.querySelectorAll('div')].find(
+                (el) => el.style.width === '600px' && el.style.height === '48px'
             )
-            return { images: container.querySelectorAll('img').length, fill: fill?.style.width ?? null }
+            const fill = bar?.firstElementChild as HTMLElement | undefined
+            // the coin is the last image; its box is centred on the fill's right edge
+            const images = [...container.querySelectorAll('img')]
+            const coin = images.length > 1 ? (images.at(-1)!.parentElement as HTMLElement).style.left : null
+            return { images: images.length, fill: fill?.style.width ?? null, coin }
         }
 
-        // logo and coin
-        expect(coinsAndFill('M2')).toEqual({ images: 2, fill: '420px' })
-        expect(coinsAndFill('M2.full')).toEqual({ images: 2, fill: '600px' })
+        // logo and coin; the mock has the coin at 676 for 0.7
+        expect(barOf('M2')).toEqual({ images: 2, fill: '420px', coin: '676px' })
+        expect(barOf('M2.full')).toEqual({ images: 2, fill: '600px', coin: '856px' })
         // logo only
-        expect(coinsAndFill('M2.no-goal')).toEqual({ images: 1, fill: null })
+        expect(barOf('M2.no-goal')).toEqual({ images: 1, fill: null, coin: null })
     })
 })

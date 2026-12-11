@@ -166,7 +166,9 @@ async function diffIds(ids: string[]): Promise<Row[]> {
 async function checkRoutes(pairs: string[]): Promise<Row[]> {
     const rows: Row[] = []
     for (const pair of pairs) {
-        const [route, template] = pair.split('=')
+        // the template is after the last "=", so a route may carry a query (/konrad?id=…)
+        const at = pair.lastIndexOf('=')
+        const [route, template] = [pair.slice(0, at), pair.slice(at + 1)]
         const html = (
             await fetchBytes(new URL(route, values.base).href, { headers: { 'user-agent': CRAWLER_UA } })
         ).toString('utf8')
