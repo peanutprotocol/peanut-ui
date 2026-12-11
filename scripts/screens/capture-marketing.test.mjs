@@ -23,6 +23,16 @@ const runGit = (args, input) =>
 const runtimeGated = new Map([
     // ClientProviders mounts the marketing catalogue only when isMarketingRoute() is true.
     ['src/app/ClientProviders.tsx', ['src/i18n/app/MarketingIntlProvider.tsx']],
+    // Link-preview card strings reach only <head> metadata and the sealed card image; no capture draws either.
+    [
+        'src/features/social-preview/strings.ts',
+        [
+            'src/i18n/app/messages/en.marketing.json',
+            'src/i18n/app/messages/es-419.marketing.json',
+            'src/i18n/app/messages/es-AR.marketing.json',
+            'src/i18n/app/messages/pt-BR.marketing.json',
+        ],
+    ],
     // Builds the setup docs drawer's article content; no captured state opens that drawer.
     [
         'src/components/Setup/components/setupDocuments.server.tsx',
