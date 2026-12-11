@@ -252,7 +252,8 @@ function KnerdWord({ word, size }: { word: string; size: number }) {
  * kn(): a Knerd word in a box of width w, vertically centred, justified by
  * align. A word with a character Knerd lacks (a user's word: an og_kicker, a
  * name) is drawn whole in Montserrat 800 at 0.62 x the size: satori would
- * otherwise switch fonts for that word anyway (plan section 1.6).
+ * otherwise switch fonts for that word anyway (plan section 1.6). Rotation
+ * goes in style.
  */
 export function Knerd({
     word,
@@ -261,6 +262,7 @@ export function Knerd({
     w,
     size,
     align = 'left',
+    style = {},
 }: {
     word: string
     l: number
@@ -268,9 +270,10 @@ export function Knerd({
     w: number
     size: number
     align?: Align
+    style?: Style
 }) {
     return (
-        <div style={abs(l, t, w, undefined, { alignItems: 'center', justifyContent: JUSTIFY[align] })}>
+        <div style={abs(l, t, w, undefined, { alignItems: 'center', justifyContent: JUSTIFY[align], ...style })}>
             {knerdSafe(word) ? (
                 <KnerdWord word={word} size={size} />
             ) : (
