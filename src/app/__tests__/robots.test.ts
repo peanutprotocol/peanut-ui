@@ -85,13 +85,8 @@ describe('production robots policy', () => {
 
     // Chat apps drop a link preview's image when robots.txt blocks it, and a
     // named group does not inherit `*`, so every group must allow every card
-    // image path. The first two are today's routes; sp2 adds the last two.
-    const cardImagePaths = [
-        '/api/og?type=request&username=kkonrad&amount=5&token=USDC',
-        '/api/og/marketing?title=x',
-        '/api/og/page?t=x',
-        '/api/og/card?t=x',
-    ]
+    // image path.
+    const cardImagePaths = ['/api/og/page?t=x', '/api/og/card?t=x']
 
     it.each(rules.map((rule) => [String(rule.userAgent), rule] as const))(
         '%s can fetch every card image without opening private APIs',

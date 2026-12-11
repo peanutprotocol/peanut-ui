@@ -70,14 +70,13 @@ describe('SEO route policy', () => {
     })
 
     it('keeps personalized OG images private without suppressing page OG images', () => {
-        expect(receivesNoindexHeader('/api/og')).toBe(true)
         // sealed social preview cards: person cards stay out of search, page cards may be indexed
         expect(receivesNoindexHeader('/api/og/card')).toBe(true)
         expect(receivesNoindexHeader('/api/og/page')).toBe(false)
     })
 
     it('lets crawlers fetch card images while the rest of /api/ stays disallowed', () => {
-        for (const path of ['/api/og', '/api/og/marketing', '/api/og/card']) {
+        for (const path of ['/api/og/page', '/api/og/card']) {
             expect(robotsAllows(path, CARD_IMAGE_CRAWL_ALLOW_PATHS, ROBOTS_DISALLOWED_PATHS)).toBe(true)
         }
         expect(robotsAllows('/api/user', CARD_IMAGE_CRAWL_ALLOW_PATHS, ROBOTS_DISALLOWED_PATHS)).toBe(false)
@@ -97,15 +96,12 @@ describe('SEO route policy', () => {
         expect(receivesNoindexHeader(route)).toBe(false)
     })
 
-    it.each([
-        '/home',
-        '/home/activity',
-        '/invite?code=abc&lid=campaign',
-        '/api/og?type=send&username=alice&amount=10',
-        '/api/og/card?t=x',
-    ])('renders a noindex header for %s through Next route matching', async (route) => {
-        await expect(renderedRobotsHeader(route)).resolves.toBe('noindex, nofollow')
-    })
+    it.each(['/home', '/home/activity', '/invite?code=abc&lid=campaign', '/api/og/card?t=x'])(
+        'renders a noindex header for %s through Next route matching',
+        async (route) => {
+            await expect(renderedRobotsHeader(route)).resolves.toBe('noindex, nofollow')
+        }
+    )
 
     it.each(['/lp', '/api/og/page?t=x', '/m/stain', '/en/pay-with/pix', ...Object.values(STAR_LP_ROUTES)])(
         'does not render a noindex header for %s through Next route matching',

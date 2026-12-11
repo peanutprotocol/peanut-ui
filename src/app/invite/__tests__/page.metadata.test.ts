@@ -60,7 +60,7 @@ describe('invite link preview', () => {
         expect(preview.spec).toMatchObject({ t: 'invite', locale: 'es-AR', cta: 'Tocá para sumarte' })
     })
 
-    // the old page fell back to /metadata-img.png; every fallback is now the sealed English site default
+    // every fallback is the sealed English site default
     it.each<[string, Record<string, string>, () => void]>([
         [
             'the profile read fails',

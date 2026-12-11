@@ -11,7 +11,7 @@ const NAME_MAX_W = 960
 
 /**
  * P, the profile card, kept as it was before the sweep ("the profile card
- * stays", plan 2.5): a port of the old components/og/ProfileCardOG.tsx with
+ * stays", plan 2.5): a port of the old ProfileCardOG component with
  * localized lines. Same flow layout and elements, so satori's defaults for
  * h1, h2 and p keep their spacing. Two changes: a long name and its scribble
  * are fitted to the card instead of running off it, and Montserrat 500 is drawn at 600, the

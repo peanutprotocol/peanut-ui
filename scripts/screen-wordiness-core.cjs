@@ -30,7 +30,6 @@ const EXCLUDED_ROUTE_FILES = ['app/page.tsx']
 const EXCLUDED_COMPONENT_DIRS = [
     'components/LandingPage/',
     'components/Marketing/',
-    'components/og/',
     'features/social-preview/render/',
     'app/dev/',
     'app/(mobile-ui)/dev/',

@@ -41,9 +41,7 @@ const BASELINE_PATH = join(ROOT, 'scripts', 'ds-lint-baseline.json')
 // harness sizes its panes from measured pixel values and keeps its chrome
 // deliberately colorless, so the app inside the panes is what you judge.
 const GLOBAL_ALLOW = [
-    'components/og/',
-    'app/api/og/',
-    'features/social-preview/render/', // satori card renderer: inline styles and hex tokens, like components/og
+    'features/social-preview/render/', // satori card renderer: inline styles and hex tokens
     'dev/_components/',
     'dev/devices/',
     'dev/fixtures/', // fixture tooling incl. the on-camera banner — dev-only, DEV_TOOLS_ENABLED-gated

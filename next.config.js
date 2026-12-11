@@ -363,7 +363,6 @@ let nextConfig = {
     // file tracer — include them for the deployed serverless function.
     outputFileTracingIncludes: {
         '/receipt/[entryId]/pdf': ['./src/assets/fonts/*.ttf'],
-        '/api/og': ['./src/assets/brand/*.svg'],
         // the social preview renderer reads its fonts and art from disk (src/features/social-preview/render/art.ts)
         '/api/og/[audience]': [
             './src/assets/fonts/*.ttf',
