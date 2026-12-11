@@ -123,6 +123,13 @@
                     "kicker": "EXPLORÁ"
                 }
             }
+        },
+        "blog": {
+            "tags": {
+                "earn": {
+                    "kicker": "GANÁ"
+                }
+            }
         }
     }
 }

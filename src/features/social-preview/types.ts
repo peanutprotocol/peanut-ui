@@ -96,10 +96,10 @@ export type PageCardInput = {
 export type SubjectKind = PreviewSubject['kind']
 export type SubjectOf<K extends SubjectKind> = Extract<PreviewSubject, { kind: K }>
 
+export type Ground = 'pink' | 'yellow' | 'sky' | 'green' | 'cream'
+
 /** A Knerd lockup: a Montserrat label above a Knerd word (ruling 7) */
 export type Lockup = { label: string; word: string }
-
-export type Ground = 'pink' | 'yellow' | 'sky' | 'green' | 'cream'
 
 /** The art beside a headline: a country sticker with its flag (H1, H2), a logo disc (H3), or one image (H5, H9) */
 export type HeadlineArt =
@@ -130,6 +130,7 @@ export type CardSpec = Base &
         | { t: 'story'; chip: string; kicker: string; line: string; photo: ArtKey; footer: string } // H7
         | { t: 'help'; chip: string; title: string; footer: string } // H8
         | { t: 'plain'; ground: Ground; title: string; footer: string } // H10
+        | { t: 'blog'; ground: Ground; chip: string; kicker?: string; title: string; art: ArtKey; meta: string } // B-A
     )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
@@ -141,6 +142,7 @@ export const CARD_TEMPLATES: Record<CardSpec['t'], true> = {
     story: true,
     help: true,
     plain: true,
+    blog: true,
 }
 
 export type CardResult = {
@@ -148,6 +150,8 @@ export type CardResult = {
     title: string
     description: string
     ogType: 'website' | 'article'
+    /** article:published_time and article:author, for blog posts */
+    article?: { publishedTime?: string; authors: string[] }
 }
 
 export type SocialPreview = Pick<Metadata, 'title' | 'description' | 'openGraph' | 'twitter'>

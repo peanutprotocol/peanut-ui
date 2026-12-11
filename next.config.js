@@ -375,6 +375,7 @@ let nextConfig = {
             './src/assets/illustrations/flag-br.svg',
             './src/assets/payment-apps/mercado-pago.svg',
             './src/assets/payment-apps/pix.svg',
+            './src/assets/illustrations/sparkle.svg',
             './src/assets/cards/peanut-card-hand.svg',
         ],
         '/go/[...key]': ['./src/content/content/go-links/*.json'],

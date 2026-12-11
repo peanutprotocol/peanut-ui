@@ -326,6 +326,12 @@ export const Logo = ({ l, t, w = 190 }: { l: number; t: number; w?: number }) =>
     <Img art="logo-lockup" l={l} t={t} w={w} h={Math.round(w * 0.235)} />
 )
 
+/** white_logo(): the logo lockup on a white pill, for dark grounds. */
+export const whiteLogo = (l: number, t: number): ReactElement[] => [
+    <Box key="pill" l={l} t={t} w={200} h={60} style={{ background: COLORS.surface, borderRadius: 999 }} />,
+    <Logo key="logo" l={l + 24} t={t + 12} w={152} />,
+]
+
 /** site_band(): white footer band, logo left, the site line right-aligned. */
 export function siteBand(line: string): ReactElement[] {
     return [

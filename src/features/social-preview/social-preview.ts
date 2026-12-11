@@ -15,7 +15,7 @@ export const CARD_HEIGHT = 630
  * The image address is relative; the root layout's metadataBase resolves it.
  */
 export function socialPreview(subject: PreviewSubject): SocialPreview {
-    const { spec, title, description, ogType } = cardFor(subject, resolveCardLocale(subject))
+    const { spec, title, description, ogType, article } = cardFor(subject, resolveCardLocale(subject))
     const url = cardImageUrl(spec)
     return {
         title,
@@ -26,6 +26,7 @@ export function socialPreview(subject: PreviewSubject): SocialPreview {
             description,
             siteName: 'Peanut',
             images: [{ url, width: CARD_WIDTH, height: CARD_HEIGHT, alt: spec.alt }],
+            ...article,
         },
         twitter: {
             card: 'summary_large_image',

@@ -164,6 +164,42 @@ export const FIXTURES: PreviewFixture[] = [
             'Guides to send money abroad with Peanut'
         ),
     ],
+    // B-A (mock parity): the post's og_kicker on its first tag's ground and art
+    {
+        id: 'B-A',
+        subject: {
+            kind: 'blog',
+            locale: 'pt-BR',
+            title: 'Pix sem IOF no Peanut: entenda as regras em 2026',
+            description: 'Pague com Pix sem IOF cobrado pelo Peanut.',
+            canonical: '/pt-br/blog/iof-brasil-2026',
+            kicker: 'SEM IOF',
+            firstTag: 'brazil',
+            date: '2026-10-23',
+            author: 'konrad',
+        },
+    },
+    // no og_kicker: the first tag's word for the locale, accented in es-AR
+    blogFixture('blog.tag-word-es-AR', 'es-AR', 'Encontrá y usá las recompensas de Peanut', { firstTag: 'earn' }),
+    blogFixture('blog.rewards-es-419', 'es-419', 'Guía práctica de Recompensas de Peanut', { firstTag: 'rewards' }),
+    blogFixture('blog.card-en', 'en', 'Your Stablecoin Balance at Visa Merchants', {
+        kicker: 'SPEND IT',
+        firstTag: 'card',
+    }),
+    // a tag outside the table: pink, the mascot, the tag itself as the kicker
+    blogFixture('blog.other-tag', 'en', 'How remote workers get paid in digital dollars', {
+        firstTag: 'remote-work',
+    }),
+    // a tag word over 12 characters is left out; the title moves up
+    blogFixture('blog.long-tag', 'pt-BR', 'Como receber pagamentos do exterior em dólares digitais sem complicação', {
+        firstTag: 'cross-border-payments',
+    }),
+    blogFixture('blog.no-tag', 'en', 'Find and Use Peanut Rewards in Minutes', {}),
+    // Knerd has no ¿ or ?: the kicker is set in Montserrat
+    blogFixture('blog.missing-glyph', 'es-419', 'Qué cambia con las recompensas de Peanut', {
+        kicker: '¿POR QUÉ?',
+        firstTag: 'rewards',
+    }),
 ]
 
 function page(
@@ -177,5 +213,27 @@ function page(
     return {
         id,
         subject: { kind: 'page', locale, title, description: 'Peanut', canonical, headline: title, subline, card },
+    }
+}
+
+function blogFixture(
+    id: string,
+    locale: string,
+    title: string,
+    { kicker, firstTag }: { kicker?: string; firstTag?: string }
+): PreviewFixture {
+    return {
+        id,
+        subject: {
+            kind: 'blog',
+            locale,
+            title,
+            description: title,
+            canonical: `/${locale.toLowerCase()}/blog/fixture`,
+            kicker,
+            firstTag,
+            date: '2026-03-27',
+            author: 'konrad',
+        },
     }
 }

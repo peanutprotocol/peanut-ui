@@ -260,6 +260,23 @@
                     "line": "Pessoas que usam o Peanut"
                 }
             }
+        },
+        "blog": {
+            "chip": "Blog",
+            "tags": {
+                "earn": {
+                    "kicker": "GANHE"
+                },
+                "rewards": {
+                    "kicker": "RECOMPENSAS"
+                },
+                "brazil": {
+                    "kicker": "BRASIL"
+                },
+                "card": {
+                    "kicker": "CARTÃO"
+                }
+            }
         }
     }
 }

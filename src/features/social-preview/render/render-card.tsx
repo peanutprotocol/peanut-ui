@@ -5,6 +5,7 @@ import { CARD_HEIGHT, CARD_WIDTH } from '../social-preview'
 import type { CardSpec } from '../types'
 import { cardFonts } from './fonts'
 import { CompareCard } from './templates/compare'
+import { BlogCard } from './templates/blog'
 import { DefaultCard } from './templates/default'
 import { HeadlineCard } from './templates/headline'
 import { HelpCard } from './templates/help'
@@ -24,6 +25,7 @@ const TEMPLATES: { [T in Template]: (spec: SpecOf<T>) => ReactElement } = {
     story: (spec) => <StoryCard spec={spec} />,
     help: (spec) => <HelpCard spec={spec} />,
     plain: (spec) => <PlainCard spec={spec} />,
+    blog: (spec) => <BlogCard spec={spec} />,
 }
 
 export type CardFormat = 'png' | 'jpeg'
@@ -37,6 +39,7 @@ export const CARD_FORMAT: Record<Template, CardFormat> = {
     story: 'jpeg',
     help: 'png',
     plain: 'png',
+    blog: 'png',
 }
 
 /**

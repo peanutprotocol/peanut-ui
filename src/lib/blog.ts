@@ -21,6 +21,9 @@ export interface BlogPost {
         description: string
         date: string
         author?: string
+        tags?: string[]
+        /** Knerd word on the post's social preview card, at most 12 characters; the first tag when absent */
+        og_kicker?: string
         heroCta?: { text: string; href: string; subtitle?: string }
         faqs?: Array<{ question: string; answer: string }>
     }
