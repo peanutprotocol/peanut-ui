@@ -38,8 +38,8 @@ on:
                 default: true
                 type: boolean
             whats_new:
-                description: 'Store release notes. Empty: a short default in each language; notes already typed in App Store Connect are kept'
-                required: false
+                description: 'The approved update note (mono ops/releases.md "Update notes"): {"en":"…","es":"…","pt":"…"}. Notes already typed in App Store Connect are kept'
+                required: true
                 default: ''
                 type: string
             android_rollout:
