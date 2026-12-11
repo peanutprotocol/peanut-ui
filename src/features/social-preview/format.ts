@@ -97,7 +97,8 @@ export const TITLE_MAX = 60
 const NAME_MAX = 16
 const NOTE_MAX = 36
 
-const ADDRESS = /^0x[0-9a-f]{40}$/i
+/** A wallet address as the API writes it */
+export const ADDRESS = /^0x[0-9a-f]{40}$/i
 
 // The characters every Montserrat weight draws (the three share one set). Any
 // other character (emoji, CJK, bidi controls, rare punctuation) would make the

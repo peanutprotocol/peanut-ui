@@ -6,11 +6,9 @@ import {
 import { receiptHeadlineAmount } from '@/components/TransactionDetails/transaction-details.utils'
 import { isStableCoin } from '@/utils/general.utils'
 import type { HistoryEntry } from '@/utils/history.utils'
+import { ADDRESS } from '../format'
 import type { Money, Person, PreviewSubject, SubjectOf } from '../types'
-
-const UNREADABLE: PreviewSubject = { kind: 'unreadable' }
-const TIMEOUT_MS = 3000
-const ADDRESS = /^0x[0-9a-f]{40}$/i
+import { READ_TIMEOUT_MS, UNREADABLE } from './read'
 
 type Receipt = SubjectOf<'receipt'>
 
@@ -37,17 +35,11 @@ export async function loadReceiptSubject({
     entryId: string
     kind: string
 }): Promise<PreviewSubject> {
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const timeout = new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), TIMEOUT_MS)
-    })
     try {
-        const entry = await Promise.race([getHistoryEntry(entryId, kind, undefined), timeout])
+        const entry = await getHistoryEntry(entryId, kind, undefined, READ_TIMEOUT_MS)
         return entry ? receiptSubject(entry) : UNREADABLE
     } catch {
         return UNREADABLE
-    } finally {
-        clearTimeout(timer)
     }
 }
 

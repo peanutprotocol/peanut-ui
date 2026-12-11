@@ -63,7 +63,7 @@ describe('loadReceiptSubject', () => {
             date: '2026-12-08T14:05:00.000Z',
             initiatorLocale: 'es-AR',
         })
-        expect(mockRead).toHaveBeenCalledWith('entry-1', 'DIRECT_TRANSFER', undefined)
+        expect(mockRead).toHaveBeenCalledWith('entry-1', 'DIRECT_TRANSFER', undefined, 3000)
     })
 
     it('reads an API without initiatorLocale (before peanut-api-ts#2550) as no language', async () => {
@@ -166,11 +166,10 @@ describe('loadReceiptSubject', () => {
         expect(await load()).toEqual({ kind: 'unreadable' })
     })
 
-    it('gives up after 3 s, so a slow API cannot hold the page', async () => {
-        jest.useFakeTimers()
-        mockRead.mockReturnValue(new Promise(() => {}))
-        const subject = load()
-        await jest.advanceTimersByTimeAsync(3000)
-        expect(await subject).toEqual({ kind: 'unreadable' })
+    it('gives a read that timed out the site default', async () => {
+        mockRead.mockRejectedValue(
+            Object.assign(new Error('The operation was aborted due to timeout'), { name: 'TimeoutError' })
+        )
+        expect(await load()).toEqual({ kind: 'unreadable' })
     })
 })

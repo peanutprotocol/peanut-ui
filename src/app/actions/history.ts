@@ -23,15 +23,18 @@ const historyEntryDecoder = customDecoder<HistoryEntry>('HistoryEntry', parseHis
  * @param kind The canonical TransactionIntentKind (or synthetic
  *             'PERK_REWARD' / 'REQUEST_POT'); routes the BE single-entry
  *             dispatcher to the right table.
+ * @param timeoutMs Gives up and aborts the read after this long (the link
+ *             preview's budget); the page itself waits.
  */
 export const getHistoryEntry = cache(
-    async (entryId: string, kind: string, authorization?: string): Promise<HistoryEntry | null> => {
+    async (entryId: string, kind: string, authorization?: string, timeoutMs?: number): Promise<HistoryEntry | null> => {
         let response: Response
         try {
             const safeEntryId = encodeURIComponent(entryId)
             const query = new URLSearchParams({ kind }).toString()
             response = await serverFetch(`/history/${safeEntryId}?${query}`, {
                 headers: authorization ? { Authorization: authorization } : undefined,
+                ...(timeoutMs ? { timeoutMs, signal: AbortSignal.timeout(timeoutMs) } : {}),
             })
         } catch (error) {
             throw new Error(`Unexpected error fetching history entry: ${error}`)
