@@ -36,6 +36,24 @@ const fixture = (tag: string) => ({
         title: `${tag} title`,
         description: `${tag} description`,
     },
+    request: {
+        intro: `${tag} intro`,
+        cta: `${tag} cta`,
+        ctaSub: `${tag} sub`,
+        title: `${tag} title`,
+        description: `${tag} description`,
+    },
+    pot: {
+        intro: `${tag} intro`,
+        goal: `${tag} goal`,
+        payersOne: `${tag} one`,
+        payersOther: `${tag} other`,
+        cta: `${tag} cta`,
+        title: `${tag} title`,
+        titleNoGoal: `${tag} title no goal`,
+        description: `${tag} description`,
+    },
+    requestClosed: { title: `${tag} closed`, line: `${tag} line` },
 })
 const fixtureCatalogs = (): Catalogs => ({
     en: fixture('en'),

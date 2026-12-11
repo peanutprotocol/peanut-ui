@@ -5978,6 +5978,27 @@
             "paid": "Paid",
             "title": "{from} paid {to} {amount}",
             "description": "Paid on {day}"
+        },
+        "request": {
+            "intro": "{name} is asking you for",
+            "cta": "Tap to pay",
+            "ctaSub": "No Peanut fee",
+            "title": "{name} is asking you for {amount}",
+            "description": "Tap to pay. No Peanut fee."
+        },
+        "pot": {
+            "intro": "{name}’s pot",
+            "goal": "of {goal}",
+            "payersOne": "{count} person has chipped in",
+            "payersOther": "{count} people have chipped in",
+            "cta": "Tap to add your share",
+            "title": "{name}’s pot: {amount} of {goal}",
+            "titleNoGoal": "{name}’s pot: {amount}",
+            "description": "{payers}. Tap to add your share."
+        },
+        "requestClosed": {
+            "title": "This request is closed",
+            "line": "Requested by {name}"
         }
     }
 }

@@ -1,34 +1,14 @@
 import { ImageResponse } from 'next/og'
-import { PaymentCardOG } from '@/components/og/PaymentCardOG'
 import { NextResponse, type NextRequest } from 'next/server'
-import { type PaymentLink } from '@/interfaces/interfaces'
 import { promises as fs } from 'fs'
 import path from 'path'
 import getOrigin from '@/lib/hosting/get-origin'
-import { printableAddress } from '@/utils/general.utils'
-import { resolveAddressToUsername } from '@/utils/ens.utils'
-import { isAddress } from 'viem'
 import { InviteCardOG } from '@/components/og/InviteCardOG'
 import { BASE_URL } from '@/constants/general.consts'
 import { fetchPreviewBadge } from '@/components/og/preview-badge'
 import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 
 export const runtime = 'nodejs' //node.js instead of edge!
-
-// utility function to clean up username display
-function formatUsernameForDisplay(username: string): string {
-    // if it's an ENS name ending with .peanut.me, strip that part
-    if (username.endsWith('.peanut.me')) {
-        return username.replace('.peanut.me', '')
-    }
-
-    // if it's too long and looks like an address, make it printable (6 first, 4 last chars)
-    if (username.length > 12) {
-        return printableAddress(username, 6, 4)
-    }
-
-    return username
-}
 
 // loads a font once and keeps it cached in the module
 const fontDir = path.join(process.cwd(), 'src', 'assets', 'fonts')
@@ -53,12 +33,10 @@ export async function GET(req: NextRequest) {
     // grab the full origin (protocol + host + port)
     const origin = (await getOrigin()) || BASE_URL
 
-    // fetch the four fonts and the wordmark in parallel
-    let knerdFilled, knerdOutline, montserratMedium, montserratSemibold, wordmark
+    // fetch the two fonts and the wordmark in parallel
+    let montserratMedium, montserratSemibold, wordmark
     try {
-        ;[knerdFilled, knerdOutline, montserratMedium, montserratSemibold, wordmark] = await Promise.all([
-            getFont('knerd-filled.ttf'),
-            getFont('knerd-outline.ttf'),
+        ;[montserratMedium, montserratSemibold, wordmark] = await Promise.all([
             getFont('montserrat-medium.ttf'),
             getFont('montserrat-semibold.ttf'),
             getSvgDataUri('wordmark.svg'),
@@ -69,14 +47,7 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url)
-    const typeParam = searchParams.get('type') ?? 'generic' // validate the type to catch errors
-    const type = ['send', 'request', 'generic'].includes(typeParam)
-        ? (typeParam as 'send' | 'request' | 'generic')
-        : 'generic'
-
-    let username = searchParams.get('username') || 'someone'
-    const amount = Number(searchParams.get('amount') ?? 0)
-    const token = searchParams.get('token') || null
+    const username = searchParams.get('username') || 'someone'
     const isInvite = searchParams.get('isInvite') || 'false'
 
     // create an object with all arrow SVG paths
@@ -126,49 +97,10 @@ export async function GET(req: NextRequest) {
         )
     }
 
-    if (type === 'generic') {
-        return new ImageResponse(<div style={{}}>Peanut</div>, {
-            width: 1200,
-            height: 630,
-            fonts: [{ name: 'Montserrat', data: montserratMedium, style: 'normal' }],
-        })
-    }
-
-    // for send/claim links, try to resolve ENS name if username is an address
-    if (type === 'send' && isAddress(username)) {
-        const ensName = await resolveAddressToUsername(username, origin)
-        if (ensName) {
-            username = ensName // Use the resolved ENS name
-        }
-    }
-
-    // format username for display (handles .peanut.me cleanup and address formatting)
-    username = formatUsernameForDisplay(username)
-
-    const link: PaymentLink & { token?: string } = {
-        type,
-        username,
-        amount,
-        status: 'unclaimed',
-        token: token || undefined,
-    }
-    return new ImageResponse(
-        <PaymentCardOG
-            link={link}
-            iconSrc={`${origin}/icons/peanut-icon.svg`}
-            logoSrc={wordmark}
-            scribbleSrc={`${origin}/scribble.svg`}
-            arrowSrcs={arrowSrcs}
-        />,
-        {
-            width: 1200,
-            height: 630,
-            fonts: [
-                { name: 'Knerd Filled', data: knerdFilled, style: 'normal' },
-                { name: 'Knerd Outline', data: knerdOutline, style: 'normal' },
-                { name: 'Montserrat Medium', data: montserratMedium, style: 'normal' },
-                { name: 'Montserrat SemiBold', data: montserratSemibold, style: 'normal' },
-            ],
-        }
-    )
+    // every other card is drawn by the sealed generator, /api/og/[audience]
+    return new ImageResponse(<div style={{}}>Peanut</div>, {
+        width: 1200,
+        height: 630,
+        fonts: [{ name: 'Montserrat', data: montserratMedium, style: 'normal' }],
+    })
 }

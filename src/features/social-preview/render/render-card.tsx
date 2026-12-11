@@ -9,6 +9,8 @@ import { ProfileCard } from './templates/profile'
 import { ClaimCard } from './templates/claim'
 import { ClosedCard } from './templates/closed'
 import { ReceiptCard } from './templates/receipt'
+import { RequestCard } from './templates/request'
+import { PotCard } from './templates/pot'
 
 type Template = CardSpec['t']
 type SpecOf<T extends Template> = Extract<CardSpec, { t: T }>
@@ -20,6 +22,8 @@ const TEMPLATES: { [T in Template]: (spec: SpecOf<T>) => ReactElement } = {
     claim: (spec) => <ClaimCard spec={spec} />,
     closed: (spec) => <ClosedCard spec={spec} />,
     receipt: (spec) => <ReceiptCard spec={spec} />,
+    request: (spec) => <RequestCard spec={spec} />,
+    pot: (spec) => <PotCard spec={spec} />,
 }
 
 export type CardFormat = 'png' | 'jpeg'
@@ -31,6 +35,8 @@ export const CARD_FORMAT: Record<Template, CardFormat> = {
     claim: 'png',
     closed: 'png',
     receipt: 'png',
+    request: 'png',
+    pot: 'png',
 }
 
 /**

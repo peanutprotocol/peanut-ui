@@ -37,6 +37,15 @@ describe('card templates', () => {
             for (const { label } of spec.rows) expect(text).toContain(label)
             for (const line of [spec.totalLabel, spec.total, spec.paid]) expect(text).toContain(line)
         }
+        if (spec.t === 'request' || spec.t === 'pot') {
+            // Knerd is two stacked texts: the white fill and the offset outline
+            expect(text.split(spec.amount).length).toBeGreaterThanOrEqual(3)
+            const lines =
+                spec.t === 'request'
+                    ? [spec.intro, spec.note, spec.cta, spec.ctaSub]
+                    : [spec.intro, spec.goal, spec.payers, spec.cta]
+            for (const line of lines) if (line) expect(text).toContain(line)
+        }
     })
 
     it.each(cards)('%s draws only committed art, inlined as data URIs', (_id, { spec }) => {
@@ -151,5 +160,22 @@ describe('card templates', () => {
         const long = slipOf('T2.long-names')
         expect(long.texts.slice(0, 4)).toEqual(['De', expect.stringMatching(/…$/), 'Para', expect.stringMatching(/…$/)])
         expect(long.totalSize).toBeLessThan(50)
+    })
+
+    it('M2 draws the bar and the coin only with a goal, the fill as wide as the progress', () => {
+        const coinsAndFill = (id: string) => {
+            const [, { spec }] = cards.find(([cardId]) => cardId === id)!
+            const { container } = render(cardElement(spec))
+            const fill = [...container.querySelectorAll('div')].find(
+                (el) => el.style.background === 'rgb(255, 201, 0)' && el.style.height === '48px'
+            )
+            return { images: container.querySelectorAll('img').length, fill: fill?.style.width ?? null }
+        }
+
+        // logo and coin
+        expect(coinsAndFill('M2')).toEqual({ images: 2, fill: '420px' })
+        expect(coinsAndFill('M2.full')).toEqual({ images: 2, fill: '600px' })
+        // logo only
+        expect(coinsAndFill('M2.no-goal')).toEqual({ images: 1, fill: null })
     })
 })

@@ -58,6 +58,11 @@ const MASKS: Record<string, Mask[]> = {
     // + 8 px; the coin, sparkles, star, amount and pill are still compared.
     // (Placed mid-table so sibling PRs that add rows elsewhere merge cleanly.)
     M3: [{ l: 264, t: 38, w: 667, h: 135 }],
+    // M1 and M2: the USD 25 and USD 84 amount boxes only, fitted to 600 px by the square
+    // rule. The box is the reference's ink + 8 px, its top kept below the intro line's ink
+    // so the intro is still compared; the logo, intro, note, bar, coin and band are compared.
+    M1: [{ l: 255, t: 161, w: 685, h: 179 }],
+    M2: [{ l: 310, t: 120, w: 576, h: 150 }],
     'D-A.pt-BR': [
         { l: 46, t: 57, w: 558, h: 159 },
         { l: 46, t: 230, w: 385, h: 159 },

@@ -93,6 +93,8 @@ export type CardSpec = Base &
         | { t: 'claim'; kicker: string; intro: string; amount: string; cta: string } // M3
         | { t: 'closed'; title: string; line: string; cta: string } // M4 and every closed state
         | { t: 'receipt'; rows: [Row, Row, Row]; totalLabel: string; total: string; paid: string } // T2
+        | { t: 'request'; intro: string; amount: string; note?: string; cta: string; ctaSub: string } // M1
+        | { t: 'pot'; intro: string; amount: string; goal?: string; progress?: number; payers: string; cta: string } // M2
     )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
@@ -102,6 +104,8 @@ export const CARD_TEMPLATES: Record<CardSpec['t'], true> = {
     claim: true,
     closed: true,
     receipt: true,
+    request: true,
+    pot: true,
 }
 
 export type CardResult = {

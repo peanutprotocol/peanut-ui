@@ -2626,6 +2626,14 @@
         "claimClosed": {
             "sentOn": "{name} lo mandó el {day}",
             "sentBy": "Lo mandó {name}"
+        },
+        "request": {
+            "cta": "Tocá para pagar",
+            "description": "Tocá para pagar. Sin comisión de Peanut."
+        },
+        "pot": {
+            "cta": "Tocá para poner tu parte",
+            "description": "{payers}. Tocá para poner tu parte."
         }
     }
 }
