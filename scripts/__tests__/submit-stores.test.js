@@ -327,3 +327,197 @@ describe('submit-stores android', () => {
         expect(writes(fake.calls)).not.toContain(`POST ${PLAY}/edits/edit-1:commit`)
     })
 })
+
+// ---------- Listing text from mono ----------
+
+const fs = require('node:fs')
+const os = require('node:os')
+
+// The full description keeps its inner blank lines and quotes byte for byte; text outside the fence is never sent.
+const DESCRIPTION = 'Receba do exterior.\n\nUse "seu" saldo.  \n\nCOMECE'
+
+function listingFile(front, description = DESCRIPTION) {
+    const lines = Object.entries(front).map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+    return `---\n${lines.join('\n')}\nlimits:\n  name: 30\npublished: false\n---\n\nNot uploaded.\n\n\`\`\`\n${description}\n\`\`\`\n`
+}
+
+function monoListings(overrides = {}) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'store-listings-'))
+    const files = {
+        'ios/en-US.md': listingFile({ store: 'ios', locale: 'en-US', name: 'Peanut: Get Paid from Abroad' }, 'Same'),
+        'ios/pt-BR.md': listingFile({
+            store: 'ios',
+            locale: 'pt-BR',
+            name: 'Peanut: Receba do exterior',
+            subtitle: 'Receba e use seu saldo',
+        }),
+        'play/en-US.md': listingFile(
+            { store: 'play', console_language: 'en-US', title: 'Peanut: Get Paid', short_description: 'New short' },
+            'Full'
+        ),
+        'play/AR-custom.md': listingFile({
+            store: 'play',
+            console_language: 'es-419',
+            custom_listing_country: 'AR',
+            title: 'Peanut: Cobrá',
+            short_description: 'Corto',
+        }),
+        ...overrides,
+    }
+    for (const [name, text] of Object.entries(files)) {
+        fs.mkdirSync(path.join(root, path.dirname(name)), { recursive: true })
+        fs.writeFileSync(path.join(root, name), text)
+    }
+    return root
+}
+
+function iosListingRoutes() {
+    return {
+        ...iosRoutes({
+            localizations: [
+                { id: 'loc-en', attributes: { locale: 'en-US', whatsNew: 'x', description: 'Same' } },
+                { id: 'loc-pt', attributes: { locale: 'pt-BR', whatsNew: 'x', description: 'Pague como um local' } },
+            ],
+        }),
+        'GET /v1/apps/app-1/appInfos': [
+            200,
+            {
+                data: [
+                    { id: 'info-live', attributes: { state: 'READY_FOR_DISTRIBUTION' } },
+                    { id: 'info-next', attributes: { state: 'PREPARE_FOR_SUBMISSION' } },
+                ],
+            },
+        ],
+        'GET /v1/appInfos/info-next/appInfoLocalizations': [
+            200,
+            {
+                data: [
+                    { id: 'il-en', attributes: { locale: 'en-US', name: 'Peanut: Get Paid from Abroad' } },
+                    {
+                        id: 'il-pt',
+                        attributes: { locale: 'pt-BR', name: 'Peanut: Pagamentos Globais', subtitle: 'Old' },
+                    },
+                    { id: 'il-es', attributes: { locale: 'es-ES', name: 'Peanut: Pagos' } },
+                ],
+            },
+        ],
+        'PATCH /v1/appInfoLocalizations/il-pt': [200, { data: {} }],
+    }
+}
+
+describe('submit-stores listing text', () => {
+    let fake
+    afterEach(() => fake?.server.close())
+
+    it('ios: pushes only the changed mono fields before submitting', async () => {
+        fake = await startServer(iosListingRoutes())
+        const result = await run(['ios', '--version', '1.14.0', '--listings', monoListings()], iosEnv(fake.base))
+        expect(result.stderr).toBe('')
+        expect(result.status).toBe(0)
+        expect(writes(fake.calls)).toEqual([
+            'POST /v1/appStoreVersions',
+            'PATCH /v1/appStoreVersions/ver-new/relationships/build',
+            'PATCH /v1/appInfoLocalizations/il-pt',
+            'PATCH /v1/appStoreVersionLocalizations/loc-pt',
+            'POST /v1/reviewSubmissions',
+            'POST /v1/reviewSubmissionItems',
+            'PATCH /v1/reviewSubmissions/sub-1',
+        ])
+        const name = fake.calls.find((c) => c.key === 'PATCH /v1/appInfoLocalizations/il-pt').body.data.attributes
+        expect(name).toEqual({ name: 'Peanut: Receba do exterior', subtitle: 'Receba e use seu saldo' })
+        const version = fake.calls.find((c) => c.key === 'PATCH /v1/appStoreVersionLocalizations/loc-pt').body
+        expect(version.data.attributes).toEqual({ description: DESCRIPTION })
+        expect(result.stdout).toContain('ios es-ES: live locale not in mono; left unchanged')
+    })
+
+    it('ios: listing-only dry run prints the per-field diff and writes nothing', async () => {
+        fake = await startServer({
+            ...iosListingRoutes(),
+            'GET /v1/apps/app-1/appStoreVersions': [
+                200,
+                {
+                    data: [
+                        { id: 'ver-new', attributes: { versionString: '1.14.0', appStoreState: 'WAITING_FOR_REVIEW' } },
+                    ],
+                },
+            ],
+        })
+        const args = ['ios', '--version', '1.14.0', '--listings', monoListings(), '--listing-only', '--dry-run']
+        const result = await run(args, iosEnv(fake.base))
+        expect(result.status).toBe(0)
+        expect(result.stdout).toContain('ios pt-BR name: "Peanut: Pagamentos Globais" → "Peanut: Receba do exterior"')
+        expect(result.stdout).toContain('ios pt-BR subtitle: "Old" → "Receba e use seu saldo"')
+        expect(result.stdout).toContain('ios en-US: matches mono')
+        expect(writes(fake.calls)).toEqual([])
+    })
+
+    it('ios: refuses a field over the store limit', async () => {
+        const root = monoListings({
+            'ios/en-US.md': listingFile({
+                store: 'ios',
+                locale: 'en-US',
+                name: 'Peanut: a name far over thirty chars',
+            }),
+        })
+        const result = await run(
+            ['ios', '--version', '1.14.0', '--listings', root, '--dry-run'],
+            iosEnv('http://127.0.0.1:9')
+        )
+        expect(result.status).toBe(1)
+        expect(result.stderr).toContain('ios/en-US.md name is 36 characters; the store limit is 30')
+    })
+
+    it('android: writes the main listing into the release edit and skips custom listings', async () => {
+        fake = await startServer({
+            ...androidRoutes({ production: liveProduction }),
+            [`GET ${PLAY}/edits/edit-1/listings`]: [
+                200,
+                {
+                    listings: [
+                        {
+                            language: 'en-US',
+                            title: 'Peanut: Get Paid',
+                            shortDescription: 'Old',
+                            fullDescription: 'Full',
+                        },
+                    ],
+                },
+            ],
+            [`PATCH ${PLAY}/edits/edit-1/listings/en-US`]: [200, {}],
+        })
+        const result = await run(
+            ['android', '--version', '1.14.0', '--listings', monoListings()],
+            androidEnv(fake.base)
+        )
+        expect(result.stderr).toBe('')
+        expect(result.status).toBe(0)
+        expect(writes(fake.calls)).toEqual([
+            'POST /token',
+            `POST ${PLAY}/edits`,
+            `PATCH ${PLAY}/edits/edit-1/listings/en-US`,
+            `PUT ${PLAY}/edits/edit-1/tracks/production`,
+            `POST ${PLAY}/edits/edit-1:commit`,
+        ])
+        const body = fake.calls.find((c) => c.key === `PATCH ${PLAY}/edits/edit-1/listings/en-US`).body
+        expect(body).toEqual({
+            language: 'en-US',
+            title: 'Peanut: Get Paid',
+            shortDescription: 'New short',
+            fullDescription: 'Full',
+        })
+        expect(result.stdout).toContain('play en-US shortDescription: "Old" → "New short"')
+    })
+
+    it('android: listing-only dry run deletes its edit', async () => {
+        fake = await startServer({
+            ...androidRoutes(),
+            [`GET ${PLAY}/edits/edit-1/listings`]: [200, { listings: [{ language: 'pt-PT', title: 'x' }] }],
+        })
+        const args = ['android', '--version', '1.14.0', '--listings', monoListings(), '--listing-only', '--dry-run']
+        const result = await run(args, androidEnv(fake.base))
+        expect(result.status).toBe(0)
+        expect(result.stdout).toContain('play pt-PT: live language not in mono; left unchanged')
+        expect(result.stdout).toContain('play en-US (new language) title: "" → "Peanut: Get Paid"')
+        expect(writes(fake.calls)).toEqual(['POST /token', `POST ${PLAY}/edits`, `DELETE ${PLAY}/edits/edit-1`])
+    })
+})

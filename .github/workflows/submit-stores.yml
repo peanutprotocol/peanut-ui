@@ -6,6 +6,11 @@ name: Submit store builds
 # a person publishes the release in the Play Console after this run. Nothing is
 # built or uploaded here.
 #
+# Both jobs first push the store listing text from mono content/store-listings/
+# (names, subtitles, descriptions, keywords; Play main listing only), so every
+# submission carries the mono copy. A dry run prints the per-field diff, live → mono.
+# Process: mono skills/appstore-assets/SKILL.md (Texts).
+#
 # Run it only after the native smoke test on the release page passed on one
 # iPhone and one Android (ops/releases.md step 18). Start with dry_run on: it
 # reads both stores and prints what it would change.
@@ -95,6 +100,13 @@ jobs:
         environment: Production
         steps:
             - uses: actions/checkout@v7
+            - name: Read the store listing text from mono
+              uses: actions/checkout@v7
+              with:
+                  repository: peanutprotocol/mono
+                  token: ${{ secrets.MONO_READ_TOKEN }}
+                  path: mono
+                  sparse-checkout: content/store-listings
             - uses: actions/setup-node@v6
               with:
                   node-version: '22'
@@ -109,7 +121,7 @@ jobs:
               run: |
                   # The step shell is plain `bash -e`; without pipefail, tee would turn a failed submission green.
                   set -o pipefail
-                  args=(ios --version "$VERSION" --whats-new "$WHATS_NEW")
+                  args=(ios --version "$VERSION" --whats-new "$WHATS_NEW" --listings mono/content/store-listings)
                   [ "$DRY_RUN" = true ] && args+=(--dry-run)
                   node scripts/submit-stores.mjs "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -120,6 +132,13 @@ jobs:
         environment: Production
         steps:
             - uses: actions/checkout@v7
+            - name: Read the store listing text from mono
+              uses: actions/checkout@v7
+              with:
+                  repository: peanutprotocol/mono
+                  token: ${{ secrets.MONO_READ_TOKEN }}
+                  path: mono
+                  sparse-checkout: content/store-listings
             - uses: actions/setup-node@v6
               with:
                   node-version: '22'
@@ -133,6 +152,6 @@ jobs:
               run: |
                   # The step shell is plain `bash -e`; without pipefail, tee would turn a failed submission green.
                   set -o pipefail
-                  args=(android --version "$VERSION" --whats-new "$WHATS_NEW" --rollout "$ROLLOUT")
+                  args=(android --version "$VERSION" --whats-new "$WHATS_NEW" --rollout "$ROLLOUT" --listings mono/content/store-listings)
                   [ "$DRY_RUN" = true ] && args+=(--dry-run)
                   node scripts/submit-stores.mjs "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
