@@ -59,8 +59,7 @@ function receiptSubject(entry: HistoryEntry): Receipt {
         verb,
         status: details.status === 'completed' ? 'done' : FAILED.has(details.status ?? '') ? 'failed' : 'pending',
         from: person(entry.senderAccount),
-        // a QR payment's payee is the merchant, named by the API in place of an identifier
-        to: verb === 'qr_payment' ? { name: entry.recipientAccount.identifier } : person(entry.recipientAccount),
+        to: verb === 'qr_payment' ? qrPayee(details) : person(entry.recipientAccount),
         amount: headlineAmount(details),
         date: new Date(details.date).toISOString(),
         // initiatorLocale arrives with peanut-api-ts#2550; until then the card is English
@@ -73,6 +72,16 @@ const FAILED: ReadonlySet<string> = new Set(['failed', 'cancelled', 'refunded', 
 function person(account?: { identifier: string; username?: string }): Person | undefined {
     if (!account) return undefined
     return { name: account.username, address: ADDRESS.test(account.identifier) ? account.identifier : undefined }
+}
+
+/**
+ * A QR payment's payee as the receipt page names it: the merchant, or the
+ * owner of a looked-up Pix key. Never the raw identifier, which for a Pix key
+ * is the key itself (a tax id, phone or email). A name the app makes up from a
+ * catalog key ("Merchant") is no name.
+ */
+function qrPayee(details: TransactionDetails): Person | undefined {
+    return details.nameKey || !details.userName ? undefined : { name: details.userName }
 }
 
 /**

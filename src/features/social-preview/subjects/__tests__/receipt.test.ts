@@ -96,13 +96,33 @@ describe('loadReceiptSubject', () => {
         expect(await load()).toMatchObject({ status: cardStatus })
     })
 
-    it('names a QR payment’s merchant, which the API sends as the identifier', async () => {
-        mockRead.mockResolvedValue({
+    describe('a QR payment’s payee, named as the receipt page names it', () => {
+        const { mapTransactionDataForDrawer: realMap } = jest.requireActual(
+            '@/components/TransactionDetails/transactionTransformer'
+        )
+        const qrEntry = (recipientAccount: Record<string, unknown>) => ({
             ...ENTRY,
             extraData: { kind: 'QR_PAY' },
-            recipientAccount: { identifier: 'Café Tortoni', type: 'BANK_CBU', isUser: false },
+            recipientAccount: { type: 'BANK_CBU', isUser: false, ...recipientAccount },
         })
-        expect(await load()).toMatchObject({ to: { name: 'Café Tortoni' } })
+        beforeEach(() => mockMap.mockImplementation(realMap))
+
+        it('is the merchant the API sends as the identifier', async () => {
+            mockRead.mockResolvedValue(qrEntry({ identifier: 'Café Tortoni' }))
+            expect(await load()).toMatchObject({ to: { name: 'Café Tortoni' } })
+        })
+
+        it('is the owner of a looked-up Pix key, never the key itself', async () => {
+            mockRead.mockResolvedValue(qrEntry({ identifier: '12345678900', fullName: 'Bruno Lima' }))
+            const subject = await load()
+            expect(subject).toMatchObject({ to: { name: 'Bruno Lima' } })
+            expect(JSON.stringify(subject)).not.toContain('12345678900')
+        })
+
+        it('is nobody when the API names no merchant, so the card is the site default', async () => {
+            mockRead.mockResolvedValue(qrEntry({ identifier: '' }))
+            expect(await load()).toMatchObject({ to: undefined })
+        })
     })
 
     it('leads a Pix payout with the reais the payee got, as the receipt page does', async () => {
