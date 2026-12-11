@@ -73,6 +73,37 @@ describe('calculateTouristPaymentComparison', () => {
         expect(res.effectiveSavingsPct).toBeCloseTo((200 / 1700) * 100, 4)
     })
 
+    it('returns negative differences when liveCardRate beats peanutRate', () => {
+        const usdBudget = calculateTouristPaymentComparison({
+            amount: 1000,
+            mode: 'usd',
+            peanutRate: 1500,
+            cardFxFeePct: 0,
+            cardRateGapPct: 0,
+            liveCardRate: 1600,
+        })
+
+        expect(usdBudget.valid).toBe(true)
+        expect(usdBudget.localDifference).toBeCloseTo(-100_000, 2)
+        expect(usdBudget.usdDifference).toBeCloseTo(1_500_000 / 1600 - 1000, 4)
+        expect(usdBudget.usdDifference).toBeLessThan(0)
+
+        const localBill = calculateTouristPaymentComparison({
+            amount: 160_000,
+            mode: 'local',
+            peanutRate: 1500,
+            cardFxFeePct: 0,
+            cardRateGapPct: 0,
+            liveCardRate: 1600,
+        })
+
+        expect(localBill.valid).toBe(true)
+        expect(localBill.peanutUsdCost).toBeCloseTo(160_000 / 1500, 4)
+        expect(localBill.cardUsdCost).toBeCloseTo(100, 4)
+        expect(localBill.usdDifference).toBeCloseTo(100 - 160_000 / 1500, 4)
+        expect(localBill.usdDifference).toBeLessThan(0)
+    })
+
     it('returns invalid result on zero or negative amounts', () => {
         const res = calculateTouristPaymentComparison({
             amount: 0,

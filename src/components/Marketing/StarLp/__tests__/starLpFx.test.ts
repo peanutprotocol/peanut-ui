@@ -214,20 +214,27 @@ describe('fetchUsdArsCardRate', () => {
 
     afterEach(() => jest.restoreAllMocks())
 
-    it('reads live Visa CITE card rate with 2.5s timeout and clean source label', async () => {
+    it('reads canonical peanut-api-ts /fx/card-rate Visa CITE payload with 2.5s timeout', async () => {
         mockFetch.mockResolvedValue(
             ok({
                 currency: 'ARS',
-                rate: '1545.12',
-                source: 'visa_cite',
-                effectiveAt: '2026-10-20T14:00:00.000Z',
+                base: 'USD',
+                indicative: true,
+                peanutRate: '1725.12',
+                peanutEffectiveAt: '2026-10-20T14:28:00.000Z',
+                cardRate: '1545.120055',
+                cardSource: 'visa_cite',
+                cardEffectiveAt: '2026-10-20T14:00:00.000Z',
+                issuerFeePctDefault: '0',
                 generatedAt: READ_AT,
             })
         )
 
         await expect(fetchUsdArsCardRate()).resolves.toEqual({
             currency: 'ARS',
-            rate: 1545.12,
+            rate: 1545.120055,
+            peanutRate: 1725.12,
+            peanutEffectiveAt: '2026-10-20T14:28:00.000Z',
             source: 'visa_cite',
             sourceLabel: 'Visa CITE',
             fetchedAt: READ_AT,
@@ -248,16 +255,23 @@ describe('fetchUsdArsCardRate', () => {
         mockFetch.mockResolvedValue(
             ok({
                 currency: 'ARS',
+                base: 'USD',
+                indicative: true,
+                peanutRate: '1710.00',
+                peanutEffectiveAt: '2026-10-20T14:20:00.000Z',
                 cardRate: 1510.5,
-                provider: 'fiserv',
-                effectiveAt: '2026-10-20T12:00:00.000Z',
+                cardSource: 'fiserv_turista',
+                cardEffectiveAt: '2026-10-20T12:00:00.000Z',
+                issuerFeePctDefault: '0',
+                generatedAt: READ_AT,
             })
         )
 
         await expect(fetchUsdArsCardRate()).resolves.toMatchObject({
             currency: 'ARS',
             rate: 1510.5,
-            source: 'fiserv',
+            peanutRate: 1710,
+            source: 'fiserv_turista',
             sourceLabel: 'Fiserv',
         })
     })
@@ -266,8 +280,26 @@ describe('fetchUsdArsCardRate', () => {
         ['a 404 before BE deploy', { ok: false, status: 404, json: async () => ({ error: 'NOT_FOUND' }) }],
         ['a 503 upstream failure', { ok: false, status: 503, json: async () => ({ error: 'FX_UNAVAILABLE' }) }],
         [
+            'an undated quote missing cardEffectiveAt/effectiveAt',
+            ok({ currency: 'ARS', rate: '1545.12', source: 'visa', generatedAt: READ_AT }),
+        ],
+        [
+            'an undated quote missing generatedAt/fetchedAt',
+            ok({ currency: 'ARS', rate: '1545.12', source: 'visa', cardEffectiveAt: '2026-10-20T14:00:00.000Z' }),
+        ],
+        [
+            'an unparseable date-only timestamp',
+            ok({ currency: 'ARS', rate: '1545.12', cardEffectiveAt: '2026-10-20', generatedAt: READ_AT }),
+        ],
+        [
             'a stale effectiveAt (>7d)',
-            ok({ currency: 'ARS', rate: '1545.12', effectiveAt: '2026-10-01T00:00:00.000Z' }),
+            ok({
+                currency: 'ARS',
+                cardRate: '1545.12',
+                cardSource: 'visa_cite',
+                cardEffectiveAt: '2026-10-01T00:00:00.000Z',
+                generatedAt: READ_AT,
+            }),
         ],
         ['invalid JSON', { ok: true, status: 200, json: async () => Promise.reject(new SyntaxError('x')) }],
     ])('returns null gracefully on %s', async (_label, response) => {

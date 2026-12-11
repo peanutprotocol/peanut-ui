@@ -413,13 +413,17 @@ export interface StarLpCardRate {
     currency: string
     /** Local-currency units per 1 USD on the foreign card network before issuer fees. */
     rate: number
-    /** Raw upstream source identifier (e.g. 'visa_cite', 'fiserv', 'live'). */
+    /** Optional simultaneous Peanut USD→currency rate returned by /fx/card-rate. */
+    peanutRate?: number
+    /** Optional effectiveAt timestamp of Peanut's rate leg. */
+    peanutEffectiveAt?: string | null
+    /** Raw upstream source identifier (e.g. 'visa_cite', 'fiserv_turista'). */
     source: string
     /** Display-ready label for UI copy (e.g. 'Visa CITE', 'Fiserv'), or empty string when generic. */
     sourceLabel: string
     /** Backend `generatedAt`, ISO. */
     fetchedAt: string
-    /** Backend `effectiveAt`: when the card network published the quote, ISO. */
+    /** Backend `cardEffectiveAt` / `effectiveAt`: when the card network published the quote, ISO. */
     effectiveAt: string
 }
 

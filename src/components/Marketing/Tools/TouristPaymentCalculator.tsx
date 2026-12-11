@@ -81,12 +81,14 @@ export function TouristPaymentCalculator({
     qrPageHref,
     qrPageLabel,
 }: TouristPaymentCalculatorProps) {
+    const isLive = liveRate !== null
     const activeLiveCardRate =
         !hideCardComparison && typeof liveCardRate === 'number' && Number.isFinite(liveCardRate) && liveCardRate > 0
             ? liveCardRate
             : null
     const hasLiveCardRate = activeLiveCardRate !== null
-    const effectiveDefaultCardFee = hasLiveCardRate ? 0 : defaultCardFxFeePct
+    const isLiveComparison = isLive && hasLiveCardRate
+    const effectiveDefaultCardFee = isLiveComparison ? 0 : defaultCardFxFeePct
 
     const [state, setState] = useQueryStates(
         {
@@ -102,7 +104,6 @@ export function TouristPaymentCalculator({
     const [amountDraft, setAmountDraft] = useState<string | null>(null)
     const [customRateDraft, setCustomRateDraft] = useState<string | null>(null)
     const activeRate = liveRate ?? state.customRate
-    const isLive = liveRate !== null
 
     const result = calculateTouristPaymentComparison({
         amount: state.amount,
@@ -110,11 +111,13 @@ export function TouristPaymentCalculator({
         peanutRate: activeRate,
         cardFxFeePct: state.cardFee,
         cardRateGapPct: state.cardGap,
-        liveCardRate: activeLiveCardRate,
+        liveCardRate: isLiveComparison ? activeLiveCardRate : null,
     })
 
     const localDecimals = localCurrencyCode === 'ARS' ? 0 : 2
-    const cardTitle = hasLiveCardRate
+    const absUsdDiff = Math.abs(result.usdDifference)
+    const absLocalDiff = Math.abs(result.localDifference)
+    const cardTitle = isLiveComparison
         ? `Foreign Card (${liveCardSourceLabel ? `Live ${liveCardSourceLabel}` : 'Live'})`
         : 'Hypothetical Foreign Card Scenario'
 
@@ -285,7 +288,7 @@ export function TouristPaymentCalculator({
                                     : `$${formatMoney(result.cardUsdCost, 2)} USD`}
                             </p>
                             <p className="mt-2 text-body-s text-foreground-secondary">
-                                {hasLiveCardRate ? (
+                                {isLiveComparison && activeLiveCardRate !== null ? (
                                     state.cardFee === 0 ? (
                                         <>
                                             Live {liveCardSourceLabel || 'card'} rate: 1 USD = {localCurrencySymbol}{' '}
@@ -330,18 +333,22 @@ export function TouristPaymentCalculator({
                                 ) : (
                                     <>
                                         <p className="text-label-l text-foreground-secondary">
-                                            {hasLiveCardRate
+                                            {isLiveComparison
                                                 ? `Live comparison (${state.cardFee}% issuer FX fee)`
                                                 : 'Illustrative difference (hypothetical card fee scenario)'}
                                         </p>
                                         <p className="font-roboto-flex-extrabold mt-1 text-heading-s text-foreground-primary tabular-nums">
-                                            {result.usdDifference > 0
+                                            {result.usdDifference >= 0.005
                                                 ? state.mode === 'usd'
                                                     ? `+${localCurrencySymbol} ${formatMoney(result.localDifference, localDecimals)} more ${localCurrencyCode} (~$${formatMoney(result.usdDifference, 2)} less, ~${formatMoney(result.effectiveSavingsPct, 1)}%)`
                                                     : `~$${formatMoney(result.usdDifference, 2)} USD less (~${formatMoney(result.effectiveSavingsPct, 1)}%) for this ${localCurrencyCode} bill`
-                                                : hasLiveCardRate
-                                                  ? `At 0% FX fee your card matches today's QR rate — test a 1%–3% bank fee below, or pay ${qrNetworkName} QRs where cards aren't accepted`
-                                                  : `Even with a 0% FX fee card, test a 3%–10% spread below — or pay ${qrNetworkName} QRs at shops that don't accept foreign cards`}
+                                                : result.usdDifference <= -0.005
+                                                  ? state.mode === 'usd'
+                                                      ? `Foreign card delivers +${localCurrencySymbol} ${formatMoney(absLocalDiff, localDecimals)} more ${localCurrencyCode} (~$${formatMoney(absUsdDiff, 2)} less) at ${state.cardFee}% FX fee — Peanut still works where cards aren't accepted`
+                                                      : `Foreign card costs ~$${formatMoney(absUsdDiff, 2)} USD less at ${state.cardFee}% FX fee — Peanut still works at ${qrNetworkName} QRs where cards aren't accepted`
+                                                  : isLiveComparison
+                                                    ? `At ${state.cardFee}% FX fee, your card matches today's ${qrNetworkName} QR rate — test a higher bank fee below, or pay ${qrNetworkName} QRs where cards aren't accepted`
+                                                    : `At ${state.cardFee}% FX fee and ${state.cardGap}% spread, both options cost the same — adjust the controls below or pay ${qrNetworkName} QRs where cards aren't accepted`}
                                         </p>
                                     </>
                                 )}
@@ -359,12 +366,12 @@ export function TouristPaymentCalculator({
                         <Accordion type="single" collapsible>
                             <Accordion.Item value="card-assumptions">
                                 <Accordion.Trigger>
-                                    {hasLiveCardRate
+                                    {isLiveComparison
                                         ? `Adjust your foreign card FX fee (${state.cardFee}%)`
                                         : `Customize foreign card FX fee (${state.cardFee}%) & spread (${state.cardGap}%)`}
                                 </Accordion.Trigger>
                                 <Accordion.Content forceMount>
-                                    <div className={hasLiveCardRate ? 'grid gap-4' : 'grid gap-6 md:grid-cols-2'}>
+                                    <div className={isLiveComparison ? 'grid gap-4' : 'grid gap-6 md:grid-cols-2'}>
                                         <div>
                                             <span className="mb-2 block text-label-l text-foreground-primary">
                                                 Your foreign card FX fee: {state.cardFee}%
@@ -385,13 +392,13 @@ export function TouristPaymentCalculator({
                                                 ))}
                                             </div>
                                             <p className="mt-2 text-body-xs text-foreground-secondary">
-                                                {hasLiveCardRate
+                                                {isLiveComparison
                                                     ? 'Travel cards (Chase Sapphire, Capital One, Wise, Revolut) often charge 0%; standard bank cards charge 1%–3%.'
                                                     : 'Most non-travel US/EU debit and credit cards charge 1%–3% foreign transaction fees.'}
                                             </p>
                                         </div>
 
-                                        {!hasLiveCardRate && (
+                                        {!isLiveComparison && (
                                             <div>
                                                 <label
                                                     htmlFor="calc-gap"
@@ -445,13 +452,11 @@ export function TouristPaymentCalculator({
                                 : 'the indicative or custom rate shown above'}
                             . Always check the final locked quote in the Peanut app before confirming.
                         </>
-                    ) : hasLiveCardRate ? (
+                    ) : isLiveComparison ? (
                         <>
-                            Indicative comparison using{' '}
-                            {isLive
-                                ? `Peanut's live ${qrNetworkName} quote${rateTimestamp ? ` (${rateTimestamp.slice(0, 16).replace('T', ' ')} UTC)` : ''}`
-                                : 'the indicative or custom rate shown above'}{' '}
-                            and the live {liveCardSourceLabel || 'foreign-card'} tourist rate
+                            Indicative comparison using Peanut&apos;s live {qrNetworkName} quote
+                            {rateTimestamp ? ` (${rateTimestamp.slice(0, 16).replace('T', ' ')} UTC)` : ''} and the live{' '}
+                            {liveCardSourceLabel || 'foreign-card'} tourist rate
                             {cardRateTimestamp ? ` (${cardRateTimestamp.slice(0, 16).replace('T', ' ')} UTC)` : ''}.
                             Actual card-network settlement rates and issuer fees vary by bank and day. Always check the
                             final locked quote in the Peanut app before confirming.

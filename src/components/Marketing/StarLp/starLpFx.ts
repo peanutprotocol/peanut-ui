@@ -32,6 +32,7 @@ const CARD_RATE_TIMEOUT_MS = 2_500
 const MAX_CARD_RATE_EFFECTIVE_AGE_MS = 7 * 24 * 60 * 60 * 1000
 const MAX_CARD_RATE_CLOCK_SKEW_MS = 6 * 60 * 60 * 1000
 const PLAIN_DECIMAL_RE = /^(?:0|[1-9]\d*)(?:\.\d{1,18})?$/
+const ISO_TIMESTAMP_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/
 
 function parsePositiveCardRate(value: unknown): number | null {
     if (typeof value === 'number') {
@@ -45,7 +46,7 @@ function parsePositiveCardRate(value: unknown): number | null {
 }
 
 function parseIsoTimestamp(value: unknown): { iso: string; ms: number } | null {
-    if (typeof value !== 'string') return null
+    if (typeof value !== 'string' || !ISO_TIMESTAMP_RE.test(value)) return null
     const ms = Date.parse(value)
     if (!Number.isFinite(ms)) return null
     return { iso: value, ms }
@@ -69,37 +70,65 @@ function formatCardRateSource(rawSource: unknown, rawLabel: unknown): { source: 
 function parseCardRateQuote(body: unknown, currency: string, nowMs = Date.now()): StarLpCardRate | null {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return null
     const data = body as Record<string, unknown>
-    if (data.currency !== undefined && String(data.currency).toUpperCase() !== currency) return null
+    if (typeof data.currency !== 'string' || data.currency.toUpperCase() !== currency) return null
+    if (data.base !== undefined && String(data.base).toUpperCase() !== 'USD') return null
+    if (data.indicative !== undefined && data.indicative !== true) return null
 
-    const rate = parsePositiveCardRate(data.rate ?? data.cardRate ?? data.unitsPerUsd ?? data.officialUsdRate)
+    const rate = parsePositiveCardRate(data.cardRate ?? data.rate ?? data.unitsPerUsd ?? data.officialUsdRate)
     if (rate === null) return null
 
+    let peanutRate: number | undefined
+    if (data.peanutRate !== undefined) {
+        const parsedPeanutRate = parsePositiveCardRate(data.peanutRate)
+        if (parsedPeanutRate === null) return null
+        peanutRate = parsedPeanutRate
+    }
+
+    let peanutEffectiveAt: string | null | undefined
+    if (data.peanutEffectiveAt !== undefined) {
+        if (data.peanutEffectiveAt === null) {
+            peanutEffectiveAt = null
+        } else {
+            const parsedPeanutStamp = parseIsoTimestamp(data.peanutEffectiveAt)
+            if (!parsedPeanutStamp) return null
+            peanutEffectiveAt = parsedPeanutStamp.iso
+        }
+    }
+
+    // Both observation and generation timestamps are required — never fabricate
+    // freshness from Date.now() when the upstream quote is undated.
+    const effectiveStamp = parseIsoTimestamp(data.cardEffectiveAt ?? data.effectiveAt)
     const fetchedStamp = parseIsoTimestamp(data.generatedAt ?? data.fetchedAt)
-    const effectiveStamp = parseIsoTimestamp(data.effectiveAt)
-    if (data.effectiveAt !== undefined && data.effectiveAt !== null && effectiveStamp === null) return null
+    if (!effectiveStamp || !fetchedStamp) return null
+
     if (
-        effectiveStamp &&
-        (nowMs - effectiveStamp.ms > MAX_CARD_RATE_EFFECTIVE_AGE_MS + MAX_CARD_RATE_CLOCK_SKEW_MS ||
-            nowMs - effectiveStamp.ms < -MAX_CARD_RATE_CLOCK_SKEW_MS)
+        nowMs - effectiveStamp.ms > MAX_CARD_RATE_EFFECTIVE_AGE_MS + MAX_CARD_RATE_CLOCK_SKEW_MS ||
+        nowMs - effectiveStamp.ms < -MAX_CARD_RATE_CLOCK_SKEW_MS
     ) {
         return null
     }
     if (
-        fetchedStamp &&
-        (nowMs - fetchedStamp.ms > STAR_LP_FX_LAST_KNOWN_MAX_AGE_MS + MAX_CARD_RATE_CLOCK_SKEW_MS ||
-            nowMs - fetchedStamp.ms < -MAX_CARD_RATE_CLOCK_SKEW_MS)
+        nowMs - fetchedStamp.ms > STAR_LP_FX_LAST_KNOWN_MAX_AGE_MS + MAX_CARD_RATE_CLOCK_SKEW_MS ||
+        nowMs - fetchedStamp.ms < -MAX_CARD_RATE_CLOCK_SKEW_MS
     ) {
         return null
     }
 
-    const fetchedAt = fetchedStamp?.iso ?? new Date(nowMs).toISOString()
-    const effectiveAt = effectiveStamp?.iso ?? fetchedAt
     const { source, sourceLabel } = formatCardRateSource(
-        data.source ?? data.provider ?? data.network,
+        data.cardSource ?? data.source ?? data.provider ?? data.network,
         data.sourceLabel ?? data.providerLabel
     )
 
-    return { currency, rate, source, sourceLabel, fetchedAt, effectiveAt }
+    return {
+        currency,
+        rate,
+        ...(peanutRate !== undefined ? { peanutRate } : {}),
+        ...(peanutEffectiveAt !== undefined ? { peanutEffectiveAt } : {}),
+        source,
+        sourceLabel,
+        fetchedAt: fetchedStamp.iso,
+        effectiveAt: effectiveStamp.iso,
+    }
 }
 
 /** One validated read of /fx/rate. Throws on any failure, so a cached snapshot is never replaced by nothing. */
