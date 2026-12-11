@@ -1,4 +1,5 @@
 import { blogCard } from './blog'
+import { appCard } from './app'
 import { defaultCard, unreadableCard } from './default'
 import { pageCard } from './page'
 import type { CardLocale, CardResult, SubjectKind, SubjectOf } from '../types'
@@ -14,4 +15,5 @@ export const KIND_BUILDERS: { [K in SubjectKind]?: CardBuilder<K> } = {
     blog: blogCard,
     unreadable: unreadableCard,
     page: pageCard,
+    app: appCard,
 }

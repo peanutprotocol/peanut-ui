@@ -65,6 +65,7 @@ const ITEMS_TO_DISABLE = [
     { path: '(mobile-ui)/add-money/[country]', type: 'dir' },
     { path: '(mobile-ui)/withdraw/[country]', type: 'dir' },
     { path: '(mobile-ui)/qr/[code]/page.tsx', type: 'file' },
+    { path: '(mobile-ui)/qr/[code]/layout.tsx', type: 'file' }, // web-only link preview tags
     { path: '(mobile-ui)/qr/[code]/success/page.tsx', type: 'file' },
     { path: 'pay/[...recipient]/page.tsx', type: 'file' },
     { path: 'pay/[...recipient]/layout.tsx', type: 'file' },

@@ -59,6 +59,16 @@ describe('card templates', () => {
         }
     )
 
+    it('I5 draws both kicker lines in Knerd (fill and outline)', () => {
+        const [, { spec }] = cards.find(([id]) => id === 'I5')!
+        const text = render(cardElement(spec)).container.textContent ?? ''
+
+        for (const word of (spec as Extract<CardSpec, { t: 'app' }>).kicker) {
+            expect(knerdSafe(word)).toBe(true)
+            expect(text.split(word)).toHaveLength(3)
+        }
+    })
+
     it.each(cards)('%s draws only committed art, inlined as data URIs', (_id, { spec }) => {
         const { container } = render(cardElement(spec))
         const sources = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src') ?? '')
@@ -95,6 +105,8 @@ function printedLines(spec: CardSpec): string[] {
             return [spec.title, spec.footer]
         case 'blog':
             return [spec.chip, spec.title, spec.meta, spec.kicker].filter((s): s is string => !!s)
+        case 'app':
+            return [spec.intro, spec.footer]
         default:
             return []
     }

@@ -200,6 +200,8 @@ export const FIXTURES: PreviewFixture[] = [
         kicker: '¿POR QUÉ?',
         firstTag: 'rewards',
     }),
+    // I5, the /app card (sp4); English only, so one fixture is the whole set
+    { id: 'I5', subject: { kind: 'app' } },
 ]
 
 function page(

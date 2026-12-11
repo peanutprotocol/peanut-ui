@@ -75,7 +75,8 @@ describe('socialPreview', () => {
     })
 
     it('gives a kind without its own card yet the English site default', () => {
-        const subject: PreviewSubject = { kind: 'app' }
+        // every real kind gets its card as the card PRs land; an unknown kind stays the default
+        const subject = { kind: 'no-card-yet' } as unknown as PreviewSubject
         expect(socialPreview(subject)).toEqual(socialPreview({ kind: 'unreadable' }))
     })
 })

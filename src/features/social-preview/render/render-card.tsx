@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { CARD_HEIGHT, CARD_WIDTH } from '../social-preview'
 import type { CardSpec } from '../types'
 import { cardFonts } from './fonts'
+import { AppCard } from './templates/app'
 import { CompareCard } from './templates/compare'
 import { BlogCard } from './templates/blog'
 import { DefaultCard } from './templates/default'
@@ -26,6 +27,7 @@ const TEMPLATES: { [T in Template]: (spec: SpecOf<T>) => ReactElement } = {
     help: (spec) => <HelpCard spec={spec} />,
     plain: (spec) => <PlainCard spec={spec} />,
     blog: (spec) => <BlogCard spec={spec} />,
+    app: (spec) => <AppCard spec={spec} />,
 }
 
 export type CardFormat = 'png' | 'jpeg'
@@ -40,6 +42,7 @@ export const CARD_FORMAT: Record<Template, CardFormat> = {
     help: 'png',
     plain: 'png',
     blog: 'png',
+    app: 'png',
 }
 
 /**

@@ -131,6 +131,7 @@ export type CardSpec = Base &
         | { t: 'help'; chip: string; title: string; footer: string } // H8
         | { t: 'plain'; ground: Ground; title: string; footer: string } // H10
         | { t: 'blog'; ground: Ground; chip: string; kicker?: string; title: string; art: ArtKey; meta: string } // B-A
+        | { t: 'app'; intro: string; kicker: [string, string]; footer: string } // I5
     )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
@@ -143,6 +144,7 @@ export const CARD_TEMPLATES: Record<CardSpec['t'], true> = {
     help: true,
     plain: true,
     blog: true,
+    app: true,
 }
 
 export type CardResult = {
