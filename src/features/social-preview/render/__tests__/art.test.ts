@@ -58,11 +58,11 @@ describe('social preview art and fonts', () => {
 
     it('reads a JPEG photo’s size from its frame header', () => {
         expect(art('merchant:stain:photo')).toMatchObject({ width: 750, height: 562 })
-        expect(art('e1-paper')).toMatchObject({ width: 240, height: 240 })
         expect(art('merchant:stain:photo').src).toMatch(/^data:image\/jpeg;base64,/)
     })
 
     it('uses the PNG exports of the creator art at the size the card draws them', () => {
+        expect(art('e1-paper')).toMatchObject({ width: 240, height: 240 })
         expect(art('e1-nita-wordmark')).toMatchObject({ width: 230, height: 97 })
         expect(art('e1-nita-cutout')).toMatchObject({ width: 306, height: 600 })
     })

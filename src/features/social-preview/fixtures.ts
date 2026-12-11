@@ -23,8 +23,8 @@ export const EDGE = {
 
 const KONRAD: Person = { name: 'konrad' }
 
-// Nita's creator card as src/features/creator-pages/link-preview.ts builds it from her registry entry;
-// a creator-pages test keeps these copies equal to the registry
+// Nita's creator card as link-preview.ts in the creator pages feature builds it from her registry
+// entry; a test there keeps these copies equal to the registry
 const NITA_ART: CreatorArt = { paper: 'e1-paper', wordmark: 'e1-nita-wordmark', cutout: 'e1-nita-cutout' }
 const nita = (id: string, locale: string, title: string, line: string, cta: string): PreviewFixture => ({
     id,

@@ -6,7 +6,7 @@ import { inviteCard } from './invite'
  * Creator links (/c/<username>). I2 when the creator has a card of their own;
  * otherwise I1 with the creator as the inviter. The card speaks the page's
  * language (landing-page rule, ruling 5). The creator's lines come in the
- * subject (src/features/creator-pages/link-preview.ts). Plan section 2.5.
+ * subject, from link-preview.ts in the creator pages feature. Plan section 2.5.
  */
 export function creatorCard(subject: SubjectOf<'creator'>, locale: CardLocale): CardResult {
     if (!subject.card) return inviteCard({ kind: 'invite', inviter: { name: subject.username } }, locale)

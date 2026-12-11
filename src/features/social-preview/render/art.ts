@@ -18,8 +18,9 @@ export const ART_FILES = {
     star: 'src/assets/illustrations/star.svg',
     sparkle: 'src/assets/illustrations/sparkle.svg',
     'peanut-waving-hello': 'src/features/social-preview/assets/peanut-waving-hello.png',
-    // creator card (I2): Nita's page art (ruling 11)
-    'e1-paper': 'public/creator-pages/juanacervio/e1-paper.jpg',
+    // creator card (I2): Nita's page art (ruling 11), exported here because her page's
+    // public folder is web-only (scripts/release-web-only-paths.json)
+    'e1-paper': 'src/features/social-preview/assets/e1-paper.png',
     'e1-nita-wordmark': 'src/features/social-preview/assets/e1-nita-wordmark.png',
     'e1-nita-cutout': 'src/features/social-preview/assets/e1-nita-cutout.png',
     // merchant card (I3): the merchant page's own photos; BA Digital Nomads has no logo file
