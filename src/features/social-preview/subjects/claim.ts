@@ -1,21 +1,17 @@
 import { formatUnits } from 'viem'
 import { BASE_URL, STABLE_COINS } from '@/constants/general.consts'
 import { parseSendLinkPreview, type SendLinkPreview } from '@/services/sendLinks'
-import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
-import { serverFetch } from '@/utils/api-fetch'
 import { resolveAddressToUsername } from '@/utils/ens.utils'
 import { getTokenDetails } from '@/utils/token.utils'
 import type { Money, PreviewSubject, SubjectOf } from '../types'
+import { one, type Query, READ_TIMEOUT_MS, readPublic, UNREADABLE } from './read'
 
-const UNREADABLE: PreviewSubject = { kind: 'unreadable' }
-const TIMEOUT_MS = 3000
+type ClaimQuery = { c?: Query; v?: Query; i?: Query }
 
-type ClaimQuery = { c?: string | string[]; v?: string | string[]; i?: string | string[] }
-
-const previewDecoder = customDecoder('SendLinkPreview', (body) => {
+const parsePreview = (body: unknown) => {
     const preview = parseSendLinkPreview(body)
     return preview.ok ? preview.value : null
-})
+}
 
 // the send-link statuses a card knows; anything else (creating, FAILED, a new one) is unreadable
 const CARD_STATUS: Record<string, SubjectOf<'claim'>['status']> = {
@@ -29,8 +25,8 @@ const CARD_STATUS: Record<string, SubjectOf<'claim'>['status']> = {
  * The send link behind /claim?c=<chain>&v=<version>&i=<deposit index>. Never
  * throws: a missing slot, an unknown link, an unknown status, a failed or slow
  * lookup gives an unreadable subject, so the crawler gets the site default.
- * The lookup carries no auth and no password: it shows only what the API's
- * preview allowlist shows. All callers share 30 lookups an hour (plan 1.7).
+ * The lookup sends no password: it shows only what the API's preview
+ * allowlist shows. All callers share 30 lookups an hour (plan 1.7).
  */
 export async function loadClaimSubject(query: ClaimQuery): Promise<PreviewSubject> {
     const chainId = one(query.c)
@@ -40,21 +36,12 @@ export async function loadClaimSubject(query: ClaimQuery): Promise<PreviewSubjec
     if (!chainId || !/^\d+$/.test(chainId) || !depositIdx || !/^\d+$/.test(depositIdx)) return UNREADABLE
     if (!/^v[\d.]+$/.test(contractVersion)) return UNREADABLE
     try {
-        const response = await serverFetch(`/send-links?c=${chainId}&v=${contractVersion}&i=${depositIdx}`, {
-            method: 'GET',
-            includeAuth: false,
-            timeoutMs: TIMEOUT_MS,
-            signal: AbortSignal.timeout(TIMEOUT_MS),
-            // the default card is the designed answer to a failed read
-            callerReportsFailures: true,
-        })
-        const preview = await decodeApiResponse(response, previewDecoder, {
-            route: '/send-links',
-            method: 'GET',
-            fallbackMessage: 'The send link preview has the wrong shape.',
-        })
-        if (!preview.ok) return UNREADABLE
-        const link = preview.data
+        const link = await readPublic(
+            '/send-links',
+            `/send-links?c=${chainId}&v=${contractVersion}&i=${depositIdx}`,
+            parsePreview
+        )
+        if (!link) return UNREADABLE
         const status = Object.hasOwn(CARD_STATUS, link.status) ? CARD_STATUS[link.status] : null
         if (!status) return UNREADABLE
         return {
@@ -70,8 +57,6 @@ export async function loadClaimSubject(query: ClaimQuery): Promise<PreviewSubjec
         return UNREADABLE
     }
 }
-
-const one = (value?: string | string[]): string | undefined => (typeof value === 'string' ? value.trim() : undefined)
 
 /**
  * The amount in USD when the link holds a USD stablecoin the token list knows;
@@ -90,7 +75,7 @@ function usdAmount(link: SendLinkPreview): Money | undefined {
 async function ensName(address: string): Promise<string | undefined> {
     let timer: ReturnType<typeof setTimeout> | undefined
     const timeout = new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), TIMEOUT_MS)
+        timer = setTimeout(() => resolve(null), READ_TIMEOUT_MS)
     })
     try {
         const name = await Promise.race([resolveAddressToUsername(address, BASE_URL).catch(() => null), timeout])

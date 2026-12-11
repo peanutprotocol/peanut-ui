@@ -256,7 +256,7 @@ describe('loadRequestSubject', () => {
             expect(await loadRequestSubject({ segments: ['nobodyhere', '5'] })).toEqual({ kind: 'unreadable' })
         })
 
-        it('reads an address or ENS name without a lookup and without a language', async () => {
+        it('reads an address without a lookup and without a language', async () => {
             expect(await loadRequestSubject({ segments: [`${REQUESTER}@base`, '10usdc'] })).toEqual({
                 kind: 'request',
                 status: 'open',
@@ -264,11 +264,31 @@ describe('loadRequestSubject', () => {
                 asked: { amount: '10', currency: 'USD' },
                 initiatorLocale: null,
             })
-            expect(await loadRequestSubject({ segments: ['Vitalik.eth', '2.5'] })).toMatchObject({
-                requester: { name: 'vitalik.eth' },
+            expect(mockProfile).not.toHaveBeenCalled()
+            expect(mockFetch).not.toHaveBeenCalled()
+        })
+
+        it('prints an ENS name only once it resolves to an address, without a language', async () => {
+            answer(200, { address: REQUESTER })
+            expect(await loadRequestSubject({ segments: ['Vitalik.eth', '2.5'] })).toEqual({
+                kind: 'request',
+                status: 'open',
+                requester: { name: 'vitalik.eth', address: REQUESTER },
                 asked: { amount: '2.5', currency: 'USD' },
+                initiatorLocale: null,
             })
             expect(mockProfile).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            ['a name the API cannot resolve', () => answer(404, { message: 'not found' })],
+            ['an answer of the wrong shape', () => answer(200, { address: 'nope' })],
+            ['a failed lookup', () => mockFetch.mockRejectedValue(new Error('timeout'))],
+        ])('never prints a typed ENS name after %s (bug 1)', async (_case, arrange) => {
+            arrange()
+            expect(await loadRequestSubject({ segments: ['refund-desk-call.eth', '5000'] })).toEqual({
+                kind: 'unreadable',
+            })
         })
 
         it.each([

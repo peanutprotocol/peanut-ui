@@ -1,29 +1,24 @@
 import { isAddress } from 'viem'
 import { couldBeRecipient } from '@/constants/routes'
 import { parseAmountAndToken } from '@/lib/url-parser/parser'
+import { normalizeEnsName } from '@/lib/validation/ens'
 import type { TRequestChargeResponse, TRequestResponse } from '@/services/services.types'
-import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
-import { serverFetch } from '@/utils/api-fetch'
 import { isStableCoin } from '@/utils/general.utils'
 import { isRequestToken } from '@/utils/request-token.utils'
 import { isRecord } from '@/utils/is-record'
 import type { Money, Person, PreviewSubject, SubjectOf } from '../types'
 import { loadProfileSubject } from './profile'
+import { one, type Query, readPublic as read, UNREADABLE } from './read'
 
-const UNREADABLE: PreviewSubject = { kind: 'unreadable' }
-const TIMEOUT_MS = 3000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-type Query = string | string[] | undefined
 type RequestLink = { segments?: string[]; id?: Query; chargeId?: Query }
 
 /**
  * The request behind a payment link: /<recipient>/<amount>, /pay/<recipient>/…,
  * with ?id=<request> (a pot) or ?chargeId=<charge>. ?id wins over ?chargeId,
  * as on the page. Never throws: an unknown record, a failed or slow lookup
- * gives an unreadable subject, so the crawler gets the site default. Reads
- * carry no auth, so the owner's visit and a crawler's visit build the same
- * card (plan section 1.7).
+ * gives an unreadable subject, so the crawler gets the site default.
  */
 export async function loadRequestSubject({ segments = [], id, chargeId }: RequestLink): Promise<PreviewSubject> {
     try {
@@ -35,25 +30,6 @@ export async function loadRequestSubject({ segments = [], id, chargeId }: Reques
     } catch {
         return UNREADABLE
     }
-}
-
-const one = (value: Query): string | undefined => (typeof value === 'string' ? value.trim() || undefined : undefined)
-
-async function read<T>(route: string, url: string, parse: (body: unknown) => T | null): Promise<T | null> {
-    const response = await serverFetch(url, {
-        method: 'GET',
-        includeAuth: false,
-        timeoutMs: TIMEOUT_MS,
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        // the default card is the designed answer to a failed read
-        callerReportsFailures: true,
-    })
-    const decoded = await decodeApiResponse(response, customDecoder(route, parse), {
-        route,
-        method: 'GET',
-        fallbackMessage: 'The request preview has the wrong shape.',
-    })
-    return decoded.ok ? decoded.data : null
 }
 
 type RequestRead = Pick<
@@ -214,7 +190,9 @@ async function chargeSubject(uuid: string): Promise<PreviewSubject> {
  * A typed link with no record: /<recipient>[@chain][/<amount><token>]. It asks
  * for the amount in the URL, because the page shows that amount too. A Peanut
  * handle is looked up, so an unknown one gets the site default and a known one
- * speaks its owner's language; an address or ENS name has no language.
+ * speaks its owner's language. An ENS name prints only once it resolves to an
+ * address, so a typed link cannot put made-up text on a card (bug 1). An
+ * address or ENS name has no language.
  */
 async function typedSubject(segments: string[]): Promise<PreviewSubject> {
     const first = segments[0]
@@ -225,9 +203,14 @@ async function typedSubject(segments: string[]): Promise<PreviewSubject> {
     if (token && !isRequestToken(token)) return UNREADABLE
     const asked = amount && decimal(amount) ? { amount, currency: 'USD' } : undefined
 
-    if (isAddress(recipient) || recipient.endsWith('.eth')) {
-        const requester = isAddress(recipient) ? { address: recipient } : { name: recipient }
-        return { kind: 'request', status: 'open', requester, asked, initiatorLocale: null }
+    if (isAddress(recipient)) {
+        return { kind: 'request', status: 'open', requester: { address: recipient }, asked, initiatorLocale: null }
+    }
+    if (recipient.endsWith('.eth')) {
+        const name = normalizeEnsName(recipient)
+        const address = name ? await read('/ens/{ensName}', `/ens/${encodeURIComponent(name)}`, ensAddress) : null
+        if (!name || !address) return UNREADABLE
+        return { kind: 'request', status: 'open', requester: { name, address }, asked, initiatorLocale: null }
     }
     const profile = await loadProfileSubject(recipient)
     if (profile.kind !== 'profile') return UNREADABLE
@@ -239,3 +222,7 @@ async function typedSubject(segments: string[]): Promise<PreviewSubject> {
         initiatorLocale: profile.initiatorLocale,
     }
 }
+
+/** The address GET /ens/:name resolves to; the API answers 404 for a name with no address */
+const ensAddress = (body: unknown): string | null =>
+    isRecord(body) && typeof body.address === 'string' && isAddress(body.address) ? body.address : null
