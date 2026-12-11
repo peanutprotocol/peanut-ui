@@ -11,7 +11,9 @@ const SCRIPT_PATH = path.join(REPO_ROOT, 'scripts', SCRIPT_NAME)
 // the way the workflows do instead of reaching into its internals. CI checks this
 // repo out shallow and the tag list is the whole input, so every case gets its
 // own repo with a known history rather than asserting against the checkout.
-function makeRepo(version, { commits = 3, tags = [] } = {}) {
+// `tags` ending in .0 are annotated as store builds, as release-native.yml
+// writes them; a store build with another last number goes in `natives`.
+function makeRepo(version, { commits = 3, tags = [], natives = [] } = {}) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-version-'))
     fs.mkdirSync(path.join(dir, 'scripts'))
     fs.copyFileSync(SCRIPT_PATH, path.join(dir, 'scripts', SCRIPT_NAME))
@@ -26,10 +28,15 @@ function makeRepo(version, { commits = 3, tags = [] } = {}) {
         git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', `c${i}`)
     }
     tags.forEach((tag) => {
-        if (/^v\d+\.[1-9]\d*\.0$/.test(tag)) {
+        if (/^v\d+\.[1-9]\d*\.0$/.test(tag) || natives.includes(tag)) {
             git('-c', 'user.email=t@t', '-c', 'user.name=t', 'tag', '-a', tag, '-m', `Native release ${tag.slice(1)}`)
         } else git('tag', tag)
     })
+    natives
+        .filter((tag) => !tags.includes(tag))
+        .forEach((tag) =>
+            git('-c', 'user.email=t@t', '-c', 'user.name=t', 'tag', '-a', tag, '-m', `Native release ${tag.slice(1)}`)
+        )
     return dir
 }
 
@@ -42,6 +49,10 @@ function makeShallowClone(sourceDir, depth) {
     fs.copyFileSync(path.join(sourceDir, 'package.json'), path.join(dir, 'package.json'))
     return dir
 }
+
+// Sprint 173 runs Monday 2026-12-14 00:00 UTC to Sunday 2026-12-20 23:59 UTC.
+const SPRINT_173 = ['--now', '2026-12-16T12:00:00Z']
+const SPRINT_174 = ['--now', '2026-12-23T12:00:00Z']
 
 function run(dir, args) {
     return spawnSync(process.execPath, [path.join(dir, 'scripts', SCRIPT_NAME), ...args], {
@@ -61,59 +72,88 @@ describe('release version resolver', () => {
     }
 
     describe('native', () => {
-        it('bumps the build component and resets the OTA component', () => {
-            const result = run(repo('1.0.53', { tags: ['v1.4.0', 'v1.4.2', 'v1.3.0'] }), ['native'])
+        // Release 173 on Monday 15 Dec 2026 is the first store build under the
+        // sprint scheme; the store held 1.58.0 the week before.
+        it('opens the sprint line at .0 for the first store build of a sprint', () => {
+            const dir = repo('1.0.53', { tags: ['v1.57.0', 'ota-1.57.1', 'v1.58.0'] })
+            const result = run(dir, ['native', ...SPRINT_173])
 
             expect(result.status).toBe(0)
-            expect(result.stdout.trim()).toBe('1.5.0')
+            expect(result.stdout.trim()).toBe('1.73.0')
         })
 
-        // The migration case: no v1.<build>.0 tag but v1.0.0, so the first release
-        // under the new scheme is 1.1.0 with nothing to seed by hand.
-        it('starts at .1 when no build tag exists for this major', () => {
-            const result = run(repo('1.0.53', { tags: ['v1.0.0', 'v1.0.52'] }), ['native'])
-
-            expect(result.stdout.trim()).toBe('1.1.0')
+        it('changes sprint at Monday 00:00 UTC, not a second earlier', () => {
+            const dir = repo('1.0.53', { tags: ['v1.58.0'] })
+            expect(run(dir, ['native', '--now', '2026-12-13T23:59:59Z']).stdout.trim()).toBe('1.72.0')
+            expect(run(dir, ['native', '--now', '2026-12-14T00:00:00Z']).stdout.trim()).toBe('1.73.0')
         })
 
-        it('counts only tags matching the major package.json declares', () => {
-            const result = run(repo('2.0.0', { tags: ['v1.9.0', 'v2.2.0'] }), ['native'])
+        it('numbers a second store build in the sprint past every OTA of its line', () => {
+            const tags = ['v1.73.0', 'ota-1.73.1', 'ota-1.73.2', 'ota-1.73.3', 'ota-1.73.4']
+            expect(run(repo('1.0.53', { tags }), ['native', ...SPRINT_173]).stdout.trim()).toBe('1.73.5')
+        })
 
-            expect(result.stdout.trim()).toBe('2.3.0')
+        it('resets to .0 in the next sprint, after a second store build', () => {
+            const dir = repo('1.0.53', { tags: ['v1.73.0', 'ota-1.73.1', 'ota-1.73.3'], natives: ['v1.73.2'] })
+            expect(run(dir, ['native', ...SPRINT_173]).stdout.trim()).toBe('1.73.4')
+            expect(run(dir, ['native', ...SPRINT_174]).stdout.trim()).toBe('1.74.0')
+        })
+
+        it('counts only tags of the major package.json declares', () => {
+            const dir = repo('2.0.0', { tags: ['v1.73.0', 'ota-1.73.1', 'v2.72.0'] })
+            expect(run(dir, ['native', ...SPRINT_173]).stdout.trim()).toBe('2.73.0')
         })
 
         // Oct 9 2026: iOS published the 1.10.0 bundle, Android failed, and no
-        // v1.10.0 tag was written. Reusing 1.10.0 collides with that Capgo record
-        // after both store uploads, so the next store build counts past it.
-        it('counts past an untagged build that a half-release left in Capgo', () => {
-            const dir = repo('1.0.53', { tags: ['v1.8.0', 'v1.9.0', 'ota-1.9.1'] })
-            for (const reserved of ['1.10.0', '1.10.1-ios', '1.10.1']) {
-                const result = run(dir, ['native', '--reserved', reserved])
+        // v1.10.0 tag was written. Reusing that number collides with the Capgo
+        // record after both store uploads, so the next store build counts past it.
+        it('counts past an untagged store build that a half-release left in Capgo this sprint', () => {
+            const dir = repo('1.0.53', { tags: ['v1.72.0', 'ota-1.72.1'] })
+            for (const [reserved, expected] of [
+                ['1.73.0', '1.73.1'],
+                ['1.73.1-ios', '1.73.2'],
+                ['1.73.1', '1.73.2'],
+            ]) {
+                const result = run(dir, ['native', '--reserved', reserved, ...SPRINT_173])
                 expect(result.status).toBe(0)
-                expect(result.stdout.trim()).toBe('1.11.0')
+                expect(result.stdout.trim()).toBe(expected)
             }
         })
 
-        it('ignores reserved versions at or below the newest tag', () => {
-            const dir = repo('1.0.53', { tags: ['v1.9.0'] })
-            for (const reserved of ['builtin', '1.9.1-ios', '1.9.0', '1.5.1003-ios', '0.9.0']) {
-                expect(run(dir, ['native', '--reserved', reserved]).stdout.trim()).toBe('1.10.0')
+        it('opens the new sprint at .0 above a half-release left in an earlier sprint', () => {
+            const dir = repo('1.0.53', { tags: ['v1.71.0', 'ota-1.71.1'] })
+            expect(run(dir, ['native', '--reserved', '1.72.0', ...SPRINT_173]).stdout.trim()).toBe('1.73.0')
+        })
+
+        it('ignores reserved versions at or below the newest store build', () => {
+            const dir = repo('1.0.53', { tags: ['v1.73.0'] })
+            for (const reserved of ['builtin', '1.72.4-ios', '1.73.0', '1.5.1003-ios', '0.9.0']) {
+                expect(run(dir, ['native', '--reserved', reserved, ...SPRINT_173]).stdout.trim()).toBe('1.73.1')
             }
         })
 
         it('refuses a reserved version too far ahead to be a half-release', () => {
-            const dir = repo('1.0.53', { tags: ['v1.9.0'] })
-            expect(run(dir, ['native', '--reserved', '1.12.0']).stdout.trim()).toBe('1.13.0')
-            for (const reserved of ['1.13.0', '2.1.0', 'garbage']) {
-                const result = run(dir, ['native', '--reserved', reserved])
+            const dir = repo('1.0.53', { tags: ['v1.73.0', 'ota-1.73.1'] })
+            expect(run(dir, ['native', '--reserved', '1.73.4', ...SPRINT_173]).stdout.trim()).toBe('1.73.5')
+            for (const reserved of ['1.73.5', '1.74.0', '2.1.0', 'garbage']) {
+                const result = run(dir, ['native', '--reserved', reserved, ...SPRINT_173])
                 expect(result.status).toBe(1)
             }
         })
 
-        // A tagless checkout would silently resolve build 1 forever, re-shipping one
+        // A store build already in a later sprint means the clock is wrong, and a
+        // number from it would sort below what the store already holds.
+        it('refuses when the newest store build is in a later sprint than the clock', () => {
+            const result = run(repo('1.0.53', { tags: ['v1.74.0'] }), ['native', ...SPRINT_173])
+
+            expect(result.status).toBe(1)
+            expect(result.stderr).toMatch(/later sprint/)
+        })
+
+        // A tagless checkout would silently restart the count, re-shipping one
         // version — the tag list is the registry, so its absence is an error.
         it('fails on a checkout with no tags rather than restarting the count', () => {
-            const result = run(repo('1.0.53', { tags: [] }), ['native'])
+            const result = run(repo('1.0.53', { tags: [] }), ['native', ...SPRINT_173])
 
             expect(result.status).toBe(1)
             expect(result.stderr).toMatch(/fetch-depth/)
@@ -182,11 +222,30 @@ describe('release version resolver', () => {
             expect(run(dir, ['ota', '--current', '1.10.0']).stdout.trim()).toBe('1.10.3')
         })
 
-        it('refuses when the channel is too far ahead of every native build', () => {
-            const result = run(repo('1.0.53', { tags: ['v1.5.0'] }), ['ota', '--current', '1.9.0'])
+        it('refuses a channel too far ahead of every tag, or in a later sprint', () => {
+            const dir = repo('1.0.53', { tags: ['v1.73.0', 'ota-1.73.1'] })
+            for (const current of ['1.73.5', '1.74.0']) {
+                const result = run(dir, ['ota', '--current', current, ...SPRINT_173])
+                expect(result.status).toBe(1)
+                expect(result.stderr).toMatch(/ahead of the newest native build/)
+            }
+        })
 
-            expect(result.status).toBe(1)
-            expect(result.stderr).toMatch(/ahead of the newest native build/)
+        // The OTA after a second store build sorts above that binary, and the
+        // number did not restart at the store build.
+        it('counts on past a second store build in the same line', () => {
+            const dir = repo('1.0.53', {
+                tags: ['v1.73.0', 'ota-1.73.1', 'ota-1.73.2', 'ota-1.73.3', 'ota-1.73.4'],
+                natives: ['v1.73.5'],
+            })
+            for (const current of ['1.73.5', '1.73.4-ios', 'builtin']) {
+                expect(run(dir, ['ota', '--current', current, ...SPRINT_173]).stdout.trim()).toBe('1.73.6')
+            }
+        })
+
+        it('keeps the line of the newest store build after the sprint changes', () => {
+            const dir = repo('1.0.53', { tags: ['v1.73.0', 'ota-1.73.1'] })
+            expect(run(dir, ['ota', '--current', '1.73.1', ...SPRINT_174]).stdout.trim()).toBe('1.73.2')
         })
 
         it('refuses a channel in another major', () => {
@@ -213,6 +272,11 @@ describe('release version resolver', () => {
             expect(result.stdout.trim()).toBe('1.5.12')
         })
 
+        it('rides a second store build of the line too', () => {
+            const dir = repo('1.0.53', { commits: 7, tags: ['v1.73.0', 'ota-1.73.1'], natives: ['v1.73.2'] })
+            expect(run(dir, ['staging']).stdout.trim()).toBe('1.73.7')
+        })
+
         it('fails on a shallow clone instead of shipping a version under the binary', () => {
             const dir = makeShallowClone(repo('1.0.53', { commits: 5, tags: ['v1.5.0'] }), 2)
             repos.push(dir)
@@ -233,6 +297,11 @@ describe('release version resolver', () => {
 
             expect(result.status).toBe(0)
             expect(result.stdout.trim()).toBe('1.4.0')
+        })
+
+        it('picks a second store build of the line over the first', () => {
+            const dir = repo('1.0.53', { tags: ['v1.73.0', 'ota-1.73.1'], natives: ['v1.73.2'] })
+            expect(run(dir, ['native-floor']).stdout.trim()).toBe('1.73.2')
         })
 
         // A missing floor would upload a bundle every shell accepts, including the
@@ -290,6 +359,8 @@ describe('release version resolver', () => {
 
             expect(result.status).toBe(0)
             expect(result.stdout.trim()).toBe('1.10.0')
+            const sameLine = repo('1.0.53', { tags: ['v1.73.0'], natives: ['v1.73.9', 'v1.73.10'] })
+            expect(run(sameLine, ['newest-native']).stdout.trim()).toBe('1.73.10')
         })
 
         // Same exclusions as native-floor: an OTA tag and the date-shaped
@@ -345,7 +416,7 @@ describe('release version resolver', () => {
             const result = run(repo('1.0.53', { tags: ['v1.0.1', 'v1.0.2'] }), ['newest-native'])
 
             expect(result.status).toBe(1)
-            expect(result.stderr).toMatch(/no attested v<major>\.<build>\.0 native release/)
+            expect(result.stderr).toMatch(/no attested v<major>\.<line>\.<n> native release/)
         })
     })
 
@@ -394,11 +465,10 @@ describe('release version resolver', () => {
             expect(result.stderr).toMatch(/major 2026/)
         })
 
-        it('rejects a native release that does not end in .0', () => {
-            const result = run(repo('1.0.53', { tags: ['v1.5.0'] }), ['validate', '1.5.3', '--kind', 'native'])
+        it('passes a second store build of a sprint, which does not end in .0', () => {
+            const result = run(repo('1.0.53', { tags: ['v1.73.0'] }), ['validate', '1.73.5', '--kind', 'native'])
 
-            expect(result.status).toBe(1)
-            expect(result.stderr).toMatch(/must end in \.0/)
+            expect(result.status).toBe(0)
         })
 
         it('rejects an OTA that collides with the JS baked into a binary', () => {
