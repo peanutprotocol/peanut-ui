@@ -7,6 +7,8 @@ const LINE_SIZES = [56, 52, 48, 44] as const
 const LINE_MAX_LINES = 3
 const PILL_SIZE = 32
 const PILL_MIN_WIDTH = 330
+// 24 px a side keeps the mock's 330 px pill for "Sumate con Nita"; a longer call to action grows it
+const PILL_PADDING = 48
 
 /**
  * I2, the creator card: the creator's own art on the left, a pink panel with
@@ -16,7 +18,10 @@ const PILL_MIN_WIDTH = 330
  */
 export function CreatorCard({ spec }: { spec: Extract<CardSpec, { t: 'creator' }> }) {
     const lineSize = wrapSize('montserrat-800', spec.line, LINE_WIDTH, LINE_SIZES, LINE_MAX_LINES)
-    const pillWidth = Math.max(PILL_MIN_WIDTH, Math.ceil(textWidth('montserrat-800', spec.cta, PILL_SIZE)) + 64)
+    const pillWidth = Math.max(
+        PILL_MIN_WIDTH,
+        Math.ceil(textWidth('montserrat-800', spec.cta, PILL_SIZE)) + PILL_PADDING
+    )
     return (
         <Card ground={COLORS.cream}>
             <Photo art={spec.art.paper} l={0} t={0} w={1200} h={630} />

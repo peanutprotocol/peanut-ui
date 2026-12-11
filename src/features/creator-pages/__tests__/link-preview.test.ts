@@ -43,7 +43,7 @@ describe('creator link-preview subject', () => {
             if (!card) continue
             for (const locale of SUPPORTED_LOCALES) {
                 expect(lineCount('montserrat-800', card.line[locale], 480, 44)).toBeLessThanOrEqual(3)
-                expect(textWidth('montserrat-800', card.cta[locale], 32) + 64).toBeLessThanOrEqual(500)
+                expect(textWidth('montserrat-800', card.cta[locale], 32) + 48).toBeLessThanOrEqual(500)
             }
         }
     })
