@@ -283,6 +283,20 @@
             "with": "com",
             "title": "{name} no Peanut",
             "description": "Envie ou peça dinheiro para {name} com um toque."
+        },
+        "invite": {
+            "intro": "{name} te convida para o",
+            "word": "PEANUT",
+            "cta": "Toque para entrar",
+            "title": "{name} te convida para o Peanut"
+        },
+        "badge": {
+            "kickerTop": "CONQUISTA",
+            "kickerBottom": "DESBLOQUEADA",
+            "line": "{name} ganhou no Peanut",
+            "cta": "Ganhe a sua",
+            "title": "{name} desbloqueou {badge} no Peanut",
+            "description": "Entre no Peanut e ganhe a sua."
         }
     }
 }

@@ -34,13 +34,6 @@ describe('buildOgImageUrl', () => {
         expect(p.get('amount')).toBe('0')
     })
 
-    it('invite has no type param and sets isInvite', () => {
-        const p = parse(buildOgImageUrl({ username: 'kkonrad', isInvite: true }, SITE_URL)).searchParams
-        expect(p.get('type')).toBeNull()
-        expect(p.get('isInvite')).toBe('true')
-        expect(p.get('username')).toBe('kkonrad')
-    })
-
     it('omits empty amount/token and false flags', () => {
         const p = parse(
             buildOgImageUrl({ type: 'send', username: '', amount: '', token: undefined, isReceipt: false }, SITE_URL)

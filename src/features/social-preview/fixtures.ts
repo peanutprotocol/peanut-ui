@@ -21,6 +21,10 @@ export const EDGE = {
     longNote: 'Gracias por el asado del sábado, la próxima invito yo sin falta',
 } as const
 
+const KONRAD: Person = { name: 'konrad' }
+// the mock's badge: MOST_RESTAURANTS_DEVCON draws public/badges/foodie.svg
+const FOODIE = { code: 'MOST_RESTAURANTS_DEVCON', name: 'Foodie' }
+
 export const FIXTURES: PreviewFixture[] = [
     // D-A in its four languages (mock parity)
     { id: 'D-A.en', subject: { kind: 'default', locale: 'en' } },
@@ -213,6 +217,35 @@ export const FIXTURES: PreviewFixture[] = [
     // the widest 12-character handle the signup rule allows
     { id: 'P.long-name', subject: { kind: 'profile', person: { name: 'mmmmmmmmmmmm' }, initiatorLocale: 'pt-BR' } },
     { id: 'P.short-name', subject: { kind: 'profile', person: { name: 'hugo' }, initiatorLocale: 'es-AR' } },
+
+    // I1 invite, in the inviter's language (mock parity: es-AR)
+    { id: 'I1', subject: { kind: 'invite', inviter: KONRAD, initiatorLocale: 'es-AR' } },
+    { id: 'I1.en', subject: { kind: 'invite', inviter: KONRAD, initiatorLocale: 'en' } },
+    { id: 'I1.es-419', subject: { kind: 'invite', inviter: KONRAD, initiatorLocale: 'es-MX' } },
+    { id: 'I1.pt-BR', subject: { kind: 'invite', inviter: KONRAD, initiatorLocale: 'pt-BR' } },
+    // no stored language: English
+    { id: 'I1.no-locale', subject: { kind: 'invite', inviter: KONRAD } },
+    { id: 'I1.long-name', subject: { kind: 'invite', inviter: EDGE.longName, initiatorLocale: 'pt-BR' } },
+    { id: 'I1.address', subject: { kind: 'invite', inviter: EDGE.address } },
+    // I4 badge (mock parity: en, the Foodie badge)
+    { id: 'I4', subject: { kind: 'invite', inviter: KONRAD, badge: FOODIE, initiatorLocale: 'en' } },
+    { id: 'I4.es-419', subject: { kind: 'invite', inviter: KONRAD, badge: FOODIE, initiatorLocale: 'es' } },
+    { id: 'I4.es-AR', subject: { kind: 'invite', inviter: KONRAD, badge: FOODIE, initiatorLocale: 'es-AR' } },
+    { id: 'I4.pt-BR', subject: { kind: 'invite', inviter: KONRAD, badge: FOODIE, initiatorLocale: 'pt-BR' } },
+    {
+        id: 'I4.long-names',
+        subject: {
+            kind: 'invite',
+            inviter: EDGE.longName,
+            badge: { code: 'MOST_RESTAURANTS_DEVCON', name: 'Most Restaurants at Devconnect Buenos Aires' },
+            initiatorLocale: 'es-AR',
+        },
+    },
+    // PNG badge art
+    {
+        id: 'I4.png-art',
+        subject: { kind: 'invite', inviter: KONRAD, badge: { code: 'OFFRAMP_USER', name: 'Offramp' } },
+    },
 ]
 
 function page(

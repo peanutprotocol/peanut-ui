@@ -122,10 +122,15 @@ export const usersApi = {
         return { status: decoded.data.found ? 'found' : 'not-found' }
     },
 
-    getByUsername: async (username: string): Promise<ApiUser> => {
+    /** `init` lets link previews read the public profile without the viewer's session, in a given language. */
+    getByUsername: async (
+        username: string,
+        init: { includeAuth?: boolean; headers?: Record<string, string>; timeoutMs?: number } = {}
+    ): Promise<ApiUser> => {
         // a handle from a url must stay one path segment
         const response = await serverFetch(`/users/username/${encodeURIComponent(username)}`, {
             method: 'GET',
+            ...init,
         })
         // An unknown or deactivated handle 404s. Resolving with that body let the
         // error pass as a profile, and the person cache kept it for minutes.

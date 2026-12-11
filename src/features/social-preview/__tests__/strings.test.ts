@@ -4,7 +4,7 @@ import es419 from '@/i18n/app/messages/es-419.marketing.json'
 import esAR from '@/i18n/app/messages/es-AR.marketing.json'
 import ptBR from '@/i18n/app/messages/pt-BR.marketing.json'
 import { KNERD_CHARSET } from '../format'
-import { cardStrings, resolveCardStrings, type Catalogs, type StringKind } from '../strings'
+import { cardStrings, fillIn, resolveCardStrings, type Catalogs, type StringKind } from '../strings'
 import { CARD_LOCALES } from '../types'
 
 const REAL: Catalogs = {
@@ -30,6 +30,15 @@ const fixture = (tag: string) => ({
         },
     },
     profile: { lead: `${tag} lead`, with: `${tag} with`, title: `${tag} title`, description: `${tag} description` },
+    invite: { intro: `${tag} intro`, word: `${tag} W`, cta: `${tag} cta`, title: `${tag} title` },
+    badge: {
+        kickerTop: `${tag} K1`,
+        kickerBottom: `${tag} K2`,
+        line: `${tag} line`,
+        cta: `${tag} cta`,
+        title: `${tag} title`,
+        description: `${tag} description`,
+    },
 })
 const fixtureCatalogs = (): Catalogs => ({
     en: fixture('en'),
@@ -103,7 +112,7 @@ describe('shipped catalogs', () => {
         const knerdWords: string[] = []
         const walk = (node: unknown, key = '') => {
             if (typeof node === 'string') {
-                if (key === 'word' || key === 'kicker') knerdWords.push(node)
+                if (/^(word|kicker)/.test(key)) knerdWords.push(node)
             } else if (node && typeof node === 'object') {
                 for (const [k, v] of Object.entries(node)) walk(v, k)
             }
@@ -112,5 +121,14 @@ describe('shipped catalogs', () => {
         expect(knerdWords.length).toBeGreaterThan(0)
         const outside = knerdWords.filter((word) => [...word.toUpperCase()].some((ch) => !KNERD_CHARSET.has(ch)))
         expect(outside).toEqual([])
+    })
+})
+
+describe('fillIn', () => {
+    it('puts each value into its placeholder and leaves unknown ones as they are', () => {
+        expect(fillIn('{name} desbloqueó {badge} en Peanut', { name: 'konrad', badge: 'Foodie' })).toBe(
+            'konrad desbloqueó Foodie en Peanut'
+        )
+        expect(fillIn('{name} and {other}', { name: 'ana' })).toBe('ana and {other}')
     })
 })

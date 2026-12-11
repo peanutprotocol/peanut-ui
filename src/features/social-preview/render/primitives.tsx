@@ -362,3 +362,27 @@ export function siteBand(line: string): ReactElement[] {
             : []),
     ]
 }
+
+/** cta_band(): yellow call-to-action band across the bottom, the main line centred, an optional smaller line under it. */
+export function CtaBand({ main, sub }: { main: string; sub?: string }) {
+    return (
+        <div
+            style={abs(0, 514, CARD_WIDTH, 116, {
+                boxSizing: 'border-box',
+                background: COLORS.yellow,
+                borderTop: `3px solid ${COLORS.ink}`,
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: 4,
+                fontFamily: 'Montserrat',
+                color: COLORS.ink,
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap',
+            })}
+        >
+            <div style={{ display: 'flex', fontSize: 42, fontWeight: 800 }}>{main}</div>
+            {sub ? <div style={{ display: 'flex', fontSize: 24, fontWeight: 600 }}>{sub}</div> : null}
+        </div>
+    )
+}

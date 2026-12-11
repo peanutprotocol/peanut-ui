@@ -379,6 +379,9 @@ let nextConfig = {
             './src/assets/cards/peanut-card-hand.svg',
             './public/icons/peanut-icon.svg',
             './public/scribble.svg',
+            // badge art for the badge card (I4), named by src/types/badge-assets.json
+            './public/badges/*.svg',
+            './public/badges/*.png',
         ],
         '/go/[...key]': ['./src/content/content/go-links/*.json'],
     },

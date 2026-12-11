@@ -12,8 +12,8 @@ import type { CardLocale } from './types'
  * namespace of the small marketing catalogs, so the 330 KB app catalogs stay
  * out of the server bundles (plan section 3.1).
  *
- * Leaf keys named `word` or `kicker` are Knerd lettering; a unit test keeps
- * them inside the Knerd font's character set.
+ * Leaf keys whose name starts with `word` or `kicker` are Knerd lettering; a
+ * unit test keeps them inside the Knerd font's character set.
  */
 
 export type SocialPreviewCatalog = typeof en.socialPreview

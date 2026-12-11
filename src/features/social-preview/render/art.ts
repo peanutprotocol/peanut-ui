@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { badgeArtFile } from '../badge-art'
+import type { BadgeArtKey } from '../types'
 
 /*
  * Every image a card draws, as committed repo files. Art is never drawn in
@@ -39,7 +41,8 @@ export const ART_FILES = {
     scribble: 'public/scribble.svg',
 } as const
 
-export type ArtKey = keyof typeof ART_FILES
+/** A fixed art file, or a badge's art (public/badges, through the badge manifest) */
+export type ArtKey = keyof typeof ART_FILES | BadgeArtKey
 /** A data URI and the file's natural size, for contain-fitting inside a box */
 export type Art = { src: string; width: number; height: number }
 
@@ -51,13 +54,20 @@ const loaded = new Map<ArtKey, Art>()
 export function art(key: ArtKey): Art {
     const cached = loaded.get(key)
     if (cached) return cached
-    const file = ART_FILES[key]
+    const file = artFile(key)
     const bytes = readFileSync(path.join(process.cwd(), file))
     const ext = path.extname(file) as keyof typeof MIME
     const [width, height] = ext === '.svg' ? svgSize(bytes.toString('utf8')) : rasterSize(bytes)
     const entry = { src: `data:${MIME[ext]};base64,${bytes.toString('base64')}`, width, height }
     loaded.set(key, entry)
     return entry
+}
+
+function artFile(key: ArtKey): string {
+    if (!key.startsWith('badge:')) return ART_FILES[key as keyof typeof ART_FILES]
+    const file = badgeArtFile(key.slice('badge:'.length))
+    if (!file) throw new Error(`social preview art: no drawable art for ${key}`)
+    return file
 }
 
 function svgSize(svg: string): [number, number] {

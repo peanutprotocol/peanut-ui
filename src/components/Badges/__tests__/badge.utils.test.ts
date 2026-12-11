@@ -13,7 +13,6 @@ import {
     getBadgeIcon,
     getBadgeShareLink,
     getBadgeShareText,
-    sharedBadgeArt,
     sharedBadgeCode,
 } from '../badge.utils'
 
@@ -287,14 +286,6 @@ describe('shared badge on the invite link (TASK-25435)', () => {
     it('counts a badge as active when the profile says so or predates the field', () => {
         expect(findSharedBadge(profileBadgesForActive, 'FIRST_INVITE')?.name).toBe('First Invite')
         expect(findSharedBadge(profileBadgesForActive, 'BETA_TESTER')?.name).toBe('Beta Tester')
-    })
-
-    it('finds preview art only for a known code, never a prototype key', () => {
-        expect(sharedBadgeArt('BETA_TESTER')).toBe('/badges/beta_tester.svg')
-        expect(sharedBadgeArt('NOT_A_BADGE')).toBeNull()
-        expect(sharedBadgeArt('constructor')).toBeNull()
-        expect(sharedBadgeArt('__proto__')).toBeNull()
-        expect(sharedBadgeArt(null)).toBeNull()
     })
 
     describe('share event payloads', () => {

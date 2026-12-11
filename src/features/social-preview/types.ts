@@ -109,6 +109,9 @@ export type HeadlineArt =
 
 type Base = { v: 1; audience: Audience; locale: CardLocale; alt: string }
 
+/** A badge's committed art, by badge code (render/art.ts resolves it) */
+export type BadgeArtKey = `badge:${string}`
+
 // One member per template. Each card PR adds its template here and to CARD_TEMPLATES.
 export type CardSpec = Base &
     (
@@ -133,6 +136,7 @@ export type CardSpec = Base &
         | { t: 'blog'; ground: Ground; chip: string; kicker?: string; title: string; art: ArtKey; meta: string } // B-A
         | { t: 'app'; intro: string; kicker: [string, string]; footer: string } // I5
         | { t: 'profile'; lead: string; name: string; with: string } // P
+        | { t: 'invite'; intro: string; word: string; tagline: [string, string]; cta: string } // I1
     )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
@@ -147,6 +151,8 @@ export const CARD_TEMPLATES: Record<CardSpec['t'], true> = {
     blog: true,
     app: true,
     profile: true,
+    invite: true,
+    badge: true,
 }
 
 export type CardResult = {

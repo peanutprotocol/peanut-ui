@@ -119,10 +119,15 @@ export function cardName(person: Person): string | null {
 
 const shortAddress = (address: string) => `${address.slice(0, 6)}…${address.slice(-4)}`
 
+/** The text with every character Montserrat cannot draw turned into a space, and spaces collapsed. */
+export function printable(text?: string | null): string {
+    const kept = [...(text ?? '')].map((ch) => (MONTSERRAT_CHARSET.has(ch) ? ch : ' ')).join('')
+    return kept.replace(/\s+/g, ' ').trim()
+}
+
 /** A payment note as a card quotes it, or undefined when nothing printable is left. */
 export function cardNote(note?: string | null): string | undefined {
-    const kept = [...(note ?? '')].map((ch) => (MONTSERRAT_CHARSET.has(ch) ? ch : ' ')).join('')
-    const clean = kept.replace(/\s+/g, ' ').trim()
+    const clean = printable(note)
     return clean ? `“${cut(clean, NOTE_MAX)}”` : undefined
 }
 

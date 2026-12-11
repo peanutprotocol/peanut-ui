@@ -14,6 +14,8 @@ import { NumberCard } from './templates/number'
 import { PlainCard } from './templates/plain'
 import { StoryCard } from './templates/story'
 import { ProfileCard } from './templates/profile'
+import { BadgeCard } from './templates/badge'
+import { InviteCard } from './templates/invite'
 
 type Template = CardSpec['t']
 type SpecOf<T extends Template> = Extract<CardSpec, { t: T }>
@@ -30,6 +32,8 @@ const TEMPLATES: { [T in Template]: (spec: SpecOf<T>) => ReactElement } = {
     blog: (spec) => <BlogCard spec={spec} />,
     app: (spec) => <AppCard spec={spec} />,
     profile: (spec) => <ProfileCard spec={spec} />,
+    invite: (spec) => <InviteCard spec={spec} />,
+    badge: (spec) => <BadgeCard spec={spec} />,
 }
 
 export type CardFormat = 'png' | 'jpeg'
@@ -46,6 +50,8 @@ export const CARD_FORMAT: Record<Template, CardFormat> = {
     blog: 'png',
     app: 'png',
     profile: 'png',
+    invite: 'png',
+    badge: 'png',
 }
 
 /**

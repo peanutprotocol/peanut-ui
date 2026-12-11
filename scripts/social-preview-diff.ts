@@ -12,7 +12,7 @@
 // and <out>/report.json.
 //
 // ROUTES: checks that real pages carry the expected card.
-//   npx tsx scripts/social-preview-diff.ts --base http://localhost:3081 --routes /=default,/es-ar=default --out /tmp/sp-routes
+//   npx tsx scripts/social-preview-diff.ts --base http://localhost:3081 --routes /=default,/invite?code=x=invite --out /tmp/sp-routes
 // Reads og:image from each page's head (as a crawler), opens the token with
 // the development key, checks the template id, and adds the render to the
 // contact sheet for a person to look at clipped or overflowing text.
@@ -66,6 +66,10 @@ const MASKS: Record<string, Mask[]> = {
         { l: 46, t: 57, w: 558, h: 159 },
         { l: 46, t: 230, w: 385, h: 159 },
     ],
+    // I1: the PEANUT box. The square rule fits it to 600 px (153 px) where the
+    // mock drew 170 px across x 276-918. The box is the reference's ink + 8 px,
+    // so the star and the mascot beside it are still compared.
+    I1: [{ l: 268, t: 160, w: 658, h: 152 }],
 }
 const MASK_FILL = [128, 128, 128, 255]
 
@@ -165,7 +169,9 @@ async function diffIds(ids: string[]): Promise<Row[]> {
 async function checkRoutes(pairs: string[]): Promise<Row[]> {
     const rows: Row[] = []
     for (const pair of pairs) {
-        const [route, template] = pair.split('=')
+        // the template id follows the last "=", so a route may carry a query (/invite?code=x)
+        const at = pair.lastIndexOf('=')
+        const [route, template] = [pair.slice(0, at), pair.slice(at + 1)]
         const html = (
             await fetchBytes(new URL(route, values.base).href, { headers: { 'user-agent': CRAWLER_UA } })
         ).toString('utf8')

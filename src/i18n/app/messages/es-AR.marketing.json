@@ -134,6 +134,13 @@
         "profile": {
             "lead": "Enviá o pedí dinero",
             "description": "Enviale o pedile dinero a {name} con un toque."
+        },
+        "invite": {
+            "cta": "Tocá para sumarte"
+        },
+        "badge": {
+            "cta": "Conseguí la tuya",
+            "description": "Sumate a Peanut y conseguí la tuya."
         }
     }
 }
