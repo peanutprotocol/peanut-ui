@@ -954,12 +954,111 @@ describe('an unchanged bundle ships nothing, and any doubt releases', () => {
         expect(ota).toContain('name: ota-bundle-unchanged-${{ github.run_id }}')
         expect(native).toContain('name: ota-bundle-unchanged-${{ github.event.workflow_run.id }}')
         expect(native).toContain('artifacts?name=ota-bundle-unchanged-$OTA_RUN_ID')
-        expect(native.match(/needs\.resolve\.outputs\.ota_unchanged != 'true'/g)).toHaveLength(2)
+        expect(native.match(/needs\.resolve\.outputs\.skip_store_build != 'true'/g)).toHaveLength(2)
+        expect(native.match(/if: steps\.store_build\.outputs\.skip != 'true'/g)).toHaveLength(3)
+        expect(native).toContain("OTA_UNCHANGED: ${{ steps.ota_unchanged.outputs.found || '' }}")
         for (const name of ['Look for', 'Read', 'Verify']) {
             const step = native.indexOf(`- name: ${name} the unchanged-bundle OTA marker`)
             expect(native.slice(step, native.indexOf('\n            - ', step + 1))).toContain(
                 'continue-on-error: true'
             )
         }
+    })
+})
+
+/*
+ * Store builds follow the sprint: Release 173 ships 1.73.0. Before this, every
+ * main merge built for the stores and the store went 1.51 to 1.58 in one week.
+ * Only the release merge that opens the sprint line, a changed native surface,
+ * or a manual dispatch may use a store version.
+ */
+describe('a store build only for a sprint release or a native change', () => {
+    const native = fs.readFileSync(path.join(workflowsDir, 'release-native.yml'), 'utf8')
+
+    function decisionShell() {
+        const step = native.indexOf('- name: Decide whether this push needs a store build')
+        const runStart = native.indexOf('run: |', step)
+        const nextStep = native.indexOf('\n            # Stop when main moved', runStart)
+        return native
+            .slice(runStart + 'run: |\n'.length, nextStep)
+            .split('\n')
+            .map((line) => line.replace(/^ {18}/, ''))
+            .join('\n')
+    }
+
+    function decide({
+        event = 'workflow_run',
+        conclusion = 'success',
+        unchanged = '',
+        headRef = 'dev',
+        ghFails = false,
+        next = '1.73.0',
+    } = {}) {
+        const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'store-build-decision-'))
+        const script = `
+            gh() {
+                printf '%s\\n' "$*" >> "$CALLS"
+                [ "$GH_FAILS" = true ] && return 1
+                [ -z "$HEAD_REF" ] || printf '%s\\n' "$HEAD_REF"
+            }
+            node() {
+                [ "$*" = 'scripts/release-version.mjs native' ] || return 1
+                printf '%s\\n' "$NEXT"
+            }
+            ${decisionShell()}
+        `
+        const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+            cwd: dir,
+            encoding: 'utf8',
+            env: {
+                ...process.env,
+                GITHUB_EVENT_NAME: event,
+                GITHUB_OUTPUT: path.join(dir, 'output'),
+                GITHUB_REPOSITORY: 'peanutprotocol/peanut-ui',
+                OTA_CONCLUSION: event === 'workflow_run' ? conclusion : '',
+                OTA_UNCHANGED: unchanged,
+                SOURCE_SHA: 'a'.repeat(40),
+                HEAD_REF: headRef,
+                GH_FAILS: String(ghFails),
+                NEXT: next,
+                CALLS: path.join(dir, 'calls'),
+            },
+        })
+        const read = (file) =>
+            fs.existsSync(path.join(dir, file)) ? fs.readFileSync(path.join(dir, file), 'utf8') : ''
+        const outcome = { status: result.status, skip: read('output').includes('skip=true'), calls: read('calls') }
+        fs.rmSync(dir, { recursive: true, force: true })
+        return outcome
+    }
+
+    it.each([
+        ['the weekly release merge from dev that opens the sprint line', {}],
+        ['a point release from a release branch that opens the line', { headRef: 'release/173.1' }],
+        ['a manual dispatch, even of a hotfix', { event: 'workflow_dispatch', headRef: 'hotfix/x' }],
+        ['a hotfix whose native surface changed', { conclusion: 'failure', headRef: 'hotfix/x' }],
+        ['a commit whose PR cannot be read', { ghFails: true }],
+    ])('builds for %s', (_case, options) => {
+        const result = decide(options)
+        expect(result.status).toBe(0)
+        expect(result.skip).toBe(false)
+    })
+
+    it.each([
+        ['a hotfix', { headRef: 'hotfix/itms-91064-privacy-manifest' }],
+        ['a landing-page PR', { headRef: 'feat/palermo-poster-page' }],
+        ['a commit no PR merged', { headRef: '' }],
+        ['a second release merge in the sprint', { next: '1.73.3' }],
+        ['a release whose bundle production already serves', { unchanged: 'true' }],
+    ])('ships %s by OTA only', (_case, options) => {
+        const result = decide(options)
+        expect(result.status).toBe(0)
+        expect(result.skip).toBe(true)
+    })
+
+    it('asks GitHub for the PR merged as exactly this commit into main', () => {
+        const { calls } = decide()
+        expect(calls).toContain(`repos/peanutprotocol/peanut-ui/commits/${'a'.repeat(40)}/pulls`)
+        expect(calls).toContain(`select(.merge_commit_sha == "${'a'.repeat(40)}" and .base.ref == "main")`)
+        expect(native).toContain('pull-requests: read')
     })
 })
