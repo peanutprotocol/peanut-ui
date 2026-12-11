@@ -132,10 +132,17 @@ describe('release version resolver', () => {
             }
         })
 
-        it('refuses a reserved version too far ahead to be a half-release', () => {
+        // Failed OTA runs leave untagged uploads in the line; the OTA counter
+        // was never bounded, so neither is this.
+        it('counts past any number of untagged uploads in the newest store line', () => {
             const dir = repo('1.0.53', { tags: ['v1.73.0', 'ota-1.73.1'] })
-            expect(run(dir, ['native', '--reserved', '1.73.4', ...SPRINT_173]).stdout.trim()).toBe('1.73.5')
-            for (const reserved of ['1.73.5', '1.74.0', '2.1.0', 'garbage']) {
+            expect(run(dir, ['native', '--reserved', '1.73.7-ios', ...SPRINT_173]).stdout.trim()).toBe('1.73.8')
+        })
+
+        it('refuses a reserved version too far ahead to be a half-release', () => {
+            const dir = repo('1.0.53', { tags: ['v1.72.0', 'ota-1.72.1'] })
+            expect(run(dir, ['native', '--reserved', '1.73.2', ...SPRINT_173]).stdout.trim()).toBe('1.73.3')
+            for (const reserved of ['1.73.3', '1.74.0', '2.1.0', 'garbage']) {
                 const result = run(dir, ['native', '--reserved', reserved, ...SPRINT_173])
                 expect(result.status).toBe(1)
             }
@@ -222,9 +229,15 @@ describe('release version resolver', () => {
             expect(run(dir, ['ota', '--current', '1.10.0']).stdout.trim()).toBe('1.10.3')
         })
 
-        it('refuses a channel too far ahead of every tag, or in a later sprint', () => {
+        it('keeps counting past failed uploads in the newest store line', () => {
             const dir = repo('1.0.53', { tags: ['v1.73.0', 'ota-1.73.1'] })
-            for (const current of ['1.73.5', '1.74.0']) {
+            expect(run(dir, ['ota', '--current', '1.73.6-ios', ...SPRINT_173]).stdout.trim()).toBe('1.73.7')
+        })
+
+        it('refuses a channel too far ahead of every tag, or in a later sprint', () => {
+            const dir = repo('1.0.53', { tags: ['v1.72.0', 'ota-1.72.1'] })
+            expect(run(dir, ['ota', '--current', '1.73.2', ...SPRINT_173]).stdout.trim()).toBe('1.73.3')
+            for (const current of ['1.73.3', '1.74.0']) {
                 const result = run(dir, ['ota', '--current', current, ...SPRINT_173])
                 expect(result.status).toBe(1)
                 expect(result.stderr).toMatch(/ahead of the newest native build/)

@@ -126,9 +126,12 @@ function sprintLine(now) {
 
 // The Capgo version `held` (a channel's bundle or the highest upload) as
 // { line, n }, when it sits above the newest store build of this major — the
-// only case in which it can still collide with a number we hand out. A
-// half-release can leave one there; anything in a later sprint than today, or
-// more than MAX_UNTAGGED_BUILDS past the tags of its line, is a wrong read.
+// only case in which it can still collide with a number we hand out. Inside the
+// newest store build's line any number is plausible: failed OTA runs leave
+// untagged uploads there, and the OTA counter never had a bound. Above that
+// line only a half-release can leave one; anything in a later sprint than
+// today, or more than MAX_UNTAGGED_BUILDS past the tags of its line, is a wrong
+// read.
 function heldAbove(major, held, label, currentLine) {
     if (held === undefined || held === 'builtin') return null
     const match = CHANNEL_SEMVER.exec(held)
@@ -137,10 +140,14 @@ function heldAbove(major, held, label, currentLine) {
     if (heldMajor < major) return null
     const newest = newestNativeOf(major)
     if (newest && heldMajor === major && compare([line, n], [newest.line, newest.n]) <= 0) return null
-    if (heldMajor > major || line > currentLine || n > highestUsed(major, line) + MAX_UNTAGGED_BUILDS) {
+    if (
+        heldMajor > major ||
+        line > currentLine ||
+        (line > (newest?.line ?? 0) && n > highestUsed(major, line) + MAX_UNTAGGED_BUILDS)
+    ) {
         throw new Error(
             `${label} ${held} is ahead of the newest native build ${newest?.version ?? 'none'} by more than ` +
-                `${MAX_UNTAGGED_BUILDS} untagged builds of its line, or in a later sprint than ${currentLine + 100} — ` +
+                `${MAX_UNTAGGED_BUILDS} untagged builds, or in a later sprint than ${currentLine + 100} — ` +
                 'refusing to guess a version that devices would refuse'
         )
     }
