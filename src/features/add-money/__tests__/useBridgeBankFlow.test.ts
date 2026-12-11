@@ -90,6 +90,7 @@ jest.mock('@/hooks/useSumsubKycFlow', () => ({
 
 const mockPaperworkEntryRoute = jest.fn()
 jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    ...jest.requireActual('@/features/paperwork-verification/paperworkVerificationEntry'),
     paperworkVerificationEntryRoute: (...args: unknown[]) => mockPaperworkEntryRoute(...args),
     paperworkVerificationFeaturePath: (feature: string) => `/verify?mode=reverify&feature=${feature}`,
 }))

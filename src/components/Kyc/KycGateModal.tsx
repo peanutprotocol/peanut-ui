@@ -292,7 +292,9 @@ export const KycGateModal = ({
                       },
                       control: 'support',
                   }
-                : { label: tCommon('close'), onClick: onClose, control: 'close' }
+                : presentation === 'page'
+                  ? { label: tCommon('gotIt'), onClick: onClose, control: 'got_it' }
+                  : undefined
             : undefined
 
     const onCta = () => {

@@ -1424,6 +1424,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                         const opened = await sumsubFlow.handleFixableRejection(mantecaRejection)
                         if (opened) setShowKycModal(false)
                     } else {
+                        // Legacy identity initiation retired; route to Smart Paperwork /verify without changing recovery transitions.
                         const path = await paperworkVerificationEntryRoute({
                             intent: 'LATAM',
                             targetCountry: selectedCountry?.id,
