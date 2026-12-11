@@ -63,6 +63,7 @@ type RequestRead = Pick<
     Pick<TRequestResponse, 'recipientAddress' | 'totalCollectedAmount' | 'initiatorLocale'> & {
         username?: string
         payers: number
+        paidOff: boolean
     }
 
 /** The public read of GET /requests/:uuid, only the fields a card prints */
@@ -84,6 +85,8 @@ function parseRequest(body: unknown): RequestRead | null {
         totalCollectedAmount: typeof body.totalCollectedAmount === 'number' ? body.totalCollectedAmount : 0,
         // the public read lists only the charges that were paid
         payers: Array.isArray(body.charges) ? body.charges.length : 0,
+        // the API stamps paidAt when it closes a request that is paid off, bank transfers included
+        paidOff: typeof body.paidAt === 'string',
         // initiatorLocale arrives with peanut-api-ts#2550; until then the card is English
         initiatorLocale: text(body.initiatorLocale),
     }
@@ -92,8 +95,8 @@ function parseRequest(body: unknown): RequestRead | null {
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null)
 
 /**
- * A request link (?id=): M1 before anyone paid, M2 once someone did, the
- * closed card once it closed. A request asked in another currency shows that
+ * A request link (?id=): M1 before anyone paid, M2 once someone did (at
+ * 100 % once it is paid off), the closed card once it closed unpaid. A request asked in another currency shows that
  * currency; what came in (always dollars) is turned into it at the request's
  * own rate, so the bar compares like with like.
  */
@@ -112,9 +115,11 @@ async function requestSubject(uuid: string): Promise<PreviewSubject> {
         : decimal(request.tokenAmount)
           ? { amount: request.tokenAmount, currency: 'USD' }
           : undefined
-    const collected = request.totalCollectedAmount
-    const received: Money | undefined =
-        collected > 0 ? { amount: String(fiat ? collected / rate : collected), currency: fiat ?? 'USD' } : undefined
+    const collected = fiat ? request.totalCollectedAmount / rate : request.totalCollectedAmount
+    // a paid-off request shows its full amount: bank money is owner-only on this read, and a lossy
+    // rail may close it a fraction of a cent short (plan 3.2: paid in full is M2 at 100 %)
+    const shown = request.paidOff && asked ? Math.max(collected, Number(asked.amount)) : collected
+    const received: Money | undefined = shown > 0 ? { amount: String(shown), currency: fiat ?? 'USD' } : undefined
     return {
         kind: 'request',
         status: request.status === 'OPEN' ? 'open' : 'closed',

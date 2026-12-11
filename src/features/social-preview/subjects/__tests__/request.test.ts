@@ -116,8 +116,35 @@ describe('loadRequestSubject', () => {
         })
 
         it('reads a closed request as closed', async () => {
-            answer(200, { ...REQUEST, status: 'CLOSED' })
-            expect(await loadRequestSubject({ id: REQUEST_ID })).toMatchObject({ kind: 'request', status: 'closed' })
+            answer(200, { ...REQUEST, status: 'CLOSED', paidAt: null })
+            expect(await loadRequestSubject({ id: REQUEST_ID })).toMatchObject({
+                kind: 'request',
+                status: 'closed',
+                received: undefined,
+            })
+        })
+
+        it('reads a paid-off request as fully received, bank money and a lossy rail’s cent included', async () => {
+            // paid by bank transfer: the public read counts no charge money
+            answer(200, { ...REQUEST, status: 'CLOSED', paidAt: '2026-12-08T14:05:00.000Z' })
+            expect(await loadRequestSubject({ id: REQUEST_ID })).toMatchObject({
+                status: 'closed',
+                received: { amount: '120', currency: 'USD' },
+            })
+            answer(200, {
+                ...REQUEST,
+                status: 'CLOSED',
+                paidAt: '2026-12-08T14:05:00.000Z',
+                totalCollectedAmount: 119.99,
+            })
+            expect(await loadRequestSubject({ id: REQUEST_ID })).toMatchObject({
+                received: { amount: '120', currency: 'USD' },
+            })
+            // more than asked stays what came in
+            answer(200, { ...REQUEST, status: 'CLOSED', paidAt: '2026-12-08T14:05:00.000Z', totalCollectedAmount: 130 })
+            expect(await loadRequestSubject({ id: REQUEST_ID })).toMatchObject({
+                received: { amount: '130', currency: 'USD' },
+            })
         })
 
         it('reads an API without initiatorLocale (before peanut-api-ts#2550) as no language', async () => {

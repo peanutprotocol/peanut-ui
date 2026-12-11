@@ -9,7 +9,8 @@ type Request = SubjectOf<'request'>
 /**
  * A request link (/<user>/<amount>, /pay/…, ?id=<request>, ?chargeId=<charge>),
  * in the requester's language (ruling 2). Plan section 3.2:
- * - closed: the closed card, with the requester's name and no amount;
+ * - closed before it was paid in full: the closed card, with the requester's
+ *   name and no amount; paid in full (the API then closes it): M2 at 100 %;
  * - open, anything received: M2, the pot, with the goal and bar only when an
  *   amount was asked. A request shared in a group shows how far it got, and
  *   never names a payer (the API keeps payer names owner-only);
@@ -20,15 +21,20 @@ type Request = SubjectOf<'request'>
 export function requestCard(subject: Request, locale: CardLocale): CardResult {
     const name = cardName(subject.requester)
     if (!name) return unreadableCard()
-    if (subject.status === 'closed') return closedRequestCard(name, locale)
     const received = positive(subject.received)
     const asked = positive(subject.asked)
+    // the API closes a request once it is paid off; paid in full still shows M2 at 100 % (plan 3.2)
+    if (subject.status === 'closed' && !(received && asked && paidInFull(received, asked))) {
+        return closedRequestCard(name, locale)
+    }
     if (received) return potCard(subject, name, received, asked, locale)
     if (asked) return askCard(subject, name, asked, locale)
     return profileCard({ kind: 'profile', person: subject.requester, initiatorLocale: subject.initiatorLocale }, locale)
 }
 
 const positive = (money?: Money): Money | undefined => (money && Number(money.amount) > 0 ? money : undefined)
+const paidInFull = (received: Money, asked: Money): boolean =>
+    received.currency === asked.currency && Number(received.amount) >= Number(asked.amount)
 
 /** M1: one amount asked, nothing paid yet */
 function askCard(subject: Request, name: string, asked: Money, locale: CardLocale): CardResult {
@@ -101,7 +107,7 @@ function potCard(
     }
 }
 
-/** A request the requester closed, or one paid in full and closed: no amount, no payer */
+/** A request the requester closed before it was paid in full: no amount, no payer */
 function closedRequestCard(name: string, locale: CardLocale): CardResult {
     const { locale: cardLocale, strings } = resolveCardStrings('requestClosed', locale)
     const title = cut(strings.card.title, TITLE_MAX)

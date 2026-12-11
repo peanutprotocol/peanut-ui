@@ -139,6 +139,11 @@ describe('a request someone paid into (M2)', () => {
         expect(spec).toMatchObject({ t: 'pot', progress: 1, amount: 'USD 130' })
     })
 
+    it('shows a request the API closed once it was paid off as a full bar, not the closed card', () => {
+        const { spec } = specOf(paidInto({ status: 'closed', received: { amount: '120', currency: 'USD' } }))
+        expect(spec).toMatchObject({ t: 'pot', progress: 1, amount: 'USD 120', goal: 'of USD 120' })
+    })
+
     it('has no goal and no bar when no amount was asked', () => {
         const { preview, spec } = specOf(paidInto({ asked: undefined }))
 

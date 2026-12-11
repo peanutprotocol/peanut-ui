@@ -168,6 +168,8 @@ export const FIXTURES: PreviewFixture[] = [
     // one payer reads in the singular; a request paid in full shows a full bar, never a receipt
     { id: 'M2.one-payer', subject: pot('en', { received: { amount: '30', currency: 'USD' }, payers: 1 }) },
     { id: 'M2.full', subject: pot('pt-BR', { received: { amount: '120', currency: 'USD' } }) },
+    // the API closes a request once it is paid off: still M2 at 100 %, not the closed card
+    { id: 'M2.paid-off', subject: pot('en', { status: 'closed', received: { amount: '120', currency: 'USD' } }) },
     {
         id: 'M2.five-digit',
         subject: pot('es-AR', {
