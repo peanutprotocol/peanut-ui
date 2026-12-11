@@ -3998,7 +3998,8 @@
                 "actingAsIntermediary": "Who you send money for",
                 "nationality": "Your nationality",
                 "maritalStatus": "Marital status",
-                "sex": "Gender"
+                "sex": "Gender",
+                "foreignTaxCountry": "Country of tax residence"
             },
             "jobNone": {
                 "last": "None in the last 5 years",
@@ -4153,7 +4154,11 @@
                 "isFatca": "I’m a US citizen or tax resident",
                 "isFep": "I must report to the UIF",
                 "cityOfBirth": "City of birth",
-                "fullName": "Full name"
+                "fullName": "Full name",
+                "dateOfBirth": "Date of birth",
+                "hasForeignTaxRegistration": "Tax resident in another country",
+                "foreignTaxCountry": "Country of tax residence",
+                "foreignTaxId": "Foreign tax number"
             },
             "tax": {
                 "title": {
@@ -4204,6 +4209,7 @@
                 "invalidCountry": "Choose a country from the list.",
                 "tooLong": "That’s too long. Keep it under 100 characters.",
                 "invalidText": "Use only letters, numbers and punctuation.",
+                "invalidDate": "Enter a valid date (YYYY-MM-DD), 18 or older.",
                 "invalidPostalCode": "Enter a 6-digit postal code.",
                 "invalid": "Check this answer.",
                 "retry": "We couldn’t save that. Check your connection and try again.",
@@ -5851,6 +5857,9 @@
             "identity_document": "ID document",
             "payment_purpose": "Reason for the payment",
             "sender_relationship": "How you know the sender",
+            "tax_id": "Tax number",
+            "birth_details": "Birth details",
+            "nationality": "Nationality",
             "other": "Other details"
         },
         "answerPlaceholder": "Your answer",

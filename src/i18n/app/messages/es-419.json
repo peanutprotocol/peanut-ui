@@ -3998,7 +3998,8 @@
                 "actingAsIntermediary": "En nombre de quién envías dinero",
                 "nationality": "Tu nacionalidad",
                 "maritalStatus": "Estado civil",
-                "sex": "Género"
+                "sex": "Género",
+                "foreignTaxCountry": "País de residencia fiscal"
             },
             "jobNone": {
                 "last": "Ninguno en los últimos 5 años",
@@ -4153,7 +4154,11 @@
                 "isFatca": "Tengo ciudadanía o residencia fiscal en EE. UU.",
                 "isFep": "Soy sujeto obligado ante la UIF",
                 "cityOfBirth": "Ciudad de nacimiento",
-                "fullName": "Nombre completo"
+                "fullName": "Nombre completo",
+                "dateOfBirth": "Fecha de nacimiento",
+                "hasForeignTaxRegistration": "Residencia fiscal en otro país",
+                "foreignTaxCountry": "País de residencia fiscal",
+                "foreignTaxId": "Número fiscal extranjero"
             },
             "tax": {
                 "title": {
@@ -4204,6 +4209,7 @@
                 "invalidCountry": "Elige un país de la lista.",
                 "tooLong": "Es demasiado largo. Usa menos de 100 caracteres.",
                 "invalidText": "Usa solo letras, números y signos de puntuación.",
+                "invalidDate": "Ingresa una fecha válida (AAAA-MM-DD), mayor de 18 años.",
                 "invalidPostalCode": "Ingresa un código postal de 6 dígitos.",
                 "invalid": "Revisa esta respuesta.",
                 "retry": "No pudimos guardarlo. Revisa tu conexión e inténtalo de nuevo.",
@@ -5851,6 +5857,9 @@
             "identity_document": "Documento de identidad",
             "payment_purpose": "Motivo del pago",
             "sender_relationship": "Relación con quien envió el dinero",
+            "tax_id": "Número fiscal",
+            "birth_details": "Datos de nacimiento",
+            "nationality": "Nacionalidad",
             "other": "Otros datos"
         },
         "answerPlaceholder": "Tu respuesta",

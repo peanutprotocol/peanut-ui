@@ -39,6 +39,7 @@ import { headsUpDeadline } from '@/utils/bridge-tasks.utils'
 import { upliftTriggerFromGate } from '@/utils/eea-uplift.utils'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { gateRemedy } from '@/utils/capability-gate'
+import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
 import { hasBridgeBankCorridor } from '@/components/AddWithdraw/bank-corridors'
 import { PointsAction } from '@/services/services.types'
 import { usePointsCalculation } from '@/hooks/usePointsCalculation'
@@ -255,7 +256,7 @@ export function useBridgeOfframpFlow() {
     // add-money/[country]/bank page: scope to the rail jurisdiction this page
     // actually withdraws to (PT/DE/… → EU SEPA; US → ACH; etc.) so a stuck
     // PENDING rail in an unrelated jurisdiction can't block this page.
-    const { gateFor, nextActions } = useCapabilities()
+    const { capabilities, gateFor, nextActions } = useCapabilities()
     const bankCountry = useMemo(() => railJurisdictionForBank(getCountryFromPath(country)?.id), [country])
     const countryFromPath = getCountryFromPath(country)
 
@@ -332,7 +333,13 @@ export function useBridgeOfframpFlow() {
     // gate's `advisory`). The rail works until that date, so the withdrawal never
     // waits on it: inside the heads-up window the review screen shows a notice, and the verification
     // starts from the Home and Accounts task cards (PendingVerificationTasks).
-    const advisoryDeadline = headsUpDeadline(gate.kind === 'ready' ? gate.advisory?.effectiveDate : undefined)
+    const bankRequest = capabilities?.features?.bank?.informationRequest
+    const advisoryDeadline = headsUpDeadline(
+        gate.kind === 'ready'
+            ? (gate.advisory?.effectiveDate ??
+                  (bankRequest?.state === 'open' ? (bankRequest.deadline ?? undefined) : undefined))
+            : undefined
+    )
     const [showKycModal, setShowKycModal] = useState(false)
     const [showProvideEmail, setShowProvideEmail] = useState(false)
 
@@ -442,6 +449,10 @@ export function useBridgeOfframpFlow() {
             const remedy = gateRemedy(gate)
             if (remedy === 'wait') {
                 pendingModal.open()
+                return
+            }
+            if (remedy === 'information-request' && gate.kind === 'fixable-rejection' && gate.informationRequestId) {
+                router.push(informationRequestHref(gate.informationRequestId))
                 return
             }
             if (remedy === 'accept-tos') {

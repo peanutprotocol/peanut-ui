@@ -52,7 +52,7 @@ describe('Rain first-use re-verification', () => {
         ).rejects.toMatchObject({ reverification: conflict })
         expect(mockFetchWithSentry).toHaveBeenCalledWith(
             expect.stringMatching(/\/rain\/verification\/resume$/),
-            expect.objectContaining({ headers: expect.objectContaining({ 'x-kyc-client': '3' }) }),
+            expect.objectContaining({ headers: expect.objectContaining({ 'x-kyc-client': '4' }) }),
             10_000
         )
         await expect(

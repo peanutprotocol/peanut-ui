@@ -1,5 +1,5 @@
 import fc from 'fast-check'
-import { visibleHomeTasks } from '../taskVisibility'
+import { isDismissibleHomeTask, visibleHomeTasks } from '../taskVisibility'
 import type { NextAction } from '@/types/capabilities'
 
 const advisory: NextAction = {
@@ -31,4 +31,30 @@ test('blocking tasks remain visible regardless of saved fingerprints', () => {
         }),
         { seed: 1407, numRuns: 200 }
     )
+})
+test('isDismissibleHomeTask returns false without effectiveDate or inside the final week (<7d)', () => {
+    const dueInDays = (days: number) => new Date(Date.now() + days * 86400000).toISOString()
+    expect(
+        isDismissibleHomeTask({
+            key: 'information-request:bank',
+            kind: 'questions',
+            purpose: 'bridge-information-request',
+        })
+    ).toBe(false)
+    expect(
+        isDismissibleHomeTask({
+            key: 'information-request:bank',
+            kind: 'questions',
+            purpose: 'bridge-information-request',
+            effectiveDate: dueInDays(3),
+        })
+    ).toBe(false)
+    expect(
+        isDismissibleHomeTask({
+            key: 'information-request:bank',
+            kind: 'questions',
+            purpose: 'bridge-information-request',
+            effectiveDate: dueInDays(10),
+        })
+    ).toBe(true)
 })
