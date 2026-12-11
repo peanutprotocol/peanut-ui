@@ -41,6 +41,9 @@ type Mask = { l: number; t: number; w: number; h: number }
 // reference's ink). The renderer fits the Knerd words with measured widths
 // (116 px on en) where the mock guessed 0.6 em (119 px).
 const MASKS: Record<string, Mask[]> = {
+    // B-A: the Knerd kicker (fitted by measured width) and the title that
+    // moves with it; plan 4.2 allows this mask and no other.
+    'B-A': [{ l: 20, t: 95, w: 800, h: 330 }],
     'D-A.en': [
         { l: 46, t: 53, w: 594, h: 166 },
         { l: 46, t: 230, w: 504, h: 162 },
