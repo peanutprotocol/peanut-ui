@@ -62,6 +62,11 @@ describe('the split rule', () => {
             kicker: 'LYNN',
             line: 'Familiar QR payments',
         })
+        // a year in brackets after the name stays, without its brackets
+        expect(splitHeadline('Peanut vs Wise (2026): Fees, Pix, QR & Custody', 'Wise')).toMatchObject({
+            kicker: 'WISE',
+            line: '2026: Fees, Pix, QR & Custody',
+        })
     })
 
     it('gives nothing without an entity or when the entity is not in the headline', () => {
@@ -152,7 +157,17 @@ describe('page cards', () => {
                 art: { kind: 'disc', logo: 'mercado-pago' },
             },
         ],
-        ['H4', { t: 'compare', chip: 'Comparativa', vs: 'vs', right: 'WISE', line: '2026: pagos QR y costos' }],
+        [
+            'H4',
+            {
+                t: 'compare',
+                chip: 'Comparativa',
+                left: 'PEANUT',
+                vs: 'vs',
+                right: 'WISE',
+                line: '2026: pagos QR y costos',
+            },
+        ],
         [
             'H5',
             {

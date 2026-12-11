@@ -27,6 +27,8 @@ describe('marketing QR handoff link preview', () => {
         expect(tags['og:image']).toMatch(/^https:\/\//)
         expect(tags['twitter:image']).toMatch(/^https:\/\//)
         expect(tags['twitter:image']).toBe(tags['og:image'])
+        expect(tags['twitter:title']).toBe(tags['og:title'])
+        expect(tags['twitter:description']).toBe(tags['og:description'])
         expect(tags['twitter:card']).toBe('summary_large_image')
         expect(tags['og:title']).toBe('Peanut')
         expect(tags['og:description']).toBeTruthy()

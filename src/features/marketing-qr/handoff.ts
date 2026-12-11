@@ -76,6 +76,8 @@ function previewTags(locale: string): string {
         ['property', 'og:image:width', CARD_WIDTH],
         ['property', 'og:image:height', CARD_HEIGHT],
         ['name', 'twitter:card', 'summary_large_image'],
+        ['name', 'twitter:title', title],
+        ['name', 'twitter:description', description],
         ['name', 'twitter:image', new URL(twitterImage.url, BASE_URL).href],
     ]
     return tags.map(([key, name, value]) => `<meta ${key}="${name}" content="${escapeHtml(String(value))}">`).join('')

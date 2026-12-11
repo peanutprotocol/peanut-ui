@@ -56,7 +56,7 @@ export type ArtKey = keyof typeof ART_FILES | BadgeArtKey | MerchantArtKey
 /** A data URI and the file's natural size, for contain-fitting inside a box */
 export type Art = { src: string; width: number; height: number }
 
-const MIME = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' } as const
+const MIME = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' } as const
 
 const loaded = new Map<ArtKey, Art>()
 

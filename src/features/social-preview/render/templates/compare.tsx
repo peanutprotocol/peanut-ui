@@ -1,4 +1,3 @@
-import { COMPARE_LEFT } from '../../page-types'
 import { fitPx, knerdFit, trunc } from '../../format'
 import type { CardSpec } from '../../types'
 import { Box, Card, COLORS, Knerd, Pill, siteBand, Text } from '../primitives'
@@ -14,12 +13,12 @@ const LINE_WIDTH = BOX.w - 2 * (3 + 36)
  * a pink box with a hard shadow. Layout: build_all.py tile L159-163.
  */
 export function CompareCard({ spec }: { spec: Spec }) {
-    const size = Math.min(knerdFit(COMPARE_LEFT, 540, 150), knerdFit(spec.right, 460, 150))
+    const size = Math.min(knerdFit(spec.left, 540, 150), knerdFit(spec.right, 460, 150))
     const lineSize = Math.max(34, fitPx('montserrat-800', spec.line, LINE_WIDTH, 50))
     const line = trunc('montserrat-800', spec.line, LINE_WIDTH, lineSize)
     return (
         <Card ground={COLORS.cream}>
-            <Knerd word={COMPARE_LEFT} l={54} t={130} w={600} size={size} />
+            <Knerd word={spec.left} l={54} t={130} w={600} size={size} />
             <Knerd word={spec.right} l={700} t={130} w={460} size={size} />
             {siteBand(spec.footer)}
             <Box

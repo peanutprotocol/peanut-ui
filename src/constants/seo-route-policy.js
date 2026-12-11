@@ -42,8 +42,8 @@ const NOINDEX_ROUTE_PREFIXES = Object.freeze([
 ])
 
 // Personalized images can include usernames and payment amounts. Keep the
-// legacy base endpoint and the sealed person cards (`/api/og/card`) out of
-// search; `/api/og/page` serves indexable public pages.
+// sealed person cards (`/api/og/card`) out of search; `/api/og/page` serves
+// indexable public pages.
 const NOINDEX_EXACT_ROUTES = Object.freeze(['/api/og/card'])
 
 // These paths should not be crawled at all. A route can be both noindex and

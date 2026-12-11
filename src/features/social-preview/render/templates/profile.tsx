@@ -14,7 +14,7 @@ const NAME_MAX_W = 960
  * stays", plan 2.5): a port of the old ProfileCardOG component with
  * localized lines. Same flow layout and elements, so satori's defaults for
  * h1, h2 and p keep their spacing. Two changes: a long name and its scribble
- * are fitted to the card instead of running off it, and Montserrat 500 is drawn at 600, the
+ * (and the scribble's height) are fitted to the card instead of running off it, and Montserrat 500 is drawn at 600, the
  * lightest weight the renderer registers.
  */
 export function ProfileCard({ spec }: { spec: Extract<CardSpec, { t: 'profile' }> }) {
@@ -22,6 +22,8 @@ export function ProfileCard({ spec }: { spec: Extract<CardSpec, { t: 'profile' }
     const nameSize = fitPx('montserrat-600', name, NAME_MAX_W, NAME_SIZE, NAME_LETTER_SPACING_EM)
     // the old card's width guess (0.9 em a letter), at the fitted size and kept on the card
     const scribbleWidth = Math.min(Math.round(name.length * 0.9 * nameSize) + 80, SCRIBBLE_MAX_W)
+    // the scribble's height and offset shrink with a fitted name, so its stroke stays off the line below
+    const scale = nameSize / NAME_SIZE
     return (
         <div
             style={{
@@ -55,9 +57,14 @@ export function ProfileCard({ spec }: { spec: Extract<CardSpec, { t: 'profile' }
                 <img
                     src={art('scribble').src}
                     width={scribbleWidth}
-                    height={250}
+                    height={Math.round(250 * scale)}
                     alt=""
-                    style={{ position: 'absolute', top: -50, left: '50%', transform: 'translateX(-50%)' }}
+                    style={{
+                        position: 'absolute',
+                        top: Math.round(-50 * scale),
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                    }}
                 />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 16 }}>

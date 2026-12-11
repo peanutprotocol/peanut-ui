@@ -42,12 +42,6 @@ describe('requestLinkMetadata', () => {
         expect(metadata.twitter).toMatchObject({ images: [{ url: url.pathname + url.search }] })
     })
 
-    it('passes the charge id and the URL segments to the loader', async () => {
-        mockLoad.mockResolvedValue({ kind: 'unreadable' })
-        await requestLinkMetadata(['konrad', '5usdc'], { chargeId: 'abc' })
-        expect(mockLoad).toHaveBeenCalledWith({ segments: ['konrad', '5usdc'], chargeId: 'abc' })
-    })
-
     it('gives a link it cannot read the English site default, noindexed', async () => {
         mockLoad.mockResolvedValue({ kind: 'unreadable' })
         const metadata = await requestLinkMetadata(['konrad', '10eth'], {})

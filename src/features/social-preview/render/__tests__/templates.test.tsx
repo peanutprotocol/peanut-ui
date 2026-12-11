@@ -3,7 +3,6 @@ import { cardFor } from '../../card-for'
 import { FIXTURES } from '../../fixtures'
 import { resolveCardLocale } from '../../language'
 import { knerdSafe } from '../../format'
-import { COMPARE_LEFT } from '../../page-types'
 import type { CardSpec } from '../../types'
 import { art } from '../art'
 import { cardElement } from '../render-card'
@@ -304,7 +303,7 @@ function printedLines(spec: CardSpec): string[] {
         case 'headline':
             return [spec.chip, spec.pre, spec.line, spec.footer].filter((s): s is string => !!s)
         case 'compare':
-            return [spec.chip, spec.vs, spec.right, spec.line, spec.footer, COMPARE_LEFT]
+            return [spec.chip, spec.left, spec.vs, spec.right, spec.line, spec.footer]
         case 'number':
             return [spec.chip, spec.number, spec.line, spec.footer]
         case 'story':

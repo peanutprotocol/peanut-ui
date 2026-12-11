@@ -143,7 +143,7 @@ export type CardSpec = Base &
               art?: HeadlineArt
               footer: string
           }
-        | { t: 'compare'; chip: string; vs: string; right: string; line: string; footer: string } // H4
+        | { t: 'compare'; chip: string; left: string; vs: string; right: string; line: string; footer: string } // H4
         | { t: 'number'; chip: string; number: string; line: string; flag?: ArtKey; footer: string } // H6
         | { t: 'story'; chip: string; kicker: string; line: string; photo: ArtKey; footer: string } // H7
         | { t: 'help'; chip: string; title: string; footer: string } // H8

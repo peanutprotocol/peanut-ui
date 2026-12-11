@@ -39,7 +39,7 @@ const isWordChar = (ch: string | undefined) => !!ch && /[\p{L}\p{N}]/u.test(ch)
  * The split rule: when the entity occurs in the headline as whole words
  * (case and accents ignored), the text before it is the pre-label, the entity
  * in capitals the kicker, and the text after it (leading ": — – -" dropped,
- * first letter in capitals) the line.
+ * a leading "(2026)" unwrapped, first letter in capitals) the line.
  */
 export function splitHeadline(headline: string, entity: string | undefined): Split | null {
     const name = entity?.trim()
@@ -54,6 +54,7 @@ export function splitHeadline(headline: string, entity: string | undefined): Spl
         const rest = chars
             .slice(i + target.length)
             .join('')
+            .replace(/^\s*\(([^()]*)\)/, '$1')
             .replace(/^[\s:—–-]+/, '')
             .trim()
         return {
@@ -98,7 +99,7 @@ export function pageCard(subject: SubjectOf<'page'>, locale: CardLocale): CardRe
             const size = Math.min(knerdFit(COMPARE_LEFT, 540, 150), knerdFit(kicker, 460, 150))
             return size < MIN_KICKER_SIZE
                 ? plain
-                : { t: 'compare', chip, vs: page.vs, right: kicker, line: line ?? '', footer }
+                : { t: 'compare', chip, left: COMPARE_LEFT, vs: page.vs, right: kicker, line: line ?? '', footer }
         }
         const photo = input.photo ?? type.photo
         if (type.type === 'story' && photo) {
