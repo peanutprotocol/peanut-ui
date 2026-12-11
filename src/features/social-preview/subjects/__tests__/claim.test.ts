@@ -84,7 +84,8 @@ describe('loadClaimSubject', () => {
     })
 
     it('names a sender without a handle by their Peanut ENS name, else by address', async () => {
-        mockFetch.mockResolvedValue(answer(200, { ...PREVIEW, sender: null }))
+        // a fresh body per call: a Response is read once
+        mockFetch.mockImplementation(async () => answer(200, { ...PREVIEW, sender: null }))
         mockEns.mockResolvedValue('maria')
         expect(await loadClaimSubject(QUERY)).toMatchObject({ sender: { name: 'maria', address: SENDER } })
 
