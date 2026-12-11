@@ -1,4 +1,4 @@
-import type { CreatorArt, Money, PageCardInput, Person, PreviewSubject } from './types'
+import type { CreatorArt, Money, PageCardInput, Person, PreviewSubject, SubjectOf } from './types'
 
 /*
  * Every card the gallery (/dev/social-previews), the render diff and the tests
@@ -32,6 +32,20 @@ const nita = (id: string, locale: string, title: string, line: string, cta: stri
 })
 // the mock's badge: MOST_RESTAURANTS_DEVCON draws public/badges/foodie.svg
 const FOODIE = { code: 'MOST_RESTAURANTS_DEVCON', name: 'Foodie' }
+// the mock's send link: oscar sent USD 50 on 8 Dec 2026
+const OSCAR: Person = { name: 'oscar' }
+const claim = (
+    status: 'open' | 'claimed' | 'cancelled',
+    sender: Person,
+    initiatorLocale?: string
+): SubjectOf<'claim'> => ({
+    kind: 'claim',
+    status,
+    sender,
+    amount: { amount: '50', currency: 'USD' },
+    sentOn: '2026-12-08T14:05:00.000Z',
+    initiatorLocale,
+})
 
 export const FIXTURES: PreviewFixture[] = [
     // D-A in its four languages (mock parity)
@@ -266,6 +280,27 @@ export const FIXTURES: PreviewFixture[] = [
     { id: 'I3', subject: { kind: 'merchant', slug: 'stain' } },
     // a photo and no logo file: no disc
     { id: 'I3.no-logo', subject: { kind: 'merchant', slug: 'badigitalnomads' } },
+    // M3, an open send link, in the sender's language (mock parity: es-AR)
+    { id: 'M3', subject: claim('open', OSCAR, 'es-AR') },
+    { id: 'M3.en', subject: claim('open', OSCAR, 'en') },
+    { id: 'M3.es-419', subject: claim('open', OSCAR, 'es-CO') },
+    { id: 'M3.pt-BR', subject: claim('open', OSCAR, 'pt-BR') },
+    // an API without initiatorLocale yet: English
+    { id: 'M3.no-locale', subject: claim('open', OSCAR) },
+    { id: 'M3.five-digit', subject: { ...claim('open', OSCAR, 'es-AR'), amount: EDGE.fiveDigitAmount } },
+    { id: 'M3.long-name', subject: { ...claim('open', EDGE.longName, 'pt-BR'), amount: EDGE.fiveDigitAmount } },
+    { id: 'M3.address', subject: claim('open', EDGE.address, 'en') },
+    // a token that is no USD stablecoin: the site default in the sender's language
+    { id: 'M3.other-token', subject: { ...claim('open', OSCAR, 'es-AR'), amount: undefined } },
+    // M4, the link was collected (mock parity: es-AR), and the other closed states
+    { id: 'M4', subject: claim('claimed', OSCAR, 'es-AR') },
+    { id: 'M4.en', subject: claim('claimed', OSCAR, 'en') },
+    { id: 'M4.es-419', subject: claim('claimed', OSCAR, 'es') },
+    { id: 'M4.pt-BR', subject: claim('claimed', EDGE.longName, 'pt-BR') },
+    // an API without createdAt yet: no date
+    { id: 'M4.no-date', subject: { ...claim('claimed', EDGE.address), sentOn: undefined } },
+    { id: 'M4.cancelled', subject: claim('cancelled', OSCAR, 'en') },
+    { id: 'M4.cancelled.pt-BR', subject: claim('cancelled', OSCAR, 'pt-BR') },
 ]
 
 function page(

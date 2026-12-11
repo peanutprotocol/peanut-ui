@@ -2637,6 +2637,16 @@
         "badge": {
             "cta": "Conseguí la tuya",
             "description": "Sumate a Peanut y conseguí la tuya."
+        },
+        "claim": {
+            "kicker": "PARA VOS",
+            "intro": "{name} te mandó",
+            "cta": "Tocá para recibirla",
+            "title": "{name} te mandó {amount}"
+        },
+        "claimClosed": {
+            "sentOn": "{name} lo mandó el {day}",
+            "sentBy": "Lo mandó {name}"
         }
     }
 }

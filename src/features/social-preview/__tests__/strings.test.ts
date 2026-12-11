@@ -39,6 +39,13 @@ const fixture = (tag: string) => ({
         title: `${tag} title`,
         description: `${tag} description`,
     },
+    claim: { kicker: `${tag} K`, intro: `${tag} intro`, cta: `${tag} cta`, title: `${tag} title` },
+    claimClosed: {
+        claimedTitle: `${tag} claimed`,
+        cancelledTitle: `${tag} cancelled`,
+        sentOn: `${tag} sent on`,
+        sentBy: `${tag} sent by`,
+    },
 })
 const fixtureCatalogs = (): Catalogs => ({
     en: fixture('en'),

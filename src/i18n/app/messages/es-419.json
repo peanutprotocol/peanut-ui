@@ -6023,6 +6023,18 @@
             "cta": "Consigue la tuya",
             "title": "{name} desbloqueó {badge} en Peanut",
             "description": "Únete a Peanut y consigue la tuya."
+        },
+        "claim": {
+            "kicker": "PARA TI",
+            "intro": "{name} te envió",
+            "cta": "Toca para recibirlo",
+            "title": "{name} te envió {amount}"
+        },
+        "claimClosed": {
+            "claimedTitle": "Este link ya se cobró",
+            "cancelledTitle": "Este link fue cancelado",
+            "sentOn": "{name} lo envió el {day}",
+            "sentBy": "Lo envió {name}"
         }
     }
 }

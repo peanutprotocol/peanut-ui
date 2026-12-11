@@ -62,6 +62,11 @@ const MASKS: Record<string, Mask[]> = {
         { l: 46, t: 56, w: 558, h: 160 },
         { l: 46, t: 229, w: 384, h: 172 },
     ],
+    // M3: the PARA VOS kicker box only. The square rule fits it to 600 px (135 px)
+    // where the mock drew 150 px across x 272-923. The box is the reference's ink
+    // + 8 px; the coin, sparkles, star, amount and pill are still compared.
+    // (Placed mid-table so sibling PRs that add rows elsewhere merge cleanly.)
+    M3: [{ l: 264, t: 38, w: 667, h: 135 }],
     'D-A.pt-BR': [
         { l: 46, t: 57, w: 558, h: 159 },
         { l: 46, t: 230, w: 385, h: 159 },

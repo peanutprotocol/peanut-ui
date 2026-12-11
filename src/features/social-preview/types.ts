@@ -158,6 +158,8 @@ export type CardSpec = Base &
         | { t: 'creator'; art: CreatorArt; line: string; cta: string } // I2
         // the Knerd word arrives in the spec, as on I1: templates hold no text
         | { t: 'merchant'; name: string; word: string; photo?: ArtKey; logo?: ArtKey; line: string } // I3
+        | { t: 'claim'; kicker: string; intro: string; amount: string; cta: string } // M3
+        | { t: 'closed'; title: string; line: string; cta: string } // M4 and every closed state
     )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
@@ -176,6 +178,8 @@ export const CARD_TEMPLATES: Record<CardSpec['t'], true> = {
     badge: true,
     creator: true,
     merchant: true,
+    claim: true,
+    closed: true,
 }
 
 export type CardResult = {
