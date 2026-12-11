@@ -217,4 +217,19 @@ describe('useBankReadyReminder', () => {
         renderHook(() => useBankReadyReminder(false, methods))
         expect(mockReplace).not.toHaveBeenCalled()
     })
+
+    it('records the empty initial baseline even when Home was reached via in-app history during signup', () => {
+        localStorage.clear()
+        mockInAppHistory = true
+        mockReport = report({ USD: opening })
+        openApp()
+        expect(mockReplace).not.toHaveBeenCalled()
+        expect(shownBankReady('u1')).toEqual([])
+
+        // Next cold app open after Bridge approves USD: recognized as newly ready!
+        mockInAppHistory = false
+        mockReport = report({ USD: on })
+        openApp()
+        expect(mockReplace).toHaveBeenCalledWith('/verified?variant=bank-ready')
+    })
 })

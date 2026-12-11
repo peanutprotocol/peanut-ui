@@ -43,6 +43,7 @@ export function useAccountsDrawerModel(enabled: boolean): {
               accountLimit: deposit.accountLimit,
               residenceIso2s,
               routes: capabilities.routes,
+              nextActions: capabilities.nextActions,
               locked: !isVerified,
           })
     return { model, deposit }

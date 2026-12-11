@@ -19,6 +19,7 @@ interface KycVerificationInProgressModalProps {
     isOpen: boolean
     onClose: () => void
     phase?: KycModalPhase
+    isProviderRequest?: boolean
     onAcceptTerms?: () => void
     onStartSupplement?: () => void
     onSkipSupplement?: () => void
@@ -45,6 +46,7 @@ export const KycVerificationInProgressModal = ({
     isOpen,
     onClose,
     phase = 'verifying',
+    isProviderRequest = false,
     onAcceptTerms,
     onStartSupplement,
     onSkipSupplement,
@@ -102,16 +104,20 @@ export const KycVerificationInProgressModal = ({
         // Dismissible on purpose (no preventClose): waiting is optional. The
         // decision arrives as a notification either way, so closing costs
         // nothing — the CTA says exactly that.
+        const title = isProviderRequest ? t('progress.documentReceivedTitle') : t('progress.verifyingTitle')
+        const description = isProviderRequest
+            ? t('progress.documentReceivedDescription')
+            : stillGoing
+              ? t('progress.verifyingStillGoing')
+              : t('progress.verifyingDescription')
         return (
             <ActionModal
                 visible={isOpen}
                 onClose={handleClose}
                 tone="attention"
                 icon={'clock' as IconName}
-                title={t('progress.verifyingTitle')}
-                description={
-                    <p>{stillGoing ? t('progress.verifyingStillGoing') : t('progress.verifyingDescription')}</p>
-                }
+                title={title}
+                description={<p>{description}</p>}
                 ctas={[
                     {
                         text: t('progress.closeAndNotify'),

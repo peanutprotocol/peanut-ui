@@ -635,5 +635,14 @@ describe('GettingStartedChecklist — welcome card and one done row', () => {
             expect(screen.getByText(line)).toBeInTheDocument()
             expect(screen.queryByText('Get the card or pay a QR')).not.toBeInTheDocument()
         })
+
+        it('an already-opened EUR account at $0 names EUR ready and opens its bank details directly', () => {
+            render({ verify: 'done', step: 'add_money' }, true, undefined, {
+                addMoney: { kind: 'open_account', account: { currency: 'EUR', corridor: 'SEPA_EU' } },
+            })
+            expect(screen.getByText('EUR account ready · Copy details')).toBeInTheDocument()
+            fireEvent.click(screen.getByText('Add money'))
+            expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&step=details&corridor=SEPA_EU')
+        })
     })
 })

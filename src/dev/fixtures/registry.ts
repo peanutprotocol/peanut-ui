@@ -4111,6 +4111,69 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'The hosted check screen opened from "Take a selfie": the selfie on the partner page, in place of the proof of address.',
         responses: { 'GET /users/me': { capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES } },
     },
+    'hosted-selfie-in-review': {
+        route: ADDITIONAL_VERIFICATION_ROUTE,
+        about: 'Returning to the hosted check screen after submitting the selfie while our provider reviews the request.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { status: 'verified', oneShot: true },
+                capabilities: {
+                    rails: [],
+                    nextActions: [],
+                    restrictions: [],
+                    features: {
+                        qr: { state: 'on' },
+                        local: {
+                            state: 'refused',
+                            reason: 'local_residence_unsupported',
+                            offered: false,
+                            accounts: {},
+                        },
+                        bank: {
+                            state: 'setting_up',
+                            inReview: true,
+                            accounts: {
+                                USD: { state: 'setting_up', inReview: true },
+                                EUR: { state: 'setting_up', inReview: true },
+                            },
+                        },
+                        card: { state: 'ready' },
+                    },
+                },
+            },
+        },
+    },
+    'hosted-selfie-ready': {
+        route: ADDITIONAL_VERIFICATION_ROUTE,
+        about: 'Returning to the hosted check screen once our provider approved the bank accounts.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { status: 'verified', oneShot: true },
+                capabilities: {
+                    rails: [],
+                    nextActions: [],
+                    restrictions: [],
+                    features: {
+                        qr: { state: 'on' },
+                        local: {
+                            state: 'refused',
+                            reason: 'local_residence_unsupported',
+                            offered: false,
+                            accounts: {},
+                        },
+                        bank: {
+                            state: 'on',
+                            accounts: {
+                                USD: { state: 'on' },
+                                EUR: { state: 'on' },
+                            },
+                        },
+                        card: { state: 'ready' },
+                    },
+                },
+            },
+        },
+    },
     profile: { route: '/settings', about: 'Profile menu, verified user, card row present.' },
     // the rewards-v3- prefix turns the v3 rewards screen on, so the menu reads "Badges & points" and "Rewards" (B-7)
     'rewards-v3-profile-menu': {
