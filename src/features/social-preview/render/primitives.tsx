@@ -1,8 +1,8 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import { art, type ArtKey } from './art'
-import { knerdSafe } from '../format'
 import { CARD_HEIGHT, CARD_WIDTH } from '../social-preview'
 import type { Lockup } from '../types'
+import { knerdSafe } from '../format'
 
 /*
  * Layout primitives for the satori renderer: a 1:1 port of the approved mock
@@ -129,6 +129,50 @@ export function Text({
     )
 }
 
+/**
+ * pill(): an ink pill with the label centred in surface white, weight 800.
+ * Without w, the width grows with the text as in the mock (40 + 17 per character).
+ */
+export function Pill({
+    children,
+    l,
+    t,
+    w = 40 + [...children].length * 17,
+    h = 50,
+    size = 24,
+}: {
+    children: string
+    l: number
+    t: number
+    w?: number
+    h?: number
+    size?: number
+}) {
+    return (
+        <div
+            style={abs(l, t, w, h, {
+                background: COLORS.ink,
+                color: COLORS.surface,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'Montserrat',
+                fontSize: size,
+                fontWeight: 800,
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap',
+            })}
+        >
+            {children}
+        </div>
+    )
+}
+
+/** bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing. */
+export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h: number; style: Style }) {
+    return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })} />
+}
+
 export const WRAP_LINE_HEIGHT = 1.14
 
 /**
@@ -167,42 +211,6 @@ export function Wrap({
             {children}
         </div>
     )
-}
-
-/** pill(): the ink chip with surface text; width grows with the text as in the mock (40 + 17 per character). */
-export function Pill({
-    children,
-    l,
-    t,
-    h = 50,
-    size = 24,
-}: {
-    children: string
-    l: number
-    t: number
-    h?: number
-    size?: number
-}) {
-    return (
-        <div
-            style={abs(l, t, 40 + [...children].length * 17, h, {
-                background: COLORS.ink,
-                color: COLORS.surface,
-                borderRadius: 999,
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 800,
-                fontSize: size,
-            })}
-        >
-            {children}
-        </div>
-    )
-}
-
-/** bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing. */
-export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h: number; style: Style }) {
-    return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })} />
 }
 
 /**
