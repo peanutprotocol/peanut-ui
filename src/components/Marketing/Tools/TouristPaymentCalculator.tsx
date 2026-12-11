@@ -36,6 +36,7 @@ export interface TouristPaymentCalculatorProps {
 
 const MODE_OPTIONS = ['usd', 'local'] as const
 const FX_FEE_PRESETS = [0, 1, 2, 3] as const
+const RATE_GAP_PRESETS = [0, 3, 5, 10] as const
 
 function formatMoney(value: number, decimals: number): string {
     return value.toLocaleString('en-US', {
@@ -245,6 +246,22 @@ export function TouristPaymentCalculator({
                             <label htmlFor="calc-gap" className="mb-2 block text-label-l text-foreground-primary">
                                 {cardRateGapLabel}: {state.cardGap}%
                             </label>
+                            <div className="mb-2 flex gap-2">
+                                {RATE_GAP_PRESETS.map((gap) => (
+                                    <button
+                                        key={gap}
+                                        type="button"
+                                        onClick={() => setState({ cardGap: gap })}
+                                        className={`h-11 flex-1 rounded-sm border border-border-default text-label-l transition-colors duration-fast focus-visible:outline-[3px] focus-visible:outline-action-focus ${
+                                            state.cardGap === gap
+                                                ? 'bg-action-primary text-foreground-over-color-primary'
+                                                : 'bg-background-page text-foreground-primary'
+                                        }`}
+                                    >
+                                        {gap}%
+                                    </button>
+                                ))}
+                            </div>
                             <input
                                 id="calc-gap"
                                 type="range"
@@ -321,7 +338,7 @@ export function TouristPaymentCalculator({
                                                 ? state.mode === 'usd'
                                                     ? `+${localCurrencySymbol} ${formatMoney(result.localDifference, localDecimals)} more ${localCurrencyCode} (~$${formatMoney(result.usdDifference, 2)} equivalent for the same purchase)`
                                                     : `~$${formatMoney(result.usdDifference, 2)} USD less (~${formatMoney(result.effectiveSavingsPct, 1)}%) for this ${localCurrencyCode} bill`
-                                                : 'No difference at 0% card FX fee and 0% rate gap'}
+                                                : `Even with a 0% FX fee card, test a 3%–10% spread above — or pay ${qrNetworkName} QRs at shops that don't accept foreign cards`}
                                         </p>
                                     </>
                                 )}
