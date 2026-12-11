@@ -115,5 +115,6 @@ it('renders a non-null recovery drawer on modal presentation when entry route re
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(mockPush).toHaveBeenCalledWith('/verify')
 
-    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument()
+    // Drawers never render a Close control (design.md / noCloseX.test.ts).
+    expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument()
 })
