@@ -7,6 +7,7 @@ import { profileCard } from './profile'
 import { inviteCard } from './invite'
 import { merchantCard } from './merchant'
 import { claimCard } from './claim'
+import { receiptCard } from './receipt'
 import type { CardLocale, CardResult, SubjectKind, SubjectOf } from '../types'
 
 export type CardBuilder<K extends SubjectKind> = (subject: SubjectOf<K>, locale: CardLocale) => CardResult
@@ -26,4 +27,5 @@ export const KIND_BUILDERS: { [K in SubjectKind]?: CardBuilder<K> } = {
     creator: creatorCard,
     merchant: merchantCard,
     claim: claimCard,
+    receipt: receiptCard,
 }

@@ -18,6 +18,7 @@ export const ART_FILES = {
     star: 'src/assets/illustrations/star.svg',
     sparkle: 'src/assets/illustrations/sparkle.svg',
     'peanut-card-hand': 'src/assets/cards/peanut-card-hand.svg',
+    'hand-thumbs-up': 'src/assets/illustrations/hand-thumbs-up.svg',
     'peanut-waving-hello': 'src/features/social-preview/assets/peanut-waving-hello.png',
     // headline family (H1-H10)
     'flag-ar': 'src/assets/illustrations/flag-ar.svg',

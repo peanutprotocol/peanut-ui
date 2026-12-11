@@ -47,6 +47,19 @@ const claim = (
     initiatorLocale,
 })
 
+// the mock's receipt: maria paid konrad USD 25 on 8 Dec 2026
+const receipt = (initiatorLocale?: string, overrides: Partial<SubjectOf<'receipt'>> = {}): SubjectOf<'receipt'> => ({
+    kind: 'receipt',
+    verb: 'send',
+    status: 'done',
+    from: { name: 'maria' },
+    to: { name: 'konrad' },
+    amount: { amount: '25', currency: 'USD' },
+    date: '2026-12-08T14:05:00.000Z',
+    initiatorLocale,
+    ...overrides,
+})
+
 export const FIXTURES: PreviewFixture[] = [
     // D-A in its four languages (mock parity)
     { id: 'D-A.en', subject: { kind: 'default', locale: 'en' } },
@@ -301,6 +314,33 @@ export const FIXTURES: PreviewFixture[] = [
     { id: 'M4.no-date', subject: { ...claim('claimed', EDGE.address), sentOn: undefined } },
     { id: 'M4.cancelled', subject: claim('cancelled', OSCAR, 'en') },
     { id: 'M4.cancelled.pt-BR', subject: claim('cancelled', OSCAR, 'pt-BR') },
+
+    // T2, a done payment, in the payer's language (mock parity: es-AR, on pink, date only)
+    { id: 'T2', subject: receipt('es-AR') },
+    { id: 'T2.en', subject: receipt('en') },
+    { id: 'T2.es-419', subject: receipt('es-MX') },
+    { id: 'T2.pt-BR', subject: receipt('pt-BR') },
+    // an API without initiatorLocale yet: English
+    { id: 'T2.no-locale', subject: receipt() },
+    { id: 'T2.five-digit', subject: receipt('es-AR', { amount: EDGE.fiveDigitAmount }) },
+    {
+        id: 'T2.long-names',
+        subject: receipt('es-419', { from: EDGE.longName, to: EDGE.longEns, amount: EDGE.fiveDigitAmount }),
+    },
+    { id: 'T2.address', subject: receipt('en', { from: EDGE.address, to: EDGE.peanutName }) },
+    { id: 'T2.request-payment', subject: receipt('en', { verb: 'request_payment' }) },
+    // a Pix QR payment leads with the reais the merchant got, as the receipt page does
+    {
+        id: 'T2.qr-brl',
+        subject: receipt('pt-BR', {
+            verb: 'qr_payment',
+            to: { name: 'Padaria Pão Quente' },
+            amount: { amount: '503.5', currency: 'BRL' },
+        }),
+    },
+    // not a done payment between two people: the site default in the payer's language
+    { id: 'T2.pending', subject: receipt('es-AR', { status: 'pending' }) },
+    { id: 'T2.withdrawal', subject: receipt('en', { verb: 'other' }) },
 ]
 
 function page(

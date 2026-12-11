@@ -377,6 +377,7 @@ let nextConfig = {
             './src/assets/payment-apps/pix.svg',
             './src/assets/illustrations/sparkle.svg',
             './src/assets/cards/peanut-card-hand.svg',
+            './src/assets/illustrations/hand-thumbs-up.svg',
             './public/icons/peanut-icon.svg',
             './public/scribble.svg',
             // badge art for the badge card (I4), named by src/types/badge-assets.json

@@ -201,9 +201,26 @@ export function Pill({
     )
 }
 
-/** bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing. */
-export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h: number; style: Style }) {
-    return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })} />
+/**
+ * bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing.
+ * Children sit absolutely inside it, measured from inside the border, as in the mock.
+ */
+export function Box({
+    l,
+    t,
+    w,
+    h,
+    style,
+    children,
+}: {
+    l: number
+    t: number
+    w: number
+    h: number
+    style: Style
+    children?: ReactNode
+}) {
+    return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })}>{children}</div>
 }
 
 export const WRAP_LINE_HEIGHT = 1.14

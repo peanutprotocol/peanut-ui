@@ -309,6 +309,15 @@
             "cancelledTitle": "This link was cancelled",
             "sentOn": "{name} sent it on {day}",
             "sentBy": "Sent by {name}"
+        },
+        "receipt": {
+            "from": "From",
+            "to": "To",
+            "date": "Date",
+            "total": "Total",
+            "paid": "Paid",
+            "title": "{from} paid {to} {amount}",
+            "description": "Paid on {day}"
         }
     }
 }

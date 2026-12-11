@@ -5,7 +5,6 @@ import { type PaymentLink } from '@/interfaces/interfaces'
 import { promises as fs } from 'fs'
 import path from 'path'
 import getOrigin from '@/lib/hosting/get-origin'
-import { ReceiptCardOG } from '@/components/og/ReceiptCardOG'
 import { printableAddress } from '@/utils/general.utils'
 import { resolveAddressToUsername } from '@/utils/ens.utils'
 import { isAddress } from 'viem'
@@ -75,8 +74,6 @@ export async function GET(req: NextRequest) {
     let username = searchParams.get('username') || 'someone'
     const amount = Number(searchParams.get('amount') ?? 0)
     const token = searchParams.get('token') || null
-    const currency = searchParams.get('currency') || undefined
-    const isReceipt = searchParams.get('isReceipt') || 'false'
 
     // create an object with all arrow SVG paths
     const arrowSrcs = {
@@ -105,36 +102,6 @@ export async function GET(req: NextRequest) {
 
     // format username for display (handles .peanut.me cleanup and address formatting)
     username = formatUsernameForDisplay(username)
-
-    if (isReceipt === 'true') {
-        const link: PaymentLink & { token?: string } = {
-            type,
-            username,
-            amount,
-            status: 'unclaimed',
-            token: token || undefined,
-        }
-        return new ImageResponse(
-            <ReceiptCardOG
-                link={link}
-                currency={currency}
-                iconSrc={`${origin}/icons/peanut-icon.svg`}
-                logoSrc={wordmark}
-                scribbleSrc={`${origin}/scribble.svg`}
-                arrowSrcs={arrowSrcs}
-            />,
-            {
-                width: 1200,
-                height: 630,
-                fonts: [
-                    { name: 'Knerd Filled', data: knerdFilled, style: 'normal' },
-                    { name: 'Knerd Outline', data: knerdOutline, style: 'normal' },
-                    { name: 'Montserrat Medium', data: montserratMedium, style: 'normal' },
-                    { name: 'Montserrat SemiBold', data: montserratSemibold, style: 'normal' },
-                ],
-            }
-        )
-    }
 
     const link: PaymentLink & { token?: string } = {
         type,

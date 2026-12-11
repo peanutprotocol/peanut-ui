@@ -100,6 +100,8 @@ export type Ground = 'pink' | 'yellow' | 'sky' | 'green' | 'cream'
 
 /** A Knerd lockup: a Montserrat label above a Knerd word (ruling 7) */
 export type Lockup = { label: string; word: string }
+/** One line of the receipt slip: a grey label, a value right-aligned */
+export type Row = { label: string; value: string }
 
 /** The art beside a headline: a country sticker with its flag (H1, H2), a logo disc (H3), or one image (H5, H9) */
 export type HeadlineArt =
@@ -160,6 +162,7 @@ export type CardSpec = Base &
         | { t: 'merchant'; name: string; word: string; photo?: ArtKey; logo?: ArtKey; line: string } // I3
         | { t: 'claim'; kicker: string; intro: string; amount: string; cta: string } // M3
         | { t: 'closed'; title: string; line: string; cta: string } // M4 and every closed state
+        | { t: 'receipt'; rows: [Row, Row, Row]; totalLabel: string; total: string; paid: string } // T2
     )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
@@ -180,6 +183,7 @@ export const CARD_TEMPLATES: Record<CardSpec['t'], true> = {
     merchant: true,
     claim: true,
     closed: true,
+    receipt: true,
 }
 
 export type CardResult = {

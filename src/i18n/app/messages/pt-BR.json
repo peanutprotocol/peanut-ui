@@ -6035,6 +6035,15 @@
             "cancelledTitle": "Este link foi cancelado",
             "sentOn": "{name} enviou em {day}",
             "sentBy": "Enviado por {name}"
+        },
+        "receipt": {
+            "from": "De",
+            "to": "Para",
+            "date": "Data",
+            "total": "Total",
+            "paid": "Pago",
+            "title": "{from} pagou {amount} para {to}",
+            "description": "Pago em {day}"
         }
     }
 }
