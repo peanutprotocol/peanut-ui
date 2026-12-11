@@ -1449,6 +1449,7 @@
             "slowDescription": "Nuestro socio de pagos todavía no respondió. Intentá de nuevo o escribile a soporte si sigue pasando."
         },
         "deposit": {
+            "residenceUnavailable": "Los depósitos con Pix solo están disponibles si vivís en Brasil. Podés seguir pagando con Pix.",
             "youGet": "Recibís ≈ {amount}",
             "returnedBody": "Pagá de nuevo desde una cuenta con tu CPF.",
             "codeValidFor": "Código válido por {time}"

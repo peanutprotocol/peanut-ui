@@ -2677,6 +2677,8 @@
             "slowDescription": "Nuestro socio de pagos todavía no respondió. Intenta de nuevo o escribe a soporte si sigue pasando."
         },
         "deposit": {
+            "residenceUnavailableTitle": "Depósitos con Pix no disponibles",
+            "residenceUnavailable": "Los depósitos con Pix solo están disponibles si vives en Brasil. Puedes seguir pagando con Pix.",
             "startNew": "Iniciar un nuevo depósito",
             "showCode": "Ver código",
             "youGet": "Recibes ≈ {amount}",

@@ -2677,6 +2677,8 @@
             "slowDescription": "Our payment partner has not answered yet. Try again, or message support if it keeps happening."
         },
         "deposit": {
+            "residenceUnavailableTitle": "Pix deposits unavailable",
+            "residenceUnavailable": "Pix deposits are only available if you live in Brazil. You can still pay with Pix.",
             "startNew": "Start a new deposit",
             "showCode": "Show code",
             "youGet": "You get ≈ {amount}",

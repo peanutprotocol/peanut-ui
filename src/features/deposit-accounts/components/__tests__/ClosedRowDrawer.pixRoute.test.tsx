@@ -41,14 +41,20 @@ describe('ClosedRowDrawer for a BRL row its Pix route refuses', () => {
         ['rollout_closed', 'This is not available for your account yet.', en.pix.rolloutClosed],
         // our own final identity refusal has no line of its own here: the route's own message
         ['identity_rejected', 'We could not verify your identity.', 'We could not verify your identity.'],
-        // a residence refusal is the one that names the residence
-        ['residence_not_served', 'Not where you live.', en.pix.residenceNotServed],
     ])('says the route reason (%s), not the residence rule for bank transfers', (code, message, line) => {
         mockRoutes = [refused(code, message)]
         open()
         expect(screen.getByText(line)).toBeInTheDocument()
         expect(screen.queryByText(en.profile.unlockPayments.bankOnlyNotAvailableNote)).toBeNull()
         expect(screen.getByRole('button', { name: en.common.gotIt })).toBeInTheDocument()
+    })
+
+    it('says Pix deposits are unavailable by residence while payments still work', () => {
+        mockRoutes = [refused('residence_not_served', 'Not where you live.')]
+        open()
+        expect(screen.getByText(en.pix.deposit.residenceUnavailableTitle)).toBeInTheDocument()
+        expect(screen.getByText(en.pix.deposit.residenceUnavailable)).toBeInTheDocument()
+        expect(screen.queryByText(en.pix.residenceNotServed)).toBeNull()
     })
 
     it('offers support, with the reason, where only support can lift the refusal', () => {

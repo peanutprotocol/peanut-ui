@@ -3948,6 +3948,14 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'profile-accounts-pix-route-residence': {
+        capture: {
+            expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
+        },
+        route: '/dev/surfaces?s=deposit-pix-route-residence',
+        about: 'Closed Pix deposit row for a resident of Germany: deposits are unavailable, Pix payments remain available.',
+        responses: aveniaNonResidentResponses('enabled'),
+    },
     'setup-passkey': {
         route: '/dev/surfaces?s=06-c-passkey',
         about: 'Create a passkey after choosing kimchi, a Portuguese residence and a bank/card payment plan.',
