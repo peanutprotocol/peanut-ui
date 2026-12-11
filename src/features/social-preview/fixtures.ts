@@ -61,7 +61,6 @@ const receipt = (initiatorLocale?: string, overrides: Partial<SubjectOf<'receipt
 })
 
 // the mock's request: konrad asks USD 25 for Saturday's asado; the pot has USD 84 of USD 120 from 7 people
-const KONRAD: Person = { name: 'konrad' }
 const request = (initiatorLocale?: string, overrides: Partial<SubjectOf<'request'>> = {}): SubjectOf<'request'> => ({
     kind: 'request',
     status: 'open',
