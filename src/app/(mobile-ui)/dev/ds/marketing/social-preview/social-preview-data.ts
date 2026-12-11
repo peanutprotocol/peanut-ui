@@ -1,7 +1,7 @@
 /*
  * The approved link-preview cards (mono projects/social-previews/architecture.md,
  * section 2). The page shows a row once a fixture in
- * src/features/social-preview/fixtures.ts draws its template, so the section
+ * src/features/social-preview/fixtures.ts carries the card's id, so the section
  * grows as each card's PR lands and never documents a card that is not built.
  */
 
@@ -238,3 +238,11 @@ export const CARD_RULES = [
     'Card specs are sealed in the image address, so /api/og draws only cards the server wrote.',
     'Marketing never addresses UK residents.',
 ]
+
+/**
+ * The rows whose card has its own fixture: id `H1`, or `D-A.en`, `P.es-AR`
+ * for a card id with a suffix. A shared template is not enough: H2 uses the
+ * same template as H1 but is built only when its own fixture lands.
+ */
+export const builtRows = (fixtureIds: readonly string[]): CatalogRow[] =>
+    CARD_CATALOG.filter(({ id }) => fixtureIds.some((fixtureId) => fixtureId === id || fixtureId.startsWith(`${id}.`)))

@@ -12,7 +12,7 @@ import type { CardSpec } from '@/features/social-preview/types'
 import { DocHeader } from '../../_components/DocHeader'
 import { DocPage } from '../../_components/DocPage'
 import { DocSection } from '../../_components/DocSection'
-import { CARD_CATALOG, CARD_RULES } from './social-preview-data'
+import { builtRows, CARD_CATALOG, CARD_RULES } from './social-preview-data'
 
 /*
  * The social preview section of the design system (plan section 7). Server
@@ -128,8 +128,7 @@ function examplesByTemplate(): Example[] {
 
 export default function SocialPreviewPage() {
     const examples = examplesByTemplate()
-    const built = new Set(examples.map(({ spec }) => spec.t as string))
-    const rows = CARD_CATALOG.filter(({ template }) => built.has(template))
+    const rows = builtRows(FIXTURES.map(({ id }) => id))
 
     return (
         <DocPage>
@@ -154,7 +153,7 @@ export default function SocialPreviewPage() {
 
             <DocSection
                 title="Card families"
-                description="Three families (headline, identity, money), plus the site default and the blog card. A card is listed once its template is built."
+                description="Three families (headline, identity, money), plus the site default and the blog card. A card is listed once its own fixture draws it."
             >
                 <Table
                     head={['Card', 'Family', 'Template', 'Routes', 'Inputs', 'Ground']}
