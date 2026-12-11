@@ -12099,7 +12099,16 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
+                        "application/json": ({
+                            /** @enum {string} */
+                            code: "residence_not_supported";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            error: "Forbidden";
+                        }) | {
                             code: "geo-blocked" | "provider-not-in-plan";
                             message: string;
                             reason?: string;
@@ -12132,8 +12141,20 @@ export interface paths {
                             error: string;
                             message: string;
                             userMessage: string;
+                        } | ({
+                            /** @enum {string} */
+                            code: "paperwork_verification_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
                         } | {
-                            code: "application-outcome-unknown" | "paperwork_verification_required" | "CARD_APP_UPDATE_REQUIRED";
+                            /** @enum {string} */
+                            code: "kyc_client_update_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        }) | {
+                            code: "application-outcome-unknown" | "CARD_APP_UPDATE_REQUIRED";
                             message: string;
                             /** @enum {string} */
                             status: "error";
@@ -12756,6 +12777,7 @@ export interface paths {
                     content: {
                         "application/json": {
                             hasApplication: boolean;
+                            /** @description True once Sumsub has reviewed the identity verification GREEN. */
                             ready: boolean;
                             readyAt?: string;
                         };
@@ -18504,12 +18526,42 @@ export interface paths {
             };
             responses: {
                 /** @description Default Response */
-                409: {
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
+                            /** @enum {string} */
+                            code: "residence_not_supported";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            error: "Forbidden";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": ({
+                            /** @enum {string} */
+                            code: "paperwork_verification_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            code: "kyc_client_update_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        }) | {
                             /** @enum {string} */
                             code: "feature_reverification_required";
                             entry: {
@@ -18642,6 +18694,12 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** @enum {string} */
+                            code: "residence_not_supported";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
                             error: string;
                         };
                     };
@@ -18652,7 +18710,19 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
+                        "application/json": ({
+                            /** @enum {string} */
+                            code: "paperwork_verification_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            code: "kyc_client_update_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        }) | {
                             code?: string;
                             document?: {
                                 issuingCountry: string;
@@ -18755,11 +18825,45 @@ export interface paths {
             };
             responses: {
                 /** @description Default Response */
-                200: {
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            code: "residence_not_supported";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            error: "Forbidden";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": ({
+                            /** @enum {string} */
+                            code: "paperwork_verification_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            code: "kyc_client_update_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        }) | {
+                            [key: string]: unknown;
+                        };
+                    };
                 };
             };
         };
@@ -18823,12 +18927,42 @@ export interface paths {
             requestBody?: never;
             responses: {
                 /** @description Default Response */
-                409: {
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
+                            /** @enum {string} */
+                            code: "residence_not_supported";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            error: "Forbidden";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": ({
+                            /** @enum {string} */
+                            code: "paperwork_verification_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            code: "kyc_client_update_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        }) | {
                             /** @enum {string} */
                             code: "feature_reverification_required";
                             entry: {
@@ -19490,6 +19624,24 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            code: "residence_not_supported";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            error: "Forbidden";
+                        };
+                    };
+                };
+                /** @description Default Response */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -19751,6 +19903,24 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            code: "residence_not_supported";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            error: "Forbidden";
+                        };
+                    };
+                };
+                /** @description Default Response */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -19765,7 +19935,19 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": {
+                        "application/json": ({
+                            /** @enum {string} */
+                            code: "paperwork_verification_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            code: "kyc_client_update_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        }) | {
                             code?: string;
                             error?: string;
                             step?: string | null;
@@ -20946,6 +21128,8 @@ export interface paths {
                                 until: string;
                             } | null;
                             terminal?: "rejected" | null;
+                            /** @enum {string} */
+                            unavailableReason?: "residence_not_supported";
                         };
                     };
                 };
@@ -21545,6 +21729,24 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            code: "residence_not_supported";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            error: "Forbidden";
+                        };
+                    };
+                };
+                /** @description Default Response */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -21801,12 +22003,41 @@ export interface paths {
                     };
                 };
                 /** @description Default Response */
-                409: {
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
                         "application/json": {
+                            /** @enum {string} */
+                            code: "residence_not_supported";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": ({
+                            /** @enum {string} */
+                            code: "paperwork_verification_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        } | {
+                            /** @enum {string} */
+                            code: "kyc_client_update_required";
+                            error: string;
+                            message: string;
+                            userMessage: string;
+                        }) | {
                             /** @enum {string} */
                             code: "feature_reverification_required";
                             entry: {
