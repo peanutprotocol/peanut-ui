@@ -111,7 +111,8 @@ export function useBankReadyToast(): void {
 
         if (newlyReadyBank.length > 0) {
             toast.success?.(t('bankReadyToast'), { id: 'bank-accounts-ready' })
-        } else if (newlyReadyLocal.length > 0) {
+        }
+        if (newlyReadyLocal.length > 0) {
             toast.success?.(t('localReadyToast', { currency: newlyReadyLocal[0] }), {
                 id: `local-account-ready-${newlyReadyLocal[0]}`,
             })

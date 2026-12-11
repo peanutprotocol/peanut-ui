@@ -189,6 +189,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             link: 'step',
             addressStep: false,
             postalStep: true,
+            actionSummary: 'correctPostalCode',
         })
         expect(
             rest(m)
@@ -211,6 +212,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             word: 'action_needed',
             link: 'step',
             addressStep: true,
+            actionSummary: 'addHomeAddress',
         })
     })
 
@@ -297,6 +299,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
                 word: 'action_needed',
                 link: 'step',
                 addressStep: false,
+                actionSummary: 'verifyAgain',
             },
         ])
     })
@@ -360,7 +363,12 @@ describe('accountsDrawerModel (spec 5.1)', () => {
     it('promotes a single shared Bridge step when all Action needed bank rows share one step and no bank works', () => {
         const poa = e('action_required', { action: 'sumsub:proof_of_address' })
         const shared = model({ report: report({ USD: poa, EUR: poa, GBP: poa, MXN: poa }) })
-        expect(shared.sharedStep).toMatchObject({ corridor: 'ACH_US', currency: 'USD', link: 'step' })
+        expect(shared.sharedStep).toMatchObject({
+            corridor: 'ACH_US',
+            currency: 'USD',
+            link: 'step',
+            actionSummary: 'addProofOfAddress',
+        })
         expect(shared.sharedStepMultiple).toBe(true)
 
         // Two distinct steps (address vs hosted): no single shared step

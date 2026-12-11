@@ -173,16 +173,34 @@ describe('review, action and refusal states (Release 172)', () => {
         expect(onLink).toHaveBeenCalledWith('step', postalRow)
     })
 
-    it('replaces Got it with the shared step primary CTA and a tertiary Not now link when all bank rows share one step', () => {
-        const usdPoa: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'action_needed', link: 'step' }
-        const eurPoa: AccountRow = { corridor: 'SEPA_EU', currency: 'EUR', word: 'action_needed', link: 'step' }
+    it('replaces Got it with the shared actionSummary primary CTA, hides duplicate row step links, and keeps Set up links', () => {
+        const usdPoa: AccountRow = {
+            corridor: 'ACH_US',
+            currency: 'USD',
+            word: 'action_needed',
+            link: 'step',
+            actionSummary: 'addProofOfAddress',
+        }
+        const eurPoa: AccountRow = {
+            corridor: 'SEPA_EU',
+            currency: 'EUR',
+            word: 'action_needed',
+            link: 'step',
+            actionSummary: 'addProofOfAddress',
+        }
+        const copSetup: AccountRow = {
+            corridor: 'BANK_TRANSFER_CO',
+            currency: 'COP',
+            word: 'not_set_up',
+            link: 'set-up',
+        }
         const onClose = jest.fn()
         const onLink = jest.fn()
         renderWithIntl(
             <AccountsDrawer
                 open
                 onClose={onClose}
-                model={model([usdPoa, eurPoa], { sharedStep: usdPoa, sharedStepMultiple: true })}
+                model={model([usdPoa, eurPoa, copSetup], { sharedStep: usdPoa, sharedStepMultiple: true })}
                 providers={{ accounts: 'bridge', transfers: [] }}
                 onLink={onLink}
                 onContactSupport={jest.fn()}
@@ -191,15 +209,38 @@ describe('review, action and refusal states (Release 172)', () => {
             />
         )
         expect(screen.queryByRole('button', { name: messages.common.gotIt })).toBeNull()
+        // Duplicate inline step links on USD and EUR hide because the primary CTA owns the shared step
+        expect(screen.queryByTestId('verification-account-link-USD')).toBeNull()
+        expect(screen.queryByTestId('verification-account-link-EUR')).toBeNull()
+        // Unrelated row links (e.g. COP Set up) stay visible
+        expect(screen.getByTestId('verification-account-link-COP')).toHaveTextContent(
+            messages.depositAccounts.list.badgeSetUp
+        )
         expect(screen.getByTestId('verification-accounts-shared-step')).toHaveTextContent(
             messages.verification.drawers.sharedStepBody
         )
         const primary = screen.getByTestId('verification-shared-step-cta')
-        expect(primary).toHaveTextContent(messages.verification.drawers.stepCta)
+        expect(primary).toHaveTextContent(messages.verification.actionSummary.addProofOfAddress)
         fireEvent.click(primary)
         expect(onLink).toHaveBeenCalledWith('step', usdPoa)
 
         fireEvent.click(screen.getByTestId('verification-accounts-not-now'))
         expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('keeps the inline step link visible when workingRouteLeads owns the bottom primary CTA', () => {
+        const refusedUsd: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_approved', link: 'support' }
+        const eurTerms: AccountRow = {
+            corridor: 'SEPA_EU',
+            currency: 'EUR',
+            word: 'action_needed',
+            link: 'step',
+            actionSummary: 'acceptTerms',
+        }
+        renderDrawer(model([refusedUsd, eurTerms], { otherWays: true, sharedStep: eurTerms }), 'crypto')
+        expect(screen.getByTestId('verification-working-route-cta')).toBeInTheDocument()
+        expect(screen.getByTestId('verification-account-link-EUR')).toHaveTextContent(
+            messages.verification.actionSummary.acceptTerms
+        )
     })
 })

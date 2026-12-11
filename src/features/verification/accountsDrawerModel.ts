@@ -1,4 +1,5 @@
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
+import { actionSummaryKey, type ActionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
     accountsGroupWord,
     MAIN_BANK_CURRENCIES,
@@ -17,7 +18,7 @@ import { withheldStillOpens } from '@/features/deposit-accounts/hubRows'
 import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositAccountView, DepositCorridor, UnavailableCorridor } from '@/features/deposit-accounts/types'
-import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
+import type { CapabilityRoute, FeatureReport, FeatureReportEntry, NextAction } from '@/types/capabilities'
 import { isNonUnifiedBridgeAction } from '@/utils/capability-gate'
 import { waitIsLate } from './waitIsLate'
 
@@ -49,6 +50,8 @@ export interface AccountRow {
     addressStep?: boolean
     /** the step is the Bridge postal code correction (its own label and sentence) */
     postalStep?: boolean
+    /** specific imperative label key for the step (`verification.actionSummary.*`) */
+    actionSummary?: ActionSummaryKey | null
 }
 
 /**
@@ -80,7 +83,7 @@ export interface AccountsDrawerModel {
      */
     holders: AccountHolders
     /** a transfer that asks for a step (a new ID document, for one) links to it, as an account does */
-    transfers: Pick<AccountRow, 'corridor' | 'currency' | 'word' | 'link' | 'addressStep'>[]
+    transfers: Pick<AccountRow, 'corridor' | 'currency' | 'word' | 'link' | 'addressStep' | 'actionSummary'>[]
     /**
      * "ARS · Pay a Mercado Pago QR", for a user outside Argentina: paying a merchant's QR needs no Argentine
      * residence, so everyone has it, above the Pix row. A resident's own ARS row already stands for pesos.
@@ -118,6 +121,7 @@ export interface AccountsDrawerInput {
     accountLimit?: number
     residenceIso2s: readonly string[]
     routes?: readonly CapabilityRoute[]
+    nextActions?: readonly NextAction[]
     /** the identity check is not passed: nothing opens yet, so no row offers to */
     locked: boolean
     /** the clock a wait is late against; tests pin it */
@@ -141,13 +145,16 @@ function entryOf(report: FeatureReport, currency: string): FeatureReportEntry {
 /** The step's link where the word asks for one. */
 function stepLink(
     word: StatusWord,
-    entry: FeatureReportEntry
-): Pick<AccountRow, 'link' | 'addressStep' | 'postalStep'> {
+    entry: FeatureReportEntry,
+    nextActions?: readonly NextAction[]
+): Pick<AccountRow, 'link' | 'addressStep' | 'postalStep' | 'actionSummary'> {
     if (word === 'action_needed') {
+        const actionSummary = actionSummaryKey(entry, nextActions)
         return {
             link: 'step',
             addressStep: entry.action === RESIDENCE_ADDRESS_ACTION_KEY,
             ...(isBankPostalCodeStep(entry) && { postalStep: true }),
+            ...(actionSummary && { actionSummary }),
         }
     }
     // a closed account, like a refused one, reopens only through support
@@ -167,7 +174,7 @@ function stepKeyOf(entry: FeatureReportEntry): string | null {
  * from the standing accounts; every pill of an account not held comes from its currency's entry.
  */
 export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerModel {
-    const { report, accounts, held, unavailable, claimsEnabled, slotsHeld, locked } = input
+    const { report, accounts, held, unavailable, claimsEnabled, slotsHeld, locked, nextActions } = input
     const limit = input.accountLimit ?? DEFAULT_ACCOUNT_LIMIT
     const full = slotsHeld >= limit
 
@@ -180,7 +187,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const entry = entryOf(report, currency)
         const word = heldAccountWord(accounts[corridor]?.status ?? 'provisioning', entry)
         if (word === 'available') return { corridor, currency, word, link: 'details' as const }
-        return { corridor, currency, word, ...stepLink(word, entry) }
+        return { corridor, currency, word, ...stepLink(word, entry, nextActions) }
     })
     const heldCurrencies = new Set(heldRows.map((row) => row.currency))
 
@@ -206,7 +213,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
             if (withheld && !withheldStillOpens(withheld)) return { corridor, currency, word }
             return { corridor, currency, word, link: claimsEnabled ? 'set-up' : 'hub' }
         }
-        return { corridor, currency, word, ...stepLink(word, entry) }
+        return { corridor, currency, word, ...stepLink(word, entry, nextActions) }
     }
     const shown = (rows: (AccountRow | null)[]) => rows.filter((row): row is AccountRow => row !== null)
 
@@ -222,7 +229,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
                 corridor: corridorOf(currency),
                 currency,
                 word,
-                ...(word === 'action_needed' && stepLink(word, entry)),
+                ...(word === 'action_needed' && stepLink(word, entry, nextActions)),
             },
         ]
     })

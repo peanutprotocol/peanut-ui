@@ -86,6 +86,22 @@ describe('BankReadyToastHost', () => {
         })
     })
 
+    it('announces both bank and local transitions when both turn Available on the same refresh', () => {
+        mockFeatures = makeReport('setting_up', 'setting_up')
+        const { rerender } = renderWithIntl(<BankReadyToastHost />)
+        expect(mockToastSuccess).not.toHaveBeenCalled()
+
+        mockFeatures = makeReport('on', 'on')
+        rerender(<BankReadyToastHost />)
+        expect(mockToastSuccess).toHaveBeenCalledTimes(2)
+        expect(mockToastSuccess).toHaveBeenCalledWith(messages.verification.bankReadyToast, {
+            id: 'bank-accounts-ready',
+        })
+        expect(mockToastSuccess).toHaveBeenCalledWith('Your ARS transfers are ready.', {
+            id: 'local-account-ready-ARS',
+        })
+    })
+
     it('does not false-announce when switching to a second account whose bank is already ready', () => {
         mockFeatures = makeReport('setting_up')
         const { rerender } = renderWithIntl(<BankReadyToastHost />)

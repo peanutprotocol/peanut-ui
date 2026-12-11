@@ -57,9 +57,15 @@ export function AccountsDrawer({
     nestedDrawer?: ReactNode
 }) {
     const t = useTranslations('verification.drawers')
+    const tAction = useTranslations('verification.actionSummary')
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
     const [nested, setNested] = useState<'limit' | 'providers' | null>(null)
+
+    const allRows = [...model.mine, ...model.transfers]
+    const isUnderReview = allRows.some((row) => row.word === 'under_review')
+    const workingRouteLeads = model.otherWays && !model.hasWorkingBank && !!workingRoute
+    const showsSharedStepCta = !workingRouteLeads && !!model.sharedStep
 
     const linkLabel = (row: AccountRow) => {
         switch (row.link) {
@@ -69,6 +75,7 @@ export function AccountsDrawer({
             case 'step':
                 if (row.addressStep) return tRoot('kyc.supplement.proofOfAddressCta')
                 if (row.postalStep) return tRoot('depositAccounts.postalCorrection.title')
+                if (row.actionSummary) return tAction(row.actionSummary)
                 return t('stepCta')
             case 'support':
             case 'ask-support':
@@ -86,10 +93,10 @@ export function AccountsDrawer({
             </span>
         </span>
     )
-    const pillAndLink = (row: AccountRow) => (
+    const pillAndLink = (row: AccountRow, hideStepLink = false) => (
         <span className="flex flex-wrap items-center justify-end gap-2">
             <StatusPill word={row.word} />
-            {row.link && row.link !== 'details' && row.link !== 'paused' && (
+            {row.link && row.link !== 'details' && row.link !== 'paused' && !(hideStepLink && row.link === 'step') && (
                 <LinkButton
                     data-testid={`verification-account-link-${row.currency}`}
                     onClick={() => (row.link === 'ask-support' ? setNested('limit') : onLink(row.link!, row))}
@@ -107,7 +114,7 @@ export function AccountsDrawer({
             <DataRow
                 key={row.corridor}
                 label={name(row.corridor, t('accountName', { currency: row.currency }))}
-                value={pillAndLink(row)}
+                value={pillAndLink(row, showsSharedStepCta)}
                 onClick={rowLink ? () => onLink(rowLink, row) : undefined}
                 trailing={rowLink ? <Icon name="chevron-right" size={20} /> : undefined}
             />
@@ -121,9 +128,6 @@ export function AccountsDrawer({
         </Section>
     )
 
-    const allRows = [...model.mine, ...model.transfers]
-    const isUnderReview = allRows.some((row) => row.word === 'under_review')
-    const workingRouteLeads = model.otherWays && !model.hasWorkingBank && !!workingRoute
     // with the working route as the button, "Nothing to do for now." would contradict it
     const wait = (sentence: string) => (workingRouteLeads ? sentence : `${sentence} ${t('nothingToDo')}`)
     const waitMessage = model.lateWait

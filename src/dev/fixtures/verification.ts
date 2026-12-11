@@ -336,7 +336,7 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
     ),
     'verification-accounts-bridge-poa': fixture(
         'accounts',
-        'All four bank accounts share one Bridge proof-of-address step: one primary Continue CTA and Not now.',
+        'All four bank accounts share one Bridge proof-of-address step: duplicate row links hide and one primary Add a proof of address CTA leads.',
         { residence: 'DE', bank: { USD: BRIDGE_POA, EUR: BRIDGE_POA, GBP: BRIDGE_POA, MXN: BRIDGE_POA } }
     ),
     'verification-accounts-euros-held': fixture(
