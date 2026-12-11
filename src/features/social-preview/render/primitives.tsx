@@ -128,6 +128,45 @@ export function Text({
     )
 }
 
+/**
+ * pill(): an ink pill with the label centred in surface white, weight 800.
+ * Without w, the width grows with the text as in the mock (40 + 17 per character).
+ */
+export function Pill({
+    children,
+    l,
+    t,
+    w = 40 + [...children].length * 17,
+    h = 50,
+    size = 24,
+}: {
+    children: string
+    l: number
+    t: number
+    w?: number
+    h?: number
+    size?: number
+}) {
+    return (
+        <div
+            style={abs(l, t, w, h, {
+                background: COLORS.ink,
+                color: COLORS.surface,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'Montserrat',
+                fontSize: size,
+                fontWeight: 800,
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap',
+            })}
+        >
+            {children}
+        </div>
+    )
+}
+
 /** bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing. */
 export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h: number; style: Style }) {
     return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })} />
@@ -283,42 +322,6 @@ export function CtaBand({ main, sub }: { main: string; sub?: string }) {
         >
             <div style={{ display: 'flex', fontSize: 42, fontWeight: 800 }}>{main}</div>
             {sub ? <div style={{ display: 'flex', fontSize: 24, fontWeight: 600 }}>{sub}</div> : null}
-        </div>
-    )
-}
-
-/** pill(): an ink pill with the label centred in surface white, weight 800. */
-export function Pill({
-    children,
-    l,
-    t,
-    w,
-    h = 52,
-    size = 24,
-}: {
-    children: string
-    l: number
-    t: number
-    w: number
-    h?: number
-    size?: number
-}) {
-    return (
-        <div
-            style={abs(l, t, w, h, {
-                background: COLORS.ink,
-                color: COLORS.surface,
-                borderRadius: 999,
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: 'Montserrat',
-                fontSize: size,
-                fontWeight: 800,
-                lineHeight: 1.1,
-                whiteSpace: 'nowrap',
-            })}
-        >
-            {children}
         </div>
     )
 }
