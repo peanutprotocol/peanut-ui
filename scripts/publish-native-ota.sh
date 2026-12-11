@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# The .0 artifact is shared by iOS and Android. Resolve the oldest compatible
+# The store build's bundle is shared by iOS and Android. Resolve the oldest compatible
 # shell for each platform against the binary being built, then use the stricter
 # floor on the shared server record. When neither native surface changed, this
-# lets (for example) native 1.7.0 receive the exact 1.8.0 web bundle. OTA .1+
+# lets (for example) native 1.7.0 receive the exact 1.8.0 web bundle. OTA
 # records keep separate -ios/-android identities and can use each floor fully.
 #
 # PUBLISH_STAGE splits the work so no channel moves before both store builds pass:
 #   upload   each platform job, after its store upload: upload (or reuse) and
-#            verify the .0 record on the disabled candidate channel.
+#            verify the store-build record on the disabled candidate channel.
 #   promote  the final job, after both platform jobs passed: verify the same
 #            record again, then promote this platform's production channel.
 set -euo pipefail
@@ -17,14 +17,14 @@ BRIDGE="$(node scripts/capgo-release-guard.mjs bridge-status)"
 ANDROID_BRIDGE="$(node scripts/capgo-release-guard.mjs android-bridge-status)"
 if [ "$BRIDGE" = active ]; then
   if [ "$PLATFORM" = ios ]; then
-    echo 'The iOS 1.5.x bridge is active; native .0 cannot replace it' >&2
+    echo 'The iOS 1.5.x bridge is active; the store build's bundle cannot replace it' >&2
     exit 1
   fi
   export ALLOW_IOS_BRIDGE=1
 fi
 if [ "$ANDROID_BRIDGE" = active ]; then
   if [ "$PLATFORM" = android ]; then
-    echo 'The Android 1.6.x bridge is active; native .0 cannot replace it' >&2
+    echo 'The Android 1.6.x bridge is active; the store build's bundle cannot replace it' >&2
     exit 1
   fi
   export ALLOW_ANDROID_BRIDGE=1
@@ -64,7 +64,7 @@ upload_native() {
     --comment "${SOURCE_SHA:0:7} — native release $VERSION [ota-floors: android=$FLOOR_ANDROID ios=$FLOOR_IOS]" \
     --link "https://github.com/peanutprotocol/peanut-ui/commit/$SOURCE_SHA"
 }
-# iOS and Android publish the same .0 identity in parallel. Both can see it
+# iOS and Android publish the same store-build identity in parallel. Both can see it
 # missing before one wins creation, and a network error can fail an upload that
 # Capgo still stored. After a failure, accept only the exact, fully verified
 # record from this source; if none exists, upload once more. Every other state

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Promotes the native .0 bundle to the production channel of every platform that
+# Promotes the store build's bundle to the production channel of every platform that
 # needs it, in the final job of release-native.yml. That job runs only after both
 # store builds passed and both platform jobs uploaded and verified the bundle.
 #

@@ -21,7 +21,7 @@ on:
     workflow_call:
         inputs:
             versionName:
-                description: 'Resolved <major>.<build>.0 version to ship'
+                description: 'Resolved <major>.<line>.<n> store version to ship'
                 required: true
                 type: string
             sourceSha:
@@ -45,7 +45,7 @@ on:
                 type: boolean
         outputs:
             needs_ota:
-                description: 'true when the caller must promote the uploaded .0 bundle to this platform channel'
+                description: 'true when the caller must promote the uploaded store-build bundle to this platform channel'
                 value: ${{ jobs.release.outputs.needs_ota }}
 
 permissions:
@@ -449,7 +449,7 @@ jobs:
                   POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
               run: node scripts/store-build-event.mjs
 
-            # Upload a matching .0 only when this platform has no active legacy
+            # Upload the matching store-build bundle only when this platform has no active legacy
             # bridge. No channel moves here: release-native.yml promotes both
             # platforms in one final job, only after both store uploads passed.
             - name: Upload matching OTA bundle to the candidate channel

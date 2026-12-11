@@ -1,10 +1,13 @@
 name: App Release Android & iOS
 
-# After a successful main-push OTA, or one blocked specifically by native
-# incompatibility, build that same main commit for both stores. Only the first
-# completion of a push-triggered main OTA may start this workflow. The version
-# is resolved here, not typed, so iOS and Android share the same native version
-# even though existing installs remain on different versions.
+# After a main-push OTA, build that same main commit for both stores when it
+# needs a store build: the sprint has none yet (the Monday release merge opens
+# the line: Release 173 ships 1.73.0), or the push changed the native surface
+# (its OTA failed the native preflight). Every other main push in the sprint
+# ships by OTA only and uses no store version. Only the first completion of a push-triggered main OTA may start this
+# workflow. The version is resolved here, not typed, so iOS and Android share
+# the same native version even though existing installs remain on different
+# versions.
 #
 # The platform jobs build, upload to the stores and upload the matching OTA
 # bundle to the disabled candidate channel. No production channel moves until
@@ -12,7 +15,8 @@ name: App Release Android & iOS
 # the tag is written as the record of what shipped. If either platform fails,
 # both production channels stay as they were, no tag is written, the run fails,
 # and #🔥-notifs gets an alert. To retry, dispatch this workflow on main with the
-# main tip SHA; a fresh reviewed main update also starts another attempt.
+# main tip SHA; while the sprint still has no store build, the next main push
+# also starts another attempt.
 #
 # Ships to TestFlight and the Play `internal` track. Promotion to App Store review
 # and to Play production stays a manual step in the respective consoles.
@@ -59,7 +63,7 @@ jobs:
         outputs:
             version: ${{ steps.resolve.outputs.version }}
             sha: ${{ steps.guard.outputs.sha }}
-            ota_unchanged: ${{ steps.ota_unchanged.outputs.found }}
+            skip_store_build: ${{ steps.store_build.outputs.skip }}
         steps:
             # The app tree in every job must be the exact main commit selected here.
             # In a workflow_run, GITHUB_SHA is the main tip when the OTA finished,
@@ -160,12 +164,40 @@ jobs:
               with:
                   node-version: '22'
 
+            # A dispatch and a native-incompatible OTA always build. A
+            # successful OTA builds only while the sprint's line has no store
+            # build: the next store version ends in .0
+            # (scripts/release-version.mjs). So a release whose run fails, or
+            # stops because main moved, is retried by the next main push.
+            - name: Decide whether this push needs a store build
+              id: store_build
+              env:
+                  OTA_CONCLUSION: ${{ github.event.workflow_run.conclusion || '' }}
+                  OTA_UNCHANGED: ${{ steps.ota_unchanged.outputs.found || '' }}
+                  SOURCE_SHA: ${{ steps.guard.outputs.sha }}
+              run: |
+                  if [ "$OTA_UNCHANGED" = true ]; then
+                      echo "skip=true" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+                  if [ "$GITHUB_EVENT_NAME" != workflow_run ] || [ "$OTA_CONCLUSION" != success ]; then
+                      echo "manual dispatch or changed native surface: store build"
+                      exit 0
+                  fi
+                  NEXT="$(node scripts/release-version.mjs native)"
+                  if [ "${NEXT##*.}" != 0 ]; then
+                      echo "::notice::this sprint already has a store build and ${SOURCE_SHA:0:7} changes nothing native; it ships by OTA only (a store build now would be $NEXT)"
+                      echo "skip=true" >> "$GITHUB_OUTPUT"
+                      exit 0
+                  fi
+                  echo "the sprint has no store build yet: store build $NEXT"
+
             # Stop when main moved by more than web-only paths
             # (scripts/release-web-only-paths.json): a later main-push OTA starts
             # the next release. A web-only push starts no release, so stopping on
             # one would drop this release for good.
             - name: Guard current main
-              if: steps.ota_unchanged.outputs.found != 'true'
+              if: steps.store_build.outputs.skip != 'true'
               env:
                   SOURCE_SHA: ${{ steps.guard.outputs.sha }}
               run: |
@@ -179,14 +211,15 @@ jobs:
                       exit 1
                   fi
 
-            # `native` returns latestBuild + 1 — a number, derived from the tags,
-            # with no opinion on whether this commit contains the build it is
-            # numbering itself after. Cut from a ref that lags the newest release
-            # and the store gets a HIGHER version carrying OLDER code, which only
-            # another store release can undo. The OTA lane makes the same check
-            # for the same reason (see release-ota.yml).
+            # `native` returns the next number of the sprint line — derived from
+            # the tags and the date, with no opinion on whether this commit
+            # contains the build it is numbering itself after. Cut from a ref
+            # that lags the newest release and the store gets a HIGHER version
+            # carrying OLDER code, which only another store release can undo.
+            # The OTA lane makes the same check for the same reason (see
+            # release-ota.yml).
             - name: Guard release provenance
-              if: steps.ota_unchanged.outputs.found != 'true'
+              if: steps.store_build.outputs.skip != 'true'
               env:
                   SOURCE_SHA: ${{ steps.guard.outputs.sha }}
               run: |
@@ -206,11 +239,11 @@ jobs:
                   fi
                   echo "${SOURCE_SHA:0:7} contains v$FLOOR"
 
-            # Count past every build number Capgo already holds. A half-release
-            # leaves an untagged `.0` there; reusing its number fails the
+            # Count past every number Capgo already holds. A half-release leaves
+            # an untagged store-build record there; reusing its number fails the
             # exact-source check after both store uploads (Oct 9 2026).
             - name: Resolve next build version
-              if: steps.ota_unchanged.outputs.found != 'true'
+              if: steps.store_build.outputs.skip != 'true'
               id: resolve
               env:
                   CAPGO_APP_ID: me.peanut.wallet
@@ -226,7 +259,7 @@ jobs:
 
     ios:
         needs: resolve
-        if: ${{ github.run_attempt == 1 && needs.resolve.outputs.ota_unchanged != 'true' }}
+        if: ${{ github.run_attempt == 1 && needs.resolve.outputs.skip_store_build != 'true' }}
         uses: ./.github/workflows/ios-release.yml
         secrets: inherit
         with:
@@ -237,7 +270,7 @@ jobs:
 
     android:
         needs: resolve
-        if: ${{ github.run_attempt == 1 && needs.resolve.outputs.ota_unchanged != 'true' }}
+        if: ${{ github.run_attempt == 1 && needs.resolve.outputs.skip_store_build != 'true' }}
         uses: ./.github/workflows/android-release.yml
         # the called workflow's record-replacement-baseline job writes one
         # annotated tag; a caller must grant what its callee's jobs request or
@@ -253,8 +286,8 @@ jobs:
             prerelease: false
 
     # Runs only when both platform jobs passed. Promotes each platform channel
-    # that needs the new .0; if the second promotion fails, the first channel
-    # returns to its previous bundle and the run fails.
+    # that needs the new store build's bundle; if the second promotion fails,
+    # the first channel returns to its previous bundle and the run fails.
     publish:
         needs: [resolve, ios, android]
         if: ${{ github.run_attempt == 1 }}

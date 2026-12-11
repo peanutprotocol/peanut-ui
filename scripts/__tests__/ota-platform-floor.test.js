@@ -168,6 +168,20 @@ it('uses a pre-split v2 same-version replacement as the platform baseline', () =
     })
 })
 
+// A second store build in one sprint shares its line with the first (1.73.0,
+// then 1.73.5). Its native change must still raise the floor above 1.73.0.
+it('tells two store builds of one line apart', () => {
+    const repo = makeRepo()
+    release(repo, 'v1.73.0')
+    write(repo.dir, 'android/app/src/main/AndroidManifest.xml', 'android v2\n')
+    release(repo, 'v1.73.5')
+
+    expect(floors(repo.dir)).toEqual({
+        NEXT_PUBLIC_OTA_FLOOR_ANDROID: '1.73.5',
+        NEXT_PUBLIC_OTA_FLOOR_IOS: '1.73.0',
+    })
+})
+
 describe('prospective native release', () => {
     it('keeps the previous binary eligible for the exact .0 bundle when neither native surface changed', () => {
         const repo = makeRepo()
@@ -192,6 +206,17 @@ describe('prospective native release', () => {
             NEXT_PUBLIC_OTA_FLOOR_IOS: '1.7.0',
         })
         expect(shared(repo.dir, '1.8.0')).toBe('1.8.0')
+    })
+
+    it('floors a second store build of the line at the first when nothing native changed', () => {
+        const repo = makeRepo()
+        release(repo, 'v1.73.0')
+
+        expect(shared(repo.dir, '1.73.5')).toBe('1.73.0')
+        write(repo.dir, 'capacitor.config.ts', 'shared v2\n')
+        repo.git('add', '-A')
+        repo.git('commit', '-q', '-m', 'native point release')
+        expect(shared(repo.dir, '1.73.5')).toBe('1.73.5')
     })
 
     it('rejects a prospective version behind an attested native release', () => {
