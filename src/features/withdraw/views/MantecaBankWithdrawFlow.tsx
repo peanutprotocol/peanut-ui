@@ -1404,6 +1404,14 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                 ctaTestId="kyc-identity-gate-cta"
                 visible={showKycModal}
                 onClose={() => setShowKycModal(false)}
+                onContactSupport={() => {
+                    const crisp =
+                        typeof window !== 'undefined' ? (window as Window & { $crisp?: string[][] }).$crisp : undefined
+                    if (crisp) {
+                        crisp.push(['do', 'chat:open'])
+                    }
+                    setShowKycModal(false)
+                }}
                 onVerify={async () => {
                     if (mantecaRejection.state === 'blocked') {
                         // blocked users cannot self-heal — route to support

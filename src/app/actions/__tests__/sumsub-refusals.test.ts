@@ -375,3 +375,41 @@ describe('startHostedVerification — Bridge owes nothing (TASK-25642)', () => {
         expect(await startHostedVerification()).toEqual({ error: 'Something else' })
     })
 })
+
+describe('startKycAction — tokenless Manteca action sessions', () => {
+    const baseSession = {
+        id: 'session-1',
+        generation: 1,
+        reasonCode: null,
+        targetCountry: 'AR',
+        externalActionId: 'manteca-u1-AR',
+        isMultiLevel: false,
+    }
+
+    it('routes tokenless CORRECTION_REQUIRED and BLOCKED sessions to contact-support fallback', async () => {
+        respondWith(200, { session: { ...baseSession, state: 'CORRECTION_REQUIRED' } })
+        expect(await startKycAction('manteca-kyc-action:AR')).toMatchObject({
+            fallback: 'contact-support',
+            reason: 'manteca_action_correction_required',
+        })
+
+        respondWith(200, { session: { ...baseSession, state: 'BLOCKED' } })
+        expect(await startKycAction('manteca-kyc-action:AR')).toMatchObject({
+            fallback: 'contact-support',
+            reason: 'manteca_action_expired',
+        })
+    })
+
+    it('routes tokenless pending sessions to wait fallback and completed sessions to completed', async () => {
+        respondWith(200, { session: { ...baseSession, state: 'REVIEW_PENDING' } })
+        expect(await startKycAction('manteca-kyc-action:AR')).toMatchObject({
+            code: 'verification_processing',
+            fallback: 'wait',
+        })
+
+        respondWith(200, { session: { ...baseSession, state: 'COMPLETED' } })
+        expect(await startKycAction('manteca-kyc-action:AR')).toEqual({
+            data: { levelName: '', externalActionId: 'manteca-u1-AR', completed: true },
+        })
+    })
+})

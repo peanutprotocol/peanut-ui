@@ -124,8 +124,11 @@ export const KycGateModal = ({
     const isRegionUnavailable = variant === 'region-unavailable'
     const resolvedVariant: KycGateVariant = isBankRestricted && !isRegionUnavailable ? 'bank-unavailable' : variant
     const isBankUnavailable = resolvedVariant === 'bank-unavailable'
-    const isProviderRejection = resolvedVariant === 'provider_rejection'
-    const isBlocked = resolvedVariant === 'blocked'
+    const isMantecaSupportOnly =
+        reasonCode === 'manteca_action_expired' || reasonCode === 'manteca_action_correction_required'
+    const isProviderRejection = resolvedVariant === 'provider_rejection' && !isMantecaSupportOnly
+    const isBlocked =
+        resolvedVariant === 'blocked' || (resolvedVariant === 'provider_rejection' && isMantecaSupportOnly)
     const isRestartIdentity = resolvedVariant === 'restart_identity'
     const isDocumentMissing = isRestartIdentity && reasonCode === IDENTITY_DOCUMENT_MISSING_CODE
     const isHostedCheck = isProviderRejection && nextAction?.kind === 'bridge-hosted'

@@ -476,7 +476,7 @@ export const startKycAction = async (
                     : {}),
             }
         }
-        const { sumsubAccessToken, status: actionStatus, levelName, externalActionId } = decoded.data
+        const { sumsubAccessToken, status: actionStatus, levelName, externalActionId, session } = decoded.data
         if (!sumsubAccessToken && actionStatus === 'completed') {
             return {
                 data: {
@@ -484,6 +484,33 @@ export const startKycAction = async (
                     externalActionId,
                     completed: true,
                 },
+            }
+        }
+        if (!sumsubAccessToken && session) {
+            if (session.state === 'COMPLETED' || session.state === 'APPROVED') {
+                return {
+                    data: {
+                        levelName: levelName ?? '',
+                        externalActionId: externalActionId ?? session.externalActionId,
+                        completed: true,
+                    },
+                }
+            }
+            if (session.state === 'BLOCKED' || session.state === 'CORRECTION_REQUIRED') {
+                return {
+                    error: 'Contact support to finish setting up your local bank account.',
+                    code: 'start_action_failed',
+                    reason:
+                        session.state === 'CORRECTION_REQUIRED'
+                            ? 'manteca_action_correction_required'
+                            : 'manteca_action_expired',
+                    fallback: 'contact-support',
+                }
+            }
+            return {
+                error: 'Verification is being processed. Please try again shortly.',
+                code: 'verification_processing',
+                fallback: 'wait',
             }
         }
         if (!sumsubAccessToken) {
