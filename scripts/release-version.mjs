@@ -116,7 +116,7 @@ function main(argv) {
     }
 }
 
-export function sprintAt(now) {
+function sprintAt(now) {
     return 172 + Math.floor((now.getTime() - SPRINT_172_START) / WEEK_MS)
 }
 
