@@ -80,6 +80,8 @@ export type SubjectOf<K extends SubjectKind> = Extract<PreviewSubject, { kind: K
 
 /** A Knerd lockup: a Montserrat label above a Knerd word (ruling 7) */
 export type Lockup = { label: string; word: string }
+/** One line of the receipt slip: a grey label, a value right-aligned */
+export type Row = { label: string; value: string }
 
 type Base = { v: 1; audience: Audience; locale: CardLocale; alt: string }
 
@@ -90,6 +92,7 @@ export type CardSpec = Base &
         | { t: 'profile'; lead: string; name: string; with: string } // P
         | { t: 'claim'; kicker: string; intro: string; amount: string; cta: string } // M3
         | { t: 'closed'; title: string; line: string; cta: string } // M4 and every closed state
+        | { t: 'receipt'; rows: [Row, Row, Row]; totalLabel: string; total: string; paid: string } // T2
     )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
@@ -98,6 +101,7 @@ export const CARD_TEMPLATES: Record<CardSpec['t'], true> = {
     profile: true,
     claim: true,
     closed: true,
+    receipt: true,
 }
 
 export type CardResult = {

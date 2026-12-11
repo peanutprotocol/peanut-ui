@@ -33,6 +33,10 @@ describe('card templates', () => {
         if (spec.t === 'closed') {
             for (const line of [spec.title, spec.line, spec.cta]) expect(text).toContain(line)
         }
+        if (spec.t === 'receipt') {
+            for (const { label } of spec.rows) expect(text).toContain(label)
+            for (const line of [spec.totalLabel, spec.total, spec.paid]) expect(text).toContain(line)
+        }
     })
 
     it.each(cards)('%s draws only committed art, inlined as data URIs', (_id, { spec }) => {
@@ -110,5 +114,42 @@ describe('card templates', () => {
         expect(titleSize('M4')).toBe(76)
         expect(titleSize('M4.en')).toBeLessThan(76)
         expect(titleSize('M4.en')).toBeGreaterThan(55)
+    })
+
+    it('T2 lays the slip out as the mock, cuts long values and fits a five-digit total to the slip', () => {
+        const slipOf = (id: string) => {
+            const [, { spec }] = cards.find(([cardId]) => cardId === id)!
+            const { container } = render(cardElement(spec))
+            const [slip, ...art] = [...container.firstElementChild!.children]
+            const texts = [...slip.children].filter((el) => el.textContent).map((el) => el.textContent)
+            const total = [...slip.children].find((el) => spec.t === 'receipt' && el.textContent === spec.total)
+            return {
+                slip: slip as HTMLElement,
+                art,
+                texts,
+                totalSize: Number.parseFloat((total as HTMLElement).style.fontSize),
+            }
+        }
+
+        const mock = slipOf('T2')
+        expect(mock.slip.style.transform).toBe('rotate(-3deg)')
+        expect(mock.texts).toEqual([
+            'De',
+            'maria',
+            'Para',
+            'konrad',
+            'Fecha',
+            '8 dic 2026',
+            'Total',
+            'USD 25',
+            'Pagado',
+        ])
+        expect(mock.totalSize).toBe(84)
+        // the thumb, sparkle and star after the slip, then the card frame
+        expect(mock.art.slice(0, 3).every((el) => el.querySelector('img'))).toBe(true)
+
+        const long = slipOf('T2.long-names')
+        expect(long.texts.slice(0, 4)).toEqual(['De', expect.stringMatching(/…$/), 'Para', expect.stringMatching(/…$/)])
+        expect(long.totalSize).toBeLessThan(50)
     })
 })

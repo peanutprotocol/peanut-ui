@@ -15,6 +15,7 @@ export const ART_FILES = {
     'coin-usd-face': 'src/assets/onboarding/coin-usd-face.svg',
     star: 'src/assets/illustrations/star.svg',
     sparkle: 'src/assets/illustrations/sparkle.svg',
+    'hand-thumbs-up': 'src/assets/illustrations/hand-thumbs-up.svg',
     'peanut-waving-hello': 'src/features/social-preview/assets/peanut-waving-hello.png',
     wordmark: 'src/assets/brand/wordmark.svg',
     'peanut-icon': 'public/icons/peanut-icon.svg',

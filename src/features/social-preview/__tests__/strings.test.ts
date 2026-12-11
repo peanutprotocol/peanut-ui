@@ -27,6 +27,15 @@ const fixture = (tag: string) => ({
         sentOn: `${tag} sent on`,
         sentBy: `${tag} sent by`,
     },
+    receipt: {
+        from: `${tag} from`,
+        to: `${tag} to`,
+        date: `${tag} date`,
+        total: `${tag} total`,
+        paid: `${tag} paid`,
+        title: `${tag} title`,
+        description: `${tag} description`,
+    },
 })
 const fixtureCatalogs = (): Catalogs => ({
     en: fixture('en'),
