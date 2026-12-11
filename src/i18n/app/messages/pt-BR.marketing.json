@@ -209,5 +209,22 @@
                 "answer": "Peanut Card é virtual. Não há cartão físico disponível."
             }
         }
+    },
+    "socialPreview": {
+        "common": {
+            "footer": "Receba do exterior. Pague onde vive.",
+            "openPeanut": "Abrir o Peanut",
+            "monthsShort": "jan fev mar abr mai jun jul ago set out nov dez"
+        },
+        "default": {
+            "pair1": {
+                "label": "Receba do",
+                "word": "EXTERIOR"
+            },
+            "pair2": {
+                "label": "Pague onde",
+                "word": "VIVE"
+            }
+        }
     }
 }

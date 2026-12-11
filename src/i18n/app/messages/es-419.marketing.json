@@ -209,5 +209,22 @@
                 "answer": "Peanut Card es virtual. No hay una tarjeta física disponible."
             }
         }
+    },
+    "socialPreview": {
+        "common": {
+            "footer": "Cobra del exterior. Paga donde vives.",
+            "openPeanut": "Abrir Peanut",
+            "monthsShort": "ene feb mar abr may jun jul ago sep oct nov dic"
+        },
+        "default": {
+            "pair1": {
+                "label": "Cobra del",
+                "word": "EXTERIOR"
+            },
+            "pair2": {
+                "label": "Paga donde",
+                "word": "VIVES"
+            }
+        }
     }
 }
