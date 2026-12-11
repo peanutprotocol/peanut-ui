@@ -136,7 +136,9 @@
             "documentsInReview": "Documents in review",
             "continueIdCheck": "Continue the ID check",
             "selfieRetake": "The selfie needs a retake",
-            "rowStatus": "{name} · {status}"
+            "rowStatus": "{name} · {status}",
+            "addMoneyOpenAccount": "{currency} account ready · Copy details",
+            "addMoneyOpenAccounts": "Accounts ready · Copy details"
         },
         "fundingSetup": {
             "updateTitle": "Card payments update",
@@ -2672,6 +2674,8 @@
             "slowDescription": "Our payment partner has not answered yet. Try again, or message support if it keeps happening."
         },
         "deposit": {
+            "residenceUnavailableTitle": "Pix deposits unavailable",
+            "residenceUnavailable": "Pix deposits are only available if you live in Brazil. You can still pay with Pix.",
             "startNew": "Start a new deposit",
             "showCode": "Show code",
             "youGet": "You get ≈ {amount}",
@@ -2858,7 +2862,8 @@
             "estimateConversion": "Estimate conversion",
             "converted": "Converted",
             "bank": "Bank",
-            "pixTransactionId": "Pix transaction ID"
+            "pixTransactionId": "Pix transaction ID",
+            "pixPayerNote": "Sent via Pix by {legalName} ({taxId}), through its bank {bank}."
         },
         "returnedReason": "The bank sent this payment back.",
         "returnedReasonThirdParty": "It came from someone else's account, which this account does not accept.",
@@ -3480,7 +3485,9 @@
             "completeTitle": "All set",
             "completeDescription": "Your account is ready to go.",
             "verifyingStillGoing": "This check needs a closer look. You can close this; we'll notify you when there's a decision.",
-            "closeAndNotify": "Close and notify me"
+            "closeAndNotify": "Close and notify me",
+            "documentReceivedTitle": "Document received",
+            "documentReceivedDescription": "Our provider is reviewing your document. Nothing to do for now. We'll notify you when it's ready."
         },
         "wrapper": {
             "troubleTitle": "Need a hand?",
@@ -3864,21 +3871,34 @@
         },
         "hostedPrep": {
             "title": "What to expect",
-            "description": "Our payment partner needs a few more things before your bank transfers work.",
-            "descriptionAdvisory": "Our payment partner needs a few more things to keep your bank transfers working.",
-            "descriptionSelfie": "Our payment partner accepts a selfie on its page in place of the proof of address.",
-            "checking": "Checking with our payment partner…",
-            "stillPending": "If you finished the check, there is nothing more to do. The status can take a few minutes to update, or 1 to 3 business days if a reviewer looks at it. Starting again creates a new check.",
+            "description": "Our provider needs a few more things before your bank transfers work.",
+            "descriptionAdvisory": "Our provider needs a few more things to keep your bank transfers working.",
+            "descriptionSelfie": "Our provider accepts a selfie on its page in place of the proof of address.",
+            "checking": "Checking with our provider…",
+            "stillPending": "If you finished the check, there is nothing more to do. The status can take a few minutes to update, or longer if a reviewer looks at it. Starting again creates a new check.",
             "done": {
                 "title": "Nothing left to do here",
-                "description": "This verification step is no longer needed. Your current status is on your profile.",
+                "description": "This verification step is no longer needed. Your current status is in Verification.",
                 "cta": "See status"
             },
             "nativeInstead": {
                 "title": "Upload the document in the app instead",
-                "description": "Our payment partner asked for a document. The hosted check cannot collect it; the upload in your profile can.",
-                "cta": "Go to profile"
-            }
+                "description": "Our provider asked for a document. The hosted check cannot collect it; upload it in Verification instead.",
+                "cta": "Go to Verification"
+            },
+            "selfieReturnHint": "When finished, close the browser page to return to Peanut.",
+            "inReview": {
+                "title": "Verification received"
+            },
+            "selfieInReview": {
+                "title": "Selfie received"
+            },
+            "ready": {
+                "title": "Bank accounts available",
+                "description": "Set up an account to get your bank details.",
+                "cta": "Open an account"
+            },
+            "inReviewDescription": "Our provider is reviewing your request. Nothing to do for now. We'll notify you when it's ready."
         },
         "correction": {
             "title": "Correct bank verification details",
@@ -3991,7 +4011,8 @@
                 "actingAsIntermediary": "Who you send money for",
                 "nationality": "Your nationality",
                 "maritalStatus": "Marital status",
-                "sex": "Gender"
+                "sex": "Gender",
+                "foreignTaxCountry": "Country of tax residence"
             },
             "jobNone": {
                 "last": "None in the last 5 years",
@@ -4146,7 +4167,11 @@
                 "isFatca": "I’m a US citizen or tax resident",
                 "isFep": "I must report to the UIF",
                 "cityOfBirth": "City of birth",
-                "fullName": "Full name"
+                "fullName": "Full name",
+                "dateOfBirth": "Date of birth",
+                "hasForeignTaxRegistration": "Tax resident in another country",
+                "foreignTaxCountry": "Country of tax residence",
+                "foreignTaxId": "Foreign tax number"
             },
             "tax": {
                 "title": {
@@ -4197,6 +4222,7 @@
                 "invalidCountry": "Choose a country from the list.",
                 "tooLong": "That’s too long. Keep it under 100 characters.",
                 "invalidText": "Use only letters, numbers and punctuation.",
+                "invalidDate": "Enter a valid date (YYYY-MM-DD), 18 or older.",
                 "invalidPostalCode": "Enter a 6-digit postal code.",
                 "invalid": "Check this answer.",
                 "retry": "We couldn’t save that. Check your connection and try again.",
@@ -5816,7 +5842,8 @@
             "depositCrypto": "Deposit crypto",
             "bankTitle": "Bank transfer",
             "afterIdCheck": "This opens after the ID check.",
-            "afterIdRefused": "The documents were not accepted, so this cannot be set up."
+            "afterIdRefused": "The documents were not accepted, so this cannot be set up.",
+            "sharedStepBody": "One step unlocks these accounts."
         },
         "actionSummary": {
             "answerQuestions": "Answer questions",
@@ -5842,7 +5869,9 @@
             "idCheck": "ID check in review",
             "body": "This is taking longer than usual.",
             "messageUs": "Contact support"
-        }
+        },
+        "bankReadyToast": "Your bank accounts are ready. Open Add money to set one up.",
+        "localReadyToast": "Your {currency} transfers are ready."
     },
     "informationRequest": {
         "needed": "Our provider needs more information to open this account.",
@@ -5858,6 +5887,9 @@
             "identity_document": "ID document",
             "payment_purpose": "Reason for the payment",
             "sender_relationship": "How you know the sender",
+            "tax_id": "Tax number",
+            "birth_details": "Birth details",
+            "nationality": "Nationality",
             "other": "Other details"
         },
         "answerPlaceholder": "Your answer",

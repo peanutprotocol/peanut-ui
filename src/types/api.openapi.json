@@ -665,6 +665,11 @@
 											}
 										]
 									},
+									"appleAttributionToken": {
+										"maxLength": 4096,
+										"minLength": 1,
+										"type": "string"
+									},
 									"installationId": {
 										"format": "uuid",
 										"type": "string"
@@ -33654,6 +33659,14 @@
 						"schema": {
 							"type": "string"
 						}
+					},
+					{
+						"in": "header",
+						"name": "x-kyc-client",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
 					}
 				],
 				"responses": {
@@ -34232,8 +34245,15 @@
 													"items": {
 														"properties": {
 															"deadline": {
-																"format": "date-time",
-																"type": "string"
+																"anyOf": [
+																	{
+																		"format": "date-time",
+																		"type": "string"
+																	},
+																	{
+																		"type": "null"
+																	}
+																]
 															},
 															"id": {
 																"type": "string"
@@ -38717,6 +38737,14 @@
 						"schema": {
 							"type": "string"
 						}
+					},
+					{
+						"in": "header",
+						"name": "x-kyc-client",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
 					}
 				],
 				"responses": {
@@ -38756,8 +38784,15 @@
 								"schema": {
 									"properties": {
 										"deadline": {
-											"format": "date-time",
-											"type": "string"
+											"anyOf": [
+												{
+													"format": "date-time",
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
 										},
 										"id": {
 											"type": "string"
@@ -38783,13 +38818,189 @@
 																		"document"
 																	],
 																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"fields"
+																	],
+																	"type": "string"
 																}
 															]
 														},
 														"type": "array"
 													},
+													"fields": {
+														"items": {
+															"properties": {
+																"checks": {
+																	"items": {
+																		"type": "string"
+																	},
+																	"type": "array"
+																},
+																"countryField": {
+																	"type": "string"
+																},
+																"everyStatus": {
+																	"type": "boolean"
+																},
+																"format": {
+																	"anyOf": [
+																		{
+																			"anyOf": [
+																				{
+																					"enum": [
+																						"ssn"
+																					],
+																					"type": "string"
+																				},
+																				{
+																					"enum": [
+																						"cuit"
+																					],
+																					"type": "string"
+																				},
+																				{
+																					"enum": [
+																						"cpf"
+																					],
+																					"type": "string"
+																				},
+																				{
+																					"enum": [
+																						"rut"
+																					],
+																					"type": "string"
+																				},
+																				{
+																					"enum": [
+																						"curp"
+																					],
+																					"type": "string"
+																				},
+																				{
+																					"enum": [
+																						"cc"
+																					],
+																					"type": "string"
+																				}
+																			]
+																		},
+																		{
+																			"type": "null"
+																		}
+																	]
+																},
+																"key": {
+																	"type": "string"
+																},
+																"kind": {
+																	"anyOf": [
+																		{
+																			"enum": [
+																				"choice"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"select"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"occupation"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"country"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"place"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"text"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"phone"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"taxId"
+																			],
+																			"type": "string"
+																		},
+																		{
+																			"enum": [
+																				"toggle"
+																			],
+																			"type": "string"
+																		}
+																	]
+																},
+																"locked": {
+																	"type": "boolean"
+																},
+																"masked": {
+																	"type": "boolean"
+																},
+																"optionLabels": {
+																	"additionalProperties": {
+																		"type": "string"
+																	},
+																	"type": "object"
+																},
+																"options": {
+																	"items": {
+																		"type": "string"
+																	},
+																	"type": "array"
+																},
+																"required": {
+																	"type": "boolean"
+																},
+																"value": {
+																	"anyOf": [
+																		{
+																			"type": "string"
+																		},
+																		{
+																			"type": "null"
+																		}
+																	]
+																}
+															},
+															"required": [
+																"key",
+																"kind",
+																"required",
+																"value"
+															],
+															"type": "object"
+														},
+														"type": "array"
+													},
 													"id": {
 														"type": "string"
+													},
+													"maxFiles": {
+														"maximum": 3,
+														"minimum": 1,
+														"type": "integer"
 													},
 													"question": {
 														"type": "string"
@@ -38849,6 +39060,24 @@
 																	"other"
 																],
 																"type": "string"
+															},
+															{
+																"enum": [
+																	"tax_id"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"birth_details"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"nationality"
+																],
+																"type": "string"
 															}
 														]
 													}
@@ -38884,6 +39113,16 @@
 												"bridge"
 											],
 											"type": "string"
+										},
+										"residence": {
+											"anyOf": [
+												{
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
 										},
 										"since": {
 											"format": "date-time",
@@ -39011,6 +39250,12 @@
 										"code": {
 											"type": "string"
 										},
+										"fieldErrors": {
+											"additionalProperties": {
+												"type": "string"
+											},
+											"type": "object"
+										},
 										"itemId": {
 											"type": "string"
 										},
@@ -39078,6 +39323,18 @@
 														"image_too_small"
 													],
 													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_fields"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"invalid_field"
+													],
+													"type": "string"
 												}
 											]
 										}
@@ -39117,6 +39374,14 @@
 					{
 						"in": "header",
 						"name": "api-key",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "x-kyc-client",
 						"required": false,
 						"schema": {
 							"type": "string"
@@ -39200,6 +39465,12 @@
 										"code": {
 											"type": "string"
 										},
+										"fieldErrors": {
+											"additionalProperties": {
+												"type": "string"
+											},
+											"type": "object"
+										},
 										"itemId": {
 											"type": "string"
 										},
@@ -39265,6 +39536,18 @@
 												{
 													"enum": [
 														"image_too_small"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_fields"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"invalid_field"
 													],
 													"type": "string"
 												}
@@ -39289,6 +39572,12 @@
 										"code": {
 											"type": "string"
 										},
+										"fieldErrors": {
+											"additionalProperties": {
+												"type": "string"
+											},
+											"type": "object"
+										},
 										"itemId": {
 											"type": "string"
 										},
@@ -39354,6 +39643,18 @@
 												{
 													"enum": [
 														"image_too_small"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_fields"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"invalid_field"
 													],
 													"type": "string"
 												}
@@ -39378,6 +39679,12 @@
 										"code": {
 											"type": "string"
 										},
+										"fieldErrors": {
+											"additionalProperties": {
+												"type": "string"
+											},
+											"type": "object"
+										},
 										"itemId": {
 											"type": "string"
 										},
@@ -39443,6 +39750,18 @@
 												{
 													"enum": [
 														"image_too_small"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_fields"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"invalid_field"
 													],
 													"type": "string"
 												}
@@ -39467,6 +39786,12 @@
 										"code": {
 											"type": "string"
 										},
+										"fieldErrors": {
+											"additionalProperties": {
+												"type": "string"
+											},
+											"type": "object"
+										},
 										"itemId": {
 											"type": "string"
 										},
@@ -39532,6 +39857,18 @@
 												{
 													"enum": [
 														"image_too_small"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_fields"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"invalid_field"
 													],
 													"type": "string"
 												}
@@ -39556,6 +39893,12 @@
 										"code": {
 											"type": "string"
 										},
+										"fieldErrors": {
+											"additionalProperties": {
+												"type": "string"
+											},
+											"type": "object"
+										},
 										"itemId": {
 											"type": "string"
 										},
@@ -39621,6 +39964,18 @@
 												{
 													"enum": [
 														"image_too_small"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_fields"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"invalid_field"
 													],
 													"type": "string"
 												}
@@ -39645,6 +40000,12 @@
 										"code": {
 											"type": "string"
 										},
+										"fieldErrors": {
+											"additionalProperties": {
+												"type": "string"
+											},
+											"type": "object"
+										},
 										"itemId": {
 											"type": "string"
 										},
@@ -39710,6 +40071,18 @@
 												{
 													"enum": [
 														"image_too_small"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"missing_fields"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"invalid_field"
 													],
 													"type": "string"
 												}
@@ -47260,6 +47633,14 @@
 						"schema": {
 							"type": "string"
 						}
+					},
+					{
+						"in": "header",
+						"name": "x-kyc-client",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
 					}
 				],
 				"requestBody": {
@@ -47670,6 +48051,14 @@
 					{
 						"in": "header",
 						"name": "x-residence-format",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "x-kyc-client",
 						"required": false,
 						"schema": {
 							"type": "string"
@@ -48253,8 +48642,15 @@
 													"items": {
 														"properties": {
 															"deadline": {
-																"format": "date-time",
-																"type": "string"
+																"anyOf": [
+																	{
+																		"format": "date-time",
+																		"type": "string"
+																	},
+																	{
+																		"type": "null"
+																	}
+																]
 															},
 															"id": {
 																"type": "string"
@@ -50161,8 +50557,40 @@
 						"application/json": {
 							"schema": {
 								"properties": {
+									"attStatus": {
+										"anyOf": [
+											{
+												"enum": [
+													"authorized"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"denied"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"restricted"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"not_determined"
+												],
+												"type": "string"
+											}
+										]
+									},
 									"enabled": {
 										"type": "boolean"
+									},
+									"idfa": {
+										"format": "uuid",
+										"type": "string"
 									},
 									"installationId": {
 										"format": "uuid",
@@ -50179,6 +50607,12 @@
 											{
 												"enum": [
 													"settings"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"att"
 												],
 												"type": "string"
 											}

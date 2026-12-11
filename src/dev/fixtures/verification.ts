@@ -24,6 +24,7 @@ const LONG_AGO = '2026-01-05T00:00:00.000Z'
 const SETTING_UP_LATE: Entry = { ...SETTING_UP, since: LONG_AGO }
 const REFUSED: Entry = { state: 'refused', reason: 'provider_rejected' }
 const ADDRESS: Entry = { state: 'action_required', action: 'sumsub:address_of_residence' }
+const BRIDGE_POA: Entry = { state: 'action_required', action: 'sumsub:proof_of_address' }
 const VERIFY: Entry = { state: 'action_required', action: 'verify' }
 /** A step the app names no screen for: the link reads "Continue". */
 export const OTHER_STEP: Entry = { state: 'action_required', action: 'bridge-hosted:usd' }
@@ -332,6 +333,11 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'accounts',
         'Mock "Proof of address needed": USD and EUR ask for a proof of address.',
         { residence: 'DE', bank: { USD: ADDRESS, EUR: ADDRESS } }
+    ),
+    'verification-accounts-bridge-poa': fixture(
+        'accounts',
+        'All four bank accounts share one Bridge proof-of-address step: duplicate row links hide and one primary Add a proof of address CTA leads.',
+        { residence: 'DE', bank: { USD: BRIDGE_POA, EUR: BRIDGE_POA, GBP: BRIDGE_POA, MXN: BRIDGE_POA } }
     ),
     'verification-accounts-euros-held': fixture(
         'accounts',

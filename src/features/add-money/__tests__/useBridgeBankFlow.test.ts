@@ -94,12 +94,12 @@ jest.mock('@/hooks/useSafeBack', () => ({
 }))
 
 let mockGate: any = { kind: 'ready' }
+let mockCapabilitiesOverride: any = null
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({
-        capabilities: withFeatureReport(
-            { rails: [], nextActions: [], restrictions: [] },
-            { identity: { status: 'verified' } }
-        ),
+        capabilities:
+            mockCapabilitiesOverride ??
+            withFeatureReport({ rails: [], nextActions: [], restrictions: [] }, { identity: { status: 'verified' } }),
         gateFor: () => mockGate,
     }),
 }))
@@ -205,6 +205,7 @@ describe('useBridgeBankFlow', () => {
         jest.clearAllMocks()
         mockParams = { country: 'germany' }
         mockGate = { kind: 'ready' }
+        mockCapabilitiesOverride = null
         mockOnrampFlow.error = { showError: false, errorMessage: '' }
         mockOnrampFlow.onrampData = null
         mockOnrampFlow.setOnrampData = jest.fn((data) => {
@@ -596,5 +597,33 @@ describe('useBridgeBankFlow', () => {
             await waitFor(() => expect(result.current.rawTokenAmount).toBe(''))
             expect(amountWrites(events)).toEqual(['26.80', null])
         })
+    })
+
+    it('falls back to open bank informationRequest deadline for advisoryDeadline when gate has no advisory', () => {
+        const dueSoon = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+        const base = withFeatureReport(
+            { rails: [], nextActions: [], restrictions: [] },
+            { identity: { status: 'verified' } }
+        )
+        base.features!.bank.informationRequest = {
+            id: 'creq_advisory',
+            provider: 'bridge',
+            state: 'open',
+            deadline: dueSoon,
+            onExpiry: 'pause_account',
+            itemCount: 1,
+        }
+        mockCapabilitiesOverride = base
+        mockGate = { kind: 'ready' }
+        const { result } = renderFlow('?step=inputAmount&amount=100')
+        expect(result.current.advisoryDeadline).toBe(dueSoon)
+    })
+
+    it('Continue on an information-request gate navigates directly to the request flow', () => {
+        mockGate = { kind: 'fixable-rejection', userMessage: null, informationRequestId: 'creq_block_1' }
+        const { result } = renderFlow('?step=inputAmount&amount=100')
+        act(() => result.current.handleAmountContinue())
+        expect(mockRouterPush).toHaveBeenCalledWith('/settings/verification/request?request=creq_block_1')
+        expect(result.current.showKycModal).toBe(false)
     })
 })

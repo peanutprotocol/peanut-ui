@@ -33,6 +33,7 @@ import {
     type SumsubKycStatus,
     type VerificationActionSession,
 } from '@/app/actions/types/sumsub.types'
+import { providerResubmitMarker } from '@/hooks/useSubmittedProviderActions'
 import { isMantecaSupportedCountryCode } from '@/constants/manteca.consts'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import { isDemoMode } from '@/utils/demo'
@@ -324,6 +325,9 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
     // POST /users/identity ignores levelName and no-ops for an already-approved
     // user, so an RFI token can only be re-minted through start-action.
     const actionKeyRef = useRef<string | null>(null)
+    // Exact capability action key (or provider resubmit marker) for optimistic
+    // post-SDK-submit "Under review" projection across both start-action and self-heal.
+    const submittedActionKeyRef = useRef<string | null>(null)
     // Analytics only: the open flow answers a provider's request (start-action or self-heal), through to its last modal.
     const [isProviderRequest, setIsProviderRequest] = useState(false)
 
@@ -514,6 +518,7 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         setVerificationSession(null)
         selfHealProviderRef.current = null
         actionKeyRef.current = null
+        submittedActionKeyRef.current = null
         userInitiatedRef.current = true
         setIsMultiLevel(false)
         setAccessToken(session.token)
@@ -1226,6 +1231,7 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         const completedAction = actionKeyRef.current
         selfHealProviderRef.current = null
         actionKeyRef.current = null
+        submittedActionKeyRef.current = null
         // The address step is reviewed apart from the identity (TASK-24662): there
         // is no approval to wait on here, and the screen that offered it says
         // when Sumsub has checked it.
@@ -1275,7 +1281,10 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         const owner = actionOwnerRef.current
         showWrapperRef.current = false
         // Unsubmitted sessions cannot complete later; a closed attempt's approval belongs to /verify.
-        if (!sdkSubmittedRef.current || documentAttemptRef.current) userInitiatedRef.current = false
+        if (!sdkSubmittedRef.current || documentAttemptRef.current) {
+            userInitiatedRef.current = false
+            if (!sdkSubmittedRef.current) submittedActionKeyRef.current = null
+        }
         setShowWrapper(false)
         setIsActionFlow(false)
         setIsMultiLevel(false)
@@ -1552,7 +1561,11 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
     // specific (e.g. future-dated advisory) Bridge requirement; omitted for the
     // legacy blocking flow.
     const handleSelfHealResubmit = useCallback(
-        async (provider: 'BRIDGE' | 'MANTECA', requirementKey?: string): Promise<boolean> => {
+        async (
+            provider: 'BRIDGE' | 'MANTECA',
+            requirementKey?: string,
+            actionKey?: string | null
+        ): Promise<boolean> => {
             documentAttemptRef.current = null
             setDocumentConfig(undefined)
             verificationSessionRef.current = null
@@ -1564,6 +1577,7 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
             userInitiatedRef.current = true
             selfHealProviderRef.current = provider
             actionKeyRef.current = null
+            submittedActionKeyRef.current = actionKey || providerResubmitMarker(provider)
             setIsProviderRequest(true)
 
             try {
@@ -1572,6 +1586,8 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
                 if (response.fallback === 'restart-identity') {
                     userInitiatedRef.current = false
                     selfHealProviderRef.current = null
+                    submittedActionKeyRef.current = null
+                    setIsProviderRequest(false)
                     return await restartIdentity()
                 }
 
@@ -1579,6 +1595,7 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
                     userInitiatedRef.current = false
                     selfHealProviderRef.current = null
                     actionKeyRef.current = null
+                    submittedActionKeyRef.current = null
                     setError(actionErrorMessage(response))
                     return false
                 }
@@ -1592,6 +1609,7 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
                     userInitiatedRef.current = false
                     selfHealProviderRef.current = null
                     actionKeyRef.current = null
+                    submittedActionKeyRef.current = null
                     setError(t('errorResubmitFailed'))
                     return false
                 }
@@ -1599,6 +1617,7 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
                 userInitiatedRef.current = false
                 selfHealProviderRef.current = null
                 actionKeyRef.current = null
+                submittedActionKeyRef.current = null
                 const message = e instanceof Error ? e.message : t('unexpectedError')
                 setError(message)
                 return false
@@ -1700,6 +1719,7 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
                 }
                 levelNameRef.current = response.data.levelName
                 actionKeyRef.current = key
+                submittedActionKeyRef.current = key
                 setAccessToken(response.data.token)
                 setIsActionFlow(true)
                 sdkSubmittedRef.current = false
@@ -1755,7 +1775,7 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
                 rejection.reasonCode === 'residence_unresolved' ||
                 rejection.actionKey.startsWith('supplement:'))
                 ? handleStartAction(rejection.actionKey)
-                : handleSelfHealResubmit(rejection.provider),
+                : handleSelfHealResubmit(rejection.provider, undefined, rejection.actionKey),
         [handleStartAction, handleSelfHealResubmit]
     )
 
@@ -1778,6 +1798,7 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
     const dismissErrorCooldown = useCallback(() => setError(null), [setError])
     // The capability action the open SDK serves; read before completion clears it.
     const getActionKey = useCallback(() => actionKeyRef.current, [])
+    const getSubmittedActionKey = useCallback(() => submittedActionKeyRef.current, [])
 
     return {
         documentConfig,
@@ -1798,6 +1819,7 @@ export const useSumsubKycFlow = ({ onKycSuccess, onManualClose, regionIntent }: 
         handleSelfHealResubmit,
         handleStartAction,
         getActionKey,
+        getSubmittedActionKey,
         isProviderRequest,
         handleFixableRejection,
         handleFixableGate,

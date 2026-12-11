@@ -1,5 +1,6 @@
 import { BRIDGE_HOSTED_SELFIE_PURPOSE, RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import type { FeatureReport, FeatureReportEntry, NextAction } from '@/types/capabilities'
+import { isNonUnifiedBridgeAction } from '@/utils/capability-gate'
 import { MAIN_BANK_CURRENCIES, OTHER_BANK_CURRENCIES } from './accountsGroup'
 import {
     accountEntry,
@@ -95,24 +96,28 @@ export function actionSummaryKey(
     nextActions: readonly NextAction[] = []
 ): ActionSummaryKey | null {
     if (!entry || statusWord(entry) !== 'action_needed') return null
-    if (entry.informationRequest?.state === 'open') return 'answerQuestions'
     if (isBankPostalCodeStep(entry)) return 'correctPostalCode'
 
     const action = entryAction(entry, nextActions)
-    if (action?.kind === 'accept-tos') return 'acceptTerms'
-    if (action?.kind === 'provide-email') return 'addEmail'
+    const explicitNonUnified = entry.state === 'action_required' && isNonUnifiedBridgeAction(action ?? entry.action)
+    if (!explicitNonUnified && entry.informationRequest?.state === 'open') return 'answerQuestions'
+
+    if (action?.kind === 'accept-tos' || entry.action?.startsWith('accept-tos')) return 'acceptTerms'
+    if (action?.kind === 'provide-email' || entry.action === 'provide-email') return 'addEmail'
     if (entry.action === RESIDENCE_ADDRESS_ACTION_KEY) return 'addHomeAddress'
 
-    // Check specific action identifiers (levelKey, supplement suffix) before generic entry.reason
+    // Check specific action identifiers (levelKey, sumsub/supplement suffix) before generic entry.reason
     // so a generic reason such as `requirements_missing` never overrides a specific step like Tax ID.
+    const sumsubKey = entry.action?.startsWith('sumsub:') ? entry.action.slice('sumsub:'.length) : undefined
     const supplementKey = entry.action?.startsWith('supplement:') ? entry.action.slice('supplement:'.length) : undefined
     const specific =
         classifySpecificCode(action?.levelKey) ??
+        classifySpecificCode(sumsubKey) ??
         classifySpecificCode(supplementKey) ??
         classifySpecificCode(entry.reason)
     if (specific) return specific
 
-    if (action?.kind === 'restart-identity') return 'verifyAgain'
+    if (action?.kind === 'restart-identity' || entry.action === 'restart-identity') return 'verifyAgain'
     if (action?.kind === 'bridge-hosted') {
         if (action.purpose === BRIDGE_HOSTED_SELFIE_PURPOSE || action.requirementKey?.toLowerCase().includes('selfie'))
             return 'takeSelfie'

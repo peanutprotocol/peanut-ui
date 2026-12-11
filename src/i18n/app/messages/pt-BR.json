@@ -136,7 +136,9 @@
             "documentsInReview": "Documentos em análise",
             "continueIdCheck": "Continue a verificação",
             "selfieRetake": "É preciso tirar outra selfie",
-            "rowStatus": "{name} · {status}"
+            "rowStatus": "{name} · {status}",
+            "addMoneyOpenAccount": "Conta em {currency} pronta · Copie os dados",
+            "addMoneyOpenAccounts": "Contas prontas · Copie os dados"
         },
         "fundingSetup": {
             "updateTitle": "Atualização dos pagamentos com cartão",
@@ -2672,6 +2674,8 @@
             "slowDescription": "Nosso parceiro de pagamentos ainda não respondeu. Tente de novo ou fale com o suporte se continuar."
         },
         "deposit": {
+            "residenceUnavailableTitle": "Depósitos via Pix indisponíveis",
+            "residenceUnavailable": "Depósitos via Pix só estão disponíveis para quem mora no Brasil. Você ainda pode pagar com Pix.",
             "startNew": "Iniciar um novo depósito",
             "showCode": "Mostrar código",
             "youGet": "Você recebe ≈ {amount}",
@@ -2858,7 +2862,8 @@
             "estimateConversion": "Conversão estimada",
             "converted": "Convertido",
             "bank": "Banco",
-            "pixTransactionId": "ID da transação Pix"
+            "pixTransactionId": "ID da transação Pix",
+            "pixPayerNote": "Enviado via Pix por {legalName} ({taxId}), pelo banco {bank}."
         },
         "returnedReason": "O banco devolveu este pagamento.",
         "returnedReasonThirdParty": "Veio da conta de outra pessoa, e esta conta não aceita isso.",
@@ -3480,7 +3485,9 @@
             "completeTitle": "Tudo pronto",
             "completeDescription": "Sua conta está pronta para uso.",
             "verifyingStillGoing": "Esta verificação precisa de uma análise mais detalhada. Você pode fechar esta tela; avisaremos quando houver uma decisão.",
-            "closeAndNotify": "Fechar e me avisar"
+            "closeAndNotify": "Fechar e me avisar",
+            "documentReceivedTitle": "Documento recebido",
+            "documentReceivedDescription": "Nosso provedor está analisando seu documento. Nada a fazer por enquanto. Vamos avisar quando estiver tudo pronto."
         },
         "wrapper": {
             "troubleTitle": "Precisa de ajuda?",
@@ -3864,21 +3871,34 @@
         },
         "hostedPrep": {
             "title": "O que esperar",
-            "description": "Nosso parceiro de pagamentos precisa de mais algumas coisas antes que suas transferências bancárias funcionem.",
-            "descriptionAdvisory": "Nosso parceiro de pagamentos precisa de mais algumas coisas para que suas transferências bancárias continuem funcionando.",
-            "descriptionSelfie": "Nosso parceiro de pagamentos aceita uma selfie na página dele em vez do comprovante de endereço.",
-            "checking": "Consultando nosso parceiro de pagamentos…",
-            "stillPending": "Se você concluiu a verificação, não precisa fazer mais nada. O status pode levar alguns minutos para atualizar, ou de 1 a 3 dias úteis se passar por um revisor. Começar de novo cria uma nova verificação.",
+            "description": "Nosso provedor precisa de mais algumas coisas antes que suas transferências bancárias funcionem.",
+            "descriptionAdvisory": "Nosso provedor precisa de mais algumas coisas para que suas transferências bancárias continuem funcionando.",
+            "descriptionSelfie": "Nosso provedor aceita uma selfie na página dele em vez do comprovante de endereço.",
+            "checking": "Consultando nosso provedor…",
+            "stillPending": "Se você concluiu a verificação, não precisa fazer mais nada. O status pode levar alguns minutos para atualizar, ou mais tempo se passar por análise. Começar de novo cria uma nova verificação.",
             "done": {
                 "title": "Não há mais nada a fazer aqui",
-                "description": "Esta etapa de verificação não é mais necessária. Seu status atual está no seu perfil.",
+                "description": "Esta etapa de verificação não é mais necessária. Seu status atual está em Verificação.",
                 "cta": "Ver status"
             },
             "nativeInstead": {
                 "title": "Envie o documento pelo app",
-                "description": "Nosso parceiro de pagamentos pediu um documento. A verificação externa não consegue recebê-lo; o envio pelo seu perfil, sim.",
-                "cta": "Ir para o perfil"
-            }
+                "description": "Nosso provedor pediu um documento. A verificação externa não consegue recebê-lo; envie-o em Verificação.",
+                "cta": "Ir para Verificação"
+            },
+            "selfieReturnHint": "Ao terminar, feche a página do navegador para voltar ao Peanut.",
+            "inReview": {
+                "title": "Verificação recebida"
+            },
+            "selfieInReview": {
+                "title": "Selfie recebida"
+            },
+            "ready": {
+                "title": "Contas bancárias disponíveis",
+                "description": "Configure uma conta para ver seus dados bancários.",
+                "cta": "Abrir uma conta"
+            },
+            "inReviewDescription": "Nosso provedor está analisando sua solicitação. Nada a fazer por enquanto. Vamos avisar quando estiver tudo pronto."
         },
         "correction": {
             "title": "Corrija os dados da verificação bancária",
@@ -3991,7 +4011,8 @@
                 "actingAsIntermediary": "Em nome de quem você envia dinheiro",
                 "nationality": "Sua nacionalidade",
                 "maritalStatus": "Estado civil",
-                "sex": "Gênero"
+                "sex": "Gênero",
+                "foreignTaxCountry": "País de residência fiscal"
             },
             "jobNone": {
                 "last": "Nenhum nos últimos 5 anos",
@@ -4146,7 +4167,11 @@
                 "isFatca": "Tenho cidadania ou residência fiscal nos EUA",
                 "isFep": "Sou obrigado a reportar à UIF",
                 "cityOfBirth": "Cidade de nascimento",
-                "fullName": "Nome completo"
+                "fullName": "Nome completo",
+                "dateOfBirth": "Data de nascimento",
+                "hasForeignTaxRegistration": "Residência fiscal em outro país",
+                "foreignTaxCountry": "País de residência fiscal",
+                "foreignTaxId": "Número fiscal estrangeiro"
             },
             "tax": {
                 "title": {
@@ -4197,6 +4222,7 @@
                 "invalidCountry": "Escolha um país da lista.",
                 "tooLong": "Está muito longo. Use menos de 100 caracteres.",
                 "invalidText": "Use só letras, números e pontuação.",
+                "invalidDate": "Informe uma data válida (AAAA-MM-DD), 18 anos ou mais.",
                 "invalidPostalCode": "Informe um código postal de 6 dígitos.",
                 "invalid": "Confira esta resposta.",
                 "retry": "Não conseguimos salvar. Confira sua conexão e tente de novo.",
@@ -5816,7 +5842,8 @@
             "depositCrypto": "Depositar cripto",
             "bankTitle": "Transferência bancária",
             "afterIdCheck": "Fica disponível depois da verificação de identidade.",
-            "afterIdRefused": "Os documentos não foram aceitos, então não dá para configurar isso."
+            "afterIdRefused": "Os documentos não foram aceitos, então não dá para configurar isso.",
+            "sharedStepBody": "Uma única etapa libera estas contas."
         },
         "actionSummary": {
             "answerQuestions": "Responder perguntas",
@@ -5842,7 +5869,9 @@
             "idCheck": "Verificação em análise",
             "body": "Está demorando mais que o normal.",
             "messageUs": "Falar com o suporte"
-        }
+        },
+        "bankReadyToast": "Suas contas bancárias estão prontas. Abra Adicionar dinheiro para configurar uma.",
+        "localReadyToast": "Suas transferências em {currency} estão prontas."
     },
     "informationRequest": {
         "needed": "Nosso provedor precisa de mais informações para abrir esta conta.",
@@ -5858,6 +5887,9 @@
             "identity_document": "Documento de identidade",
             "payment_purpose": "Motivo do pagamento",
             "sender_relationship": "Relação com quem enviou o dinheiro",
+            "tax_id": "Número fiscal",
+            "birth_details": "Dados de nascimento",
+            "nationality": "Nacionalidade",
             "other": "Outras informações"
         },
         "answerPlaceholder": "Sua resposta",
