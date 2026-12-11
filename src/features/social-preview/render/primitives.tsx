@@ -1,8 +1,9 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import { art, type ArtKey } from './art'
-import { knerdSafe } from '../format'
+import { LOCKUP, placeLockups } from '../lockup'
 import { CARD_HEIGHT, CARD_WIDTH } from '../social-preview'
 import type { Lockup } from '../types'
+import { knerdSafe } from '../format'
 
 /*
  * Layout primitives for the satori renderer: a 1:1 port of the approved mock
@@ -129,6 +130,50 @@ export function Text({
     )
 }
 
+/**
+ * pill(): an ink pill with the label centred in surface white, weight 800.
+ * Without w, the width grows with the text as in the mock (40 + 17 per character).
+ */
+export function Pill({
+    children,
+    l,
+    t,
+    w = 40 + [...children].length * 17,
+    h = 50,
+    size = 24,
+}: {
+    children: string
+    l: number
+    t: number
+    w?: number
+    h?: number
+    size?: number
+}) {
+    return (
+        <div
+            style={abs(l, t, w, h, {
+                background: COLORS.ink,
+                color: COLORS.surface,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'Montserrat',
+                fontSize: size,
+                fontWeight: 800,
+                lineHeight: 1.1,
+                whiteSpace: 'nowrap',
+            })}
+        >
+            {children}
+        </div>
+    )
+}
+
+/** bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing. */
+export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h: number; style: Style }) {
+    return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })} />
+}
+
 export const WRAP_LINE_HEIGHT = 1.14
 
 /**
@@ -167,42 +212,6 @@ export function Wrap({
             {children}
         </div>
     )
-}
-
-/** pill(): the ink chip with surface text; width grows with the text as in the mock (40 + 17 per character). */
-export function Pill({
-    children,
-    l,
-    t,
-    h = 50,
-    size = 24,
-}: {
-    children: string
-    l: number
-    t: number
-    h?: number
-    size?: number
-}) {
-    return (
-        <div
-            style={abs(l, t, 40 + [...children].length * 17, h, {
-                background: COLORS.ink,
-                color: COLORS.surface,
-                borderRadius: 999,
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontWeight: 800,
-                fontSize: size,
-            })}
-        >
-            {children}
-        </div>
-    )
-}
-
-/** bx(): a layout box only (fill, border, hard shadow, radius). Never a drawing. */
-export function Box({ l, t, w, h, style }: { l: number; t: number; w: number; h: number; style: Style }) {
-    return <div style={abs(l, t, w, h, { boxSizing: 'border-box', ...style })} />
 }
 
 /**
@@ -280,41 +289,32 @@ export function Knerd({
     )
 }
 
-// a mark above the capital needs room under the label (ruling 7)
-const ACCENTED_CAPITAL = /[ÁÉÍÓÚÃÕÂÊÔÑÜ]/
-export const hasAccentedCapital = (word: string): boolean => ACCENTED_CAPITAL.test(word.toUpperCase())
-
 /**
- * stack(), ruling 7: label size = 0.5 x Knerd size; Knerd top = label top +
- * 0.95 x label size (+0.1 x Knerd size for an accented capital); next pair =
- * Knerd top + 0.9 x Knerd size + 10. Returns the two layers apart, because the
- * labels must be painted last, over the Knerd words and the art.
+ * stack(): the lockup rule (ruling 7, numbers in ../lockup.ts). Returns the two
+ * layers apart, because the labels must be painted last, over the Knerd words
+ * and the art.
  */
 export function lockupLayers(
     pairs: readonly Lockup[],
     { l, t, w, size }: { l: number; t: number; w: number; size: number }
 ): { words: ReactElement[]; labels: ReactElement[] } {
-    const labelSize = Math.floor(0.5 * size)
-    const words: ReactElement[] = []
-    const labels: ReactElement[] = []
-    let y = t
-    for (const [i, { label, word }] of pairs.entries()) {
-        const wordTop = y + labelSize * 0.95 + (hasAccentedCapital(word) ? 0.1 * size : 0)
-        words.push(<Knerd key={`w${i}`} word={word} l={l} t={wordTop} w={w} size={size} />)
-        labels.push(
-            <Text
-                key={`l${i}`}
-                l={l + 10}
-                t={y}
-                w={w}
-                size={labelSize}
-                style={{ letterSpacing: '-0.03em', lineHeight: 0.95 }}
-            >
-                {label}
-            </Text>
-        )
-        y = wordTop + 0.9 * size + 10
-    }
+    const { labelSize, placements } = placeLockups(pairs, t, size)
+    const words = placements.map(({ word, wordTop }, i) => (
+        <Knerd key={`w${i}`} word={word} l={l} t={wordTop} w={w} size={size} />
+    ))
+    const labels = placements.map(({ label, labelTop }, i) => (
+        <Text
+            key={`l${i}`}
+            l={l + LOCKUP.labelIndent}
+            t={labelTop}
+            w={w}
+            size={labelSize}
+            weight={LOCKUP.labelWeight}
+            style={{ letterSpacing: LOCKUP.labelLetterSpacing, lineHeight: LOCKUP.labelLineHeight }}
+        >
+            {label}
+        </Text>
+    ))
     return { words, labels }
 }
 

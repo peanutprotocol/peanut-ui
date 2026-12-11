@@ -1,6 +1,7 @@
 import { fitPx, wrapSize } from '../../format'
 import type { CardSpec, Ground, HeadlineArt } from '../../types'
-import { Box, Card, COLORS, hasAccentedCapital, Img, Knerd, Pill, siteBand, Text, Wrap } from '../primitives'
+import { hasAccentedCapital } from '../../lockup'
+import { Box, Card, COLORS, Img, Knerd, Pill, siteBand, Text, Wrap } from '../primitives'
 
 type Spec = Extract<CardSpec, { t: 'headline' }>
 
