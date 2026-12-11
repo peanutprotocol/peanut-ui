@@ -29,6 +29,7 @@ const fixture = (tag: string) => ({
             card: { kicker: `${tag} K4` },
         },
     },
+    profile: { lead: `${tag} lead`, with: `${tag} with`, title: `${tag} title`, description: `${tag} description` },
 })
 const fixtureCatalogs = (): Catalogs => ({
     en: fixture('en'),

@@ -130,6 +130,10 @@
                     "kicker": "GANÁ"
                 }
             }
+        },
+        "profile": {
+            "lead": "Enviá o pedí dinero",
+            "description": "Enviale o pedile dinero a {name} con un toque."
         }
     }
 }

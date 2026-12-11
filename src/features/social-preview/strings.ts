@@ -76,3 +76,7 @@ function isComplete(reference: unknown, candidate: unknown): boolean {
     if (!isRecord(reference) || !isRecord(candidate)) return false
     return Object.keys(reference).every((key) => isComplete(reference[key], candidate[key]))
 }
+
+/** Puts values into a catalog line, as next-intl would: "{name} invites you to" */
+export const fillIn = (line: string, values: Record<string, string>): string =>
+    line.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder)

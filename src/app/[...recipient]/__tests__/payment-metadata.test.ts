@@ -1,3 +1,4 @@
+/** @jest-environment node */
 /**
  * The link preview of a payment request (WhatsApp, X, Telegram) is built
  * before anyone taps the link. A request is paid in USDC or USDT only
@@ -5,13 +6,18 @@
  * advertise "0.1 ETH". A refused link gets the same neutral metadata as a link
  * the app cannot show: no card of its own, so the site-wide Peanut card applies.
  */
+import type { Metadata } from 'next'
 import { buildPaymentMetadata } from '../payment-metadata'
 import { chargesApi } from '@/services/charges'
+import { loadProfileSubject } from '@/features/social-preview/subjects/profile'
+import { openCard } from '@/features/social-preview/seal'
 
 jest.mock('@/lib/hosting/get-origin', () => ({ __esModule: true, default: async () => 'https://peanut.me' }))
 jest.mock('@/services/charges', () => ({ chargesApi: { get: jest.fn() } }))
+jest.mock('@/features/social-preview/subjects/profile', () => ({ loadProfileSubject: jest.fn() }))
 
 const mockGetCharge = chargesApi.get as jest.MockedFunction<typeof chargesApi.get>
+const mockLoadProfile = loadProfileSubject as jest.MockedFunction<typeof loadProfileSubject>
 
 const ADDRESS = '0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed'
 // the metadata a link the app cannot show gets (a reserved route, a non-recipient)
@@ -63,5 +69,46 @@ describe('buildPaymentMetadata for request tokens', () => {
             expect(metadata).toEqual(expect.objectContaining({ title: 'bob shared a receipt for 0.1 ETH via Peanut' }))
             expect(ogImage(metadata).searchParams.get('isReceipt')).toBe('true')
         })
+    })
+})
+
+const cardUrl = (metadata: Metadata) => (metadata.openGraph?.images as { url: string }[])[0].url
+
+describe('buildPaymentMetadata for a profile link', () => {
+    beforeEach(() => jest.clearAllMocks())
+
+    it('gives a bare username the profile card in the owner’s language, noindexed', async () => {
+        mockLoadProfile.mockResolvedValue({ kind: 'profile', person: { name: 'kkonrad' }, initiatorLocale: 'pt-BR' })
+        const metadata = (await buildPaymentMetadata(['kkonrad@arbitrum'])) as Metadata
+        const image = new URL(cardUrl(metadata), 'https://peanut.me')
+
+        expect(mockLoadProfile).toHaveBeenCalledWith('kkonrad')
+        expect(metadata).toMatchObject({ title: 'kkonrad no Peanut', ...NEUTRAL })
+        expect(image.pathname).toBe('/api/og/card')
+        expect(openCard(image.searchParams.get('t')!, 'card')).toMatchObject({ t: 'profile', locale: 'pt-BR' })
+        expect(metadata.twitter).toMatchObject({ images: [{ url: image.pathname + image.search }] })
+    })
+
+    it('gives an unknown username the English site default', async () => {
+        mockLoadProfile.mockResolvedValue({ kind: 'unreadable' })
+        const metadata = (await buildPaymentMetadata(['nobodyhere'])) as Metadata
+
+        expect(metadata).toMatchObject({ title: 'Peanut', ...NEUTRAL })
+        expect(cardUrl(metadata)).toMatch(/^\/api\/og\/page\?t=/)
+    })
+
+    it('leaves an address, an amount and a charge to the payment preview', async () => {
+        mockGetCharge.mockResolvedValue({
+            tokenAmount: '5',
+            tokenSymbol: 'USDC',
+            fulfillmentPayment: null,
+            payments: [],
+            requestee: null,
+        } as unknown as Awaited<ReturnType<typeof chargesApi.get>>)
+        await buildPaymentMetadata([ADDRESS])
+        await buildPaymentMetadata(['kkonrad', '5usdc'])
+        await buildPaymentMetadata(['kkonrad'], 'charge-1')
+
+        expect(mockLoadProfile).not.toHaveBeenCalled()
     })
 })

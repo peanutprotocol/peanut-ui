@@ -277,6 +277,12 @@
                     "kicker": "CARD"
                 }
             }
+        },
+        "profile": {
+            "lead": "Send or Request money",
+            "with": "with",
+            "title": "{name} on Peanut",
+            "description": "Send or request money from {name} in one tap."
         }
     }
 }

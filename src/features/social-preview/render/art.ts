@@ -34,6 +34,9 @@ export const ART_FILES = {
     'qr-brazil-pay': 'src/features/social-preview/assets/qr-brazil-pay.png',
     'story-lynn': 'src/features/social-preview/assets/story-lynn.png',
     'story-mei': 'src/features/social-preview/assets/story-mei.png',
+    wordmark: 'src/assets/brand/wordmark.svg',
+    'peanut-icon': 'public/icons/peanut-icon.svg',
+    scribble: 'public/scribble.svg',
 } as const
 
 export type ArtKey = keyof typeof ART_FILES

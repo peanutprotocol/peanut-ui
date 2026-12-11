@@ -9,7 +9,6 @@ import { ReceiptCardOG } from '@/components/og/ReceiptCardOG'
 import { printableAddress } from '@/utils/general.utils'
 import { resolveAddressToUsername } from '@/utils/ens.utils'
 import { isAddress } from 'viem'
-import { ProfileCardOG } from '@/components/og/ProfileCardOG'
 import { InviteCardOG } from '@/components/og/InviteCardOG'
 import { BASE_URL } from '@/constants/general.consts'
 import { fetchPreviewBadge } from '@/components/og/preview-badge'
@@ -81,7 +80,6 @@ export async function GET(req: NextRequest) {
     const token = searchParams.get('token') || null
     const currency = searchParams.get('currency') || undefined
     const isReceipt = searchParams.get('isReceipt') || 'false'
-    const isPeanutUsername = searchParams.get('isPeanutUsername') || 'false'
     const isInvite = searchParams.get('isInvite') || 'false'
 
     // create an object with all arrow SVG paths
@@ -150,26 +148,6 @@ export async function GET(req: NextRequest) {
     // format username for display (handles .peanut.me cleanup and address formatting)
     username = formatUsernameForDisplay(username)
 
-    if (isPeanutUsername === 'true' && isReceipt === 'false') {
-        return new ImageResponse(
-            <ProfileCardOG
-                username={username}
-                scribbleSrc={`${origin}/scribble.svg`}
-                logoSrc={wordmark}
-                iconSrc={`${origin}/icons/peanut-icon.svg`}
-            />,
-            {
-                width: 1200,
-                height: 630,
-                fonts: [
-                    { name: 'Knerd Filled', data: knerdFilled, style: 'normal' },
-                    { name: 'Knerd Outline', data: knerdOutline, style: 'normal' },
-                    { name: 'Montserrat Medium', data: montserratMedium, style: 'normal' },
-                    { name: 'Montserrat SemiBold', data: montserratSemibold, style: 'normal' },
-                ],
-            }
-        )
-    }
     if (isReceipt === 'true') {
         const link: PaymentLink & { token?: string } = {
             type,
