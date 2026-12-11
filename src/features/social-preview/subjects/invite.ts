@@ -46,18 +46,6 @@ export async function loadInviteSubject(
     const badgeCode = sharedBadgeCode(badge)
     const sharedCode = badgeCode && badgeArtFile(badgeCode) ? badgeCode : null
 
-    // captures need the badge card without a live inviter, so dev and preview builds can read the demo
-    // user's badges; DEV_TOOLS_ENABLED is false on a production build, which ignores the param
-    if (DEV_TOOLS_ENABLED && demoBadges === 'true') {
-        const { DEMO_USER } = await import('@/constants/demo-data')
-        const held = findSharedBadge(DEMO_USER.user.badges, sharedCode)
-        return {
-            kind: 'invite',
-            inviter: { name: username },
-            ...(held ? { badge: { code: held.code, name: held.name } } : {}),
-        }
-    }
-
     let profile: Profile
     try {
         profile = await read(username)
@@ -72,6 +60,14 @@ export async function loadInviteSubject(
 
     const initiatorLocale = profile.initiatorLocale ?? null
     const subject = { kind: 'invite', inviter: { name: profile.username }, initiatorLocale } as const
+    // captures need a badge card from an inviter without badges, so dev and preview builds may swap in
+    // the demo user's badges. Only the badge list: the inviter is still the real profile, so a link
+    // cannot name someone who does not exist. DEV_TOOLS_ENABLED is false on a production build.
+    if (DEV_TOOLS_ENABLED && demoBadges === 'true') {
+        const { DEMO_USER } = await import('@/constants/demo-data')
+        const held = findSharedBadge(DEMO_USER.user.badges, sharedCode)
+        return held ? { ...subject, badge: { code: held.code, name: held.name } } : subject
+    }
     // a badge shows only when the inviter's public profile lists it and it has not ended,
     // so a link cannot claim a badge the inviter does not hold
     const held = findSharedBadge(profile.badges, sharedCode)

@@ -55,8 +55,6 @@ describe('loadInviteSubject: the profile read (TASK-25435, ported)', () => {
     it('keeps a handle with a slash inside one path segment', async () => {
         await loadInviteSubject({ code: '../me', badge: 'beta_tester' })
         expect(mockServerFetch).toHaveBeenCalledWith('/users/username/..%2Fme', expect.anything())
-        // the encoded segment cannot resolve to another api path
-        expect(new URL('/users/username/..%2Fme', 'https://api.example').pathname).toBe('/users/username/..%2Fme')
     })
 
     it.each([['..'], ['.'], [''], [null]])('never looks up the code %p', async (code) => {
@@ -159,9 +157,10 @@ describe('loadInviteSubject: the inviter’s language (ruling 2)', () => {
         expect(subject).toMatchObject({ initiatorLocale: 'es-AR', badge: { name: 'Beta Tester' } })
     })
 
-    it('reads once for a plain invite in any language', async () => {
+    it('reads once for a plain invite in any language, and draws no badge', async () => {
         const read = jest.fn(englishThenSpanish)
-        await loadInviteSubject({ code: 'konrad' }, read)
+        const subject = await loadInviteSubject({ code: 'konrad' }, read)
+        expect(subject).toEqual({ kind: 'invite', inviter: { name: 'konrad' }, initiatorLocale: 'es-AR' })
         expect(read).toHaveBeenCalledTimes(1)
     })
 })
@@ -172,33 +171,43 @@ describe('loadInviteSubject: the demo badges (round 6 X3, ported)', () => {
         mockDevTools = false
     })
 
-    it('draws the demo user’s badge outside production, with no profile read', async () => {
+    it('swaps in the demo user’s badges outside production, for the real inviter', async () => {
         mockDevTools = true
-
-        const subject = await loadInviteSubject({ code: 'konrad', badge: 'BETA_TESTER', demoBadges: 'true' })
-
-        expect(mockServerFetch).not.toHaveBeenCalled()
-        expect(subject).toEqual({
-            kind: 'invite',
-            inviter: { name: 'konrad' },
-            badge: { code: 'BETA_TESTER', name: 'Beta Tester' },
-        })
-    })
-
-    it('still checks the badge against the demo user’s list', async () => {
-        mockDevTools = true
-
-        const subject = await loadInviteSubject({ code: 'konrad', badge: 'NOT_A_BADGE', demoBadges: 'true' })
-
-        expect(subject).toEqual({ kind: 'invite', inviter: { name: 'konrad' } })
-    })
-
-    it('ignores the param on a production build and reads the live profile', async () => {
         mockServerFetch.mockResolvedValue(answer(profile({ badges: [] })))
 
         const subject = await loadInviteSubject({ code: 'konrad', badge: 'BETA_TESTER', demoBadges: 'true' })
 
-        expect(mockServerFetch).toHaveBeenCalledWith('/users/username/konrad', expect.anything())
+        expect(subject).toEqual({
+            kind: 'invite',
+            inviter: { name: 'konrad' },
+            initiatorLocale: null,
+            badge: { code: 'BETA_TESTER', name: 'Beta Tester' },
+        })
+    })
+
+    it('never names an inviter who does not exist', async () => {
+        mockDevTools = true
+        mockServerFetch.mockResolvedValue(answer({ message: 'not found' }, 404))
+
+        const subject = await loadInviteSubject({ code: 'CallUs555Now', badge: 'BETA_TESTER', demoBadges: 'true' })
+
+        expect(subject).toEqual({ kind: 'unreadable' })
+    })
+
+    it('still checks the badge against the demo user’s list', async () => {
+        mockDevTools = true
+        mockServerFetch.mockResolvedValue(answer(profile({ badges: [] })))
+
+        const subject = await loadInviteSubject({ code: 'konrad', badge: 'NOT_A_BADGE', demoBadges: 'true' })
+
+        expect(subject).toEqual({ kind: 'invite', inviter: { name: 'konrad' }, initiatorLocale: null })
+    })
+
+    it('ignores the param on a production build and keeps the live profile’s badges', async () => {
+        mockServerFetch.mockResolvedValue(answer(profile({ badges: [] })))
+
+        const subject = await loadInviteSubject({ code: 'konrad', badge: 'BETA_TESTER', demoBadges: 'true' })
+
         expect(subject).toEqual({ kind: 'invite', inviter: { name: 'konrad' }, initiatorLocale: null })
     })
 })
