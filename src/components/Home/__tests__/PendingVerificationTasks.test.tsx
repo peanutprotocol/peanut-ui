@@ -831,7 +831,7 @@ describe('PendingVerificationTasks — active bank account advisory information 
         expect(mockRouterPush).toHaveBeenCalledWith('/settings/verification/request?request=req-blocking-1')
     })
 
-    it('does not render when deadline is null or outside the heads-up window', () => {
+    it('renders an undated, non-dismissible card on Home and Profile when bank is active and deadline is null', () => {
         mockBankInformationRequest = {
             id: 'req-nodate',
             provider: 'bridge',
@@ -840,11 +840,33 @@ describe('PendingVerificationTasks — active bank account advisory information 
             onExpiry: 'close_request',
             itemCount: 1,
         }
-        const { rerender, container } = render(<PendingVerificationTasks placement="home" />)
-        expect(container).toBeEmptyDOMElement()
+        mockStoredDismissal = ['information-request:bank||due-now']
+        const { rerender } = render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
+        expect(screen.queryByText(/Complete before/i)).not.toBeInTheDocument()
 
-        mockBankInformationRequest = { ...mockBankInformationRequest, deadline: '2099-10-01' }
-        rerender(<PendingVerificationTasks placement="home" />)
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+        expect(mockRouterPush).toHaveBeenCalledWith('/settings/verification/request?request=req-nodate')
+
+        mockRouterPush.mockClear()
+        rerender(<PendingVerificationTasks placement="profile" />)
+        expect(screen.getByText(en.kyc.documentRequest.title)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: en.verification.drawers.stepCta }))
+        expect(mockRouterPush).toHaveBeenCalledWith('/settings/verification/request?request=req-nodate')
+    })
+
+    it('does not render when bank is active and deadline is outside the 30-day heads-up window', () => {
+        mockBankInformationRequest = {
+            id: 'req-future',
+            provider: 'bridge',
+            state: 'open',
+            deadline: '2099-10-01',
+            onExpiry: 'pause_account',
+            itemCount: 1,
+        }
+        const { container } = render(<PendingVerificationTasks placement="home" />)
         expect(container).toBeEmptyDOMElement()
     })
 })

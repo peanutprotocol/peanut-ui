@@ -206,10 +206,21 @@ describe('selectHomeTasks — one CTA surface on Home', () => {
             expect(selectHomeTasks([], report, now).largeTasks).toContainEqual(task)
         })
 
-        it('returns null when bank is active (on) and deadline is null or >30 days out', () => {
+        it('returns an undated due-now task when bank is active (on) and deadline is null', () => {
             const report = emptyReport()
             report.bank = { state: 'on', accounts: {}, informationRequest: openReq(null) }
-            expect(bankInformationRequestTask(report, now)).toBeNull()
+            const task = bankInformationRequestTask(report, now)
+            expect(task).toEqual({
+                key: INFORMATION_REQUEST_BANK_TASK_KEY,
+                kind: 'questions',
+                purpose: 'bridge-information-request',
+            })
+            expect(task?.effectiveDate).toBeUndefined()
+            expect(selectHomeTasks([], report, now).largeTasks).toContainEqual(task)
+        })
+
+        it('returns null when bank is active (on) and deadline is >30 days out', () => {
+            const report = emptyReport()
             report.bank = { state: 'on', accounts: {}, informationRequest: openReq(due(45)) }
             expect(bankInformationRequestTask(report, now)).toBeNull()
         })

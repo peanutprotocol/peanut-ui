@@ -94,7 +94,7 @@ function VerificationDrawers() {
     const tRoot = useTranslations()
     const router = useRouter()
     const { openSupportWithMessage } = useModalsContext()
-    const { capabilities, isLoading: capabilitiesLoading } = useCapabilities()
+    const { capabilities, nextActions, isLoading: capabilitiesLoading } = useCapabilities()
     const { disabledMantecaCurrencies } = useKillSwitches()
     const { identity, isTerminalFailure } = useIdentityVerification()
     const refusal = useIdentityRefusal()
@@ -119,6 +119,7 @@ function VerificationDrawers() {
     }, [drawer])
 
     const report = capabilities.features ?? UNKNOWN_REPORT
+    const resolvedNextActions = capabilities.nextActions ?? nextActions ?? []
     const residenceIso2 = residenceIso2s[0]
     const locked = !isVerified
     // the push waits for the drawer's own URL write: a nuqs write that lands after router.push starts makes
@@ -135,7 +136,7 @@ function VerificationDrawers() {
         const entry = accountEntry(report, feature, currency)
         const explicitNonUnified =
             entry.state === 'action_required' &&
-            isNonUnifiedBridgeAction(entryAction(entry, capabilities.nextActions) ?? entry.action)
+            isNonUnifiedBridgeAction(entryAction(entry, resolvedNextActions) ?? entry.action)
         if (!explicitNonUnified && entry.informationRequest?.state === 'open')
             return void open('account', currency as AccountCurrency)
         close()
@@ -303,7 +304,7 @@ function VerificationDrawers() {
                 const request = entry.informationRequest
                 const explicitNonUnified =
                     entry.state === 'action_required' &&
-                    isNonUnifiedBridgeAction(entryAction(entry, capabilities.nextActions) ?? entry.action)
+                    isNonUnifiedBridgeAction(entryAction(entry, resolvedNextActions) ?? entry.action)
                 // the request gives the word while it waits for approval or for the answers; once answered, the
                 // account drawer's own review sentence says it
                 if (
@@ -342,7 +343,7 @@ function VerificationDrawers() {
                         providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
                         addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
                         postalStep={isBankPostalCodeStep(entry)}
-                        actionSummary={actionSummaryKey(entry, capabilities.nextActions)}
+                        actionSummary={actionSummaryKey(entry, resolvedNextActions)}
                         reasonCode={entry.reason}
                         since={entry.since}
                         workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}

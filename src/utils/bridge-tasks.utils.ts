@@ -96,7 +96,8 @@ function anyWorkingAccount(report: FeatureReport): boolean {
 
 /**
  * The Home/Verification task for an open Bridge information request:
- * - active working bank (`state === 'on'`): shown once its deadline enters the 30-day heads-up window;
+ * - active working bank (`state === 'on'`): shown as a due-now task when undated (`deadline == null`),
+ *   or once a dated deadline enters the 30-day heads-up window;
  * - blocked/setting-up bank (`state !== 'on'`): shown as a due-now task when no account works yet.
  */
 export function bankInformationRequestTask(
@@ -106,7 +107,14 @@ export function bankInformationRequestTask(
     const request = report?.bank.informationRequest
     if (!report || request?.state !== 'open') return null
     if (report.bank.state === 'on') {
-        const effectiveDate = headsUpDeadline(request.deadline ?? undefined, now)
+        if (request.deadline == null) {
+            return {
+                key: INFORMATION_REQUEST_BANK_TASK_KEY,
+                kind: 'questions',
+                purpose: 'bridge-information-request',
+            }
+        }
+        const effectiveDate = headsUpDeadline(request.deadline, now)
         return effectiveDate
             ? {
                   key: INFORMATION_REQUEST_BANK_TASK_KEY,

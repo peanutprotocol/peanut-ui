@@ -24,6 +24,7 @@ export function useAccountStep(enabled: boolean) {
     const deposit = useDepositAccounts({ enabled })
     const remediation = useDepositGateRemediation()
     const { capabilities, nextActions } = useCapabilities()
+    const resolvedNextActions = nextActions ?? capabilities.nextActions ?? []
     const report = capabilities.features ?? UNKNOWN_REPORT
     const { gates } = deposit
     const { resolveGate, verifyCorridor } = remediation
@@ -35,7 +36,7 @@ export function useAccountStep(enabled: boolean) {
             // A new ID document (a Brazilian whose ID has no CPF) is named on the account's entry, while the
             // corridor's gate can read it as another step (the Pix route says "enrol"): start the restart itself.
             const entry = accountEntry(report, feature, currency)
-            const action = entryAction(entry, nextActions)
+            const action = entryAction(entry, resolvedNextActions)
             const explicitNonUnified =
                 entry.state === 'action_required' && isNonUnifiedBridgeAction(action ?? entry.action)
             // a request for more information opens on the account's drawer, which holds its deadline and its questions
@@ -50,7 +51,7 @@ export function useAccountStep(enabled: boolean) {
             if (action?.kind === 'restart-identity') verifyCorridor(corridor, action)
             else resolveGate(gates[corridor], corridor)
         },
-        [acceptedTosKeys, gates, nextActions, openDrawer, report, resolveGate, verifyCorridor]
+        [acceptedTosKeys, gates, openDrawer, report, resolveGate, resolvedNextActions, verifyCorridor]
     )
     return { start, modals: remediation.modals }
 }
