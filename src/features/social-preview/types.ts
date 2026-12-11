@@ -88,10 +88,17 @@ export type CardSpec = Base &
     (
         | { t: 'default'; lines: [Lockup, Lockup] } // D-A
         | { t: 'profile'; lead: string; name: string; with: string } // P
+        | { t: 'claim'; kicker: string; intro: string; amount: string; cta: string } // M3
+        | { t: 'closed'; title: string; line: string; cta: string } // M4 and every closed state
     )
 
 /** Runtime list of template ids, for the shape check on an opened token. The Record type keeps it complete. */
-export const CARD_TEMPLATES: Record<CardSpec['t'], true> = { default: true, profile: true }
+export const CARD_TEMPLATES: Record<CardSpec['t'], true> = {
+    default: true,
+    profile: true,
+    claim: true,
+    closed: true,
+}
 
 export type CardResult = {
     spec: CardSpec

@@ -2616,6 +2616,16 @@
         "profile": {
             "lead": "Enviá o pedí dinero",
             "description": "Enviale o pedile dinero a {name} con un toque."
+        },
+        "claim": {
+            "kicker": "PARA VOS",
+            "intro": "{name} te mandó",
+            "cta": "Tocá para recibirla",
+            "title": "{name} te mandó {amount}"
+        },
+        "claimClosed": {
+            "sentOn": "{name} lo mandó el {date}",
+            "sentBy": "Lo mandó {name}"
         }
     }
 }

@@ -14,6 +14,7 @@ export const ART_FILES = {
     'logo-lockup': 'src/assets/brand/logo-lockup.svg',
     'coin-usd-face': 'src/assets/onboarding/coin-usd-face.svg',
     star: 'src/assets/illustrations/star.svg',
+    sparkle: 'src/assets/illustrations/sparkle.svg',
     'peanut-waving-hello': 'src/features/social-preview/assets/peanut-waving-hello.png',
     wordmark: 'src/assets/brand/wordmark.svg',
     'peanut-icon': 'public/icons/peanut-icon.svg',

@@ -20,6 +20,13 @@ const fixture = (tag: string) => ({
     common: { footer: `${tag} footer`, openPeanut: `${tag} open`, monthsShort: `${tag} months` },
     default: { pair1: { label: `${tag} l1`, word: `${tag} W1` }, pair2: { label: `${tag} l2`, word: `${tag} W2` } },
     profile: { lead: `${tag} lead`, with: `${tag} with`, title: `${tag} title`, description: `${tag} description` },
+    claim: { kicker: `${tag} K`, intro: `${tag} intro`, cta: `${tag} cta`, title: `${tag} title` },
+    claimClosed: {
+        claimedTitle: `${tag} claimed`,
+        cancelledTitle: `${tag} cancelled`,
+        sentOn: `${tag} sent on`,
+        sentBy: `${tag} sent by`,
+    },
 })
 const fixtureCatalogs = (): Catalogs => ({
     en: fixture('en'),

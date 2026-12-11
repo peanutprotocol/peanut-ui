@@ -231,6 +231,18 @@
             "with": "with",
             "title": "{name} on Peanut",
             "description": "Send or request money from {name} in one tap."
+        },
+        "claim": {
+            "kicker": "FOR YOU",
+            "intro": "{name} sent you",
+            "cta": "Tap to receive it",
+            "title": "{name} sent you {amount}"
+        },
+        "claimClosed": {
+            "claimedTitle": "This link was already collected",
+            "cancelledTitle": "This link was cancelled",
+            "sentOn": "{name} sent it on {date}",
+            "sentBy": "Sent by {name}"
         }
     }
 }

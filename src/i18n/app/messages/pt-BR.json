@@ -5957,6 +5957,18 @@
             "with": "com",
             "title": "{name} no Peanut",
             "description": "Envie ou peça dinheiro para {name} com um toque."
+        },
+        "claim": {
+            "kicker": "PARA VOCÊ",
+            "intro": "{name} te enviou",
+            "cta": "Toque para receber",
+            "title": "{name} te enviou {amount}"
+        },
+        "claimClosed": {
+            "claimedTitle": "Este link já foi resgatado",
+            "cancelledTitle": "Este link foi cancelado",
+            "sentOn": "{name} enviou em {date}",
+            "sentBy": "Enviado por {name}"
         }
     }
 }

@@ -25,6 +25,14 @@ describe('card templates', () => {
         if (spec.t === 'profile') {
             for (const line of [spec.lead, spec.name.toUpperCase(), spec.with]) expect(text).toContain(line)
         }
+        if (spec.t === 'claim') {
+            // Knerd is two stacked texts: the white fill and the offset outline
+            expect(text.split(spec.kicker).length).toBeGreaterThanOrEqual(3)
+            for (const line of [spec.intro, spec.amount, spec.cta]) expect(text).toContain(line)
+        }
+        if (spec.t === 'closed') {
+            for (const line of [spec.title, spec.line, spec.cta]) expect(text).toContain(line)
+        }
     })
 
     it.each(cards)('%s draws only committed art, inlined as data URIs', (_id, { spec }) => {
@@ -66,5 +74,41 @@ describe('card templates', () => {
         // the final child is the card frame; the two before it are the labels
         expect(layers.slice(-3, -1).map((el) => el.textContent)).toEqual(['Get paid', 'Spend'])
         expect(layers.at(-4)?.querySelector('img')).not.toBeNull()
+    })
+
+    it('M3 paints its text over the art, and fits a five-digit amount to the mock’s 340 px', () => {
+        const sizeOf = (id: string) => {
+            const [, { spec }] = cards.find(([cardId]) => cardId === id)!
+            const { container } = render(cardElement(spec))
+            const layers = [...container.firstElementChild!.children]
+            const lastArt = layers.findLastIndex((el) => el.querySelector('img'))
+            // the Knerd kicker first, then the coin, sparkles and star, then the text
+            expect(layers[0].querySelector('img')).toBeNull()
+            expect(layers.slice(lastArt + 1, -1).map((el) => el.textContent)).toEqual([
+                spec.t === 'claim' && spec.intro,
+                spec.t === 'claim' && spec.amount,
+                spec.t === 'claim' && spec.cta,
+            ])
+            const amount = layers.find((el) => el.textContent === (spec.t === 'claim' && spec.amount)) as HTMLElement
+            return Number.parseFloat(amount.style.fontSize)
+        }
+
+        expect(sizeOf('M3.en')).toBe(88)
+        expect(sizeOf('M3.five-digit')).toBeLessThan(50)
+    })
+
+    it('M4 keeps every title on one line, fitted to the mock’s 1000 px', () => {
+        const titleSize = (id: string) => {
+            const [, { spec }] = cards.find(([cardId]) => cardId === id)!
+            const { container } = render(cardElement(spec))
+            const title = [...container.firstElementChild!.children].find(
+                (el) => spec.t === 'closed' && el.textContent === spec.title
+            ) as HTMLElement
+            return Number.parseFloat(title.style.fontSize)
+        }
+
+        expect(titleSize('M4')).toBe(76)
+        expect(titleSize('M4.en')).toBeLessThan(76)
+        expect(titleSize('M4.en')).toBeGreaterThan(55)
     })
 })

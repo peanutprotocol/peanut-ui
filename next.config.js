@@ -363,6 +363,7 @@ let nextConfig = {
             './src/features/social-preview/assets/*',
             './src/assets/onboarding/coin-usd-face.svg',
             './src/assets/illustrations/star.svg',
+            './src/assets/illustrations/sparkle.svg',
             './public/icons/peanut-icon.svg',
             './public/scribble.svg',
         ],
