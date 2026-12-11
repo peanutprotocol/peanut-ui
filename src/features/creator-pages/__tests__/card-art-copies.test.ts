@@ -3,10 +3,11 @@ import path from 'node:path'
 import sharp from 'sharp'
 
 /*
- * The creator card (I2) draws PNG copies of Nita's page art, because her
- * page's public folder is web-only and satori cannot read WebP. These copies
- * must follow the page: when the page art changes, rerun
- * scripts/export-social-preview-art.mjs. Each row repeats that script's I2 row.
+ * The link-preview creator card (I2, src/features/social-preview) draws PNG
+ * copies of Nita's page art, because her page's public folder is web-only and
+ * satori cannot read WebP. These copies must follow the page: when the page
+ * art changes, rerun scripts/export-social-preview-art.mjs. Each row repeats
+ * that script's I2 row.
  */
 const COPIES: [target: string, source: string, box: [number, number]][] = [
     ['e1-paper.png', 'public/creator-pages/juanacervio/e1-paper.jpg', [1200, 630]],
