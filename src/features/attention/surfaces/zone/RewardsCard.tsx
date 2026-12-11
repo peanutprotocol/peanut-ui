@@ -12,8 +12,9 @@ import { useNativePlatform } from '@/utils/native-platform'
 import { useAttention } from '../../AttentionProvider'
 import type { ZoneSurfaceProps } from '../../types'
 
-// a tap or a close hides the card this long, then it returns; a changed balance returns it sooner (TASK-25833).
-// the card snoozes itself, so the wait holds whatever catalogue the api serves and a tap is not recorded as a
+// a close hides the card this long, then it returns; a changed balance returns it sooner (TASK-25833).
+// a tap only opens rewards and keeps the card, so users do not read it as the program going away.
+// the card snoozes itself, so the wait holds whatever catalogue the api serves and a close is not recorded as a
 // dismissal. the catalogue's expiryDays: 7 (api#2540) is for a card dismissed before this: it returns too
 const RETURN_AFTER_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -44,7 +45,6 @@ export default function RewardsCard({ onAction, onSnoozed }: ZoneSurfaceProps) {
             onClose={rest}
             onClick={() => {
                 onAction?.({ cta: 'open_rewards' })
-                rest()
                 router.push('/rewards')
             }}
         />

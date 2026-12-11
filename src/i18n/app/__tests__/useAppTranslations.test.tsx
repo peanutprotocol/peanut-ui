@@ -62,7 +62,6 @@ describe('useAppTranslations', () => {
         it('never reaches for an ios override even where one exists', () => {
             expect(t('qrPay')('success.earnedRewardTitle')).toBe('You earned a reward!')
             expect(t('transaction')('type.reward')).toBe('Reward')
-            expect(t('profile')('menu.rewards')).toBe('Rewards')
         })
     })
 
@@ -76,12 +75,9 @@ describe('useAppTranslations', () => {
         })
 
         it('names the entries the same as every other platform', () => {
-            expect(t('home')('rewards')).toBe('Points')
-        })
-
-        // the profile row opens the referral page, which ios titles "Network" (review A10)
-        it('names the profile row after the page it opens', () => {
-            expect(t('profile')('menu.rewards')).toBe('Network')
+            expect(t('home')('rewards')).toBe('Rewards')
+            // ios shows money since 9 dec 2026, so the profile row says rewards like web
+            expect(t('profile')('menu.rewards')).toBe('Rewards')
         })
 
         it('attributes earnings to the payment, not the signup', () => {

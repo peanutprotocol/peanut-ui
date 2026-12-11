@@ -28,6 +28,7 @@ import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-o
 import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
+import { LastSeasonSheet } from './LastSeasonSheet'
 import { RewardNotApprovedSheet } from './RewardNotApprovedSheet'
 import { RewardsLoadFailed } from './RewardsLoadFailed'
 import { RewardsHistorySheet } from './RewardsHistorySheet'
@@ -72,6 +73,7 @@ export function RewardsV3Screen() {
     const [howItWorksOpen, setHowItWorksOpen] = useState(false)
     const [seasonOpen, setSeasonOpen] = useState(false)
     const [notApprovedUsd, setNotApprovedUsd] = useState<number | null>(null)
+    const [lastSeasonOpen, setLastSeasonOpen] = useState(false)
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
 
     const { query, noUser, retry } = useRewards()
@@ -83,6 +85,7 @@ export function RewardsV3Screen() {
     const expiry = balanceExpiry(data.balance)
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED)
     const rows = rewardHistoryRows(data.rewards, data.friends, data.paybacks)
+    const lastSeason = earnedLastSeasonRow(data)
     const empty = rewardsEmpty(data)
     const spendUsd = rewardsSpendUsd(data)
     // before the user's cutover the history has no rows, so the earned row takes no tap and shows no chevron.
@@ -107,6 +110,10 @@ export function RewardsV3Screen() {
         setHistoryOpen(false)
         if (explainer === 'howItWorks') setHowItWorksOpen(true)
         else setNotApprovedUsd(row.refusedUsd)
+    }
+    const openLastSeason = () => {
+        setHistoryOpen(false)
+        setLastSeasonOpen(true)
     }
 
     return (
@@ -240,10 +247,15 @@ export function RewardsV3Screen() {
                 <>
                     <RewardsHistorySheet
                         rows={rows}
-                        earnedLastSeason={earnedLastSeasonRow(data)}
+                        earnedLastSeason={lastSeason}
                         open={historyOpen}
                         onClose={() => setHistoryOpen(false)}
                         onExplain={explain}
+                        onOpenLastSeason={openLastSeason}
+                    />
+                    <LastSeasonSheet
+                        row={lastSeasonOpen ? lastSeason : null}
+                        onClose={() => setLastSeasonOpen(false)}
                     />
                     <RewardsHowItWorksSheet open={howItWorksOpen} onClose={() => setHowItWorksOpen(false)} />
                     {data.season && (

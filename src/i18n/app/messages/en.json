@@ -99,7 +99,7 @@
         "scanQr": "Scan QR"
     },
     "home": {
-        "rewards": "Points",
+        "rewards": "Rewards",
         "activation": {
             "verificationIssue": {
                 "title": "Verification issue"
@@ -681,11 +681,6 @@
                 "isFatca": "US citizen or tax resident",
                 "isFep": "UIF reporting duty",
                 "idNationality": "Nationality on your ID"
-            }
-        },
-        "iosCopy": {
-            "menu": {
-                "rewards": "Network"
             }
         }
     },
@@ -5709,6 +5704,20 @@
         "stateLocked": "On the way",
         "stateAvailable": "Available",
         "statePartlySpent": "Partly spent",
+        "lastSeason": "Last season",
+        "stateExpiringSoon": "Expiring soon",
+        "statePartlyExpired": "Partly expired",
+        "stateSpentAndExpired": "Spent and expired",
+        "stateNotMovedYet": "Not moved yet",
+        "amountLeft": "{amount} left",
+        "expiresOn": "expires {day}",
+        "amountExpired": "{amount} expired",
+        "amountMovesSoon": "{amount} moves soon",
+        "lastSeasonPaidOutBefore": "Paid out before the move",
+        "lastSeasonSpentSince": "Spent since the move",
+        "lastSeasonLeft": "Left to spend",
+        "lastSeasonLastDay": "Last day",
+        "lastSeasonLastDayOn": "Last day {day}",
         "stateSpent": "Spent",
         "stateExpired": "Expired",
         "stateForfeited": "Not approved",

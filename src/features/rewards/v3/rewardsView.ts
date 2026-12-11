@@ -78,7 +78,7 @@ export function friendRewardTotals(friendId: string, rewards: Reward[]): FriendR
 
 /** the one status badge of a reward in the history: its word and its design.md badge colour */
 export type RewardBadge = {
-    status: 'neutral' | 'processing' | 'completed' | 'failed'
+    status: 'neutral' | 'processing' | 'pending' | 'completed' | 'failed'
     key:
         | 'stateLocked'
         | 'statePending'
@@ -87,6 +87,10 @@ export type RewardBadge = {
         | 'stateSpent'
         | 'stateExpired'
         | 'stateForfeited'
+        | 'stateExpiringSoon'
+        | 'statePartlyExpired'
+        | 'stateSpentAndExpired'
+        | 'stateNotMovedYet'
 }
 
 // "On the way" and "Spent" have no row in the design.md status tables yet: grey neutral, flagged for a ruling
@@ -101,8 +105,9 @@ const REWARD_BADGES: Record<RewardDisplayState, RewardBadge> = {
     FORFEITED: { status: 'failed', key: 'stateForfeited' },
 }
 // "Partly spent" wears the green of "Available": what is left of the reward is still money to spend
+const PARTLY_SPENT: RewardBadge = { status: 'completed', key: 'statePartlySpent' }
 export const rewardBadge = (state: RewardDisplayState, partlySpent = false): RewardBadge =>
-    partlySpent ? { status: 'completed', key: 'statePartlySpent' } : REWARD_BADGES[state]
+    partlySpent ? PARTLY_SPENT : REWARD_BADGES[state]
 
 /** what a tap on a history row opens: the waiting states explain the steps, a refusal says why */
 export function rewardExplainer(state: RewardDisplayState): 'howItWorks' | 'notApproved' | null {
@@ -147,8 +152,7 @@ export interface RewardHistoryRow {
     kind: 'reward'
     id: string
     reason: RewardReasonLabel
-    /** null only on "Earned last season" when no balance moved: a record with no badge */
-    state: RewardDisplayState | null
+    state: RewardDisplayState
     amountUsd: number
     /** what the review took back from a refused reward; its amountUsd is only what was paid back before */
     refusedUsd: number
@@ -236,17 +240,42 @@ export function rewardHistoryRows(
 }
 
 /**
- * the history's last row, "Earned last season": everything earned before the user's cutover plus the balance
- * the cutover moved into Rewards, so the rows add up to "Earned so far". its badge follows the moved balance:
- * usable while any of it is left, else expired or spent. with no moved balance it is a record with no badge.
- * it never carries an expiry.
- * null when there is nothing to show
+ * the secondary text on the right of the last season row, or none when the badge says it all. money left is two
+ * segments, "$X left" and "expires <day>": the total left and the first day any of it expires (no "from")
+ */
+export type LastSeasonLine =
+    | { key: 'left'; amountUsd: number; at: string | null }
+    | { key: 'amountExpired'; amountUsd: number }
+    | { key: 'amountMovesSoon'; amountUsd: number }
+
+/** the history's last row, "Last season", and the breakdown its tap opens */
+export interface LastSeasonRow {
+    /** everything earned before the cutover plus the moved lots, so the history adds up to "Earned so far" */
+    amountUsd: number
+    /** null: earned, but nothing moved and nothing waits to move. the row keeps an invisible badge for its height */
+    badge: RewardBadge | null
+    line: LastSeasonLine | null
+    breakdown: {
+        paidOutBeforeUsd: number
+        spentUsd: number
+        expiredUsd: number
+        leftUsd: number
+        /** what is left, by the day it expires, the first day first */
+        lastDays: { amountUsd: number; at: string }[]
+    }
+}
+
+/**
+ * the history's last row: what was earned before the user's cutover plus the balance the cutover moved into
+ * Rewards (Kush's spec, 11 dec 2026). money paid out before the move counts as spent. the badge, by priority:
+ * money left: expiring soon, partly spent, partly expired, available; nothing left: spent and expired, spent,
+ * expired; no lots: not moved yet while an old balance waits, else none. null when there is nothing to show
  */
 export function earnedLastSeasonRow(
-    data: Pick<RewardsResponse, 'earnedBeforeUsd'> & {
+    data: Pick<RewardsResponse, 'earnedBeforeUsd' | 'legacyPendingUsd'> & {
         rewards: Pick<Reward, 'state' | 'reason' | 'amountUsd' | 'spentUsd' | 'expiresAt'>[]
     }
-): RewardHistoryRow | null {
+): LastSeasonRow | null {
     const lots = data.rewards.filter((lot) => isLegacy(lot.reason))
     // a refused lot counts only what was paid back from it, like every refused reward
     const amountUsd = cents(
@@ -256,21 +285,54 @@ export function earnedLastSeasonRow(
         )
     )
     if (amountUsd <= 0) return null
-    const usable = lots.filter((lot) => isUsable(lot.state))
-    const has = (state: RewardDisplayState) => lots.some((lot) => lot.state === state)
+
+    const usable = lots.filter((lot) => isUsable(lot.state) && lot.amountUsd > lot.spentUsd)
+    const spentUsd = cents(lots.reduce((sum, lot) => sum + (lot.state === 'SPENT' ? lot.amountUsd : lot.spentUsd), 0))
+    const expiredUsd = cents(
+        lots.reduce((sum, lot) => sum + (lot.state === 'EXPIRED' ? lot.amountUsd - lot.spentUsd : 0), 0)
+    )
+    const byDay = new Map<string, number>()
+    for (const lot of usable) {
+        if (lot.expiresAt) byDay.set(lot.expiresAt, (byDay.get(lot.expiresAt) ?? 0) + lot.amountUsd - lot.spentUsd)
+    }
+    // floored like the balance: a left amount never shows more than the user can spend
+    const lastDays = [...byDay]
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([at, usd]) => ({ amountUsd: spendableUsd(usd), at }))
+    // before the move the api counts the old balance still waiting in earnedBeforeUsd: it was not paid out,
+    // and the headline already counts it as money to spend (rewardsSpendUsd), so it is left here too
+    const pendingUsd = data.legacyPendingUsd ?? 0
+    const paidOutBeforeUsd = cents(Math.max(0, data.earnedBeforeUsd - pendingUsd))
+    const leftUsd = spendableUsd(usable.reduce((sum, lot) => sum + lot.amountUsd - lot.spentUsd, 0) + pendingUsd)
+    const spentAny = spentUsd > 0 || paidOutBeforeUsd > 0
+    const expiredAny = expiredUsd > 0
+
+    let badge: RewardBadge | null = null
+    let line: LastSeasonLine | null = null
+    if (lots.length === 0) {
+        if (pendingUsd > 0) {
+            badge = { status: 'processing', key: 'stateNotMovedYet' }
+            line = { key: 'amountMovesSoon', amountUsd: spendableUsd(pendingUsd) }
+        }
+    } else if (leftUsd > 0) {
+        // the expiring badge lives only on this row: the normal rows keep "Available" and their date
+        if (usable.some((lot) => lot.state === 'EXPIRING')) badge = { status: 'pending', key: 'stateExpiringSoon' }
+        else if (spentAny) badge = PARTLY_SPENT
+        else if (expiredAny) badge = { status: 'completed', key: 'statePartlyExpired' }
+        else badge = REWARD_BADGES.AVAILABLE
+        // all that is left, with the first day any of it expires; the breakdown names each day
+        line = { key: 'left', amountUsd: leftUsd, at: lastDays[0]?.at ?? null }
+    } else if (spentAny && expiredAny) {
+        badge = { status: 'neutral', key: 'stateSpentAndExpired' }
+        line = { key: 'amountExpired', amountUsd: expiredUsd }
+    } else if (spentAny) badge = REWARD_BADGES.SPENT
+    else if (expiredAny) badge = REWARD_BADGES.EXPIRED
+
     return {
-        kind: 'reward',
-        id: 'earned-last-season',
-        reason: { key: 'earnedLastSeason' },
-        state: usable.length > 0 ? 'AVAILABLE' : has('EXPIRED') ? 'EXPIRED' : has('SPENT') ? 'SPENT' : null,
         amountUsd,
-        refusedUsd: 0,
-        // partly spent: money earned before the cutover (already paid out) or spent from the moved balance.
-        // an expired part is not spending, so it does not count (Chip, ui#4570)
-        partlySpent: usable.length > 0 && (data.earnedBeforeUsd > 0 || lots.some((lot) => lot.spentUsd > 0)),
-        // no date: the row sums lots that expire on different days and money already spent, so one date under
-        // the total would say all of it expires then. the balance card names the next expiry and its amount
-        expiresAt: null,
+        badge,
+        line,
+        breakdown: { paidOutBeforeUsd, spentUsd, expiredUsd, leftUsd, lastDays },
     }
 }
 

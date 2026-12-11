@@ -99,7 +99,7 @@
         "scanQr": "Escanear QR"
     },
     "home": {
-        "rewards": "Pontos",
+        "rewards": "Recompensas",
         "activation": {
             "verificationIssue": {
                 "title": "Problema na verificação"
@@ -681,11 +681,6 @@
                 "isFatca": "Cidadão ou residente fiscal dos EUA",
                 "isFep": "Sujeito obrigado perante a UIF",
                 "idNationality": "Nacionalidade no seu documento"
-            }
-        },
-        "iosCopy": {
-            "menu": {
-                "rewards": "Rede"
             }
         }
     },
@@ -5690,7 +5685,7 @@
     "referralRewards": {
         "title": "Recompensas",
         "toSpend": "Para gastar com cartão ou QR",
-        "expires": "{part, select, all {Vence em {day}} other {{amount} vence em {day}}}",
+        "expires": "{part, select, all {Vence {day}} other {{amount} vence {day}}}",
         "earnedSoFar": "Total ganho",
         "earnedLastSeason": "Ganho na temporada passada",
         "inviteFriends": "Convide amigos",
@@ -5709,6 +5704,20 @@
         "stateLocked": "A caminho",
         "stateAvailable": "Disponível",
         "statePartlySpent": "Gasto em parte",
+        "lastSeason": "Temp. passada",
+        "stateExpiringSoon": "Vence em breve",
+        "statePartlyExpired": "Expirado em parte",
+        "stateSpentAndExpired": "Gasto e expirado",
+        "stateNotMovedYet": "Ainda não entrou",
+        "amountLeft": "restam {amount}",
+        "expiresOn": "vence {day}",
+        "amountExpired": "{amount} expirado",
+        "amountMovesSoon": "{amount} chega em breve",
+        "lastSeasonPaidOutBefore": "Pago antes da mudança",
+        "lastSeasonSpentSince": "Gasto desde a mudança",
+        "lastSeasonLeft": "Resta para gastar",
+        "lastSeasonLastDay": "Último dia",
+        "lastSeasonLastDayOn": "Último dia {day}",
         "stateSpent": "Gasto",
         "stateExpired": "Expirado",
         "stateForfeited": "Não aprovado",

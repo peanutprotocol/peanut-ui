@@ -99,7 +99,7 @@
         "scanQr": "Escanear QR"
     },
     "home": {
-        "rewards": "Puntos",
+        "rewards": "Recompensas",
         "activation": {
             "verificationIssue": {
                 "title": "Problema de verificación"
@@ -681,11 +681,6 @@
                 "isFatca": "Ciudadano o residente fiscal de EE. UU.",
                 "isFep": "Sujeto obligado ante la UIF",
                 "idNationality": "Nacionalidad en tu documento"
-            }
-        },
-        "iosCopy": {
-            "menu": {
-                "rewards": "Red"
             }
         }
     },
@@ -5709,6 +5704,20 @@
         "stateLocked": "En camino",
         "stateAvailable": "Disponible",
         "statePartlySpent": "Gastado en parte",
+        "lastSeason": "Temp. pasada",
+        "stateExpiringSoon": "Vence pronto",
+        "statePartlyExpired": "Vencido en parte",
+        "stateSpentAndExpired": "Gastado y vencido",
+        "stateNotMovedYet": "Aún sin traspasar",
+        "amountLeft": "quedan {amount}",
+        "expiresOn": "vence el {day}",
+        "amountExpired": "{amount} vencido",
+        "amountMovesSoon": "{amount} se traspasa pronto",
+        "lastSeasonPaidOutBefore": "Pagado antes del traspaso",
+        "lastSeasonSpentSince": "Gastado desde el traspaso",
+        "lastSeasonLeft": "Queda para gastar",
+        "lastSeasonLastDay": "Último día",
+        "lastSeasonLastDayOn": "Último día {day}",
         "stateSpent": "Gastado",
         "stateExpired": "Vencido",
         "stateForfeited": "No aprobado",
