@@ -738,7 +738,7 @@ const pixReceiptSend = (key: keyof typeof PIX_RECEIPT_KEYS, viewer: PixReceiptVi
         },
     }
 }
-/** A completed withdrawal of R$503 to the user's own CPF key: the public copy carries no holder name. */
+/** A completed withdrawal of R$503 to the user's own CPF key: To shows the key holder returned by the lookup. */
 const pixReceiptOwnWithdrawal = (viewer: PixReceiptViewer, showFullName = false) => {
     const pixKey = PIX_RECEIPT_KEYS.cpf[viewer]
     return {
@@ -751,7 +751,7 @@ const pixReceiptOwnWithdrawal = (viewer: PixReceiptViewer, showFullName = false)
             publicReceipt: true,
             pixPayout: {
                 pixKey,
-                holderName: viewer === 'owner' ? 'DEMO USER' : null,
+                holderName: 'DEMO USER',
                 bankName: 'Banco Inter',
                 ownAccount: true,
                 endToEndId: AVENIA_E2E_ID,
@@ -5211,7 +5211,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'pix-receipt-own-withdrawal-name-hidden': {
         route: `/history?tx=${AVENIA_WITHDRAWAL_ID}`,
-        about: "The receipt of a Pix withdrawal to the user's own key with Show full name off: From and To read the username.",
+        about: "The receipt of a Pix withdrawal to the user's own key with Show full name off: From reads the username, To reads the Pix key holder.",
         responses: {
             'GET /users/history': { entries: [pixReceiptOwnWithdrawal('owner')], hasMore: false },
             [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('owner'),
@@ -5220,7 +5220,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'pix-receipt-public-own-withdrawal': {
         route: pixReceiptPage(AVENIA_WITHDRAWAL_ID),
-        about: "The shared receipt page of a withdrawal to the user's own key: no legal name, From and To read the username.",
+        about: "The shared receipt page of a withdrawal to the user's own key: From reads the username, To reads the Pix key holder.",
         fails: ['GET /users/me'],
         responses: { [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('public') },
         completeResponses: [`GET /history/${AVENIA_WITHDRAWAL_ID}`],

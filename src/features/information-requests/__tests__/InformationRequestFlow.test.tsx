@@ -55,7 +55,7 @@ beforeEach(() => {
     window.sessionStorage.clear()
     window.sessionStorage.setItem(
         'peanut:informationRequestDraft:user-1:req-1',
-        JSON.stringify({ texts: { funds: 'From my salary' }, updatedAt: Date.now() })
+        JSON.stringify({ version: REQUEST.version, texts: { funds: 'From my salary' }, updatedAt: Date.now() })
     )
 })
 

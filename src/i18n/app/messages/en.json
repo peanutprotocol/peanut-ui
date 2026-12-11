@@ -2867,7 +2867,8 @@
             "estimateConversion": "Estimate conversion",
             "converted": "Converted",
             "bank": "Bank",
-            "pixTransactionId": "Pix transaction ID"
+            "pixTransactionId": "Pix transaction ID",
+            "pixPayerNote": "Sent via Pix by {legalName} ({taxId}), through its bank {bank}."
         },
         "returnedReason": "The bank sent this payment back.",
         "returnedReasonThirdParty": "It came from someone else's account, which this account does not accept.",

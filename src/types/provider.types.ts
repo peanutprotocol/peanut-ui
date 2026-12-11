@@ -41,6 +41,12 @@ export interface ProviderRecord {
     privacyUrl?: string
     support?: string
     /**
+     * The settlement bank that executes outgoing Pix payouts, when the recipient's bank shows
+     * the provider's legal entity and bank instead of the user. Shown in the receipt From tooltip
+     * and PDF note alongside `legalName` and `taxId`.
+     */
+    payoutBank?: string
+    /**
      * The API's provider code this entry answers for, as routes ('avenia') and history rows
      * ('AVENIA') name it, compared without case; with `currency` where one provider runs an entity
      * per currency (Manteca: ARS, BRL). An entry without it is never picked from a code: Bridge's
