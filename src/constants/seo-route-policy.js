@@ -89,9 +89,16 @@ const GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS = Object.freeze([
     '/invite?code=',
 ])
 
-// Public pages and images that share prefixes with app routes or private APIs.
-// The longer allow wins over the app/API disallow for every crawler group.
-const MARKETING_CRAWL_ALLOW_PATHS = Object.freeze(['/request-links', '/qr-payments/', '/api/og/marketing'])
+// Public pages that share prefixes with app routes.
+// The longer allow wins over the app disallow for every crawler group.
+const MARKETING_CRAWL_ALLOW_PATHS = Object.freeze(['/request-links', '/qr-payments/'])
+
+// Link-preview card images. Chat apps (WhatsApp, Telegram, Facebook, Slack,
+// Discord) fetch them under their own user agents and drop the image when
+// robots.txt blocks it, so every crawler group must allow them. `/api/og`
+// (7 chars) beats the `/api/` disallow (5) by longest match. Person cards stay
+// out of search through the X-Robots-Tag header (NOINDEX_EXACT_ROUTES).
+const CARD_IMAGE_CRAWL_ALLOW_PATHS = Object.freeze(['/api/og'])
 
 const NOINDEX_HEADER = Object.freeze({ key: 'X-Robots-Tag', value: 'noindex, nofollow' })
 
@@ -129,6 +136,7 @@ function buildNoindexHeaderRules() {
 }
 
 module.exports = {
+    CARD_IMAGE_CRAWL_ALLOW_PATHS,
     GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS,
     MARKETING_CRAWL_ALLOW_PATHS,
     NOINDEX_HEADER,
