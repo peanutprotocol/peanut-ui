@@ -125,7 +125,7 @@ describe('the balance card', () => {
         // konrad's review, 8 dec: the amount leads the card
         expect(amount.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         // part of the balance expires first, so the line names the amount
-        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^\$20.00 expires Mar 4$/)
+        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^\$20.00 expires 4 Mar$/)
         expect(within(card).getByRole('button', { name: 'Invite friends' })).toBeInTheDocument()
         expect(within(card).queryByRole('button', { name: 'History' })).not.toBeInTheDocument()
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$113\.18$/)
@@ -144,9 +144,9 @@ describe('the balance card', () => {
 
     // R046: a reward dies at 03:00 in argentina on its expiry day, so the card names the day before, as the pushes do
     it.each([
-        ['dies at 03:00 argentina time on 5 mar', '2027-03-05T06:00:00.000Z', 'Mar 4'],
-        ['dies at noon utc on 5 mar', '2027-03-05T12:00:00.000Z', 'Mar 4'],
-        ['dies late on 5 mar in argentina', '2027-03-06T02:00:00.000Z', 'Mar 5'],
+        ['dies at 03:00 argentina time on 5 mar', '2027-03-05T06:00:00.000Z', '4 Mar'],
+        ['dies at noon utc on 5 mar', '2027-03-05T12:00:00.000Z', '4 Mar'],
+        ['dies late on 5 mar in argentina', '2027-03-06T02:00:00.000Z', '5 Mar'],
     ])('prints the last day the money can be used: %s', async (_when, expiresAt, day) => {
         const card = await renderScreen({
             ...REWARDS_SCREEN_DEFAULT,
@@ -172,7 +172,7 @@ describe('the balance card', () => {
 
     it('shows the old balance expiry for a migrated v2 user', async () => {
         await renderScreen(REWARDS_LEGACY)
-        expect(screen.getByTestId('rewards-expiry')).toHaveTextContent(/^\$12\.40 expires Dec 30$/)
+        expect(screen.getByTestId('rewards-expiry')).toHaveTextContent(/^\$12\.40 expires 30 Dec$/)
     })
 })
 
@@ -223,7 +223,7 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
         const card = await renderScreen(REWARDS_CUTOVER_MOST_UNCLAIMED.after)
         expect(within(card).getByText('$265.97')).toBeInTheDocument()
         // the whole balance expires together, so the line names no amount
-        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^Expires Dec 30$/)
+        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^Expires 30 Dec$/)
         expect(document.body.textContent).not.toMatch(/531\.94/)
         // earned so far did not move with the balance
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$275\.38$/)
@@ -231,22 +231,20 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
 
     it.each([
         // the moved balance and what was earned before it are one row: $265.97 + $9.41
-        ['earned $275.38, $265.97 moved', REWARDS_CUTOVER_MOST_UNCLAIMED.after, '$275.38', 'Partly spent'],
-        ['earned $816.75, $0.02 moved', REWARDS_CUTOVER_MOST_CLAIMED.after, '$816.75', 'Partly spent'],
-        ['the airdrop only', REWARDS_CUTOVER_AIRDROP_ONLY.after, '$10.00', 'Available'],
-        ['rewards earned since, and a balance moved', REWARDS_LEGACY, '$23.18', 'Partly spent'],
-    ])('the history rows add up to earned so far: %s', async (_who, data, lastSeason, status) => {
+        ['earned $275.38, $265.97 moved', REWARDS_CUTOVER_MOST_UNCLAIMED.after, '$275.38', 'Partly spent', '$265.97'],
+        ['earned $816.75, $0.02 moved', REWARDS_CUTOVER_MOST_CLAIMED.after, '$816.75', 'Partly spent', '$0.02'],
+        ['the airdrop only', REWARDS_CUTOVER_AIRDROP_ONLY.after, '$10.00', 'Available', '$10.00'],
+        ['rewards earned since, and a balance moved', REWARDS_LEGACY, '$23.18', 'Partly spent', '$12.40'],
+    ])('the history rows add up to earned so far: %s', async (_who, data, lastSeason, status, left) => {
         await renderScreen(data)
         fireEvent.click(screen.getByTestId('rewards-earned'))
         // no row of its own for the moved balance
         expect(screen.getByTestId('rewards-history-sheet')).not.toHaveTextContent('Added to Rewards')
         expect(screen.queryByTestId(/^rewards-history-sheet-row-legacy/)).not.toBeInTheDocument()
-        // one row like the others, with the moved balance's status and no tap. no expiry: the total sums lots
-        // with different dates and money already spent; the balance card names the next expiry
+        // one row like the others: the moved balance's status, the amount earned and what is left of it
         const row = screen.getByTestId('rewards-history-earned-last-season')
         // money earned before the cutover is not left to spend, so that part makes the row partly spent
-        expect(row).toHaveTextContent(new RegExp(`^Earned last season${status}\\${lastSeason}$`))
-        expect(row).not.toHaveAttribute('role')
+        expect(row).toHaveTextContent(new RegExp(`^Last season${status}\\${lastSeason}\\${left} expires 30 Dec$`))
         expect(historyCents()).toBe(Math.round(data.earnedSoFarUsd * 100))
         expect(cents(screen.getByTestId('rewards-earned').textContent)).toBe(Math.round(data.earnedSoFarUsd * 100))
     })
@@ -301,10 +299,10 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
         mockIOS = true
         const card = await renderScreen(REWARDS_CUTOVER_MOST_UNCLAIMED.after)
         expect(within(card).getByText('$265.97')).toBeInTheDocument()
-        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^Expires Dec 30$/)
+        expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^Expires 30 Dec$/)
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$275\.38$/)
         fireEvent.click(screen.getByTestId('rewards-earned'))
-        expect(screen.getByTestId('rewards-history-sheet')).toHaveTextContent('Earned last season')
+        expect(screen.getByTestId('rewards-history-sheet')).toHaveTextContent('Last season')
     })
 
     it.each([
@@ -374,7 +372,8 @@ describe('the history', () => {
     })
 
     it('lists waiting rows first in one bordered list: a pending payback, then rewards with one badge each', async () => {
-        await renderScreen(REWARDS_EXAMPLE)
+        // no old balance waits to move, so the last row is a record with no badge
+        await renderScreen({ ...REWARDS_EXAMPLE, legacyPendingUsd: 0 })
         fireEvent.click(screen.getByTestId('rewards-earned'))
         const list = screen.getAllByTestId(/^rewards-history-sheet-row-/)
         expect(list.slice(0, 3).map((row) => row.textContent)).toEqual([
@@ -389,23 +388,24 @@ describe('the history', () => {
         expect(last).toHaveClass('border-t-0', 'rounded-b-sm')
         // no balance moved: a record with no status word. an invisible copy of the two lines makes the row as
         // tall as the rest, and the title is centred over it, so it sits level with the amount
-        expect(last).toHaveTextContent(/^Earned last season \$93\.18$/)
+        expect(last).toHaveTextContent(/^Last season \$93\.18$/)
         const ghost = last.querySelector('.invisible')
         expect(ghost).toHaveAttribute('aria-hidden')
         expect(ghost).toHaveClass('col-start-1', 'row-start-1', 'flex-col', 'gap-0.5')
         expect(ghost?.children).toHaveLength(2)
         expect(ghost?.parentElement).toHaveClass('grid', 'items-center')
-        expect(within(last).getByText('Earned last season')).toHaveClass('col-start-1', 'row-start-1')
+        expect(within(last).getByText('Last season')).toHaveClass('col-start-1', 'row-start-1')
         // a row with a badge has no copy
         expect(list[1].querySelector('.invisible')).not.toBeInTheDocument()
-        expect(last).not.toHaveAttribute('role')
+        // its tap opens the breakdown
+        expect(last).toHaveAttribute('role', 'button')
     })
 
     it('prints the last day to spend a reward under its amount, only while it can be spent', async () => {
         await renderScreen(REWARDS_ALL_STATES)
         fireEvent.click(screen.getByTestId('rewards-earned'))
         const text = (n: number) => screen.getByTestId(`rewards-history-sheet-row-${id(n)}`).textContent
-        expect(text(5)).toBe('Invite: benAvailable$20.00Expires Mar 4')
+        expect(text(5)).toBe('Invite: benAvailable$20.00Expires 4 Mar')
         // expired, waiting and refused rows name no date
         expect(text(11)).toBe('Invite: benExpired$10.00')
         expect(text(3)).toBe('Invite: samOn the way$20.00')
@@ -423,16 +423,18 @@ describe('the history', () => {
         fireEvent.click(screen.getByTestId('rewards-earned'))
         // the amount stays what was earned, not what is left
         expect(screen.getByTestId(`rewards-history-sheet-row-${id(5)}`)).toHaveTextContent(
-            /^Invite: benPartly spent\$20\.00Expires Mar 4$/
+            /^Invite: benPartly spent\$20\.00Expires 4 Mar$/
         )
         expect(within(screen.getByTestId('rewards-history-sheet')).queryByText('Available')).not.toBeInTheDocument()
     })
 
     it.each([
-        ['partly spent', { spentUsd: 1 }, /^Earned last seasonPartly spent\$23\.18$/],
-        ['spent', { state: 'SPENT' as const }, /^Earned last seasonSpent\$23\.18$/],
-        ['expired', { state: 'EXPIRED' as const }, /^Earned last seasonExpired\$23\.18$/],
-    ])('"Earned last season" follows the moved balance, with no date: %s', async (_what, over, text) => {
+        ['partly spent', { spentUsd: 1 }, /^Last seasonPartly spent\$23\.18\$10\.40 expires 30 Dec$/],
+        ['expiring soon', { state: 'EXPIRING' as const }, /^Last seasonExpiring soon\$23\.18\$12\.40 expires 30 Dec$/],
+        ['spent', { state: 'SPENT' as const }, /^Last seasonSpent\$23\.18$/],
+        // the $10.78 paid out before the move counts as spent
+        ['expired', { state: 'EXPIRED' as const }, /^Last seasonSpent and expired\$23\.18\$12\.40 expired$/],
+    ])('"Last season" follows the moved balance: %s', async (_what, over, text) => {
         await renderScreen({
             ...REWARDS_LEGACY,
             rewards: REWARDS_LEGACY.rewards.map((reward) =>
@@ -441,6 +443,54 @@ describe('the history', () => {
         })
         fireEvent.click(screen.getByTestId('rewards-earned'))
         expect(screen.getByTestId('rewards-history-earned-last-season')).toHaveTextContent(text)
+    })
+
+    it('"Last season" reads "Not moved yet" while an old balance waits to move', async () => {
+        await renderScreen(REWARDS_EXAMPLE)
+        fireEvent.click(screen.getByTestId('rewards-earned'))
+        expect(screen.getByTestId('rewards-history-earned-last-season')).toHaveTextContent(
+            /^Last seasonNot moved yet\$93\.18\$12\.40 moves soon$/
+        )
+    })
+
+    it('a tap on "Last season" opens its breakdown: zero rows hidden, except what is left', async () => {
+        await renderScreen({
+            ...REWARDS_LEGACY,
+            rewards: REWARDS_LEGACY.rewards.map((reward) =>
+                reward.reason === 'LEGACY_REFERRAL' ? { ...reward, spentUsd: 2 } : reward
+            ),
+        })
+        fireEvent.click(screen.getByTestId('rewards-earned'))
+        fireEvent.click(screen.getByTestId('rewards-history-earned-last-season'))
+        // one sheet at a time
+        expect(screen.queryByTestId('rewards-history-sheet')).not.toBeInTheDocument()
+        const sheet = screen.getByTestId('rewards-last-season-sheet')
+        expect(within(sheet).getByText('Earned last season')).toBeInTheDocument()
+        expect(Array.from(sheet.querySelectorAll('.ds-data-row')).map((row) => row.textContent)).toEqual([
+            'Paid out before the move$10.78',
+            'Spent since the move$2.00',
+            'Left to spend$10.40',
+            'Last day30 Dec',
+        ])
+    })
+
+    it('the breakdown names each last day when what is left expires on two days', async () => {
+        await renderScreen({
+            ...REWARDS_LEGACY,
+            rewards: REWARDS_LEGACY.rewards.map((reward) =>
+                reward.reason === 'LEGACY_AIRDROP' ? { ...reward, expiresAt: '2027-01-21T12:00:00.000Z' } : reward
+            ),
+        })
+        fireEvent.click(screen.getByTestId('rewards-earned'))
+        expect(screen.getByTestId('rewards-history-earned-last-season')).toHaveTextContent(/\$8\.40 expires 30 Dec$/)
+        fireEvent.click(screen.getByTestId('rewards-history-earned-last-season'))
+        const sheet = screen.getByTestId('rewards-last-season-sheet')
+        expect(Array.from(sheet.querySelectorAll('.ds-data-row')).map((row) => row.textContent)).toEqual([
+            'Paid out before the move$10.78',
+            'Left to spend$12.40',
+            '$8.40last day 30 Dec',
+            '$4.00last day 20 Jan',
+        ])
     })
 
     it('opens How rewards work from an On the way row, with the wait from the config and the Pending callout', async () => {
