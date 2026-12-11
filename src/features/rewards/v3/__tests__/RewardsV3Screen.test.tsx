@@ -449,12 +449,18 @@ describe('the history', () => {
         expect(screen.getByTestId('rewards-history-earned-last-season')).toHaveTextContent(text)
     })
 
-    it('"Last season" reads "Not moved yet" while an old balance waits to move', async () => {
+    it('"Last season" reads "Not moved yet" while an old balance waits to move, and the breakdown counts it as left', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         fireEvent.click(screen.getByTestId('rewards-earned'))
-        expect(screen.getByTestId('rewards-history-earned-last-season')).toHaveTextContent(
-            /^Last seasonNot moved yet\$93\.18\$12\.40 moves soon$/
-        )
+        const row = screen.getByTestId('rewards-history-earned-last-season')
+        expect(row).toHaveTextContent(/^Last seasonNot moved yet\$93\.18\$12\.40 moves soon$/)
+        // the api counts the waiting $12.40 in earnedBeforeUsd; it was not paid out (Chip, ui#4588)
+        fireEvent.click(row)
+        const sheet = screen.getByTestId('rewards-last-season-sheet')
+        expect(Array.from(sheet.querySelectorAll('.ds-data-row')).map((r) => r.textContent)).toEqual([
+            'Paid out before the move$80.78',
+            'Left to spend$12.40',
+        ])
     })
 
     it('"Last season" keeps its title and badge on one line; what is left is two segments that may wrap', async () => {

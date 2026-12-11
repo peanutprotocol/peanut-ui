@@ -459,6 +459,13 @@ describe('earnedLastSeasonRow', () => {
             badge: 'stateNotMovedYet/processing',
             amount: 35,
             line: { key: 'amountMovesSoon', amountUsd: 25 },
+        }) // before the move earnedBeforeUsd holds the waiting balance: only the rest was paid out
+        expect(earnedLastSeasonRow({ rewards: [], earnedBeforeUsd: 35, legacyPendingUsd: 25 })?.breakdown).toEqual({
+            paidOutBeforeUsd: 10,
+            spentUsd: 0,
+            expiredUsd: 0,
+            leftUsd: 25,
+            lastDays: [],
         })
     })
 

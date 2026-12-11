@@ -299,10 +299,13 @@ export function earnedLastSeasonRow(
     const lastDays = [...byDay]
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
         .map(([at, usd]) => ({ amountUsd: spendableUsd(usd), at }))
-    const leftUsd = spendableUsd(usable.reduce((sum, lot) => sum + lot.amountUsd - lot.spentUsd, 0))
-    const spentAny = spentUsd > 0 || data.earnedBeforeUsd > 0
-    const expiredAny = expiredUsd > 0
+    // before the move the api counts the old balance still waiting in earnedBeforeUsd: it was not paid out,
+    // and the headline already counts it as money to spend (rewardsSpendUsd), so it is left here too
     const pendingUsd = data.legacyPendingUsd ?? 0
+    const paidOutBeforeUsd = cents(Math.max(0, data.earnedBeforeUsd - pendingUsd))
+    const leftUsd = spendableUsd(usable.reduce((sum, lot) => sum + lot.amountUsd - lot.spentUsd, 0) + pendingUsd)
+    const spentAny = spentUsd > 0 || paidOutBeforeUsd > 0
+    const expiredAny = expiredUsd > 0
 
     let badge: RewardBadge | null = null
     let line: LastSeasonLine | null = null
@@ -329,7 +332,7 @@ export function earnedLastSeasonRow(
         amountUsd,
         badge,
         line,
-        breakdown: { paidOutBeforeUsd: cents(data.earnedBeforeUsd), spentUsd, expiredUsd, leftUsd, lastDays },
+        breakdown: { paidOutBeforeUsd, spentUsd, expiredUsd, leftUsd, lastDays },
     }
 }
 
