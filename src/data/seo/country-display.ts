@@ -5,14 +5,18 @@ import { localizedCountryName } from '@/utils/country-name.utils'
 import { COUNTRIES_SEO } from './corridors'
 import { displayNameFromContent, titleCaseSlug } from './utils'
 
+/** Content slugs whose country has another path in the app's country catalog */
+const CATALOG_PATH_BY_SLUG: Record<string, string> = { 'united-states': 'usa' }
+
 /**
  * Lowercase ISO-2 code for a country slug: the hub's frontmatter when there is
  * a hub, else the app's country catalog, matched on its path.
  */
 export function countryIso2(slug: string): string | undefined {
+    const path = CATALOG_PATH_BY_SLUG[slug] ?? slug
     const iso2 =
         COUNTRIES_SEO[slug]?.iso2 ??
-        countryData.find((country) => country.type === 'country' && country.path === slug)?.iso2
+        countryData.find((country) => country.type === 'country' && country.path === path)?.iso2
     return iso2?.toLowerCase()
 }
 
