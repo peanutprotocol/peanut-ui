@@ -2,7 +2,9 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import badgeAssets from '@/types/badge-assets.json'
+import { MERCHANT_SLUGS } from '@/data/merchants'
 import { badgeArtFile, badgeArtKey } from '../../badge-art'
+import { merchantArt, merchantArtFile } from '../../merchant-art'
 import { art, ART_FILES, type ArtKey } from '../art'
 
 type TracingConfig = { outputFileTracingIncludes: Record<string, string[]> }
@@ -88,5 +90,24 @@ describe('social preview art and fonts', () => {
         for (const code of ['NOT_A_BADGE', 'constructor', '__proto__', 'toString'])
             expect(badgeArtFile(code)).toBeNull()
         expect(() => art(badgeArtKey('NOT_A_BADGE'))).toThrow(/no drawable art/)
+    })
+
+    it.each(MERCHANT_SLUGS)('merchant %s has its page photo traced into the image route, and it reads', (slug) => {
+        for (const key of Object.values(merchantArt(slug))) {
+            const file = merchantArtFile(slug, key.endsWith(':logo') ? 'logo' : 'photo')!
+            expect(existsSync(path.join(process.cwd(), file))).toBe(true)
+            expect(routeGlobs.some((glob) => matches(glob, file))).toBe(true)
+            expect(art(key).width).toBeGreaterThan(0)
+        }
+        expect(merchantArt(slug)).toHaveProperty('photo')
+    })
+
+    it('takes the merchant art from the merchant page data, skipping what satori cannot draw', () => {
+        expect(merchantArtFile('stain', 'photo')).toBe('public/merchants/stain/timeout-hero.jpg')
+        expect(merchantArtFile('stain', 'logo')).toBe('public/merchants/stain/profile.jpg')
+        // the first polaroid is AVIF, so the JPEG after it is the photo; no logo file
+        expect(merchantArtFile('badigitalnomads', 'photo')).toBe('public/merchants/badigitalnomads/coworking.jpg')
+        expect(merchantArtFile('badigitalnomads', 'logo')).toBeNull()
+        for (const slug of ['nowhere', 'constructor', '__proto__']) expect(merchantArt(slug)).toEqual({})
     })
 })

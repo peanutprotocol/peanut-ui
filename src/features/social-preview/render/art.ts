@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { badgeArtFile } from '../badge-art'
-import type { BadgeArtKey } from '../types'
+import { merchantArtFile } from '../merchant-art'
+import type { BadgeArtKey, MerchantArtKey } from '../types'
 
 /*
  * Every image a card draws, as committed repo files. Art is never drawn in
@@ -45,14 +46,13 @@ export const ART_FILES = {
     'e1-paper': 'src/features/social-preview/assets/e1-paper.png',
     'e1-nita-wordmark': 'src/features/social-preview/assets/e1-nita-wordmark.png',
     'e1-nita-cutout': 'src/features/social-preview/assets/e1-nita-cutout.png',
-    // merchant card (I3): the merchant page's own photos; BA Digital Nomads has no logo file
-    'merchant:stain:photo': 'public/merchants/stain/timeout-hero.jpg',
-    'merchant:stain:logo': 'public/merchants/stain/profile.jpg',
-    'merchant:badigitalnomads:photo': 'public/merchants/badigitalnomads/coworking.jpg',
 } as const
 
-/** A fixed art file, or a badge's art (public/badges, through the badge manifest) */
-export type ArtKey = keyof typeof ART_FILES | BadgeArtKey
+/**
+ * A fixed art file, a badge's art (public/badges, through the badge manifest), or a
+ * merchant's photo or logo (public/merchants, through src/data/merchants.ts)
+ */
+export type ArtKey = keyof typeof ART_FILES | BadgeArtKey | MerchantArtKey
 /** A data URI and the file's natural size, for contain-fitting inside a box */
 export type Art = { src: string; width: number; height: number }
 
@@ -74,8 +74,12 @@ export function art(key: ArtKey): Art {
 }
 
 function artFile(key: ArtKey): string {
-    if (!key.startsWith('badge:')) return ART_FILES[key as keyof typeof ART_FILES]
-    const file = badgeArtFile(key.slice('badge:'.length))
+    const merchant = key.match(/^merchant:(.+):(photo|logo)$/)
+    const file = key.startsWith('badge:')
+        ? badgeArtFile(key.slice('badge:'.length))
+        : merchant
+          ? merchantArtFile(merchant[1], merchant[2] as 'photo' | 'logo')
+          : ART_FILES[key as keyof typeof ART_FILES]
     if (!file) throw new Error(`social preview art: no drawable art for ${key}`)
     return file
 }

@@ -114,6 +114,9 @@ type Base = { v: 1; audience: Audience; locale: CardLocale; alt: string }
 /** A badge's committed art, by badge code (render/art.ts resolves it) */
 export type BadgeArtKey = `badge:${string}`
 
+/** A merchant's photo or logo, by merchant slug (merchant-art.ts resolves it from src/data/merchants.ts) */
+export type MerchantArtKey = `merchant:${string}:${'photo' | 'logo'}`
+
 /** A creator card's art (I2): the paper ground, the creator's wordmark and their cut-out photo */
 export type CreatorArt = { paper: ArtKey; wordmark: ArtKey; cutout: ArtKey }
 
