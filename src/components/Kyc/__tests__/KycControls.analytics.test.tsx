@@ -405,12 +405,11 @@ it('records initiate recovery/back/dismiss, with shared provider CTA counted onc
     ])
 })
 
-it('names the initiate CTA by what it does, with the privacy help beside it', () => {
+it('keeps support CTA on error and Got it when a supplement in review errors', () => {
     const view = renderWithIntl(
         <KycGateModal visible onClose={close} onVerify={close} onContactSupport={close} error="private typed reason" />
     )
     tap('Contact support')
-    tap(/doesn.t store/i)
     // A supplement in review keeps its Got it even when the start errored.
     view.rerender(
         <KycGateModal
@@ -426,7 +425,6 @@ it('names the initiate CTA by what it does, with the privacy help beside it', ()
     expectControls(
         [
             ['support', 'tap'],
-            ['privacy_help', 'tap'],
             ['got_it', 'tap'],
         ],
         'kyc_legacy'

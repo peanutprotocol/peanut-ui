@@ -254,6 +254,12 @@ export const useSumsubKycFlow = ({
         }
         if (generation !== flowGenerationRef.current || completionNoticeRef.current) return
 
+        if (!updatedUser?.capabilities) {
+            clearPreparingTimer()
+            completeFlow()
+            return
+        }
+
         const {
             needsTos: freshNeedsTos,
             anyPending,
@@ -650,7 +656,7 @@ export const useSumsubKycFlow = ({
                             response.code === 'supplement_changed')
                     ) {
                         userInitiatedRef.current = false
-                        void handleSumsubApproved()
+                        completeFlow()
                         return false
                     }
                 }

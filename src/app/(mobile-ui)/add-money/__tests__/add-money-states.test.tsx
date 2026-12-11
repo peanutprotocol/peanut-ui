@@ -188,9 +188,14 @@ jest.mock('@/features/limits/utils', () => ({
     isBrUserEligibleForLimitIncrease: jest.fn(() => false),
 }))
 
-const mockUseMultiPhaseKycFlow = jest.fn()
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: (...args: any[]) => mockUseMultiPhaseKycFlow(...args),
+const mockUseSumsubKycFlow = jest.fn()
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: (...args: any[]) => mockUseSumsubKycFlow(...args),
+}))
+const mockPaperworkEntryRoute = jest.fn()
+jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    paperworkVerificationEntryRoute: (...args: unknown[]) => mockPaperworkEntryRoute(...args),
+    paperworkVerificationFeaturePath: (feature: string) => `/verify?mode=reverify&feature=${feature}`,
 }))
 
 const mockUseTosGuard = jest.fn()
@@ -500,8 +505,8 @@ jest.mock('@/components/Kyc/SumsubKycModals', () => ({
     SumsubKycModals: () => <div data-testid="sumsub-kyc-host" />,
 }))
 
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({
-    InitiateKycModal: (props: any) =>
+jest.mock('@/components/Kyc/KycGateModal', () => ({
+    KycGateModal: (props: any) =>
         props.visible ? (
             <div
                 data-testid="initiate-kyc-modal"
@@ -977,11 +982,14 @@ function applyDefaults() {
         currency: 'USD',
     })
 
-    mockUseMultiPhaseKycFlow.mockReturnValue({
-        handleInitiateKyc: jest.fn(),
+    mockPaperworkEntryRoute.mockReset().mockResolvedValue('/verify')
+    mockUseSumsubKycFlow.mockReturnValue({
+        handleRestartIdentity: jest.fn(),
+        handleFixableGate: jest.fn(),
         showWrapper: false,
         accessToken: null,
         handleClose: jest.fn(),
+        handleSdkClose: jest.fn(),
         handleSdkComplete: jest.fn(),
         refreshToken: jest.fn(),
         isLoading: false,
@@ -1498,12 +1506,11 @@ describe('GROUP 5: Bridge Bank Onramp', () => {
         expect(screen.getByText('Amount to add')).toBeInTheDocument()
     })
 
-    test('mexico needs-enrollment unlock sends the NA intent', async () => {
+    test('mexico needs-enrollment unlock routes via /verify with the NA intent', async () => {
         setParams({ country: 'mexico' })
         setGate('needs-enrollment')
         resetQueryState({ step: 'verify' })
-        const handleInitiateKyc = jest.fn()
-        mockUseMultiPhaseKycFlow.mockReturnValue({ ...mockUseMultiPhaseKycFlow(), handleInitiateKyc })
+        mockPaperworkEntryRoute.mockResolvedValueOnce('/verify?intent=NA')
 
         renderWithProviders(<OnrampBankPage />)
 
@@ -1511,7 +1518,12 @@ describe('GROUP 5: Bridge Bank Onramp', () => {
             fireEvent.click(screen.getByTestId('kyc-verify-button'))
         })
 
-        expect(handleInitiateKyc.mock.calls[0].slice(0, 3)).toEqual(['NA', undefined, true])
+        expect(mockPaperworkEntryRoute).toHaveBeenCalledWith({
+            intent: 'NA',
+            corridor: undefined,
+            targetCountry: 'MX',
+        })
+        expect(mockRouterPush).toHaveBeenCalledWith('/verify?intent=NA')
     })
 
     // Was: the amount step showed, and Continue raised the KYC modal. The flow

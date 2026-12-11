@@ -56,7 +56,11 @@ const snapshot = (
         qr: { state: 'on' },
         card: { state: 'ready' },
         local: { state: ars.state, accounts: { ARS: ars, ...(options.brl ? { BRL: options.brl } : {}) } },
-        bank: { state: options.usd?.state ?? 'pending', accounts: options.usd ? { USD: options.usd } : {} },
+        bank: {
+            state: options.usd?.state ?? 'pending',
+            ...(options.usd?.action ? { action: options.usd.action } : {}),
+            accounts: options.usd ? { USD: options.usd } : {},
+        },
     } as FeatureReport,
 })
 
@@ -164,7 +168,9 @@ describe('post-submit Bridge ToS and supplement progression on useSumsubKycFlow'
     })
 
     it('opens bridge_tos phase when capabilities require accept-tos after action completion', async () => {
-        const caps = snapshot({ state: 'action_required', action: 'bridge-tos' }, [action('accept-tos', 'bridge-tos')])
+        const caps = snapshot({ state: 'pending' }, [action('accept-tos', 'bridge-tos')], {
+            usd: { state: 'action_required', action: 'bridge-tos' },
+        })
         mockCapabilities = caps
         mockFetchUser.mockResolvedValue({ capabilities: caps })
 

@@ -69,6 +69,7 @@ interface KycGateModalProps {
      */
     verifyEntry?: PaperworkVerificationEntry
     source?: VerifySource
+    ctaTestId?: string
 }
 
 /**
@@ -100,6 +101,7 @@ export const KycGateModal = ({
     navTitle,
     verifyEntry,
     source = 'unlock_payments',
+    ctaTestId,
 }: KycGateModalProps) => {
     const t = useTranslations('kyc')
     const tCommon = useTranslations('common')
@@ -317,7 +319,7 @@ export const KycGateModal = ({
                             ctaLabel={cta.text}
                             onCta={cta.onClick}
                             ctaLoading={isLoading}
-                            ctaTestId={cta.testId}
+                            ctaTestId={ctaTestId ?? cta.testId}
                             onContactSupport={slow || tertiaryAction ? undefined : onContactSupport}
                             secondaryAction={tertiaryAction}
                         />
@@ -341,7 +343,7 @@ export const KycGateModal = ({
                             onClick={onCta}
                             disabled={isLoading && !isBlocked}
                             className="h-11 w-full"
-                            data-testid={cta.testId}
+                            data-testid={ctaTestId ?? cta.testId}
                             {...(cta.icon ? { icon: cta.icon } : {})}
                         >
                             {cta.text}
@@ -391,7 +393,7 @@ export const KycGateModal = ({
                             className="w-full justify-center"
                             disabled={isLoading && !isBlocked}
                             onClick={onCta}
-                            data-testid={cta.testId}
+                            data-testid={ctaTestId ?? cta.testId}
                             {...(cta.icon ? { icon: cta.icon } : {})}
                         >
                             {cta.text}

@@ -132,8 +132,8 @@ jest.mock('@/context/loadingStates.context', () => {
 })
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ setIsSupportModalOpen: jest.fn() }) }))
 jest.mock('@/hooks/useSavedAccounts', () => ({ __esModule: true, default: () => [] }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({ handleInitiateKyc: jest.fn(), showWrapper: false, isLoading: false, error: null }),
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({ showWrapper: false, isLoading: false, error: null }),
 }))
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({ gateFor: () => ({ kind: mockSignedIn.gateKind }) }),
@@ -149,7 +149,7 @@ jest.mock('@/utils/capability-gate', () => ({
 jest.mock('@/hooks/useTosGuard', () => ({
     useTosGuard: () => ({ guardWithTos: jest.fn(), showBridgeTos: false, hideTos: jest.fn() }),
 }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({ InitiateKycModal: () => null }))
+jest.mock('@/components/Kyc/KycGateModal', () => ({ KycGateModal: () => null }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('@/components/Kyc/BridgeTosStep', () => ({ BridgeTosStep: () => null }))
 jest.mock('@/components/Common/SavedAccountsView', () => ({ __esModule: true, default: () => null }))

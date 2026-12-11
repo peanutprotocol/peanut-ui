@@ -126,7 +126,7 @@ beforeEach(() => {
     mockRedirectUri = null
     mockRegionRestricted = false
     mockRestrictions = { banking: false, card: false }
-    mockOpensVerify = true
+    mockOpensVerify = '/verify'
     setReducedMotion(false)
     disableDemoMode()
 })

@@ -16,16 +16,19 @@ jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => mockRestrictions,
 }))
 
-const handleInitiateKyc = jest.fn()
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({
-        handleInitiateKyc,
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({
         handleRestartIdentity: jest.fn(),
         handleSelfHealResubmit: jest.fn(),
+        handleFixableGate: jest.fn(),
         isLoading: false,
         error: null,
         showWrapper: false,
     }),
+}))
+const mockPaperworkEntryRoute = jest.fn()
+jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    paperworkVerificationEntryRoute: (...args: unknown[]) => mockPaperworkEntryRoute(...args),
 }))
 
 // the seam: expose the form's onSuccess as a button so the test can submit
@@ -76,9 +79,10 @@ jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ setIsSu
 // the SDK host renders a headless-ui Transition that needs a `show` prop it
 // only gets from real flow state; irrelevant to the branch under test
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
+const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({
     useSearchParams: () => new URLSearchParams(),
-    useRouter: () => ({ push: jest.fn() }),
+    useRouter: () => ({ push: mockPush }),
     // NavHeader mounts the maintenance Banner, which reads the pathname
     usePathname: () => '/claim',
 }))
@@ -104,7 +108,8 @@ const renderFlow = () =>
 
 describe('BankFlowManager — bank-restricted residence', () => {
     beforeEach(() => {
-        handleInitiateKyc.mockClear()
+        mockPaperworkEntryRoute.mockReset().mockResolvedValue('/verify')
+        mockPush.mockClear()
         mockRestrictions = { banking: false, card: false }
     })
 
@@ -113,7 +118,8 @@ describe('BankFlowManager — bank-restricted residence', () => {
         await act(async () => {
             fireEvent.click(screen.getByTestId('submit-bank-form'))
         })
-        expect(handleInitiateKyc).toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).toHaveBeenCalled()
+        expect(mockPush).toHaveBeenCalledWith('/verify')
     })
 
     it('never opens the SDK for a residence no bank provider onboards', async () => {
@@ -122,7 +128,8 @@ describe('BankFlowManager — bank-restricted residence', () => {
         await act(async () => {
             fireEvent.click(screen.getByTestId('submit-bank-form'))
         })
-        expect(handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
+        expect(mockPush).not.toHaveBeenCalled()
         expect(screen.getByText('Not available in this country')).toBeInTheDocument()
     })
 })

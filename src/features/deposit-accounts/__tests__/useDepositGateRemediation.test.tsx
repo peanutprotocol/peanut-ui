@@ -12,10 +12,14 @@ import type { DepositCorridor } from '../types'
 import { USER } from '@/constants/query.consts'
 import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '../useDepositAccounts'
 
-const handleInitiateKyc = jest.fn()
 const handleRestartIdentity = jest.fn()
 const handleSelfHealResubmit = jest.fn()
 const handleFixableGate = jest.fn()
+const mockPaperworkEntryRoute = jest.fn()
+jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    paperworkVerificationEntryRoute: (...args: unknown[]) => mockPaperworkEntryRoute(...args),
+    paperworkVerificationFeaturePath: (feature: string) => `/verify?mode=reverify&feature=${feature}`,
+}))
 let mockShowWrapper = false
 let mockFlowOptions: { onActionSubmitted?: (key: string) => void } = {}
 const mockToastInfo = jest.fn()
@@ -33,17 +37,15 @@ jest.mock('@tanstack/react-query', () => ({
     useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
 }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: (options: typeof mockFlowOptions) => {
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: (options: typeof mockFlowOptions) => {
         mockFlowOptions = options
         return {
-            handleInitiateKyc: (...args: unknown[]) => handleInitiateKyc(...args),
             handleRestartIdentity: () => handleRestartIdentity(),
             handleSelfHealResubmit: (...args: unknown[]) => handleSelfHealResubmit(...args),
             handleFixableGate: (...args: unknown[]) => handleFixableGate(...args),
             isLoading: false,
             error: null,
-            errorCooldown: null,
             showWrapper: mockShowWrapper,
         }
     },
@@ -80,8 +82,8 @@ jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => nu
 let verify: () => Promise<void>
 let modalVisible = false
 let modalVerifyEntry: unknown
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({
-    InitiateKycModal: (props: { visible: boolean; onVerify: () => Promise<void>; verifyEntry?: unknown }) => {
+jest.mock('@/components/Kyc/KycGateModal', () => ({
+    KycGateModal: (props: { visible: boolean; onVerify: () => Promise<void>; verifyEntry?: unknown }) => {
         verify = props.onVerify
         modalVisible = props.visible
         modalVerifyEntry = props.verifyEntry
@@ -109,6 +111,7 @@ const openBannerFor = (gate: GateState, corridor?: DepositCorridor) =>
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockPaperworkEntryRoute.mockReset().mockResolvedValue('/verify')
     mockShowWrapper = false
 })
 
@@ -149,7 +152,7 @@ describe('useDepositGateRemediation', () => {
         await openBannerFor({ kind: 'restart-identity' } as GateState)
 
         expect(handleRestartIdentity).toHaveBeenCalled()
-        expect(handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
     })
 
     // The report entry the API sends for a rail whose provider asks for a new ID, through the real gate mapping.
@@ -167,7 +170,7 @@ describe('useDepositGateRemediation', () => {
             expect(handleRestartIdentity).toHaveBeenCalled()
             expect(handleFixableGate).not.toHaveBeenCalled()
             expect(handleSelfHealResubmit).not.toHaveBeenCalled()
-            expect(handleInitiateKyc).not.toHaveBeenCalled()
+            expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
         }
     )
 
@@ -176,7 +179,7 @@ describe('useDepositGateRemediation', () => {
         await openBannerFor(gate)
 
         expect(handleFixableGate).toHaveBeenCalledWith('BRIDGE', gate)
-        expect(handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
     })
 
     // A supplement has no provider rejection behind it, so the resubmit route 404s.
@@ -203,7 +206,7 @@ describe('useDepositGateRemediation', () => {
 
         expect(mockRouterPush).toHaveBeenCalledWith('/profile/accounts/additional')
         expect(handleFixableGate).not.toHaveBeenCalled()
-        expect(handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
     })
 
     it('opens support for a duplicate account with a message naming the case', () => {
@@ -241,7 +244,8 @@ describe('useDepositGateRemediation', () => {
     it('starts a first identity run for a user who has none', async () => {
         await openBannerFor({ kind: 'needs-identity' } as GateState)
 
-        expect(handleInitiateKyc).toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).toHaveBeenCalled()
+        expect(mockRouterPush).toHaveBeenCalledWith('/verify')
     })
 
     it('closes the start modal when the SDK opens', () => {
@@ -263,20 +267,35 @@ describe('useDepositGateRemediation', () => {
     it.each(DEPOSIT_RAIL_ORDER)('sends %s to verification as the corridor it is', async (corridor) => {
         await openBannerFor({ kind: 'needs-enrollment' } as GateState, corridor)
 
-        expect(handleInitiateKyc).toHaveBeenCalledWith(undefined, undefined, true, undefined, corridor)
+        expect(mockPaperworkEntryRoute).toHaveBeenCalledWith({
+            intent: undefined,
+            corridor,
+            targetCountry: undefined,
+        })
+        expect(mockRouterPush).toHaveBeenCalledWith('/verify')
     })
 
-    it('starts an unverified user on the corridor level, not as a cross-region upgrade', async () => {
+    it('starts an unverified user on /verify with the corridor entry', async () => {
         await openBannerFor({ kind: 'needs-identity' } as GateState, 'BANK_TRANSFER_CO')
 
-        expect(handleInitiateKyc).toHaveBeenCalledWith(undefined, undefined, undefined, undefined, 'BANK_TRANSFER_CO')
+        expect(mockPaperworkEntryRoute).toHaveBeenCalledWith({
+            intent: undefined,
+            corridor: 'BANK_TRANSFER_CO',
+            targetCountry: undefined,
+        })
+        expect(mockRouterPush).toHaveBeenCalledWith('/verify')
     })
 
     it('a claim that answered verification_required starts the same run, from the corridor gate', async () => {
         await openWith((remediation) => remediation.verifyCorridor('BANK_TRANSFER_CO'))
 
         expect(gateFor).toHaveBeenCalledWith('deposit', { railId: 'bridge.bank_transfer_co' })
-        expect(handleInitiateKyc).toHaveBeenCalledWith(undefined, undefined, true, undefined, 'BANK_TRANSFER_CO')
+        expect(mockPaperworkEntryRoute).toHaveBeenCalledWith({
+            intent: undefined,
+            corridor: 'BANK_TRANSFER_CO',
+            targetCountry: undefined,
+        })
+        expect(mockRouterPush).toHaveBeenCalledWith('/verify')
     })
 
     it('opens the explicit SEPA identity restart despite a stale ready gate and waits for confirmation', async () => {
@@ -298,7 +317,7 @@ describe('useDepositGateRemediation', () => {
         expect(handleRestartIdentity).not.toHaveBeenCalled()
         await act(async () => verify())
         expect(handleRestartIdentity).toHaveBeenCalledTimes(1)
-        expect(handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
     })
 
     it('does not let an older claim restart identity after a terminal hold is known', async () => {

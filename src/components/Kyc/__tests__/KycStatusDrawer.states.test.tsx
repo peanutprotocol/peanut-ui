@@ -109,8 +109,7 @@ describe('KycStatusDrawer — a rejected imported identity', () => {
         expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(
             expect.stringMatching(/reason: imported_identity_rejected[\s\S]*Bridge asks/)
         )
-        expect(mockInitiateKyc).not.toHaveBeenCalled()
-        expect(mockRestartIdentity).not.toHaveBeenCalled()
+        expect(mockPush).not.toHaveBeenCalled()
     })
 })
 

@@ -2,7 +2,7 @@ import { findKycDocumentPlan, getKycDocumentStatus, getKycFeatures } from '@/app
 import type { KYCRegionIntent } from '@/app/actions/types/sumsub.types'
 import type { PaperworkVerificationFeature } from '@/app/actions/types/kyc-paperwork-verification.types'
 import type { KycPlanFeature } from '@/app/actions/types/kyc-reverification.types'
-import { type KycDocumentPlan } from '@/app/actions/types/kyc-workflow.types'
+import { PAPERWORK_VERIFICATION_FLOW, type KycDocumentPlan } from '@/app/actions/types/kyc-workflow.types'
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import type { FeatureReport } from '@/types/capabilities'
@@ -64,7 +64,7 @@ export async function paperworkVerificationRoute(
     if (plan?.unavailableReason === 'residence_not_supported') return RESIDENCE_NOT_SUPPORTED_PATH
     if (plan?.entry?.kind === 'reverify_for_feature')
         return featureReverificationPath(plan.entry, currentReverificationDestination())
-    if (!plan || plan.flow === undefined) return '/verify'
+    if (!plan || plan.flow !== PAPERWORK_VERIFICATION_FLOW) return '/verify'
     const readStatus = () => getKycDocumentStatus(signal)
     const status = await readStatus()
         .catch(() => (signal?.aborted ? null : readStatus()))
@@ -102,7 +102,7 @@ export async function paperworkVerificationEntryRoute(
               ? findKycDocumentPlan('entry', signal)
               : findKycDocumentPlan('entry'))
         const report =
-            plan && !plan.unavailableReason && !plan.entry
+            plan?.flow === PAPERWORK_VERIFICATION_FLOW && !plan.unavailableReason && !plan.entry
                 ? await Promise.resolve()
                       .then(() => (signal ? getKycFeatures(signal) : getKycFeatures()))
                       .catch(() => undefined)

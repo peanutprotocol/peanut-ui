@@ -65,18 +65,22 @@ jest.mock('@/components/Common/SavedAccountsView', () => ({
 }))
 
 // --- KYC plumbing
-const mockHandleInitiateKyc = jest.fn()
 const mockGateFor = jest.fn(() => ({ kind: 'needs-enrollment' }))
 let mockShowWrapper = false
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({
-        handleInitiateKyc: mockHandleInitiateKyc,
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({
         handleRestartIdentity: jest.fn(),
         handleSelfHealResubmit: jest.fn(),
+        handleFixableGate: jest.fn(),
         showWrapper: mockShowWrapper,
         isLoading: false,
         error: null,
     }),
+}))
+const mockPaperworkEntryRoute = jest.fn()
+jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    paperworkVerificationEntryRoute: (...args: unknown[]) => mockPaperworkEntryRoute(...args),
+    paperworkVerificationFeaturePath: (feature: string) => `/verify?mode=reverify&feature=${feature}`,
 }))
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({ gateFor: mockGateFor }),
@@ -94,8 +98,8 @@ jest.mock('@/utils/capability-gate', () => ({
 jest.mock('@/hooks/useTosGuard', () => ({
     useTosGuard: () => ({ guardWithTos: jest.fn(), showBridgeTos: false, hideTos: jest.fn() }),
 }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({
-    InitiateKycModal: (props: any) =>
+jest.mock('@/components/Kyc/KycGateModal', () => ({
+    KycGateModal: (props: any) =>
         props.visible ? (
             <button data-testid="kyc-verify-button" onClick={props.onVerify}>
                 Verify
@@ -158,9 +162,10 @@ jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: (
 jest.mock('@/components/Invites/badge-campaign-context', () => ({ badgeCampaignForLegacyWire: () => undefined }))
 jest.mock('@/services/sendLinks', () => ({ sendLinksApi: {} }))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
+const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({
     useSearchParams: () => new URLSearchParams(),
-    useRouter: () => ({ push: jest.fn() }),
+    useRouter: () => ({ push: mockPush }),
 }))
 jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }))
 
@@ -190,6 +195,7 @@ function renderView() {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockPaperworkEntryRoute.mockReset().mockResolvedValue('/verify')
     mockGateFor.mockReturnValue({ kind: 'needs-enrollment' })
     mockShowWrapper = false
     resetCtx()
@@ -232,7 +238,7 @@ test('an account with no country or rail metadata does not clobber the country a
     expect(mockSetSelectedCountry).not.toHaveBeenCalled()
 })
 
-test('unlock CTA after a saved Mexico account sends the NA intent, not LATAM', async () => {
+test('unlock CTA after a saved Mexico account routes with the NA intent, not LATAM', async () => {
     // the real context would now hold Mexico (previous test); mirror that here
     resetCtx({ selectedCountry: getCountryFromPath('mexico') })
     mockSavedAccounts = [clabeAccount({ countryCode: 'MEX', countryName: 'mexico', accountOwnerName: 'Ana Perez' })]
@@ -251,7 +257,12 @@ test('unlock CTA after a saved Mexico account sends the NA intent, not LATAM', a
     })
 
     expect(mockGateFor).toHaveBeenCalledWith('withdraw', { railId: 'bridge.spei_mx' })
-    expect(mockHandleInitiateKyc.mock.calls[0].slice(0, 3)).toEqual(['NA', undefined, true])
+    expect(mockPaperworkEntryRoute).toHaveBeenCalledWith({
+        intent: 'NA',
+        corridor: undefined,
+        targetCountry: 'MX',
+    })
+    expect(mockPush).toHaveBeenCalledWith('/verify')
 })
 
 // A rail still provisioning has nothing for the user to do; the unlock modal
@@ -271,7 +282,7 @@ test('a pending rail shows the wait, never the unlock modal', async () => {
 
     expect(screen.getByTestId('wait-modal')).toBeInTheDocument()
     expect(screen.queryByTestId('kyc-verify-button')).toBeNull()
-    expect(mockHandleInitiateKyc).not.toHaveBeenCalled()
+    expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
 })
 
 test('the KYC modal stays while nothing opened and closes once the SDK opens', async () => {

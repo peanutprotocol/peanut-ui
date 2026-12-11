@@ -36,16 +36,16 @@ beforeEach(() => {
 })
 afterEach(() => jest.useRealTimers())
 
-it('new and unknown identities open /verify while legacy keeps the start modal', async () => {
+it('new, unknown, and legacy-flagged identities open /verify', async () => {
     jest.mocked(serverFetch).mockRejectedValue(new TypeError('Failed to fetch'))
     await expect(start()).resolves.toBe('/verify')
 
     jest.mocked(serverFetch).mockResolvedValue(ok({ available: true, routes: [], flow: 'verify-once', needs: [] }))
     await expect(start()).resolves.toBe('/verify')
 
-    // the server keeps the user on today's flow
+    // legacy flow: null also routes to /verify (never opens legacy start modal)
     jest.mocked(serverFetch).mockResolvedValue(ok({ available: false, routes: [], flow: null }))
-    await expect(start()).resolves.toBeNull()
+    await expect(start()).resolves.toBe('/verify')
 
     jest.mocked(serverFetch).mockResolvedValue(
         ok({ available: false, routes: [], flow: null, unavailableReason: 'residence_not_supported' })

@@ -259,21 +259,18 @@ jest.mock('@/app/actions/increase-limits', () => ({
     initiateIncreaseLimits: jest.fn(),
 }))
 
-let mockCooldown: { retryAt?: string } | null = null
-const mockDismissCooldown = jest.fn()
 const mockHandleFixableRejection = jest.fn()
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({
         isLoading: false,
         error: null,
-        errorCooldown: mockCooldown,
-        dismissErrorCooldown: mockDismissCooldown,
         showWrapper: false,
         accessToken: null,
-        handleInitiateKyc: jest.fn(),
+        handleRestartIdentity: jest.fn(),
         handleSelfHealResubmit: jest.fn(),
         handleFixableRejection: mockHandleFixableRejection,
         handleSdkComplete: jest.fn(),
+        handleClose: jest.fn(),
         handleSdkClose: jest.fn(),
         refreshToken: jest.fn(),
         isModalOpen: false,
@@ -285,7 +282,6 @@ jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
         isLoadingTos: false,
         preparingTimedOut: false,
         preparingStage: null,
-        isMultiLevel: false,
         showTosIframe: false,
         tosLink: null,
         handleTosIframeClose: jest.fn(),
@@ -848,7 +844,6 @@ function applyDefaults() {
 beforeEach(() => {
     mockUsdScale = 1
     jest.clearAllMocks()
-    mockCooldown = null
     mockSearchParams.clear()
     mockIsRegionRestricted = false
     applyDefaults()
@@ -3455,17 +3450,6 @@ describe('GROUP: Entity deposit recipient wiring', () => {
         expect(mockSignSpend).toHaveBeenCalledWith(expect.objectContaining({ recipient: LEGACY_AR_ADDRESS }))
         expect(mockSignSpend).not.toHaveBeenCalledWith(expect.objectContaining({ recipient: LEGACY_NON_AR_ADDRESS }))
     })
-})
-
-test('cooldown replaces the QR provider prompt and dismissal leaves the flow', () => {
-    setCapabilitiesGate('provider_rejection_fixable', { userMessage: 'Upload a clearer ID.' })
-    mockCooldown = { retryAt: '2026-09-08T18:57:00Z' }
-    renderQrPay({ qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' })
-    expect(screen.getAllByTestId('action-modal')).toHaveLength(1)
-    expect(screen.queryByText('Upload document')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByText("I'll try later"))
-    expect(mockRouterReplace).toHaveBeenCalledWith('/home')
-    expect(mockDismissCooldown).toHaveBeenCalledTimes(1)
 })
 
 /*

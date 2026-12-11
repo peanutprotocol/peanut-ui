@@ -16,6 +16,12 @@ jest.mock('@/hooks/useIdentityVerification', () => ({
 
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
 
+jest.mock('@/app/actions/kyc-workflow', () => ({
+    findKycDocumentPlan: jest.fn(async () => ({ available: true, flow: 'verify-once', routes: [] })),
+    getKycDocumentStatus: jest.fn(async () => 'NOT_STARTED'),
+    getKycFeatures: jest.fn(async () => undefined),
+}))
+
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: mockPush, replace: jest.fn() }),

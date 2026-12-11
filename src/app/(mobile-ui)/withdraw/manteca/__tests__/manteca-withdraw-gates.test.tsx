@@ -27,15 +27,20 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 
 // ---------- module-level mocks ----------
 
+const mockRouterPush = jest.fn()
 const mockRouterReplace = jest.fn()
 const searchParamsMap: Record<string, string> = {
     country: 'argentina',
     destination: '0000003100010000000001',
 }
 jest.mock('next/navigation', () => ({
-    useRouter: () => ({ push: jest.fn(), back: jest.fn(), replace: mockRouterReplace, prefetch: jest.fn() }),
+    useRouter: () => ({ push: mockRouterPush, back: jest.fn(), replace: mockRouterReplace, prefetch: jest.fn() }),
     useSearchParams: () => ({ get: (k: string) => searchParamsMap[k] ?? null }),
     usePathname: () => '/withdraw/manteca',
+}))
+const mockPaperworkEntryRoute = jest.fn()
+jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    paperworkVerificationEntryRoute: (...args: unknown[]) => mockPaperworkEntryRoute(...args),
 }))
 
 jest.mock('next-intl', () => ({
@@ -223,8 +228,8 @@ let mockKycModal: {
     error?: string | null
     onVerify: () => Promise<unknown>
 } | null = null
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({
-    InitiateKycModal: (props: NonNullable<typeof mockKycModal>) => {
+jest.mock('@/components/Kyc/KycGateModal', () => ({
+    KycGateModal: (props: NonNullable<typeof mockKycModal>) => {
         mockKycModal = props
         return props.visible ? (
             <div role="dialog" aria-label="Identity verification">
@@ -324,14 +329,13 @@ const sumsubFlowStub = {
     accessToken: null,
     handleRestartIdentity: jest.fn(),
     handleFixableRejection: jest.fn(),
-    handleInitiateKyc: jest.fn(),
     handleSelfHealResubmit: jest.fn(),
     handleClose: jest.fn(),
     handleSdkComplete: jest.fn(),
     refreshToken: jest.fn(),
 }
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => sumsubFlowStub,
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => sumsubFlowStub,
 }))
 let mockLimitIncreaseOpen = false
 jest.mock('@/hooks/useSumsubActionFlow', () => ({
@@ -526,14 +530,13 @@ beforeEach(() => {
     sumsubFlowStub.error = null
     sumsubFlowStub.isModalOpen = false
     sumsubFlowStub.showWrapper = false
-    sumsubFlowStub.handleInitiateKyc.mockReset().mockResolvedValue(true)
     sumsubFlowStub.handleRestartIdentity.mockReset().mockResolvedValue(true)
     sumsubFlowStub.handleFixableRejection.mockReset().mockResolvedValue(true)
+    mockPaperworkEntryRoute.mockReset().mockResolvedValue('/verify')
 })
 
 describe('Manteca withdraw KYC start failure recovery', () => {
     test.each([
-        ['ordinary onboarding', { state: 'none' }, 'handleInitiateKyc'],
         [
             'identity restart',
             { state: 'restart-identity', provider: 'MANTECA', reasonCode: 'id_expired' },
@@ -633,12 +636,12 @@ describe('Manteca withdraw KYC start failure recovery', () => {
         }
     )
 
-    test('waits for ordinary start to succeed before closing its drawer', async () => {
+    test('routes ordinary onboarding through /verify and closes the modal', async () => {
         mockVerifiedForCountry = false
-        let finishStart!: (success: boolean) => void
-        sumsubFlowStub.handleInitiateKyc.mockImplementation(
+        let finishStart!: (path: string) => void
+        mockPaperworkEntryRoute.mockImplementation(
             () =>
-                new Promise<boolean>((resolve) => {
+                new Promise<string>((resolve) => {
                     finishStart = resolve
                 })
         )
@@ -657,11 +660,12 @@ describe('Manteca withdraw KYC start failure recovery', () => {
         expect(screen.getByRole('dialog', { name: 'Identity verification' })).toBeVisible()
 
         await act(async () => {
-            finishStart(true)
+            finishStart('/verify?intent=LATAM')
             await verification
         })
 
-        expect(sumsubFlowStub.handleInitiateKyc).toHaveBeenCalledTimes(1)
+        expect(mockPaperworkEntryRoute).toHaveBeenCalledWith({ intent: 'LATAM', targetCountry: 'AR' })
+        expect(mockRouterPush).toHaveBeenCalledWith('/verify?intent=LATAM')
         expect(screen.queryByRole('dialog', { name: 'Identity verification' })).not.toBeInTheDocument()
     })
 })
@@ -715,7 +719,7 @@ describe('manteca withdraw — submit-time gates (Chip review round 5)', () => {
         expect(mockSignSpend).not.toHaveBeenCalled()
         expect(mockWithdrawWithSignedTx).not.toHaveBeenCalled()
         expect(mockInitiateWithdraw).toHaveBeenCalledTimes(1)
-        expect(sumsubFlowStub.handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
         fireEvent.click(screen.getByRole('button', { name: /contact support/i }))
         expect(mockOpenSupportWithMessage).toHaveBeenCalled()
     })
@@ -735,7 +739,7 @@ describe('manteca withdraw — submit-time gates (Chip review round 5)', () => {
         expect(mockSignSpend).toHaveBeenCalledTimes(1)
         expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(1)
         expect(mockInitiateWithdraw).toHaveBeenCalledTimes(1)
-        expect(sumsubFlowStub.handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
         fireEvent.click(screen.getByRole('button', { name: /contact support/i }))
         expect(mockOpenSupportWithMessage).toHaveBeenCalled()
     })
@@ -752,7 +756,7 @@ describe('manteca withdraw — submit-time gates (Chip review round 5)', () => {
         expect(await screen.findByText(/You can’t add or withdraw money in Argentina/i)).toBeInTheDocument()
         expect(mockSignSpend).toHaveBeenCalledTimes(1)
         expect(mockWithdrawWithSignedTx).not.toHaveBeenCalled()
-        expect(sumsubFlowStub.handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
     })
 
     it('MANTECA_KYC_REQUIRED on the initial quote retains account-setup advice', async () => {
@@ -771,7 +775,7 @@ describe('manteca withdraw — submit-time gates (Chip review round 5)', () => {
         ).toBeInTheDocument()
         expect(mockSignSpend).not.toHaveBeenCalled()
         expect(mockWithdrawWithSignedTx).not.toHaveBeenCalled()
-        expect(sumsubFlowStub.handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
     })
 
     it('MANTECA_KYC_REQUIRED on submission retains account-setup advice', async () => {
@@ -789,7 +793,7 @@ describe('manteca withdraw — submit-time gates (Chip review round 5)', () => {
         expect(mockSignSpend).toHaveBeenCalledTimes(1)
         expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(1)
         expect(mockInitiateWithdraw).toHaveBeenCalledTimes(1)
-        expect(sumsubFlowStub.handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
     })
 
     it('all gates clear: the withdraw fires once with the locked price and amount', async () => {
@@ -1478,7 +1482,6 @@ describe('manteca withdraw — Manteca asks for a new ID', () => {
 
 describe('no-token verification status handoff', () => {
     test.each([
-        ['ordinary onboarding', { state: 'none' }, 'handleInitiateKyc'],
         [
             'identity restart',
             { state: 'restart-identity', provider: 'MANTECA', reasonCode: 'id_expired' },

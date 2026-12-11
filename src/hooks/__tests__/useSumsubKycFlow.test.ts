@@ -361,21 +361,24 @@ describe('useSumsubKycFlow — supplement and restart routing', () => {
         ['BRIDGE', 'id_expired'],
         ['BRIDGE', 'id_verification_failed'],
         ['MANTECA', 'id_verification_failed'],
-    ] as const)('a %s resubmit answered with restart (%s) navigates to /verify?step=id&restart=1', async (provider) => {
-        mockResubmit.mockResolvedValue({
-            error: 'Your ID has expired. Add a valid one to keep your accounts working.',
-            code: 'restart_identity',
-            fallback: 'restart-identity',
-        })
-        const { result } = renderHook(() => useSumsubKycFlow())
-        await act(async () => {
-            await result.current.handleFixableRejection({ provider, actionKey: null })
-        })
-        expect(mockResubmit).toHaveBeenCalledWith(provider, undefined)
-        expect(mockRouterPush).toHaveBeenCalledWith('/verify?step=id&restart=1')
-        expect(result.current.showWrapper).toBe(false)
-        expect(result.current.error).toBeNull()
-    })
+    ] as const)(
+        'a %s resubmit answered with restart (%s) navigates to /verify?step=id&restart=1',
+        async (provider, _reason) => {
+            mockResubmit.mockResolvedValue({
+                error: 'Your ID has expired. Add a valid one to keep your accounts working.',
+                code: 'restart_identity',
+                fallback: 'restart-identity',
+            })
+            const { result } = renderHook(() => useSumsubKycFlow())
+            await act(async () => {
+                await result.current.handleFixableRejection({ provider, actionKey: null })
+            })
+            expect(mockResubmit).toHaveBeenCalledWith(provider, undefined)
+            expect(mockRouterPush).toHaveBeenCalledWith('/verify?step=id&restart=1')
+            expect(result.current.showWrapper).toBe(false)
+            expect(result.current.error).toBeNull()
+        }
+    )
 
     it("an older app's Rain selfie-and-ID start answered with restart opens /verify?step=id&restart=1", async () => {
         mockStartAction.mockResolvedValue({
