@@ -1,5 +1,5 @@
-// TASK-25899: a tap on the success screen's points card opens rewards, and back from rewards
-// cannot reopen the finished flow.
+// TASK-25899: a tap on the success screen's points card opens Badges & points, where points live
+// (as the receipt's "Points earned" row does), and back from there cannot reopen the finished flow.
 import { act, fireEvent, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import { renderWithIntl } from '@/test-utils/intl'
@@ -22,7 +22,7 @@ beforeEach(() => {
 })
 
 describe('PointsCard', () => {
-    it('opens rewards in place of the success screen, so back skips the finished flow', () => {
+    it('opens Badges & points in place of the success screen, so back skips the finished flow', () => {
         act(() => {
             window.history.pushState({}, '', '/home')
             window.history.pushState({}, '', '/send/alice')
@@ -31,21 +31,21 @@ describe('PointsCard', () => {
 
         fireEvent.click(screen.getByRole('button', { name: /earned 43 points/ }))
 
-        expect(mockReplace).toHaveBeenCalledWith('/rewards')
+        expect(mockReplace).toHaveBeenCalledWith('/badges')
         expect(mockPush).not.toHaveBeenCalled()
     })
 
-    it('opens rewards from the keyboard too', () => {
+    it('opens Badges & points from the keyboard too', () => {
         renderCard()
 
         fireEvent.keyDown(screen.getByRole('button', { name: /earned 43 points/ }), { key: 'Enter' })
 
-        expect(mockReplace).toHaveBeenCalledWith('/rewards')
+        expect(mockReplace).toHaveBeenCalledWith('/badges')
     })
 
-    it('rewinds to rewards when the flow was opened from it', async () => {
+    it('rewinds to Badges & points when the flow was opened from it', async () => {
         act(() => {
-            window.history.pushState({}, '', '/rewards')
+            window.history.pushState({}, '', '/badges')
             window.history.pushState({}, '', '/send/alice')
         })
         renderCard()
@@ -58,7 +58,7 @@ describe('PointsCard', () => {
                 })
         )
 
-        expect(window.location.pathname).toBe('/rewards')
+        expect(window.location.pathname).toBe('/badges')
         expect(mockPush).not.toHaveBeenCalled()
         expect(mockReplace).not.toHaveBeenCalled()
     })
