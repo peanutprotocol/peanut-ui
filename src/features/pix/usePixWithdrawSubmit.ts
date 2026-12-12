@@ -8,6 +8,9 @@ import posthog from 'posthog-js'
 import * as Sentry from '@/utils/sentry-lazy'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useWallet } from '@/hooks/wallet/useWallet'
+import { useSpendWarmup } from '@/hooks/wallet/useSpendWarmup'
+import type { SpendWarmup } from '@/hooks/wallet/spendWarmup'
+import type { SpendBundleInput } from '@/hooks/wallet/useSpendBundle'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
 import { useSignSpendBundle, type SignedSpendArtifact } from '@/hooks/wallet/useSignSpendBundle'
@@ -49,6 +52,12 @@ import {
     type WithdrawSubmitState,
 } from '@/features/pix/pixWithdrawSubmitReducer'
 import { usePixRefusalMessage } from '@/features/pix/usePixRefusalMessage'
+import {
+    createPixWithdrawAttemptTelemetry,
+    type PixWithdrawAttemptTelemetry,
+    type PixWithdrawStageOutcome,
+} from '@/features/pix/pixWithdrawTelemetry'
+import type { ProviderCode } from '@/types/capabilities'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
 import { BALANCE_DECREASE, PIX_WITHDRAW, TRANSACTIONS } from '@/constants/query.consts'
 import { usePendingTransactions } from '@/hooks/wallet/usePendingTransactions'
@@ -67,6 +76,10 @@ const flowTags = (step: string) => ({ ...criticalFlowTags('withdraw-pix'), withd
 
 type DepositWithIdSign = Extract<PixWithdrawSign, { kind: 'deposit-with-id' }>
 type TransferSign = Extract<PixWithdrawSign, { kind: 'transfer-then-submit' }>
+/** The tap's warm-up and the moments the wallet reports, handed to the deposit's spend. */
+type DepositSpend = Pick<SpendBundleInput, 'warm' | 'onStrategyDecided' | 'onPrepared' | 'onBroadcast'>
+/** One Confirm tap: its stage events, and the wallet reads it started. */
+type ConfirmTap = { telemetry: PixWithdrawAttemptTelemetry; warm: SpendWarmup | null }
 
 /**
  * A submit the API answered before it broadcast moved nothing: a refusal (4xx), the route's pause
@@ -143,7 +156,7 @@ export function usePixWithdrawSubmit({
     onOpened,
 }: {
     /** The route's provider, for analytics only. */
-    provider?: string | null
+    provider?: ProviderCode | null
     onOpened?: (intentId: string | null) => void
 } = {}): PixWithdrawSubmit {
     const tShared = useTranslations('pix')
@@ -153,6 +166,7 @@ export function usePixWithdrawSubmit({
     const { fetchUser, user } = useAuth()
     const userId = user?.user?.userId
     const { sendTransactions } = useWallet()
+    const { warmSpend } = useSpendWarmup()
     const { signSpend } = useSignSpendBundle()
     const repairRainController = useRainControllerRepair()
     const recoverSignedSpend = useSignedSpendRecovery()
@@ -162,7 +176,7 @@ export function usePixWithdrawSubmit({
         mutationKey: [BALANCE_DECREASE, PIX_WITHDRAW],
         // a second send of the same deposit could pay twice
         retry: false,
-        mutationFn: ({ request, amount }: { request: DepositWithIdSign; amount: bigint }) =>
+        mutationFn: ({ request, amount, spend }: { request: DepositWithIdSign; amount: bigint; spend: DepositSpend }) =>
             sendTransactions(
                 rhinoDepositWithIdCalls({
                     tokenAddress: request.tokenAddress as Address,
@@ -175,6 +189,7 @@ export function usePixWithdrawSubmit({
                     // the pay amount, so the collateral top-up covers what leaves
                     requiredUsdcAmount: amount,
                     kind: 'FIAT_OFFRAMP',
+                    ...spend,
                 }
             ),
     })
@@ -206,7 +221,7 @@ export function usePixWithdrawSubmit({
     )
 
     const signDeposit = useCallback(
-        async (withdrawal: OpenedWithdrawal & { intentId: string }, request: DepositWithIdSign) => {
+        async (withdrawal: OpenedWithdrawal & { intentId: string }, request: DepositWithIdSign, tap: ConfirmTap) => {
             const { intentId } = withdrawal
             // the bridge quote lives minutes; a deposit on an expired commitment is not bridged
             if (!(Date.parse(request.quoteExpiresAt) > Date.now())) {
@@ -215,12 +230,29 @@ export function usePixWithdrawSubmit({
             }
             dispatch({ type: 'SIGN_START', withdrawal })
             const amount = BigInt(request.payAmountUnits)
+            // one signature stage per tap: at the moment it returns, or with the failure that ended it first
+            let signatureReported = false
+            const reportSignature = (outcome: PixWithdrawStageOutcome) => {
+                if (signatureReported) return
+                signatureReported = true
+                tap.telemetry.stage('signature_ready', { outcome })
+            }
             let minedHash: string | undefined
             let reverted = false
             // from here a deposit may leave the wallet; a reload must not read it as never signed
             markDepositMaybeSent(intentId)
             try {
-                const result = await sendDeposit({ request, amount })
+                const result = await sendDeposit({
+                    request,
+                    amount,
+                    spend: {
+                        warm: tap.warm,
+                        onStrategyDecided: (strategy) => tap.telemetry.stage('strategy_ready', { strategy }),
+                        onPrepared: () => tap.telemetry.stage('signing_preparation_ready'),
+                        // the signature is back and the send leaves next: its moment, not the mined receipt's
+                        onBroadcast: () => reportSignature('success'),
+                    },
+                })
                 if (result.receipt && isTxReverted(result.receipt)) {
                     reverted = true
                     throw new Error(`Transaction failed (reverted). Hash: ${result.receipt.transactionHash}`)
@@ -232,10 +264,13 @@ export function usePixWithdrawSubmit({
                 // signed once more, unless an earlier attempt of this send crossed (a card spend's
                 // session-key try). Any other failure may have sent the deposit: never again.
                 const nothingSent = reverted || (isUserCancellation(caught) && !spendMayHaveBroadcast(caught))
+                reportSignature(nothingSent ? (reverted ? 'failed' : 'cancelled') : 'unknown')
                 if (nothingSent) clearDepositMaybeSent(intentId)
                 dispatch({ type: nothingSent ? 'SENT_NOTHING' : 'MAYBE_SENT', error: toFriendlyError(caught) })
                 return
             }
+            // a send that reported no broadcast (demo mode) still returned a signature
+            reportSignature('success')
             void queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
             void queryClient.invalidateQueries({ queryKey: ['balance'] })
             if (!minedHash) {
@@ -249,6 +284,7 @@ export function usePixWithdrawSubmit({
             pixApi.reportFunding(intentId, minedHash).catch((caught) => {
                 Sentry.captureException(caught, { tags: flowTags('report-funding'), extra: { intentId } })
             })
+            tap.telemetry.stage('request_sent')
         },
         [dispatch, queryClient, reportSignFailure, sendDeposit, tShared, toFriendlyError]
     )
@@ -391,24 +427,35 @@ export function usePixWithdrawSubmit({
     )
 
     const sign = useCallback(
-        async (withdrawal: OpenedWithdrawal) => {
+        async (withdrawal: OpenedWithdrawal, tap: ConfirmTap) => {
             const { sign: request, intentId } = withdrawal
             if (request.kind === 'transfer-then-submit') return signTransfer(withdrawal, request)
             // `submit` dispatches a deposit-with-id withdrawal only with its id
-            if (intentId) return signDeposit({ ...withdrawal, intentId }, request)
+            if (intentId) return signDeposit({ ...withdrawal, intentId }, request, tap)
         },
         [signDeposit, signTransfer]
     )
+
+    /** A Confirm tap: its first stage, and the wallet reads that do not need the open, started now. */
+    const startTap = useCallback((): ConfirmTap => {
+        const telemetry = createPixWithdrawAttemptTelemetry({ provider: provider ?? undefined })
+        telemetry.stage('pay_clicked')
+        // Reads only, so the passkey does not wait for them after the open answers. A tap that
+        // ends before the deposit's send (a refusal, moved figures, the other sign kind) drops them.
+        return { telemetry, warm: warmSpend() }
+    }, [provider, warmSpend])
 
     const submit = useCallback(
         async (request: PixWithdrawRequest, reviewed: PixWithdrawDisplay) => {
             if (latest.current.phase !== 'idle' || hasPendingTransactions) return
             dispatch({ type: 'SUBMIT' })
+            const tap = startTap()
             let init: Awaited<ReturnType<typeof pixApi.openWithdrawal>>
             try {
                 init = await pixApi.openWithdrawal(request)
             } catch (caught) {
                 const code = wireErrorCode(caught)
+                tap.telemetry.stage('lock_ready', { outcome: 'failed', ...(code ? { failureCode: code } : {}) })
                 posthog.capture(ANALYTICS_EVENTS.WITHDRAW_FAILED, {
                     method_type: provider,
                     stage: 'init',
@@ -441,22 +488,39 @@ export function usePixWithdrawSubmit({
                     tags: flowTags('sign-request'),
                     extra: { intentId: init.intentId, kind: init.sign.kind },
                 })
+                tap.telemetry.stage('lock_ready', { outcome: 'failed' })
                 dispatch({ type: 'OFF_CONTRACT', withdrawal, error: tShared('unavailable') })
                 return
             }
+            tap.telemetry.stage('lock_ready', { outcome: 'success' })
             if (quoteMovedAgainstUser(reviewed, init.display)) {
                 dispatch({ type: 'QUOTE_MOVED', withdrawal })
                 return
             }
-            await sign(withdrawal)
+            await sign(withdrawal, tap)
         },
-        [dispatch, fetchUser, hasPendingTransactions, onOpened, provider, queryClient, refusalMessage, sign, tShared]
+        [
+            dispatch,
+            fetchUser,
+            hasPendingTransactions,
+            onOpened,
+            provider,
+            queryClient,
+            refusalMessage,
+            sign,
+            startTap,
+            tShared,
+        ]
     )
 
     const confirmOpened = useCallback(async () => {
         const withdrawal = openedWithdrawal(latest.current)
-        if (withdrawal && canSignOpened(latest.current)) await sign(withdrawal)
-    }, [sign])
+        if (!withdrawal || !canSignOpened(latest.current)) return
+        const tap = startTap()
+        // the withdrawal opened at an earlier tap is signed as it is, as a held QR payment is
+        tap.telemetry.stage('lock_ready', { outcome: 'success' })
+        await sign(withdrawal, tap)
+    }, [sign, startTap])
 
     const withdrawal = openedWithdrawal(state)
 

@@ -142,6 +142,8 @@ jest.mock('@/hooks/wallet/useSignSpendBundle', () => ({
 }))
 jest.mock('@/hooks/wallet/useRainControllerRepair', () => ({ useRainControllerRepair: () => jest.fn() }))
 jest.mock('@/hooks/wallet/useSignedSpendRecovery', () => ({ useSignedSpendRecovery: () => jest.fn() }))
+// the Confirm tap's wallet reads need the kernel-client provider; covered in usePixWithdrawSubmit.test
+jest.mock('@/hooks/wallet/useSpendWarmup', () => ({ useSpendWarmup: () => ({ warmSpend: () => null }) }))
 jest.mock('@/hooks/useRainCardOverview', () => ({ useRainCardOverview: () => ({ overview: null }) }))
 
 import { PixWithdrawFlow } from '../components/PixWithdrawFlow'
