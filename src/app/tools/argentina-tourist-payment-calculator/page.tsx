@@ -1,16 +1,10 @@
 import { Suspense } from 'react'
+import Image from 'next/image'
 import { generateMetadata as metadataHelper } from '@/app/metadata'
 import { HeroBackNav } from '@/components/Marketing/HeroBackNav'
 import { JsonLd } from '@/components/Marketing/JsonLd'
-import { Band } from '@/components/Marketing/StarLp/Band'
-import { CloseFold } from '@/components/Marketing/StarLp/CloseFold'
-import { SectionTitle } from '@/components/Marketing/StarLp/SectionTitle'
-import { StarLpCta } from '@/components/Marketing/StarLp/StarLpCta'
 import { StarLpFaq } from '@/components/Marketing/StarLp/StarLpFaq'
-import { StarLpMarquee } from '@/components/Marketing/StarLp/StarLpMarquee'
 import { StarLpPage } from '@/components/Marketing/StarLp/StarLpPage'
-import { TrustBand } from '@/components/Marketing/StarLp/TrustBand'
-import { STAR_LP_TRUST_LINE } from '@/components/Marketing/StarLp/starLp.consts'
 import { fetchUsdArsCardRate, fetchUsdArsRate } from '@/components/Marketing/StarLp/starLpFx'
 import type { StarLpFaqItem } from '@/components/Marketing/StarLp/starLp.types'
 import { TouristPaymentCalculator } from '@/components/Marketing/Tools/TouristPaymentCalculator'
@@ -31,35 +25,21 @@ export const metadata = metadataHelper({
     locale: 'en',
 })
 
-const HERO_SEAM: string[] = ['Mercado Pago QRs', 'Your passport', 'Live ARS rate', '$0 Peanut fee']
-const TRUST_SEAM: string[] = [
-    'Up to USD 2,000 per payment',
-    'No local bank',
-    'No Mercado Pago account',
-    'Rate shown first',
-]
-const CLOSE_SEAM: string[] = ['Self-custodial', 'Passkey', 'Dollars', 'Pay by QR']
-
 const FAQS: StarLpFaqItem[] = [
     {
         id: 'how-it-works',
-        question: 'How does paying Mercado Pago QR without a DNI work in Argentina?',
-        answer: 'Peanut lets foreigners verify once with a valid passport, fund digital dollars, and scan supported Mercado Pago merchant QR codes across Argentina without an Argentine DNI or local bank account. MODO and Cuenta DNI QRs are not supported.',
+        question: 'How does paying Mercado Pago QR without a DNI work?',
+        answer: 'Verify once with your passport, add digital dollars, and scan supported Mercado Pago merchant QR codes. MODO and Cuenta DNI QRs are not supported.',
     },
     {
         id: 'card-vs-qr',
-        question: 'Why does a foreign card cost more than Mercado Pago QR in Argentina?',
-        answer: 'Many foreign cards add a 1%–3% foreign transaction fee and settle at the foreign-card tourist rate (near MEP), which can deliver fewer pesos per dollar than the live market (cripto dólar) rate depending on the day and your card issuer.',
+        question: 'Why can a foreign card cost more than Mercado Pago QR?',
+        answer: 'Many foreign cards add 1%–3% FX fees and settle at the foreign-card tourist rate, which can return fewer pesos per dollar than Peanut.',
     },
     {
         id: 'peanut-fee',
-        question: 'Does Peanut charge a fee on Mercado Pago QR payments?',
-        answer: 'Peanut adds no separate fee on Mercado Pago QR payments. You review the exact peso amount, digital dollar amount, and locked exchange rate in the app before confirming.',
-    },
-    {
-        id: 'cash',
-        question: 'Can I skip carrying cash in Buenos Aires and Bariloche?',
-        answer: 'Mercado Pago QR is accepted at over 1,000,000 shops, cafes, restaurants, and taxis across Argentina. With Peanut you can pay those QRs directly from your phone without hunting for exchange houses.',
+        question: 'Does Peanut charge a fee on QR payments?',
+        answer: 'No separate Peanut fee. You review the exact peso amount, dollar amount, and locked exchange rate in the app before confirming.',
     },
 ]
 
@@ -105,63 +85,57 @@ export default async function ArgentinaTouristCalculatorPage() {
             <JsonLd data={toolSchema} />
             <div className="relative">
                 <HeroBackNav fallbackHref="/qr-payments/argentina" />
-                <Band ground="pink" width="hub" align="center" className="pt-16 pb-6 md:pt-16 md:pb-8">
-                    <SectionTitle as="h1">Argentina Tourist Payment Calculator</SectionTitle>
-                    <p className="mx-auto mt-3 max-w-xl text-body-m text-foreground-over-color-primary md:text-body-l">
-                        Compare Mercado Pago QR with Peanut against your foreign card. Passport only, no DNI.
+                <div className="mx-auto max-w-xl px-4 pt-6 pb-0 md:pt-10">
+                    <Image
+                        src="/images/tools/ar-qr-calc-hero.jpg"
+                        width={128}
+                        height={128}
+                        alt="Peanut mascot paying a Mercado Pago QR code"
+                        priority
+                        className="mx-auto h-28 w-28 object-contain mix-blend-multiply md:h-32 md:w-32"
+                    />
+                    <h1 className="mt-2 text-center text-heading-m text-foreground-primary md:text-heading-l">
+                        Argentina QR Calculator
+                    </h1>
+                    <p className="mt-2 text-center text-body-m text-foreground-secondary">
+                        See how much more you get paying Mercado Pago QRs with Peanut.
                     </p>
-                </Band>
+                    <div className="mt-6">
+                        <Suspense>
+                            <TouristPaymentCalculator
+                                countryName="Argentina"
+                                qrNetworkName="Mercado Pago"
+                                localCurrencyCode="ARS"
+                                localCurrencySymbol="AR$"
+                                liveRate={liveRate}
+                                fallbackRate={1200}
+                                rateTimestamp={rateTimestamp}
+                                liveCardRate={liveCardRate}
+                                liveCardSourceLabel={liveCardSourceLabel}
+                                cardRateTimestamp={cardRateTimestamp}
+                                defaultAmountUsd={1000}
+                                defaultCardFxFeePct={3}
+                                defaultCardRateGapPct={0}
+                                cardRateGapLabel="Card network spread"
+                                cardRateGapHint="Adjust 0%–10% to match your bank's daily spread."
+                                presets={[
+                                    { label: '$50', usd: 50 },
+                                    { label: '$250', usd: 250 },
+                                    { label: '$1,000', usd: 1000 },
+                                ]}
+                                ctaHref="/qr-payments/argentina?utm_medium=content&utm_source=tools&utm_campaign=argentina-tourist-calculator&utm_content=calc"
+                                ctaLabel="Pay Mercado Pago QRs with Peanut"
+                                qrPageHref="/qr-payments/argentina"
+                                qrPageLabel="Pay Mercado Pago QRs without DNI"
+                                guideHref="/en/help/mercadopago-without-dni"
+                                guideLabel="Mercado Pago without DNI guide"
+                            />
+                        </Suspense>
+                    </div>
+                </div>
             </div>
 
-            <StarLpMarquee between={['pink', 'cream']} words={HERO_SEAM} />
-
-            <Band ground="cream" className="pt-6 pb-16 md:pt-8 md:pb-16">
-                <Suspense>
-                    <TouristPaymentCalculator
-                        countryName="Argentina"
-                        qrNetworkName="Mercado Pago"
-                        localCurrencyCode="ARS"
-                        localCurrencySymbol="AR$"
-                        liveRate={liveRate}
-                        fallbackRate={1200}
-                        rateTimestamp={rateTimestamp}
-                        liveCardRate={liveCardRate}
-                        liveCardSourceLabel={liveCardSourceLabel}
-                        cardRateTimestamp={cardRateTimestamp}
-                        defaultAmountUsd={1000}
-                        defaultCardFxFeePct={3}
-                        defaultCardRateGapPct={0}
-                        cardRateGapLabel="Assumed card network vs QR rate gap (optional)"
-                        cardRateGapHint="Foreign cards settle at the card tourist rate; adjust 0%–10% to match your bank's daily spread."
-                        presets={[
-                            { label: '$40 Dinner', usd: 40 },
-                            { label: '$250 Weekend', usd: 250 },
-                            { label: '$1,000 2-Week Trip', usd: 1000 },
-                            { label: '$2,500 Month', usd: 2500 },
-                        ]}
-                        ctaHref="/qr-payments/argentina?utm_medium=content&utm_source=tools&utm_campaign=argentina-tourist-calculator&utm_content=calc"
-                        ctaLabel="Pay Mercado Pago QRs with Peanut"
-                        qrPageHref="/qr-payments/argentina"
-                        qrPageLabel="Pay Mercado Pago QRs without DNI"
-                        guideHref="/en/help/mercadopago-without-dni"
-                        guideLabel="Read the full Mercado Pago without DNI guide"
-                    />
-                </Suspense>
-            </Band>
-
             <StarLpFaq id="faq" items={FAQS} inLanguage="en" />
-            <TrustBand text={STAR_LP_TRUST_LINE} />
-            <StarLpMarquee between={['black', 'pink']} ground="sky" words={TRUST_SEAM} />
-            <CloseFold
-                title="Scan it"
-                line="Verify with your passport before you land."
-                cta={
-                    <StarLpCta qrPlacement="close" ground="pink">
-                        Create an account
-                    </StarLpCta>
-                }
-            />
-            <StarLpMarquee between={['pink', 'black']} words={CLOSE_SEAM} />
         </StarLpPage>
     )
 }
