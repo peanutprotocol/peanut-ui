@@ -3,8 +3,8 @@
  * USDC balance and the account nonce. A Pix payment starts them at the Pay tap, beside the provider's
  * open call, so the passkey prompt does not wait for them after the open answers (TASK-25863).
  *
- * Reads only: no signature, no send, no prompt. Each consumer uses a warm-up only when
- * `isSpendWarmupUsable` says so, and reads again as before otherwise.
+ * Reads only: no signature, no send, no prompt. Each consumer takes a warm read through
+ * `takeWarmRead`, and reads again as before when it answers `undefined`.
  */
 
 export interface SpendWarmup {
@@ -31,4 +31,19 @@ export function isSpendWarmupUsable(
     const age = now - warmup.startedAt
     // a clock that went back proves no age
     return age >= 0 && age <= SPEND_WARMUP_MAX_AGE_MS
+}
+
+/**
+ * The warm `read` for a send that signs with `client`, or `undefined` when the caller must read it live.
+ * The warm-up must be usable before the read is awaited and again once it settled: a read that answers
+ * after the 10 s may describe the account as it was at the tap, and a card sweep may have changed it since.
+ */
+export async function takeWarmRead(
+    warmup: SpendWarmup,
+    client: object,
+    read: 'smartBalance' | 'nonce'
+): Promise<bigint | undefined> {
+    if (!isSpendWarmupUsable(warmup, client)) return undefined
+    const value = await warmup[read]
+    return isSpendWarmupUsable(warmup, client) ? value : undefined
 }

@@ -62,7 +62,7 @@ import {
     SessionKeyGrantRequiredError,
 } from '../spendPreflight'
 import { SpendRecoveryAbortedError } from '../signSpendRetry'
-import type { SpendWarmup } from '../spendWarmup'
+import { SPEND_WARMUP_MAX_AGE_MS, type SpendWarmup } from '../spendWarmup'
 import type { GrantSessionKeyError } from '../useGrantSessionKey'
 import type { RainCardOverview } from '@/services/rain'
 
@@ -195,6 +195,57 @@ describe('resolveSpendStrategy', () => {
                 expect.objectContaining({ staleTime: 0, queryKey: ['balance', sender] })
             )
             expect(mockReadContract).toHaveBeenCalledTimes(1)
+        })
+
+        describe('when the warm balance settles while routing waits on it', () => {
+            let now = 0
+            let clock: jest.SpyInstance
+            beforeEach(() => {
+                now = 1_000
+                clock = jest.spyOn(Date, 'now').mockImplementation(() => now)
+            })
+            afterEach(() => clock.mockRestore())
+
+            // a warm 9 USDC that covers the 8 USDC spend alone, settled by hand at `settledAt`
+            const routeWhenSettledAt = (queryClient: ReturnType<typeof makeQueryClient>, settledAt: number) => {
+                let settle!: (balance: bigint) => void
+                const smartBalance = new Promise<bigint | undefined>((resolve) => (settle = resolve))
+                const routed = resolveSpendStrategy({
+                    queryClient,
+                    accountAddress: sender,
+                    requiredUsdcAmount: 8_000_000n,
+                    // the card collateral tops up a lower live balance, so the live read still routes
+                    rainSpendingPower: 10_000_000n,
+                    collateralOnlyAllowed: false,
+                    warm: { warmup: warmup(undefined, { startedAt: 1_000, smartBalance }), client },
+                })
+                now = settledAt
+                settle(9_000_000n)
+                return routed
+            }
+
+            it('routes on a warm balance that settled within the 10 s and reads nothing again', async () => {
+                const queryClient = makeQueryClient()
+                await expect(routeWhenSettledAt(queryClient, 1_000 + SPEND_WARMUP_MAX_AGE_MS)).resolves.toEqual({
+                    strategy: 'smart-only',
+                    smartBalance: 9_000_000n,
+                })
+                expect(queryClient.fetchQuery).not.toHaveBeenCalled()
+                expect(mockReadContract).not.toHaveBeenCalled()
+            })
+
+            it('routes on the live balance when the warm one settled after the 10 s: a sweep may have emptied the account', async () => {
+                mockReadContract.mockResolvedValue(2_000_000n)
+                const queryClient = makeQueryClient()
+                await expect(routeWhenSettledAt(queryClient, 1_001 + SPEND_WARMUP_MAX_AGE_MS)).resolves.toEqual({
+                    strategy: 'mixed',
+                    smartBalance: 2_000_000n,
+                })
+                expect(queryClient.fetchQuery).toHaveBeenCalledWith(
+                    expect.objectContaining({ staleTime: 0, queryKey: ['balance', sender] })
+                )
+                expect(mockReadContract).toHaveBeenCalledTimes(1)
+            })
         })
     })
 })

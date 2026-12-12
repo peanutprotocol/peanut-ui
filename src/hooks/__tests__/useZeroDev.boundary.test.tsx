@@ -6,7 +6,7 @@
  */
 import { renderHook } from '@testing-library/react'
 import { useZeroDev } from '../useZeroDev'
-import type { SpendWarmup } from '@/hooks/wallet/spendWarmup'
+import { SPEND_WARMUP_MAX_AGE_MS, type SpendWarmup } from '@/hooks/wallet/spendWarmup'
 
 jest.mock('@/hooks/useZeroDevFlow', () => ({
     useZeroDevFlow: () => ({
@@ -166,6 +166,42 @@ describe('handleSendUserOpEncoded — real broadcast boundary', () => {
             const { result } = renderHook(() => useZeroDev())
             await result.current.handleSendUserOpEncoded(calls, '42161', { warm: warm() })
             expect(Object.keys(prepare.mock.calls[0][0])).toEqual(['account', 'callData'])
+        })
+
+        describe('when the warm nonce settles while the send waits on it', () => {
+            let now = 0
+            let clock: jest.SpyInstance
+            beforeEach(() => {
+                now = 1_000
+                clock = jest.spyOn(Date, 'now').mockImplementation(() => now)
+            })
+            afterEach(() => clock.mockRestore())
+
+            const sendWhenNonceSettlesAt = async (settledAt: number) => {
+                const { prepare } = wireClient({})
+                let settle!: (nonce: bigint) => void
+                const nonce = new Promise<bigint | undefined>((resolve) => (settle = resolve))
+                const { result } = renderHook(() => useZeroDev())
+                const sent = result.current.handleSendUserOpEncoded(calls, '42161', {
+                    warm: warmup({ startedAt: 1_000, nonce }),
+                })
+                // every step before the nonce is a settled mock: one macrotask brings the send to it
+                await new Promise((resolve) => setTimeout(resolve, 0))
+                now = settledAt
+                settle(7n)
+                await sent
+                return prepare
+            }
+
+            it('prepares with a warm nonce that settled within the 10 s', async () => {
+                const prepare = await sendWhenNonceSettlesAt(1_000 + SPEND_WARMUP_MAX_AGE_MS)
+                expect(prepare).toHaveBeenCalledWith({ account: fakeClient.account, callData: '0xencoded', nonce: 7n })
+            })
+
+            it('leaves the nonce to viem when the warm nonce settled after the 10 s', async () => {
+                const prepare = await sendWhenNonceSettlesAt(1_001 + SPEND_WARMUP_MAX_AGE_MS)
+                expect(Object.keys(prepare.mock.calls[0][0])).toEqual(['account', 'callData'])
+            })
         })
 
         it('says the op is prepared after the prepare and before the passkey signs it', async () => {
