@@ -6,6 +6,7 @@
  */
 import { renderHook } from '@testing-library/react'
 import { useZeroDev } from '../useZeroDev'
+import type { SpendWarmup } from '@/hooks/wallet/spendWarmup'
 
 jest.mock('@/hooks/useZeroDevFlow', () => ({
     useZeroDevFlow: () => ({
@@ -128,5 +129,60 @@ describe('handleSendUserOpEncoded — real broadcast boundary', () => {
         ).rejects.toThrow('bundler down')
         expect(send).toHaveBeenCalledTimes(1)
         expect(marker).toHaveBeenCalledTimes(1)
+    })
+
+    // TASK-25863: the nonce read at the Pay tap stands in for viem's own read
+    describe('with a warm-up from the Pay tap', () => {
+        const warmup = (overrides: Partial<SpendWarmup> = {}): SpendWarmup => ({
+            client: fakeClient,
+            startedAt: Date.now(),
+            smartBalance: Promise.resolve(1n),
+            nonce: Promise.resolve(7n),
+            ...overrides,
+        })
+
+        it('with no options, prepares exactly as before', async () => {
+            const { prepare } = wireClient({})
+            const { result } = renderHook(() => useZeroDev())
+            await result.current.handleSendUserOpEncoded(calls, '42161')
+            expect(prepare).toHaveBeenCalledTimes(1)
+            expect(Object.keys(prepare.mock.calls[0][0])).toEqual(['account', 'callData'])
+            expect(prepare.mock.calls[0][0]).toEqual({ account: fakeClient.account, callData: '0xencoded' })
+        })
+
+        it('prepares with the warm nonce, so viem reads none of its own', async () => {
+            const { prepare } = wireClient({})
+            const { result } = renderHook(() => useZeroDev())
+            await result.current.handleSendUserOpEncoded(calls, '42161', { warm: warmup() })
+            expect(prepare).toHaveBeenCalledWith({ account: fakeClient.account, callData: '0xencoded', nonce: 7n })
+        })
+
+        it.each([
+            ['the warm nonce read failed', () => warmup({ nonce: Promise.resolve(undefined) })],
+            ['the warm-up is older than 10 s', () => warmup({ startedAt: Date.now() - 10_001 })],
+            ['the warm-up was made for another client', () => warmup({ client: {} })],
+        ])('leaves the nonce to viem when %s', async (_label, warm) => {
+            const { prepare } = wireClient({})
+            const { result } = renderHook(() => useZeroDev())
+            await result.current.handleSendUserOpEncoded(calls, '42161', { warm: warm() })
+            expect(Object.keys(prepare.mock.calls[0][0])).toEqual(['account', 'callData'])
+        })
+
+        it('says the op is prepared after the prepare and before the passkey signs it', async () => {
+            const order: string[] = []
+            wireClient({
+                prepare: jest.fn(async () => {
+                    order.push('prepare')
+                    return { callData: '0xencoded' }
+                }),
+                sign: jest.fn(async () => {
+                    order.push('sign')
+                    return `0x${'e'.repeat(130)}`
+                }),
+            })
+            const { result } = renderHook(() => useZeroDev())
+            await result.current.handleSendUserOpEncoded(calls, '42161', { onPrepared: () => order.push('prepared') })
+            expect(order).toEqual(['prepare', 'prepared', 'sign'])
+        })
     })
 })

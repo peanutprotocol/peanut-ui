@@ -61,6 +61,7 @@ import {
 import { bindSignupDraft, discardSignupDraft, readSignupDraft } from '@/features/setup/signup-draft'
 import { AccountType } from '@/interfaces/interfaces'
 import { describeSignedUserOp, type BroadcastUserOp } from '@/hooks/wallet/spendBroadcast'
+import { isSpendWarmupUsable, type SpendWarmup } from '@/hooks/wallet/spendWarmup'
 
 // types
 type UserOpEncodedParams = {
@@ -381,6 +382,12 @@ export const useZeroDev = () => {
                  *  useSpendBundle's ceremony-rejection carve-out. Carries the
                  *  signed op, so a caller can find it on chain later. */
                 onBroadcastAttempt?: (userOp: BroadcastUserOp | null) => void
+                /** The Pay tap's warm-up: its nonce is used when it is usable for the client
+                 *  this send signs with (`isSpendWarmupUsable`). Pass it only for the account's
+                 *  first op since the tap: an op sent in between spends that nonce. */
+                warm?: SpendWarmup | null
+                /** Fired once the op is prepared, right before its passkey prompt. */
+                onPrepared?: () => void
             }
         ): Promise<{ userOpHash: Hash; receipt: TransactionReceipt | null }> => {
             // demo mode: simulated success, no chain.
@@ -396,6 +403,8 @@ export const useZeroDev = () => {
             // not leave isSendingUserOp stuck true (that suppresses
             // stale-deployment reloads for the rest of the session).
             const encodedCallData = await client.account!.encodeCalls(calls)
+            // Checked against the client resolved above: a rebuild finished since the tap is another signer.
+            const warmNonce = isSpendWarmupUsable(opts?.warm, client) ? await opts.warm.nonce : undefined
             zeroDevFlowActions.setIsSendingUserOp(true)
 
             let userOpHash: Hash
@@ -412,7 +421,10 @@ export const useZeroDev = () => {
                     const preparedOp = await client.prepareUserOperation({
                         account: client.account!,
                         callData: encodedCallData,
+                        // a given nonce skips viem's own read
+                        ...(warmNonce !== undefined ? { nonce: warmNonce } : {}),
                     })
+                    opts?.onPrepared?.()
                     // Same cast viem's sendUserOperation applies internally
                     // before calling account.signUserOperation.
                     const signature = await client.account!.signUserOperation(

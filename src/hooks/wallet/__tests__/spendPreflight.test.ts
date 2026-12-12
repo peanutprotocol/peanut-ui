@@ -62,6 +62,7 @@ import {
     SessionKeyGrantRequiredError,
 } from '../spendPreflight'
 import { SpendRecoveryAbortedError } from '../signSpendRetry'
+import type { SpendWarmup } from '../spendWarmup'
 import type { GrantSessionKeyError } from '../useGrantSessionKey'
 import type { RainCardOverview } from '@/services/rain'
 
@@ -140,6 +141,63 @@ describe('resolveSpendStrategy', () => {
 
         expect(failure).toBeInstanceOf(InsufficientSpendableError)
         expect(failure).toMatchObject({ available: 531_948_517n, required: 531_948_750n })
+    })
+
+    // TASK-25863: the balance read at the Pay tap, beside the provider's open, stands in for this read
+    describe('with a warm-up from the Pay tap', () => {
+        const sender = '0x959e088a09f61ab01cb83b0ebcc74b2cf6d62053'
+        const client = {}
+        const makeQueryClient = () =>
+            ({
+                fetchQuery: jest.fn(async (opts: { queryFn: () => Promise<bigint> }) => opts.queryFn()),
+                invalidateQueries: jest.fn(),
+            }) as unknown as import('@tanstack/react-query').QueryClient & { fetchQuery: jest.Mock }
+        const warmup = (smartBalance: bigint | undefined, overrides: Partial<SpendWarmup> = {}): SpendWarmup => ({
+            client,
+            startedAt: Date.now(),
+            smartBalance: Promise.resolve(smartBalance),
+            nonce: Promise.resolve(1n),
+            ...overrides,
+        })
+        const resolveWith = (queryClient: ReturnType<typeof makeQueryClient>, warm: SpendWarmup) =>
+            resolveSpendStrategy({
+                queryClient,
+                accountAddress: sender,
+                requiredUsdcAmount: 8_000_000n,
+                rainSpendingPower: 0n,
+                collateralOnlyAllowed: false,
+                warm: { warmup: warm, client },
+            })
+
+        it('routes on the warm balance and reads nothing again', async () => {
+            const queryClient = makeQueryClient()
+            await expect(resolveWith(queryClient, warmup(9_000_000n))).resolves.toEqual({
+                strategy: 'smart-only',
+                smartBalance: 9_000_000n,
+            })
+            expect(queryClient.fetchQuery).not.toHaveBeenCalled()
+            expect(mockReadContract).not.toHaveBeenCalled()
+        })
+
+        it('a warm balance of zero is a reading, not a miss', async () => {
+            const queryClient = makeQueryClient()
+            await expect(resolveWith(queryClient, warmup(0n))).rejects.toBeInstanceOf(InsufficientSpendableError)
+            expect(queryClient.fetchQuery).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            ['the warm read failed', warmup(undefined)],
+            ['the warm-up is older than 10 s', warmup(9_000_000n, { startedAt: Date.now() - 10_001 })],
+            ['the warm-up was made for another client', warmup(9_000_000n, { client: {} })],
+        ])('reads the live balance again when %s', async (_label, warm) => {
+            mockReadContract.mockResolvedValue(2_000_000n)
+            const queryClient = makeQueryClient()
+            await expect(resolveWith(queryClient, warm)).rejects.toMatchObject({ available: 2_000_000n })
+            expect(queryClient.fetchQuery).toHaveBeenCalledWith(
+                expect.objectContaining({ staleTime: 0, queryKey: ['balance', sender] })
+            )
+            expect(mockReadContract).toHaveBeenCalledTimes(1)
+        })
     })
 })
 

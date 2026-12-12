@@ -9,6 +9,7 @@ import { WebAuthnErrorName } from '@/utils/webauthn.utils'
 import type { GrantSessionKeyError } from './useGrantSessionKey'
 import { SpendRecoveryAbortedError } from './signSpendRetry'
 import { smartUsdcBalanceQueryOptions } from './useBalance'
+import { isSpendWarmupUsable, type SpendWarmup } from './spendWarmup'
 import {
     buildMigrationNoopCall,
     ensureRootValidatorMigrated,
@@ -138,6 +139,12 @@ export interface ResolveSpendStrategyArgs {
     rainBalanceKnown?: boolean
     /** Analytics tag distinguishing the sign-only engine; omit for the broadcasting engine. */
     flow?: 'sign-only'
+    /**
+     * The Pay tap's warm-up and the client this spend signs with. Its balance is a live on-chain read
+     * made at the tap, so it stands in for the read below when the warm-up is usable for that client
+     * (`isSpendWarmupUsable`) and the read resolved. Otherwise the balance is read as before.
+     */
+    warm?: { warmup: SpendWarmup; client: object }
 }
 
 /**
@@ -158,9 +165,13 @@ export async function resolveSpendStrategy(
         collateralOnlyAllowed,
         rainBalanceKnown = true,
         flow,
+        warm,
     } = args
 
-    const smartBalance = await fetchLiveSmartUsdcBalance(queryClient, accountAddress)
+    const warmBalance =
+        warm && isSpendWarmupUsable(warm.warmup, warm.client) ? await warm.warmup.smartBalance : undefined
+    const smartBalance =
+        typeof warmBalance === 'bigint' ? warmBalance : await fetchLiveSmartUsdcBalance(queryClient, accountAddress)
     const strategy = computeSpendStrategy({
         smart: smartBalance,
         rain: rainSpendingPower,
