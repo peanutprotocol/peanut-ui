@@ -40,6 +40,7 @@ import {
     type SpendStrategy,
 } from './spendPreflight'
 import { isDefinitiveSendRefusal, markSpendMayHaveBroadcast, type SpendBroadcast } from './spendBroadcast'
+import type { SpendWarmup } from './spendWarmup'
 
 type UserOpEncodedParams = { to: Hex; value: bigint; data: Hex }
 
@@ -88,6 +89,13 @@ export interface SpendBundleInput {
      *  can look the send up instead of offering it again. A throw stops the
      *  send: nothing has left this device yet. */
     onBroadcast?: (broadcast: SpendBroadcast) => void
+    /** The Pay tap's warm-up (`useSpendWarmup`). Routing takes its balance, and a smart-only op
+     *  its nonce, where it is usable for the client this spend signs with. The other strategies
+     *  may send other ops first, so their op reads its own nonce. */
+    warm?: SpendWarmup | null
+    /** Fires once a smart-only spend's op is prepared, right before its passkey prompt, the
+     *  spend's only one. The other strategies ask a card signature first: it does not fire there. */
+    onPrepared?: () => void
 }
 
 export interface SpendBundleResult {
@@ -172,6 +180,8 @@ export const useSpendBundle = () => {
                 onStrategyDecided,
                 onGrantRequired,
                 onBroadcast,
+                warm,
+                onPrepared,
             } = input
 
             // demo mode: simulated success, no chain. Debit the persisted demo
@@ -201,6 +211,7 @@ export const useSpendBundle = () => {
                 rainSpendingPower,
                 collateralOnlyAllowed,
                 rainBalanceKnown: isRainBalanceKnown(overview),
+                warm: warm ? { warmup: warm, client: kernelClient } : undefined,
             })
 
             onStrategyDecided?.(strategy)
@@ -445,6 +456,9 @@ export const useSpendBundle = () => {
                         throw new Error('useSpendBundle: smart-only path needs either recipient or subsequentCalls')
                     }
                     const { userOpHash, receipt } = await handleSendUserOpEncoded(calls, chainIdStr, {
+                        // this op is the account's first since the tap
+                        warm,
+                        onPrepared,
                         onBroadcastAttempt: (userOp) => {
                             onBroadcast?.({ via: 'wallet', userOp })
                             broadcastAttempted = true

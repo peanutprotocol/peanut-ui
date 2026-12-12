@@ -54,6 +54,10 @@ type SendTransactionsOptions = {
     onStrategyDecided?: (strategy: Exclude<SpendStrategy, 'insufficient'>) => void
     /** See SpendBundleInput.onBroadcast. Only on the requiredUsdcAmount path. */
     onBroadcast?: SpendBundleInput['onBroadcast']
+    /** See SpendBundleInput.warm. Only on the requiredUsdcAmount path. */
+    warm?: SpendBundleInput['warm']
+    /** See SpendBundleInput.onPrepared. Only on the requiredUsdcAmount path. */
+    onPrepared?: SpendBundleInput['onPrepared']
 }
 
 export const useWallet = () => {
@@ -187,6 +191,8 @@ export const useWallet = () => {
                     kind: options.kind ?? 'OTHER',
                     onStrategyDecided: options.onStrategyDecided,
                     onBroadcast: options.onBroadcast,
+                    warm: options.warm,
+                    onPrepared: options.onPrepared,
                 })
                 // `subsequentCalls` is non-empty here (we just passed `params`), so
                 // the collateral-only branch inside useSpendBundle is never taken:

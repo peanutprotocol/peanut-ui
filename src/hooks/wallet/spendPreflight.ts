@@ -142,7 +142,8 @@ export interface ResolveSpendStrategyArgs {
     /**
      * The Pay tap's warm-up and the client this spend signs with. Its balance is a live on-chain read
      * made at the tap, so it stands in for the read below when the warm-up is usable for that client
-     * (`isSpendWarmupUsable`) and the read resolved. Otherwise the balance is read as before.
+     * (`isSpendWarmupUsable`) and covers the spend alone. A spend that needs the card collateral
+     * sizes its withdrawal on the live read, as before.
      */
     warm?: { warmup: SpendWarmup; client: object }
 }
@@ -171,7 +172,9 @@ export async function resolveSpendStrategy(
     const warmBalance =
         warm && isSpendWarmupUsable(warm.warmup, warm.client) ? await warm.warmup.smartBalance : undefined
     const smartBalance =
-        typeof warmBalance === 'bigint' ? warmBalance : await fetchLiveSmartUsdcBalance(queryClient, accountAddress)
+        typeof warmBalance === 'bigint' && warmBalance >= requiredUsdcAmount
+            ? warmBalance
+            : await fetchLiveSmartUsdcBalance(queryClient, accountAddress)
     const strategy = computeSpendStrategy({
         smart: smartBalance,
         rain: rainSpendingPower,

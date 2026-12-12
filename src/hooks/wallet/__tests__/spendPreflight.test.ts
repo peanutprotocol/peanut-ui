@@ -169,23 +169,21 @@ describe('resolveSpendStrategy', () => {
                 warm: { warmup: warm, client },
             })
 
-        it('routes on the warm balance and reads nothing again', async () => {
-            const queryClient = makeQueryClient()
-            await expect(resolveWith(queryClient, warmup(9_000_000n))).resolves.toEqual({
-                strategy: 'smart-only',
-                smartBalance: 9_000_000n,
-            })
-            expect(queryClient.fetchQuery).not.toHaveBeenCalled()
-            expect(mockReadContract).not.toHaveBeenCalled()
-        })
-
-        it('a warm balance of zero is a reading, not a miss', async () => {
-            const queryClient = makeQueryClient()
-            await expect(resolveWith(queryClient, warmup(0n))).rejects.toBeInstanceOf(InsufficientSpendableError)
-            expect(queryClient.fetchQuery).not.toHaveBeenCalled()
-        })
+        it.each([9_000_000n, 8_000_000n])(
+            'routes a spend the warm balance (%s) covers alone and reads nothing again',
+            async (balance) => {
+                const queryClient = makeQueryClient()
+                await expect(resolveWith(queryClient, warmup(balance))).resolves.toEqual({
+                    strategy: 'smart-only',
+                    smartBalance: balance,
+                })
+                expect(queryClient.fetchQuery).not.toHaveBeenCalled()
+                expect(mockReadContract).not.toHaveBeenCalled()
+            }
+        )
 
         it.each([
+            ['the warm balance does not cover the spend alone', warmup(7_999_999n)],
             ['the warm read failed', warmup(undefined)],
             ['the warm-up is older than 10 s', warmup(9_000_000n, { startedAt: Date.now() - 10_001 })],
             ['the warm-up was made for another client', warmup(9_000_000n, { client: {} })],
