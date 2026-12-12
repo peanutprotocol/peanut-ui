@@ -954,12 +954,85 @@ describe('an unchanged bundle ships nothing, and any doubt releases', () => {
         expect(ota).toContain('name: ota-bundle-unchanged-${{ github.run_id }}')
         expect(native).toContain('name: ota-bundle-unchanged-${{ github.event.workflow_run.id }}')
         expect(native).toContain('artifacts?name=ota-bundle-unchanged-$OTA_RUN_ID')
-        expect(native.match(/needs\.resolve\.outputs\.ota_unchanged != 'true'/g)).toHaveLength(2)
+        expect(native.match(/needs\.resolve\.outputs\.skip_store_build != 'true'/g)).toHaveLength(2)
+        expect(native.match(/if: steps\.store_build\.outputs\.skip != 'true'/g)).toHaveLength(3)
+        expect(native).toContain("OTA_UNCHANGED: ${{ steps.ota_unchanged.outputs.found || '' }}")
         for (const name of ['Look for', 'Read', 'Verify']) {
             const step = native.indexOf(`- name: ${name} the unchanged-bundle OTA marker`)
             expect(native.slice(step, native.indexOf('\n            - ', step + 1))).toContain(
                 'continue-on-error: true'
             )
         }
+    })
+})
+
+/*
+ * Store builds follow the sprint: Release 173 ships 1.73.0. Before this, every
+ * main merge built for the stores and the store went 1.51 to 1.58 in one week.
+ * Only the first store build of the sprint line, a changed native surface, or a
+ * manual dispatch may use a store version.
+ */
+describe('a store build only when the sprint has none, or for a native change', () => {
+    const native = fs.readFileSync(path.join(workflowsDir, 'release-native.yml'), 'utf8')
+
+    function decisionShell() {
+        const step = native.indexOf('- name: Decide whether this push needs a store build')
+        const runStart = native.indexOf('run: |', step)
+        const nextStep = native.indexOf('\n            # Stop when main moved', runStart)
+        return native
+            .slice(runStart + 'run: |\n'.length, nextStep)
+            .split('\n')
+            .map((line) => line.replace(/^ {18}/, ''))
+            .join('\n')
+    }
+
+    function decide({ event = 'workflow_run', conclusion = 'success', unchanged = '', next = '1.73.0' } = {}) {
+        const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'store-build-decision-'))
+        const script = `
+            node() {
+                [ "$*" = 'scripts/release-version.mjs native' ] && [ -n "$NEXT" ] || return 1
+                printf '%s\\n' "$NEXT"
+            }
+            ${decisionShell()}
+        `
+        const result = spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+            cwd: dir,
+            encoding: 'utf8',
+            env: {
+                ...process.env,
+                GITHUB_EVENT_NAME: event,
+                GITHUB_OUTPUT: path.join(dir, 'output'),
+                OTA_CONCLUSION: event === 'workflow_run' ? conclusion : '',
+                OTA_UNCHANGED: unchanged,
+                SOURCE_SHA: 'a'.repeat(40),
+                NEXT: next,
+            },
+        })
+        const output = fs.existsSync(path.join(dir, 'output')) ? fs.readFileSync(path.join(dir, 'output'), 'utf8') : ''
+        fs.rmSync(dir, { recursive: true, force: true })
+        return { status: result.status, skip: output.includes('skip=true') }
+    }
+
+    it.each([
+        ['the first push of the sprint, whatever its PR', {}],
+        ['a manual dispatch in a sprint that has a store build', { event: 'workflow_dispatch', next: '1.73.3' }],
+        ['a native-surface change in a sprint that has a store build', { conclusion: 'failure', next: '1.73.3' }],
+    ])('builds for %s', (_case, options) => {
+        const result = decide(options)
+        expect(result.status).toBe(0)
+        expect(result.skip).toBe(false)
+    })
+
+    it.each([
+        ['a later push in the sprint', { next: '1.73.3' }],
+        ['a release whose bundle production already serves', { unchanged: 'true' }],
+    ])('ships %s by OTA only', (_case, options) => {
+        const result = decide(options)
+        expect(result.status).toBe(0)
+        expect(result.skip).toBe(true)
+    })
+
+    it('fails rather than guess when the resolver fails', () => {
+        expect(decide({ next: '' }).status).not.toBe(0)
     })
 })

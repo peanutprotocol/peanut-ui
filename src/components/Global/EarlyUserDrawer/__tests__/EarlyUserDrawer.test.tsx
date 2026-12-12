@@ -275,7 +275,7 @@ describe('offer share text (TASK-25478)', () => {
     })
 
     it('shares the plain link outside the paid markets', () => {
-        mockUser.residence = { verified: null, declared: { country: 'US' } }
+        mockUser.residence = { verified: null, declared: { country: 'IN' } }
         renderDrawer()
         expect(sharedText()).toBeUndefined()
     })

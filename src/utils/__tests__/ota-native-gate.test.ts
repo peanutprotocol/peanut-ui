@@ -1,10 +1,11 @@
 /**
  * Which bundles a given binary is allowed to run. The version scheme is
- * `<major>.<build>.<ota>` (scripts/release-version.mjs), so `<major>.<build>`
- * is the binary a bundle was built against and the `<ota>` segment carries no
- * compatibility information at all.
+ * `<major>.<line>.<n>` (scripts/release-version.mjs): the line is the sprint,
+ * and store builds and OTAs share `<n>`, so one line can hold two binaries
+ * (1.73.0, then 1.73.5). Floors therefore compare on all three numbers; the
+ * line alone is the fallback for a candidate without floors.
  */
-import { bundleNeedsNewerBinary, nativeLine } from '../ota-native-gate'
+import { bundleNeedsNewerBinary, nativeLine, releaseAbove } from '../ota-native-gate'
 
 describe('nativeLine', () => {
     it('reads the binary half of a release version', () => {
@@ -50,6 +51,28 @@ describe('bundleNeedsNewerBinary', () => {
     })
 })
 
+describe('releaseAbove', () => {
+    it('orders on all three numbers, so two binaries of one line differ', () => {
+        expect(releaseAbove('1.73.5', '1.73.0')).toBe(true)
+        expect(releaseAbove('1.73.0', '1.73.5')).toBe(false)
+        expect(releaseAbove('1.73.5', '1.73.5')).toBe(false)
+        expect(releaseAbove('1.73.10', '1.73.9')).toBe(true)
+        expect(releaseAbove('1.74.0', '1.73.12000')).toBe(true)
+    })
+
+    it('ignores the platform suffix and reads a bare binary version as .0', () => {
+        expect(releaseAbove('1.73.6-ios', '1.73.5')).toBe(true)
+        expect(releaseAbove('1.73.1', '1.73')).toBe(true)
+        expect(releaseAbove('1.73', '1.73.0')).toBe(false)
+    })
+
+    it('fails open on a version it cannot read', () => {
+        expect(releaseAbove('builtin', '1.5.0')).toBe(false)
+        expect(releaseAbove('1.6.0', '')).toBe(false)
+        expect(releaseAbove('v1.6.0', '1.5.0')).toBe(false)
+    })
+})
+
 const floors = (android: string, ios: string) => `abc1234 — some commit [ota-floors: android=${android} ios=${ios}]`
 
 describe('bundlePredatesBinary', () => {
@@ -69,6 +92,10 @@ describe('bundlePredatesBinary', () => {
         ['1.5.0', '1.4.9', false],
         ['1.6.0', '1.5.1000-ios', false],
         ['1.7.0', 'builtin', false],
+        // a second store build of a sprint refuses JS built for the first
+        ['1.73.5', '1.73.4-ios', true],
+        ['1.73.5', '1.73.6-ios', false],
+        ['1.73.5', '1.73.12000', false],
         ['unknown', '1.6.1000-android', false],
         [null, '1.6.1000-android', false],
     ])('binary %s, candidate %s: rejects older release = %s', async (binary, candidate, rejected) => {
@@ -139,6 +166,16 @@ describe('needsStoreUpdate with candidate floors', () => {
         await expect(needsStoreUpdate('1.7.1', floors('1.7.0', '1.5.0'))).resolves.toBe(false)
     })
 
+    // A native point release: 1.73.5 changed Android in the line 1.73.0 opened.
+    it('refuses an OTA floored at a second store build on the first binary of its line', async () => {
+        const first = await load('android', '1.73.0')
+        await expect(first.needsStoreUpdate('1.73.6-android', floors('1.73.5', '1.73.0'))).resolves.toBe(true)
+        const second = await load('android', '1.73.5')
+        await expect(second.needsStoreUpdate('1.73.6-android', floors('1.73.5', '1.73.0'))).resolves.toBe(false)
+        const ios = await load('ios', '1.73.0')
+        await expect(ios.needsStoreUpdate('1.73.6-ios', floors('1.73.5', '1.73.0'))).resolves.toBe(false)
+    })
+
     it('falls back to the candidate version when the comment carries no floors', async () => {
         const { needsStoreUpdate } = await load('ios', '1.5.0')
         await expect(needsStoreUpdate('1.6.3', 'abc1234 — a plain commit message')).resolves.toBe(true)
@@ -199,6 +236,13 @@ describe('runningBundleOutranksBinary', () => {
     it('is false when the binary clears it', async () => {
         const m = await load('ios', '1.5.0', { android: '1.6.0', ios: '1.5.0' })
         await expect(m.runningBundleOutranksBinary()).resolves.toBe(false)
+    })
+
+    it('tells two binaries of one sprint line apart', async () => {
+        const behind = await load('android', '1.73.0', { android: '1.73.5', ios: '1.73.0' })
+        await expect(behind.runningBundleOutranksBinary()).resolves.toBe(true)
+        const clear = await load('android', '1.73.5', { android: '1.73.5', ios: '1.73.0' })
+        await expect(clear.runningBundleOutranksBinary()).resolves.toBe(false)
     })
 
     it('is false on a bundle with no baked floors', async () => {

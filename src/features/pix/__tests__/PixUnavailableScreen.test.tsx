@@ -53,6 +53,19 @@ describe('PixUnavailableScreen', () => {
         expect(screen.getByText(en.pix.methodNotServed)).toBeInTheDocument()
     })
 
+    it('accepts deposit-specific copy without changing the withdrawal refusal', () => {
+        renderWithIntl(
+            <PixUnavailableScreen
+                title="Add money"
+                route={refused('residence_not_served', 'From the API.')}
+                statusTitle={en.pix.deposit.residenceUnavailableTitle}
+                description={en.pix.deposit.residenceUnavailable}
+            />
+        )
+        expect(screen.getByText(en.pix.deposit.residenceUnavailableTitle)).toBeInTheDocument()
+        expect(screen.getByText(en.pix.deposit.residenceUnavailable)).toBeInTheDocument()
+    })
+
     // only an outage changes by waiting: residence, rollout and an unserved method never say "try again"
     it.each([
         ['residence_not_served', en.pix.residenceNotServed],

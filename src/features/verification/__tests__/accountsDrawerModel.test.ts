@@ -189,6 +189,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             link: 'step',
             addressStep: false,
             postalStep: true,
+            actionSummary: 'correctPostalCode',
         })
         expect(
             rest(m)
@@ -211,6 +212,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             word: 'action_needed',
             link: 'step',
             addressStep: true,
+            actionSummary: 'addHomeAddress',
         })
     })
 
@@ -297,6 +299,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
                 word: 'action_needed',
                 link: 'step',
                 addressStep: false,
+                actionSummary: 'verifyAgain',
             },
         ])
     })
@@ -355,6 +358,55 @@ describe('accountsDrawerModel (spec 5.1)', () => {
     it('leaves out a transfer the report has not answered yet', () => {
         const m = model({ report: report({}, { ARS: e('pending') }), residenceIso2s: ['AR'] })
         expect(m.transfers).toEqual([])
+    })
+
+    it('promotes a single shared Bridge step when all Action needed bank rows share one step and no bank works', () => {
+        const poa = e('action_required', { action: 'sumsub:proof_of_address' })
+        const shared = model({ report: report({ USD: poa, EUR: poa, GBP: poa, MXN: poa }) })
+        expect(shared.sharedStep).toMatchObject({
+            corridor: 'ACH_US',
+            currency: 'USD',
+            link: 'step',
+            actionSummary: 'addProofOfAddress',
+        })
+        expect(shared.sharedStepMultiple).toBe(true)
+
+        // Two distinct steps (address vs hosted): no single shared step
+        const mixed = model({
+            report: report({
+                USD: ADDRESS,
+                EUR: e('action_required', { action: 'bridge-hosted:eur' }),
+                GBP: e('ready'),
+                MXN: e('ready'),
+            }),
+        })
+        expect(mixed.sharedStep).toBeUndefined()
+
+        // Distinct non-unified actions (e.g. base ToS vs SEPA v2 ToS) stay distinct even if an open informationRequest is attached
+        const openIr = {
+            id: 'ir-1',
+            provider: 'bridge' as const,
+            state: 'open' as const,
+            deadline: null,
+            onExpiry: 'close_request' as const,
+            itemCount: 1,
+        }
+        const distinctTosWithIr = model({
+            report: report({
+                USD: e('action_required', { action: 'accept-tos', informationRequest: openIr }),
+                EUR: e('action_required', { action: 'accept-tos-sepa', informationRequest: openIr }),
+                GBP: e('ready'),
+                MXN: e('ready'),
+            }),
+        })
+        expect(distinctTosWithIr.sharedStep).toBeUndefined()
+
+        // A working bank account already available: no shared step promotion
+        const withWorking = model({
+            ...holding('ACH_US'),
+            report: report({ USD: e('on'), EUR: poa, GBP: poa, MXN: poa }),
+        })
+        expect(withWorking.sharedStep).toBeUndefined()
     })
 })
 

@@ -24,10 +24,12 @@ export function InformationRequestFlow() {
     const { step, items, request } = flow
 
     if (flow.isLoading) return <Loading variant="mascot" coverFullScreen />
+    // the API stops serving a request once no account waits on it, so the read after this send can find none
+    if (flow.status.kind === 'sent') return <RequestSentScreen onDone={leave} />
     if (flow.isError && request === undefined)
         return <RequestStatusScreen kind="read_failed" onLeave={leave} onRetry={() => void flow.retryRead()} />
     if (!request) return <RequestStatusScreen kind="closed" onLeave={leave} onRetry={leave} />
-    if (flow.status.kind === 'sent' || answersTaken(request)) return <RequestSentScreen onDone={leave} />
+    if (answersTaken(request)) return <RequestSentScreen onDone={leave} />
     if (request.state === 'preparing') return <RequestStatusScreen kind="preparing" onLeave={leave} onRetry={leave} />
     // the provider's system refused the submission before any review: nothing arrived, and sending again cannot help
     if (flow.status.kind === 'refused')
@@ -50,6 +52,7 @@ export function InformationRequestFlow() {
                 items={items}
                 texts={flow.texts}
                 files={flow.files}
+                fields={flow.fields}
                 status={flow.status}
                 busy={flow.isSending}
                 onEdit={(index) => flow.goTo({ kind: 'item', index })}
@@ -71,7 +74,11 @@ export function InformationRequestFlow() {
             text={flow.texts[item.id] ?? ''}
             files={flow.files[item.id] ?? NO_FILES}
             fileError={flow.fileError?.itemId === item.id ? flow.fileError.problem : null}
+            residence={request.residence ?? null}
+            fieldValues={flow.fields[item.id]}
+            fieldErrors={flow.fieldErrors[item.id]}
             onText={(text) => flow.setText(item.id, text)}
+            onField={(key, value) => flow.setField(item.id, key, value)}
             onAddFiles={(files) => void flow.addFiles(item.id, files)}
             onRemoveFile={(at) => flow.removeFile(item.id, at)}
             onBack={() => (index > 0 ? flow.goTo({ kind: 'item', index: index - 1 }) : leave())}

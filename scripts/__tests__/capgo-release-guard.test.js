@@ -351,6 +351,16 @@ it('reserves an untagged native .0 record for the next store build only', () => 
     expect(invoke('current-release', [...policyResponses(rows), bundles]).result).toBe('1.10.0')
     expect(invoke('reserved-release', [...policyResponses(), { body: [] }]).result).toBe('builtin')
 })
+// Sprint lines: a second store build in a sprint (1.73.5) has a plain name but
+// does not end in .0; staging rides the same line with its commit count.
+it('reserves a second store build of a sprint line, but not the staging counter', () => {
+    const bundles = {
+        body: [{ name: '1.73.0' }, { name: '1.73.4-ios' }, { name: '1.73.5' }, { name: '1.73.12000' }],
+    }
+    const rows = [channelPolicy('ios', '1.73.4-ios'), channelPolicy('android', '1.73.4-android')]
+    expect(invoke('reserved-release', [...policyResponses(rows), bundles]).result).toBe('1.73.5')
+    expect(invoke('current-release', [...policyResponses(rows), bundles]).result).toBe('1.73.4')
+})
 it('restores one platform channel to its previous bundle and reads it back', () => {
     const overrides = { PREVIOUS_VERSION: '1.9.1-ios' }
     const restored = [channelPolicy('ios', '1.9.1-ios'), channels[1]]
@@ -584,6 +594,26 @@ it('allows reuse only of a verified native .0 record from the exact source', () 
     expect(invoke('existing-native', [{ body: [{ ...native, link: 'wrong-source' }] }], overrides).status).toBe(1)
     expect(invoke('existing-native', [{ body: [native] }], { ...overrides, NATIVE_FLOOR: '1.6.0' }).status).toBe(1)
     expect(invoke('existing-native', [], { VERSION: '1.7.1-ios' }).status).toBe(1)
+})
+
+it('verifies a second store build of a sprint line, floored at or below itself', () => {
+    const native = {
+        ...goodBundle,
+        name: '1.73.5',
+        min_update_version: '1.73.5',
+        comment: '[ota-floors: android=1.73.5 ios=1.73.0]',
+    }
+    const overrides = { VERSION: '1.73.5', FLOOR_ANDROID: '1.73.5', FLOOR_IOS: '1.73.0', NATIVE_FLOOR: '1.73.5' }
+    expect(invoke('existing-native', [{ body: [native] }], overrides).result).toBe('1.73.5')
+    expect(invoke('existing-native', [{ body: [native] }], { ...overrides, NATIVE_FLOOR: '1.73.0' }).status).toBe(1)
+    const above = { ...native, min_update_version: '1.73.6', comment: '[ota-floors: android=1.73.6 ios=1.73.0]' }
+    expect(
+        invoke('existing-native', [{ body: [above] }], {
+            ...overrides,
+            FLOOR_ANDROID: '1.73.6',
+            NATIVE_FLOOR: '1.73.6',
+        }).status
+    ).toBe(1)
 })
 
 it('promotes one platform bundle and disables rollout in the same mutation', () => {

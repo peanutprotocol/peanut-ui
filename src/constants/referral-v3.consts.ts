@@ -13,10 +13,13 @@ export const REFERRAL_V3_FRIEND_REWARD_USD = 10
 export const REFERRAL_V3_FRIEND_SPEND_USD = 100
 export const REFERRAL_V3_INVITER_FIRST_STEP_USD = 20
 
-// guess, konrad q5: the sharer's share text names the friend's offer only when the sharer lives in latin america.
+// decided 11 dec 2026 (konrad): the sharer's share text names the friend's offer when the sharer lives in a
+// step market: latin america, the us or the eu, the api's REFERRAL_MARKET_COUNTRIES
+// (peanut-api-ts src/rewards/referral-v3.config.ts). the uk (GB) is in none.
 // the friend's own surfaces (invite page, sign-up invite step) never read this: the api owns the friend's market
 // (referralOfferEligible, by the friend's residence answer or ip; kush, 4 dec)
 export const REFERRAL_V3_SHARER_OFFER_COUNTRIES: readonly string[] = [
+    // latin america
     'AR',
     'BO',
     'BR',
@@ -35,6 +38,36 @@ export const REFERRAL_V3_SHARER_OFFER_COUNTRIES: readonly string[] = [
     'SV',
     'UY',
     'VE',
+    // the us
+    'US',
+    // the 27 eu members
+    'AT',
+    'BE',
+    'BG',
+    'HR',
+    'CY',
+    'CZ',
+    'DK',
+    'EE',
+    'FI',
+    'FR',
+    'DE',
+    'GR',
+    'HU',
+    'IE',
+    'IT',
+    'LV',
+    'LT',
+    'LU',
+    'MT',
+    'NL',
+    'PL',
+    'PT',
+    'RO',
+    'SK',
+    'SI',
+    'ES',
+    'SE',
 ]
 
 // the "How rewards work" sheet reads these; both are still open, so the copy follows the config.

@@ -45,7 +45,9 @@
             "firstPaymentCardOnlyNote": "Pedí la Peanut Card",
             "firstPaymentHeldCardNote": "Pagá con la tarjeta",
             "firstPaymentHeldCardQrNote": "Pagá con la tarjeta o un QR",
-            "continueIdCheck": "Continuá la verificación"
+            "continueIdCheck": "Continuá la verificación",
+            "addMoneyOpenAccount": "Cuenta en {currency} lista · Copiá los datos",
+            "addMoneyOpenAccounts": "Cuentas listas · Copiá los datos"
         },
         "fundingSetup": {
             "updateTitle": "Actualización de pagos con tarjeta",
@@ -1449,6 +1451,7 @@
             "slowDescription": "Nuestro socio de pagos todavía no respondió. Intentá de nuevo o escribile a soporte si sigue pasando."
         },
         "deposit": {
+            "residenceUnavailable": "Los depósitos con Pix solo están disponibles si vivís en Brasil. Podés seguir pagando con Pix.",
             "youGet": "Recibís ≈ {amount}",
             "returnedBody": "Pagá de nuevo desde una cuenta con tu CPF.",
             "codeValidFor": "Código válido por {time}"
@@ -1865,6 +1868,13 @@
         "hostedPrep": {
             "done": {
                 "title": "Acá ya no queda nada por hacer"
+            },
+            "selfieReturnHint": "Al terminar, cerrá la página del navegador para volver a Peanut.",
+            "nativeInstead": {
+                "description": "Nuestro proveedor pidió un documento. La verificación externa no puede recibirlo; cargalo en Verificación."
+            },
+            "ready": {
+                "description": "Configurá una cuenta para obtener tus datos bancarios."
             }
         },
         "correction": {
@@ -1932,6 +1942,7 @@
                 "invalidCountry": "Elegí un país de la lista.",
                 "tooLong": "Es demasiado largo. Usá menos de 100 caracteres.",
                 "invalidText": "Usá solo letras, números y signos de puntuación.",
+                "invalidDate": "Ingresá una fecha válida (AAAA-MM-DD), mayor de 18 años.",
                 "invalidPostalCode": "Ingresá un código postal de 6 dígitos.",
                 "invalid": "Revisá esta respuesta.",
                 "retry": "No pudimos guardarlo. Revisá tu conexión e intentá de nuevo.",
@@ -2577,7 +2588,8 @@
         },
         "actionSummary": {
             "takeSelfie": "Sacar una selfie"
-        }
+        },
+        "bankReadyToast": "Tus cuentas bancarias están listas. Abrí Agregar dinero para configurar una."
     },
     "informationRequest": {
         "deadlinePause": "Respondé a más tardar el {deadline}. Sin tu respuesta, nuestro proveedor va a pausar esta cuenta después de esa fecha.",

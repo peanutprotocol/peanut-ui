@@ -25,7 +25,7 @@ it('reads the feature plan with v3 and preserves the entry alongside the old fie
     expect(fetch).toHaveBeenCalledWith(
         '/users/kyc/plan?feature=bank',
         expect.objectContaining({
-            headers: { 'x-kyc-client': '3' },
+            headers: { 'x-kyc-client': '4' },
         })
     )
 })
@@ -50,7 +50,7 @@ it('starts with the requested feature and accepts the server-owned active target
         '/users/kyc/reverification',
         expect.objectContaining({
             method: 'POST',
-            headers: { 'x-kyc-client': '3' },
+            headers: { 'x-kyc-client': '4' },
             body: JSON.stringify({ feature: 'card', requestKey: key }),
         })
     )

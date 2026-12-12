@@ -52,6 +52,8 @@ function run(args, env) {
     })
 }
 
+const NOTE = JSON.stringify({ en: 'Pix confirms in seconds.', pt: 'O Pix confirma em segundos.' })
+
 function writes(calls) {
     return calls.filter((c) => c.key.split(' ')[0] !== 'GET').map((c) => c.key)
 }
@@ -108,7 +110,7 @@ describe('submit-stores ios', () => {
 
     it('creates the version, attaches the build, fills empty notes and submits', async () => {
         fake = await startServer(iosRoutes())
-        const result = await run(['ios', '--version', '1.14.0'], iosEnv(fake.base))
+        const result = await run(['ios', '--version', '1.14.0', '--whats-new', NOTE], iosEnv(fake.base))
         expect(result.stderr).toBe('')
         expect(result.status).toBe(0)
         expect(writes(fake.calls)).toEqual([
@@ -123,16 +125,16 @@ describe('submit-stores ios', () => {
         const created = fake.calls.find((c) => c.key === 'POST /v1/appStoreVersions').body.data.attributes
         expect(created).toEqual({ platform: 'IOS', versionString: '1.14.0', releaseType: 'AFTER_APPROVAL' })
         const pt = fake.calls.find((c) => c.key === 'PATCH /v1/appStoreVersionLocalizations/loc-pt').body
-        expect(pt.data.attributes.whatsNew).toBe(
-            'Pequenos ajustes nos bastidores. Guardar dólares, pagar com Pix e enviar dinheiro funcionam um pouco melhor nesta versão.'
-        )
+        expect(pt.data.attributes.whatsNew).toBe('O Pix confirma em segundos.')
+        const en = fake.calls.find((c) => c.key === 'PATCH /v1/appStoreVersionLocalizations/loc-en').body
+        expect(en.data.attributes.whatsNew).toBe('Pix confirms in seconds.')
         const submit = fake.calls.find((c) => c.key === 'PATCH /v1/reviewSubmissions/sub-1').body
         expect(submit.data.attributes).toEqual({ submitted: true })
     })
 
     it('signs a valid ES256 token for App Store Connect', async () => {
         fake = await startServer(iosRoutes())
-        await run(['ios', '--version', '1.14.0', '--dry-run'], iosEnv(fake.base))
+        await run(['ios', '--version', '1.14.0', '--dry-run', '--whats-new', NOTE], iosEnv(fake.base))
         const [header, payload, signature] = fake.calls[0].headers.authorization.replace('Bearer ', '').split('.')
         expect(JSON.parse(Buffer.from(header, 'base64url'))).toEqual({ alg: 'ES256', kid: 'KEY123', typ: 'JWT' })
         expect(JSON.parse(Buffer.from(payload, 'base64url'))).toMatchObject({
@@ -159,7 +161,7 @@ describe('submit-stores ios', () => {
                 ],
             })
         )
-        const result = await run(['ios', '--version', '1.14.0'], iosEnv(fake.base))
+        const result = await run(['ios', '--version', '1.14.0', '--whats-new', NOTE], iosEnv(fake.base))
         expect(result.status).toBe(0)
         const patch = fake.calls.find((c) => c.key === 'PATCH /v1/appStoreVersions/ver-old').body
         expect(patch.data.attributes).toEqual({ versionString: '1.14.0', releaseType: 'AFTER_APPROVAL' })
@@ -168,7 +170,7 @@ describe('submit-stores ios', () => {
 
     it('dry run writes nothing', async () => {
         fake = await startServer(iosRoutes())
-        const result = await run(['ios', '--version', '1.14.0', '--dry-run'], iosEnv(fake.base))
+        const result = await run(['ios', '--version', '1.14.0', '--dry-run', '--whats-new', NOTE], iosEnv(fake.base))
         expect(result.status).toBe(0)
         expect(result.stdout).toContain('would create App Store version 1.14.0')
         expect(writes(fake.calls)).toEqual([])
@@ -176,7 +178,7 @@ describe('submit-stores ios', () => {
 
     it('stops while Apple is still processing the build', async () => {
         fake = await startServer(iosRoutes({ processingState: 'PROCESSING' }))
-        const result = await run(['ios', '--version', '1.14.0'], iosEnv(fake.base))
+        const result = await run(['ios', '--version', '1.14.0', '--whats-new', NOTE], iosEnv(fake.base))
         expect(result.status).toBe(1)
         expect(result.stderr).toContain('is PROCESSING')
         expect(writes(fake.calls)).toEqual([])
@@ -190,7 +192,7 @@ describe('submit-stores ios', () => {
                 ],
             })
         )
-        const result = await run(['ios', '--version', '1.14.0'], iosEnv(fake.base))
+        const result = await run(['ios', '--version', '1.14.0', '--whats-new', NOTE], iosEnv(fake.base))
         expect(result.status).toBe(1)
         expect(result.stderr).toContain('already WAITING_FOR_REVIEW')
         expect(writes(fake.calls)).toEqual([])
@@ -200,13 +202,19 @@ describe('submit-stores ios', () => {
         fake = await startServer(
             iosRoutes({ submissions: [{ id: 'sub-w', attributes: { state: 'WAITING_FOR_REVIEW' } }] })
         )
-        const result = await run(['ios', '--version', '1.14.0'], iosEnv(fake.base))
+        const result = await run(['ios', '--version', '1.14.0', '--whats-new', NOTE], iosEnv(fake.base))
         expect(result.status).toBe(1)
         expect(writes(fake.calls)).toEqual([])
     })
 
+    it('refuses to run without an update note', async () => {
+        const result = await run(['ios', '--version', '1.14.0'], iosEnv('http://127.0.0.1:9'))
+        expect(result.status).toBe(1)
+        expect(result.stderr).toContain('--whats-new is required')
+    })
+
     it('rejects a version that is not X.Y.Z', async () => {
-        const result = await run(['ios', '--version', '1.14'], {})
+        const result = await run(['ios', '--version', '1.14', '--whats-new', NOTE], {})
         expect(result.status).toBe(1)
         expect(result.stderr).toContain('--version must be X.Y.Z')
     })
@@ -242,6 +250,10 @@ function androidRoutes({ internal, production = [] } = {}) {
             },
         ],
         [`GET ${PLAY}/edits/edit-1/tracks/production`]: [200, { releases: production }],
+        [`GET ${PLAY}/edits/edit-1/listings`]: [
+            200,
+            { listings: [{ language: 'en-US' }, { language: 'es-419' }, { language: 'pt-BR' }] },
+        ],
         [`PUT ${PLAY}/edits/edit-1/tracks/production`]: [200, {}],
         [`POST ${PLAY}/edits/edit-1:commit`]: [200, {}],
         [`DELETE ${PLAY}/edits/edit-1`]: [204],
@@ -256,7 +268,7 @@ describe('submit-stores android', () => {
 
     it('promotes the internal release for the version to production', async () => {
         fake = await startServer(androidRoutes({ production: liveProduction }))
-        const result = await run(['android', '--version', '1.14.0'], androidEnv(fake.base))
+        const result = await run(['android', '--version', '1.14.0', '--whats-new', NOTE], androidEnv(fake.base))
         expect(result.stderr).toBe('')
         expect(result.status).toBe(0)
         expect(result.stdout).toContain('Not published yet: publish it by hand in the Play Console')
@@ -275,10 +287,9 @@ describe('submit-stores android', () => {
                     versionCodes: ['45'],
                     status: 'completed',
                     releaseNotes: [
-                        {
-                            language: 'en-US',
-                            text: 'Small fixes under the hood. Paying by QR, sending money and keeping a balance in dollars all work a little better in this version.',
-                        },
+                        { language: 'en-US', text: 'Pix confirms in seconds.' },
+                        { language: 'es-419', text: 'Pix confirms in seconds.' },
+                        { language: 'pt-BR', text: 'O Pix confirma em segundos.' },
                     ],
                 },
             ],
@@ -294,7 +305,10 @@ describe('submit-stores android', () => {
 
     it('stages the rollout when asked', async () => {
         fake = await startServer(androidRoutes({ production: liveProduction }))
-        const result = await run(['android', '--version', '1.14.0', '--rollout', '0.2'], androidEnv(fake.base))
+        const result = await run(
+            ['android', '--version', '1.14.0', '--rollout', '0.2', '--whats-new', NOTE],
+            androidEnv(fake.base)
+        )
         expect(result.status).toBe(0)
         const put = fake.calls.find((c) => c.key === `PUT ${PLAY}/edits/edit-1/tracks/production`).body
         expect(put.releases[0]).toMatchObject({ status: 'inProgress', userFraction: 0.2 })
@@ -302,7 +316,10 @@ describe('submit-stores android', () => {
 
     it('dry run commits nothing and deletes its edit', async () => {
         fake = await startServer(androidRoutes({ production: liveProduction }))
-        const result = await run(['android', '--version', '1.14.0', '--dry-run'], androidEnv(fake.base))
+        const result = await run(
+            ['android', '--version', '1.14.0', '--dry-run', '--whats-new', NOTE],
+            androidEnv(fake.base)
+        )
         expect(result.status).toBe(0)
         expect(result.stdout).toContain('would move 1.14.0 to the Play production track')
         expect(writes(fake.calls)).toEqual(['POST /token', `POST ${PLAY}/edits`, `DELETE ${PLAY}/edits/edit-1`])
@@ -310,7 +327,7 @@ describe('submit-stores android', () => {
 
     it('stops when no internal release carries the version', async () => {
         fake = await startServer(androidRoutes({ internal: [{ name: '44 (1.13.0)', versionCodes: ['44'] }] }))
-        const result = await run(['android', '--version', '1.14.0'], androidEnv(fake.base))
+        const result = await run(['android', '--version', '1.14.0', '--whats-new', NOTE], androidEnv(fake.base))
         expect(result.status).toBe(1)
         expect(result.stderr).toContain('found 0')
         expect(writes(fake.calls)).not.toContain(`PUT ${PLAY}/edits/edit-1/tracks/production`)
@@ -321,7 +338,7 @@ describe('submit-stores android', () => {
         fake = await startServer(
             androidRoutes({ production: [{ name: '45 (1.14.0)', versionCodes: ['45'], status: 'completed' }] })
         )
-        const result = await run(['android', '--version', '1.14.0'], androidEnv(fake.base))
+        const result = await run(['android', '--version', '1.14.0', '--whats-new', NOTE], androidEnv(fake.base))
         expect(result.status).toBe(1)
         expect(result.stderr).toContain('not above production 45')
         expect(writes(fake.calls)).not.toContain(`POST ${PLAY}/edits/edit-1:commit`)

@@ -268,8 +268,8 @@ describe('PixDepositFlow and the URL', () => {
         expect(screen.queryByTestId('code-step')).toBeNull()
     })
 
-    // ruled 2026-11-14: no BRL deposit for a resident of another country; the refusal names support (M5)
-    it('a deposit refused for the residence says so and names support, with no "try again"', async () => {
+    // ruled 2026-11-14: no BRL deposit for a resident of another country; Pix payments still work
+    it('a deposit refused for the residence explains the deposit-only restriction', async () => {
         mockCreate.mockRejectedValue(
             new ApiError('BRL deposits are not available in your country of residence.', {
                 status: 422,
@@ -280,8 +280,8 @@ describe('PixDepositFlow and the URL', () => {
         fireEvent.click(screen.getByText('type'))
         fireEvent.click(screen.getByText('submit'))
 
-        expect(await screen.findByText(en.pix.residenceNotServed)).toBeInTheDocument()
-        expect(en.pix.residenceNotServed).toMatch(/support/i)
+        expect(await screen.findByText(en.pix.deposit.residenceUnavailable)).toBeInTheDocument()
+        expect(en.pix.deposit.residenceUnavailable).toMatch(/pay with Pix/i)
         expect(screen.queryByText(en.pix.unavailable)).toBeNull()
     })
 })

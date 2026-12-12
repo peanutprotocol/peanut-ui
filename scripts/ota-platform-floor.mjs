@@ -5,8 +5,12 @@
 // Production uploads the same web export as separate iOS and Android bundle
 // records. Each record gets its platform's `min_update_version`, so Capgo can
 // admit older compatible iOS binaries without also admitting Android binaries
-// below the Android floor. The native .0 record is shared, so it uses the
-// stricter (higher) of the two compatible platform floors.
+// below the Android floor. The store build's own record is shared, so it uses
+// the stricter (higher) of the two compatible platform floors.
+//
+// A floor is a store-build version: any `v<major>.<line>.<n>` tag attested as a
+// native release (release-version.mjs). Two store builds can share a line, so
+// every comparison here is on all three numbers.
 //
 // So the floor is computed here, per platform, from the surface rather than the
 // number: walk the native releases newest-first and keep going while that
@@ -41,11 +45,11 @@ const { changesOutsidePlatform, changesUnsafeForSameVersion } = require('./check
 const defaultRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 export const PLATFORMS = ['android', 'ios']
-const NATIVE_VERSION = /^(0|[1-9]\d*)\.([1-9]\d*)\.0$/
+const NATIVE_VERSION = /^(0|[1-9]\d*)\.([1-9]\d*)\.(0|[1-9]\d*)$/
 
 /**
  * The oldest native release of `platform` whose native surface still matches
- * `headRef`, as a plain `<major>.<build>.0` version.
+ * `headRef`, as a plain `<major>.<line>.<n>` version.
  *
  * Contiguous from the newest on purpose. A release further back that happens to
  * match again — a native change made and then reverted — is not evidence that
@@ -55,7 +59,7 @@ const NATIVE_VERSION = /^(0|[1-9]\d*)\.([1-9]\d*)\.0$/
  * The scan also stops at the major boundary, even when the surface matches
  * across it. A major is a deliberate app-generation break: release-version.mjs
  * keeps a bundle's floor inside one major band, and the on-device comparison
- * checks majors before builds — so a floor of 1.6.0 published from a 2.x tree
+ * checks majors before lines — so a floor of 1.6.0 published from a 2.x tree
  * would have every 1.6 binary accept a 2.x bundle, which is the one boundary
  * the scheme exists to hold.
  *
@@ -102,29 +106,24 @@ export function platformFloor({
 
     const releases = allNativeReleases()
     if (prospectiveVersion) {
-        const match = NATIVE_VERSION.exec(prospectiveVersion)
-        if (!match) throw new Error(`prospective version must be a native X.Y.0 version, got "${prospectiveVersion}"`)
-        const prospective = { major: Number(match[1]), build: Number(match[2]) }
-        const newer = releases.find(
-            (release) =>
-                release.major > prospective.major ||
-                (release.major === prospective.major && release.build > prospective.build)
-        )
-        if (newer) {
-            throw new Error(
-                `prospective version ${prospectiveVersion} is older than native release ${newer.major}.${newer.build}.0`
-            )
+        if (!NATIVE_VERSION.test(prospectiveVersion)) {
+            throw new Error(`prospective version must be a native X.Y.Z version, got "${prospectiveVersion}"`)
         }
+        const newer = releases.find((release) => compareVersions(release.version, prospectiveVersion) > 0)
+        if (newer) {
+            throw new Error(`prospective version ${prospectiveVersion} is older than native release ${newer.version}`)
+        }
+        const prospectiveMajor = Number(prospectiveVersion.split('.')[0])
 
         // The native workflow calls this before its success tag exists. Treat
         // the binary being built from headRef as the newest compatible shell,
         // then walk older attested releases exactly as the normal OTA path does.
         let floor = prospectiveVersion
-        for (const { major, build } of releases) {
-            if (major !== prospective.major || build > prospective.build) continue
-            const tag = `v${major}.${build}.0`
+        for (const { major, version } of releases) {
+            if (major !== prospectiveMajor) continue
+            const tag = `v${version}`
             const changed = platformDiff(platform, tag, headRef)
-            if (build === prospective.build) {
+            if (version === prospectiveVersion) {
                 if (changed.length > 0) {
                     if (replacementPlatform !== platform) {
                         throw new Error(
@@ -138,24 +137,23 @@ export function platformFloor({
                 continue
             }
             if (changed.length > 0) break
-            floor = `${major}.${build}.0`
+            floor = version
         }
         return floor
     }
 
-    if (releases.length === 0) throw new Error('no v<major>.<build>.0 tag exists in this repository')
+    if (releases.length === 0) throw new Error('no v<major>.<line>.<n> native release tag exists in this repository')
 
     const currentMajor = releases[0].major
     let floor = null
-    for (const { major, build } of releases) {
+    for (const { major, version } of releases) {
         if (major !== currentMajor) break
-        const tag = `v${major}.${build}.0`
-        const baseline = replacementBaseline({ root, baseRef: tag, platform, headRef })
+        const baseline = replacementBaseline({ root, baseRef: `v${version}`, platform, headRef })
         if (platformDiff(platform, baseline, headRef).length > 0) break
-        floor = `${major}.${build}.0`
+        floor = version
     }
     if (floor === null) {
-        const newest = `v${releases[0].major}.${releases[0].build}.0`
+        const newest = `v${releases[0].version}`
         const changed = platformDiff(platform, newest, headRef)
             .map(({ path }) => `  ${path}`)
             .join('\n')
@@ -183,11 +181,10 @@ export function sharedFloor(options = {}) {
         .at(-1)
 }
 
-// Numeric on (major, build); the ota segment of a floor is always 0.
 function compareVersions(a, b) {
-    const [aMajor, aBuild] = a.split('.').map(Number)
-    const [bMajor, bBuild] = b.split('.').map(Number)
-    return aMajor - bMajor || aBuild - bBuild
+    const x = a.split('.').map(Number)
+    const y = b.split('.').map(Number)
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]
 }
 
 function flag(argv, name) {

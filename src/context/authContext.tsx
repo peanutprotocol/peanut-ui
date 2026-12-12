@@ -47,6 +47,7 @@ import {
     forgetAnswerDraft,
     forgetAnswerDraftOnResidenceChange,
 } from '@/features/paperwork-verification/answerDraft'
+import { forgetAllInformationRequestDrafts } from '@/features/information-requests/answerTextDraft'
 import { forgetPixWithdrawDraft } from '@/features/pix/pixWithdrawDraft'
 import { forgetWithdrawAddMoneyReturn } from '@/features/withdraw/add-money-return'
 import { forgetLegacyMantecaWithdrawMarkers } from '@/features/payments/shared/utils/pending-charge-send'
@@ -439,6 +440,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
         // Unsaved verification answers belong to this account only.
         forgetAnswerDraft(user?.user.userId)
+        forgetAllInformationRequestDrafts()
         // So does a Pix withdraw form not yet sent: it holds the Pix key.
         forgetPixWithdrawDraft(user?.user.userId)
         // and a withdraw step kept for "Add $X": it holds an account or a destination address

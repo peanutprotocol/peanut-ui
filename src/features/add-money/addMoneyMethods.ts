@@ -1,5 +1,7 @@
+import { createSerializer, parseAsString, parseAsStringLiteral } from 'nuqs/server'
 import { corridorHasTopUp } from './countryRoutes'
 import { ARS_ADD_MONEY_PATH, DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS, isClaimable } from '@/features/deposit-accounts/rails'
+import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import { residenceAllows } from '@/features/deposit-accounts/residenceGate'
 import { askedBankAccounts, groupWord } from '@/features/kyc-features/accountsGroup'
 import {
@@ -16,8 +18,18 @@ import { withReturnTo } from '@/utils/return-to.utils'
 /** The rows of the Add picker, Home's Add drawer and the card's funding step. */
 export type AddMoneyPickerMethod = 'ars' | 'pix' | 'bank' | 'crypto'
 
+const serializeBankHub = createSerializer({
+    method: parseAsStringLiteral(['bank'] as const),
+    step: parseAsStringLiteral(['details'] as const),
+    corridor: parseAsString,
+})
+
 /** the bank hub: its country list routes to the reusable account or the one-time transfer (`useDepositCountryRouting`) */
-export const BANK_HUB_PATH = '/add-money?method=bank'
+export const BANK_HUB_PATH = serializeBankHub('/add-money', { method: 'bank' })
+
+/** the bank details screen of an already-opened standing bank account */
+export const bankAccountDetailsHref = (corridor: DepositCorridor): string =>
+    serializeBankHub('/add-money', { method: 'bank', step: 'details', corridor })
 
 /**
  * Where a row goes. `returnTo` is where its flow comes back to. The bank hub shares /add-money's path, so it

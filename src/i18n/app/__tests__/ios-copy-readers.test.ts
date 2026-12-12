@@ -73,7 +73,6 @@ describe('components render the ios twin', () => {
     // the invite surfaces of review A10: each reader must pick up the neutral ios twin
     it.each([
         ['components/Setup/redesign/Invite/InviteScreen.tsx', 'setupRedesign.invite.desc'],
-        ['components/Profile/index.tsx', 'profile.menu.rewards'],
         ['app/(mobile-ui)/rewards/invites/page.tsx', 'rewards.friendsEarnedYou'],
         ['features/attention/surfaces/zone/InviteCard.tsx', 'home.carousel.invite.description'],
         ['features/attention/surfaces/zone/InviteCard.tsx', 'home.carousel.latamInvite.title'],

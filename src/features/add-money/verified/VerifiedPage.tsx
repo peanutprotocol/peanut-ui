@@ -31,7 +31,7 @@ import { trackAddMoney } from '../analytics'
 import { displayedAddMoneyMethods } from '../addMoneyMethods'
 import { AddMoneyMethodList, type StepSubject } from '../AddMoneyMethodList'
 import { useAddMoneyReadiness } from '../useAddMoneyReadiness'
-import { markBankReadyShown, readyAccountIds, rowAccountIds, takeReshowing } from './bankReadyReminder'
+import { markBankReadyShown, readyAccountIds, rowAccountIds, shownBankReady, takeReshowing } from './bankReadyReminder'
 import { VerifiedArt } from './VerifiedArt'
 import {
     rowReturn,
@@ -239,12 +239,20 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     useEffect(() => {
         if (access === 'leave') router.replace('/home')
     }, [access, router])
-    // an account seen ready here, or from the bank_ready push, never opens the reminder again
+    // an account seen ready here, or from the bank_ready push, never opens the reminder again;
+    // also seed [] immediately when nothing is ready yet so an early "Not now" tap before deposit-accounts
+    // finishes loading still records that the user saw /verified with 0 ready accounts.
+    const reportReadyCount = readyAccountIds(report).length
     useEffect(() => {
-        if (userId && access === 'show' && !readiness.isLoading) markBankReadyShown(userId, rowReady)
+        if (!userId || access !== 'show') return
+        if (!readiness.isLoading) {
+            markBankReadyShown(userId, rowReady)
+        } else if (report && reportReadyCount === 0 && !shownBankReady(userId)) {
+            markBankReadyShown(userId, [])
+        }
         // rowReady by value: a new array on every render
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [userId, access, readiness.isLoading, rowReady.join()])
+    }, [userId, access, readiness.isLoading, report, reportReadyCount, rowReady.join()])
     if (access !== 'show') return <Loading />
     const bankReady = variant === 'bank-ready' && readyCurrencies.length > 0
     const username = user?.user.username

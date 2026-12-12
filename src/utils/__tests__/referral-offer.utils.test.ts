@@ -44,9 +44,20 @@ describe('sharerSeesReferralOffer', () => {
 
     it('decides by the verified residence first, then the declared one', () => {
         const verifiedAR = { country: 'AR', status: 'VERIFIED' as const, updatedAt: null }
-        expect(sharerSeesReferralOffer({ verified: verifiedAR, declared: declared('US') }, true, IN_SEASON)).toBe(true)
+        expect(sharerSeesReferralOffer({ verified: verifiedAR, declared: declared('IN') }, true, IN_SEASON)).toBe(true)
         expect(sharerSeesReferralOffer({ verified: null, declared: declared('BR') }, true, IN_SEASON)).toBe(true)
-        expect(sharerSeesReferralOffer({ verified: null, declared: declared('US') }, true, IN_SEASON)).toBe(false)
+        expect(sharerSeesReferralOffer({ verified: null, declared: declared('IN') }, true, IN_SEASON)).toBe(false)
+    })
+
+    it('shows the offer in every step market and never in the uk', () => {
+        for (const country of ['AR', 'US', 'DE', 'PL']) {
+            expect(sharerSeesReferralOffer({ verified: null, declared: declared(country) }, true, IN_SEASON)).toBe(true)
+        }
+        for (const country of ['GB', 'NO', 'CH']) {
+            expect(sharerSeesReferralOffer({ verified: null, declared: declared(country) }, true, IN_SEASON)).toBe(
+                false
+            )
+        }
     })
 
     it('leaves the offer out until the money switch is on', () => {

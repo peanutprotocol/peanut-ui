@@ -21,7 +21,7 @@ export function referralOfferOpen(offerLive: boolean, now: Date = new Date()): b
 }
 
 // share text reaches a friend whose country is unknown, so the sharer's own residence decides;
-// geo observations never count as residence (guess, konrad q5)
+// geo observations never count as residence
 export function sharerSeesReferralOffer(
     residence: ResidenceProfile | null | undefined,
     offerLive: boolean,

@@ -45,16 +45,17 @@ export function useBankReadyReminder(addedMoney: boolean | undefined, methods: r
 
     const report = capabilities.features
     useEffect(() => {
-        if (reminderLoad.chance !== 'open' || !userId || !report || !methods) return
+        if (!userId || !report || !methods) return
         const ready = rowAccountIds(readyAccountIds(report), methods)
         const shown = shownBankReady(userId)
-        // first load since this shipped: what is ready now was ready before, record it and announce nothing
+        // first load on this device (including arriving on Home right after signup when hasInAppHistory() is true):
+        // record what is ready now (often []) so any account that opens later is recognized as newly ready
         if (!shown) {
             reminderLoad.chance = 'spent'
             markBankReadyShown(userId, ready)
             return
         }
-        if (addedMoney === undefined) return
+        if (reminderLoad.chance !== 'open' || addedMoney === undefined) return
         // every input is read: this is the load's one decision
         reminderLoad.chance = 'spent'
         const accounts = bankReadyReminder({ ready, shown, addedMoney, inTask: busy })

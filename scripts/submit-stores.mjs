@@ -9,8 +9,12 @@
 // the one that is there.
 //
 // Usage:
-//   node scripts/submit-stores.mjs ios --version 1.14.0 [--dry-run] [--whats-new <text>]
-//   node scripts/submit-stores.mjs android --version 1.14.0 [--dry-run] [--whats-new <text>] [--rollout 0.2]
+//   node scripts/submit-stores.mjs ios --version 1.14.0 --whats-new '<note>' [--dry-run]
+//   node scripts/submit-stores.mjs android --version 1.14.0 --whats-new '<note>' [--dry-run] [--rollout 0.2]
+//
+// <note> is the release's approved update note (mono ops/releases.md "Update notes"):
+// JSON {"en":"…","es":"…","pt":"…"}, or plain text for every language. A language
+// the note lacks gets the English text.
 //
 // Env:
 //   ios      ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_CONTENT (.p8 contents)
@@ -28,14 +32,22 @@ const BUNDLE_ID = 'me.peanut.wallet'
 const PACKAGE_NAME = 'me.peanut.wallet'
 const PLAIN_SEMVER = /^\d+\.\d+\.\d+$/
 
-// Shown when nobody typed release notes: the fixed store text from
-// ops/releases.md "Release notes". Keyed by language prefix of the App Store
-// localization; anything else gets English. Add feature lines below the fixed
-// text only for a big feature release, and remove them again after it ships.
-const DEFAULT_WHATS_NEW = {
-    en: 'Small fixes under the hood. Paying by QR, sending money and keeping a balance in dollars all work a little better in this version.',
-    es: 'Pequeños ajustes por dentro. Guardar dólares, pagar con QR y enviar dinero funciona un poco mejor en esta versión.',
-    pt: 'Pequenos ajustes nos bastidores. Guardar dólares, pagar com Pix e enviar dinheiro funcionam um pouco melhor nesta versão.',
+// The update note as text per language prefix ("en", "es", "pt").
+function parseWhatsNew(raw) {
+    if (!raw) throw new Error('--whats-new is required: the approved update note (mono ops/releases.md "Update notes")')
+    if (!raw.startsWith('{')) return { en: raw }
+    let notes
+    try {
+        notes = JSON.parse(raw)
+    } catch {
+        throw new Error('--whats-new looks like JSON but does not parse')
+    }
+    if (typeof notes.en !== 'string' || !notes.en.trim()) throw new Error('--whats-new JSON needs an "en" text')
+    return notes
+}
+
+function noteFor(notes, language) {
+    return notes[language.slice(0, 2)]?.trim() || notes.en
 }
 
 // App Store versions that can still take a build and be submitted.
@@ -58,7 +70,7 @@ function parseArgs(argv) {
         platform,
         version: flag('--version'),
         dryRun: rest.includes('--dry-run'),
-        whatsNew: (flag('--whats-new') ?? '').trim(),
+        whatsNew: parseWhatsNew((flag('--whats-new') ?? '').trim()),
         rollout: Number(flag('--rollout') ?? '1'),
     }
     if (platform !== 'ios' && platform !== 'android') throw new Error('first argument must be ios or android')
@@ -213,7 +225,7 @@ async function submitIos({ version, dryRun, whatsNew }) {
         // Keep notes someone already wrote in the console.
         if (localization.attributes.whatsNew?.trim()) continue
         const locale = localization.attributes.locale
-        const text = whatsNew || DEFAULT_WHATS_NEW[locale.slice(0, 2)] || DEFAULT_WHATS_NEW.en
+        const text = noteFor(whatsNew, locale)
         await asc('PATCH', `/v1/appStoreVersionLocalizations/${localization.id}`, {
             data: { type: 'appStoreVersionLocalizations', id: localization.id, attributes: { whatsNew: text } },
         })
@@ -309,14 +321,19 @@ async function submitAndroid({ version, dryRun, whatsNew, rollout }) {
                 `versionCode ${versionCodes.join(',')} is not above production ${newestLive}; ${version} is already live or older`
             )
         }
+        const listings = await play('GET', `/edits/${edit.id}/listings`)
         const status = rollout < 1 ? 'inProgress' : 'completed'
         const release = {
             name: version,
             versionCodes,
             status,
             ...(rollout < 1 ? { userFraction: rollout } : {}),
-            releaseNotes: [{ language: 'en-US', text: whatsNew || DEFAULT_WHATS_NEW.en }],
+            releaseNotes: (listings.listings ?? []).map(({ language }) => ({
+                language,
+                text: noteFor(whatsNew, language),
+            })),
         }
+        for (const note of release.releaseNotes) log(`What's New (${note.language}): ${note.text}`)
         log(`internal ${version}: versionCode ${versionCodes.join(',')}; production now ${newestLive || 'empty'}`)
         if (dryRun) {
             log(

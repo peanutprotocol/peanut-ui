@@ -85,6 +85,7 @@ export const SumsubKycModals = ({ flow, onCooldownClose }: SumsubKycModalsProps)
                 isOpen={flow.isModalOpen}
                 onClose={flow.handleModalClose}
                 phase={flow.modalPhase}
+                isProviderRequest={flow.isProviderRequest}
                 onAcceptTerms={flow.handleAcceptTerms}
                 onStartSupplement={() => void flow.handleStartSupplement()}
                 onSkipSupplement={flow.handleSkipSupplement}

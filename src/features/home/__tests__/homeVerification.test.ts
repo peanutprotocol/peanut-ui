@@ -171,6 +171,28 @@ describe('the Add money row during onboarding (spec 6.1)', () => {
             addMoneyRow({ report: report({ bank: { USD: ADDRESS } }), intents: null, identityVerified: true })
         ).toEqual({ kind: 'default' })
     })
+    test('an already-opened bank account at $0 names that account and links straight to its details', () => {
+        expect(
+            addMoneyRow({
+                report: report({ bank: { USD: ON, EUR: ON } }),
+                intents: BANK,
+                identityVerified: true,
+                openBankAccounts: [{ currency: 'EUR', corridor: 'SEPA_EU' }],
+            })
+        ).toEqual({ kind: 'open_account', account: { currency: 'EUR', corridor: 'SEPA_EU' } })
+
+        expect(
+            addMoneyRow({
+                report: report({ bank: { USD: ON, EUR: ON } }),
+                intents: BANK,
+                identityVerified: true,
+                openBankAccounts: [
+                    { currency: 'USD', corridor: 'ACH_US' },
+                    { currency: 'EUR', corridor: 'SEPA_EU' },
+                ],
+            })
+        ).toEqual({ kind: 'open_accounts' })
+    })
 })
 
 describe('the First payment row (spec 6.1)', () => {

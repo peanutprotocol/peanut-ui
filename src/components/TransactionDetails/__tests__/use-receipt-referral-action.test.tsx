@@ -98,7 +98,7 @@ describe('useReceiptReferralAction', () => {
             expect(run(tx()).action).not.toBeNull()
             expect(lastShareOptions?.text).toBeUndefined()
 
-            mockUser.residence = { verified: null, declared: { country: 'US' } }
+            mockUser.residence = { verified: null, declared: { country: 'IN' } }
             run(tx())
             expect(lastShareOptions?.text).toBeUndefined()
 

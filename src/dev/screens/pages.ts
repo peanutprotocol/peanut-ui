@@ -460,5 +460,13 @@ PAGE_CAPTURES.push(
         route: '/profile/exchange-rate?view=all',
         fixture: 'profile-exchange-rate',
         expectSelector: '[data-testid^="currency-row-"]',
+    },
+    {
+        id: 'p104-pix-receipt-payer-tooltip',
+        name: 'Pix receipt — provider bank payer tooltip on the From row',
+        route: '/history?tx=fixture-pix-send',
+        fixture: 'pix-receipt-send-cpf-key',
+        actions: [{ tapSelector: '[data-testid="pix-payer-info"]' }],
+        expectSelector: '[role="tooltip"]',
     }
 )

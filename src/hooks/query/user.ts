@@ -16,6 +16,7 @@ import { pointerFragment } from '@/utils/json-shape'
 import { DEMO_USER } from '@/constants/demo-data'
 import { useHydrationSnapshot } from '@/utils/native-platform'
 import { clearAccountQueries } from '@/utils/account-query-cache'
+import { kycClientHeaders } from '@/utils/kyc-client-headers'
 
 type RawUserProfileBody = { body: unknown }
 const rawUserProfileBodyDecoder = customDecoder<RawUserProfileBody>('UserProfileRawBody', (body) => ({ body }))
@@ -64,7 +65,7 @@ export const useUserQuery = (dependsOn: boolean = true) => {
         const userResponse = await apiFetch('/users/me', {
             method: 'GET',
             signal,
-            headers: { 'x-residence-format': 'compact' },
+            headers: { 'x-residence-format': 'compact', ...kycClientHeaders() },
         })
         const assertCurrentSession = () => {
             if (signal.aborted || getClearEpoch() !== epochAtRequest || getAuthToken() !== tokenAtRequest) {

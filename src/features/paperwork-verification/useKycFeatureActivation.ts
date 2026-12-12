@@ -19,6 +19,8 @@ import { bankTermsToAccept } from '@/utils/bridge-terms.utils'
 import type { FeatureReverificationEntry } from '@/app/actions/types/kyc-reverification.types'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
+import { readInformationRequests, withInformationRequests } from '@/services/information-requests'
+import { gateFromEntry, gateRemedy } from '@/utils/capability-gate'
 
 export const KYC_ACTIVATION_POLL_MS = 15_000
 // Manteca often opens a peso account seconds after the request (TASK-25059 replays: 4 s and 17 s after the
@@ -76,7 +78,18 @@ export function useKycFeatureActivation(
     const startsOnArrival = startOnArrival && !bridgeTerms
     const oneShot = user?.identityVerification?.oneShot === true
     const identityStatus = user?.identityVerification?.status
-    const features = user?.capabilities?.features
+    const rawFeatures = user?.capabilities?.features
+    const informationRequests = readInformationRequests(user?.capabilities)
+    const features =
+        informationRequests.length && rawFeatures
+            ? withInformationRequests(rawFeatures, informationRequests)
+            : rawFeatures
+    const capabilityRails = user?.capabilities?.rails ?? []
+    const capabilityActions = user?.capabilities?.nextActions ?? []
+    const isInformationRequestEntry = (entry: FeatureReportEntry | undefined) =>
+        !!entry &&
+        gateRemedy(gateFromEntry(entry, { rails: capabilityRails, nextActions: capabilityActions })) ===
+            'information-request'
     // The report has no `pix` entry, and a resident abroad may hold Manteca's BRL account: only the
     // activation itself says whether their Avenia account is open.
     const existing = features
@@ -90,12 +103,13 @@ export function useKycFeatureActivation(
         selectedCurrency && (feature === 'bank' || feature === 'local')
             ? features?.[feature].accounts[selectedCurrency]
             : undefined
-    const selectedAction = selected && entryAction(selected, user?.capabilities?.nextActions ?? [])
+    const selectedAction = selected && entryAction(selected, capabilityActions)
     const selectedActionKind = selectedAction?.kind
     // Keep the deposit screens' existing scoped actions and local-account refusal UI. Both deposit
     // flows ask for a missing email (TASK-25345).
     const handledByDepositFlow =
         selectedActionKind === 'restart-identity' ||
+        (feature === 'bank' && isInformationRequestEntry(selected)) ||
         (feature === 'local' && selected?.state === 'refused') ||
         (selected?.state === 'action_required' &&
             (selectedActionKind === 'sumsub' ||
@@ -109,8 +123,8 @@ export function useKycFeatureActivation(
     // Bank accounts a provider refused for good (a Bridge duplicate, TASK-24968): the report already
     // says why, and a new activation would only answer "setting up".
     const bankSupportRefusal =
-        feature === 'bank' && !selectedCurrency
-            ? supportRefusal(existing, user?.capabilities?.nextActions ?? [])
+        feature === 'bank' && !selectedCurrency && !isInformationRequestEntry(existing)
+            ? supportRefusal(existing, capabilityActions)
             : undefined
     const selectedStatus: FeatureReportEntry | undefined =
         !handledByDepositFlow && selected
@@ -120,7 +134,9 @@ export function useKycFeatureActivation(
                   ? { ...selected, state: 'refused' }
                   : undefined
             : bankSupportRefusal
-    const alreadyOn = selectedCurrency ? selected?.state === 'on' || handledByDepositFlow : existing?.state === 'on'
+    const alreadyOn = selectedCurrency
+        ? selected?.state === 'on' || handledByDepositFlow
+        : existing?.state === 'on' || (feature === 'bank' && !!reportScope && isInformationRequestEntry(existing))
     const ars =
         !selectedCurrency &&
         feature === 'local' &&

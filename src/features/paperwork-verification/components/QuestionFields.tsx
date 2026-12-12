@@ -32,7 +32,14 @@ import { formatMaskedCpf } from '@/utils/br-tax-id.utils'
 const SENTENCE_KINDS = new Set(['choice', 'occupation', 'country', 'place'])
 // A conditional field belongs with the form control it depends on, not in the heading sentences.
 export const isSentenceField = (field: PaperworkVerificationField) =>
-    field.key !== 'state' && SENTENCE_KINDS.has(field.kind) && !field.locked
+    field.key !== 'state' && field.key !== 'foreignTaxCountry' && SENTENCE_KINDS.has(field.kind) && !field.locked
+
+function formatDateOfBirth(value: string): string {
+    const digits = value.replace(/\D/g, '').slice(0, 8)
+    if (digits.length <= 4) return digits
+    if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`
+    return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`
+}
 
 const ADDRESS_AUTOCOMPLETE: Record<string, string> = {
     street: 'address-line1',
@@ -297,11 +304,13 @@ function TypedFields({
         )
     }
     const labelFor = (field: PaperworkVerificationField) =>
-        field.kind === 'taxId'
+        field.key === 'taxId' && field.kind === 'taxId'
             ? t(`tax.label.${field.format ?? 'other'}` as never)
             : t.has(`labels.${field.key}` as never)
               ? t(`labels.${field.key}` as never)
-              : field.key
+              : field.kind === 'taxId'
+                ? t(`tax.label.${field.format ?? 'other'}` as never)
+                : field.key
 
     const fieldFor = (
         field: PaperworkVerificationField | undefined,
@@ -333,6 +342,10 @@ function TypedFields({
     const taxFormat = tax?.format ?? null
     const taxValue = tax ? (values[tax.key] ?? '') : ''
     const itin = looksLikeItin(taxFormat, taxValue)
+    const hideForeignTax = byKey.has('hasForeignTaxRegistration') && values.hasForeignTaxRegistration !== 'yes'
+    const extraFields = fields.filter(
+        (f) => !known.has(f.key) && !(hideForeignTax && (f.key === 'foreignTaxCountry' || f.key === 'foreignTaxId'))
+    )
 
     return (
         <div className="flex flex-col gap-4 compact:gap-3">
@@ -479,7 +492,7 @@ function TypedFields({
                     itin ? undefined : t(`tax.help.${taxFormat ?? 'other'}` as never)
                 )}
             {itin && !errorText('taxId') && <FieldError>{t('errors.itinNotAccepted')}</FieldError>}
-            {groupToggles(fields.filter((f) => !known.has(f.key))).map((group) =>
+            {groupToggles(extraFields).map((group) =>
                 Array.isArray(group) ? (
                     <div key={group[0].key} className="flex flex-col gap-2">
                         <ListGroup>
@@ -538,7 +551,17 @@ function TypedFields({
                         />
                     ))
                 ) : (
-                    fieldFor(group, (field) => input(field))
+                    fieldFor(group, (field) =>
+                        field.key === 'dateOfBirth'
+                            ? input(field, {
+                                  inputMode: 'numeric',
+                                  autoComplete: 'bday',
+                                  placeholder: 'YYYY-MM-DD',
+                                  maxLength: 10,
+                                  onChange: (e) => typedChange(field.key, formatDateOfBirth(e.target.value)),
+                              })
+                            : input(field)
+                    )
                 )
             )}
         </div>

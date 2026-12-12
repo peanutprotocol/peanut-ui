@@ -39,14 +39,16 @@ function channelVersion(row, channelName) {
     return row.version.name
 }
 
+function compareCores(a, b) {
+    const x = a.split('.').map(Number)
+    const y = b.split('.').map(Number)
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2]
+}
+
 function highestRelease(names) {
     const cores = names.map((name) => name.split('-')[0])
-    cores.sort((a, b) => {
-        const x = a.split('.').map(Number),
-            y = b.split('.').map(Number)
-        return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]
-    })
-    return cores[0] ?? 'builtin'
+    cores.sort(compareCores)
+    return cores.at(-1) ?? 'builtin'
 }
 
 function required(env, name) {
@@ -69,10 +71,11 @@ export function verifyBundle(bundle, env) {
     const nativeFloor = required(env, 'NATIVE_FLOOR')
     // Bind the artifact to the exact main commit selected for this release.
     const sha = required(env, env.OTA_SOURCE_SHA === undefined ? 'GITHUB_SHA' : 'OTA_SOURCE_SHA')
-    // Native .0 records are shared, so their one server floor must be the
-    // stricter of the two compatible platform floors. OTA records are distinct
-    // even when their web assets are identical and use their platform floor.
-    const native = CORE.test(version) && version.endsWith('.0')
+    // A store build's record has a plain name and is shared, so its one server
+    // floor must be the stricter of the two compatible platform floors. OTA
+    // records carry -ios/-android, are distinct even when their web assets are
+    // identical, and use their platform floor.
+    const native = CORE.test(version)
     if (
         !CORE.test(core) ||
         (!native && (core.endsWith('.0') || version !== `${core}-${target}`)) ||
@@ -89,19 +92,12 @@ export function verifyBundle(bundle, env) {
     for (const floor of [android, ios]) {
         if (
             !CORE.test(floor) ||
-            !floor.endsWith('.0') ||
             floor.split('.')[0] !== core.split('.')[0] ||
-            (!iosBridge && !androidBridge && Number(floor.split('.')[1]) > Number(core.split('.')[1]))
+            (!iosBridge && !androidBridge && compareCores(floor, core) > 0)
         )
             throw new Error('invalid native floor')
     }
-    const sharedNativeFloor = [android, ios]
-        .sort((a, b) => {
-            const [aMajor, aBuild] = a.split('.').map(Number)
-            const [bMajor, bBuild] = b.split('.').map(Number)
-            return aMajor - bMajor || aBuild - bBuild
-        })
-        .at(-1)
+    const sharedNativeFloor = [android, ios].sort(compareCores).at(-1)
     if (native && nativeFloor !== sharedNativeFloor)
         throw new Error('shared native bundle must use the stricter platform floor')
     if (!native && nativeFloor !== (target === 'ios' ? ios : android))
@@ -337,14 +333,16 @@ export async function run(mode, { env = process.env, fetchImpl = fetch } = {}) {
         // Include failed/partial and deleted platform uploads: their names
         // remain reserved. The 1.5.1000+ iOS and 1.6.1000+ Android bridge
         // lanes are internal compatibility IDs, not public release numbers.
-        // Exclude staging's commit-count version sequence too.
+        // A plain name is a store build's record, except staging's: it is
+        // plain too, and its last number is the ~10k commit count, which no
+        // production line reaches.
         names.push(
             ...(await bundles())
                 .map((row) => row.name)
                 .filter(
                     (name) =>
                         (/^\d+\.\d+\.\d+-(ios|android)$/.test(name) ||
-                            (includeNative && CORE.test(name ?? '') && name.endsWith('.0'))) &&
+                            (includeNative && CORE.test(name ?? '') && Number(name.split('.')[2]) < 1000)) &&
                         !legacyBridgeVersion('ios', name) &&
                         !legacyBridgeVersion('android', name)
                 )
@@ -377,8 +375,7 @@ export async function run(mode, { env = process.env, fetchImpl = fetch } = {}) {
             await verifyCandidate()
             return `Verified bundle ${await bundle()}`
         case 'existing-native':
-            if (!CORE.test(env.VERSION ?? '') || !env.VERSION.endsWith('.0'))
-                throw new Error('expected native .0 version')
+            if (!CORE.test(env.VERSION ?? '')) throw new Error('expected a plain native X.Y.Z version')
             return bundle({ allowMissing: true })
         case 'current-version': {
             const name = PRODUCTION_CHANNELS[platform(env)]
@@ -406,7 +403,7 @@ export async function run(mode, { env = process.env, fetchImpl = fetch } = {}) {
         case 'current-release':
             return highestRelease(await releaseNames())
         case 'reserved-release':
-            // The store build also counts past a plain native `.0` record that
+            // The store build also counts past a plain store-build record that
             // never reached a channel: a run that uploaded it and then failed
             // before promotion. Reusing that number fails the exact-source check
             // after both store uploads.

@@ -24,6 +24,11 @@ const model: ReceiptPdfModel = {
         { label: 'Date', value: 'August 20, 2026 - 15:22 UTC' },
         { label: 'Type', value: 'Withdraw' },
         { label: 'Status', value: 'Completed' },
+        {
+            label: 'From',
+            value: 'demo',
+            note: 'Sent via Pix by AVENIA SOCIEDADE PRESTADORA DE SERVICOS DE ATIVOS VIRTUAIS LTDA (CNPJ 50.224.164/0001-70), through its bank Stark Bank.',
+        },
         { label: 'To', value: 'kkonrad' },
         { label: 'Fee', value: '0.5' },
         { label: 'IBAN', value: 'ES91 **** **** **** **** 1332' },

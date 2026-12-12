@@ -3,6 +3,7 @@
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { MESSAGE_PARAM, readMessageType } from '@/utils/notification-message'
 import { UTM_MEDIUMS } from '@/utils/utm.utils'
+import { useSelectedLayoutSegment } from 'next/navigation'
 import { parseAsString, useQueryStates } from 'nuqs'
 import posthog from 'posthog-js'
 import { useEffect } from 'react'
@@ -19,6 +20,8 @@ const EmailClickCapture = () => {
         utm_medium: parseAsString,
         support: parseAsString,
     })
+    // null only on the root page: on native, a full load at a deep link boots there and routes on (RootRedirect)
+    const segment = useSelectedLayoutSegment()
 
     useEffect(() => {
         if (!msg) return
@@ -26,10 +29,16 @@ const EmailClickCapture = () => {
         if (message && utm_medium === UTM_MEDIUMS.EMAIL) {
             posthog.capture(ANALYTICS_EVENTS.NOTIFICATION_CLICKED, { msg: message, channel: UTM_MEDIUMS.EMAIL })
         }
+    }, [msg, utm_medium])
+
+    useEffect(() => {
+        if (!msg) return
         // SupportDeepLink removes msg with support=open in one router write; a write here would cancel it
         if (support === 'open') return
+        // a write now would cancel the root page's navigation and leave a blank screen (TASK-25775)
+        if (segment === null) return
         void setQuery({ [MESSAGE_PARAM]: null })
-    }, [msg, utm_medium, support, setQuery])
+    }, [msg, support, segment, setQuery])
 
     return null
 }

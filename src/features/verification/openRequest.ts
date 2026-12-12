@@ -1,3 +1,4 @@
+import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
 import { statusWord } from '@/features/kyc-features/report'
 import type { FeatureReport } from '@/types/capabilities'
@@ -17,6 +18,8 @@ export function openRequestHref(report: FeatureReport | undefined): string {
         return statusWord(entry) === 'action_needed'
     })
     if (account) return verificationHref('account', account)
+    if (report.bank.informationRequest?.state === 'open')
+        return informationRequestHref(report.bank.informationRequest.id)
     if (statusWord(report.card) === 'action_needed') return CARD_HREF
     return '/home'
 }

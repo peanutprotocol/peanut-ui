@@ -15,10 +15,11 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 
 // ---------- module-level mocks ----------
 
+const mockRouterPush = jest.fn()
 const mockRouterReplace = jest.fn()
 jest.mock('next/navigation', () => ({
     useParams: () => ({ country: 'us' }),
-    useRouter: () => ({ push: jest.fn(), replace: mockRouterReplace, back: jest.fn(), prefetch: jest.fn() }),
+    useRouter: () => ({ push: mockRouterPush, replace: mockRouterReplace, back: jest.fn(), prefetch: jest.fn() }),
 }))
 
 jest.mock('@tanstack/react-query', () => ({
@@ -225,8 +226,28 @@ jest.mock('@/app/actions/offramp', () => ({
 // gateFor is a fresh function each render, so the hook's gate memo recomputes.
 let mockGateKind: string = 'ready'
 let mockAdvisory: { effectiveDate: string; actionKey: string; requirementKey?: string } | undefined
+let mockInformationRequestId: string | undefined
+let mockCapabilitiesBankRequest:
+    | {
+          id: string
+          provider: 'bridge'
+          state: 'open'
+          deadline: string | null
+          onExpiry: 'pause_account'
+          itemCount: number
+      }
+    | undefined
 jest.mock('@/hooks/useCapabilities', () => ({
-    useCapabilities: () => ({ gateFor: () => ({ kind: mockGateKind, advisory: mockAdvisory }) }),
+    useCapabilities: () => ({
+        capabilities: mockCapabilitiesBankRequest
+            ? { features: { bank: { state: 'on', accounts: {}, informationRequest: mockCapabilitiesBankRequest } } }
+            : undefined,
+        gateFor: () => ({
+            kind: mockGateKind,
+            advisory: mockAdvisory,
+            ...(mockInformationRequestId ? { informationRequestId: mockInformationRequestId } : {}),
+        }),
+    }),
 }))
 
 const mockSendMoney = jest.fn()
@@ -1255,5 +1276,40 @@ describe('useBridgeOfframpFlow — a lost answer is read back, never sent again'
 
         expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
         expect(mockSendMoney).toHaveBeenCalledTimes(1)
+    })
+
+    it('falls back to open bank informationRequest deadline for advisoryDeadline when gate has no advisory', () => {
+        const dueSoon = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+        mockGateKind = 'ready'
+        mockAdvisory = undefined
+        mockInformationRequestId = undefined
+        mockCapabilitiesBankRequest = {
+            id: 'creq_withdraw_1',
+            provider: 'bridge',
+            state: 'open',
+            deadline: dueSoon,
+            onExpiry: 'pause_account',
+            itemCount: 1,
+        }
+        const view = renderFlow({ amount: '50', step: 'review' })
+        expect(view.result.current.advisoryDeadline).toBe(dueSoon)
+        mockCapabilitiesBankRequest = undefined
+    })
+
+    it('routes an information-request gate directly to the request flow on withdraw confirm', async () => {
+        armHappyOfframp()
+        mockGateKind = 'fixable-rejection'
+        mockInformationRequestId = 'creq_withdraw_2'
+        mockCapabilitiesBankRequest = undefined
+        const view = renderFlow({ amount: '50', step: 'review' })
+
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+
+        expect(mockRouterPush).toHaveBeenCalledWith('/settings/verification/request?request=creq_withdraw_2')
+        expect(mockCreateOfframp).not.toHaveBeenCalled()
+        mockGateKind = 'ready'
+        mockInformationRequestId = undefined
     })
 })

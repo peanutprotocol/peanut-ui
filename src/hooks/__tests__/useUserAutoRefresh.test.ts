@@ -309,4 +309,44 @@ describe('useUserAutoRefresh', () => {
         hiddenSpy.mockRestore()
         visibilitySpy.mockRestore()
     })
+
+    it('does not interval-poll during inReview manual checks, but immediately refetches on foreground resume', async () => {
+        const fetchUser = jest.fn().mockResolvedValue(null)
+        const inReviewUser = {
+            capabilities: {
+                rails: [],
+                nextActions: [],
+                restrictions: [],
+                features: {
+                    qr: { state: 'on' },
+                    card: { state: 'ready' },
+                    bank: {
+                        state: 'setting_up',
+                        inReview: true,
+                        accounts: { USD: { state: 'setting_up', inReview: true } },
+                    },
+                    local: { state: 'refused', accounts: {} },
+                },
+            },
+        } as unknown as IUserProfile
+
+        const visibilitySpy = jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+        renderHook(() => useUserAutoRefresh({ user: inReviewUser, fetchUser }))
+
+        // No interval ticks while waiting on manual review
+        await act(async () => {
+            jest.advanceTimersByTime(30_000)
+            await Promise.resolve()
+        })
+        expect(fetchUser).not.toHaveBeenCalled()
+
+        // Returning to the app after a push notification refetches immediately
+        await act(async () => {
+            document.dispatchEvent(new Event('visibilitychange'))
+            await Promise.resolve()
+            await Promise.resolve()
+        })
+        expect(fetchUser).toHaveBeenCalledTimes(1)
+        visibilitySpy.mockRestore()
+    })
 })

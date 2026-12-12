@@ -14,6 +14,7 @@ import { ReceiptAttachmentRow } from './ReceiptAttachmentRow'
 import { ReceiptTokenRows } from '@/components/TransactionDetails/ReceiptTokenRows'
 import { receiptDataRowCardClassName } from '@/components/TransactionDetails/receipt-data-row-layout'
 import { type ReceiptViewModel } from '@/components/TransactionDetails/useReceiptViewModel'
+import { pixPayoutPayer } from '@/components/TransactionDetails/pix-payout-rows'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { useReceiptDateFormatter } from '@/components/TransactionDetails/useReceiptDateFormatter'
 import {
@@ -127,6 +128,14 @@ export function ReceiptDetailsCard({
 
     const feeDisplay = transaction.fee !== undefined ? formatBankAmount(transaction.fee, 'USD') : 'N/A'
     const rewardsPaidBack = transaction.extraDataForDrawer?.rewardsPaidBack
+    const pixPayer = pixPayoutRows?.from ? pixPayoutPayer(vm.providerId) : null
+    const fromMoreInfoText = pixPayer
+        ? t('rows.pixPayerNote', {
+              legalName: pixPayer.legalName,
+              taxId: pixPayer.taxId,
+              bank: pixPayer.bank,
+          })
+        : undefined
     const providerRow = rowVisibilityConfig.provider && vm.providerId && (
         <ProviderRow
             providerId={vm.providerId}
@@ -149,6 +158,8 @@ export function ReceiptDetailsCard({
                 {rowVisibilityConfig.from && (
                     <DataRow
                         label={t('rows.from')}
+                        moreInfoText={fromMoreInfoText}
+                        moreInfoTestId={fromMoreInfoText ? 'pix-payer-info' : undefined}
                         value={
                             pixPayoutRows?.from ??
                             transaction.extraDataForDrawer?.payerName ??

@@ -26,6 +26,7 @@ import { useIdentityCheckStart } from '@/features/paperwork-verification/useIden
 import { UNKNOWN_REPORT } from '@/features/kyc-features/report'
 import { signupIntentsOf } from '@/features/kyc-features/reportFields'
 import { addMoneyRow, firstPaymentCardWord, idCheckRow, postalStepCard } from '@/features/home/homeVerification'
+import { useOpenBankAccounts } from '@/features/home/useOpenBankAccounts'
 import { PostalStepCard } from '@/features/home/components/PostalStepCard'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
@@ -78,15 +79,16 @@ export default function ActivationCTAs({
     // The checklist's Verify row: the same start the sign-up Verify start offers.
     const identityCheck = useIdentityCheckStart(kycFlow)
 
+    const openBankAccounts = useOpenBankAccounts(isVerified && !onboarding.addMoneyDone)
     const verification = useMemo((): ChecklistVerification => {
         const report = capabilities.features ?? UNKNOWN_REPORT
         const intents = signupIntentsOf(user)
         return {
             idRow: idCheckRow({ verify: onboarding.verify, identity, isTerminalFailure }),
-            addMoney: addMoneyRow({ report, intents, identityVerified: isVerified }),
+            addMoney: addMoneyRow({ report, intents, identityVerified: isVerified, openBankAccounts }),
             cardWord: firstPaymentCardWord({ report, intents, identityVerified: isVerified }),
         }
-    }, [capabilities.features, user, onboarding.verify, identity, isTerminalFailure, isVerified])
+    }, [capabilities.features, user, onboarding.verify, identity, isTerminalFailure, isVerified, openBankAccounts])
     const postalAccount = useMemo(
         () => postalStepCard({ report: capabilities.features ?? UNKNOWN_REPORT, identityVerified: isVerified }),
         [capabilities.features, isVerified]

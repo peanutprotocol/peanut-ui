@@ -12,9 +12,14 @@ import {
     type UserCapabilities,
 } from '@/types/capabilities'
 import { readInformationRequests, withInformationRequests } from '@/services/information-requests'
+import {
+    applySubmittedProviderActions,
+    reconcileSubmittedProviderActions,
+    useSubmittedProviderActionKeys,
+} from '@/hooks/useSubmittedProviderActions'
 import { capabilityStateForProfile, deriveGate, type GateScope, type GateState } from '@/utils/capability-gate'
 import type { RailChannel } from '@/types/capabilities'
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 
 /**
  * Single selector over the backend-computed capability model. ALL KYC/rail
@@ -103,14 +108,25 @@ export interface UseCapabilitiesResult {
 
 export function useCapabilities(): UseCapabilitiesResult {
     const { user, isFetchingUser } = useAuth()
+    const userId = user?.user?.userId
+    const submittedActionKeys = useSubmittedProviderActionKeys(userId)
 
     const rawCapabilities = user?.capabilities ?? EMPTY_CAPABILITIES
+    useEffect(() => {
+        reconcileSubmittedProviderActions(userId, rawCapabilities.features, rawCapabilities.nextActions)
+    }, [userId, rawCapabilities.features, rawCapabilities.nextActions])
+
     // A provider's request for more information sits on the accounts it holds, so every status word reads it.
+    // Recently submitted Sumsub provider actions project to "Under review" until /users/me catches up.
     const capabilities = useMemo(() => {
+        if (!rawCapabilities.features) return rawCapabilities
         const requests = readInformationRequests(rawCapabilities)
-        if (!requests.length || !rawCapabilities.features) return rawCapabilities
-        return { ...rawCapabilities, features: withInformationRequests(rawCapabilities.features, requests) }
-    }, [rawCapabilities])
+        const withRequests = requests.length
+            ? withInformationRequests(rawCapabilities.features, requests)
+            : rawCapabilities.features
+        const projected = applySubmittedProviderActions(withRequests, rawCapabilities.nextActions, submittedActionKeys)
+        return projected === rawCapabilities.features ? rawCapabilities : { ...rawCapabilities, features: projected }
+    }, [rawCapabilities, submittedActionKeys])
     const { rails, nextActions, restrictions } = capabilities
     // The gate's "identity verified" precondition reads the second read-model
     // directly (NOT useVerification().hasAnyEnabledRail — that's any-rail-enabled
@@ -198,8 +214,15 @@ export function useCapabilities(): UseCapabilitiesResult {
 
     const gateFor = useCallback(
         (op: RailOperation, scope?: GateScope): GateState =>
-            deriveGate(capabilityStateForProfile(user, isFetchingUser), op, scope),
-        [user, isFetchingUser]
+            deriveGate(
+                {
+                    ...capabilityStateForProfile(user ? { ...user, capabilities } : user, isFetchingUser),
+                    features: capabilities.features,
+                },
+                op,
+                scope
+            ),
+        [user, capabilities, isFetchingUser]
     )
 
     const bankRails = useCallback(

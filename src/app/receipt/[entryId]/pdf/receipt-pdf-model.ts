@@ -16,7 +16,7 @@ import {
     receiptDepositFee,
     receiptProviderFee,
 } from '@/components/TransactionDetails/receipt-conversion.utils'
-import { pixPayoutRows } from '@/components/TransactionDetails/pix-payout-rows'
+import { pixPayoutPayer, pixPayoutRows } from '@/components/TransactionDetails/pix-payout-rows'
 import type { WirePerson } from '@/lib/person/person.types'
 import { printableAddress } from '@/utils/general.utils'
 import { formatBankAmount } from '@/utils/currency'
@@ -31,6 +31,8 @@ export type PdfTranslate = (key: string, values?: Record<string, string | number
 export interface ReceiptPdfRow {
     label: string
     value: string
+    /** short note under the value (e.g. which provider bank sends a Pix payout) */
+    note?: string
 }
 
 /** The requester, when the route confirmed they own the entry. */
@@ -115,8 +117,8 @@ export function buildReceiptPdfModel(
     owner?: ReceiptPdfOwner | null
 ): ReceiptPdfModel {
     const rows: ReceiptPdfRow[] = []
-    const push = (label: string, value: string | undefined | null) => {
-        if (value) rows.push({ label, value })
+    const push = (label: string, value: string | undefined | null, note?: string) => {
+        if (value) rows.push(note ? { label, value, note } : { label, value })
     }
 
     const drawer = transaction.extraDataForDrawer
@@ -146,10 +148,22 @@ export function buildReceiptPdfModel(
               : undefined
     push(t('transaction.officialReceipt.pdf.status'), statusLabel)
 
+    // without the owner's residence bridge gets its brand-only record
+    const providerId = providerIdForTransaction(transaction, owner?.residence)
+    const provider = providerId ? PROVIDERS[providerId] : undefined
+
     // An Avenia Pix payout names both parties from the receipt's own row config (pixPayoutRows).
     const pixRows = pixPayoutRows(transaction, owner?.person)
     if (pixRows) {
-        push(t('transaction.officialReceipt.pdf.from'), pixRows.from)
+        const pixPayer = pixPayoutPayer(providerId)
+        const fromNote = pixPayer
+            ? t('transaction.rows.pixPayerNote', {
+                  legalName: pixPayer.legalName,
+                  taxId: pixPayer.taxId,
+                  bank: pixPayer.bank,
+              })
+            : undefined
+        push(t('transaction.officialReceipt.pdf.from'), pixRows.from, fromNote)
         push(t('transaction.rows.to'), pixRows.to)
     } else {
         // Counterparty: FE-generated labels localize via nameKey; raw counterparty
@@ -210,9 +224,6 @@ export function buildReceiptPdfModel(
         push(t('transaction.rows.fee'), formatBankAmount(transaction.fee, 'USD'))
     }
 
-    // without the owner's residence bridge gets its brand-only record
-    const providerId = providerIdForTransaction(transaction, owner?.residence)
-    const provider = providerId ? PROVIDERS[providerId] : undefined
     if (provider) {
         push(
             t(providerId === 'third-national' ? 'provider.label.cardProvider' : 'provider.label.provider'),

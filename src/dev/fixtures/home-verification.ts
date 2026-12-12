@@ -142,6 +142,16 @@ const CASES: Record<string, Case> = {
         state: { residence: 'AR', local: ON, bank: { USD: ON, EUR: ADDRESS }, held: [usdAccount] },
         intent: 'bank',
     },
+    'eur-account-ready': {
+        about: 'First bank account opened at $0 balance: Add money names the ready EUR account and opens its details.',
+        state: { residence: 'DE', bank: { USD: ON, EUR: ON }, held: [eurAccount] },
+        intent: 'bank',
+    },
+    'bank-approved': {
+        about: 'Bank accounts just approved at $0 balance before opening a currency account.',
+        state: { residence: 'DE', bank: { USD: ON, EUR: ON } },
+        intent: 'bank',
+    },
     'address-needed': {
         about: 'Proof of address needed: Add money reads "USD account · Action needed" in yellow and opens the step.',
         state: { residence: 'DE', bank: { USD: ADDRESS, EUR: ADDRESS } },

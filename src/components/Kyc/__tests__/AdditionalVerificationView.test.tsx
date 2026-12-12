@@ -338,7 +338,7 @@ describe('AdditionalVerificationView', () => {
         render(<AdditionalVerificationView />)
         expect(screen.getByTestId('hosted-task-native-instead')).toHaveTextContent(/upload the document in the app/i)
         expect(screen.queryByTestId('hosted-task-done')).not.toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: /go to profile/i }))
+        fireEvent.click(screen.getByRole('button', { name: /go to verification/i }))
         expect(mockRouterReplace).toHaveBeenCalledWith('/settings/verification?verification=accounts')
     })
 
@@ -373,12 +373,15 @@ describe('AdditionalVerificationView', () => {
             mockRails = [poaRail]
         })
 
-        it('beside the upload, offers the selfie on the partner page with its own words and asks for nothing else', () => {
+        it('beside the upload, offers the selfie on the provider page with a return hint and asks for nothing else', () => {
             render(<AdditionalVerificationView />)
             expect(screen.queryByTestId('hosted-task-native-instead')).not.toBeInTheDocument()
             expect(
-                screen.getByText(/accepts a selfie on its page in place of the proof of address/i)
+                screen.getByText(/our provider accepts a selfie on its page in place of the proof of address/i)
             ).toBeInTheDocument()
+            expect(screen.getByTestId('hosted-selfie-return-hint')).toHaveTextContent(
+                /close the browser page to return to peanut/i
+            )
             // the selfie replaces the document: no proof of address and no ID on the list
             expect(screen.getByText('Live photo')).toBeInTheDocument()
             expect(screen.queryByText('Recent proof')).not.toBeInTheDocument()
@@ -387,6 +390,49 @@ describe('AdditionalVerificationView', () => {
             expect(screen.queryByTestId('kyc-prep-single-session')).not.toBeInTheDocument()
             expect(screen.queryByRole('button', { name: /i have these, start/i })).not.toBeInTheDocument()
             expect(screen.getByRole('button', { name: 'Continue verification' })).toBeEnabled()
+        })
+
+        it('shows Selfie received while Bridge is still reviewing after the selfie task clears', () => {
+            const { rerender } = render(<AdditionalVerificationView />)
+            mockNextActions = []
+            mockRails = [
+                {
+                    id: 'bridge.sepa_eu',
+                    provider: 'bridge',
+                    method: 'SEPA_EU',
+                    channel: 'bank',
+                    country: 'EU',
+                    currency: 'EUR',
+                    status: 'pending',
+                },
+            ]
+            rerender(<AdditionalVerificationView />)
+            const card = screen.getByTestId('hosted-task-done')
+            expect(card).toHaveAttribute('data-state', 'selfieInReview')
+            expect(card).toHaveTextContent('Selfie received')
+            expect(card).toHaveTextContent(/our provider is reviewing your request/i)
+            expect(card).not.toHaveTextContent(/nothing left to do here/i)
+        })
+
+        it('shows Bank accounts available and routes to /add-money when Bridge approved', () => {
+            mockNextActions = []
+            mockRails = [
+                {
+                    id: 'bridge.sepa_eu',
+                    provider: 'bridge',
+                    method: 'SEPA_EU',
+                    channel: 'bank',
+                    country: 'EU',
+                    currency: 'EUR',
+                    status: 'enabled',
+                },
+            ]
+            render(<AdditionalVerificationView />)
+            const card = screen.getByTestId('hosted-task-done')
+            expect(card).toHaveAttribute('data-state', 'ready')
+            expect(card).toHaveTextContent('Bank accounts available')
+            fireEvent.click(screen.getByRole('button', { name: 'Open an account' }))
+            expect(mockRouterReplace).toHaveBeenCalledWith('/add-money')
         })
 
         it('starts the hosted check, which the API opens on the dedicated link', async () => {

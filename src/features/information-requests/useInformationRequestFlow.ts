@@ -1,11 +1,21 @@
 'use client'
 
 import { useAuth } from '@/context/authContext'
+import { initialValues, withEmploymentStatus } from '@/features/paperwork-verification/paperworkVerification.utils'
 import { fetchInformationRequest, sendInformationRequestAnswers } from '@/services/information-requests'
 import { useQuery } from '@tanstack/react-query'
 import { parseAsString, useQueryStates } from 'nuqs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { forgetAnswerTexts, keepAnswerTexts, readAnswerTexts, type AnswerTexts } from './answerTextDraft'
+import {
+    forgetAnswerFields,
+    forgetAnswerTexts,
+    keepAnswerFields,
+    keepAnswerTexts,
+    readAnswerFields,
+    readAnswerTexts,
+    type AnswerFields,
+    type AnswerTexts,
+} from './answerTextDraft'
 import { imageSize } from './imageSize'
 import {
     afterCheck,
@@ -49,11 +59,33 @@ export function useInformationRequestFlow() {
     const step = flowStep(stepValue, items.length)
 
     const [texts, setTexts] = useState<AnswerTexts>({})
-    // the account is known after the first render: the session's draft loads then
-    useEffect(() => setTexts(readAnswerTexts(userId, requestId)), [userId, requestId])
+    const [fieldDrafts, setFieldDrafts] = useState<AnswerFields>({})
     const [files, setFiles] = useState<Record<string, File[]>>({})
     const [fileError, setFileError] = useState<{ itemId: string; problem: FileProblem } | null>(null)
+    const [fieldErrors, setFieldErrors] = useState<Record<string, Record<string, string>>>({})
     const [sendStatus, setStatus] = useState<SendStatus>({ kind: 'ready' })
+    const hydratedScopeRef = useRef<string | null>(null)
+    const scopeKey = userId && requestId ? `${userId}:${requestId}` : null
+
+    useEffect(() => {
+        hydratedScopeRef.current = null
+        setTexts({})
+        setFieldDrafts({})
+        setFiles({})
+        setFileError(null)
+        setFieldErrors({})
+        setStatus({ kind: 'ready' })
+    }, [userId, requestId])
+
+    // Hydrate once per (userId, requestId) when request.version lands so a later version bump from
+    // `items_changed` in the same session keeps the user's in-memory answers intact.
+    useEffect(() => {
+        if (!scopeKey || !request?.version) return
+        if (hydratedScopeRef.current === scopeKey) return
+        hydratedScopeRef.current = scopeKey
+        setTexts(readAnswerTexts(userId, requestId, request.version))
+        setFieldDrafts(readAnswerFields(userId, requestId, request.version))
+    }, [scopeKey, userId, requestId, request?.version])
     // a refusal the API recorded holds after a reload too: the user must not answer and send again
     const status: SendStatus =
         sendStatus.kind === 'ready' && request && refusedByProvider(request) ? { kind: 'refused' } : sendStatus
@@ -64,33 +96,71 @@ export function useInformationRequestFlow() {
         (itemId: string, text: string) =>
             setTexts((current) => {
                 const next = { ...current, [itemId]: text }
-                keepAnswerTexts(userId, requestId, next)
+                keepAnswerTexts(userId, requestId, next, request?.version)
                 return next
             }),
-        [userId, requestId]
+        [userId, requestId, request?.version]
+    )
+
+    const fields = useMemo<AnswerFields>(() => {
+        const out: AnswerFields = {}
+        for (const item of items) {
+            if (!item.fields?.length) continue
+            const defaults = initialValues(item.fields, request?.residence ?? null)
+            out[item.id] = { ...defaults, ...fieldDrafts[item.id] }
+        }
+        return out
+    }, [items, request?.residence, fieldDrafts])
+
+    const setField = useCallback(
+        (itemId: string, key: string, value: string) => {
+            const itemFields = items.find((item) => item.id === itemId)?.fields
+            setFieldDrafts((current) => {
+                const defaults = itemFields ? initialValues(itemFields, request?.residence ?? null) : {}
+                const merged = { ...defaults, ...current[itemId] }
+                const updated =
+                    key === 'employmentStatus' && itemFields
+                        ? withEmploymentStatus(itemFields, merged, value)
+                        : { ...merged, [key]: value }
+                const next = { ...current, [itemId]: updated }
+                keepAnswerFields(userId, requestId, next, request?.version)
+                return next
+            })
+            setFieldErrors((current) => {
+                const itemErrors = current[itemId]
+                if (!itemErrors || !(key in itemErrors)) return current
+                const { [key]: _removed, ...rest } = itemErrors
+                return { ...current, [itemId]: rest }
+            })
+        },
+        [items, request?.residence, request?.version, requestId, userId]
     )
 
     /**
-     * Adds the files the provider takes, up to three an item; the first one it does not take says why. A JPG
-     * or PNG too small to read is refused here, so the user does not learn it at send time.
+     * Adds the files the provider takes, up to the item's cap (default 3); the first one it does not take says why.
+     * A JPG or PNG too small to read is refused here, so the user does not learn it at send time.
      */
-    const addFiles = useCallback(async (itemId: string, picked: readonly File[]) => {
-        const checked = await Promise.all(
-            picked.map(async (file): Promise<{ file: File; problem: FileProblem | null }> => {
-                const problem = fileProblem(file)
-                if (problem || !measurable(file)) return { file, problem }
-                return { file, problem: imageTooSmall(await imageSize(file)) ? 'image_too_small' : null }
+    const addFiles = useCallback(
+        async (itemId: string, picked: readonly File[]) => {
+            const checked = await Promise.all(
+                picked.map(async (file): Promise<{ file: File; problem: FileProblem | null }> => {
+                    const problem = fileProblem(file)
+                    if (problem || !measurable(file)) return { file, problem }
+                    return { file, problem: imageTooSmall(await imageSize(file)) ? 'image_too_small' : null }
+                })
+            )
+            const problem = checked.find((entry) => entry.problem)?.problem ?? null
+            setFileError(problem ? { itemId, problem } : null)
+            const accepted = checked.filter((entry) => !entry.problem).map((entry) => entry.file)
+            if (!accepted.length) return
+            const itemMaxFiles = items.find((item) => item.id === itemId)?.maxFiles
+            setFiles((current) => {
+                const held = current[itemId] ?? []
+                return { ...current, [itemId]: [...held, ...accepted.slice(0, filesLeft(held, itemMaxFiles))] }
             })
-        )
-        const problem = checked.find((entry) => entry.problem)?.problem ?? null
-        setFileError(problem ? { itemId, problem } : null)
-        const accepted = checked.filter((entry) => !entry.problem).map((entry) => entry.file)
-        if (!accepted.length) return
-        setFiles((current) => {
-            const held = current[itemId] ?? []
-            return { ...current, [itemId]: [...held, ...accepted.slice(0, filesLeft(held))] }
-        })
-    }, [])
+        },
+        [items]
+    )
 
     const removeFile = useCallback((itemId: string, index: number) => {
         setFileError(null)
@@ -101,6 +171,11 @@ export function useInformationRequestFlow() {
 
     const finish = useCallback(() => {
         forgetAnswerTexts(userId, requestId)
+        forgetAnswerFields(userId, requestId)
+        setTexts({})
+        setFieldDrafts({})
+        setFileError(null)
+        setFieldErrors({})
         setFiles({})
         // the accounts' word comes from `/users/me`: read it again, so every row says Under review
         void fetchUser()
@@ -126,12 +201,17 @@ export function useInformationRequestFlow() {
         sending.current = true
         setIsSending(true)
         try {
-            const outcome = await sendInformationRequestAnswers(request, answersToSend(items, texts, files))
-            const { status: next, itemProblem } = afterSend(outcome)
+            const outcome = await sendInformationRequestAnswers(request, answersToSend(items, texts, files, fields))
+            const { status: next, itemProblem, itemFieldErrors } = afterSend(outcome)
             if (next.kind === 'sent') return finish()
             if (itemProblem) {
                 setFileError(itemProblem)
                 const index = items.findIndex((item) => item.id === itemProblem.itemId)
+                if (index >= 0) goTo({ kind: 'item', index })
+            }
+            if (itemFieldErrors) {
+                setFieldErrors((current) => ({ ...current, [itemFieldErrors.itemId]: itemFieldErrors.fieldErrors }))
+                const index = items.findIndex((item) => item.id === itemFieldErrors.itemId)
                 if (index >= 0) goTo({ kind: 'item', index })
             }
             if (next.kind === 'checking') return void (await check(next.after))
@@ -140,7 +220,7 @@ export function useInformationRequestFlow() {
             sending.current = false
             setIsSending(false)
         }
-    }, [check, files, finish, goTo, items, request, texts])
+    }, [check, fields, files, finish, goTo, items, request, texts])
 
     return {
         requestId,
@@ -153,6 +233,9 @@ export function useInformationRequestFlow() {
         goTo,
         texts,
         setText,
+        fields,
+        setField,
+        fieldErrors,
         files,
         addFiles,
         removeFile,

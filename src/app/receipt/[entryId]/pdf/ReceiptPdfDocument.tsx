@@ -106,7 +106,9 @@ const styles = StyleSheet.create({
     },
     lastRow: { borderBottomWidth: 0 },
     rowLabel: { color: grey, maxWidth: 88 },
-    rowValue: { width: 370, textAlign: 'right', fontSize: 8.5, fontWeight: 600 },
+    rowValueCol: { width: 370 },
+    rowValue: { textAlign: 'right', fontSize: 8.5, fontWeight: 600 },
+    rowNote: { textAlign: 'right', fontSize: 7.5, color: grey, marginTop: 2 },
     providerNote: { fontSize: 7.5, color: grey },
     providerName: { fontWeight: 600, color: PDF_TOKENS.foregroundPrimary, marginTop: 4 },
 })
@@ -146,7 +148,10 @@ export function ReceiptPdfDocument({ model }: { model: ReceiptPdfModel }) {
                             style={index === model.rows.length - 1 ? [styles.row, styles.lastRow] : styles.row}
                         >
                             <Text style={styles.rowLabel}>{row.label}</Text>
-                            <Text style={styles.rowValue}>{breakableIdentifier(row.value)}</Text>
+                            <View style={styles.rowValueCol}>
+                                <Text style={styles.rowValue}>{breakableIdentifier(row.value)}</Text>
+                                {row.note && <Text style={styles.rowNote}>{row.note}</Text>}
+                            </View>
                         </View>
                     ))}
                 </View>

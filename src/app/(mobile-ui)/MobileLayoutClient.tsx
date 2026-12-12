@@ -42,6 +42,7 @@ import { useVerifyShell } from '@/utils/verify-shell'
 import { AttentionProvider } from '@/features/attention/AttentionProvider'
 import { AttentionInterrupt } from '@/features/attention/AttentionInterrupt'
 import { BankWithdrawKycDraftProvider } from '@/features/withdraw/BankWithdrawKycDraft'
+import { BankReadyToastHost } from '@/features/add-money/verified/BankReadyToastHost'
 import { VerificationDrawerHost } from '@/features/verification/components/VerificationDrawerHost'
 
 /**
@@ -290,6 +291,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                                 <SupportDeepLink />
                             </Suspense>
                             {/* the verification drawers and their gate steps, opened by URL from any page */}
+                            {isUserLoggedIn && !isVerify && <BankReadyToastHost />}
                             {isUserLoggedIn && (
                                 <Suspense fallback={null}>
                                     <VerificationDrawerHost />

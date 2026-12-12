@@ -360,7 +360,7 @@ describe('referral v3 invite prompt', () => {
     // with the switch off every trigger reads the one neutral ios title: the others name money and payments
     it.each(
         (['friend-reward', 'friend-step', 'deposit', 'third-payment'] as const).flatMap((trigger) =>
-            ['US', 'AR'].map((country) => [trigger, country] as const)
+            ['IN', 'AR'].map((country) => [trigger, country] as const)
         )
     )(
         'on ios with the money switch off a %s shows the twin: no reward, money, payment, points or offer (residence %s)',

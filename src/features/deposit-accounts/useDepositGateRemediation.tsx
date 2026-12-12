@@ -13,6 +13,7 @@ import { entryAction } from '@/features/kyc-features/report'
 import type { NextAction } from '@/types/capabilities'
 import {
     gateFromEntry,
+    gateRemedy,
     getGateReasonCode,
     getGateUserMessage,
     resolveKycModalVariant,
@@ -144,6 +145,21 @@ export function useDepositGateRemediation(): {
         }
     }, [sumsubFlow.showWrapper])
 
+    // If the live capability gate settles to a non-actionable state (under review,
+    // provisioning, or ready) while the remediation sheet is open — e.g. right after
+    // a Sumsub document upload or a background refresh — close the stale action sheet.
+    useEffect(() => {
+        if (!kycModalGate) return
+        const liveGate = gateFor('deposit', kycCorridor ? { railId: railIdFor(kycCorridor) } : { channel: 'bank' })
+        if (
+            liveGate.kind === 'pending' ||
+            liveGate.kind === 'waiting-on-provider' ||
+            (liveGate.kind === 'ready' && kycModalGate.kind !== 'restart-identity')
+        ) {
+            setKycModalGate(undefined)
+        }
+    }, [kycModalGate, kycCorridor, gateFor])
+
     const resolveGate = (gate: GateState, corridor?: DepositCorridor) => {
         setKycCorridor(corridor)
         if (
@@ -175,6 +191,17 @@ export function useDepositGateRemediation(): {
                 return
             case 'blocked-rejection':
                 gateActions.contactSupport(gate)
+                return
+            case 'fixable-rejection':
+                if (gateRemedy(gate) === 'information-request') {
+                    void gateActions.verify(gate, {
+                        provider: corridor && DEPOSIT_RAILS[corridor].provider === 'manteca' ? 'MANTECA' : 'BRIDGE',
+                        corridor,
+                    })
+                    return
+                }
+                kycModalOwner.current = owner
+                setKycModalGate(gate)
                 return
             default:
                 // needs-identity, needs-enrollment, fixable-rejection,

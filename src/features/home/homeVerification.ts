@@ -1,5 +1,5 @@
 import { MAIN_BANK_CURRENCIES, OTHER_BANK_CURRENCIES, TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
-import type { DepositAccountStatus } from '@/features/deposit-accounts/types'
+import type { DepositAccountStatus, DepositCorridor } from '@/features/deposit-accounts/types'
 import {
     accountEntry,
     accountWord,
@@ -120,23 +120,39 @@ const ADD_MONEY_ORDER: readonly Exclude<StatusWord, 'available'>[] = [
     'not_approved',
 ]
 
-/** The "Add money" row: today's line, or one declared account and its word. */
+/** An active standing bank account the user already opened, ready to receive a deposit. */
+export interface OpenBankAccount {
+    currency: string
+    corridor: DepositCorridor
+}
+
+/** The "Add money" row: today's line, an open standing account at $0, or one declared account and its word. */
 export type AddMoneyRow =
     | { kind: 'default' }
     | { kind: 'account'; account: HomeAccount; word: Exclude<StatusWord, 'available'> }
+    | { kind: 'open_account'; account: OpenBankAccount }
+    | { kind: 'open_accounts' }
 
 /**
  * The "Add money" row during onboarding (spec 6.1). Before the ID check it is today's line: the
- * accounts open after it. A declared account that works silences the row (rule 2), also while
- * another one asks for a document. Otherwise it names the first declared account, in the order
- * above; Action needed opens its step.
+ * accounts open after it. Once the user opens a standing bank account and still has $0 balance, the
+ * row names that open account and links straight to its bank details. Otherwise a declared account
+ * that works silences the row (rule 2), also while another one asks for a document; otherwise it
+ * names the first declared account, in the order above; Action needed opens its step.
  */
 export function addMoneyRow(input: {
     report: FeatureReport
     intents: SignupIntents | null
     identityVerified: boolean
+    openBankAccounts?: readonly OpenBankAccount[]
 }): AddMoneyRow {
     if (!input.identityVerified) return { kind: 'default' }
+    if (input.openBankAccounts && input.openBankAccounts.length === 1) {
+        return { kind: 'open_account', account: input.openBankAccounts[0] }
+    }
+    if (input.openBankAccounts && input.openBankAccounts.length > 1) {
+        return { kind: 'open_accounts' }
+    }
     const declared = declaredAccounts(input.report, input.intents)
     if (declared.some((account) => account.word === 'available')) return { kind: 'default' }
     for (const word of ADD_MONEY_ORDER) {

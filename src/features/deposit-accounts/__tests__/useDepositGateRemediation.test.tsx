@@ -258,6 +258,29 @@ describe('useDepositGateRemediation', () => {
         expect(modalVisible).toBe(false)
     })
 
+    it.each(['pending', 'waiting-on-provider', 'ready'] as const)(
+        'auto-closes the remediation modal when the live gate settles to %s',
+        (settledKind) => {
+            let remediation: Remediation | undefined
+            function Host() {
+                remediation = useDepositGateRemediation()
+                return <>{remediation.modals}</>
+            }
+            const { rerender } = render(<Host />)
+            act(() =>
+                remediation!.resolveGate(
+                    { kind: 'fixable-rejection', userMessage: null, actionKey: 'sumsub:proof_of_address' } as GateState,
+                    'ACH_US'
+                )
+            )
+            expect(modalVisible).toBe(true)
+
+            gateFor.mockImplementationOnce(() => ({ kind: settledKind }) as GateState)
+            rerender(<Host />)
+            expect(modalVisible).toBe(false)
+        }
+    )
+
     // One path from a corridor tap into verification, whichever screen the tap
     // came from: the corridor goes to the backend, which opens its level.
     it.each(DEPOSIT_RAIL_ORDER)('sends %s to verification as the corridor it is', async (corridor) => {

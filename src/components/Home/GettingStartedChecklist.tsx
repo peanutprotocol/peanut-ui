@@ -12,6 +12,7 @@ import Badge from '@/components/Global/Badges/Badge'
 import FirstPaymentChooser from '@/components/Home/FirstPaymentChooser'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useModalsContext } from '@/context/ModalsContext'
+import { BANK_HUB_PATH, bankAccountDetailsHref } from '@/features/add-money/addMoneyMethods'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import { useWallet } from '@/hooks/wallet/useWallet'
@@ -171,11 +172,18 @@ const GettingStartedChecklist = ({
                 onStartIdentityCheck?.()
             }
         }
-        // a request opens its step; every other state opens Add money
-        const openAddMoney = () =>
-            addMoney.kind === 'account' && accountNeedsAction
-                ? onAccountStep(addMoney.account.currency)
-                : router.push('/add-money')
+        // a request opens its step; an already-opened bank account at $0 goes straight to its details
+        const openAddMoney = () => {
+            if (addMoney.kind === 'account' && accountNeedsAction) {
+                onAccountStep(addMoney.account.currency)
+            } else if (addMoney.kind === 'open_account') {
+                router.push(bankAccountDetailsHref(addMoney.account.corridor))
+            } else if (addMoney.kind === 'open_accounts') {
+                router.push(BANK_HUB_PATH)
+            } else {
+                router.push('/add-money')
+            }
+        }
         // a QR cannot be paid with nothing in: the scanner was a dead end for 243 people (Release 171
         // replays, pattern 1), so money comes first. Before the ID check every Add money way says to verify
         // first, so the check comes first. A balance loading or refreshing keeps the scanner.
@@ -217,16 +225,20 @@ const GettingStartedChecklist = ({
                 // rather than offering a route that cannot deliver.
                 sub: addMoneyDone
                     ? t('addMoneyDone')
-                    : addMoney.kind === 'account'
-                      ? t('rowStatus', {
-                            name: accountName(addMoney.account.currency, addMoney.account.transfer),
-                            status: tRoot(STATUS_WORD_KEYS[addMoney.word]),
-                        })
-                      : restrictions.banking
-                        ? t('addMoneyRoutesNoBank')
-                        : depositAccountsEnabled
-                          ? t('addMoneyStandingAccounts')
-                          : t('addMoneyRoutes'),
+                    : addMoney.kind === 'open_account'
+                      ? t('addMoneyOpenAccount', { currency: addMoney.account.currency })
+                      : addMoney.kind === 'open_accounts'
+                        ? t('addMoneyOpenAccounts')
+                        : addMoney.kind === 'account'
+                          ? t('rowStatus', {
+                                name: accountName(addMoney.account.currency, addMoney.account.transfer),
+                                status: tRoot(STATUS_WORD_KEYS[addMoney.word]),
+                            })
+                          : restrictions.banking
+                            ? t('addMoneyRoutesNoBank')
+                            : depositAccountsEnabled
+                              ? t('addMoneyStandingAccounts')
+                              : t('addMoneyRoutes'),
                 done: addMoneyDone,
                 onTap: tap('add-money', openAddMoney),
             },

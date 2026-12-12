@@ -738,7 +738,7 @@ const pixReceiptSend = (key: keyof typeof PIX_RECEIPT_KEYS, viewer: PixReceiptVi
         },
     }
 }
-/** A completed withdrawal of R$503 to the user's own CPF key: the public copy carries no holder name. */
+/** A completed withdrawal of R$503 to the user's own CPF key: To shows the key holder returned by the lookup. */
 const pixReceiptOwnWithdrawal = (viewer: PixReceiptViewer, showFullName = false) => {
     const pixKey = PIX_RECEIPT_KEYS.cpf[viewer]
     return {
@@ -751,7 +751,7 @@ const pixReceiptOwnWithdrawal = (viewer: PixReceiptViewer, showFullName = false)
             publicReceipt: true,
             pixPayout: {
                 pixKey,
-                holderName: viewer === 'owner' ? 'DEMO USER' : null,
+                holderName: 'DEMO USER',
                 bankName: 'Banco Inter',
                 ownAccount: true,
                 endToEndId: AVENIA_E2E_ID,
@@ -3948,6 +3948,14 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'profile-accounts-pix-route-residence': {
+        capture: {
+            expectSelector: '[role="dialog"][data-state="open"][data-testid="closed-row-drawer"]',
+        },
+        route: '/dev/surfaces?s=deposit-pix-route-residence',
+        about: 'Closed Pix deposit row for a resident of Germany: deposits are unavailable, Pix payments remain available.',
+        responses: aveniaNonResidentResponses('enabled'),
+    },
     'setup-passkey': {
         route: '/dev/surfaces?s=06-c-passkey',
         about: 'Create a passkey after choosing kimchi, a Portuguese residence and a bank/card payment plan.',
@@ -4102,6 +4110,69 @@ export const FIXTURES: Record<string, Fixture> = {
         route: ADDITIONAL_VERIFICATION_ROUTE,
         about: 'The hosted check screen opened from "Take a selfie": the selfie on the partner page, in place of the proof of address.',
         responses: { 'GET /users/me': { capabilities: PROOF_OF_ADDRESS_OR_SELFIE_CAPABILITIES } },
+    },
+    'hosted-selfie-in-review': {
+        route: ADDITIONAL_VERIFICATION_ROUTE,
+        about: 'Returning to the hosted check screen after submitting the selfie while our provider reviews the request.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { status: 'verified', oneShot: true },
+                capabilities: {
+                    rails: [],
+                    nextActions: [],
+                    restrictions: [],
+                    features: {
+                        qr: { state: 'on' },
+                        local: {
+                            state: 'refused',
+                            reason: 'local_residence_unsupported',
+                            offered: false,
+                            accounts: {},
+                        },
+                        bank: {
+                            state: 'setting_up',
+                            inReview: true,
+                            accounts: {
+                                USD: { state: 'setting_up', inReview: true },
+                                EUR: { state: 'setting_up', inReview: true },
+                            },
+                        },
+                        card: { state: 'ready' },
+                    },
+                },
+            },
+        },
+    },
+    'hosted-selfie-ready': {
+        route: ADDITIONAL_VERIFICATION_ROUTE,
+        about: 'Returning to the hosted check screen once our provider approved the bank accounts.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { status: 'verified', oneShot: true },
+                capabilities: {
+                    rails: [],
+                    nextActions: [],
+                    restrictions: [],
+                    features: {
+                        qr: { state: 'on' },
+                        local: {
+                            state: 'refused',
+                            reason: 'local_residence_unsupported',
+                            offered: false,
+                            accounts: {},
+                        },
+                        bank: {
+                            state: 'on',
+                            accounts: {
+                                USD: { state: 'on' },
+                                EUR: { state: 'on' },
+                            },
+                        },
+                        card: { state: 'ready' },
+                    },
+                },
+            },
+        },
     },
     profile: { route: '/settings', about: 'Profile menu, verified user, card row present.' },
     // the rewards-v3- prefix turns the v3 rewards screen on, so the menu reads "Badges & points" and "Rewards" (B-7)
@@ -5140,7 +5211,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'pix-receipt-own-withdrawal-name-hidden': {
         route: `/history?tx=${AVENIA_WITHDRAWAL_ID}`,
-        about: "The receipt of a Pix withdrawal to the user's own key with Show full name off: From and To read the username.",
+        about: "The receipt of a Pix withdrawal to the user's own key with Show full name off: From reads the username, To reads the Pix key holder.",
         responses: {
             'GET /users/history': { entries: [pixReceiptOwnWithdrawal('owner')], hasMore: false },
             [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('owner'),
@@ -5149,7 +5220,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'pix-receipt-public-own-withdrawal': {
         route: pixReceiptPage(AVENIA_WITHDRAWAL_ID),
-        about: "The shared receipt page of a withdrawal to the user's own key: no legal name, From and To read the username.",
+        about: "The shared receipt page of a withdrawal to the user's own key: From reads the username, To reads the Pix key holder.",
         fails: ['GET /users/me'],
         responses: { [`GET /history/${AVENIA_WITHDRAWAL_ID}`]: pixReceiptOwnWithdrawal('public') },
         completeResponses: [`GET /history/${AVENIA_WITHDRAWAL_ID}`],

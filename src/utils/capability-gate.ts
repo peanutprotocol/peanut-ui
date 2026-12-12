@@ -30,10 +30,12 @@ import { IDENTITY_REGION_RESTRICTED_CODE } from '@/constants/kyc.consts'
 import {
     entryAction,
     IDENTITY_ACTION,
+    isBankPostalCodeStep,
     isUnmappedEntry,
     reportEntry,
     VERIFY_ACTION,
 } from '@/features/kyc-features/report'
+import { readInformationRequests, withInformationRequests } from '@/services/information-requests'
 
 /**
  * A non-blocking advisory pre-empt riding on a `ready` gate. An ENABLED rail can
@@ -94,6 +96,7 @@ export type GateState =
           reason?: CapabilityReason
           actionKey?: string
           nextAction?: NextAction
+          informationRequestId?: string
       }
     /** `byIdentity`: the identity check made the refusal (the report's `identity` action), not a rail or a residence */
     | { kind: 'blocked-rejection'; userMessage: string | null; reason?: CapabilityReason; byIdentity?: true }
@@ -448,10 +451,16 @@ function identityHoldOf(identity: IUserProfile['identityVerification'] | undefin
  * one through it, so both resolve the same way.
  */
 export function capabilityStateForProfile(user: IUserProfile | null | undefined, isLoading: boolean): CapabilityState {
+    const rawCapabilities = user?.capabilities
+    const requests = readInformationRequests(rawCapabilities)
+    const features =
+        requests.length && rawCapabilities?.features
+            ? withInformationRequests(rawCapabilities.features, requests)
+            : rawCapabilities?.features
     return {
-        rails: user?.capabilities?.rails ?? [],
-        nextActions: user?.capabilities?.nextActions ?? [],
-        features: user?.capabilities?.features,
+        rails: rawCapabilities?.rails ?? [],
+        nextActions: rawCapabilities?.nextActions ?? [],
+        features,
         identityVerified: isIdentityVerified(user?.identityVerification),
         identityHold: identityHoldOf(user?.identityVerification),
         identityRejection:
@@ -633,6 +642,36 @@ function deriveGateFromRails(state: CapabilityState, op: RailOperation, scope: G
     return { kind: 'needs-enrollment' }
 }
 
+const NON_UNIFIED_SUMSUB_LEVELS: ReadonlySet<string> = new Set(['proof_of_address', 'address_of_residence'])
+const NON_UNIFIED_SUMSUB_KEYS: ReadonlySet<string> = new Set(['sumsub:proof_of_address', 'sumsub:address_of_residence'])
+
+/** Bridge actions that stay on their own dedicated flow rather than routing to an open information request. */
+export function isNonUnifiedBridgeAction(action: NextAction | string | undefined): boolean {
+    if (!action) return false
+    if (typeof action === 'string') {
+        return NON_UNIFIED_SUMSUB_KEYS.has(action) || action.startsWith('accept-tos') || action === 'restart-identity'
+    }
+    if (action.kind === 'accept-tos' || action.kind === 'restart-identity') return true
+    if (action.kind === 'sumsub' && action.levelKey && NON_UNIFIED_SUMSUB_LEVELS.has(action.levelKey)) return true
+    return (
+        NON_UNIFIED_SUMSUB_KEYS.has(action.key) ||
+        action.key.startsWith('accept-tos') ||
+        action.key === 'restart-identity'
+    )
+}
+
+function isExplicitNonUnifiedGateAction(entry: FeatureReportEntry, action: NextAction | undefined): boolean {
+    if (isNonUnifiedBridgeAction(action ?? entry.action)) return true
+    const kind = action?.kind
+    return (
+        kind === 'provide-email' ||
+        kind === 'bridge-hosted' ||
+        kind === 'questions' ||
+        entry.action === 'provide-email' ||
+        entry.action === 'bridge-hosted'
+    )
+}
+
 /** A report entry in the gate's words, with the action's own details (terms URL, the step to start). */
 export function gateFromEntry(
     entry: FeatureReportEntry,
@@ -643,6 +682,27 @@ export function gateFromEntry(
     const reason: CapabilityReason | undefined = entry.reason
         ? { code: entry.reason, userMessage: entry.message ?? '' }
         : undefined
+    if (
+        entry.state !== 'on' &&
+        entry.state !== 'ready' &&
+        entry.offered !== false &&
+        entry.informationRequest?.state === 'open' &&
+        entry.action !== VERIFY_ACTION &&
+        entry.action !== IDENTITY_ACTION &&
+        !supportCaseOf(entry.reason) &&
+        entry.reason !== 'uk_resident_blocked' &&
+        entry.reason !== 'residence_bank_restricted' &&
+        !isBankPostalCodeStep(entry) &&
+        !isExplicitNonUnifiedGateAction(entry, action)
+    ) {
+        return {
+            kind: 'fixable-rejection',
+            userMessage,
+            reason,
+            informationRequestId: entry.informationRequest.id,
+            ...(action ? { actionKey: action.key, nextAction: action } : {}),
+        }
+    }
     switch (entry.state) {
         case 'on':
             return action?.effectiveDate
@@ -810,6 +870,7 @@ export type GateRemedy =
     | 'provider-fix'
     | 'hosted-check'
     | 'questions'
+    | 'information-request'
     | 'restart-identity'
     | 'provide-email'
     | 'support'
@@ -835,6 +896,7 @@ export function gateRemedy(gate: GateState): GateRemedy {
         case 'blocked-rejection':
             return 'support'
         case 'fixable-rejection':
+            if (gate.informationRequestId) return 'information-request'
             if (gate.nextAction?.kind === 'questions' && gate.nextAction.feature) return 'questions'
             return gate.nextAction?.kind === 'bridge-hosted' ? 'hosted-check' : 'provider-fix'
     }

@@ -186,6 +186,18 @@ describe('actionSummaryKey', () => {
             'addTaxId',
         ],
         [
+            'sumsub:proof_of_address action key without nextActions',
+            { state: 'action_required', action: 'sumsub:proof_of_address' },
+            [],
+            'addProofOfAddress',
+        ],
+        [
+            'accept-tos action key prefix without nextActions',
+            { state: 'action_required', action: 'accept-tos-sepa' },
+            [],
+            'acceptTerms',
+        ],
+        [
             'unknown action_required shows no summary line',
             { state: 'action_required', reason: 'future_api_reason' },
             [],

@@ -124,7 +124,6 @@ describe('what ios renders', () => {
  */
 const INVITE_SURFACE_KEYS = [
     'setupRedesign.invite.desc',
-    'profile.menu.rewards',
     'rewards.friendsEarnedYou',
     'home.carousel.invite.title',
     'home.carousel.invite.description',
