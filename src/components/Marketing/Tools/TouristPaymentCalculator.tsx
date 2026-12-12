@@ -44,14 +44,29 @@ export type TouristPaymentCalculatorProps = {
 )
 
 const DESTINATIONS = {
-    ARS: { country: 'Argentina', flag: flagAr, network: 'Mercado Pago', logo: MERCADO_PAGO, id: 'DNI', ground: 'sky' },
-    BRL: { country: 'Brazil', flag: flagBr, network: 'Pix', logo: PIX, id: 'CPF', ground: 'yellow' },
+    ARS: {
+        country: 'Argentina',
+        flag: flagAr,
+        network: 'Mercado Pago',
+        logo: MERCADO_PAGO,
+        benefit: 'No DNI needed',
+        ground: 'sky',
+    },
+    BRL: {
+        country: 'Brazil',
+        flag: flagBr,
+        network: 'Pix',
+        logo: PIX,
+        benefit: 'Pix keys or QR codes',
+        ground: 'yellow',
+    },
 } as const
 const USD_PRESETS = [50, 250, 1000]
 const MODES = ['usd', 'local'] as const
 
 function formatUtcStamp(iso?: string) {
-    return iso ? ` · ${new Date(iso).toISOString().slice(0, 16).replace('T', ' ')} UTC` : ''
+    if (!iso || !iso.includes('T') || !Number.isFinite(Date.parse(iso))) return ''
+    return ` · ${new Date(iso).toISOString().slice(0, 16).replace('T', ' ')} UTC`
 }
 
 function CurrencyRow({
@@ -356,12 +371,14 @@ function Converter(props: TouristPaymentCalculatorProps) {
 }
 
 export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
-    const { country, flag, network, id, ground } = DESTINATIONS[props.localCurrencyCode]
+    const { country, flag, network, benefit, ground } = DESTINATIONS[props.localCurrencyCode]
+    // Only an explicit visit to the QR guide should carry the calculator's campaign tags.
+    const [backHref] = props.qrPageHref.split('?')
     return (
         <>
             <ProductSplitHero
                 ground={ground}
-                backHref={props.qrPageHref}
+                backHref={backHref}
                 headline={
                     <span className="font-roboto-flex-extrabold block text-heading-m xs:text-headingSmall md:text-heading lg:text-headingMedium">
                         Pay in{' '}
@@ -384,7 +401,7 @@ export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
                             className="h-auto w-28 lg:w-40"
                         />
                         <ul className="grid gap-3 text-body-m-semibold lg:text-heading-card">
-                            {[`No ${id} needed`, 'No local bank', 'No Peanut fee'].map((item) => (
+                            {[benefit, 'No local bank', 'Passport accepted'].map((item) => (
                                 <li key={item} className="flex items-center gap-2">
                                     <Icon name="check-circle" size={20} />
                                     {item}
@@ -395,6 +412,7 @@ export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
                 }
                 tool={<Converter {...props} />}
             />
+            {/* PR #4614 calls for a static divider and guide links in place of the usual moving band. */}
             <nav
                 aria-label={`${country} payment guides`}
                 className="flex flex-wrap justify-center gap-x-6 gap-y-8 px-4 pt-8"
