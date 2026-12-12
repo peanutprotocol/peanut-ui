@@ -9,6 +9,8 @@ import * as Sentry from '@/utils/sentry-lazy'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { useAuth } from '@/context/authContext'
 import { useWallet } from '@/hooks/wallet/useWallet'
+import { useSpendWarmup } from '@/hooks/wallet/useSpendWarmup'
+import type { SpendBundleInput } from '@/hooks/wallet/useSpendBundle'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { isUserCancellation } from '@/hooks/wallet/spendPreflight'
@@ -96,6 +98,8 @@ function openWasAnswered(caught: unknown): boolean {
 }
 
 type DepositWithIdSign = Extract<PixPayOpened['sign'], { kind: 'deposit-with-id' }>
+/** The tap's warm-up and the moments the wallet reports, handed to the deposit's spend. */
+type DepositSpend = Pick<SpendBundleInput, 'warm' | 'onStrategyDecided' | 'onPrepared' | 'onBroadcast'>
 
 /** How one attempt ends, by the payment's outcome: the same `attempt_finished` Manteca's attempts report. */
 const ATTEMPT_OUTCOME: Record<Exclude<PixPayOutcome, 'processing'>, QrPaymentStageOutcome> = {
@@ -147,6 +151,7 @@ export function usePixPayment({
     const queryClient = useQueryClient()
     const { fetchUser } = useAuth()
     const { sendTransactions } = useWallet()
+    const { warmSpend } = useSpendWarmup()
     const [intentId, setIntentId] = useQueryState('intentId', parseAsString)
     // the QR flow's analytics: the same events as Manteca's QR attempts, with the route's provider
     const telemetryProvider = provider ?? undefined
@@ -271,7 +276,7 @@ export function usePixPayment({
         mutationKey: [BALANCE_DECREASE, PIX_PAY],
         // a second send of the same deposit could pay twice
         retry: false,
-        mutationFn: ({ request, amount }: { request: DepositWithIdSign; amount: bigint }) =>
+        mutationFn: ({ request, amount, spend }: { request: DepositWithIdSign; amount: bigint; spend: DepositSpend }) =>
             sendTransactions(
                 rhinoDepositWithIdCalls({
                     tokenAddress: request.tokenAddress as Address,
@@ -284,6 +289,7 @@ export function usePixPayment({
                     // the pay amount, so the card collateral covers what leaves
                     requiredUsdcAmount: amount,
                     kind: 'QR_PAY',
+                    ...spend,
                 }
             ),
     })
@@ -341,6 +347,9 @@ export function usePixPayment({
             telemetry.stage('attempt_finished', { outcome })
             attempt.current = null
         }
+        // The wallet reads that do not need the open run beside it, so the passkey does not wait for
+        // them after it answers. Reads only: a tap that ends before the send drops them.
+        const warm = warmSpend()
         // the payment held for the figures now on screen is signed as it is; anything else opens
         const holding = held && held.display === display ? held : null
         setHeld(null)
@@ -433,10 +442,27 @@ export function usePixPayment({
         void setIntentId(opened.intentId)
         setSignedUsd(sign.payAmount)
         setOpenedProvider(opened.provider)
+        // One signature stage per attempt: at the moment it returns, or with the failure that ended it first.
+        let signatureReported = false
+        const reportSignature = (outcome: QrPaymentStageOutcome) => {
+            if (signatureReported) return
+            signatureReported = true
+            telemetry.stage('signature_ready', { outcome })
+        }
         let minedHash: string | undefined
         let reverted = false
         try {
-            const result = await sendDeposit({ request: sign, amount: BigInt(sign.payAmountUnits) })
+            const result = await sendDeposit({
+                request: sign,
+                amount: BigInt(sign.payAmountUnits),
+                spend: {
+                    warm,
+                    onStrategyDecided: (strategy) => telemetry.stage('strategy_ready', { strategy }),
+                    onPrepared: () => telemetry.stage('signing_preparation_ready'),
+                    // the signature is back and the send leaves next: its moment, not the mined receipt's
+                    onBroadcast: () => reportSignature('success'),
+                },
+            })
             if (result.receipt && isTxReverted(result.receipt)) {
                 reverted = true
                 throw new Error(`Transaction failed (reverted). Hash: ${result.receipt.transactionHash}`)
@@ -448,7 +474,7 @@ export function usePixPayment({
             // spend's session-key try). Any other failure may have sent it: the read decides.
             if (reverted || (isUserCancellation(caught) && !spendMayHaveBroadcast(caught))) {
                 const cancelled = !reverted && isUserCancellation(caught)
-                telemetry.stage('signature_ready', { outcome: cancelled ? 'cancelled' : 'failed' })
+                reportSignature(cancelled ? 'cancelled' : 'failed')
                 finish(cancelled ? 'cancelled' : 'failed')
                 clearDepositMaybeSent(opened.intentId)
                 void setIntentId(null)
@@ -460,12 +486,13 @@ export function usePixPayment({
             }
             void captureNetworkTriagedFailure(caught, { tags: flowTags('sign'), extra: { intentId: opened.intentId } })
             // it may have been sent: the read's outcome finishes the attempt
-            telemetry.stage('signature_ready', { outcome: 'unknown' })
+            reportSignature('unknown')
             moveTo('unconfirmed')
             setError(toFriendlyError(caught))
             return
         }
-        telemetry.stage('signature_ready', { outcome: 'success' })
+        // a send that reported no broadcast (demo mode) still returned a signature
+        reportSignature('success')
         if (minedHash) telemetry.stage('request_sent')
         void queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
         void queryClient.invalidateQueries({ queryKey: ['balance'] })
@@ -496,6 +523,7 @@ export function usePixPayment({
         payRefusalMessage,
         sendDeposit,
         toFriendlyError,
+        warmSpend,
     ])
 
     // ---- the outcome ---------------------------------------------------------------------------

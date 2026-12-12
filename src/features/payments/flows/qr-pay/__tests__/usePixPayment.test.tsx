@@ -31,6 +31,10 @@ const mockSendTransactions = jest.fn()
 jest.mock('@/hooks/wallet/useWallet', () => ({
     useWallet: () => ({ sendTransactions: (...args: unknown[]) => mockSendTransactions(...args) }),
 }))
+// the wallet reads taken at the Pay tap, beside the open (TASK-25863)
+const mockWarmup = { client: {}, startedAt: 0, smartBalance: Promise.resolve(1n), nonce: Promise.resolve(1n) }
+const mockWarmSpend = jest.fn(() => mockWarmup)
+jest.mock('@/hooks/wallet/useSpendWarmup', () => ({ useSpendWarmup: () => ({ warmSpend: () => mockWarmSpend() }) }))
 const mockPreview = jest.fn()
 const mockOpen = jest.fn()
 const mockReport = jest.fn()
@@ -573,6 +577,181 @@ describe('usePixPayment', () => {
                 ['pay_clicked', undefined, undefined],
                 ['lock_ready', 'failed', 'PIX_LIMIT_EXCEEDED'],
                 ['attempt_finished', 'failed', undefined],
+            ])
+        })
+    })
+
+    // TASK-25863: the wallet reads that do not need the open run beside it, and the prompt is timed
+    describe('the Pay tap’s warm-up and the four moments of a payment', () => {
+        const stages = () =>
+            (posthog.capture as jest.Mock).mock.calls
+                .filter(([name]) => name === 'qr_payment_stage')
+                .map(([, props]) => props)
+        const stageNames = () => stages().map((props) => props.stage)
+        type SendOptions = {
+            onStrategyDecided?: (strategy: string) => void
+            onPrepared?: () => void
+            onBroadcast?: (broadcast: unknown) => void
+        }
+        /** The wallet's side of a smart-only spend: routing, the prompt, the signature, then the send. */
+        const walletSpend =
+            (after: (seenAtSignature: string[]) => Promise<unknown>) =>
+            async (_calls: unknown, options: SendOptions) => {
+                options.onStrategyDecided?.('smart-only')
+                options.onPrepared?.()
+                options.onBroadcast?.({ via: 'wallet', userOp: null })
+                return after(stageNames())
+            }
+
+        it('starts the warm-up at the tap, before the open answers, and hands it to the deposit send', async () => {
+            mockPreview.mockResolvedValue(FIXED)
+            let answer!: (value: unknown) => void
+            mockOpen.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+            mockSendTransactions.mockResolvedValue({ receipt: { status: 'success', transactionHash: MINED, logs: [] } })
+            const { result } = render({ brCode: FIXED_CODE })
+            await waitFor(() => expect(result.current.reviewed).toEqual(FIXED))
+
+            let payment!: Promise<void>
+            act(() => {
+                payment = result.current.pay()
+            })
+            await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(1))
+            expect(mockWarmSpend).toHaveBeenCalledTimes(1)
+            expect(mockSendTransactions).not.toHaveBeenCalled()
+
+            await act(async () => {
+                answer(opened())
+                await payment
+            })
+            expect(mockSendTransactions.mock.calls[0][1].warm).toBe(mockWarmup)
+            expect(mockWarmSpend).toHaveBeenCalledTimes(1)
+        })
+
+        it('a refused open drops the warm-up and sends nothing', async () => {
+            mockPreview.mockResolvedValue(FIXED)
+            mockOpen.mockRejectedValue(refusal(422, { code: 'PIX_LIMIT_EXCEEDED' }))
+            const { result } = render({ brCode: FIXED_CODE })
+            await waitFor(() => expect(result.current.reviewed).toEqual(FIXED))
+            await act(async () => {
+                await result.current.pay()
+            })
+            expect(mockWarmSpend).toHaveBeenCalledTimes(1)
+            expect(mockSendTransactions).not.toHaveBeenCalled()
+        })
+
+        it('reports the tap, the open, the strategy, the prompt and the signature as each happens, then the mined send', async () => {
+            mockPreview.mockResolvedValue(FIXED)
+            mockOpen.mockResolvedValue(opened())
+            let seenAtSignature: string[] = []
+            mockSendTransactions.mockImplementation(
+                walletSpend(async (seen) => {
+                    seenAtSignature = seen
+                    return { receipt: { status: 'success', transactionHash: MINED, logs: [] } }
+                })
+            )
+            mockRead.mockResolvedValue({ provider: 'avenia', intentId: 'pay-1', state: 'paid', perk: null })
+            const { result } = render({ brCode: FIXED_CODE })
+            await waitFor(() => expect(result.current.reviewed).toEqual(FIXED))
+
+            await act(async () => {
+                await result.current.pay()
+            })
+            await waitFor(() => expect(result.current.outcome).toBe('paid'))
+
+            // the signature is reported when it returns, before the send and its receipt
+            expect(seenAtSignature).toEqual([
+                'pay_clicked',
+                'lock_ready',
+                'strategy_ready',
+                'signing_preparation_ready',
+                'signature_ready',
+            ])
+            expect(stageNames()).toEqual([
+                'pay_clicked',
+                'lock_ready',
+                'strategy_ready',
+                'signing_preparation_ready',
+                'signature_ready',
+                'request_sent',
+                'response_received',
+                'success_committed',
+                'attempt_finished',
+            ])
+            expect(stages().find((props) => props.stage === 'signature_ready')).toMatchObject({
+                outcome: 'success',
+                strategy: 'smart-only',
+            })
+            const elapsed = stages().map((props) => props.elapsed_ms as number)
+            expect(elapsed).toEqual([...elapsed].sort((a, b) => a - b))
+        })
+
+        it('a dismissed passkey reports its signature as cancelled, once', async () => {
+            mockPreview.mockResolvedValue(FIXED)
+            mockOpen.mockResolvedValue(opened())
+            mockSendTransactions.mockImplementation(async (_calls: unknown, options: SendOptions) => {
+                options.onStrategyDecided?.('smart-only')
+                options.onPrepared?.()
+                throw Object.assign(new Error('The operation was not allowed.'), { name: 'NotAllowedError' })
+            })
+            const { result } = render({ brCode: FIXED_CODE })
+            await waitFor(() => expect(result.current.reviewed).toEqual(FIXED))
+
+            await act(async () => {
+                await result.current.pay()
+            })
+
+            expect(stages().map((props) => [props.stage, props.outcome])).toEqual([
+                ['pay_clicked', undefined],
+                ['lock_ready', 'success'],
+                ['strategy_ready', undefined],
+                ['signing_preparation_ready', undefined],
+                ['signature_ready', 'cancelled'],
+                ['attempt_finished', 'cancelled'],
+            ])
+        })
+
+        it('a send that fails after the signature reports no second signature, and the read finishes it', async () => {
+            mockPreview.mockResolvedValue(FIXED)
+            mockOpen.mockResolvedValue(opened())
+            mockSendTransactions.mockImplementation(
+                walletSpend(async () => {
+                    throw new Error('bundler did not answer')
+                })
+            )
+            const { result } = render({ brCode: FIXED_CODE })
+            await waitFor(() => expect(result.current.reviewed).toEqual(FIXED))
+
+            await act(async () => {
+                await result.current.pay()
+            })
+
+            expect(result.current.phase).toBe('unconfirmed')
+            expect(stages().filter((props) => props.stage === 'signature_ready')).toEqual([
+                expect.objectContaining({ outcome: 'success' }),
+            ])
+            expect(stageNames()).not.toContain('attempt_finished')
+        })
+
+        it('a reverted send finishes failed, with the one signature it had', async () => {
+            mockPreview.mockResolvedValue(FIXED)
+            mockOpen.mockResolvedValue(opened())
+            mockSendTransactions.mockImplementation(
+                walletSpend(async () => ({ receipt: { status: 'reverted', transactionHash: MINED, logs: [] } }))
+            )
+            const { result } = render({ brCode: FIXED_CODE })
+            await waitFor(() => expect(result.current.reviewed).toEqual(FIXED))
+
+            await act(async () => {
+                await result.current.pay()
+            })
+
+            expect(
+                stages()
+                    .map((props) => [props.stage, props.outcome])
+                    .slice(-2)
+            ).toEqual([
+                ['signature_ready', 'success'],
+                ['attempt_finished', 'failed'],
             ])
         })
     })

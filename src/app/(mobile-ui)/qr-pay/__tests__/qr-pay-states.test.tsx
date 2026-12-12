@@ -183,6 +183,11 @@ jest.mock('@/hooks/wallet/useSmartSpendPreparation', () => ({
     useSmartSpendPreparation: () => ({ takePreparedSmartSpend: () => null }),
 }))
 
+// The Pix payment's Pay-tap reads need the same provider; covered in usePixPayment.test.
+jest.mock('@/hooks/wallet/useSpendWarmup', () => ({
+    useSpendWarmup: () => ({ warmSpend: () => null }),
+}))
+
 jest.mock('@/hooks/wallet/useSpendBundle', () => ({
     InsufficientSpendableError: class extends Error {
         constructor() {
