@@ -39,3 +39,15 @@ export class WalletChangedError extends Error {
         this.name = 'WalletChangedError'
     }
 }
+
+/**
+ * The open answered something the prepared op may not fund: another payment or commitment, moved
+ * figures, too little of Rhino's quote left, or a payment this device may have sent. Thrown by a flow's
+ * gate before the op leaves, so nothing was sent.
+ */
+export class PreparedPaymentRefusedError extends Error {
+    constructor() {
+        super('The opened payment is not the one the op was prepared for')
+        this.name = 'PreparedPaymentRefusedError'
+    }
+}

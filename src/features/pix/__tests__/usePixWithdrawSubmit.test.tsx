@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { decodeFunctionData, erc20Abi, parseAbi } from 'viem'
 import { ApiError } from '@/services/api-error'
 import { markSpendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
-import { WalletChangedError, type PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
+import { PreparedPaymentRefusedError, WalletChangedError, type PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
 import { BALANCE_DECREASE, SEND_MONEY } from '@/constants/query.consts'
 
 const USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
@@ -1160,6 +1160,35 @@ describe('usePixWithdrawSubmit', () => {
                 mockInit.mockResolvedValue(
                     initResponse({ quoteExpiresAt: new Date(Date.now() + 10_000).toISOString() })
                 )
+                let refusal: unknown
+                mockSendTransactions.mockImplementationOnce(async (calls: unknown, options: SendOptions) =>
+                    wallet(calls, {
+                        ...options,
+                        gate: () =>
+                            options.gate!().catch((caught: unknown) => {
+                                refusal = caught
+                                throw caught
+                            }),
+                    })
+                )
+                const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+                await act(async () => {
+                    await result.current.submit(REQUEST, display, taken())
+                })
+
+                expect(refusal).toBeInstanceOf(PreparedPaymentRefusedError)
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(sentMark()).toBeNull()
+                expect(result.current.phase).toBe('opened')
+                expect(result.current.canSignOpened).toBe(true)
+                // the next Confirm signs it: not the contact-support line
+                expect(result.current.error).toBe('errors.signFailed')
+            })
+
+            // its own refusal line, as today
+            it('an open refused for its own reason sends nothing and shows that refusal', async () => {
+                mockInit.mockRejectedValue(new ApiError('limit', { status: 422, code: 'PIX_LIMIT_EXCEEDED' }))
                 const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
 
                 await act(async () => {
@@ -1167,9 +1196,8 @@ describe('usePixWithdrawSubmit', () => {
                 })
 
                 expect(mockBroadcast).not.toHaveBeenCalled()
-                expect(sentMark()).toBeNull()
-                expect(result.current.phase).toBe('opened')
-                expect(result.current.canSignOpened).toBe(true)
+                expect(result.current.phase).toBe('idle')
+                expect(result.current.error).toBe('withdraw.errors.limitExceeded')
             })
         })
 
@@ -1227,6 +1255,7 @@ describe('usePixWithdrawSubmit', () => {
             expect(mockBroadcast).not.toHaveBeenCalled()
             expect(result.current.phase).toBe('opened')
             expect(result.current.canSignOpened).toBe(true)
+            expect(result.current.error).toBe('errors.signFailed')
 
             await act(async () => {
                 await result.current.confirmOpened()

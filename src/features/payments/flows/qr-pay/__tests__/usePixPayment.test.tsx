@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { decodeFunctionData, parseAbi } from 'viem'
 import { ApiError } from '@/services/api-error'
 import { markSpendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
-import { WalletChangedError } from '@/hooks/wallet/preparedUserOp'
+import { PreparedPaymentRefusedError, WalletChangedError } from '@/hooks/wallet/preparedUserOp'
 
 const USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
 const BRIDGE = '0x10417734001162Ea139e8b044DFe28DbB8B28ad0'
@@ -923,6 +923,21 @@ describe('usePixPayment', () => {
                 expect(result.current.phase).toBe('idle')
             })
 
+            // its own refusal line, as today
+            it('an open refused for its own reason sends nothing and shows that refusal', async () => {
+                mockOpen.mockRejectedValue(refusal(422, { code: 'PIX_LIMIT_EXCEEDED' }))
+                const { result } = await reviewReady()
+
+                await act(async () => {
+                    await result.current.pay()
+                })
+                await flush()
+
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(sentMark()).toBeNull()
+                expect(result.current.error).toBe('errors.monthlyCapReachedFixedAmount')
+            })
+
             it('an open that answered another commitment sends nothing; that payment is held for the next tap', async () => {
                 const other = opened()
                 other.sign.commitmentId = 'ffeb17ea29f84d1e9b0c3a5d7e2f1c08'
@@ -954,12 +969,24 @@ describe('usePixPayment', () => {
                 const late = opened()
                 late.sign.quoteExpiresAt = new Date(Date.now() + 10_000).toISOString()
                 mockOpen.mockResolvedValue(late)
+                let refusal: unknown
+                mockSendTransactions.mockImplementationOnce(async (calls: unknown, options: SendOptions) =>
+                    wallet()(calls, {
+                        ...options,
+                        gate: () =>
+                            options.gate!().catch((caught: unknown) => {
+                                refusal = caught
+                                throw caught
+                            }),
+                    })
+                )
                 const { result } = await reviewReady()
 
                 await act(async () => {
                     await result.current.pay()
                 })
 
+                expect(refusal).toBeInstanceOf(PreparedPaymentRefusedError)
                 expect(mockBroadcast).not.toHaveBeenCalled()
                 expect(sentMark()).toBeNull()
                 expect(urlIntentId()).toBeNull()

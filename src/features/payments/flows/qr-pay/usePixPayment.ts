@@ -15,6 +15,7 @@ import { useDebounce } from '@/hooks/useDebounce'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { isUserCancellation } from '@/hooks/wallet/spendPreflight'
 import { spendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
+import { PreparedPaymentRefusedError } from '@/hooks/wallet/preparedUserOp'
 import { pixApi, type PixPayDisplay, type PixPayOpened, type PixPayment } from '@/services/pix'
 import { API_ERROR_CODES, ApiError, apiErrorStatus, wireErrorCode } from '@/services/api-error'
 import {
@@ -571,7 +572,7 @@ export function usePixPayment({
                     quoteMovedAgainstUser(display, opened.display) ||
                     !quoteLeavesTimeToSend(opened.sign)
                 ) {
-                    throw new Error('The opened payment is not the prepared one')
+                    throw new PreparedPaymentRefusedError()
                 }
                 markMaybeSent(opened)
                 released = opened

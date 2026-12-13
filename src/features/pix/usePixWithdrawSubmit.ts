@@ -41,7 +41,7 @@ import {
     signMatchesDisplay,
 } from '@/features/pix/pixFlow.utils'
 import type { TakenPreparation } from '@/features/pix/usePixPreparation'
-import type { PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
+import { PreparedPaymentRefusedError, WalletChangedError, type PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
 import { pixSignedFunding } from '@/features/pix/pixSignedFunding'
 import { clearDepositMaybeSent, markDepositMaybeSent } from '@/features/pix/pixWithdrawSent'
 import {
@@ -201,6 +201,7 @@ export function usePixWithdrawSubmit({
     onOpened?: (intentId: string | null) => void
 } = {}): PixWithdrawSubmit {
     const tShared = useTranslations('pix')
+    const tWithdraw = useTranslations('withdraw')
     const refusalMessage = usePixRefusalMessage()
     const toFriendlyError = useFriendlyError()
     const queryClient = useQueryClient()
@@ -601,7 +602,7 @@ export function usePixWithdrawSubmit({
                     quoteMovedAgainstUser(reviewed, init.display) ||
                     !quoteLeavesTimeToSend(init.sign)
                 ) {
-                    throw new Error('The opened withdrawal is not the prepared one')
+                    throw new PreparedPaymentRefusedError()
                 }
                 const withdrawal: OpenedDeposit = { intentId: init.intentId, display: init.display, sign: init.sign }
                 onOpened?.(init.intentId)
@@ -640,9 +641,14 @@ export function usePixWithdrawSubmit({
             const caught = 'caught' in sent ? sent.caught : undefined
             reportSignFailure(caught, withdrawal.intentId)
             tap.reportSignature(isUserCancellation(caught) ? 'cancelled' : 'failed')
+            // a changed wallet or the gate's own refusal: no fault of the user's, and the next Confirm signs it
+            const notSigned = caught instanceof WalletChangedError || caught instanceof PreparedPaymentRefusedError
             // the prepared signature was this withdrawal's first; it surely sent nothing, so Confirm may sign once more
             dispatch({ type: 'SIGN_START', withdrawal })
-            dispatch({ type: 'SENT_NOTHING', error: toFriendlyError(caught) })
+            dispatch({
+                type: 'SENT_NOTHING',
+                error: notSigned ? tWithdraw('errors.signFailed') : toFriendlyError(caught),
+            })
         },
         [
             depositEnded,
@@ -655,6 +661,7 @@ export function usePixWithdrawSubmit({
             reportSignFailure,
             sendDeposit,
             toFriendlyError,
+            tWithdraw,
         ]
     )
 
