@@ -33,6 +33,7 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import CooldownErrorText from '@/components/Global/RainCooldown/CooldownErrorText'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { useSignSpendBundle, type SignedSpendArtifact } from '@/hooks/wallet/useSignSpendBundle'
+import { useSmartSpendPreparation } from '@/hooks/wallet/useSmartSpendPreparation'
 import { useRainControllerRepair } from '@/hooks/wallet/useRainControllerRepair'
 import { useSignedSpendRecovery } from '@/hooks/wallet/useSignedSpendRecovery'
 import { useStaleSessionGuard } from '@/hooks/wallet/useStaleSessionGuard'
@@ -67,7 +68,7 @@ import { formatCurrency } from '@/utils/general.utils'
 import { validateCbuCvuAlias } from '@/utils/withdraw.utils'
 import ValidatedInput from '@/components/Global/ValidatedInput'
 import AmountInput from '@/components/Global/AmountInput'
-import { formatUnits, parseUnits, type Address } from 'viem'
+import { formatUnits, isAddress, parseUnits, type Address } from 'viem'
 import { PaymentInfoRow } from '@/components/Payment/PaymentInfoRow'
 import { useModalsContext } from '@/context/ModalsContext'
 import BaseSelect from '@/components/0_Bruddle/BaseSelect'
@@ -299,6 +300,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     const leaveToHome = useReturnTo('/home')
     const {
         address: walletAddress,
+        balance: smartBalance,
         spendableBalance: balance,
         formattedSpendableBalance,
         spendableBalanceDecimal,
@@ -407,6 +409,38 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         setIsPaymentStatusUnknown,
         setCurrentView: showRecoveredReview,
         setError: showRecoveryError,
+    })
+
+    // The locked withdrawal the tap signs: its USDC and the lock's deposit address.
+    const lockedSpend = useMemo(() => {
+        if (!priceLock) return null
+        try {
+            return {
+                requiredUsdcAmount: parseUnits(priceLock.usdAmount, PEANUT_WALLET_TOKEN_DECIMALS),
+                recipient: resolveOfframpSpendRecipient(priceLock),
+            }
+        } catch {
+            // A malformed amount fails at the tap with the sign error it always did.
+            return null
+        }
+    }, [priceLock])
+    // Build the unsigned smart-only op while the review is on screen, as the QR payment does, so the
+    // tap only re-checks nonce + sponsorship and signs. Only while the wallet's own USDC covers the
+    // lock (routing stays live at the tap), and off while an attempt, a re-quote or a hold is open.
+    const { takePreparedSmartSpend } = useSmartSpendPreparation({
+        enabled:
+            step === 'review' &&
+            !!lockedSpend &&
+            !isLoading &&
+            !isLockingPrice &&
+            !pendingSend.isPending &&
+            smartBalance !== undefined &&
+            smartBalance >= lockedSpend.requiredUsdcAmount,
+        accountAddress: walletAddress && isAddress(walletAddress) ? walletAddress : null,
+        requiredUsdcAmount: lockedSpend?.requiredUsdcAmount ?? null,
+        recipient: lockedSpend?.recipient ?? null,
+        lockCode: priceLock?.priceLockCode ?? null,
+        lockExpiresAt: priceLock?.deadline ?? null,
     })
 
     // inline sumsub kyc flow for manteca users who need LATAM verification
@@ -852,6 +886,9 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                 // Lets an internal recovery wait out a Rain cooldown that still
                 // fits this price lock instead of re-quoting.
                 lockExpiresAt: priceLock.deadline,
+                // Consumed whatever routing decides: only smart-only can sign it, and after the tap
+                // its nonce may be spent either way. A recovery re-sign calls this again and gets none.
+                preparedSmartSpend: takePreparedSmartSpend(),
             })
 
             /*

@@ -37,6 +37,9 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
     useWallet: () => ({ spendableBalance: mockBalance, formattedSpendableBalance: '10.00' }),
 }))
 jest.mock('@/hooks/wallet/useSignSpendBundle', () => ({ useSignSpendBundle: () => ({ signSpend: jest.fn() }) }))
+jest.mock('@/hooks/wallet/useSmartSpendPreparation', () => ({
+    useSmartSpendPreparation: () => ({ takePreparedSmartSpend: () => null }),
+}))
 jest.mock('@/hooks/wallet/useStaleSessionGuard', () => ({ useStaleSessionGuard: () => jest.fn() }))
 jest.mock('@/hooks/useFriendlyError', () => ({ useFriendlyError: () => jest.fn() }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn(), useReturnTo: () => jest.fn() }))
