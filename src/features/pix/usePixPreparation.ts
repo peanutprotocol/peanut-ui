@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { hashKey, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import type { Address } from 'viem'
 import { PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
 import type { PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
@@ -11,7 +11,7 @@ import { areEvmAddressesEqual } from '@/utils/general.utils'
 import { rhinoDepositWithIdCalls } from '@/utils/rhino-deposit.utils'
 import { quoteMovedAgainstUser, signMatchesDisplay } from './pixFlow.utils'
 
-/** Per review screen: the first preparation and two refreshes. */
+/** Per request (one code or key and amount): the first preparation and two refreshes. */
 const MAX_PREPARATIONS = 3
 
 /** A review answer of either Pix flow: its figures, and the preparation the API made, if it made one. */
@@ -40,9 +40,10 @@ function usablePreparation(review: Review | null): PixPrepared | null {
  * The review's preparation for the tap (TASK-25863). While the review is on screen, the wallet prepares the
  * deposit's op for the commitment the review prepared. A tap may start a signature on it for `signWithinMs`
  * after its answer arrived, on this device's clock. When that passes on an open review, the review is read
- * again, while the screen has asked fewer than three preparations; after that the review keeps its figures
- * and the tap follows today's order. A tap takes the preparation once: the screen prepares nothing after it.
- * A refresh that fails keeps the review as it was and stops the screen's preparations too.
+ * again, while its request has had fewer than three preparations; after that the review keeps its figures
+ * and the tap follows today's order. A new request (another amount) starts again at zero; the API's budget
+ * bounds them. A tap takes the preparation once: the screen prepares nothing after it. A refresh that
+ * fails keeps the review as it was and stops the screen's preparations too.
  */
 export function usePixPreparation<R extends Review>({
     review,
@@ -69,17 +70,20 @@ export function usePixPreparation<R extends Review>({
     useEffect(() => {
         reader.current = { request, read }
     })
-    const seen = useRef(0)
+    // the request whose preparations are counted, and how many it had
+    const counted = useRef({ request: '', seen: 0 })
     const stopped = useRef(false)
     const op = useRef<{ token: string; handle: PreparedUserOp | null } | null>(null)
     const [refreshing, setRefreshing] = useState(false)
     const [movedFor, setMovedFor] = useState<number | null>(null)
     const prepared = usablePreparation(review)
+    const requestHash = hashKey(request)
 
     // a new preparation: count it, and prepare the wallet's op for exactly the calls the deposit sends
     useEffect(() => {
         if (!prepared || stopped.current || op.current?.token === prepared.token) return
-        seen.current += 1
+        if (counted.current.request !== requestHash) counted.current = { request: requestHash, seen: 0 }
+        counted.current.seen += 1
         const current: { token: string; handle: PreparedUserOp | null } = { token: prepared.token, handle: null }
         op.current = current
         const amount = BigInt(prepared.sign.payAmountUnits)
@@ -92,17 +96,14 @@ export function usePixPreparation<R extends Review>({
         void prepare(calls, { requiredUsdcAmount: amount }).then((handle) => {
             current.handle = handle
         })
-    }, [prepared, prepare])
+    }, [prepared, prepare, requestHash])
 
-    // aged out on an open review: read it again while the screen may ask more, else prepare nothing more
+    // aged out on an open review: read it again while its request may ask more
     useEffect(() => {
         if (!prepared || !idle || stopped.current) return
         const timer = setTimeout(
             () => {
-                if (seen.current >= MAX_PREPARATIONS) {
-                    stopped.current = true
-                    return
-                }
+                if (counted.current.seen >= MAX_PREPARATIONS) return
                 setRefreshing(true)
                 const { request: key, read: readReview } = reader.current
                 // Read beside the query, never through it: a failed refetch would set the query's error
@@ -123,8 +124,12 @@ export function usePixPreparation<R extends Review>({
         return () => clearTimeout(timer)
     }, [prepared, arrivedAt, idle, review, queryClient])
 
-    /** Whether the next review read asks the API to prepare. */
-    const shouldPrepare = useCallback(() => !stopped.current && seen.current < MAX_PREPARATIONS, [])
+    /** Whether the next read of the review for `asked` (its query's key) asks the API to prepare. */
+    const shouldPrepare = useCallback(
+        (asked: QueryKey) =>
+            !stopped.current && (counted.current.request !== hashKey(asked) || counted.current.seen < MAX_PREPARATIONS),
+        []
+    )
 
     /** At the tap: the preparation of the review on screen while it may still be signed, or null. */
     const take = useCallback(

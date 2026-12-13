@@ -1212,10 +1212,10 @@ describe('PixWithdrawFlow review prepared before the tap', () => {
         arrivalEstimateSeconds: 60,
         provider: 'Avenia' as const,
     }
-    const prepared = (signWithinMs: number) => ({
+    const prepared = (signWithinMs: number, token = 'prep.token-1') => ({
         ...display,
         prepared: {
-            token: 'prep.token-1',
+            token,
             signWithinMs,
             sign: {
                 kind: 'deposit-with-id',
@@ -1270,5 +1270,26 @@ describe('PixWithdrawFlow review prepared before the tap', () => {
 
         await waitFor(() => expect(mockPreview).toHaveBeenCalledTimes(3))
         expect(mockPreview.mock.calls[2][0]).toEqual({ pixKey: KEY, amountBrl: '300', prepare: false })
+    })
+
+    // C5 (review 2026-12-13): the cap counts the refreshes of one request, not every amount typed
+    it('each amount typed is a request of its own: the fourth amount is still reviewed with a preparation', async () => {
+        mockPreview.mockImplementation(async (request: { amountBrl: string; prepare?: boolean }) =>
+            request.prepare === false ? display : prepared(90_000, `prep.token-${request.amountBrl}`)
+        )
+        withForm({ destination: KEY, amountBrl: '50' })
+        renderAt('?step=review')
+        await waitFor(() => expect(mockPreview).toHaveBeenCalledTimes(1))
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+
+        for (const [index, amount] of ['80', '100', '120'].entries()) {
+            fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: amount } })
+            await waitFor(() => expect(mockPreview).toHaveBeenCalledTimes(index + 2))
+            await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+        }
+
+        expect(mockPreview.mock.calls.map(([request]) => request)).toEqual(
+            ['50', '80', '100', '120'].map((amountBrl) => ({ pixKey: KEY, amountBrl }))
+        )
     })
 })

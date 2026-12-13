@@ -1076,6 +1076,30 @@ describe('usePixPayment', () => {
             expect(mockBroadcast).toHaveBeenCalledTimes(1)
         })
 
+        // C5 (review 2026-12-13): a new request starts again at zero, but a screen a failed tap stopped stays stopped
+        it('after a refused prepared open, a new amount typed is reviewed without prepare', async () => {
+            mockPreview.mockImplementation(async (request: { amountBrl?: string; prepare?: boolean }) => {
+                if (!request.amountBrl) throw refusal(400, { code: 'PAYMENT_DESTINATION_MISSING_AMOUNT' })
+                const shown = display(request.amountBrl, '8.062211', false)
+                return request.prepare === false ? shown : prepared(`t-${request.amountBrl}`, 90_000, shown)
+            })
+            mockOpen.mockRejectedValue(refusal(409, { code: 'PIX_QUOTE_CHANGED' }))
+            const { result, rerender } = render({ brCode: OPEN_CODE, amountBrl: '42.50' })
+            await waitFor(() => expect(result.current.reviewed?.prepared?.token).toBe('t-42.5'))
+            await waitFor(() => expect(mockPrepare).toHaveBeenCalledTimes(1))
+            await act(async () => {})
+
+            await act(async () => {
+                await result.current.pay()
+            })
+            rerender({ amountBrl: '43' })
+
+            await waitFor(() =>
+                expect(mockPreview).toHaveBeenCalledWith({ brCode: OPEN_CODE, amountBrl: '43', prepare: false })
+            )
+            expect(mockPreview).not.toHaveBeenCalledWith({ brCode: OPEN_CODE, amountBrl: '43' })
+        })
+
         it('with the op not ready, opens first with the token, then signs the opened payment today’s way', async () => {
             mockPrepare.mockReturnValue(new Promise(() => {}))
             mockOpen.mockResolvedValue(opened())

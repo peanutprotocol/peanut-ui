@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
 import { parseAsString, useQueryState } from 'nuqs'
 import type { Address } from 'viem'
@@ -222,11 +222,11 @@ export function usePixPayment({
     )
 
     // ---- the review --------------------------------------------------------------------------
-    // Each read asks the API to prepare the signature beside it until this screen spent its preparations
+    // Each read asks the API to prepare the signature beside it until its request spent its preparations
     // (`preparation`, below: read when the request goes out).
-    const notPreparing = () => (preparation.shouldPrepare() ? {} : { prepare: false })
+    const notPreparing = (key: QueryKey) => (preparation.shouldPrepare(key) ? {} : { prepare: false })
     const codeKey = ['pix-pay-preview', brCode]
-    const readCode = (): Promise<PixPayDisplay> => pixApi.previewPayment({ brCode, ...notPreparing() })
+    const readCode = (): Promise<PixPayDisplay> => pixApi.previewPayment({ brCode, ...notPreparing(codeKey) })
     const codeRead = useQuery({
         queryKey: codeKey,
         queryFn: readCode,
@@ -254,7 +254,7 @@ export function usePixPayment({
     const quotedBrl = useDebounce(typedUnderMinimum ? null : typedBrl, 500)
     const amountKey = ['pix-pay-preview', brCode, quotedBrl]
     const readAmount = (): Promise<PixPayDisplay> =>
-        pixApi.previewPayment({ brCode, amountBrl: quotedBrl!, ...notPreparing() })
+        pixApi.previewPayment({ brCode, amountBrl: quotedBrl!, ...notPreparing(amountKey) })
     const amountRead = useQuery({
         queryKey: amountKey,
         queryFn: readAmount,

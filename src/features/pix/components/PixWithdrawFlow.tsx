@@ -208,9 +208,9 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
     const amount = pixWithdrawAmount(form)
     const request = pixKey && amount ? { pixKey, ...amount } : null
     const previewKey = [PIX_WITHDRAW_PREVIEW, request]
-    // it asks the API to prepare the signature until this screen spent its preparations (below)
+    // it asks the API to prepare the signature until its request spent its preparations (below)
     const readPreview = (): Promise<PixWithdrawDisplay> =>
-        pixApi.previewWithdrawal(preparation.shouldPrepare() ? request! : { ...request!, prepare: false })
+        pixApi.previewWithdrawal(preparation.shouldPrepare(previewKey) ? request! : { ...request!, prepare: false })
     const preview = useQuery({
         queryKey: previewKey,
         queryFn: readPreview,
