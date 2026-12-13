@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { act, renderHook, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import type { ReactNode } from 'react'
 import { decodeFunctionData, parseAbi } from 'viem'
@@ -1098,6 +1098,30 @@ describe('usePixPayment', () => {
                 expect(mockPreview).toHaveBeenCalledWith({ brCode: OPEN_CODE, amountBrl: '43', prepare: false })
             )
             expect(mockPreview).not.toHaveBeenCalledWith({ brCode: OPEN_CODE, amountBrl: '43' })
+        })
+
+        // C6 (review 2026-12-13): a focus refetch asked the API to prepare again
+        it('a return to the app reads the reais typed no more while their preparation is held', async () => {
+            mockPreview.mockImplementation(async (request: { amountBrl?: string }) => {
+                if (!request.amountBrl) throw refusal(400, { code: 'PAYMENT_DESTINATION_MISSING_AMOUNT' })
+                return prepared('t-1', 90_000, display(request.amountBrl, '8.062211', false))
+            })
+            const { result } = render({ brCode: OPEN_CODE, amountBrl: '42.50' })
+            await waitFor(() => expect(result.current.reviewed?.prepared?.token).toBe('t-1'))
+            const reads = mockPreview.mock.calls.length
+            const now = Date.now()
+            const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 31_000)
+            try {
+                act(() => {
+                    focusManager.setFocused(false)
+                    focusManager.setFocused(true)
+                })
+                await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+                expect(mockPreview).toHaveBeenCalledTimes(reads)
+            } finally {
+                clock.mockRestore()
+                focusManager.setFocused(undefined)
+            }
         })
 
         it('with the op not ready, opens first with the token, then signs the opened payment today’s way', async () => {

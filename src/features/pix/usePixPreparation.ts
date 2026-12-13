@@ -78,6 +78,11 @@ export function usePixPreparation<R extends Review>({
     const [movedFor, setMovedFor] = useState<number | null>(null)
     const prepared = usablePreparation(review)
     const requestHash = hashKey(request)
+    // the token of the preparation held for the review on screen, until its request may not refresh it
+    const held = useRef<string | null>(null)
+    useEffect(() => {
+        held.current = prepared?.token ?? null
+    }, [prepared])
 
     // a new preparation: count it, and prepare the wallet's op for exactly the calls the deposit sends
     useEffect(() => {
@@ -103,7 +108,10 @@ export function usePixPreparation<R extends Review>({
         if (!prepared || !idle || stopped.current) return
         const timer = setTimeout(
             () => {
-                if (counted.current.seen >= MAX_PREPARATIONS) return
+                if (counted.current.seen >= MAX_PREPARATIONS) {
+                    held.current = null
+                    return
+                }
                 setRefreshing(true)
                 const { request: key, read: readReview } = reader.current
                 // Read beside the query, never through it: a failed refetch would set the query's error
@@ -131,6 +139,12 @@ export function usePixPreparation<R extends Review>({
         []
     )
 
+    /**
+     * Whether a preparation is held for the review on screen. Its queries then read nothing on focus or
+     * reconnect: each read asks the API to prepare again, and this hook refreshes the review itself.
+     */
+    const holds = useCallback(() => !stopped.current && held.current !== null, [])
+
     /** At the tap: the preparation of the review on screen while it may still be signed, or null. */
     const take = useCallback(
         (shown: Review | null): TakenPreparation | null => {
@@ -148,6 +162,7 @@ export function usePixPreparation<R extends Review>({
 
     return {
         shouldPrepare,
+        holds,
         take,
         /** The review is read again because its preparation aged out: the tap waits for it. */
         refreshing,

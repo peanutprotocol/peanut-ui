@@ -211,6 +211,8 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
     // it asks the API to prepare the signature until its request spent its preparations (below)
     const readPreview = (): Promise<PixWithdrawDisplay> =>
         pixApi.previewWithdrawal(preparation.shouldPrepare(previewKey) ? request! : { ...request!, prepare: false })
+    // a focus or reconnect read would prepare again: while a preparation is held, the hook refreshes it
+    const unlessHeld = (): boolean => !preparation.holds()
     const preview = useQuery({
         queryKey: previewKey,
         queryFn: readPreview,
@@ -222,6 +224,8 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
         enabled: formOpen && settled && !!request && !minimumError && !intentId && !pending,
         retry: false,
         staleTime: 30_000,
+        refetchOnWindowFocus: unlessHeld,
+        refetchOnReconnect: unlessHeld,
     })
 
     // a refused route or a paused provider since the screen loaded: the capabilities say where the user stands now

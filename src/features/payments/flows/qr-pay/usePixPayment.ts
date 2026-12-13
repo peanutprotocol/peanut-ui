@@ -225,6 +225,8 @@ export function usePixPayment({
     // Each read asks the API to prepare the signature beside it until its request spent its preparations
     // (`preparation`, below: read when the request goes out).
     const notPreparing = (key: QueryKey) => (preparation.shouldPrepare(key) ? {} : { prepare: false })
+    // a focus or reconnect read would prepare again: while a preparation is held, the hook refreshes it
+    const unlessHeld = (): boolean => !preparation.holds()
     const codeKey = ['pix-pay-preview', brCode]
     const readCode = (): Promise<PixPayDisplay> => pixApi.previewPayment({ brCode, ...notPreparing(codeKey) })
     const codeRead = useQuery({
@@ -234,6 +236,8 @@ export function usePixPayment({
         // a wire code is the API's verdict on this code; only a transport failure is worth a retry
         retry: (count, caught) => !wireErrorCode(caught) && count < 2,
         staleTime: Infinity,
+        refetchOnWindowFocus: unlessHeld,
+        refetchOnReconnect: unlessHeld,
     })
     const openAmount = wireErrorCode(codeRead.error) === QR_INIT_CODE.MISSING_AMOUNT
     useEffect(() => {
@@ -261,6 +265,8 @@ export function usePixPayment({
         enabled: enabled && canStart && !intentId && openAmount && !!quotedBrl,
         retry: (count, caught) => !wireErrorCode(caught) && count < 2,
         staleTime: 30_000,
+        refetchOnWindowFocus: unlessHeld,
+        refetchOnReconnect: unlessHeld,
     })
     // a code with its own amount answers the other amount with this: read it again without one
     const { refetch: readCodeAgain } = codeRead

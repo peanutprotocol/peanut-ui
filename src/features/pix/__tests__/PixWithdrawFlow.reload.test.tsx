@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { focusManager, onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import type { UrlUpdateEvent } from 'nuqs/adapters/testing'
 import { renderWithIntl } from '@/test-utils/intl'
@@ -1290,6 +1290,55 @@ describe('PixWithdrawFlow review prepared before the tap', () => {
 
         expect(mockPreview.mock.calls.map(([request]) => request)).toEqual(
             ['50', '80', '100', '120'].map((amountBrl) => ({ pixKey: KEY, amountBrl }))
+        )
+    })
+
+    // C6 (review 2026-12-13): each focus or reconnect refetch asked the API to prepare again
+    describe('a return to the app after the review went stale', () => {
+        const comeBack = {
+            focus: () => {
+                focusManager.setFocused(false)
+                focusManager.setFocused(true)
+            },
+            reconnect: () => {
+                onlineManager.setOnline(false)
+                onlineManager.setOnline(true)
+            },
+        }
+        let clock: jest.SpyInstance | undefined
+        afterEach(() => {
+            clock?.mockRestore()
+            focusManager.setFocused(undefined)
+            onlineManager.setOnline(true)
+        })
+        /** The review is on screen, then the app comes back 31 s later: past the query's 30 s staleTime. */
+        const returnAfter31s = async (event: keyof typeof comeBack) => {
+            withForm(REVIEW_FORM)
+            renderAt('?step=review')
+            expect(await screen.findByText('Ana Souza')).toBeInTheDocument()
+            await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+            const now = Date.now()
+            clock = jest.spyOn(Date, 'now').mockReturnValue(now + 31_000)
+            act(() => comeBack[event]())
+            await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+        }
+
+        it.each(['focus', 'reconnect'] as const)(
+            'reads the review no more on %s while a preparation is held for it',
+            async (event) => {
+                mockPreview.mockResolvedValue(prepared(90_000))
+                await returnAfter31s(event)
+                expect(mockPreview).toHaveBeenCalledTimes(1)
+            }
+        )
+
+        it.each(['focus', 'reconnect'] as const)(
+            'reads the review again on %s, as today, when no preparation is held',
+            async (event) => {
+                mockPreview.mockResolvedValue(display)
+                await returnAfter31s(event)
+                expect(mockPreview).toHaveBeenCalledTimes(2)
+            }
         )
     })
 })
