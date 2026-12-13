@@ -1136,6 +1136,81 @@ describe('usePixPayment', () => {
             expect(mockBroadcast).toHaveBeenCalledTimes(1)
         })
 
+        // C2 (review 2026-12-13): on dev the review was never read again, so a refresh must not break it
+        describe('a refresh that fails', () => {
+            const initResults = () =>
+                (posthog.capture as jest.Mock).mock.calls.filter(([name]) => name === 'pix_qr_init_result')
+            const FAILURES: Array<[string, () => unknown]> = [
+                ['a transport failure', () => new Error('Failed to fetch')],
+                ['a wire refusal', () => refusal(422, { code: 'PIX_LIMIT_EXCEEDED' })],
+            ]
+            const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+
+            it.each(FAILURES)(
+                'of a code with its own amount (%s) keeps the review as it was, sends no second init-result, stops preparing, and the next tap follows today’s order',
+                async (_label, failure) => {
+                    // the query's own retries of a transport failure, without their wait
+                    queryClient.setDefaultOptions({ queries: { retry: false, retryDelay: 0 } })
+                    mockPreview.mockResolvedValueOnce(prepared('t-1', 50)).mockImplementation(async () => {
+                        throw failure()
+                    })
+                    mockOpen.mockResolvedValue(opened())
+                    const { result } = render({ brCode: FIXED_CODE })
+                    await waitFor(() => expect(result.current.reviewed?.prepared?.token).toBe('t-1'))
+                    const shown = result.current.reviewed
+
+                    await waitFor(() => expect(mockPreview.mock.calls.length).toBeGreaterThanOrEqual(2))
+                    await settle()
+                    expect(result.current.isRefreshingQuote).toBe(false)
+
+                    expect(result.current.reviewed).toBe(shown)
+                    expect(result.current.codeRefusal).toBeNull()
+                    expect(result.current.error).toBeNull()
+                    expect(initResults()).toEqual([
+                        ['pix_qr_init_result', expect.objectContaining({ outcome: 'ready' })],
+                    ])
+
+                    // the screen asks no preparation again (the API prepares only when asked)
+                    mockPreview.mockImplementation(async (request: { prepare?: boolean }) =>
+                        request.prepare === false ? FIXED : prepared('t-2')
+                    )
+                    await act(async () => {
+                        await queryClient.invalidateQueries({ queryKey: ['pix-pay-preview'] })
+                    })
+                    expect(mockPreview.mock.calls.at(-1)?.[0]).toEqual({ brCode: FIXED_CODE, prepare: false })
+
+                    await act(async () => {
+                        await result.current.pay()
+                    })
+                    expect(mockOpen.mock.calls[0][0].prepared).toBeUndefined()
+                    expect(mockSendTransactions.mock.calls[0][1].prepared).toBeUndefined()
+                    expect(mockBroadcast).toHaveBeenCalledTimes(1)
+                }
+            )
+
+            it('of the reais typed keeps that review and shows no refusal', async () => {
+                const reviewOf = prepared('t-1', 50, display('42.50', '8.062211', false))
+                let amountReads = 0
+                mockPreview.mockImplementation(async (request: { amountBrl?: string }) => {
+                    if (!request.amountBrl) throw refusal(400, { code: 'PAYMENT_DESTINATION_MISSING_AMOUNT' })
+                    amountReads += 1
+                    if (amountReads === 1) return reviewOf
+                    throw refusal(422, { code: 'PIX_LIMIT_EXCEEDED' })
+                })
+                const { result } = render({ brCode: OPEN_CODE, amountBrl: '42.50' })
+                await waitFor(() => expect(result.current.reviewed?.prepared?.token).toBe('t-1'))
+                const shown = result.current.reviewed
+
+                await waitFor(() => expect(amountReads).toBe(2))
+                await settle()
+                expect(result.current.isRefreshingQuote).toBe(false)
+
+                expect(result.current.reviewed).toBe(shown)
+                expect(result.current.amountRefusal).toBeNull()
+                expect(result.current.codeRefusal).toBeNull()
+            })
+        })
+
         it('a refreshed review whose figures moved against the user shows the quote-updated notice', async () => {
             mockPreview
                 .mockResolvedValueOnce(prepared('t-1', 50))

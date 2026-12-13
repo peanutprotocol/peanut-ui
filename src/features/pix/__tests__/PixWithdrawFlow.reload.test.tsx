@@ -8,6 +8,7 @@ import en from '@/i18n/app/messages/en.json'
 import { PROVIDERS } from '@/constants/providers.consts'
 import type { CapabilityRoute } from '@/types/capabilities'
 import { ApiError } from '@/services/api-error'
+import { PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
 
 // general.utils reaches the viem clients, whose RPC-ranking timers keep the worker alive
 jest.mock('@/app/actions/clients', () => ({}))
@@ -1190,5 +1191,84 @@ describe('PixWithdrawFlow form draft', () => {
         await waitFor(() => expect(urls.at(-1)).toBe('?step=review'))
         expect(screen.getByText('R$')).toBeInTheDocument()
         expect(window.sessionStorage.length).toBe(0)
+    })
+})
+
+// C2 (review 2026-12-13): on dev the review was never read again, so a refresh of an aged preparation
+// must never turn the review into a refusal next to an enabled Confirm
+describe('PixWithdrawFlow review prepared before the tap', () => {
+    beforeEach(() => jest.clearAllMocks())
+    const display = {
+        amountBrl: '503.00',
+        pixKey: KEY,
+        ownAccount: true as const,
+        holderName: 'Ana Souza',
+        bankName: 'Banco Inter',
+        withdrawUsd: '92.504310',
+        rate: '5.445692',
+        fixedFeeBrl: '0.75',
+        exchangeRate: '5.445692',
+        providerFeeBrl: '0.75',
+        arrivalEstimateSeconds: 60,
+        provider: 'Avenia' as const,
+    }
+    const prepared = (signWithinMs: number) => ({
+        ...display,
+        prepared: {
+            token: 'prep.token-1',
+            signWithinMs,
+            sign: {
+                kind: 'deposit-with-id',
+                contractAddress: '0x10417734001162Ea139e8b044DFe28DbB8B28ad0',
+                tokenAddress: PEANUT_WALLET_TOKEN,
+                payAmount: display.withdrawUsd,
+                payAmountUnits: '92504310',
+                commitmentId: '6aeb17ea29f84d1e9b0c3a5d7e2f1c08',
+                quoteExpiresAt: new Date(Date.now() + 180_000).toISOString(),
+            },
+        },
+    })
+    const confirm = () => screen.getByRole('button', { name: en.common.confirm })
+    /** The review answers prepared for 50 ms; every later read fails. */
+    const refreshFails = async (failure: () => unknown) => {
+        mockPreview.mockResolvedValueOnce(prepared(50)).mockImplementation(async () => {
+            throw failure()
+        })
+        withForm(REVIEW_FORM)
+        renderAt('?step=review')
+        expect(await screen.findByText('Ana Souza')).toBeInTheDocument()
+        await waitFor(() => expect(mockPreview).toHaveBeenCalledTimes(2))
+        await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    }
+
+    it.each([
+        ['a transport failure', () => new Error('Failed to fetch')],
+        ['a wire refusal', () => new ApiError('refused', { status: 422, code: 'PIX_LIMIT_EXCEEDED' })],
+    ])(
+        'a refresh that fails (%s) keeps the review and Confirm as they were, and Confirm follows today’s order',
+        async (_label, failure) => {
+            mockInit.mockReturnValue(new Promise(() => {}))
+            await refreshFails(failure)
+
+            expect(screen.queryByText(en.pix.withdraw.errors.limitExceeded)).toBeNull()
+            expect(screen.queryByText(en.pix.unavailable)).toBeNull()
+            expect(screen.queryByRole('button', { name: en.common.retry })).toBeNull()
+            expect(screen.getByText('$92.50')).toBeInTheDocument()
+            expect(confirm()).toBeEnabled()
+
+            fireEvent.click(confirm())
+            await waitFor(() => expect(mockInit).toHaveBeenCalledTimes(1))
+            expect(mockInit.mock.calls[0][0]).toEqual({ pixKey: KEY, amountBrl: '503' })
+        }
+    )
+
+    it('after a refresh that failed, a new amount is reviewed without asking a preparation', async () => {
+        await refreshFails(() => new Error('Failed to fetch'))
+        mockPreview.mockResolvedValue(display)
+
+        fireEvent.change(screen.getByPlaceholderText('0,00'), { target: { value: '300' } })
+
+        await waitFor(() => expect(mockPreview).toHaveBeenCalledTimes(3))
+        expect(mockPreview.mock.calls[2][0]).toEqual({ pixKey: KEY, amountBrl: '300', prepare: false })
     })
 })

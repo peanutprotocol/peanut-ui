@@ -225,9 +225,11 @@ export function usePixPayment({
     // Each read asks the API to prepare the signature beside it until this screen spent its preparations
     // (`preparation`, below: read when the request goes out).
     const notPreparing = () => (preparation.shouldPrepare() ? {} : { prepare: false })
+    const codeKey = ['pix-pay-preview', brCode]
+    const readCode = (): Promise<PixPayDisplay> => pixApi.previewPayment({ brCode, ...notPreparing() })
     const codeRead = useQuery({
-        queryKey: ['pix-pay-preview', brCode],
-        queryFn: () => pixApi.previewPayment({ brCode, ...notPreparing() }),
+        queryKey: codeKey,
+        queryFn: readCode,
         enabled: enabled && canStart && !intentId,
         // a wire code is the API's verdict on this code; only a transport failure is worth a retry
         retry: (count, caught) => !wireErrorCode(caught) && count < 2,
@@ -250,9 +252,12 @@ export function usePixPayment({
     const typedBrl = openAmount ? toApiDecimal(amountBrl ?? '', 2) : null
     const typedUnderMinimum = openAmount && isUnderPixMinimum(amountBrl, minimumBrl)
     const quotedBrl = useDebounce(typedUnderMinimum ? null : typedBrl, 500)
+    const amountKey = ['pix-pay-preview', brCode, quotedBrl]
+    const readAmount = (): Promise<PixPayDisplay> =>
+        pixApi.previewPayment({ brCode, amountBrl: quotedBrl!, ...notPreparing() })
     const amountRead = useQuery({
-        queryKey: ['pix-pay-preview', brCode, quotedBrl],
-        queryFn: () => pixApi.previewPayment({ brCode, amountBrl: quotedBrl!, ...notPreparing() }),
+        queryKey: amountKey,
+        queryFn: readAmount,
         enabled: enabled && canStart && !intentId && openAmount && !!quotedBrl,
         retry: (count, caught) => !wireErrorCode(caught) && count < 2,
         staleTime: 30_000,
@@ -342,7 +347,8 @@ export function usePixPayment({
         review: reviewed,
         arrivedAt: openAmount ? amountRead.dataUpdatedAt : codeRead.dataUpdatedAt,
         idle: phase === 'idle' && !intentId,
-        readAgain: openAmount ? amountRead.refetch : codeRead.refetch,
+        request: openAmount ? amountKey : codeKey,
+        read: openAmount ? readAmount : readCode,
     })
     const { take: takePreparation, refreshing: refreshingQuote } = preparation
 

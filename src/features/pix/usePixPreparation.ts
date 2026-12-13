@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useQueryClient, type QueryKey } from '@tanstack/react-query'
 import type { Address } from 'viem'
 import { PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
 import type { PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
@@ -41,23 +42,33 @@ function usablePreparation(review: Review | null): PixPrepared | null {
  * after its answer arrived, on this device's clock. When that passes on an open review, the review is read
  * again, while the screen has asked fewer than three preparations; after that the review keeps its figures
  * and the tap follows today's order. A tap takes the preparation once: the screen prepares nothing after it.
+ * A refresh that fails keeps the review as it was and stops the screen's preparations too.
  */
-export function usePixPreparation({
+export function usePixPreparation<R extends Review>({
     review,
     arrivedAt,
     idle,
-    readAgain,
+    request,
+    read,
 }: {
     /** The review answer on screen, or null. */
-    review: Review | null
+    review: R | null
     /** When that answer arrived, on this device's clock: the query's `dataUpdatedAt`. */
     arrivedAt: number
     /** The review is on screen and no attempt is in flight. */
     idle: boolean
-    /** Reads the review again (the query's `refetch`). */
-    readAgain: () => Promise<{ data?: Review; dataUpdatedAt: number }>
+    /** The key of the review's query: a refresh's answer replaces its data. */
+    request: QueryKey
+    /** Reads the review once, as the query's own read does. */
+    read: () => Promise<R>
 }) {
     const { prepare, isCurrent } = usePreparedSpend()
+    const queryClient = useQueryClient()
+    // the read of the latest render: a new function each render is no reason to restart the timer
+    const reader = useRef({ request, read })
+    useEffect(() => {
+        reader.current = { request, read }
+    })
     const seen = useRef(0)
     const stopped = useRef(false)
     const op = useRef<{ token: string; handle: PreparedUserOp | null } | null>(null)
@@ -93,18 +104,24 @@ export function usePixPreparation({
                     return
                 }
                 setRefreshing(true)
-                void readAgain()
+                const { request: key, read: readReview } = reader.current
+                // Read beside the query, never through it: a failed refetch would set the query's error
+                // next to its data, and the screen would show a refusal over a review that was payable.
+                void readReview()
                     .then((next) => {
-                        if (review && next.data && quoteMovedAgainstUser(review, next.data)) {
-                            setMovedFor(next.dataUpdatedAt)
-                        }
+                        const updatedAt = Date.now()
+                        queryClient.setQueryData(key, next, { updatedAt })
+                        if (review && quoteMovedAgainstUser(review, next)) setMovedFor(updatedAt)
+                    })
+                    .catch(() => {
+                        stopped.current = true
                     })
                     .finally(() => setRefreshing(false))
             },
             Math.max(0, arrivedAt + prepared.signWithinMs - Date.now())
         )
         return () => clearTimeout(timer)
-    }, [prepared, arrivedAt, idle, readAgain, review])
+    }, [prepared, arrivedAt, idle, review, queryClient])
 
     /** Whether the next review read asks the API to prepare. */
     const shouldPrepare = useCallback(() => !stopped.current && seen.current < MAX_PREPARATIONS, [])

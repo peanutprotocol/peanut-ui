@@ -37,7 +37,7 @@ import { useSendFlowOrigin } from '@/hooks/useSendFlowOrigin'
 import { usePendingTransactions } from '@/hooks/wallet/usePendingTransactions'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
-import { pixApi, type PixKeyInfo } from '@/services/pix'
+import { pixApi, type PixKeyInfo, type PixWithdrawDisplay } from '@/services/pix'
 import { API_ERROR_CODES, wireErrorCode } from '@/services/api-error'
 import type { CapabilityRoute } from '@/types/capabilities'
 import { isAmountWithinBalance } from '@/utils/balance.utils'
@@ -207,11 +207,13 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
 
     const amount = pixWithdrawAmount(form)
     const request = pixKey && amount ? { pixKey, ...amount } : null
+    const previewKey = [PIX_WITHDRAW_PREVIEW, request]
+    // it asks the API to prepare the signature until this screen spent its preparations (below)
+    const readPreview = (): Promise<PixWithdrawDisplay> =>
+        pixApi.previewWithdrawal(preparation.shouldPrepare() ? request! : { ...request!, prepare: false })
     const preview = useQuery({
-        queryKey: [PIX_WITHDRAW_PREVIEW, request],
-        // it asks the API to prepare the signature until this screen spent its preparations (below)
-        queryFn: () =>
-            pixApi.previewWithdrawal(preparation.shouldPrepare() ? request! : { ...request!, prepare: false }),
+        queryKey: previewKey,
+        queryFn: readPreview,
         // The form shows it; once Confirm opened the ticket (`?intentId=`), the confirmed numbers stand.
         // Only once the field settled: `amountError` reads the field and the request lags it, so typing
         // over R$3 used to quote R$3 and show its refusal next to the minimum (Aleks, 16 Nov 2026).
@@ -250,7 +252,8 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
         review: display,
         arrivedAt: preview.dataUpdatedAt,
         idle: formOpen && submit.phase === 'idle',
-        readAgain: preview.refetch,
+        request: previewKey,
+        read: readPreview,
     })
     // the holder and bank, from any quote of this key or from the key step
     const named = submit.opened?.display ?? preview.data ?? null
