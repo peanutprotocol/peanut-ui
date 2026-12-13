@@ -1,7 +1,9 @@
 'use client'
 
 import type { CSSProperties, ReactNode } from 'react'
+import Image from 'next/image'
 import { motion, MotionConfig, type TargetAndTransition } from 'framer-motion'
+import { WORDMARK } from '@/assets/brand'
 import { HeroBackNav } from '@/components/Marketing/HeroBackNav'
 import { twMerge } from '@/utils/tw'
 import Sparkle from '@/assets/illustrations/sparkle.svg'
@@ -54,12 +56,49 @@ interface ProductSplitHeroProps {
 
 const ART_TUCK_CLASS = { deep: 'psh-art-tuck', rim: 'psh-art-tuck psh-art-tuck-rim', none: '' } as const
 
+/** The interactive panel contains the CTA. Keep it immediately below the lead on phones. */
+interface ToolHeroProps {
+    tool: ReactNode
+    headline: ReactNode
+    lead: string
+    art: ReactNode
+    ground: 'sky' | 'yellow'
+    backHref: string
+}
+
+export function ProductSplitHero(props: ProductSplitHeroProps | ToolHeroProps) {
+    if (!('tool' in props)) return <LandingHero {...props} />
+
+    const ground = props.ground === 'sky' ? 'bg-background-marketing-sky' : 'bg-background-accent-yellow'
+    return (
+        <section
+            className={`relative border-b-2 border-border-default px-4 pt-[var(--safe-top)] pb-8 text-foreground-primary xs:px-6 md:pb-16 lg:px-12 ${ground}`}
+        >
+            <HeroBackNav fallbackHref={props.backHref} />
+            <div className="mx-auto grid max-w-6xl items-center gap-4 md:grid-cols-2 md:gap-x-8 lg:gap-x-16">
+                <Image
+                    src={WORDMARK}
+                    alt="Peanut"
+                    priority
+                    className="mx-auto mt-6 h-5 w-auto md:col-span-2 md:mb-4 md:h-6"
+                />
+                <div className="min-w-0 text-center md:text-left">
+                    <h1>{props.headline}</h1>
+                    <p className="mt-2 text-body-m text-balance md:mt-6 md:text-body-l">{props.lead}</p>
+                    <div className="mt-8 hidden md:block">{props.art}</div>
+                </div>
+                <div className="mx-auto w-full max-w-lg min-w-0">{props.tool}</div>
+            </div>
+        </section>
+    )
+}
+
 /**
  * The sub-LP hero: text left, product art right, on the
  * brand pink ground. Star-feature and campaign LPs build on this composition;
  * /shhhhh is its first caller and the visual reference.
  */
-export function ProductSplitHero({
+function LandingHero({
     eyebrow,
     headline,
     pitch,

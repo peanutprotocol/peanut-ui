@@ -89,7 +89,7 @@ function CurrencyRow({
     const size = value.length > 10 ? 'text-heading-xs lg:text-heading-m' : 'text-heading-m lg:text-heading-l'
 
     return (
-        <label className="flex cursor-text items-center gap-2 rounded-sm border border-border-default px-3 py-2 focus-within:outline-[3px] focus-within:outline-action-focus lg:px-4 lg:py-3">
+        <label className="flex cursor-text items-center gap-2 rounded-sm border border-border-default px-3 py-2 focus-within:border-transparent focus-within:outline-[3px] focus-within:outline-action-focus lg:px-4 lg:py-3">
             <span className="min-w-0 flex-1">
                 <span className="block text-body-s text-foreground-secondary">{label}</span>
                 <input
