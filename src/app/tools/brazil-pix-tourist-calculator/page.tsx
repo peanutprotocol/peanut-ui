@@ -47,7 +47,6 @@ const FAQS: StarLpFaqItem[] = [
 export default async function BrazilPixTouristCalculatorPage() {
     const quote = await fetchUsdBrlRate()
     const liveRate = quote?.rate ?? null
-    const rateTimestamp = quote?.fetchedAt
 
     const toolSchema = {
         '@context': 'https://schema.org',
@@ -85,11 +84,10 @@ export default async function BrazilPixTouristCalculatorPage() {
                     localCurrencyCode="BRL"
                     subtitle={
                         liveRate !== null
-                            ? 'Check the live Pix rate. No CPF needed.'
-                            : 'Estimate a Pix payment. No CPF needed.'
+                            ? 'Scan Pix QR codes in Brazil — no CPF needed.'
+                            : 'Estimate Pix QR payments in Brazil — no CPF needed.'
                     }
                     liveRate={liveRate}
-                    rateTimestamp={rateTimestamp}
                     fallbackRate={5.8}
                     hideCardComparison
                     qrPageHref="/qr-payments/brazil?utm_medium=content&utm_source=tools&utm_campaign=brazil-pix-calculator&utm_content=calc"

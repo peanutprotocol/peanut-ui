@@ -56,12 +56,13 @@ interface ProductSplitHeroProps {
 
 const ART_TUCK_CLASS = { deep: 'psh-art-tuck', rim: 'psh-art-tuck psh-art-tuck-rim', none: '' } as const
 
-/** The interactive panel contains the CTA. Keep it immediately below the lead on phones. */
+/** The interactive panel contains the CTA. Keep it centered directly under the narrative pills. */
 interface ToolHeroProps {
     tool: ReactNode
     headline: ReactNode
     lead: string
-    art: ReactNode
+    headerRight?: ReactNode
+    steps?: ReactNode
     ground: 'sky' | 'yellow'
     backHref: string
 }
@@ -72,22 +73,24 @@ export function ProductSplitHero(props: ProductSplitHeroProps | ToolHeroProps) {
     const ground = props.ground === 'sky' ? 'bg-background-marketing-sky' : 'bg-background-accent-yellow'
     return (
         <section
-            className={`relative border-b-2 border-border-default px-4 pt-[var(--safe-top)] pb-8 text-foreground-primary xs:px-6 md:pb-16 lg:px-12 ${ground}`}
+            className={`relative border-b-2 border-border-default px-4 pt-[var(--safe-top)] pb-8 text-foreground-primary sm:px-6 md:pb-12 ${ground}`}
         >
             <HeroBackNav fallbackHref={props.backHref} />
-            <div className="mx-auto grid max-w-6xl items-center gap-4 md:grid-cols-2 md:gap-x-8 lg:gap-x-16">
-                <Image
-                    src={WORDMARK}
-                    alt="Peanut"
-                    priority
-                    className="mx-auto mt-6 h-5 w-auto md:col-span-2 md:mb-4 md:h-6"
-                />
-                <div className="min-w-0 text-center md:text-left">
-                    <h1>{props.headline}</h1>
-                    <p className="mt-2 text-body-m text-balance md:mt-6 md:text-body-l">{props.lead}</p>
-                    <div className="mt-8 hidden md:block">{props.art}</div>
+            <div className="mx-auto max-w-lg min-w-0">
+                <div className="pt-4">
+                    <div className="flex h-10 items-center justify-between">
+                        {/* Reserves the back circle's 40px origin so the wordmark stays centred at every width. */}
+                        <div className="size-10 shrink-0" aria-hidden />
+                        <Image src={WORDMARK} alt="Peanut" priority className="h-5 w-auto md:h-6" />
+                        <div className="flex min-w-10 shrink-0 items-center justify-end">{props.headerRight}</div>
+                    </div>
                 </div>
-                <div className="mx-auto w-full max-w-lg min-w-0">{props.tool}</div>
+                <div className="mt-6">
+                    <h1>{props.headline}</h1>
+                    <p className="mt-3 text-body-m text-foreground-primary md:text-body-l">{props.lead}</p>
+                    {props.steps && <div className="mt-4">{props.steps}</div>}
+                </div>
+                <div className="mt-6">{props.tool}</div>
             </div>
         </section>
     )
