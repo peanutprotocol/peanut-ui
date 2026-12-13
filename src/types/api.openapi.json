@@ -17182,7 +17182,7 @@
 										"type": "string"
 									},
 									"prepared": {
-										"description": "The review's prepared.token. An open that cannot use it opens nothing (409 PIX_QUOTE_CHANGED).",
+										"description": "The review’s prepared.token, sent once. The open claims that commitment and its numbers, or opens nothing and answers 409 PIX_QUOTE_CHANGED: review again, and the next open sends no token.",
 										"maxLength": 4096,
 										"minLength": 1,
 										"type": "string"
@@ -17837,7 +17837,7 @@
 										"type": "string"
 									},
 									"prepare": {
-										"description": "Prepare the signature beside the review (Rhino's quote and commitment) when the payment allows it. Opens and reserves nothing.",
+										"description": "Ask the provider to prepare the signature’s commitment while the user reads the review. The answer then may carry prepared; without it, the review is today’s.",
 										"type": "boolean"
 									}
 								},
@@ -17923,10 +17923,10 @@
 											"description": "The merchant’s tax id as the provider sends it: a CNPJ in full, a CPF masked"
 										},
 										"prepared": {
-											"description": "What the review prepared, when it did. The display shows its numbers; the open takes the token back once.",
+											"description": "Sent only when the provider prepared the signature’s commitment: withdrawUsd is then sign.payAmount. Broadcast nothing before the open with this token answered a sign with the same commitment.",
 											"properties": {
 												"sign": {
-													"description": "What the wallet signs: the open's sign without the ticket's expiry",
+													"description": "What the wallet signs: the open’s sign without the ticket’s expiry",
 													"properties": {
 														"commitmentId": {
 															"type": "string"
@@ -17965,11 +17965,11 @@
 													"type": "object"
 												},
 												"signWithinMs": {
-													"description": "How long after this answer the tap may still start a signature on it",
+													"description": "How long after this answer, by the app’s own clock, the Pay tap may still start a signature on it",
 													"type": "number"
 												},
 												"token": {
-													"description": "Opaque. Sent back once, in the open",
+													"description": "Opaque. Send it back once, as the open’s prepared.",
 													"type": "string"
 												}
 											},
@@ -19855,7 +19855,7 @@
 										"type": "string"
 									},
 									"prepared": {
-										"description": "The review's prepared.token. An open that cannot use it opens nothing (409 PIX_QUOTE_CHANGED).",
+										"description": "The review’s prepared.token, sent once. The open claims that commitment and its numbers, or opens nothing and answers 409 PIX_QUOTE_CHANGED: review again, and the next open sends no token.",
 										"maxLength": 4096,
 										"minLength": 1,
 										"type": "string"
@@ -20522,7 +20522,7 @@
 										"type": "string"
 									},
 									"prepare": {
-										"description": "Prepare the signature beside the review (Rhino's quote and commitment) when the payment allows it. Opens and reserves nothing.",
+										"description": "Ask the provider to prepare the signature’s commitment while the user reads the review. The answer then may carry prepared; without it, the review is today’s.",
 										"type": "boolean"
 									},
 									"spendUsd": {
@@ -20624,10 +20624,10 @@
 											"type": "string"
 										},
 										"prepared": {
-											"description": "What the review prepared, when it did. The display shows its numbers; the open takes the token back once.",
+											"description": "Sent only when the provider prepared the signature’s commitment: withdrawUsd is then sign.payAmount. Broadcast nothing before the open with this token answered a sign with the same commitment.",
 											"properties": {
 												"sign": {
-													"description": "What the wallet signs: the open's sign without the ticket's expiry",
+													"description": "What the wallet signs: the open’s sign without the ticket’s expiry",
 													"properties": {
 														"commitmentId": {
 															"type": "string"
@@ -20666,11 +20666,11 @@
 													"type": "object"
 												},
 												"signWithinMs": {
-													"description": "How long after this answer the tap may still start a signature on it",
+													"description": "How long after this answer, by the app’s own clock, the Pay tap may still start a signature on it",
 													"type": "number"
 												},
 												"token": {
-													"description": "Opaque. Sent back once, in the open",
+													"description": "Opaque. Send it back once, as the open’s prepared.",
 													"type": "string"
 												}
 											},
