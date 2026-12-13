@@ -20,6 +20,11 @@ interface ListItemProps {
     leading?: React.ReactNode
     /** trailing slot: value, toggle, badge… renders before the chevron */
     trailing?: React.ReactNode
+    /**
+     * the trailing slot takes the width that remains and may wrap, while the
+     * title column keeps its width. For a short fixed title next to longer data
+     */
+    trailingWraps?: boolean
     /** trailing chevron for rows that navigate */
     chevron?: boolean
     position?: CardPosition
@@ -49,6 +54,7 @@ export const ListItem = ({
     bodyWrap = false,
     leading,
     trailing,
+    trailingWraps = false,
     chevron,
     position = 'solo',
     disabled,
@@ -86,7 +92,7 @@ export const ListItem = ({
                 className
             )}
         >
-            <div className="flex min-w-0 items-center gap-3">
+            <div className={twMerge('flex min-w-0 items-center gap-3', trailingWraps && 'shrink-0')}>
                 {leading}
                 {/* copy wraps, never ellipsizes: a cut title hid the row's meaning at
                     375px ("Withdraw to your own accou…", QA 2026-09-24). A word too long for
@@ -125,7 +131,7 @@ export const ListItem = ({
                 </div>
             </div>
             {(trailing || chevron) && (
-                <div className="flex shrink-0 items-center gap-2">
+                <div className={twMerge('flex shrink-0 items-center gap-2', trailingWraps && 'min-w-0 shrink')}>
                     {trailing}
                     {chevron && <Icon name="chevron-right" size={20} className={titleColor} />}
                 </div>

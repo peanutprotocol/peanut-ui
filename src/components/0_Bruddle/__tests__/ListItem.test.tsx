@@ -26,3 +26,21 @@ describe('ListItem title', () => {
         expect(title).not.toHaveClass('break-words')
     })
 })
+
+describe('ListItem trailingWraps', () => {
+    it('keeps the trailing slot whole by default', () => {
+        render(<ListItem data-testid="row" title="Last season" trailing="$12.40 left · expires 9 Jan" />)
+        const row = screen.getByTestId('row')
+        expect(row.firstElementChild).not.toHaveClass('shrink-0')
+        expect(row.lastElementChild).toHaveClass('shrink-0')
+        expect(row.lastElementChild).not.toHaveClass('shrink')
+    })
+
+    it('gives the trailing slot the width that remains, and keeps the title column whole', () => {
+        render(<ListItem data-testid="row" title="Last season" trailing="$12.40 left · expires 9 Jan" trailingWraps />)
+        const row = screen.getByTestId('row')
+        expect(row.firstElementChild).toHaveClass('shrink-0')
+        expect(row.lastElementChild).toHaveClass('min-w-0', 'shrink')
+        expect(row.lastElementChild).not.toHaveClass('shrink-0')
+    })
+})
