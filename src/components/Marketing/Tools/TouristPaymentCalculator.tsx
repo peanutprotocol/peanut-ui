@@ -1,16 +1,19 @@
 'use client'
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import Image from 'next/image'
 import { parseAsFloat, parseAsStringLiteral, useQueryStates } from 'nuqs'
 import flagAr from '@/assets/illustrations/flag-ar.svg'
 import flagBr from '@/assets/illustrations/flag-br.svg'
 import { Card } from '@/components/0_Bruddle/Card'
+import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
+import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { ProductSplitHero } from '@/components/Marketing/ProductSplitHero'
 import { StarLpCta } from '@/components/Marketing/StarLp/StarLpCta'
 import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
+import { decimalCommaLocale, readDecimalCommaEdit, toDecimalCommaText, type DecimalMark } from '@/utils/amount-notation'
 import { parseAsAmount } from '@/utils/amount-param'
 import { formatAmountNumber, formatFiatRate } from '@/utils/currency'
 import { calculateTouristPaymentComparison, clampNumber, type TouristCalculatorResult } from './calculator.utils'
@@ -60,15 +63,20 @@ function LocalAmountInput({
     onChange,
     draft,
     setDraft,
+    mark,
+    setMark,
 }: {
     currency: 'ARS' | 'BRL'
     amount: number
     onChange: (value: string) => void
     draft: string | null
     setDraft: (value: string | null) => void
+    mark: DecimalMark
+    setMark: (value: DecimalMark) => void
 }) {
     const flag = getCurrencyFlagUrl(currency)
-    const formatted = amount > 0 ? formatAmountNumber(amount, 2, 2) : ''
+    const locale = decimalCommaLocale(currency)
+    const formatted = amount > 0 ? formatAmountNumber(amount, 2, 2, locale) : ''
     const value = draft ?? formatted
     const size = value.length > 10 ? 'text-heading-s sm:text-heading-m' : 'text-heading-m sm:text-heading-l'
 
@@ -86,15 +94,22 @@ function LocalAmountInput({
                     onFocus={(event) => {
                         // Focusing the rounded quote selects the raw digits without shifting the bill.
                         const input = event.currentTarget
-                        setDraft(formatted.replaceAll(',', ''))
+                        setMark(',')
+                        setDraft(locale ? formatted : formatted.replaceAll(',', ''))
                         requestAnimationFrame(() => {
                             if (document.activeElement === input) input.select()
                         })
                     }}
                     onChange={(event) => {
-                        const raw = event.target.value.trim().replaceAll(',', '')
+                        const text = event.target.value.trim()
+                        const local = locale ? readDecimalCommaEdit(value, text, mark) : null
+                        const decimal = local?.text ?? text
+                        const raw = /^\d{1,3}(,\d{3})+(\.\d{0,2})?$/.test(decimal)
+                            ? decimal.replaceAll(',', '')
+                            : decimal.replace(',', '.')
                         if (!/^\d{0,12}(?:\.\d{0,2})?$/.test(raw)) return
-                        setDraft(raw)
+                        if (local) setMark(local.mark)
+                        setDraft(local ? toDecimalCommaText(raw, local.mark) : raw)
                         onChange(raw === '.' ? '' : raw)
                     }}
                     onBlur={() => setDraft(null)}
@@ -109,8 +124,17 @@ function LocalAmountInput({
     )
 }
 
-function ArgentinaComparison({ result }: { result: TouristCalculatorResult }) {
+function ArgentinaComparison({
+    result,
+    live,
+    assumedFeePct,
+}: {
+    result: TouristCalculatorResult
+    live: boolean
+    assumedFeePct: number
+}) {
     const isSaving = result.valid && result.usdDifference >= 0.005
+    const showBest = live && isSaving
     const isCardCheaper = result.valid && result.usdDifference <= -0.005
     const difference = formatAmountNumber(Math.abs(result.usdDifference))
     const pct = result.effectiveSavingsPct >= 0.1 ? `${formatAmountNumber(result.effectiveSavingsPct, 1, 1)}% less` : ''
@@ -122,12 +146,12 @@ function ArgentinaComparison({ result }: { result: TouristCalculatorResult }) {
             <div className="relative mt-3 grid grid-cols-2 gap-3">
                 <div
                     className={`relative flex flex-col items-center justify-center rounded-card px-3 py-4 text-center ${
-                        isSaving
+                        showBest
                             ? 'border-2 border-border-default bg-background-badge-success shadow-4'
                             : 'border border-border-default bg-background-default'
                     }`}
                 >
-                    {isSaving && (
+                    {showBest && (
                         <span className="absolute -top-3 right-3 inline-flex items-center gap-1 rounded-full bg-foreground-primary px-2 py-0.5 text-label-m text-foreground-inverse">
                             <Icon name="check" size={16} />
                             Best
@@ -154,12 +178,14 @@ function ArgentinaComparison({ result }: { result: TouristCalculatorResult }) {
                     <span className="mt-1 text-heading-xs text-foreground-secondary tabular-nums xs:text-heading-s">
                         {result.valid ? `$${formatAmountNumber(cardCost)}` : '—'}
                     </span>
-                    <span className="mt-1 text-body-xs text-foreground-secondary">Visa or Mastercard</span>
+                    <span className="mt-1 text-body-xs text-foreground-secondary">
+                        {live ? 'Visa or Mastercard' : `Hypothetical · ${assumedFeePct}% fee`}
+                    </span>
                 </div>
             </div>
 
             {result.valid ? (
-                isSaving ? (
+                showBest ? (
                     <div className="mt-3 flex items-center justify-between gap-2 rounded-card border-2 border-border-default bg-background-badge-success px-4 py-3 shadow-4">
                         <span className="text-heading-xs text-foreground-primary tabular-nums">
                             You save ${difference}
@@ -172,7 +198,15 @@ function ArgentinaComparison({ result }: { result: TouristCalculatorResult }) {
                     </div>
                 ) : (
                     <div className="mt-3 rounded-card border border-border-default bg-background-page px-4 py-3 text-body-m-semibold text-foreground-primary tabular-nums">
-                        {isCardCheaper ? `Your card costs $${difference} less` : 'Both cost about the same'}
+                        {!live
+                            ? isSaving
+                                ? `Hypothetical card costs $${difference} more`
+                                : isCardCheaper
+                                  ? `Hypothetical card costs $${difference} less`
+                                  : 'Both cost about the same'
+                            : isCardCheaper
+                              ? `Your card costs $${difference} less`
+                              : 'Both cost about the same'}
                     </div>
                 )
             ) : (
@@ -201,31 +235,39 @@ function BrazilPixCost({ result }: { result: TouristCalculatorResult }) {
     )
 }
 
+function NarrativePill({ leading, label }: { leading: ReactNode; label: string }) {
+    return (
+        <span className="shadow-2 inline-flex items-center gap-1 rounded-full border border-border-default bg-background-default px-2 py-1 text-label-m whitespace-nowrap text-foreground-primary sm:px-3">
+            {leading}
+            <span>{label}</span>
+        </span>
+    )
+}
+
 function NarrativePills({ firstStep, thirdStep }: { firstStep: string; thirdStep: string }) {
     return (
         <div className="flex flex-wrap items-center justify-center gap-1 sm:justify-between sm:gap-2">
-            <span className="shadow-2 inline-flex items-center gap-1 rounded-full border border-border-default bg-background-default px-2 py-1 text-label-m whitespace-nowrap text-foreground-primary sm:px-3">
-                <Icon name="qr-code" size={16} className="shrink-0" />
-                <span>{firstStep}</span>
-            </span>
+            <NarrativePill leading={<Icon name="qr-code" size={16} className="shrink-0" />} label={firstStep} />
             <span aria-hidden className="text-label-m text-foreground-primary">
                 →
             </span>
-            <span className="shadow-2 inline-flex items-center gap-1 rounded-full border border-border-default bg-background-default px-2 py-1 text-label-m whitespace-nowrap text-foreground-primary sm:px-3">
-                <span className="grid size-5 shrink-0 place-items-center rounded-full border border-border-default bg-background-badge-success text-foreground-primary">
-                    <Icon name="dollar" size={16} />
-                </span>
-                <span>Pay in dollars</span>
-            </span>
+            <NarrativePill
+                leading={
+                    <IconBubble {...CONCEPT_ICONS.balance} size="xs" className="size-5 border border-border-default" />
+                }
+                label="Pay in dollars"
+            />
             <span aria-hidden className="text-label-m text-foreground-primary">
                 →
             </span>
-            <span className="shadow-2 inline-flex items-center gap-1 rounded-full border border-border-default bg-background-default px-2 py-1 text-label-m whitespace-nowrap text-foreground-primary sm:px-3">
-                <span className="grid size-5 shrink-0 place-items-center rounded-full border border-border-default bg-pink-200 text-foreground-primary">
-                    <Icon name="check" size={16} />
-                </span>
-                <span>{thirdStep}</span>
-            </span>
+            <NarrativePill
+                leading={
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full border border-border-default bg-pink-200 text-foreground-primary">
+                        <Icon name="check" size={16} />
+                    </span>
+                }
+                label={thirdStep}
+            />
         </div>
     )
 }
@@ -233,6 +275,7 @@ function NarrativePills({ firstStep, thirdStep }: { firstStep: string; thirdStep
 export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
     const { localCurrencyCode, liveRate, fallbackRate, hideCardComparison } = props
     const { country, flag, guideLinkLabel, ground, presets, defaultAmount } = DESTINATIONS[localCurrencyCode]
+    const localLocale = decimalCommaLocale(localCurrencyCode)
     const isLive = liveRate !== null
     const liveCardRate = hideCardComparison ? null : props.liveCardRate
     const hasLiveCardRate = liveCardRate !== null && Number.isFinite(liveCardRate) && liveCardRate > 0
@@ -249,6 +292,7 @@ export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
         { shallow: true }
     )
     const [draft, setDraft] = useState<string | null>(null)
+    const [mark, setMark] = useState<DecimalMark>(',')
 
     const activeRate =
         liveRate ?? (Number.isFinite(state.customRate) && state.customRate > 0 ? state.customRate : fallbackRate)
@@ -310,6 +354,8 @@ export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
                             amount={result.peanutLocalAmount}
                             draft={draft}
                             setDraft={setDraft}
+                            mark={mark}
+                            setMark={setMark}
                             onChange={(amount) => setState({ mode: 'local', amount: amount || '0' })}
                         />
 
@@ -323,6 +369,7 @@ export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
                                         aria-pressed={isActive}
                                         onClick={() => {
                                             setDraft(null)
+                                            setMark(',')
                                             setState({ mode: 'local', amount: String(preset) })
                                         }}
                                         className={`relative h-9 rounded-full border border-border-default px-3 text-label-l text-foreground-primary tabular-nums transition-colors duration-instant after:absolute after:-inset-1 focus-visible:outline-[3px] focus-visible:outline-action-focus active:translate-y-0.5 ${
@@ -331,28 +378,30 @@ export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
                                                 : 'bg-background-default hover:bg-background-page active:bg-background-selection'
                                         }`}
                                     >
-                                        {formatAmountNumber(preset, 0, 0)}
+                                        {formatAmountNumber(preset, 0, 0, localLocale)}
                                     </button>
                                 )
                             })}
                         </div>
 
                         <p className="mt-3 text-body-s text-foreground-secondary tabular-nums">
-                            {isLive ? '' : 'Indicative · '}1 USD = {formatFiatRate(activeRate)} {localCurrencyCode}
+                            {isLive ? '' : 'Indicative · '}1 USD = {formatFiatRate(activeRate, localLocale)}{' '}
+                            {localCurrencyCode}
                         </p>
 
                         <div role="status" aria-atomic="true" className="mt-4">
                             {result.valid && (
                                 <span className="sr-only">
                                     With Peanut you pay ${formatAmountNumber(result.peanutUsdCost)} USD for{' '}
-                                    {formatAmountNumber(result.peanutLocalAmount)} {localCurrencyCode}.
+                                    {formatAmountNumber(result.peanutLocalAmount, 2, 2, localLocale)}{' '}
+                                    {localCurrencyCode}.
                                 </span>
                             )}
                             <p className="text-label-l text-foreground-primary">What it costs you</p>
                             {hideCardComparison ? (
                                 <BrazilPixCost result={result} />
                             ) : (
-                                <ArgentinaComparison result={result} />
+                                <ArgentinaComparison result={result} live={isLiveComparison} assumedFeePct={fee} />
                             )}
                         </div>
 
