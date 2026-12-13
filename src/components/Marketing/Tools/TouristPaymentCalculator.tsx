@@ -131,12 +131,13 @@ function CurrencyRow({
     )
 }
 
-function CardComparison({ result, live, fee }: { result: TouristCalculatorResult; live: boolean; fee: number }) {
+function CardComparison({ result, live }: { result: TouristCalculatorResult; live: boolean }) {
     const difference = formatAmountNumber(Math.abs(result.usdDifference))
+    const pct = result.effectiveSavingsPct >= 0.1 ? ` (${formatAmountNumber(result.effectiveSavingsPct, 1, 1)}%)` : ''
     const isSaving = result.usdDifference >= 0.005
     const isCardCheaper = result.usdDifference <= -0.005
     const comparison = isSaving
-        ? `Save $${difference} with Peanut`
+        ? `Save $${difference}${pct} with Peanut`
         : isCardCheaper
           ? `The card costs $${difference} less`
           : 'Both cost about the same'
@@ -150,7 +151,7 @@ function CardComparison({ result, live, fee }: { result: TouristCalculatorResult
             <div className="min-w-0 break-words tabular-nums">
                 <p className="text-heading-card">{comparison}</p>
                 <p className="text-body-s">
-                    {live ? 'Same bill by card' : 'Hypothetical card'} · ${formatAmountNumber(cardCost)} ({fee}% fee)
+                    {live ? 'Same bill by card' : 'Hypothetical card'} · ${formatAmountNumber(cardCost)}
                 </p>
             </div>
         </div>
@@ -240,35 +241,10 @@ function Converter(props: TouristPaymentCalculatorProps) {
 
             <div className="flex min-h-12 flex-wrap items-center gap-2 py-2 text-body-s tabular-nums">
                 <Icon name={state.mode === 'usd' ? 'arrow-down' : 'arrow-up'} size={20} />
-                {isLive ? (
-                    <span>
-                        Live rate · 1 USD = {formatFiatRate(activeRate, decimalCommaLocale(localCurrencyCode))}{' '}
-                        {localCurrencyCode}
-                    </span>
-                ) : (
-                    <>
-                        <span>Indicative · 1 USD =</span>
-                        <div className="w-24">
-                            <BaseInput
-                                aria-label={`Custom ${localCurrencyCode} per USD rate`}
-                                type="number"
-                                inputMode="decimal"
-                                min={0}
-                                step="any"
-                                value={customRateDraft ?? String(activeRate)}
-                                onChange={(event) => {
-                                    const raw = event.target.value
-                                    setCustomRateDraft(raw)
-                                    const rate = Number(raw)
-                                    if (Number.isFinite(rate) && rate > 0) setState({ customRate: rate })
-                                }}
-                                onBlur={() => setCustomRateDraft(null)}
-                                className="px-2 text-body-m tabular-nums"
-                            />
-                        </div>
-                        <span>{localCurrencyCode}</span>
-                    </>
-                )}
+                <span>
+                    {isLive ? 'Live rate' : 'Indicative'} · 1 USD ={' '}
+                    {formatFiatRate(activeRate, decimalCommaLocale(localCurrencyCode))} {localCurrencyCode}
+                </span>
             </div>
             <CurrencyRow
                 currency={localCurrencyCode}
@@ -294,7 +270,7 @@ function Converter(props: TouristPaymentCalculatorProps) {
                 )}
                 {!hideCardComparison && result.valid && (
                     <div className="mt-4">
-                        <CardComparison result={result} live={isLiveComparison} fee={fee} />
+                        <CardComparison result={result} live={isLiveComparison} />
                     </div>
                 )}
             </div>
@@ -304,23 +280,50 @@ function Converter(props: TouristPaymentCalculatorProps) {
                 </StarLpCta>
             </div>
 
-            {!hideCardComparison && (
+            {(!hideCardComparison || !isLive) && (
                 <Accordion type="single" collapsible variant="link" className="mt-2">
                     <Accordion.Item value="card-assumptions">
                         <Accordion.Trigger>
-                            {isLiveComparison
-                                ? `Adjust card fee (${fee}%)`
-                                : `Adjust card fee (${fee}%) and spread (${gap}%)`}
+                            {hideCardComparison
+                                ? `Adjust indicative rate (1 USD = ${formatFiatRate(activeRate, decimalCommaLocale(localCurrencyCode))} ${localCurrencyCode})`
+                                : isLiveComparison
+                                  ? `Adjust card fee (${fee}%)`
+                                  : `Adjust card fee (${fee}%) and spread (${gap}%)`}
                         </Accordion.Trigger>
                         <Accordion.Content>
                             <div className="grid gap-4">
-                                <PercentOptions
-                                    label="Foreign transaction fee"
-                                    values={[0, 1, 2, 3]}
-                                    selected={fee}
-                                    onSelect={(cardFee) => setState({ cardFee })}
-                                />
-                                {!isLiveComparison && (
+                                {!isLive && (
+                                    <div className="grid gap-2">
+                                        <span className="text-body-s-semibold">
+                                            Custom rate ({localCurrencyCode} per USD)
+                                        </span>
+                                        <BaseInput
+                                            aria-label={`Custom ${localCurrencyCode} per USD rate`}
+                                            type="number"
+                                            inputMode="decimal"
+                                            min={0}
+                                            step="any"
+                                            value={customRateDraft ?? String(activeRate)}
+                                            onChange={(event) => {
+                                                const raw = event.target.value
+                                                setCustomRateDraft(raw)
+                                                const rate = Number(raw)
+                                                if (Number.isFinite(rate) && rate > 0) setState({ customRate: rate })
+                                            }}
+                                            onBlur={() => setCustomRateDraft(null)}
+                                            className="px-3 text-body-m tabular-nums"
+                                        />
+                                    </div>
+                                )}
+                                {!hideCardComparison && (
+                                    <PercentOptions
+                                        label="Foreign transaction fee"
+                                        values={[0, 1, 2, 3]}
+                                        selected={fee}
+                                        onSelect={(cardFee) => setState({ cardFee })}
+                                    />
+                                )}
+                                {!hideCardComparison && !isLiveComparison && (
                                     <div>
                                         <PercentOptions
                                             label="Card network spread"
