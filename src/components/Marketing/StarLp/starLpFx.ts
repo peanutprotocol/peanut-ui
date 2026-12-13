@@ -74,12 +74,20 @@ function parseCardRateQuote(body: unknown, currency: string, nowMs = Date.now())
     if (data.base !== undefined && String(data.base).toUpperCase() !== 'USD') return null
     if (data.indicative !== undefined && data.indicative !== true) return null
 
-    const rate = parsePositiveCardRate(data.cardRate ?? data.rate ?? data.unitsPerUsd ?? data.officialUsdRate)
+    const components =
+        data.components && typeof data.components === 'object' && !Array.isArray(data.components)
+            ? (data.components as Record<string, unknown>)
+            : null
+
+    const rate = parsePositiveCardRate(
+        data.cardRate ?? data.rate ?? data.unitsPerUsd ?? data.officialUsdRate ?? components?.officialUsdRate
+    )
     if (rate === null) return null
 
     let peanutRate: number | undefined
-    if (data.peanutRate !== undefined) {
-        const parsedPeanutRate = parsePositiveCardRate(data.peanutRate)
+    const rawPeanutRate = data.peanutRate ?? components?.peanutUsdRate
+    if (rawPeanutRate !== undefined) {
+        const parsedPeanutRate = parsePositiveCardRate(rawPeanutRate)
         if (parsedPeanutRate === null) return null
         peanutRate = parsedPeanutRate
     }
@@ -115,7 +123,11 @@ function parseCardRateQuote(body: unknown, currency: string, nowMs = Date.now())
     }
 
     const { source, sourceLabel } = formatCardRateSource(
-        data.cardSource ?? data.source ?? data.provider ?? data.network,
+        data.cardSource ??
+            (components?.officialUsdRate !== undefined ? 'visa_cite' : undefined) ??
+            data.source ??
+            data.provider ??
+            data.network,
         data.sourceLabel ?? data.providerLabel
     )
 
@@ -235,10 +247,14 @@ export function fetchUsdBrlRate() {
     return fetchStarLpFxRate('USD', 'BRL')
 }
 
-async function readStarLpCardRate(currency: string, timeoutMs: number): Promise<StarLpCardRate> {
+async function readStarLpCardRateFromPath(
+    path: '/fx/card-rate' | '/fx/card-markup',
+    currency: string,
+    timeoutMs: number
+): Promise<{ status: number; data: StarLpCardRate | null }> {
     const code = currency.toUpperCase()
     const query = new URLSearchParams({ currency: code })
-    const response = await serverFetch(`/fx/card-rate?${query.toString()}`, {
+    const response = await serverFetch(`${path}?${query.toString()}`, {
         includeAuth: false,
         credentials: 'omit',
         redirect: 'error',
@@ -248,18 +264,31 @@ async function readStarLpCardRate(currency: string, timeoutMs: number): Promise<
         callerReportsFailures: true,
         cache: 'no-store',
     })
-    if (!response.ok) throw new Error(`/fx/card-rate ${code} returned ${response.status}`)
+    if (!response.ok) {
+        if (path === '/fx/card-rate' && response.status === 404) {
+            return { status: 404, data: null }
+        }
+        throw new Error(`${path} ${code} returned ${response.status}`)
+    }
     const decoded = await decodeApiResponse(
         response,
-        customDecoder<StarLpCardRate>('GET /fx/card-rate', (body) => parseCardRateQuote(body, code)),
+        customDecoder<StarLpCardRate>(`GET ${path}`, (body) => parseCardRateQuote(body, code)),
         {
-            route: '/fx/card-rate',
+            route: path,
             method: 'GET',
-            fallbackMessage: `/fx/card-rate ${code} is off-contract or stale`,
+            fallbackMessage: `${path} ${code} is off-contract or stale`,
         }
     )
     if (!decoded.ok) throw new Error(decoded.error)
-    return decoded.data
+    return { status: response.status, data: decoded.data }
+}
+
+async function readStarLpCardRate(currency: string, timeoutMs: number): Promise<StarLpCardRate> {
+    const primary = await readStarLpCardRateFromPath('/fx/card-rate', currency, timeoutMs)
+    if (primary.data) return primary.data
+    const fallback = await readStarLpCardRateFromPath('/fx/card-markup', currency, timeoutMs)
+    if (!fallback.data) throw new Error(`/fx/card-markup ${currency.toUpperCase()} returned no quote`)
+    return fallback.data
 }
 
 const readCardRateSnapshot = unstable_cache(
