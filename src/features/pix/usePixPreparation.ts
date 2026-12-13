@@ -1,0 +1,135 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Address } from 'viem'
+import { PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
+import type { PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
+import { usePreparedSpend } from '@/hooks/wallet/usePreparedSpend'
+import type { PixPrepared } from '@/services/pix'
+import { areEvmAddressesEqual } from '@/utils/general.utils'
+import { rhinoDepositWithIdCalls } from '@/utils/rhino-deposit.utils'
+import { quoteMovedAgainstUser, signMatchesDisplay } from './pixFlow.utils'
+
+/** Per review screen: the first preparation and two refreshes. */
+const MAX_PREPARATIONS = 3
+
+/** A review answer of either Pix flow: its figures, and the preparation the API made, if it made one. */
+type Review = { withdrawUsd: string; amountBrl: string; prepared?: PixPrepared }
+
+/** What one tap may use: the review's commitment, and the wallet's op for it when the op was ready. */
+export interface TakenPreparation {
+    token: string
+    sign: PixPrepared['sign']
+    op: PreparedUserOp | null
+}
+
+/** A preparation the review can stand on: the wallet's own USDC, for exactly the USD the review shows. */
+function usablePreparation(review: Review | null): PixPrepared | null {
+    const prepared = review?.prepared
+    if (!review || !prepared) return null
+    const { sign } = prepared
+    const onContract =
+        sign.kind === 'deposit-with-id' &&
+        areEvmAddressesEqual(sign.tokenAddress, PEANUT_WALLET_TOKEN) &&
+        signMatchesDisplay(review, sign)
+    return onContract ? prepared : null
+}
+
+/**
+ * The review's preparation for the tap (TASK-25863). While the review is on screen, the wallet prepares the
+ * deposit's op for the commitment the review prepared. A tap may start a signature on it for `signWithinMs`
+ * after its answer arrived, on this device's clock. When that passes on an open review, the review is read
+ * again, while the screen has asked fewer than three preparations; after that the review keeps its figures
+ * and the tap follows today's order. A tap takes the preparation once: the screen prepares nothing after it.
+ */
+export function usePixPreparation({
+    review,
+    arrivedAt,
+    idle,
+    readAgain,
+}: {
+    /** The review answer on screen, or null. */
+    review: Review | null
+    /** When that answer arrived, on this device's clock: the query's `dataUpdatedAt`. */
+    arrivedAt: number
+    /** The review is on screen and no attempt is in flight. */
+    idle: boolean
+    /** Reads the review again (the query's `refetch`). */
+    readAgain: () => Promise<{ data?: Review; dataUpdatedAt: number }>
+}) {
+    const { prepare, isCurrent } = usePreparedSpend()
+    const seen = useRef(0)
+    const stopped = useRef(false)
+    const op = useRef<{ token: string; handle: PreparedUserOp | null } | null>(null)
+    const [refreshing, setRefreshing] = useState(false)
+    const [movedFor, setMovedFor] = useState<number | null>(null)
+    const prepared = usablePreparation(review)
+
+    // a new preparation: count it, and prepare the wallet's op for exactly the calls the deposit sends
+    useEffect(() => {
+        if (!prepared || stopped.current || op.current?.token === prepared.token) return
+        seen.current += 1
+        const current: { token: string; handle: PreparedUserOp | null } = { token: prepared.token, handle: null }
+        op.current = current
+        const amount = BigInt(prepared.sign.payAmountUnits)
+        const calls = rhinoDepositWithIdCalls({
+            tokenAddress: prepared.sign.tokenAddress as Address,
+            contractAddress: prepared.sign.contractAddress as Address,
+            amount,
+            commitmentId: prepared.sign.commitmentId,
+        })
+        void prepare(calls, { requiredUsdcAmount: amount }).then((handle) => {
+            current.handle = handle
+        })
+    }, [prepared, prepare])
+
+    // aged out on an open review: read it again while the screen may ask more, else prepare nothing more
+    useEffect(() => {
+        if (!prepared || !idle || stopped.current) return
+        const timer = setTimeout(
+            () => {
+                if (seen.current >= MAX_PREPARATIONS) {
+                    stopped.current = true
+                    return
+                }
+                setRefreshing(true)
+                void readAgain()
+                    .then((next) => {
+                        if (review && next.data && quoteMovedAgainstUser(review, next.data)) {
+                            setMovedFor(next.dataUpdatedAt)
+                        }
+                    })
+                    .finally(() => setRefreshing(false))
+            },
+            Math.max(0, arrivedAt + prepared.signWithinMs - Date.now())
+        )
+        return () => clearTimeout(timer)
+    }, [prepared, arrivedAt, idle, readAgain, review])
+
+    /** Whether the next review read asks the API to prepare. */
+    const shouldPrepare = useCallback(() => !stopped.current && seen.current < MAX_PREPARATIONS, [])
+
+    /** At the tap: the preparation of the review on screen while it may still be signed, or null. */
+    const take = useCallback(
+        (shown: Review | null): TakenPreparation | null => {
+            setMovedFor(null)
+            if (stopped.current || !prepared || shown?.prepared?.token !== prepared.token) return null
+            const age = Date.now() - arrivedAt
+            // a clock that went back proves no age
+            if (!(age >= 0 && age < prepared.signWithinMs)) return null
+            stopped.current = true
+            const handle = op.current?.token === prepared.token ? op.current.handle : null
+            return { token: prepared.token, sign: prepared.sign, op: handle && isCurrent(handle) ? handle : null }
+        },
+        [prepared, arrivedAt, isCurrent]
+    )
+
+    return {
+        shouldPrepare,
+        take,
+        /** The review is read again because its preparation aged out: the tap waits for it. */
+        refreshing,
+        /** The figures that refresh brought moved against the user. */
+        movedAgainstUser: movedFor !== null && movedFor === arrivedAt,
+    }
+}

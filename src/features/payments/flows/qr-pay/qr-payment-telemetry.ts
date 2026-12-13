@@ -51,6 +51,11 @@ export interface QrPaymentStageDetail {
     /** `signing_preparation_ready` only: whether the pre-Pay candidate was signed. */
     preparation?: 'reused' | 'fresh'
     /**
+     * `pay_clicked` and `signing_preparation_ready` on a Pix pay route (TASK-25863): the tap signed an op
+     * prepared at the review, opened the review's prepared commitment, or prepared nothing.
+     */
+    prepared?: 'op' | 'commitment' | 'none'
+    /**
      * `lock_ready` failures only: the deterministic refusal code, so a refused
      * sender id (a support case) is distinguishable from a cap hit.
      */
@@ -136,6 +141,7 @@ export function createQrPaymentAttemptTelemetry(context: {
                 ...(strategy ? { strategy } : {}),
                 ...(detail?.outcome ? { outcome: detail.outcome } : {}),
                 ...(detail?.preparation ? { preparation: detail.preparation } : {}),
+                ...(detail?.prepared ? { prepared: detail.prepared } : {}),
                 ...(detail?.failureCode ? { failure_code: detail.failureCode } : {}),
             })
         } catch {

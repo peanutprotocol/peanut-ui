@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 import { decodeFunctionData, parseAbi } from 'viem'
 import { ApiError } from '@/services/api-error'
 import { markSpendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
+import { WalletChangedError } from '@/hooks/wallet/preparedUserOp'
 
 const USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
 const BRIDGE = '0x10417734001162Ea139e8b044DFe28DbB8B28ad0'
@@ -35,6 +36,10 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
 const mockWarmup = { client: {}, startedAt: 0, smartBalance: Promise.resolve(1n), nonce: Promise.resolve(1n) }
 const mockWarmSpend = jest.fn(() => mockWarmup)
 jest.mock('@/hooks/wallet/useSpendWarmup', () => ({ useSpendWarmup: () => ({ warmSpend: () => mockWarmSpend() }) }))
+// the wallet's op for a review's prepared commitment (TASK-25863)
+const mockPrepare = jest.fn()
+const mockPreparedSpend = { prepare: (...args: unknown[]) => mockPrepare(...args), isCurrent: () => true }
+jest.mock('@/hooks/wallet/usePreparedSpend', () => ({ usePreparedSpend: () => mockPreparedSpend }))
 const mockPreview = jest.fn()
 const mockOpen = jest.fn()
 const mockReport = jest.fn()
@@ -753,6 +758,418 @@ describe('usePixPayment', () => {
                 ['signature_ready', 'success'],
                 ['attempt_finished', 'failed'],
             ])
+        })
+    })
+
+    // TASK-25863: the review prepares Rhino's commitment and the wallet its op, so the passkey is asked at the tap
+    describe('Rhino’s commitment prepared before the tap', () => {
+        const TOKEN = 'prep.token-1'
+        const COMMITMENT = '6aeb17ea29f84d1e9b0c3a5d7e2f1c08'
+        const HANDLE = { client: {}, callData: '0xcd', op: { nonce: 7n }, preparedAt: Date.now() }
+        const RECEIPT = { receipt: { status: 'success', transactionHash: MINED, logs: [] } }
+        const prepared = (token = TOKEN, signWithinMs = 90_000, shown = FIXED) => ({
+            ...shown,
+            prepared: {
+                token,
+                signWithinMs,
+                sign: {
+                    kind: 'deposit-with-id',
+                    contractAddress: BRIDGE,
+                    tokenAddress: USDC,
+                    payAmount: shown.withdrawUsd,
+                    payAmountUnits: units(shown.withdrawUsd),
+                    commitmentId: COMMITMENT,
+                    quoteExpiresAt: new Date(Date.now() + 180_000).toISOString(),
+                },
+            },
+        })
+        type SendOptions = {
+            prepared?: unknown
+            gate?: () => Promise<void>
+            onPrepared?: () => void
+            onBroadcast?: (broadcast: unknown) => void
+        }
+        const deferred = <T,>() => {
+            let resolve!: (value: T) => void
+            let reject!: (reason: unknown) => void
+            const promise = new Promise<T>((res, rej) => {
+                resolve = res
+                reject = rej
+            })
+            return { promise, resolve, reject }
+        }
+        // the wallet's own send: what leaves the device, never a callback of the flow
+        const mockBroadcast = jest.fn()
+        const order: string[] = []
+        /** A smart-only spend as the wallet runs it: the prompt, the signature, the gate, then the send. */
+        const wallet =
+            (signature: Promise<unknown> = Promise.resolve()) =>
+            async (calls: unknown, options: SendOptions) => {
+                order.push('prompt')
+                options.onPrepared?.()
+                await signature
+                await options.gate?.()
+                options.onBroadcast?.({ via: 'wallet', userOp: null })
+                order.push('send')
+                mockBroadcast(calls)
+                return RECEIPT
+            }
+        const stages = () =>
+            (posthog.capture as jest.Mock).mock.calls
+                .filter(([name]) => name === 'qr_payment_stage')
+                .map(([, props]) => props)
+        const sentMark = () => localStorage.getItem('pix-withdraw-sent:pay-1')
+        /** The review is on screen and the wallet's op for its commitment is ready. */
+        const reviewReady = async () => {
+            const view = render({ brCode: FIXED_CODE })
+            await waitFor(() => expect(view.result.current.reviewed?.prepared?.token).toBe(TOKEN))
+            await waitFor(() => expect(mockPrepare).toHaveBeenCalledTimes(1))
+            await act(async () => {})
+            return view
+        }
+        const startPay = (result: { current: ReturnType<typeof usePixPayment> }) => {
+            let payment!: Promise<void>
+            act(() => {
+                payment = result.current.pay()
+            })
+            return payment
+        }
+        const flush = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+
+        beforeEach(() => {
+            order.length = 0
+            mockPrepare.mockResolvedValue(HANDLE)
+            mockPreview.mockResolvedValue(prepared())
+            mockSendTransactions.mockImplementation(wallet())
+        })
+        // the tests after this block set their own answers
+        afterEach(() => {
+            for (const mock of [mockPrepare, mockPreview, mockOpen, mockSendTransactions]) mock.mockReset()
+        })
+
+        it('prepares the wallet’s op for exactly the calls the deposit sends', async () => {
+            await reviewReady()
+            const [calls, options] = mockPrepare.mock.calls[0]
+            expect(options).toEqual({ requiredUsdcAmount: 8_062_211n })
+            expect(decodeFunctionData({ abi: DEPOSIT_ABI, data: calls[1].data }).args).toEqual([
+                USDC,
+                8_062_211n,
+                BigInt(`0x${COMMITMENT}`),
+            ])
+        })
+
+        describe('the app never sends before the open’s ok for the same commitment', () => {
+            it('with the passkey signed and the open pending, nothing leaves; the open’s ok lets exactly one send go', async () => {
+                const answer = deferred<unknown>()
+                mockOpen.mockReturnValue(answer.promise)
+                const { result } = await reviewReady()
+
+                const payment = startPay(result)
+                await flush()
+
+                expect(mockSendTransactions).toHaveBeenCalledTimes(1)
+                expect(mockSendTransactions.mock.calls[0][1]).toMatchObject({ prepared: HANDLE })
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                // no mark, no URL: nothing may have left
+                expect(sentMark()).toBeNull()
+                expect(urlIntentId()).toBeNull()
+
+                await act(async () => {
+                    answer.resolve(opened())
+                    await payment
+                })
+                expect(mockBroadcast).toHaveBeenCalledTimes(1)
+                expect(sentMark()).toBe('1')
+                await waitFor(() => expect(urlIntentId()).toBe('pay-1'))
+                expect(result.current.signedUsd).toBe('8.062211')
+                expect(mockReport).toHaveBeenCalledWith('pay-1', MINED)
+            })
+
+            it('asks the passkey before the open answers', async () => {
+                const answer = deferred<unknown>()
+                mockOpen.mockImplementation(() => {
+                    order.push('open')
+                    return answer.promise.then((value) => {
+                        order.push('open answered')
+                        return value
+                    })
+                })
+                const { result } = await reviewReady()
+
+                const payment = startPay(result)
+                await flush()
+                await act(async () => {
+                    answer.resolve(opened())
+                    await payment
+                })
+
+                expect(order).toEqual(['open', 'prompt', 'open answered', 'send'])
+            })
+
+            it('an open that refused sends nothing, ever', async () => {
+                mockOpen.mockRejectedValue(refusal(409, { code: 'PIX_QUOTE_CHANGED' }))
+                const { result } = await reviewReady()
+
+                await act(async () => {
+                    await result.current.pay()
+                })
+                await flush()
+
+                expect(mockSendTransactions).toHaveBeenCalledTimes(1)
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(sentMark()).toBeNull()
+                expect(urlIntentId()).toBeNull()
+                expect(result.current.error).toBe('withdraw.errors.quoteChanged')
+                expect(result.current.phase).toBe('idle')
+            })
+
+            it('an open that answered another commitment sends nothing; that payment is held for the next tap', async () => {
+                const other = opened()
+                other.sign.commitmentId = 'ffeb17ea29f84d1e9b0c3a5d7e2f1c08'
+                mockOpen.mockResolvedValue(other)
+                const { result } = await reviewReady()
+
+                await act(async () => {
+                    await result.current.pay()
+                })
+
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(sentMark()).toBeNull()
+                expect(result.current.notice).toBe('reviewUpdatedQuote')
+
+                // the next tap signs the held payment in today's order: no second open, no prepared op
+                await act(async () => {
+                    await result.current.pay()
+                })
+                expect(mockOpen).toHaveBeenCalledTimes(1)
+                expect(mockSendTransactions.mock.calls[1][1].prepared).toBeUndefined()
+                expect(mockSendTransactions.mock.calls[1][1].gate).toBeUndefined()
+                expect(
+                    decodeFunctionData({ abi: DEPOSIT_ABI, data: mockSendTransactions.mock.calls[1][0][1].data })
+                        .args[2]
+                ).toBe(BigInt('0xffeb17ea29f84d1e9b0c3a5d7e2f1c08'))
+            })
+
+            it('an open whose Rhino quote has under 15 s left sends nothing, and says it could not sign', async () => {
+                const late = opened()
+                late.sign.quoteExpiresAt = new Date(Date.now() + 10_000).toISOString()
+                mockOpen.mockResolvedValue(late)
+                const { result } = await reviewReady()
+
+                await act(async () => {
+                    await result.current.pay()
+                })
+
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(sentMark()).toBeNull()
+                expect(urlIntentId()).toBeNull()
+                expect(result.current.error).toBe('errors.signFailed')
+            })
+        })
+
+        it('the wallet changed since the op was prepared: nothing is sent, and the next tap signs the opened payment in today’s order', async () => {
+            mockOpen.mockResolvedValue(opened())
+            mockSendTransactions.mockImplementationOnce(async (_calls: unknown, options: SendOptions) => {
+                options.onPrepared?.()
+                throw new WalletChangedError()
+            })
+            const { result } = await reviewReady()
+
+            await act(async () => {
+                await result.current.pay()
+            })
+            expect(mockBroadcast).not.toHaveBeenCalled()
+            expect(result.current.error).toBe('errors.signFailed')
+            expect(sentMark()).toBeNull()
+
+            await act(async () => {
+                await result.current.pay()
+            })
+            // the same key opens the same payment, and it is signed today's way
+            expect(mockOpen.mock.calls[1][0].idempotencyKey).toBe(mockOpen.mock.calls[0][0].idempotencyKey)
+            expect(mockOpen.mock.calls[1][0].prepared).toBeUndefined()
+            expect(mockSendTransactions.mock.calls[1][1].prepared).toBeUndefined()
+            expect(mockBroadcast).toHaveBeenCalledTimes(1)
+        })
+
+        it('a passkey dismissed while the open is in flight waits for its answer, so the next tap finds that payment', async () => {
+            const answer = deferred<unknown>()
+            mockOpen.mockReturnValueOnce(answer.promise).mockResolvedValue(opened())
+            mockSendTransactions.mockImplementationOnce(async (_calls: unknown, options: SendOptions) => {
+                options.onPrepared?.()
+                throw Object.assign(new Error('The operation was not allowed.'), { name: 'NotAllowedError' })
+            })
+            const { result } = await reviewReady()
+
+            const payment = startPay(result)
+            await flush()
+            // still on the attempt: a second tap now would open nothing
+            expect(result.current.phase).not.toBe('idle')
+            await act(async () => {
+                await result.current.pay()
+            })
+            expect(mockOpen).toHaveBeenCalledTimes(1)
+
+            await act(async () => {
+                answer.resolve(opened())
+                await payment
+            })
+            expect(result.current.error).toBe('errors.confirmTransaction')
+            expect(result.current.phase).toBe('idle')
+
+            await act(async () => {
+                await result.current.pay()
+            })
+            expect(mockOpen.mock.calls[1][0].idempotencyKey).toBe(mockOpen.mock.calls[0][0].idempotencyKey)
+            expect(mockBroadcast).toHaveBeenCalledTimes(1)
+        })
+
+        it('after a refused prepared open, the next review is read without prepare and the next tap follows today’s order', async () => {
+            // the API prepares only when asked
+            mockPreview.mockImplementation(async (request: { prepare?: boolean }) =>
+                request.prepare === false ? FIXED : prepared()
+            )
+            mockOpen.mockRejectedValueOnce(refusal(409, { code: 'PIX_QUOTE_CHANGED' })).mockResolvedValue(opened())
+            const { result } = await reviewReady()
+
+            await act(async () => {
+                await result.current.pay()
+            })
+            await waitFor(() => expect(mockPreview).toHaveBeenCalledTimes(2))
+            expect(mockPreview.mock.calls[1][0]).toEqual({ brCode: FIXED_CODE, prepare: false })
+            await waitFor(() => expect(result.current.reviewed?.prepared).toBeUndefined())
+
+            await act(async () => {
+                await result.current.pay()
+            })
+            expect(mockOpen.mock.calls[1][0].prepared).toBeUndefined()
+            const [, options] = mockSendTransactions.mock.calls[1]
+            expect(options.prepared).toBeUndefined()
+            expect(options.gate).toBeUndefined()
+            expect(mockBroadcast).toHaveBeenCalledTimes(1)
+        })
+
+        it('with the op not ready, opens first with the token, then signs the opened payment today’s way', async () => {
+            mockPrepare.mockReturnValue(new Promise(() => {}))
+            mockOpen.mockResolvedValue(opened())
+            const { result } = render({ brCode: FIXED_CODE })
+            await waitFor(() => expect(result.current.reviewed?.prepared?.token).toBe(TOKEN))
+
+            await act(async () => {
+                await result.current.pay()
+            })
+
+            expect(mockOpen.mock.calls[0][0].prepared).toBe(TOKEN)
+            const [, options] = mockSendTransactions.mock.calls[0]
+            expect(options.prepared).toBeUndefined()
+            expect(options.gate).toBeUndefined()
+            expect(mockBroadcast).toHaveBeenCalledTimes(1)
+            expect(stages().find((props) => props.stage === 'pay_clicked')).toMatchObject({ prepared: 'commitment' })
+        })
+
+        it('a preparation older than signWithinMs is never signed: the review is read again while Pay waits, at most twice', async () => {
+            const second = deferred<unknown>()
+            mockPreview
+                .mockResolvedValueOnce(prepared('t-1', 50))
+                .mockReturnValueOnce(second.promise)
+                .mockResolvedValueOnce(prepared('t-3', 50))
+            mockOpen.mockResolvedValue(opened())
+            const { result } = render({ brCode: FIXED_CODE })
+            await waitFor(() => expect(result.current.reviewed?.prepared?.token).toBe('t-1'))
+
+            // aged out: read again, and Pay waits for it
+            await waitFor(() => expect(mockPreview).toHaveBeenCalledTimes(2))
+            await waitFor(() => expect(result.current.isRefreshingQuote).toBe(true))
+            await act(async () => {
+                await result.current.pay()
+            })
+            expect(mockOpen).not.toHaveBeenCalled()
+
+            await act(async () => {
+                second.resolve(prepared('t-2', 50))
+            })
+            await waitFor(() => expect(mockPreview).toHaveBeenCalledTimes(3))
+            await waitFor(() => expect(result.current.reviewed?.prepared?.token).toBe('t-3'))
+            // the third preparation ages out too: no read and no preparation is asked again
+            await new Promise((resolve) => setTimeout(resolve, 150))
+            expect(mockPreview).toHaveBeenCalledTimes(3)
+            expect(mockPreview.mock.calls.map(([request]) => request)).toEqual([
+                { brCode: FIXED_CODE },
+                { brCode: FIXED_CODE },
+                { brCode: FIXED_CODE },
+            ])
+            expect(result.current.isRefreshingQuote).toBe(false)
+
+            await act(async () => {
+                await result.current.pay()
+            })
+            // today's order: an open without the token, then a spend of the opened payment
+            expect(mockOpen.mock.calls[0][0].prepared).toBeUndefined()
+            expect(mockSendTransactions.mock.calls[0][1].prepared).toBeUndefined()
+            expect(mockBroadcast).toHaveBeenCalledTimes(1)
+        })
+
+        it('a refreshed review whose figures moved against the user shows the quote-updated notice', async () => {
+            mockPreview
+                .mockResolvedValueOnce(prepared('t-1', 50))
+                .mockResolvedValueOnce(prepared('t-2', 90_000, display('42.50', '8.090000')))
+            const { result } = render({ brCode: FIXED_CODE })
+            await waitFor(() => expect(result.current.reviewed?.prepared?.token).toBe('t-2'))
+            expect(result.current.notice).toBe('reviewUpdatedQuote')
+        })
+
+        it('reports whether the tap signed a prepared op, and lock_ready when the open answers', async () => {
+            const answer = deferred<unknown>()
+            mockOpen.mockReturnValue(answer.promise)
+            const { result } = await reviewReady()
+
+            const payment = startPay(result)
+            await flush()
+            await act(async () => {
+                answer.resolve(opened())
+                await payment
+            })
+
+            const names = stages().map((props) => props.stage)
+            expect(names.slice(0, 4)).toEqual([
+                'pay_clicked',
+                'signing_preparation_ready',
+                'lock_ready',
+                'signature_ready',
+            ])
+            expect(stages()[0]).toMatchObject({ stage: 'pay_clicked', prepared: 'op' })
+            expect(stages()[1]).toMatchObject({ stage: 'signing_preparation_ready', prepared: 'op' })
+        })
+
+        it('an old API’s review, without prepared, prepares nothing and says so', async () => {
+            mockPreview.mockResolvedValue(FIXED)
+            mockOpen.mockResolvedValue(opened())
+            const { result } = render({ brCode: FIXED_CODE })
+            await waitFor(() => expect(result.current.reviewed).toEqual(FIXED))
+
+            await act(async () => {
+                await result.current.pay()
+            })
+
+            expect(mockPrepare).not.toHaveBeenCalled()
+            expect(mockOpen.mock.calls[0][0].prepared).toBeUndefined()
+            expect(stages()[0]).toMatchObject({ stage: 'pay_clicked', prepared: 'none' })
+        })
+
+        it('sends the token in the open’s body and nowhere else; no event carries the code, the key or the token', async () => {
+            mockOpen.mockResolvedValue(opened())
+            const { result } = await reviewReady()
+
+            await act(async () => {
+                await result.current.pay()
+            })
+
+            expect(mockOpen.mock.calls[0][0].prepared).toBe(TOKEN)
+            const idempotencyKey = mockOpen.mock.calls[0][0].idempotencyKey as string
+            const urls = urlUpdates.map((event) => event.queryString).join(' ')
+            expect(urls).not.toContain(TOKEN)
+            const events = JSON.stringify((posthog.capture as jest.Mock).mock.calls)
+            for (const secret of [TOKEN, FIXED_CODE, idempotencyKey]) expect(events).not.toContain(secret)
         })
     })
 

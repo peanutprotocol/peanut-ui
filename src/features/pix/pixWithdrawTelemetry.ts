@@ -32,6 +32,8 @@ export interface PixWithdrawStageDetail {
     strategy?: PixWithdrawStageStrategy
     /** `lock_ready` refusals only: the API's wire code. */
     failureCode?: string
+    /** `pay_clicked` and `signing_preparation_ready`: an op prepared at the review, its commitment only, or nothing. */
+    prepared?: 'op' | 'commitment' | 'none'
 }
 
 export interface PixWithdrawAttemptTelemetry {
@@ -79,6 +81,7 @@ export function createPixWithdrawAttemptTelemetry(context: { provider?: Provider
                 ...(strategy ? { strategy } : {}),
                 ...(detail?.outcome ? { outcome: detail.outcome } : {}),
                 ...(detail?.failureCode ? { failure_code: detail.failureCode } : {}),
+                ...(detail?.prepared ? { prepared: detail.prepared } : {}),
             })
         } catch {
             // analytics must never delay or fail a withdrawal

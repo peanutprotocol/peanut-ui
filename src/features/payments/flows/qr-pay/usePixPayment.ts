@@ -17,7 +17,14 @@ import { isUserCancellation } from '@/hooks/wallet/spendPreflight'
 import { spendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
 import { pixApi, type PixPayDisplay, type PixPayOpened, type PixPayment } from '@/services/pix'
 import { API_ERROR_CODES, ApiError, apiErrorStatus, wireErrorCode } from '@/services/api-error'
-import { quoteMovedAgainstUser, signMatchesDisplay, toApiDecimal } from '@/features/pix/pixFlow.utils'
+import {
+    fundsPreparedCommitment,
+    quoteLeavesTimeToSend,
+    quoteMovedAgainstUser,
+    signMatchesDisplay,
+    toApiDecimal,
+} from '@/features/pix/pixFlow.utils'
+import { usePixPreparation } from '@/features/pix/usePixPreparation'
 import { isUnderPixMinimum } from '@/features/pix/pixQuote.utils'
 import { clearDepositMaybeSent, depositMaybeSent, markDepositMaybeSent } from '@/features/pix/pixWithdrawSent'
 import { usePixRefusalMessage } from '@/features/pix/usePixRefusalMessage'
@@ -98,8 +105,32 @@ function openWasAnswered(caught: unknown): boolean {
 }
 
 type DepositWithIdSign = Extract<PixPayOpened['sign'], { kind: 'deposit-with-id' }>
-/** The tap's warm-up and the moments the wallet reports, handed to the deposit's spend. */
-type DepositSpend = Pick<SpendBundleInput, 'warm' | 'onStrategyDecided' | 'onPrepared' | 'onBroadcast'>
+/** The tap's warm-up, the moments the wallet reports, and a prepared op with the gate it waits on. */
+type DepositSpend = Pick<
+    SpendBundleInput,
+    'warm' | 'onStrategyDecided' | 'onPrepared' | 'onBroadcast' | 'prepared' | 'gate'
+>
+/** What the deposit's calls are built from: the opened sign, or the review's prepared one. */
+type DepositTarget = Pick<DepositWithIdSign, 'tokenAddress' | 'contractAddress' | 'commitmentId'>
+type SignableOpened = PixPayOpened & { sign: DepositWithIdSign }
+type OpenAnswer = { opened: PixPayOpened } | { caught: unknown }
+
+/** The wallet only ever spends its own USDC, for exactly the USD the open shows, on one bridge. */
+function onContract(opened: PixPayOpened): opened is SignableOpened {
+    const { sign } = opened
+    return (
+        sign.kind === 'deposit-with-id' &&
+        areEvmAddressesEqual(sign.tokenAddress, PEANUT_WALLET_TOKEN) &&
+        signMatchesDisplay(opened.display, sign)
+    )
+}
+
+function settled(open: Promise<PixPayOpened>): Promise<OpenAnswer> {
+    return open.then(
+        (opened) => ({ opened }),
+        (caught: unknown) => ({ caught })
+    )
+}
 
 /** How one attempt ends, by the payment's outcome: the same `attempt_finished` Manteca's attempts report. */
 const ATTEMPT_OUTCOME: Record<Exclude<PixPayOutcome, 'processing'>, QrPaymentStageOutcome> = {
@@ -190,9 +221,12 @@ export function usePixPayment({
     )
 
     // ---- the review --------------------------------------------------------------------------
+    // Each read asks the API to prepare the signature beside it until this screen spent its preparations
+    // (`preparation`, below: read when the request goes out).
+    const notPreparing = () => (preparation.shouldPrepare() ? {} : { prepare: false })
     const codeRead = useQuery({
         queryKey: ['pix-pay-preview', brCode],
-        queryFn: () => pixApi.previewPayment({ brCode }),
+        queryFn: () => pixApi.previewPayment({ brCode, ...notPreparing() }),
         enabled: enabled && canStart && !intentId,
         // a wire code is the API's verdict on this code; only a transport failure is worth a retry
         retry: (count, caught) => !wireErrorCode(caught) && count < 2,
@@ -217,7 +251,7 @@ export function usePixPayment({
     const quotedBrl = useDebounce(typedUnderMinimum ? null : typedBrl, 500)
     const amountRead = useQuery({
         queryKey: ['pix-pay-preview', brCode, quotedBrl],
-        queryFn: () => pixApi.previewPayment({ brCode, amountBrl: quotedBrl! }),
+        queryFn: () => pixApi.previewPayment({ brCode, amountBrl: quotedBrl!, ...notPreparing() }),
         enabled: enabled && canStart && !intentId && openAmount && !!quotedBrl,
         retry: (count, caught) => !wireErrorCode(caught) && count < 2,
         staleTime: 30_000,
@@ -276,7 +310,7 @@ export function usePixPayment({
         mutationKey: [BALANCE_DECREASE, PIX_PAY],
         // a second send of the same deposit could pay twice
         retry: false,
-        mutationFn: ({ request, amount, spend }: { request: DepositWithIdSign; amount: bigint; spend: DepositSpend }) =>
+        mutationFn: ({ request, amount, spend }: { request: DepositTarget; amount: bigint; spend: DepositSpend }) =>
             sendTransactions(
                 rhinoDepositWithIdCalls({
                     tokenAddress: request.tokenAddress as Address,
@@ -294,14 +328,26 @@ export function usePixPayment({
             ),
     })
 
+    type SendOutcome = { result: Awaited<ReturnType<typeof sendDeposit>> } | { caught: unknown }
+
     const restartQuote = useCallback(() => {
         setKeyGeneration((generation) => generation + 1)
         setHeld(null)
         void queryClient.invalidateQueries({ queryKey: ['pix-pay-preview', brCode] })
     }, [queryClient, brCode])
 
+    // The review's preparation (TASK-25863): the tap of a prepared review asks the passkey at once.
+    const preparation = usePixPreparation({
+        review: reviewed,
+        arrivedAt: openAmount ? amountRead.dataUpdatedAt : codeRead.dataUpdatedAt,
+        idle: phase === 'idle' && !intentId,
+        readAgain: openAmount ? amountRead.refetch : codeRead.refetch,
+    })
+    const { take: takePreparation, refreshing: refreshingQuote } = preparation
+
+    /** Opens the payment for the figures on screen; `prepared` sends the review's token back. */
     const open = useCallback(
-        async (display: PixPayDisplay): Promise<PixPayOpened> => {
+        async (display: PixPayDisplay, prepared?: string): Promise<PixPayOpened> => {
             const idempotencyKey = qrInitIdempotencyKey({
                 qrCode: brCode,
                 timestamp,
@@ -313,6 +359,7 @@ export function usePixPayment({
                 ...(display.amountFixed ? {} : { amountBrl: display.amountBrl }),
                 maxSpendUsd: display.withdrawUsd,
                 idempotencyKey,
+                ...(prepared ? { prepared } : {}),
             }
             for (let attempt = 0; ; attempt++) {
                 try {
@@ -330,19 +377,25 @@ export function usePixPayment({
 
     const pay = useCallback(async () => {
         const display = reviewed
-        if (!display || latestPhase.current !== 'idle') return
+        if (!display || latestPhase.current !== 'idle' || refreshingQuote) return
         // the review never quotes under the minimum; nor does a tap
         if (isUnderPixMinimum(display.amountBrl, minimumBrl)) return
         setError(null)
         setNotice(null)
-        moveTo('opening')
+        // the payment held for the figures now on screen is signed as it is; anything else opens
+        const holding = held && held.display === display ? held : null
+        // the review's commitment, and the wallet's op for it when the op is ready: this attempt only
+        const taken = holding ? null : takePreparation(display)
+        setHeld(null)
+        moveTo(taken?.op ? 'signing' : 'opening')
         const telemetry = createQrPaymentAttemptTelemetry({
             qrType: 'PIX',
             pixQrHost: pixQrHost(brCode),
             provider: telemetryProvider,
         })
         attempt.current = telemetry
-        telemetry.stage('pay_clicked')
+        const prepared = taken ? (taken.op ? 'op' : 'commitment') : 'none'
+        telemetry.stage('pay_clicked', { prepared })
         const finish = (outcome: QrPaymentStageOutcome) => {
             telemetry.stage('attempt_finished', { outcome })
             attempt.current = null
@@ -350,15 +403,22 @@ export function usePixPayment({
         // The wallet reads that do not need the open run beside it, so the passkey does not wait for
         // them after it answers. Reads only: a tap that ends before the send drops them.
         const warm = warmSpend()
-        // the payment held for the figures now on screen is signed as it is; anything else opens
-        const holding = held && held.display === display ? held : null
-        setHeld(null)
-        let opened: PixPayOpened
-        try {
-            opened = holding ?? (await open(display))
-        } catch (caught) {
+
+        /** `lock_ready` reports the open's answer when it arrives, whatever the wallet is doing then. */
+        const reportLock = (answer: OpenAnswer) => {
+            if ('caught' in answer) {
+                const code = wireErrorCode(answer.caught)
+                telemetry.stage('lock_ready', { outcome: 'failed', ...(code ? { failureCode: code } : {}) })
+                return
+            }
+            const { opened } = answer
+            telemetry.stage('lock_ready', {
+                outcome: depositMaybeSent(opened.intentId) || onContract(opened) ? 'success' : 'failed',
+            })
+        }
+
+        const refused = (caught: unknown) => {
             const code = wireErrorCode(caught)
-            telemetry.stage('lock_ready', { outcome: 'failed', ...(code ? { failureCode: code } : {}) })
             finish('failed')
             moveTo('idle')
             if (code === API_ERROR_CODES.PIX_PAYMENT_EXISTS) {
@@ -388,44 +448,172 @@ export function usePixPayment({
             }
             if (!code) void captureNetworkTriagedFailure(caught, { tags: flowTags('open') })
             setError(payRefusalMessage(caught, display.amountFixed))
-            return
         }
 
-        // The API answers the same sign until a funding is reported, so another tab of this scan, or an
-        // earlier attempt here, may already have sent a deposit for it: read that payment, never sign again.
-        if (depositMaybeSent(opened.intentId)) {
-            telemetry.stage('lock_ready', { outcome: 'success' })
-            moveTo('unconfirmed')
-            void setIntentId(opened.intentId)
-            return
+        /** The opened payment may be signed: false when this device may have sent it, or its sign is off-contract. */
+        const signable = (opened: PixPayOpened): opened is SignableOpened => {
+            // The API answers the same sign until a funding is reported, so another tab of this scan, or an
+            // earlier attempt here, may already have sent a deposit for it: read that payment, never sign again.
+            if (depositMaybeSent(opened.intentId)) {
+                moveTo('unconfirmed')
+                void setIntentId(opened.intentId)
+                return false
+            }
+            if (!onContract(opened)) {
+                Sentry.captureException(new Error('Pix QR payment sign request off-contract'), {
+                    tags: flowTags('sign-request'),
+                    extra: { intentId: opened.intentId, kind: opened.sign.kind },
+                })
+                finish('failed')
+                moveTo('idle')
+                setError(tPix('unavailable'))
+                return false
+            }
+            return true
         }
 
-        const { sign } = opened
-        // The wallet only ever spends its own USDC, for exactly the USD the user is shown, on one bridge.
-        if (
-            sign.kind !== 'deposit-with-id' ||
-            !areEvmAddressesEqual(sign.tokenAddress, PEANUT_WALLET_TOKEN) ||
-            !signMatchesDisplay(opened.display, sign)
-        ) {
-            Sentry.captureException(new Error('Pix QR payment sign request off-contract'), {
-                tags: flowTags('sign-request'),
-                extra: { intentId: opened.intentId, kind: sign.kind },
-            })
-            telemetry.stage('lock_ready', { outcome: 'failed' })
-            finish('failed')
-            moveTo('idle')
-            setError(tPix('unavailable'))
-            return
-        }
-        telemetry.stage('lock_ready', { outcome: 'success' })
-        if (!holding && quoteMovedAgainstUser(display, opened.display)) {
-            // nothing is signed until the user taps Pay on the new figures
+        // nothing is signed until the user taps Pay on the new figures
+        const hold = (opened: PixPayOpened) => {
             finish('cancelled')
             setHeld(opened)
             setNotice(t('reviewUpdatedQuote'))
             moveTo('idle')
+        }
+
+        // From here a deposit may leave the wallet. The URL names the payment, so a reload reads it
+        // instead of offering Pay again, and the device mark says it may have been sent.
+        const markMaybeSent = (opened: SignableOpened) => {
+            moveTo('signing')
+            markDepositMaybeSent(opened.intentId)
+            void setIntentId(opened.intentId)
+            setSignedUsd(opened.sign.payAmount)
+            setOpenedProvider(opened.provider)
+        }
+
+        // One signature stage per attempt: at the moment it returns, or with the failure that ended it first.
+        let signatureReported = false
+        const reportSignature = (outcome: QrPaymentStageOutcome) => {
+            if (signatureReported) return
+            signatureReported = true
+            telemetry.stage('signature_ready', { outcome })
+        }
+        const spend: DepositSpend = {
+            warm,
+            onStrategyDecided: (strategy) => telemetry.stage('strategy_ready', { strategy }),
+            onPrepared: () => telemetry.stage('signing_preparation_ready', { prepared }),
+            // the signature is back and the send leaves next: its moment, not the mined receipt's
+            onBroadcast: () => reportSignature('success'),
+        }
+
+        /** The send's end, once the marks are set: a dismissed passkey or a revert sent nothing; else the read decides. */
+        const sendEnded = (opened: SignableOpened, sent: SendOutcome) => {
+            const reverted = 'result' in sent && !!sent.result.receipt && isTxReverted(sent.result.receipt)
+            if ('caught' in sent || reverted) {
+                const caught = 'caught' in sent ? sent.caught : undefined
+                // A dismissed passkey or a reverted transaction moved nothing: Pay opens the same payment
+                // again (same key) and signs it, unless an earlier attempt of this send crossed (a card
+                // spend's session-key try). Any other failure may have sent it: the read decides.
+                if (reverted || (isUserCancellation(caught) && !spendMayHaveBroadcast(caught))) {
+                    const cancelled = !reverted && isUserCancellation(caught)
+                    reportSignature(cancelled ? 'cancelled' : 'failed')
+                    finish(cancelled ? 'cancelled' : 'failed')
+                    clearDepositMaybeSent(opened.intentId)
+                    void setIntentId(null)
+                    setSignedUsd(null)
+                    setOpenedProvider(null)
+                    moveTo('idle')
+                    setError(cancelled ? t('errors.confirmTransaction') : t('errors.signFailed'))
+                    return
+                }
+                void captureNetworkTriagedFailure(caught, {
+                    tags: flowTags('sign'),
+                    extra: { intentId: opened.intentId },
+                })
+                // it may have been sent: the read's outcome finishes the attempt
+                reportSignature('unknown')
+                moveTo('unconfirmed')
+                setError(toFriendlyError(caught))
+                return
+            }
+            const minedHash = sent.result.receipt?.transactionHash
+            // a send that reported no broadcast (demo mode) still returned a signature
+            reportSignature('success')
+            if (minedHash) telemetry.stage('request_sent')
+            void queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
+            void queryClient.invalidateQueries({ queryKey: ['balance'] })
+            moveTo(minedHash ? 'sent' : 'unconfirmed')
+            if (minedHash) {
+                // optional for the money: the provider's events move it either way; the retry guard reads it
+                pixApi.reportPaymentFunding(opened.intentId, minedHash).catch((caught) => {
+                    Sentry.captureException(caught, {
+                        tags: flowTags('report-funding'),
+                        extra: { intentId: opened.intentId },
+                    })
+                })
+            }
+        }
+
+        if (taken?.op) {
+            // The passkey is asked for the prepared op at once and the open runs beside it. The op waits at
+            // the gate, and leaves only for an open that answered ok for this same commitment.
+            const answer = settled(open(display, taken.token))
+            void answer.then(reportLock)
+            // set by the gate alone, right before the op leaves
+            let released = null as SignableOpened | null
+            const gate = async () => {
+                const reply = await answer
+                if ('caught' in reply) throw reply.caught
+                const { opened } = reply
+                if (
+                    depositMaybeSent(opened.intentId) ||
+                    !onContract(opened) ||
+                    !fundsPreparedCommitment(taken.sign, opened.sign) ||
+                    quoteMovedAgainstUser(display, opened.display) ||
+                    !quoteLeavesTimeToSend(opened.sign)
+                ) {
+                    throw new Error('The opened payment is not the prepared one')
+                }
+                markMaybeSent(opened)
+                released = opened
+            }
+            let sent: SendOutcome
+            try {
+                sent = {
+                    result: await sendDeposit({
+                        request: taken.sign,
+                        amount: BigInt(taken.sign.payAmountUnits),
+                        spend: { ...spend, prepared: taken.op, gate },
+                    }),
+                }
+            } catch (caught) {
+                sent = { caught }
+            }
+            if (released) return sendEnded(released, sent)
+            // The op never left, so nothing was sent. The open's answer decides the screen; a passkey
+            // dismissed first still waits for it, so the next tap finds that payment under the same key.
+            const reply = await answer
+            if ('caught' in reply) return refused(reply.caught)
+            const { opened } = reply
+            if (!signable(opened)) return
+            // a retried key's earlier payment, or figures that moved: the next tap signs it in today's order
+            if (!fundsPreparedCommitment(taken.sign, opened.sign) || quoteMovedAgainstUser(display, opened.display))
+                return hold(opened)
+            // the open made this payment: the next tap opens it again under the same key and signs it
+            const cancelled = 'caught' in sent && isUserCancellation(sent.caught)
+            reportSignature(cancelled ? 'cancelled' : 'failed')
+            finish(cancelled ? 'cancelled' : 'failed')
+            moveTo('idle')
+            setError(cancelled ? t('errors.confirmTransaction') : t('errors.signFailed'))
             return
         }
+
+        const answer: OpenAnswer = holding ? { opened: holding } : await settled(open(display, taken?.token))
+        reportLock(answer)
+        if ('caught' in answer) return refused(answer.caught)
+        const { opened } = answer
+        if (!signable(opened)) return
+        if (!holding && quoteMovedAgainstUser(display, opened.display)) return hold(opened)
+        const { sign } = opened
         // the bridge quote lives minutes; a deposit on an expired commitment is not bridged
         if (!(Date.parse(sign.quoteExpiresAt) > Date.now())) {
             finish('failed')
@@ -434,82 +622,20 @@ export function usePixPayment({
             setError(tPix('withdraw.errors.quoteExpired'))
             return
         }
-
-        moveTo('signing')
-        // From here a deposit may leave the wallet. The URL names the payment, so a reload reads it
-        // instead of offering Pay again, and the device mark says it may have been sent.
-        markDepositMaybeSent(opened.intentId)
-        void setIntentId(opened.intentId)
-        setSignedUsd(sign.payAmount)
-        setOpenedProvider(opened.provider)
-        // One signature stage per attempt: at the moment it returns, or with the failure that ended it first.
-        let signatureReported = false
-        const reportSignature = (outcome: QrPaymentStageOutcome) => {
-            if (signatureReported) return
-            signatureReported = true
-            telemetry.stage('signature_ready', { outcome })
-        }
-        let minedHash: string | undefined
-        let reverted = false
+        markMaybeSent(opened)
+        let sent: SendOutcome
         try {
-            const result = await sendDeposit({
-                request: sign,
-                amount: BigInt(sign.payAmountUnits),
-                spend: {
-                    warm,
-                    onStrategyDecided: (strategy) => telemetry.stage('strategy_ready', { strategy }),
-                    onPrepared: () => telemetry.stage('signing_preparation_ready'),
-                    // the signature is back and the send leaves next: its moment, not the mined receipt's
-                    onBroadcast: () => reportSignature('success'),
-                },
-            })
-            if (result.receipt && isTxReverted(result.receipt)) {
-                reverted = true
-                throw new Error(`Transaction failed (reverted). Hash: ${result.receipt.transactionHash}`)
-            }
-            minedHash = result.receipt?.transactionHash
+            sent = { result: await sendDeposit({ request: sign, amount: BigInt(sign.payAmountUnits), spend }) }
         } catch (caught) {
-            // A dismissed passkey or a reverted transaction moved nothing: Pay opens the same payment
-            // again (same key) and signs it, unless an earlier attempt of this send crossed (a card
-            // spend's session-key try). Any other failure may have sent it: the read decides.
-            if (reverted || (isUserCancellation(caught) && !spendMayHaveBroadcast(caught))) {
-                const cancelled = !reverted && isUserCancellation(caught)
-                reportSignature(cancelled ? 'cancelled' : 'failed')
-                finish(cancelled ? 'cancelled' : 'failed')
-                clearDepositMaybeSent(opened.intentId)
-                void setIntentId(null)
-                setSignedUsd(null)
-                setOpenedProvider(null)
-                moveTo('idle')
-                setError(isUserCancellation(caught) ? t('errors.confirmTransaction') : t('errors.signFailed'))
-                return
-            }
-            void captureNetworkTriagedFailure(caught, { tags: flowTags('sign'), extra: { intentId: opened.intentId } })
-            // it may have been sent: the read's outcome finishes the attempt
-            reportSignature('unknown')
-            moveTo('unconfirmed')
-            setError(toFriendlyError(caught))
-            return
+            sent = { caught }
         }
-        // a send that reported no broadcast (demo mode) still returned a signature
-        reportSignature('success')
-        if (minedHash) telemetry.stage('request_sent')
-        void queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
-        void queryClient.invalidateQueries({ queryKey: ['balance'] })
-        moveTo(minedHash ? 'sent' : 'unconfirmed')
-        if (minedHash) {
-            // optional for the money: the provider's events move it either way; the retry guard reads it
-            pixApi.reportPaymentFunding(opened.intentId, minedHash).catch((caught) => {
-                Sentry.captureException(caught, {
-                    tags: flowTags('report-funding'),
-                    extra: { intentId: opened.intentId },
-                })
-            })
-        }
+        sendEnded(opened, sent)
     }, [
         reviewed,
         held,
         minimumBrl,
+        refreshingQuote,
+        takePreparation,
         telemetryProvider,
         moveTo,
         open,
@@ -592,13 +718,16 @@ export function usePixPayment({
         isReadingCode: codeRead.isLoading,
         isQuotingAmount:
             openAmount && !!typedBrl && !typedUnderMinimum && (quotedBrl !== typedBrl || amountRead.isFetching),
+        /** The review is read again because its preparation aged out: Pay waits for the new figures. */
+        isRefreshingQuote: refreshingQuote,
         /** The code cannot be paid: its read was refused. */
         codeRefusal,
         /** The typed amount was refused (the provider's minimum, the monthly limit). */
         amountRefusal,
         phase,
         error,
-        notice,
+        // a refreshed review whose figures moved against the user says so, as a held payment does
+        notice: notice ?? (preparation.movedAgainstUser ? t('reviewUpdatedQuote') : null),
         intentId,
         payment: read.data,
         outcome,
