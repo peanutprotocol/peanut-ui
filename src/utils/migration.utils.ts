@@ -65,12 +65,16 @@ export interface StoreHandoff {
  * and the link is kept as the post-auth redirect. On /setup that redirect is the
  * page they came for; /setup itself is not (TASK-25891). A redirect left by an
  * ended session is skipped: a new account must not inherit another session's page.
+ * A redirect with a fragment is skipped too: a claim link keeps its password in
+ * `#p=`, and the hand-off travels in the Play referrer and the clipboard. Same
+ * rule as buildDeferredPayload's own default dest: the fragment never rides.
  */
 function storeHandoffDest(explicitDest?: string): string | undefined {
     if (explicitDest !== undefined || window.location.pathname !== '/setup') return explicitDest
     const stored = getStoredRedirect()
     if (!stored || stored.origin === 'session-end') return undefined
-    return sanitizeRedirectURL(stored.destination) ?? undefined
+    const dest = sanitizeRedirectURL(stored.destination)
+    return dest && !dest.includes('#') ? dest : undefined
 }
 
 /**

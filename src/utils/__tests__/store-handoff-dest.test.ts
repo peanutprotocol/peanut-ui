@@ -69,6 +69,16 @@ describe('store hand-off from the /setup wall', () => {
         expect(restoredDest(lastStoreUrl())).toBe('/setup')
     })
 
+    it('never puts a claim password from the kept redirect into the hand-off', () => {
+        window.history.replaceState(null, '', '/setup')
+        setRedirectUrl('/claim?c=8453&i=1#p=SECRET', 'deep-link')
+
+        openStore('android', MIGRATION_SURFACES.SETUP)
+
+        expect(lastStoreUrl()).not.toContain('SECRET')
+        expect(restoredDest(lastStoreUrl())).toBe('/setup')
+    })
+
     it('an explicit hand-off destination still wins', () => {
         window.history.replaceState(null, '', '/setup')
         setRedirectUrl('/rewards', 'deep-link')
