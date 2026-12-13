@@ -5,8 +5,9 @@ import type { UnsignedUserOperation } from './smartSpendPreparation'
  * A user operation prepared before the tap that pays it (TASK-25863): nonce and gas are filled on a
  * preview sponsorship, which uses no sponsorship policy; nothing is signed and nothing is sent. A send uses
  * it only when it is for the same client and exactly the calls that send encodes, and young enough, and
- * then only with the one consuming sponsorship it takes before the prompt (`handleSendUserOpEncoded`);
- * else it prepares the op again. It never decides what is signed: the send's own calls do.
+ * then only with the one consuming sponsorship it takes before the prompt (`handleSendUserOpEncoded`),
+ * whose failure ends the send; else it prepares the op again. It never decides what is signed: the send's
+ * own calls do.
  */
 export interface PreparedUserOp {
     /** The kernel client it was prepared with. A rebuilt client is another signer. */

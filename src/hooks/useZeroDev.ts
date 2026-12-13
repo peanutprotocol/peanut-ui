@@ -395,7 +395,8 @@ export const useZeroDev = () => {
                 /** An op prepared before the tap on a preview sponsorship (`prepareUserOp`). Used only when it
                  *  was made with the client this send resolves, for exactly the calls it encodes now, at most
                  *  120 s ago, and only with the one consuming sponsorship it takes first; otherwise the op is
-                 *  prepared again. The calls decide what is signed, never the handle. */
+                 *  prepared again. A failed consuming sponsorship throws before the prompt and is never asked
+                 *  for again. The calls decide what is signed, never the handle. */
                 prepared?: PreparedUserOp | null
                 /** Awaited after the signature and before `onBroadcastAttempt` and the send. A rejection
                  *  sends nothing and reaches the caller as it is. */
@@ -443,12 +444,12 @@ export const useZeroDev = () => {
                 // prepare fill-list and signing when they are supplied).
                 userOpHash = await withCeremonyPurpose('user_op', async () => {
                     // A preview sponsorship is never signed: a prepared op takes its one consuming sponsorship
-                    // now, the only wait before its prompt. If that fails, the op is prepared as without it.
+                    // now, the only wait before its prompt. Its failure ends the send before the prompt: the
+                    // policy may be used already, and a fresh preparation would use it again. Only a client
+                    // with no paymaster, which asks for nothing, prepares the op afresh.
                     const paymaster = prepared ? paymasterCallbacks(client) : null
                     const sponsored =
-                        prepared && paymaster
-                            ? await consumeSponsorship(paymaster, client, prepared.op, chainId).catch(() => null)
-                            : null
+                        prepared && paymaster ? await consumeSponsorship(paymaster, client, prepared.op, chainId) : null
                     const preparedOp =
                         sponsored ??
                         (await client.prepareUserOperation({
