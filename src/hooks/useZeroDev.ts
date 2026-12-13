@@ -401,6 +401,9 @@ export const useZeroDev = () => {
                 /** Awaited after the signature and before `onBroadcastAttempt` and the send. A rejection
                  *  sends nothing and reaches the caller as it is. */
                 gate?: () => Promise<void>
+                /** Runs right before the passkey prompt and waits on nothing: the part of the gate whose reads
+                 *  are already in. A throw asks no passkey, sends nothing and reaches the caller as it is. */
+                refuseBeforePrompt?: () => void
             }
         ): Promise<{ userOpHash: Hash; receipt: TransactionReceipt | null }> => {
             // demo mode: simulated success, no chain. A gated caller still hears its gate's answer first.
@@ -458,6 +461,12 @@ export const useZeroDev = () => {
                             // a given nonce skips viem's own read
                             ...(warmNonce !== undefined ? { nonce: warmNonce } : {}),
                         }))
+                    try {
+                        opts?.refuseBeforePrompt?.()
+                    } catch (refusal) {
+                        refusedAtGate = true
+                        throw refusal
+                    }
                     opts?.onPrepared?.()
                     // Same cast viem's sendUserOperation applies internally
                     // before calling account.signUserOperation.

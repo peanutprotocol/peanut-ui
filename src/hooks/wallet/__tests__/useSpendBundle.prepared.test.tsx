@@ -10,7 +10,7 @@ import { fetchLiveSmartUsdcBalance, resolveSpendStrategy, runCollateralSpendPref
 import { rainApi } from '@/services/rain'
 import { spendMayHaveBroadcast } from '../spendBroadcast'
 import { WalletChangedError, type PreparedUserOp } from '../preparedUserOp'
-import type { SpendWarmup } from '../spendWarmup'
+import { readNow, type SpendWarmup } from '../spendWarmup'
 
 const ACCOUNT = '0x00000000000000000000000000000000000000a1'
 const RECIPIENT = '0x00000000000000000000000000000000000000b2'
@@ -87,11 +87,19 @@ const warmup = (smartBalance: Promise<bigint | undefined>, client: object = mock
     smartBalance,
     nonce: Promise.resolve(7n),
 })
-type SendOptions = { prepared?: PreparedUserOp | null; gate?: () => Promise<void>; warm?: SpendWarmup | null }
+type SendOptions = {
+    prepared?: PreparedUserOp | null
+    gate?: () => Promise<void>
+    warm?: SpendWarmup | null
+    refuseBeforePrompt?: () => void
+}
 const sendOptions = (): SendOptions | undefined => mockHandleSendUserOpEncoded.mock.calls.at(-1)?.[2]
-/** The wallet's side: the signature, then the gate, then the send. */
+/** The wallet's side: the check before the prompt, the prompt and signature, then the gate, then the send. */
+const walletPrompt = jest.fn()
 const walletSend = jest.fn()
 const signThenGate = async (_calls: unknown, _chain: unknown, options: SendOptions) => {
+    options.refuseBeforePrompt?.()
+    walletPrompt()
     await options.gate?.()
     walletSend()
     return { userOpHash: '0xop', receipt: null }
@@ -270,6 +278,51 @@ describe('useSpendBundle — a prepared op and the gate before the send', () => 
 
         expect(gate).toHaveBeenCalledTimes(1)
         expect(mockDebitDemo).toHaveBeenCalledWith(AMOUNT)
+    })
+
+    // C7 (review 2026-12-13): the tap's balance read is checked before the prompt when it has already answered
+    describe('the tap’s balance read, before the prompt', () => {
+        /** A warm-up whose balance read has answered `value` by the time the spend starts. */
+        const answered = async (value: bigint) => {
+            const read = readNow(async () => value)
+            await read
+            return warmup(read)
+        }
+
+        it('answered and short: no prompt, the same typed error, nothing sent', async () => {
+            const gate = jest.fn(async () => undefined)
+
+            const caught = await spend({ prepared: HANDLE, warm: await answered(AMOUNT - 1n), gate })
+
+            expect(caught).toBeInstanceOf(WalletChangedError)
+            expect(spendMayHaveBroadcast(caught)).toBe(false)
+            expect(walletPrompt).not.toHaveBeenCalled()
+            expect(gate).not.toHaveBeenCalled()
+            expect(walletSend).not.toHaveBeenCalled()
+        })
+
+        it('answered and enough: the prompt at once, and the op is sent', async () => {
+            await spend({ prepared: HANDLE, warm: await answered(AMOUNT), gate: jest.fn(async () => undefined) })
+
+            expect(walletPrompt).toHaveBeenCalledTimes(1)
+            expect(walletSend).toHaveBeenCalledTimes(1)
+        })
+
+        it('not answered yet: the prompt at once, and the check after the signature', async () => {
+            let answer!: (value: bigint) => void
+            const read = readNow(() => new Promise<bigint>((resolve) => (answer = resolve)))
+            let promptedBeforeAnswer = false
+            walletPrompt.mockImplementationOnce(() => {
+                promptedBeforeAnswer = true
+                answer(AMOUNT - 1n)
+            })
+
+            const caught = await spend({ prepared: HANDLE, warm: warmup(read), gate: jest.fn() })
+
+            expect(promptedBeforeAnswer).toBe(true)
+            expect(caught).toBeInstanceOf(WalletChangedError)
+            expect(walletSend).not.toHaveBeenCalled()
+        })
     })
 
     it('a spend with neither sends the smart-only op as before', async () => {

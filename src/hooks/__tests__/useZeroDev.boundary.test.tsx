@@ -585,6 +585,55 @@ describe('handleSendUserOpEncoded — real broadcast boundary', () => {
             expect(gate).toHaveBeenCalledTimes(1)
         })
 
+        // C7 (review 2026-12-13): a check whose read already answered refuses before the passkey prompt
+        it('a refusal before the prompt asks no passkey, sends nothing, fires no mark and throws its own error untagged', async () => {
+            const { sign, send } = wire()
+            const marker = jest.fn()
+            const onPrepared = jest.fn()
+            const refusal = new WalletChangedError()
+            const { result } = renderHook(() => useZeroDev())
+
+            const caught = await result.current
+                .handleSendUserOpEncoded(calls, '42161', {
+                    prepared: handle(),
+                    onPrepared,
+                    onBroadcastAttempt: marker,
+                    refuseBeforePrompt: () => {
+                        throw refusal
+                    },
+                })
+                .catch((error: unknown) => error)
+
+            expect(caught).toBe(refusal)
+            expect(spendMayHaveBroadcast(caught)).toBe(false)
+            expect(onPrepared).not.toHaveBeenCalled()
+            expect(sign).not.toHaveBeenCalled()
+            expect(send).not.toHaveBeenCalled()
+            expect(marker).not.toHaveBeenCalled()
+        })
+
+        it('a check before the prompt that passes asks the passkey at once', async () => {
+            const order: string[] = []
+            const { send } = wire({
+                sign: jest.fn(async () => {
+                    order.push('sign')
+                    return SIGNATURE
+                }),
+            })
+            const { result } = renderHook(() => useZeroDev())
+
+            await result.current.handleSendUserOpEncoded(calls, '42161', {
+                prepared: handle(),
+                refuseBeforePrompt: () => {
+                    order.push('check')
+                },
+                onPrepared: () => order.push('prepared'),
+            })
+
+            expect(order).toEqual(['check', 'prepared', 'sign'])
+            expect(send).toHaveBeenCalledTimes(1)
+        })
+
         it('checks the nonce on the read the tap started, not one after the signature', async () => {
             const { getNonce, send } = wire({}, async () => 8n)
             const { result } = renderHook(() => useZeroDev())

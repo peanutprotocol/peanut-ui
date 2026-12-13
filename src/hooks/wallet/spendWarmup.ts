@@ -33,13 +33,27 @@ export function isSpendWarmupUsable(
     return age >= 0 && age <= SPEND_WARMUP_MAX_AGE_MS
 }
 
+/** The answers of the reads `readNow` started, once each settled. */
+const answers = new WeakMap<Promise<unknown>, { value: unknown }>()
+
 /** Starts a read now. A failure, or a throw before it starts, is `undefined`: the caller reads it again. */
 export function readNow<T>(read: () => Promise<T>): Promise<T | undefined> {
+    let started: Promise<T | undefined>
     try {
-        return read().catch(() => undefined)
+        started = read().catch(() => undefined)
     } catch {
-        return Promise.resolve(undefined)
+        started = Promise.resolve(undefined)
     }
+    void started.then((value) => answers.set(started, { value }))
+    return started
+}
+
+/**
+ * The answer of a read `readNow` started, when it has already settled, else null. It never waits, so a
+ * check can run on a read that is in and leave one that is not for later.
+ */
+export function answeredRead<T>(read: Promise<T>): { value: T } | null {
+    return (answers.get(read) as { value: T } | undefined) ?? null
 }
 
 /**

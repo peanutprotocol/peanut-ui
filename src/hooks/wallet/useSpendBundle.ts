@@ -41,7 +41,7 @@ import {
     type SpendStrategy,
 } from './spendPreflight'
 import { isDefinitiveSendRefusal, markSpendMayHaveBroadcast, type SpendBroadcast } from './spendBroadcast'
-import { readFromTap, type SpendWarmup } from './spendWarmup'
+import { answeredRead, readFromTap, type SpendWarmup } from './spendWarmup'
 import { isPreparedUserOpUsable, WalletChangedError, type PreparedUserOp } from './preparedUserOp'
 
 type UserOpEncodedParams = { to: Hex; value: bigint; data: Hex }
@@ -341,24 +341,28 @@ export const useSpendBundle = () => {
                           fetchLiveSmartUsdcBalance(queryClient, kernelClient.account!.address)
                       )
                     : undefined
+                const covers = (covered: bigint | undefined) => covered !== undefined && covered >= requiredUsdcAmount
                 const gate =
                     balance || callerGate
                         ? async () => {
-                              if (balance) {
-                                  const covered = await balance
-                                  if (covered === undefined || covered < requiredUsdcAmount) {
-                                      throw new WalletChangedError()
-                                  }
-                              }
+                              if (balance && !covers(await balance)) throw new WalletChangedError()
                               await callerGate?.()
                           }
                         : undefined
+                // a read that answered by the prompt refuses before it; one still in flight waits for the gate
+                const refuseBeforePrompt = balance
+                    ? () => {
+                          const answered = answeredRead(balance)
+                          if (answered && !covers(answered.value)) throw new WalletChangedError()
+                      }
+                    : undefined
                 const { userOpHash, receipt } = await handleSendUserOpEncoded(calls, chainIdStr, {
                     // this op is the account's first since the tap
                     warm,
                     onPrepared,
                     prepared: preparedOp,
                     gate,
+                    refuseBeforePrompt,
                     onBroadcastAttempt: (userOp) => {
                         onBroadcast?.({ via: 'wallet', userOp })
                         broadcastAttempted = true
