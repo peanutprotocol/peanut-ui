@@ -13,7 +13,8 @@ import {
 import { currentCampaignToken } from '@/utils/in-app-handoff'
 import { DeviceType } from '@/hooks/useGetDeviceType'
 import { isCapacitor, openExternalUrl, openInOsApp } from '@/utils/capacitor'
-import { getFromCookie } from '@/utils/general.utils'
+import { getFromCookie, getStoredRedirect } from '@/utils/general.utils'
+import { sanitizeRedirectURL } from '@/utils/cookie-url.utils'
 import {
     buildDeferredPayload,
     copyAndroidClipboardHandoff,
@@ -59,6 +60,20 @@ export interface StoreHandoff {
 }
 
 /**
+ * The page the installed app opens after a web store hand-off. A logged-out visitor
+ * who opens a protected link (a /rewards push or campaign link) is sent to /setup
+ * and the link is kept as the post-auth redirect. On /setup that redirect is the
+ * page they came for; /setup itself is not (TASK-25891). A redirect left by an
+ * ended session is skipped: a new account must not inherit another session's page.
+ */
+function storeHandoffDest(explicitDest?: string): string | undefined {
+    if (explicitDest !== undefined || window.location.pathname !== '/setup') return explicitDest
+    const stored = getStoredRedirect()
+    if (!stored || stored.origin === 'session-end') return undefined
+    return sanitizeRedirectURL(stored.destination) ?? undefined
+}
+
+/**
  * navigate to the app store, tracking which surface sent the user there.
  * on web the deferred deep-link payload (TASK-20772) rides along: android via
  * the Play install referrer with the clipboard as its fallback, iOS via the
@@ -76,7 +91,7 @@ export function openStore(store: StoreKind, surface: MigrationSurface, handoff?:
 
     let payload = ''
     try {
-        payload = buildDeferredPayload(handoff?.dest, handoff?.invite, store)
+        payload = buildDeferredPayload(storeHandoffDest(handoff?.dest), handoff?.invite, store)
     } catch {
         // a payload failure must never block the store bounce itself
     }
@@ -108,7 +123,7 @@ export function openStore(store: StoreKind, surface: MigrationSurface, handoff?:
 export function storeAnchorHref(store: StoreKind, native = isCapacitor(), includeDeferredContext = true): string {
     if (!native && store === 'android' && includeDeferredContext) {
         try {
-            return playStoreUrlWithReferrer(buildDeferredPayload(undefined, undefined, 'android'))
+            return playStoreUrlWithReferrer(buildDeferredPayload(storeHandoffDest(), undefined, 'android'))
         } catch {
             // fall through to the bare url — the bounce itself never breaks
         }
@@ -125,7 +140,7 @@ export function onStoreAnchorClick(store: StoreKind, surface: MigrationSurface) 
     }
     let payload = ''
     try {
-        payload = buildDeferredPayload(undefined, undefined, store)
+        payload = buildDeferredPayload(storeHandoffDest(), undefined, store)
     } catch {}
     trackStoreClick(store, surface, !!payload)
     if (store === 'ios' && payload)

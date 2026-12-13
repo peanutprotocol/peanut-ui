@@ -23,6 +23,7 @@ import {
 } from '@/constants/push-prompt.consts'
 import { UTM_SOURCES, UTM_MEDIUMS } from '@/utils/utm.utils'
 import { messageTypeOfLink } from '@/utils/notification-message'
+import { redactNativePath } from '@/utils/native-routes'
 import { notificationsApi, toPushPermission, type NotificationPreferences } from '@/services/notifications'
 import { isAttentionInterruptOpen } from '@/features/attention/interruptState'
 import { ledgerActions } from '@/features/attention/ledger'
@@ -415,6 +416,10 @@ async function initializeNotifications() {
         adapter.onNotificationClick(({ deepLink, additionalData }) => {
             const campaign = typeof additionalData.campaign === 'string' ? additionalData.campaign : undefined
             const props: Record<string, unknown> = { deep_link: deepLink, channel: UTM_MEDIUMS.PUSH }
+            // The route the tap opens (TASK-25891). The API's relative deepLink outranks the launch URL, as in
+            // useNativeAppLinks. Route family only: ids in the path or query never reach analytics.
+            const target = typeof additionalData.deepLink === 'string' ? additionalData.deepLink : deepLink
+            if (target) props.target = redactNativePath(target)
             const msg =
                 messageTypeOfLink(deepLink) ??
                 (typeof additionalData.deepLink === 'string' ? messageTypeOfLink(additionalData.deepLink) : undefined)
