@@ -6,16 +6,7 @@ import { useKernelClient } from '@/context/kernelClient.context'
 import { PEANUT_WALLET_CHAIN } from '@/constants/zerodev.consts'
 import { isDemoMode } from '@/utils/demo'
 import { fetchLiveSmartUsdcBalance } from './spendPreflight'
-import type { SpendWarmup } from './spendWarmup'
-
-/** Starts a read now. A failure, or a throw before it starts, is `undefined`: the spend reads it again. */
-function readNow<T>(read: () => Promise<T>): Promise<T | undefined> {
-    try {
-        return read().catch(() => undefined)
-    } catch {
-        return Promise.resolve(undefined)
-    }
-}
+import { readNow, type SpendWarmup } from './spendWarmup'
 
 /**
  * `warmSpend()` starts, at a Pay tap, the wallet reads a spend makes before its passkey prompt and

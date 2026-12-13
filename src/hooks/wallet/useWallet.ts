@@ -5,7 +5,7 @@ import * as peanutInterfaces from '@/interfaces/peanut-sdk-types'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useHydrationSnapshot } from '@/utils/native-platform'
 import { useIsFetching } from '@tanstack/react-query'
-import { formatUnits, type Hex, type Address } from 'viem'
+import { formatUnits, type Address } from 'viem'
 import { useZeroDev } from '../useZeroDev'
 import { useAuth } from '@/context/authContext'
 import { AccountType } from '@/interfaces/interfaces'
@@ -20,6 +20,7 @@ import {
     formatUsdcBalance,
 } from '@/utils/balance.utils'
 import { useSpendBundle, type SpendBundleInput } from './useSpendBundle'
+import { toUserOpCalls } from './userOpCalls'
 import type { SpendStrategy } from './spendPreflight'
 import type { RainCollateralKind } from '@/services/rain'
 import { isDemoMode } from '@/utils/demo'
@@ -58,6 +59,10 @@ type SendTransactionsOptions = {
     warm?: SpendBundleInput['warm']
     /** See SpendBundleInput.onPrepared. Only on the requiredUsdcAmount path. */
     onPrepared?: SpendBundleInput['onPrepared']
+    /** See SpendBundleInput.prepared. Only on the requiredUsdcAmount path. */
+    prepared?: SpendBundleInput['prepared']
+    /** See SpendBundleInput.gate. Only on the requiredUsdcAmount path. */
+    gate?: SpendBundleInput['gate']
 }
 
 export const useWallet = () => {
@@ -172,11 +177,7 @@ export const useWallet = () => {
                 typeof optionsOrChainId === 'string' ? { chainId: optionsOrChainId } : (optionsOrChainId ?? {})
             const chainId = options.chainId ?? PEANUT_WALLET_CHAIN.id.toString()
 
-            const params = unsignedTxs.map((tx) => ({
-                to: tx.to! as Hex,
-                value: tx.value?.valueOf() ?? 0n,
-                data: (tx.data as Hex | undefined) ?? '0x',
-            }))
+            const params = toUserOpCalls(unsignedTxs)
 
             // If caller told us how much USDC the kernel needs on-hand for these
             // calls, route through useSpendBundle so Rain collateral can top up
@@ -193,6 +194,8 @@ export const useWallet = () => {
                     onBroadcast: options.onBroadcast,
                     warm: options.warm,
                     onPrepared: options.onPrepared,
+                    prepared: options.prepared,
+                    gate: options.gate,
                 })
                 // `subsequentCalls` is non-empty here (we just passed `params`), so
                 // the collateral-only branch inside useSpendBundle is never taken:

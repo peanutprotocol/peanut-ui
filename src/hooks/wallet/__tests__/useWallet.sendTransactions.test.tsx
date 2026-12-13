@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 import { renderHook } from '@testing-library/react'
 import type { SpendWarmup } from '../spendWarmup'
+import type { PreparedUserOp } from '../preparedUserOp'
 
 const WALLET_ADDRESS = '0x1111111111111111111111111111111111111111'
 
@@ -45,6 +46,16 @@ describe('useWallet.sendTransactions', () => {
         await result.current.sendTransactions([CALL], { requiredUsdcAmount: 1n, kind: 'QR_PAY', warm, onPrepared })
 
         expect(mockSpend).toHaveBeenCalledWith(expect.objectContaining({ warm, onPrepared }))
+    })
+
+    it('hands a spend the op prepared before the tap and the gate its send waits on', async () => {
+        const prepared = {} as PreparedUserOp
+        const gate = jest.fn()
+        const { result } = renderHook(() => useWallet())
+
+        await result.current.sendTransactions([CALL], { requiredUsdcAmount: 1n, kind: 'QR_PAY', prepared, gate })
+
+        expect(mockSpend).toHaveBeenCalledWith(expect.objectContaining({ prepared, gate }))
     })
 
     it('a spend without them reads everything as before', async () => {

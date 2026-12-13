@@ -33,6 +33,28 @@ export function isSpendWarmupUsable(
     return age >= 0 && age <= SPEND_WARMUP_MAX_AGE_MS
 }
 
+/** Starts a read now. A failure, or a throw before it starts, is `undefined`: the caller reads it again. */
+export function readNow<T>(read: () => Promise<T>): Promise<T | undefined> {
+    try {
+        return read().catch(() => undefined)
+    } catch {
+        return Promise.resolve(undefined)
+    }
+}
+
+/**
+ * A read that a check after the signature waits on: the tap's own where the warm-up is usable for
+ * `client`, else one started now. It answers what the account held at the tap or later, never before.
+ */
+export function readFromTap(
+    warmup: SpendWarmup | null | undefined,
+    client: object,
+    read: 'smartBalance' | 'nonce',
+    live: () => Promise<bigint>
+): Promise<bigint | undefined> {
+    return isSpendWarmupUsable(warmup, client) ? warmup[read] : readNow(live)
+}
+
 /**
  * The warm `read` for a send that signs with `client`, or `undefined` when the caller must read it live.
  * The warm-up must be usable before the read is awaited and again once it settled: a read that answers
