@@ -15,7 +15,8 @@ const CHAIN_ID = PEANUT_WALLET_CHAIN.id.toString()
 
 /**
  * Prepares, while the user reads a review, the op a smart-only spend would sign at the tap
- * (TASK-25863). Reads and a sponsored preparation only: no passkey, no wallet UI, nothing sent.
+ * (TASK-25863). Reads and a preparation on a preview sponsorship only: no sponsorship policy used, no
+ * passkey, no wallet UI, nothing sent. The tap takes the one consuming sponsorship.
  */
 export function usePreparedSpend() {
     const { getClientForChain } = useKernelClient()

@@ -99,8 +99,8 @@ export interface SpendBundleInput {
      *  spend's only one. The other strategies ask a card signature first: it does not fire there. */
     onPrepared?: () => void
     /** An op prepared before the tap (`usePreparedSpend`), only ever for a smart-only spend. Where it is
-     *  usable for this spend's client, routing and the card checks were made when it was prepared, so
-     *  nothing is awaited before the prompt; its gate checks the balance read at the tap instead. */
+     *  usable for this spend's client, routing and the card checks were made when it was prepared, so the
+     *  prompt waits only on the op's one consuming sponsorship; its gate checks the tap's balance read. */
     prepared?: PreparedUserOp | null
     /** Awaited after the signature and before the op leaves; a rejection sends nothing. Only a
      *  smart-only op waits on it: any other strategy, given a gate or a prepared op, refuses with

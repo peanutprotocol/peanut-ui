@@ -9,6 +9,7 @@ import { useZeroDev } from '../useZeroDev'
 import { zeroDevFlowActions } from '@/hooks/useZeroDevFlow'
 import { SPEND_WARMUP_MAX_AGE_MS, type SpendWarmup } from '@/hooks/wallet/spendWarmup'
 import { WalletChangedError, type PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
+import { PAYMASTER_PREVIEW_CONTEXT } from '@/hooks/wallet/paymasterSponsorship'
 import { spendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
 
 jest.mock('@/hooks/useZeroDevFlow', () => ({
@@ -242,19 +243,33 @@ describe('handleSendUserOpEncoded — real broadcast boundary', () => {
             smartBalance: Promise.resolve(1n),
             nonce,
         })
-        /** The client, with the account's live nonce read. */
+        // the one consuming sponsorship a prepared op takes at the tap, and the op it signs with it
+        const SPONSORSHIP = {
+            paymaster: '0x1111111111111111111111111111111111111111',
+            paymasterData: '0xabcd',
+            paymasterVerificationGasLimit: 5n,
+            paymasterPostOpGasLimit: 6n,
+            callGasLimit: 2n,
+            verificationGasLimit: 3n,
+            preVerificationGas: 4n,
+        }
+        const SPONSORED = { ...OP, ...SPONSORSHIP }
+        /** The client, with the account's live nonce read and its paymaster's sponsorship call. */
         const wire = (
             overrides: Parameters<typeof wireClient>[0] = {},
-            liveNonce: () => Promise<bigint> = async () => 7n
+            liveNonce: () => Promise<bigint> = async () => 7n,
+            sponsor: () => Promise<unknown> = async () => SPONSORSHIP
         ) => {
             const wired = wireClient(overrides)
             const getNonce = jest.fn(liveNonce)
             Object.assign(fakeClient.account as object, { getNonce })
-            return { ...wired, getNonce }
+            const consume = jest.fn(sponsor)
+            Object.assign(fakeClient, { paymaster: { getPaymasterData: consume }, paymasterContext: undefined })
+            return { ...wired, getNonce, consume }
         }
 
-        it('prepareUserOp fills the op for the calls, with the warm nonce, and signs, sends and flags nothing', async () => {
-            const { encode, prepare, sign, send } = wire()
+        it('prepareUserOp fills the op for the calls on a preview sponsorship, with the warm nonce, and consumes, signs, sends and flags nothing', async () => {
+            const { encode, prepare, sign, send, consume } = wire()
             const sending = zeroDevFlowActions.setIsSendingUserOp as jest.Mock
             sending.mockClear()
             const { result } = renderHook(() => useZeroDev())
@@ -262,7 +277,14 @@ describe('handleSendUserOpEncoded — real broadcast boundary', () => {
             const prepared = await result.current.prepareUserOp(calls, '42161', { warm: warmup(Promise.resolve(7n)) })
 
             expect(encode).toHaveBeenCalledWith(calls)
-            expect(prepare).toHaveBeenCalledWith({ account: fakeClient.account, callData: '0xencoded', nonce: 7n })
+            expect(prepare).toHaveBeenCalledWith({
+                account: fakeClient.account,
+                callData: '0xencoded',
+                nonce: 7n,
+                paymasterContext: PAYMASTER_PREVIEW_CONTEXT,
+            })
+            // a preparation never sent uses no sponsorship policy
+            expect(consume).not.toHaveBeenCalled()
             expect(prepared).toEqual({
                 client: fakeClient,
                 callData: '0xencoded',
@@ -274,8 +296,8 @@ describe('handleSendUserOpEncoded — real broadcast boundary', () => {
             expect(sending).not.toHaveBeenCalled()
         })
 
-        it('with a usable op, asks the passkey before anything else is awaited, and prepares nothing at the send', async () => {
-            const { prepare, sign, send } = wire()
+        it('with a usable op, takes one consuming sponsorship, then asks the passkey before the nonce read answers', async () => {
+            const { prepare, sign, send, consume } = wire()
             let nonce!: (value: bigint) => void
             const { result } = renderHook(() => useZeroDev())
 
@@ -285,8 +307,10 @@ describe('handleSendUserOpEncoded — real broadcast boundary', () => {
             })
             await new Promise((resolve) => setTimeout(resolve, 0))
 
-            // the tap's nonce read has not answered, and the prompt is already up
-            expect(sign).toHaveBeenCalledWith(OP)
+            // the tap's nonce read has not answered, and the prompt is already up, on the consumed sponsorship
+            expect(consume).toHaveBeenCalledTimes(1)
+            expect(consume).toHaveBeenCalledWith(expect.objectContaining({ ...OP, chainId: 42161, context: undefined }))
+            expect(sign).toHaveBeenCalledWith(SPONSORED)
             expect(prepare).not.toHaveBeenCalled()
             expect(send).not.toHaveBeenCalled()
 
@@ -342,7 +366,7 @@ describe('handleSendUserOpEncoded — real broadcast boundary', () => {
             expect(order).toEqual(['sign', 'gate', 'broadcast', 'send'])
             expect(send).toHaveBeenCalledTimes(1)
             expect(send).toHaveBeenCalledWith({
-                ...OP,
+                ...SPONSORED,
                 account: fakeClient.account,
                 signature: SIGNATURE,
                 parameters: [],
@@ -374,15 +398,37 @@ describe('handleSendUserOpEncoded — real broadcast boundary', () => {
             ['made with another client', () => handle({ client: {} })],
             ['older than 120 s', () => handle({ preparedAt: Date.now() - 120_001 })],
         ])('ignores an op %s and prepares the op afresh', async (_label, stale) => {
-            const { prepare, sign, getNonce } = wire()
+            const { prepare, sign, getNonce, consume } = wire()
             const { result } = renderHook(() => useZeroDev())
 
             await result.current.handleSendUserOpEncoded(calls, '42161', { prepared: stale() })
 
             expect(prepare).toHaveBeenCalledWith({ account: fakeClient.account, callData: '0xencoded' })
             expect(sign).toHaveBeenCalledWith({ callData: '0xencoded', callGasLimit: 1n })
-            // no prepared op, so no nonce check of its own
+            // no prepared op, so no nonce check and no consuming sponsorship of its own
             expect(getNonce).not.toHaveBeenCalled()
+            expect(consume).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            [
+                'the consuming sponsorship fails',
+                async () => {
+                    throw new Error('paymaster down')
+                },
+            ],
+            ['the consuming sponsorship answers malformed', async () => ({ callGasLimit: 'x' })],
+        ])('drops the op and prepares it afresh when %s, never signing the preview', async (_label, sponsor) => {
+            const { prepare, sign, send, consume } = wire({}, async () => 7n, sponsor)
+            const { result } = renderHook(() => useZeroDev())
+
+            await result.current.handleSendUserOpEncoded(calls, '42161', { prepared: handle() })
+
+            expect(consume).toHaveBeenCalledTimes(1)
+            expect(prepare).toHaveBeenCalledWith({ account: fakeClient.account, callData: '0xencoded' })
+            expect(sign).toHaveBeenCalledTimes(1)
+            expect(sign).toHaveBeenCalledWith({ callData: '0xencoded', callGasLimit: 1n })
+            expect(send).toHaveBeenCalledTimes(1)
         })
 
         it.each([

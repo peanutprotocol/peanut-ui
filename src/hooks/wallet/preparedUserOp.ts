@@ -2,17 +2,18 @@ import type { Hex } from 'viem'
 import type { UnsignedUserOperation } from './smartSpendPreparation'
 
 /**
- * A user operation prepared before the tap that pays it (TASK-25863): nonce, gas and sponsorship are
- * filled, nothing is signed and nothing is sent. A send signs it as it is only when it is for the same
- * client and exactly the calls that send encodes, and young enough (`handleSendUserOpEncoded`); else it
- * prepares the op again. It never decides what is signed: the send's own calls do.
+ * A user operation prepared before the tap that pays it (TASK-25863): nonce and gas are filled on a
+ * preview sponsorship, which uses no sponsorship policy; nothing is signed and nothing is sent. A send uses
+ * it only when it is for the same client and exactly the calls that send encodes, and young enough, and
+ * then only with the one consuming sponsorship it takes before the prompt (`handleSendUserOpEncoded`);
+ * else it prepares the op again. It never decides what is signed: the send's own calls do.
  */
 export interface PreparedUserOp {
     /** The kernel client it was prepared with. A rebuilt client is another signer. */
     client: object
     /** The calls as the account encoded them. */
     callData: Hex
-    /** The op as viem prepared it, with its stub signature. */
+    /** The op as viem prepared it, with its stub signature and its preview sponsorship, never signed as such. */
     op: UnsignedUserOperation
     /** When the preparation started, on this device's clock, in ms. */
     preparedAt: number
