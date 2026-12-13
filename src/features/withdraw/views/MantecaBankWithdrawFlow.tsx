@@ -427,6 +427,8 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     // Build the unsigned smart-only op while the review is on screen, as the QR payment does, so the
     // tap only re-checks nonce + sponsorship and signs. Only while the wallet's own USDC covers the
     // lock (routing stays live at the tap), and off while an attempt, a re-quote or a hold is open.
+    // The recovery model (verification/tla/MantecaWithdrawRecovery.tla) starts at the submit: the op
+    // is only built earlier, for the same calls and lock, so its holds and outcomes are as before.
     const { takePreparedSmartSpend } = useSmartSpendPreparation({
         enabled:
             step === 'review' &&
