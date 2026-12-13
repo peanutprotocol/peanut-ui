@@ -24,6 +24,24 @@ beforeEach(() => {
 })
 afterEach(() => jest.restoreAllMocks())
 
+// C4 (review 2026-12-13): an attempt has an end, and a second tap on an opened withdrawal says so
+test('an attempt ends once, and a continuation tap carries continuation on every stage', () => {
+    const attempt = createPixWithdrawAttemptTelemetry({ provider: 'avenia' })
+    attempt.stage('pay_clicked')
+    attempt.stage('attempt_finished', { outcome: 'cancelled' })
+    attempt.stage('attempt_finished', { outcome: 'failed' })
+    attempt.stage('signature_ready', { outcome: 'failed' })
+
+    const next = createPixWithdrawAttemptTelemetry({ provider: 'avenia', continuation: true })
+    next.stage('pay_clicked', { prepared: 'none' })
+
+    expect(stageEvents().map((props) => [props.stage, props.outcome, props.continuation])).toEqual([
+        ['pay_clicked', undefined, undefined],
+        ['attempt_finished', 'cancelled', undefined],
+        ['pay_clicked', undefined, true],
+    ])
+})
+
 test('every stage carries the shared fields, under one id per attempt', () => {
     const a = createPixWithdrawAttemptTelemetry({ provider: 'avenia' })
     const b = createPixWithdrawAttemptTelemetry({})

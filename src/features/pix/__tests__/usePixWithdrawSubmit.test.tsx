@@ -873,6 +873,39 @@ describe('usePixWithdrawSubmit', () => {
             expect(new Set(ids).size).toBe(2)
         })
 
+        // C4 (review 2026-12-13): the second tap continues the opened withdrawal, and the first attempt ends
+        it('a moved quote ends its attempt; the second tap is a continuation with no lock time of its own', async () => {
+            mockInit.mockResolvedValue(initResponse({}, { withdrawUsd: '93.100000' }))
+            mockSendTransactions.mockImplementation(walletSpend(async () => MINED_RECEIPT))
+            const { result } = render()
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            await act(async () => {
+                await result.current.confirmOpened()
+            })
+
+            const [first, second] = [...new Set(stages().map((props) => props.client_payment_attempt_id))]
+            const of = (id: string) =>
+                stages()
+                    .filter((props) => props.client_payment_attempt_id === id)
+                    .map((props) => [props.stage, props.outcome ?? props.prepared, props.continuation])
+            expect(of(first)).toEqual([
+                ['pay_clicked', 'none', undefined],
+                ['lock_ready', 'success', undefined],
+                ['attempt_finished', 'cancelled', undefined],
+            ])
+            expect(of(second)).toEqual([
+                ['pay_clicked', 'none', true],
+                ['strategy_ready', undefined, true],
+                ['signing_preparation_ready', 'none', true],
+                ['signature_ready', 'success', true],
+                ['request_sent', undefined, true],
+                ['attempt_finished', 'success', true],
+            ])
+        })
+
         it('reports the tap, the open, the strategy, the prompt and the signature as each happens, then the mined send', async () => {
             mockInit.mockResolvedValue(initResponse())
             let seenAtSignature: string[] = []
@@ -903,6 +936,7 @@ describe('usePixWithdrawSubmit', () => {
                 ['signing_preparation_ready', undefined, 'smart-only'],
                 ['signature_ready', 'success', 'smart-only'],
                 ['request_sent', undefined, 'smart-only'],
+                ['attempt_finished', 'success', 'smart-only'],
             ])
             expect(stages().every((props) => props.provider === 'avenia' && props.source === 'client')).toBe(true)
             // nothing that names the user or the money: the Pix key, the amount, the withdrawal's id
@@ -918,6 +952,8 @@ describe('usePixWithdrawSubmit', () => {
                 'failure_code',
                 // TASK-25863: a closed set, op | commitment | none
                 'prepared',
+                // a second tap on a withdrawal an earlier tap opened
+                'continuation',
             ]
             expect(
                 stages()
@@ -926,7 +962,7 @@ describe('usePixWithdrawSubmit', () => {
             ).toBe(true)
         })
 
-        it('a refused open names its code, and nothing else is reported', async () => {
+        it('a refused open names its code, and the attempt ends failed', async () => {
             mockInit.mockRejectedValue(new ApiError('refused', { status: 422, code: 'PIX_LIMIT_EXCEEDED' }))
             const { result } = render()
 
@@ -937,6 +973,7 @@ describe('usePixWithdrawSubmit', () => {
             expect(stages().map((props) => [props.stage, props.outcome, props.failure_code])).toEqual([
                 ['pay_clicked', undefined, undefined],
                 ['lock_ready', 'failed', 'PIX_LIMIT_EXCEEDED'],
+                ['attempt_finished', 'failed', undefined],
             ])
             expect(mockSendTransactions).not.toHaveBeenCalled()
         })
@@ -960,8 +997,12 @@ describe('usePixWithdrawSubmit', () => {
                 'strategy_ready',
                 'signing_preparation_ready',
                 'signature_ready',
+                'attempt_finished',
             ])
-            expect(stages().at(-1)).toMatchObject({ outcome: 'cancelled' })
+            expect(stages().slice(-2)).toEqual([
+                expect.objectContaining({ stage: 'signature_ready', outcome: 'cancelled' }),
+                expect.objectContaining({ stage: 'attempt_finished', outcome: 'cancelled' }),
+            ])
         })
 
         it('a send that fails after the signature reports no second signature and no mined send', async () => {
@@ -983,9 +1024,10 @@ describe('usePixWithdrawSubmit', () => {
                 expect.objectContaining({ outcome: 'success' }),
             ])
             expect(stageNames()).not.toContain('request_sent')
+            expect(stages().at(-1)).toMatchObject({ stage: 'attempt_finished', outcome: 'unknown' })
         })
 
-        it('a transfer-then-submit withdrawal reports only the tap and the open', async () => {
+        it('a transfer-then-submit withdrawal reports the tap, the open and the end', async () => {
             window.localStorage.clear()
             mockInit.mockResolvedValue({
                 provider: 'manteca',
@@ -1013,7 +1055,8 @@ describe('usePixWithdrawSubmit', () => {
             })
 
             expect(result.current.phase).toBe('funded')
-            expect(stageNames()).toEqual(['pay_clicked', 'lock_ready'])
+            expect(stageNames()).toEqual(['pay_clicked', 'lock_ready', 'attempt_finished'])
+            expect(stages().at(-1)).toMatchObject({ outcome: 'success' })
         })
     })
 
@@ -1326,6 +1369,67 @@ describe('usePixWithdrawSubmit', () => {
 
                 expect(failures()).toEqual([{ method_type: 'avenia', stage: 'sign' }])
                 expect(result.current.error).toBe('friendly: The authenticator failed')
+            })
+        })
+
+        // C4 (review 2026-12-13): the stages the op group is compared on
+        describe('pix_withdraw_stage of a prepared op', () => {
+            const order = () => stages().map((props) => [props.stage, props.outcome ?? props.prepared])
+
+            it('a normal prepared payment: tap, prompt, open, signature, send, end', async () => {
+                const answer = deferred<unknown>()
+                mockInit.mockReturnValue(answer.promise)
+                const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+                let submitted!: Promise<void>
+                act(() => {
+                    submitted = result.current.submit(REQUEST, display, taken())
+                })
+                await flush()
+                await act(async () => {
+                    answer.resolve(initResponse())
+                    await submitted
+                })
+
+                expect(order()).toEqual([
+                    ['pay_clicked', 'op'],
+                    ['signing_preparation_ready', 'op'],
+                    ['lock_ready', 'success'],
+                    ['signature_ready', 'success'],
+                    ['request_sent', undefined],
+                    ['attempt_finished', 'success'],
+                ])
+            })
+
+            it('a passkey dismissed while the open is slow is reported at the dismissal, then the attempt ends', async () => {
+                const answer = deferred<unknown>()
+                mockInit.mockReturnValue(answer.promise)
+                mockSendTransactions.mockImplementationOnce(async (_calls: unknown, options: SendOptions) => {
+                    options.onPrepared?.()
+                    throw dismissed()
+                })
+                const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+                let submitted!: Promise<void>
+                act(() => {
+                    submitted = result.current.submit(REQUEST, display, taken())
+                })
+                await flush()
+                // the open has not answered: the dismissal is already reported
+                expect(order()).toEqual([
+                    ['pay_clicked', 'op'],
+                    ['signing_preparation_ready', 'op'],
+                    ['signature_ready', 'cancelled'],
+                ])
+
+                await act(async () => {
+                    answer.resolve(initResponse())
+                    await submitted
+                })
+                expect(order().slice(3)).toEqual([
+                    ['lock_ready', 'success'],
+                    ['attempt_finished', 'cancelled'],
+                ])
             })
         })
 

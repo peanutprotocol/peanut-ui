@@ -1273,6 +1273,88 @@ describe('usePixPayment', () => {
             expect(result.current.notice).toBe('reviewUpdatedQuote')
         })
 
+        // C4 (review 2026-12-13): the stages the op group is compared on
+        describe('qr_payment_stage of a prepared op and of a held payment', () => {
+            const order = () => stages().map((props) => [props.stage, props.outcome ?? props.prepared])
+
+            it('a normal prepared payment: tap, prompt, open, signature, send', async () => {
+                mockOpen.mockResolvedValue(opened())
+                const { result } = await reviewReady()
+
+                await act(async () => {
+                    await result.current.pay()
+                })
+
+                expect(order()).toEqual([
+                    ['pay_clicked', 'op'],
+                    ['signing_preparation_ready', 'op'],
+                    ['lock_ready', 'success'],
+                    ['signature_ready', 'success'],
+                    ['request_sent', undefined],
+                ])
+            })
+
+            it('a passkey dismissed while the open is slow is reported at the dismissal, then the attempt ends', async () => {
+                const answer = deferred<unknown>()
+                mockOpen.mockReturnValue(answer.promise)
+                mockSendTransactions.mockImplementationOnce(async (_calls: unknown, options: SendOptions) => {
+                    options.onPrepared?.()
+                    throw Object.assign(new Error('The operation was not allowed.'), { name: 'NotAllowedError' })
+                })
+                const { result } = await reviewReady()
+
+                const payment = startPay(result)
+                await flush()
+                // the open has not answered: the dismissal is already reported
+                expect(order()).toEqual([
+                    ['pay_clicked', 'op'],
+                    ['signing_preparation_ready', 'op'],
+                    ['signature_ready', 'cancelled'],
+                ])
+
+                await act(async () => {
+                    answer.resolve(opened())
+                    await payment
+                })
+                expect(order().slice(3)).toEqual([
+                    ['lock_ready', 'success'],
+                    ['attempt_finished', 'cancelled'],
+                ])
+            })
+
+            it('a moved quote ends its attempt; the tap on the held payment is a continuation with no lock time', async () => {
+                mockPreview.mockResolvedValue(FIXED)
+                mockOpen.mockResolvedValue(opened(display('42.50', '8.090000')))
+                const { result } = render({ brCode: FIXED_CODE })
+                await waitFor(() => expect(result.current.reviewed).toEqual(FIXED))
+
+                await act(async () => {
+                    await result.current.pay()
+                })
+                expect(result.current.notice).toBe('reviewUpdatedQuote')
+                await act(async () => {
+                    await result.current.pay()
+                })
+
+                const [first, second] = [...new Set(stages().map((props) => props.client_payment_attempt_id))]
+                const of = (id: string) =>
+                    stages()
+                        .filter((props) => props.client_payment_attempt_id === id)
+                        .map((props) => [props.stage, props.outcome ?? props.prepared, props.continuation])
+                expect(of(first)).toEqual([
+                    ['pay_clicked', 'none', undefined],
+                    ['lock_ready', 'success', undefined],
+                    ['attempt_finished', 'cancelled', undefined],
+                ])
+                expect(of(second)).toEqual([
+                    ['pay_clicked', 'none', true],
+                    ['signing_preparation_ready', 'none', true],
+                    ['signature_ready', 'success', true],
+                    ['request_sent', undefined, true],
+                ])
+            })
+        })
+
         it('reports whether the tap signed a prepared op, and lock_ready when the open answers', async () => {
             const answer = deferred<unknown>()
             mockOpen.mockReturnValue(answer.promise)

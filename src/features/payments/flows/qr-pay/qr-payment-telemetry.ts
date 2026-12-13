@@ -109,6 +109,8 @@ export function createQrPaymentAttemptTelemetry(context: {
     qrType: QrPaymentStageQrType | undefined
     pixQrHost?: PixQrHost
     provider?: QrPaymentStageProvider
+    /** A tap that signs a payment an earlier tap opened: every stage says so, and it reports no `lock_ready`. */
+    continuation?: boolean
 }): QrPaymentAttemptTelemetry {
     const attemptId = newAttemptId()
     const startedAt = monotonicNow()
@@ -137,6 +139,7 @@ export function createQrPaymentAttemptTelemetry(context: {
                 elapsed_ms: elapsed,
                 ...(context.qrType ? { qr_type: context.qrType } : {}),
                 ...(context.provider ? { provider: context.provider } : {}),
+                ...(context.continuation ? { continuation: true } : {}),
                 ...(context.qrType === 'PIX' ? { pix_qr_host: boundedPixQrHost(context.pixQrHost) } : {}),
                 ...(strategy ? { strategy } : {}),
                 ...(detail?.outcome ? { outcome: detail.outcome } : {}),

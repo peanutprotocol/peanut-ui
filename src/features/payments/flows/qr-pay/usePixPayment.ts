@@ -405,6 +405,8 @@ export function usePixPayment({
             qrType: 'PIX',
             pixQrHost: pixQrHost(brCode),
             provider: telemetryProvider,
+            // the held payment was opened, and its attempt ended, at the earlier tap
+            ...(holding ? { continuation: true } : {}),
         })
         attempt.current = telemetry
         const prepared = taken ? (taken.op ? 'op' : 'commitment') : 'none'
@@ -602,6 +604,8 @@ export function usePixPayment({
                 sent = { caught }
             }
             if (released) return sendEnded(released, sent)
+            // a dismissed passkey is reported at its own moment, not when the open answers
+            if ('caught' in sent && isUserCancellation(sent.caught)) reportSignature('cancelled')
             // The op never left, so nothing was sent. The open's answer decides the screen; a passkey
             // dismissed first still waits for it, so the next tap finds that payment under the same key.
             const reply = await answer
@@ -621,7 +625,8 @@ export function usePixPayment({
         }
 
         const answer: OpenAnswer = holding ? { opened: holding } : await settled(open(display, taken?.token))
-        reportLock(answer)
+        // a held payment opens nothing at this tap
+        if (!holding) reportLock(answer)
         if ('caught' in answer) return refused(answer.caught)
         const { opened } = answer
         if (!signable(opened)) return

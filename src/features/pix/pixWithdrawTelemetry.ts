@@ -9,7 +9,9 @@ import type { ProviderCode } from '@/types/capabilities'
  * (qr-payment-telemetry.ts), so both funnels read the same way.
  *
  * - `elapsed_ms` is monotonic and runtime-local (performance.now, never Date).
- * - A stage that did not happen is not reported.
+ * - A stage that did not happen is not reported. Every attempt ends with one `attempt_finished`.
+ * - A tap that signs a withdrawal an earlier tap opened is an attempt of its own, marked `continuation` on
+ *   every stage: it opens nothing, so it reports no `lock_ready`.
  * - Every label is drawn from a closed set: no Pix key, name, tax id, amount, address or intent id.
  * - Nothing here can throw or block: capture failures are swallowed.
  */
@@ -21,6 +23,7 @@ export type PixWithdrawStage =
     | 'signing_preparation_ready'
     | 'signature_ready'
     | 'request_sent'
+    | 'attempt_finished'
 
 /** `unknown`: the money's outcome could not be observed (the send may have gone out). */
 export type PixWithdrawStageOutcome = 'success' | 'failed' | 'cancelled' | 'unknown'
@@ -59,14 +62,21 @@ function monotonicNow(): number {
     return typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : 0
 }
 
-export function createPixWithdrawAttemptTelemetry(context: { provider?: ProviderCode }): PixWithdrawAttemptTelemetry {
+export function createPixWithdrawAttemptTelemetry(context: {
+    provider?: ProviderCode
+    continuation?: boolean
+}): PixWithdrawAttemptTelemetry {
     const attemptId = newAttemptId()
     const startedAt = monotonicNow()
     let lastElapsed = 0
+    let finished = false
     // known from `strategy_ready` on; every later stage carries it
     let strategy: PixWithdrawStageStrategy | undefined
 
     const stage: PixWithdrawAttemptTelemetry['stage'] = (name, detail) => {
+        // one end per attempt, and nothing after it
+        if (finished) return
+        if (name === 'attempt_finished') finished = true
         try {
             const elapsed = Math.max(lastElapsed, Math.round(monotonicNow() - startedAt))
             lastElapsed = elapsed
@@ -78,6 +88,7 @@ export function createPixWithdrawAttemptTelemetry(context: { provider?: Provider
                 stage: name,
                 elapsed_ms: elapsed,
                 ...(context.provider ? { provider: context.provider } : {}),
+                ...(context.continuation ? { continuation: true } : {}),
                 ...(strategy ? { strategy } : {}),
                 ...(detail?.outcome ? { outcome: detail.outcome } : {}),
                 ...(detail?.failureCode ? { failure_code: detail.failureCode } : {}),
