@@ -28,6 +28,7 @@ import { rainApi, RainCooldownError } from '@/services/rain'
 import { API_ERROR_CODES, ApiError } from '@/services/api-error'
 import { userOpRevertedError } from '@/utils/userop-rescue.utils'
 import { spendMayHaveBroadcast } from '../spendBroadcast'
+import type { SpendWarmup } from '../spendWarmup'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 
 const ACCOUNT = '0xc97fffbf8768ca90cd62fae2e313b084fe13e553'
@@ -1333,5 +1334,65 @@ describe('useSpendBundle — broadcast reports and the may-have-broadcast tag', 
             expect(mockSubmitWithdrawal).not.toHaveBeenCalled()
             expect(spendMayHaveBroadcast(error)).toBe(false)
         })
+    })
+})
+
+/**
+ * TASK-25863: the Pay tap's warm-up reaches routing for every strategy, and the op's
+ * prepare only on smart-only, where the op is the account's first since the tap.
+ */
+describe("useSpendBundle — the Pay tap's warm-up", () => {
+    const WARM: SpendWarmup = {
+        client: {},
+        startedAt: Date.now(),
+        smartBalance: Promise.resolve(200_000_000n),
+        nonce: Promise.resolve(7n),
+    }
+    const spendWith = async (input: Record<string, unknown>) => {
+        mockHandleSendUserOpEncoded.mockResolvedValue({ userOpHash: '0xuserop', receipt: null })
+        const { result } = renderHook(() => useSpendBundle(), { wrapper })
+        await act(async () => {
+            await result.current.spend(spendInput({ recipient: undefined, subsequentCalls: [CALL], ...input }))
+        })
+    }
+    const CALL = { to: RECIPIENT as `0x${string}`, value: 0n, data: '0x' as `0x${string}` }
+    const sendOptions = () => mockHandleSendUserOpEncoded.mock.calls.at(-1)?.[2]
+
+    it('smart-only: routing gets the warm-up with the client it signs with, and the op its nonce and prompt mark', async () => {
+        mockResolveSpendStrategy.mockResolvedValue({ strategy: 'smart-only', smartBalance: 200_000_000n })
+        const onPrepared = jest.fn()
+
+        await spendWith({ warm: WARM, onPrepared })
+
+        expect(mockResolveSpendStrategy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                warm: { warmup: WARM, client: expect.objectContaining({ account: expect.anything() }) },
+            })
+        )
+        expect(sendOptions()).toMatchObject({ warm: WARM, onPrepared })
+    })
+
+    it('mixed: the op is sent after other ops may have spent the warm nonce, so it reads its own', async () => {
+        mockAccounts.splice(0, mockAccounts.length, { type: 'peanut-wallet', identifier: ACCOUNT })
+        mockResolveSpendStrategy.mockResolvedValue({ strategy: 'mixed', smartBalance: 50_000_000n })
+        mockPrepareWithdrawal.mockResolvedValue({ ...PREP, directTransfer: false })
+        const onPrepared = jest.fn()
+
+        await spendWith({ warm: WARM, onPrepared }).finally(() => mockAccounts.splice(0, mockAccounts.length))
+
+        expect(mockHandleSendUserOpEncoded).toHaveBeenCalledTimes(1)
+        expect(sendOptions()?.warm).toBeUndefined()
+        // its first prompt is the card signature, so the op's prompt is not the spend's
+        expect(sendOptions()?.onPrepared).toBeUndefined()
+    })
+
+    it('no warm-up: routing and the op read everything as before', async () => {
+        mockResolveSpendStrategy.mockResolvedValue({ strategy: 'smart-only', smartBalance: 200_000_000n })
+
+        await spendWith({})
+
+        expect(mockResolveSpendStrategy.mock.calls[0][0].warm).toBeUndefined()
+        expect(sendOptions()?.warm).toBeUndefined()
+        expect(sendOptions()?.onPrepared).toBeUndefined()
     })
 })

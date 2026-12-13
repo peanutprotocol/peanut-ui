@@ -45,11 +45,14 @@ const WALLET = '0x2222222222222222222222222222222222222222'
 // the spendable balance, displayed and live alike; the add-money cases (TASK-25467) lower it
 let mockBalanceUsd = 100
 let mockLiveUsd: number | undefined
+// the wallet's own USDC, without the card balance; unknown unless a test sets it
+let mockSmartUsd: number | undefined
 jest.mock('@/hooks/wallet/useWallet', () => ({
     useWallet: () => {
         const units = BigInt(Math.round(mockBalanceUsd * 1e6))
         return {
             address: WALLET,
+            balance: mockSmartUsd === undefined ? undefined : BigInt(Math.round(mockSmartUsd * 1e6)),
             spendableBalance: units,
             formattedSpendableBalance: mockBalanceUsd.toFixed(2),
             spendableBalanceDecimal: mockBalanceUsd,
@@ -81,8 +84,19 @@ jest.mock('@/features/add-money/drawer/AddMoneyDrawer', () => ({
 }))
 const mockSignSpend = jest.fn()
 jest.mock('@/hooks/wallet/useSignSpendBundle', () => ({ useSignSpendBundle: () => ({ signSpend: mockSignSpend }) }))
+// useSmartSpendPreparation is real; it reaches the wallet only through these two
+const mockEnsureClientForChain = jest.fn(async () => undefined)
+const mockPrepareCallsUserOp = jest.fn()
+jest.mock('@/context/kernelClient.context', () => ({
+    useKernelClient: () => ({ ensureClientForChain: mockEnsureClientForChain }),
+}))
+jest.mock('@/hooks/wallet/useSignUserOp', () => ({
+    useSignUserOp: () => ({ prepareCallsUserOp: mockPrepareCallsUserOp }),
+}))
 jest.mock('@/hooks/wallet/useRainControllerRepair', () => ({ useRainControllerRepair: () => jest.fn() }))
-jest.mock('@/hooks/wallet/useSignedSpendRecovery', () => ({ useSignedSpendRecovery: () => async () => null }))
+// no recovery unless a test gives one; a recovery that re-signs calls the flow's re-sign
+const mockRecoverSignedSpend = jest.fn()
+jest.mock('@/hooks/wallet/useSignedSpendRecovery', () => ({ useSignedSpendRecovery: () => mockRecoverSignedSpend }))
 jest.mock('@/hooks/wallet/useStaleSessionGuard', () => ({ useStaleSessionGuard: () => () => false }))
 jest.mock('@/hooks/wallet/usePendingTransactions', () => ({
     usePendingTransactions: () => ({ hasPendingTransactions: false }),
@@ -240,6 +254,8 @@ import { rainApi } from '@/services/rain'
 import { formatBankAmount } from '@/utils/currency'
 import { formatCurrency } from '@/utils/general.utils'
 import { keccak256, stringToBytes } from 'viem'
+import { buildUsdcTransferCall } from '@/hooks/wallet/smartSpendPreparation'
+import { PEANUT_WALLET_CHAIN } from '@/constants/zerodev.consts'
 import {
     forgetLegacyMantecaWithdrawMarkers,
     mantecaWithdrawIntent,
@@ -287,6 +303,15 @@ const SIGNED = {
         entryPointAddress: '0x0000000071727De22E5E9d8BAf0edAc6f37da032',
     },
 }
+/** The smart-only op prepared ahead of the tap: unsigned, its sponsorship only previewed. */
+const PREPARED = {
+    client: {},
+    chainId: '42161',
+    entryPointAddress: '0x0000000071727De22E5E9d8BAf0edAc6f37da032',
+    accountAddress: WALLET,
+    calls: [],
+    userOperation: { sender: WALLET, nonce: 7n, callData: '0x' },
+}
 
 const flush = async () => {
     await act(async () => {
@@ -330,6 +355,9 @@ beforeEach(() => {
     mockUserId = 'u1'
     mockBalanceUsd = 100
     mockLiveUsd = undefined
+    mockSmartUsd = undefined
+    mockPrepareCallsUserOp.mockReset().mockResolvedValue(PREPARED)
+    mockRecoverSignedSpend.mockReset().mockResolvedValue(null)
     mockLimitsBlocking = false
     drawerProps = undefined
     window.sessionStorage.clear()
@@ -878,5 +906,131 @@ describe('a short balance adds money in place', () => {
         await flush()
         expect(screen.getByText('common.continue')).not.toBeDisabled()
         expect(screen.queryByText('card.addMoney.bankSentPending {"amount":"$35.90"}')).toBeNull()
+    })
+})
+
+// TASK-25863: the review prepares the smart-only op, as the QR payment does, so the passkey comes at the tap
+describe('the op is prepared while the review is on screen', () => {
+    const DEPOSIT = '0x3333333333333333333333333333333333333333'
+    const signed = (call: number) => mockSignSpend.mock.calls[call][0]
+
+    beforeEach(() => {
+        mockSmartUsd = 100
+        mockInitiateWithdraw.mockResolvedValue({ data: { ...LOCK, depositAddress: DEPOSIT } })
+        mockWithdrawWithSignedTx.mockResolvedValue({ data: {} })
+    })
+
+    it('a covered lock is prepared before the tap, and the tap signs with that op', async () => {
+        await openReview()
+        await flush()
+        expect(mockPrepareCallsUserOp).toHaveBeenCalledTimes(1)
+        expect(mockPrepareCallsUserOp).toHaveBeenCalledWith(
+            [buildUsdcTransferCall(DEPOSIT, 50_000_000n)],
+            PEANUT_WALLET_CHAIN.id.toString()
+        )
+        expect(mockSignSpend).not.toHaveBeenCalled()
+
+        fireEvent.click(withdrawButton())
+        await flush()
+
+        expect(mockSignSpend).toHaveBeenCalledTimes(1)
+        expect(signed(0)).toMatchObject({
+            requiredUsdcAmount: 50_000_000n,
+            recipient: DEPOSIT,
+            preparedSmartSpend: { ...PREPARED, lockCode: 'lock-1' },
+        })
+        expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(1)
+    })
+
+    it('a failed preparation leaves the tap to sign as today', async () => {
+        mockPrepareCallsUserOp.mockRejectedValue(new Error('paymaster unavailable'))
+        await openReview()
+        await flush()
+        expect(mockPrepareCallsUserOp).toHaveBeenCalledTimes(1)
+
+        fireEvent.click(withdrawButton())
+        await flush()
+
+        expect(signed(0)).toMatchObject({
+            requiredUsdcAmount: 50_000_000n,
+            recipient: DEPOSIT,
+            preparedSmartSpend: null,
+        })
+        expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(1)
+    })
+
+    it("the wallet's own USDC short of the lock prepares nothing, though the card balance covers it", async () => {
+        mockSmartUsd = 10
+        await openReview()
+        await flush()
+        expect(mockPrepareCallsUserOp).not.toHaveBeenCalled()
+
+        fireEvent.click(withdrawButton())
+        await flush()
+
+        expect(signed(0)).toMatchObject({
+            requiredUsdcAmount: 50_000_000n,
+            recipient: DEPOSIT,
+            preparedSmartSpend: null,
+        })
+        expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(1)
+    })
+
+    it('a lock replaced on the review drops the op prepared for the old lock', async () => {
+        mockInitiateWithdraw
+            .mockResolvedValueOnce({ data: { ...LOCK, depositAddress: DEPOSIT, expiresInMs: 1_000 } })
+            .mockResolvedValueOnce({ data: { ...LOCK, depositAddress: DEPOSIT, priceLockCode: 'lock-2' } })
+        // the new lock's op is still being prepared at the tap
+        mockPrepareCallsUserOp.mockResolvedValueOnce(PREPARED).mockReturnValueOnce(new Promise(() => {}))
+        const view = await openReview()
+        await flush()
+        expect(mockPrepareCallsUserOp).toHaveBeenCalledTimes(1)
+
+        // the lock dies on screen: the tap re-quotes and signs nothing
+        await act(async () => {
+            await jest.advanceTimersByTimeAsync(2_000)
+        })
+        fireEvent.click(withdrawButton())
+        await flush()
+        view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        await flush()
+        expect(mockSignSpend).not.toHaveBeenCalled()
+        expect(mockInitiateWithdraw).toHaveBeenCalledTimes(2)
+        expect(mockPrepareCallsUserOp).toHaveBeenCalledTimes(2)
+
+        fireEvent.click(withdrawButton())
+        await flush()
+
+        expect(mockSignSpend).toHaveBeenCalledTimes(1)
+        expect(signed(0)).toMatchObject({
+            requiredUsdcAmount: 50_000_000n,
+            recipient: DEPOSIT,
+            preparedSmartSpend: null,
+        })
+        expect(mockWithdrawWithSignedTx.mock.calls[0][0]).toMatchObject({ priceLockCode: 'lock-2' })
+    })
+
+    it('a recovery re-sign does not reuse the first op', async () => {
+        // the first submit moved nothing; the recovery re-signs through the flow's own re-sign
+        mockWithdrawWithSignedTx.mockRejectedValueOnce(new Error('controller changed'))
+        mockRecoverSignedSpend.mockImplementation((_failure: unknown, _artifact: unknown, resign: () => unknown) =>
+            resign()
+        )
+        await openReview()
+        await flush()
+
+        fireEvent.click(withdrawButton())
+        await flush()
+
+        expect(mockSignSpend).toHaveBeenCalledTimes(2)
+        expect(signed(0)).toMatchObject({ preparedSmartSpend: { ...PREPARED, lockCode: 'lock-1' } })
+        expect(signed(1)).toMatchObject({
+            requiredUsdcAmount: 50_000_000n,
+            recipient: DEPOSIT,
+            suppressCooldownEvent: true,
+            preparedSmartSpend: null,
+        })
+        expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(2)
+        expect(mockPrepareCallsUserOp).toHaveBeenCalledTimes(1)
     })
 })

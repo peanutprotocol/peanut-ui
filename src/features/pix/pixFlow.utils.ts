@@ -147,6 +147,28 @@ export function signMatchesDisplay(
     }
 }
 
+type DepositFacts = { contractAddress: string; tokenAddress: string; payAmountUnits: string; commitmentId: string }
+
+/**
+ * Whether an opened payment funds the commitment a review prepared (TASK-25863): the same commitment,
+ * bridge contract, token and amount. Only then may an op signed for the preparation fund it.
+ */
+export function fundsPreparedCommitment(prepared: DepositFacts, opened: DepositFacts): boolean {
+    return (
+        opened.commitmentId === prepared.commitmentId &&
+        opened.contractAddress.toLowerCase() === prepared.contractAddress.toLowerCase() &&
+        opened.tokenAddress.toLowerCase() === prepared.tokenAddress.toLowerCase() &&
+        opened.payAmountUnits === prepared.payAmountUnits
+    )
+}
+
+/** An op signed before the open answered leaves only while Rhino's quote has this long left. */
+export const PREPARED_SEND_MIN_QUOTE_MS = 15_000
+
+export function quoteLeavesTimeToSend(sign: { quoteExpiresAt: string }, now: number = Date.now()): boolean {
+    return Date.parse(sign.quoteExpiresAt) - now >= PREPARED_SEND_MIN_QUOTE_MS
+}
+
 /**
  * Whether the quote opened at Confirm is worse for the user than the one they
  * reviewed: more USD leaves the wallet, or fewer reais arrive. Any move counts,

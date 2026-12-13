@@ -43,6 +43,10 @@ export type PixWithdrawRequest = { pixKey: string } & (
     | { amountUsd: string }
     | { spendUsd: string }
 )
+/** A review's preparation (TASK-25863): the signature's facts, and the token its open sends back once. */
+export type PixPrepared = NonNullable<PixPayDisplay['prepared']>
+type WithdrawPreviewOptions = Pick<Json<paths['/pix/withdraw/preview']['post']['requestBody']>, 'prepare'>
+type WithdrawOpenOptions = Pick<Json<paths['/pix/withdraw']['post']['requestBody']>, 'prepared'>
 
 async function call<T>(path: string, init: ApiFetchInit, fallbackMessage: string): Promise<T> {
     const response = await apiFetch(path, init)
@@ -70,10 +74,16 @@ export const pixApi = {
 
     lookupKey: (pixKey: string) => call<PixKeyInfo>('/pix/key', post({ pixKey }), 'Could not look up the Pix key'),
 
-    previewWithdrawal: (request: PixWithdrawRequest) =>
-        call<PixWithdrawDisplay>('/pix/withdraw/preview', post(request), 'Could not quote the withdrawal'),
+    /** Asks the API to prepare the signature beside the review unless `prepare: false`; opens nothing. */
+    previewWithdrawal: (request: PixWithdrawRequest & WithdrawPreviewOptions) =>
+        call<PixWithdrawDisplay>(
+            '/pix/withdraw/preview',
+            post({ prepare: true, ...request }),
+            'Could not quote the withdrawal'
+        ),
 
-    openWithdrawal: (request: PixWithdrawRequest) =>
+    /** `prepared` is the review's token: the open uses that preparation or opens nothing. */
+    openWithdrawal: (request: PixWithdrawRequest & WithdrawOpenOptions) =>
         call<PixWithdrawOpened>('/pix/withdraw', post(request), 'Could not start the withdrawal'),
 
     /**
@@ -95,11 +105,17 @@ export const pixApi = {
             'Could not report the withdrawal'
         ),
 
-    /** The review of a merchant QR code: who is paid, the reais, the USDC that leaves and the fee. Opens nothing. */
+    /**
+     * The review of a merchant QR code: who is paid, the reais, the USDC that leaves and the fee. Opens
+     * nothing. Asks the API to prepare the signature beside it unless `prepare: false`.
+     */
     previewPayment: (request: PixPayPreviewRequest) =>
-        call<PixPayDisplay>('/pix/pay/preview', post(request), 'Could not read the Pix code'),
+        call<PixPayDisplay>('/pix/pay/preview', post({ prepare: true, ...request }), 'Could not read the Pix code'),
 
-    /** Opens the payment and says what the wallet signs. One `idempotencyKey` opens one payment. */
+    /**
+     * Opens the payment and says what the wallet signs. One `idempotencyKey` opens one payment. `prepared`
+     * is the review's token: the open uses that preparation or opens nothing.
+     */
     openPayment: (request: PixPayRequest) =>
         call<PixPayOpened>('/pix/pay', post(request), 'Could not start the payment'),
 

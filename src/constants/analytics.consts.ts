@@ -201,6 +201,9 @@ export const ANALYTICS_EVENTS = {
     WITHDRAW_CONFIRMED: 'withdraw_confirmed',
     WITHDRAW_COMPLETED: 'withdraw_completed',
     WITHDRAW_FAILED: 'withdraw_failed',
+    // Per-stage latency of one Pix key withdrawal attempt (TASK-25863), with the property names of
+    // QR_PAYMENT_STAGE. Properties: features/pix/pixWithdrawTelemetry.ts.
+    PIX_WITHDRAW_STAGE: 'pix_withdraw_stage',
 
     // ── Invites / Referrals ──
     INVITE_LINK_SHARED: 'invite_link_shared',

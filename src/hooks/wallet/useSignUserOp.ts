@@ -17,13 +17,15 @@ import type { Hex, Address } from 'viem'
 import { captureException } from '@sentry/nextjs'
 import { capturePasskeySignFailure } from '@/utils/webauthn.utils'
 import {
+    prepareCallsOperation,
     preparedSmartSpendStaleness,
     type PreparedSmartSpend,
     type SmartSpendCall,
     type UnsignedUserOperation,
 } from './smartSpendPreparation'
 import { PAYMASTER_PREVIEW_CONTEXT } from './paymasterSponsorship'
-import { toSponsorshipRefresh, InvalidSponsorshipResponseError, type SponsorshipRefresh } from './sponsorshipRefresh'
+import { InvalidSponsorshipResponseError } from './sponsorshipRefresh'
+import { consumeSponsorship, paymasterCallbacks } from './consumeSponsorship'
 
 export interface SignedUserOpData {
     signedUserOp: UnsignedUserOperation & { signature: Hex }
@@ -47,50 +49,6 @@ export interface SignCallsUserOpOptions {
 
 type KernelClient = ReturnType<ReturnType<typeof useKernelClient>['getClientForChain']>
 
-type PaymasterConfig = Exclude<NonNullable<KernelClient['paymaster']>, true>
-type PaymasterCallbacks = { getPaymasterData: NonNullable<PaymasterConfig['getPaymasterData']> }
-
-function paymasterCallbacks(client: KernelClient): PaymasterCallbacks | null {
-    const paymaster = client.paymaster
-    if (!paymaster || paymaster === true || typeof paymaster.getPaymasterData !== 'function') return null
-    return paymaster as PaymasterCallbacks
-}
-
-/**
- * The ONE consuming sponsorship for a reused candidate. The installed ZeroDev
- * SDK returns `paymasterData` as an opaque blob for EntryPoint 0.7 (no
- * validUntil / validAfter are exposed), so the client cannot prove the
- * warmup's preview sponsorship is still valid — a TTL guess is not proof. Ask
- * the paymaster again for the SAME op, this time consuming the policy; it
- * re-estimates gas and re-signs. Same callback and request shape viem's
- * prepareUserOperation uses (stub signature included), with the client's own
- * context, i.e. no preview marker.
- *
- * Past this call the policy may have been consumed even if the answer never
- * arrives, so nothing here is swallowed: the caller must not follow it with
- * another consuming request on its own.
- */
-async function consumeSponsorship(
-    paymaster: PaymasterCallbacks,
-    client: KernelClient,
-    userOperation: UnsignedUserOperation,
-    chainId: string
-): Promise<SponsorshipRefresh> {
-    const response = await paymaster.getPaymasterData({
-        chainId: Number(chainId),
-        entryPointAddress: USER_OP_ENTRY_POINT.address,
-        context: client.paymasterContext,
-        ...userOperation,
-    } as Parameters<PaymasterCallbacks['getPaymasterData']>[0])
-    const sponsorship = toSponsorshipRefresh(response, {
-        chainId,
-        maxFeePerGas: userOperation.maxFeePerGas,
-        maxPriorityFeePerGas: userOperation.maxPriorityFeePerGas,
-    })
-    if (!sponsorship) throw new InvalidSponsorshipResponseError(response)
-    return sponsorship
-}
-
 type SponsorshipMode = 'preview' | 'consume'
 
 /**
@@ -109,21 +67,16 @@ async function prepareWithClient(
     chainId: string,
     mode: SponsorshipMode
 ): Promise<Omit<PreparedSmartSpend, 'lockCode' | 'lockExpiresAtMs'>> {
-    const account = client.account
-    if (!account) {
-        throw new Error('Smart account not initialized')
-    }
-    const callData = await account.encodeCalls(calls)
-    const userOperation = (await client.prepareUserOperation({
-        account,
-        callData,
-        ...(mode === 'preview' ? { paymasterContext: PAYMASTER_PREVIEW_CONTEXT } : {}),
-    })) as UnsignedUserOperation
+    const { userOperation } = await prepareCallsOperation(
+        client,
+        calls,
+        mode === 'preview' ? { paymasterContext: PAYMASTER_PREVIEW_CONTEXT } : {}
+    )
     return {
         client,
         chainId,
         entryPointAddress: USER_OP_ENTRY_POINT.address,
-        accountAddress: account.address,
+        accountAddress: client.account!.address,
         calls,
         userOperation,
     }
@@ -156,23 +109,10 @@ async function reusePreparedUserOp(
         return STALE
     }
     if (nonce !== prepared.userOperation.nonce) return STALE
-    const sponsorship = await consumeSponsorship(paymaster, client, prepared.userOperation, chainId)
+    // the one consuming sponsorship comes last, after every stale verdict; its failures propagate
     return {
         kind: 'ready',
-        userOperation: {
-            ...prepared.userOperation,
-            paymaster: sponsorship.paymaster,
-            paymasterData: sponsorship.paymasterData,
-            paymasterVerificationGasLimit: sponsorship.paymasterVerificationGasLimit,
-            paymasterPostOpGasLimit: sponsorship.paymasterPostOpGasLimit,
-            callGasLimit: sponsorship.callGasLimit,
-            verificationGasLimit: sponsorship.verificationGasLimit,
-            preVerificationGas: sponsorship.preVerificationGas,
-            ...(sponsorship.maxFeePerGas !== undefined ? { maxFeePerGas: sponsorship.maxFeePerGas } : {}),
-            ...(sponsorship.maxPriorityFeePerGas !== undefined
-                ? { maxPriorityFeePerGas: sponsorship.maxPriorityFeePerGas }
-                : {}),
-        },
+        userOperation: await consumeSponsorship(paymaster, client, prepared.userOperation, chainId),
     }
 }
 
