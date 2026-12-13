@@ -9383,6 +9383,8 @@ export interface paths {
                         idempotencyKey: string;
                         /** @description The review’s withdrawUsd: the init refuses a fresh spend more than 1% above it (409 PIX_QUOTE_CHANGED) */
                         maxSpendUsd: string;
+                        /** @description The review's prepared.token. An open that cannot use it opens nothing (409 PIX_QUOTE_CHANGED). */
+                        prepared?: string;
                     };
                 };
             };
@@ -9666,6 +9668,8 @@ export interface paths {
                         amountBrl?: string;
                         /** @description A Pix BR Code */
                         brCode: string;
+                        /** @description Prepare the signature beside the review (Rhino's quote and commitment) when the payment allows it. Opens and reserves nothing. */
+                        prepare?: boolean;
                     };
                 };
             };
@@ -9708,6 +9712,24 @@ export interface paths {
                             merchantName: string | null;
                             /** @description The merchant’s tax id as the provider sends it: a CNPJ in full, a CPF masked */
                             merchantTaxIdMasked: string | null;
+                            /** @description What the review prepared, when it did. The display shows its numbers; the open takes the token back once. */
+                            prepared?: {
+                                /** @description What the wallet signs: the open's sign without the ticket's expiry */
+                                sign: {
+                                    commitmentId: string;
+                                    contractAddress: string;
+                                    /** @enum {string} */
+                                    kind: "deposit-with-id";
+                                    payAmount: string;
+                                    payAmountUnits: string;
+                                    quoteExpiresAt: string;
+                                    tokenAddress: string;
+                                };
+                                /** @description How long after this answer the tap may still start a signature on it */
+                                signWithinMs: number;
+                                /** @description Opaque. Sent back once, in the open */
+                                token: string;
+                            };
                             /** @description The payments partner’s name, for the review’s "processed by" line */
                             provider: string;
                             /** @description The provider’s flat fee per Pix, in reais to the centavo (Avenia’s In Fee or Out Fee). Deposit: (amountBrl − providerFeeBrl) ÷ exchangeRate = usdcAmount. Withdrawal or payment: withdrawUsd × exchangeRate − providerFeeBrl = amountBrl. Sent only with exchangeRate, and only when the provider’s amounts show the fees deducted. */
@@ -10482,6 +10504,8 @@ export interface paths {
                         /** @description USDC, at most six decimals */
                         amountUsd?: string;
                         pixKey: string;
+                        /** @description The review's prepared.token. An open that cannot use it opens nothing (409 PIX_QUOTE_CHANGED). */
+                        prepared?: string;
                         /** @description USDC to leave the wallet, every fee included ("Use balance"). Send one of the three amounts. */
                         spendUsd?: string;
                     };
@@ -10754,6 +10778,8 @@ export interface paths {
                         /** @description USDC, at most six decimals */
                         amountUsd?: string;
                         pixKey: string;
+                        /** @description Prepare the signature beside the review (Rhino's quote and commitment) when the payment allows it. Opens and reserves nothing. */
+                        prepare?: boolean;
                         /** @description USDC to leave the wallet, every fee included ("Use balance"). Send one of the three amounts. */
                         spendUsd?: string;
                     };
@@ -10800,6 +10826,24 @@ export interface paths {
                             /** @description The key looks like the user’s own: information, never a gate. Null when the provider cannot tell. */
                             ownAccount: boolean | null;
                             pixKey: string;
+                            /** @description What the review prepared, when it did. The display shows its numbers; the open takes the token back once. */
+                            prepared?: {
+                                /** @description What the wallet signs: the open's sign without the ticket's expiry */
+                                sign: {
+                                    commitmentId: string;
+                                    contractAddress: string;
+                                    /** @enum {string} */
+                                    kind: "deposit-with-id";
+                                    payAmount: string;
+                                    payAmountUnits: string;
+                                    quoteExpiresAt: string;
+                                    tokenAddress: string;
+                                };
+                                /** @description How long after this answer the tap may still start a signature on it */
+                                signWithinMs: number;
+                                /** @description Opaque. Sent back once, in the open */
+                                token: string;
+                            };
                             /** @description The payments partner’s name, for the review’s "processed by" line */
                             provider: string;
                             /** @description The provider’s flat fee per Pix, in reais to the centavo (Avenia’s In Fee or Out Fee). Deposit: (amountBrl − providerFeeBrl) ÷ exchangeRate = usdcAmount. Withdrawal or payment: withdrawUsd × exchangeRate − providerFeeBrl = amountBrl. Sent only with exchangeRate, and only when the provider’s amounts show the fees deducted. */
