@@ -69,6 +69,8 @@ jest.mock('@/services/websocket', () => ({
 jest.mock('@/hooks/useRainCardOverview', () => ({ RAIN_CARD_OVERVIEW_QUERY_KEY: 'rain-card-overview' }))
 
 import posthog from 'posthog-js'
+import * as Sentry from '@/utils/sentry-lazy'
+import { captureNetworkTriagedFailure } from '@/utils/network-triage'
 import { usePixPayment } from '../usePixPayment'
 import { SocketQueryRefresh } from '@/components/Global/SocketQueryRefresh'
 
@@ -1006,7 +1008,10 @@ describe('usePixPayment', () => {
                 await result.current.pay()
             })
             expect(mockBroadcast).not.toHaveBeenCalled()
+            // C8 (review 2026-12-13): the line with a next step, and no sign failure in Sentry
             expect(result.current.error).toBe('errors.signFailed')
+            expect(captureNetworkTriagedFailure).not.toHaveBeenCalled()
+            expect(Sentry.captureException).not.toHaveBeenCalled()
             expect(sentMark()).toBeNull()
 
             await act(async () => {

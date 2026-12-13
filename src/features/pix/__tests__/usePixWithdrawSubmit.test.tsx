@@ -1183,7 +1183,7 @@ describe('usePixWithdrawSubmit', () => {
                 expect(result.current.phase).toBe('opened')
                 expect(result.current.canSignOpened).toBe(true)
                 // the next Confirm signs it: not the contact-support line
-                expect(result.current.error).toBe('errors.signFailed')
+                expect(result.current.error).toBe('withdraw.errors.notConfirmed')
             })
 
             // its own refusal line, as today
@@ -1255,13 +1255,78 @@ describe('usePixWithdrawSubmit', () => {
             expect(mockBroadcast).not.toHaveBeenCalled()
             expect(result.current.phase).toBe('opened')
             expect(result.current.canSignOpened).toBe(true)
-            expect(result.current.error).toBe('errors.signFailed')
+            expect(result.current.error).toBe('withdraw.errors.notConfirmed')
 
             await act(async () => {
                 await result.current.confirmOpened()
             })
             expect(mockInit).toHaveBeenCalledTimes(1)
             expect(mockBroadcast).toHaveBeenCalledTimes(1)
+        })
+
+        // C8 (review 2026-12-13): a refusal the user did not cause is not a sign failure
+        describe('a refusal after the passkey that is not the user’s doing', () => {
+            const failures = () =>
+                (posthog.capture as jest.Mock).mock.calls
+                    .filter(([name]) => name === 'withdraw_failed')
+                    .map(([, props]) => props)
+            const REFUSALS: Array<[string, (calls: unknown, options: SendOptions) => Promise<unknown>]> = [
+                [
+                    'the wallet changed after the signature',
+                    async (_calls, options) => {
+                        options.onPrepared?.()
+                        throw new WalletChangedError()
+                    },
+                ],
+                ['the gate refused the open (under 15 s left)', async (calls, options) => wallet(calls, options)],
+                // a card strategy refuses at the tap, before any prompt
+                [
+                    'a card strategy at the tap',
+                    async () => {
+                        throw new WalletChangedError()
+                    },
+                ],
+            ]
+
+            it.each(REFUSALS)(
+                '%s: its own line with a next step, its own stage, no sign failure and nothing in Sentry',
+                async (label, send) => {
+                    mockInit.mockResolvedValue(
+                        label.startsWith('the gate')
+                            ? initResponse({ quoteExpiresAt: new Date(Date.now() + 10_000).toISOString() })
+                            : initResponse()
+                    )
+                    mockSendTransactions.mockImplementationOnce(send)
+                    const { result } = renderHook(() => usePixWithdrawSubmit({ provider: 'avenia' }), { wrapper })
+
+                    await act(async () => {
+                        await result.current.submit(REQUEST, display, taken())
+                    })
+
+                    expect(failures()).toEqual([{ method_type: 'avenia', stage: 'prepared_refused' }])
+                    expect(mockCaptureTriaged).not.toHaveBeenCalled()
+                    expect(result.current.error).toBe('withdraw.errors.notConfirmed')
+                    expect(mockBroadcast).not.toHaveBeenCalled()
+                    expect(result.current.phase).toBe('opened')
+                    expect(result.current.canSignOpened).toBe(true)
+                }
+            )
+
+            it('a passkey that failed on its own is still a sign failure', async () => {
+                mockInit.mockResolvedValue(initResponse())
+                mockSendTransactions.mockImplementationOnce(async (_calls: unknown, options: SendOptions) => {
+                    options.onPrepared?.()
+                    throw new Error('The authenticator failed')
+                })
+                const { result } = renderHook(() => usePixWithdrawSubmit({ provider: 'avenia' }), { wrapper })
+
+                await act(async () => {
+                    await result.current.submit(REQUEST, display, taken())
+                })
+
+                expect(failures()).toEqual([{ method_type: 'avenia', stage: 'sign' }])
+                expect(result.current.error).toBe('friendly: The authenticator failed')
+            })
         })
 
         it('with the op not ready, opens first with the token, then signs the opened withdrawal today’s way', async () => {

@@ -201,7 +201,6 @@ export function usePixWithdrawSubmit({
     onOpened?: (intentId: string | null) => void
 } = {}): PixWithdrawSubmit {
     const tShared = useTranslations('pix')
-    const tWithdraw = useTranslations('withdraw')
     const refusalMessage = usePixRefusalMessage()
     const toFriendlyError = useFriendlyError()
     const queryClient = useQueryClient()
@@ -639,15 +638,20 @@ export function usePixWithdrawSubmit({
                 return
             }
             const caught = 'caught' in sent ? sent.caught : undefined
-            reportSignFailure(caught, withdrawal.intentId)
+            // A changed wallet, the gate's own refusal or a card strategy at the tap: no fault of the user's and
+            // no failed signature, so it is counted under its own stage, and the next Confirm signs it.
+            const refused = caught instanceof WalletChangedError || caught instanceof PreparedPaymentRefusedError
+            if (refused) {
+                posthog.capture(ANALYTICS_EVENTS.WITHDRAW_FAILED, { method_type: provider, stage: 'prepared_refused' })
+            } else {
+                reportSignFailure(caught, withdrawal.intentId)
+            }
             tap.reportSignature(isUserCancellation(caught) ? 'cancelled' : 'failed')
-            // a changed wallet or the gate's own refusal: no fault of the user's, and the next Confirm signs it
-            const notSigned = caught instanceof WalletChangedError || caught instanceof PreparedPaymentRefusedError
             // the prepared signature was this withdrawal's first; it surely sent nothing, so Confirm may sign once more
             dispatch({ type: 'SIGN_START', withdrawal })
             dispatch({
                 type: 'SENT_NOTHING',
-                error: notSigned ? tWithdraw('errors.signFailed') : toFriendlyError(caught),
+                error: refused ? tShared('withdraw.errors.notConfirmed') : toFriendlyError(caught),
             })
         },
         [
@@ -657,11 +661,12 @@ export function usePixWithdrawSubmit({
             initOpened,
             initRefused,
             onOpened,
+            provider,
             reportLock,
             reportSignFailure,
             sendDeposit,
             toFriendlyError,
-            tWithdraw,
+            tShared,
         ]
     )
 

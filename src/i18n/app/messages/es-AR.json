@@ -1467,7 +1467,8 @@
                 "quoteExpired": "La cotización tardó demasiado. Intentá de nuevo.",
                 "afterInit": "Revisá el Historial antes de intentar de nuevo.",
                 "quoteChanged": "El monto cambió durante la cotización. Intentá de nuevo.",
-                "noRecord": "Este navegador no puede guardar el registro de este retiro, así que no se envió. Probá con otro navegador."
+                "noRecord": "Este navegador no puede guardar el registro de este retiro, así que no se envió. Probá con otro navegador.",
+                "notConfirmed": "No pudimos confirmar este retiro. No se envió nada. Tocá Confirmar para intentar de nuevo."
             },
             "changeKey": "Cambiar clave"
         },

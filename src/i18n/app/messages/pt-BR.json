@@ -2709,7 +2709,8 @@
                 "quoteExpired": "A cotação demorou demais. Tente de novo.",
                 "afterInit": "Confira o Histórico antes de tentar de novo.",
                 "quoteChanged": "O valor mudou durante a cotação. Tente de novo.",
-                "noRecord": "Este navegador não consegue guardar o registro deste saque, então ele não foi enviado. Tente outro navegador."
+                "noRecord": "Este navegador não consegue guardar o registro deste saque, então ele não foi enviado. Tente outro navegador.",
+                "notConfirmed": "Não conseguimos confirmar este saque. Nada foi enviado. Toque em Confirmar para tentar de novo."
             },
             "changeKey": "Alterar chave",
             "withdrawing": "Sacando"
