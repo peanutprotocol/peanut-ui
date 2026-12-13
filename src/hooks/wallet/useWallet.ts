@@ -176,6 +176,10 @@ export const useWallet = () => {
             const options: SendTransactionsOptions =
                 typeof optionsOrChainId === 'string' ? { chainId: optionsOrChainId } : (optionsOrChainId ?? {})
             const chainId = options.chainId ?? PEANUT_WALLET_CHAIN.id.toString()
+            // Only the spend path holds a gate or a prepared op: the plain op below would send past them.
+            if (options.requiredUsdcAmount === undefined && (options.gate || options.prepared)) {
+                throw new Error('sendTransactions: a gate or a prepared op needs requiredUsdcAmount')
+            }
 
             const params = toUserOpCalls(unsignedTxs)
 

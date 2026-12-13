@@ -103,7 +103,8 @@ export interface SpendBundleInput {
      *  nothing is awaited before the prompt; its gate checks the balance read at the tap instead. */
     prepared?: PreparedUserOp | null
     /** Awaited after the signature and before the op leaves; a rejection sends nothing. Only a
-     *  smart-only op waits on it: any other strategy refuses with `WalletChangedError` first. */
+     *  smart-only op waits on it: any other strategy, given a gate or a prepared op, refuses with
+     *  `WalletChangedError` first. */
     gate?: () => Promise<void>
 }
 
@@ -231,8 +232,9 @@ export const useSpendBundle = () => {
                     warm: warm ? { warmup: warm, client: kernelClient } : undefined,
                 }))
             }
-            // The card strategies sign or send before their last op, where no gate can hold them.
-            if (callerGate && strategy !== 'smart-only') throw new WalletChangedError()
+            // The card strategies sign or send before their last op, where no gate can hold them, and a
+            // prepared op exists only for a smart-only spend.
+            if ((callerGate || prepared) && strategy !== 'smart-only') throw new WalletChangedError()
 
             onStrategyDecided?.(strategy)
             posthog.capture(ANALYTICS_EVENTS.CARD_WITHDRAW_ATTEMPTED, { strategy, kind })

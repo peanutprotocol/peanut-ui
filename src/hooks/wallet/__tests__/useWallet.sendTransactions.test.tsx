@@ -16,8 +16,9 @@ jest.mock('../../useRainCardOverview', () => ({
     RAIN_CARD_OVERVIEW_QUERY_KEY: 'rain-card-overview',
 }))
 jest.mock('@tanstack/react-query', () => ({ useIsFetching: () => 0 }))
+const mockHandleSend = jest.fn()
 jest.mock('../../useZeroDev', () => ({
-    useZeroDev: () => ({ address: WALLET_ADDRESS, isKernelClientReady: true, handleSendUserOpEncoded: jest.fn() }),
+    useZeroDev: () => ({ address: WALLET_ADDRESS, isKernelClientReady: true, handleSendUserOpEncoded: mockHandleSend }),
 }))
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
@@ -35,7 +36,10 @@ import { useWallet } from '../useWallet'
 const CALL = { to: '0x0000000000000000000000000000000000000002', data: '0x' }
 
 describe('useWallet.sendTransactions', () => {
-    beforeEach(() => mockSpend.mockReset().mockResolvedValue({ strategy: 'smart-only', userOpHash: '0xop' }))
+    beforeEach(() => {
+        mockSpend.mockReset().mockResolvedValue({ strategy: 'smart-only', userOpHash: '0xop' })
+        mockHandleSend.mockReset().mockResolvedValue({ userOpHash: '0xop', receipt: null })
+    })
 
     // TASK-25863
     it("hands a spend the Pay tap's warm-up and its prompt mark", async () => {
@@ -65,5 +69,18 @@ describe('useWallet.sendTransactions', () => {
 
         expect(mockSpend.mock.calls[0][0].warm).toBeUndefined()
         expect(mockSpend.mock.calls[0][0].onPrepared).toBeUndefined()
+    })
+
+    // a send without requiredUsdcAmount is a plain op with no gate: it must refuse one, never drop it
+    it.each([
+        ['a gate', { gate: async () => undefined }],
+        ['a prepared op', { prepared: {} as PreparedUserOp }],
+    ])('refuses %s on a send that cannot hold it, before anything is signed or sent', async (_label, option) => {
+        const { result } = renderHook(() => useWallet())
+
+        await expect(result.current.sendTransactions([CALL], option)).rejects.toThrow()
+
+        expect(mockHandleSend).not.toHaveBeenCalled()
+        expect(mockSpend).not.toHaveBeenCalled()
     })
 })

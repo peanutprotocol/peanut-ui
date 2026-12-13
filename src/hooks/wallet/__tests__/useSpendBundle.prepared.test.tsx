@@ -226,6 +226,24 @@ describe('useSpendBundle — a prepared op and the gate before the send', () => 
         }
     )
 
+    it.each(['mixed', 'collateral-only'])(
+        'a %s spend handed a prepared op it cannot use refuses before anything is prepared, signed or granted',
+        async (strategy) => {
+            mockResolveSpendStrategy.mockResolvedValue({ strategy, smartBalance: 0n })
+
+            const caught = await spend({
+                prepared: { ...HANDLE, client: {} },
+                recipient: RECIPIENT,
+                subsequentCalls: [],
+            })
+
+            expect(caught).toBeInstanceOf(WalletChangedError)
+            expect(mockHandleSendUserOpEncoded).not.toHaveBeenCalled()
+            expect(rainApi.prepareWithdrawal).not.toHaveBeenCalled()
+            expect(mockGrant).not.toHaveBeenCalled()
+        }
+    )
+
     it('a spend with neither sends the smart-only op as before', async () => {
         await spend({})
 
