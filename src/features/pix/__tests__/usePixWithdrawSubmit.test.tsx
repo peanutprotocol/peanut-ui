@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { decodeFunctionData, erc20Abi, parseAbi } from 'viem'
 import { ApiError } from '@/services/api-error'
 import { markSpendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
+import { WalletChangedError, type PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
 import { BALANCE_DECREASE, SEND_MONEY } from '@/constants/query.consts'
 
 const USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
@@ -915,6 +916,8 @@ describe('usePixWithdrawSubmit', () => {
                 'strategy',
                 'outcome',
                 'failure_code',
+                // TASK-25863: a closed set, op | commitment | none
+                'prepared',
             ]
             expect(
                 stages()
@@ -1011,6 +1014,271 @@ describe('usePixWithdrawSubmit', () => {
 
             expect(result.current.phase).toBe('funded')
             expect(stageNames()).toEqual(['pay_clicked', 'lock_ready'])
+        })
+    })
+
+    // TASK-25863: the review prepared Rhino's commitment and the wallet its op, so the passkey is asked at Confirm
+    describe('a withdrawal whose commitment the review prepared', () => {
+        const TOKEN = 'prep.token-w1'
+        const HANDLE = {
+            client: {},
+            callData: '0xcd',
+            op: { nonce: 7n },
+            preparedAt: Date.now(),
+        } as unknown as PreparedUserOp
+        const RECEIPT = { receipt: { status: 'success', transactionHash: MINED, logs: [] } }
+        const preparedSign = () => ({
+            kind: 'deposit-with-id' as const,
+            contractAddress: BRIDGE,
+            tokenAddress: USDC,
+            payAmount: display.withdrawUsd,
+            payAmountUnits: units(display.withdrawUsd),
+            commitmentId: '6aeb17ea29f84d1e9b0c3a5d7e2f1c08',
+            quoteExpiresAt: new Date(Date.now() + 180_000).toISOString(),
+        })
+        const taken = (op: PreparedUserOp | null = HANDLE) => ({ token: TOKEN, sign: preparedSign(), op })
+        type SendOptions = {
+            prepared?: unknown
+            gate?: () => Promise<void>
+            onPrepared?: () => void
+            onBroadcast?: (broadcast: unknown) => void
+        }
+        const deferred = <T,>() => {
+            let resolve!: (value: T) => void
+            const promise = new Promise<T>((res) => (resolve = res))
+            return { promise, resolve }
+        }
+        // the wallet's own send: what leaves the device, never a callback of the flow
+        const mockBroadcast = jest.fn()
+        const order: string[] = []
+        /** A smart-only spend as the wallet runs it: the prompt, the signature, the gate, then the send. */
+        const wallet = async (calls: unknown, options: SendOptions) => {
+            order.push('prompt')
+            options.onPrepared?.()
+            await options.gate?.()
+            options.onBroadcast?.({ via: 'wallet', userOp: null })
+            order.push('send')
+            mockBroadcast(calls)
+            return RECEIPT
+        }
+        const dismissed = () => Object.assign(new Error('The operation was not allowed.'), { name: 'NotAllowedError' })
+        const sentMark = () => window.localStorage.getItem('pix-withdraw-sent:w1')
+        const flush = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+        const stages = () =>
+            (posthog.capture as jest.Mock).mock.calls
+                .filter(([name]) => name === 'pix_withdraw_stage')
+                .map(([, props]) => props)
+
+        beforeEach(() => {
+            window.localStorage.clear()
+            order.length = 0
+            mockSendTransactions.mockImplementation(wallet)
+        })
+        afterEach(() => {
+            mockSendTransactions.mockReset()
+            mockInit.mockReset()
+        })
+
+        describe('never sends before the open’s ok for the same commitment', () => {
+            it('with the passkey signed and the open pending, nothing leaves; the open’s ok lets exactly one send go', async () => {
+                const answer = deferred<unknown>()
+                mockInit.mockImplementation(() => {
+                    order.push('open')
+                    return answer.promise.then((value) => {
+                        order.push('open answered')
+                        return value
+                    })
+                })
+                const onOpened = jest.fn()
+                const { result } = renderHook(() => usePixWithdrawSubmit({ onOpened }), { wrapper })
+
+                let submitted!: Promise<void>
+                act(() => {
+                    submitted = result.current.submit(REQUEST, display, taken())
+                })
+                await flush()
+
+                expect(mockSendTransactions.mock.calls[0][1]).toMatchObject({ prepared: HANDLE })
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(sentMark()).toBeNull()
+                expect(onOpened).not.toHaveBeenCalled()
+
+                await act(async () => {
+                    answer.resolve(initResponse())
+                    await submitted
+                })
+                // the passkey was asked before the open answered, and the op left after it
+                expect(order).toEqual(['open', 'prompt', 'open answered', 'send'])
+                expect(mockBroadcast).toHaveBeenCalledTimes(1)
+                expect(onOpened).toHaveBeenCalledWith('w1')
+                expect(sentMark()).toBe('1')
+                expect(result.current.phase).toBe('funded')
+                expect(mockReportFunding).toHaveBeenCalledWith('w1', MINED)
+            })
+
+            it('an open that refused sends nothing, ever, and reads the review again', async () => {
+                mockInit.mockRejectedValue(new ApiError('changed', { status: 409, code: 'PIX_QUOTE_CHANGED' }))
+                const invalidate = jest.spyOn(queryClient, 'invalidateQueries')
+                const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+                await act(async () => {
+                    await result.current.submit(REQUEST, display, taken())
+                })
+                await flush()
+
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(sentMark()).toBeNull()
+                expect(result.current.phase).toBe('idle')
+                expect(result.current.error).toBe('withdraw.errors.quoteChanged')
+                expect(invalidate).toHaveBeenCalledWith({ queryKey: ['pix-withdraw-preview'] })
+            })
+
+            it('an open that answered another commitment sends nothing; the user confirms it and it is signed today’s way', async () => {
+                mockInit.mockResolvedValue(initResponse({ commitmentId: 'ffeb17ea29f84d1e9b0c3a5d7e2f1c08' }))
+                const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+                await act(async () => {
+                    await result.current.submit(REQUEST, display, taken())
+                })
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(result.current.phase).toBe('reconfirm')
+
+                await act(async () => {
+                    await result.current.confirmOpened()
+                })
+                expect(mockInit).toHaveBeenCalledTimes(1)
+                expect(mockSendTransactions.mock.calls[1][1].prepared).toBeUndefined()
+                expect(mockSendTransactions.mock.calls[1][1].gate).toBeUndefined()
+                expect(
+                    decodeFunctionData({ abi: DEPOSIT_ABI, data: mockSendTransactions.mock.calls[1][0][1].data })
+                        .args[2]
+                ).toBe(BigInt('0xffeb17ea29f84d1e9b0c3a5d7e2f1c08'))
+                expect(mockBroadcast).toHaveBeenCalledTimes(1)
+            })
+
+            it('an open whose Rhino quote has under 15 s left sends nothing; the withdrawal stays open for the next Confirm', async () => {
+                mockInit.mockResolvedValue(
+                    initResponse({ quoteExpiresAt: new Date(Date.now() + 10_000).toISOString() })
+                )
+                const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+                await act(async () => {
+                    await result.current.submit(REQUEST, display, taken())
+                })
+
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(sentMark()).toBeNull()
+                expect(result.current.phase).toBe('opened')
+                expect(result.current.canSignOpened).toBe(true)
+            })
+        })
+
+        it('a passkey dismissed before the open answered ends in the opened withdrawal, which the next Confirm signs, never opening a second', async () => {
+            const answer = deferred<unknown>()
+            mockInit.mockReturnValue(answer.promise)
+            mockSendTransactions.mockImplementationOnce(async (_calls: unknown, options: SendOptions) => {
+                options.onPrepared?.()
+                throw dismissed()
+            })
+            const onOpened = jest.fn()
+            const { result } = renderHook(() => usePixWithdrawSubmit({ onOpened }), { wrapper })
+
+            let submitted!: Promise<void>
+            act(() => {
+                submitted = result.current.submit(REQUEST, display, taken())
+            })
+            await flush()
+            // still on the attempt: Confirm opens nothing now
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            expect(mockInit).toHaveBeenCalledTimes(1)
+
+            await act(async () => {
+                answer.resolve(initResponse())
+                await submitted
+            })
+            expect(onOpened).toHaveBeenCalledWith('w1')
+            expect(result.current.phase).toBe('opened')
+            expect(result.current.canSignOpened).toBe(true)
+            expect(result.current.error).toBe('friendly: The operation was not allowed.')
+            expect(sentMark()).toBeNull()
+
+            await act(async () => {
+                await result.current.confirmOpened()
+            })
+            expect(mockInit).toHaveBeenCalledTimes(1)
+            expect(mockSendTransactions.mock.calls[1][1].prepared).toBeUndefined()
+            expect(mockBroadcast).toHaveBeenCalledTimes(1)
+            expect(result.current.phase).toBe('funded')
+        })
+
+        it('the wallet changed since the op was prepared: nothing is sent, and the next Confirm signs the opened withdrawal', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            mockSendTransactions.mockImplementationOnce(async (_calls: unknown, options: SendOptions) => {
+                options.onPrepared?.()
+                throw new WalletChangedError()
+            })
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display, taken())
+            })
+            expect(mockBroadcast).not.toHaveBeenCalled()
+            expect(result.current.phase).toBe('opened')
+            expect(result.current.canSignOpened).toBe(true)
+
+            await act(async () => {
+                await result.current.confirmOpened()
+            })
+            expect(mockInit).toHaveBeenCalledTimes(1)
+            expect(mockBroadcast).toHaveBeenCalledTimes(1)
+        })
+
+        it('with the op not ready, opens first with the token, then signs the opened withdrawal today’s way', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display, taken(null))
+            })
+
+            expect(mockInit).toHaveBeenCalledWith({ ...REQUEST, prepared: TOKEN })
+            const [, options] = mockSendTransactions.mock.calls[0]
+            expect(options.prepared).toBeUndefined()
+            expect(options.gate).toBeUndefined()
+            expect(mockBroadcast).toHaveBeenCalledTimes(1)
+            expect(stages()[0]).toMatchObject({ stage: 'pay_clicked', prepared: 'commitment' })
+        })
+
+        it('sends the token in the open’s body only; the events say what was prepared and carry no key or token', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display, taken())
+            })
+
+            expect(mockInit).toHaveBeenCalledWith({ ...REQUEST, prepared: TOKEN })
+            expect(stages()[0]).toMatchObject({ stage: 'pay_clicked', prepared: 'op' })
+            expect(stages().find((props) => props.stage === 'signing_preparation_ready')).toMatchObject({
+                prepared: 'op',
+            })
+            const events = JSON.stringify((posthog.capture as jest.Mock).mock.calls)
+            for (const secret of [TOKEN, REQUEST.pixKey]) expect(events).not.toContain(secret)
+        })
+
+        it('a review without a preparation follows today’s order and says it prepared nothing', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display, null)
+            })
+
+            expect(mockInit).toHaveBeenCalledWith(REQUEST)
+            expect(mockSendTransactions.mock.calls[0][1].prepared).toBeUndefined()
+            expect(stages()[0]).toMatchObject({ stage: 'pay_clicked', prepared: 'none' })
         })
     })
 })
