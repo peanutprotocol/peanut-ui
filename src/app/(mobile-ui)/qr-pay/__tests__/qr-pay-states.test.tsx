@@ -187,6 +187,10 @@ jest.mock('@/hooks/wallet/useSmartSpendPreparation', () => ({
 jest.mock('@/hooks/wallet/useSpendWarmup', () => ({
     useSpendWarmup: () => ({ warmSpend: () => null }),
 }))
+// So does the op prepared at a Pix review (TASK-25863); covered in usePixPayment.test.
+jest.mock('@/hooks/wallet/usePreparedSpend', () => ({
+    usePreparedSpend: () => ({ prepare: async () => null, isCurrent: () => false }),
+}))
 
 jest.mock('@/hooks/wallet/useSpendBundle', () => ({
     InsufficientSpendableError: class extends Error {
