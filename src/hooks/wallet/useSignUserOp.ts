@@ -17,6 +17,7 @@ import type { Hex, Address } from 'viem'
 import { captureException } from '@sentry/nextjs'
 import { capturePasskeySignFailure } from '@/utils/webauthn.utils'
 import {
+    prepareCallsOperation,
     preparedSmartSpendStaleness,
     type PreparedSmartSpend,
     type SmartSpendCall,
@@ -109,21 +110,16 @@ async function prepareWithClient(
     chainId: string,
     mode: SponsorshipMode
 ): Promise<Omit<PreparedSmartSpend, 'lockCode' | 'lockExpiresAtMs'>> {
-    const account = client.account
-    if (!account) {
-        throw new Error('Smart account not initialized')
-    }
-    const callData = await account.encodeCalls(calls)
-    const userOperation = (await client.prepareUserOperation({
-        account,
-        callData,
-        ...(mode === 'preview' ? { paymasterContext: PAYMASTER_PREVIEW_CONTEXT } : {}),
-    })) as UnsignedUserOperation
+    const { userOperation } = await prepareCallsOperation(
+        client,
+        calls,
+        mode === 'preview' ? { paymasterContext: PAYMASTER_PREVIEW_CONTEXT } : {}
+    )
     return {
         client,
         chainId,
         entryPointAddress: USER_OP_ENTRY_POINT.address,
-        accountAddress: account.address,
+        accountAddress: client.account!.address,
         calls,
         userOperation,
     }

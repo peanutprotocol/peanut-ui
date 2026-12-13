@@ -63,7 +63,7 @@ import { AccountType } from '@/interfaces/interfaces'
 import { describeSignedUserOp, type BroadcastUserOp } from '@/hooks/wallet/spendBroadcast'
 import { readFromTap, takeWarmRead, type SpendWarmup } from '@/hooks/wallet/spendWarmup'
 import { isPreparedUserOpUsable, WalletChangedError, type PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
-import type { UnsignedUserOperation } from '@/hooks/wallet/smartSpendPreparation'
+import { prepareCallsOperation } from '@/hooks/wallet/smartSpendPreparation'
 
 // types
 type UserOpEncodedParams = {
@@ -577,15 +577,10 @@ export const useZeroDev = () => {
         ): Promise<PreparedUserOp> => {
             await ensureClientForChain(chainId)
             const client = getClientForChain(chainId)
-            const callData = await client.account!.encodeCalls(calls)
-            const warmNonce = opts?.warm ? await takeWarmRead(opts.warm, client, 'nonce') : undefined
+            const nonce = opts?.warm ? await takeWarmRead(opts.warm, client, 'nonce') : undefined
             const preparedAt = Date.now()
-            const op = (await client.prepareUserOperation({
-                account: client.account!,
-                callData,
-                ...(warmNonce !== undefined ? { nonce: warmNonce } : {}),
-            })) as UnsignedUserOperation
-            return { client, callData, op, preparedAt }
+            const { callData, userOperation } = await prepareCallsOperation(client, calls, { nonce })
+            return { client, callData, op: userOperation, preparedAt }
         },
         [getClientForChain, ensureClientForChain]
     )
