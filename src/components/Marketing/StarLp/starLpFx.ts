@@ -251,7 +251,7 @@ async function readStarLpCardRateFromPath(
     path: '/fx/card-rate' | '/fx/card-markup',
     currency: string,
     timeoutMs: number
-): Promise<StarLpCardRate> {
+): Promise<{ status: number; data: StarLpCardRate | null }> {
     const code = currency.toUpperCase()
     const query = new URLSearchParams({ currency: code })
     const response = await serverFetch(`${path}?${query.toString()}`, {
@@ -264,7 +264,12 @@ async function readStarLpCardRateFromPath(
         callerReportsFailures: true,
         cache: 'no-store',
     })
-    if (!response.ok) throw new Error(`${path} ${code} returned ${response.status}`)
+    if (!response.ok) {
+        if (path === '/fx/card-rate' && response.status === 404) {
+            return { status: 404, data: null }
+        }
+        throw new Error(`${path} ${code} returned ${response.status}`)
+    }
     const decoded = await decodeApiResponse(
         response,
         customDecoder<StarLpCardRate>(`GET ${path}`, (body) => parseCardRateQuote(body, code)),
@@ -275,15 +280,15 @@ async function readStarLpCardRateFromPath(
         }
     )
     if (!decoded.ok) throw new Error(decoded.error)
-    return decoded.data
+    return { status: response.status, data: decoded.data }
 }
 
 async function readStarLpCardRate(currency: string, timeoutMs: number): Promise<StarLpCardRate> {
-    try {
-        return await readStarLpCardRateFromPath('/fx/card-rate', currency, timeoutMs)
-    } catch {
-        return await readStarLpCardRateFromPath('/fx/card-markup', currency, timeoutMs)
-    }
+    const primary = await readStarLpCardRateFromPath('/fx/card-rate', currency, timeoutMs)
+    if (primary.data) return primary.data
+    const fallback = await readStarLpCardRateFromPath('/fx/card-markup', currency, timeoutMs)
+    if (!fallback.data) throw new Error(`/fx/card-markup ${currency.toUpperCase()} returned no quote`)
+    return fallback.data
 }
 
 const readCardRateSnapshot = unstable_cache(
