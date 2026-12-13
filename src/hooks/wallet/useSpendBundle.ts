@@ -201,6 +201,8 @@ export const useSpendBundle = () => {
             if (isDemoMode()) {
                 onStrategyDecided?.('smart-only')
                 await new Promise((resolve) => setTimeout(resolve, 600))
+                // a gated caller still hears its gate's answer first: a refusal spends nothing
+                await callerGate?.()
                 debitDemoBalance(requiredUsdcAmount)
                 return { strategy: 'smart-only', userOpHash: `0x${'de'.repeat(32)}` as Hash, receipt: null }
             }

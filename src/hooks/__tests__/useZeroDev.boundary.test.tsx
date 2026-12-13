@@ -410,6 +410,32 @@ describe('handleSendUserOpEncoded — real broadcast boundary', () => {
             expect(send).not.toHaveBeenCalled()
         })
 
+        it('in demo mode, a gate that rejects rejects the simulated send', async () => {
+            mockDemoMode = true
+            const refusal = new Error('the open refused')
+            const { result } = renderHook(() => useZeroDev())
+
+            await expect(
+                result.current.handleSendUserOpEncoded(calls, '42161', {
+                    gate: async () => {
+                        throw refusal
+                    },
+                })
+            ).rejects.toBe(refusal)
+        })
+
+        it('in demo mode, a gate that passes is awaited before the simulated success', async () => {
+            mockDemoMode = true
+            const gate = jest.fn(async () => undefined)
+            const { result } = renderHook(() => useZeroDev())
+
+            await expect(result.current.handleSendUserOpEncoded(calls, '42161', { gate })).resolves.toEqual({
+                userOpHash: `0x${'de'.repeat(32)}`,
+                receipt: null,
+            })
+            expect(gate).toHaveBeenCalledTimes(1)
+        })
+
         it('checks the nonce on the read the tap started, not one after the signature', async () => {
             const { getNonce, send } = wire({}, async () => 8n)
             const { result } = renderHook(() => useZeroDev())

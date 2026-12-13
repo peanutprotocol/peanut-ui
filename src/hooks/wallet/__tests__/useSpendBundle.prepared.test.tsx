@@ -49,7 +49,10 @@ const mockGrant = jest.fn()
 jest.mock('../useGrantSessionKey', () => ({ useGrantSessionKey: () => ({ grant: () => mockGrant() }) }))
 jest.mock('@/app/actions/clients', () => ({ peanutPublicClient: {} }))
 jest.mock('../mixedEphemeralSpend', () => ({ tryMixedEphemeralSpend: jest.fn() }))
-jest.mock('@/utils/demo', () => ({ isDemoMode: () => false }))
+let mockDemoMode = false
+jest.mock('@/utils/demo', () => ({ isDemoMode: () => mockDemoMode }))
+const mockDebitDemo = jest.fn()
+jest.mock('@/utils/demo-balance', () => ({ debitDemoBalance: (amount: bigint) => mockDebitDemo(amount) }))
 jest.mock('@/services/rain', () => ({
     RainCooldownError: class RainCooldownError extends Error {},
     rainApi: {
@@ -120,6 +123,7 @@ async function spend(input: Record<string, unknown>) {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockDemoMode = false
     queryClient = new QueryClient()
     mockPreflight.mockImplementation(async ({ kernelClient }) => kernelClient)
     mockResolveSpendStrategy.mockResolvedValue({ strategy: 'smart-only', smartBalance: AMOUNT })
@@ -243,6 +247,30 @@ describe('useSpendBundle — a prepared op and the gate before the send', () => 
             expect(mockGrant).not.toHaveBeenCalled()
         }
     )
+
+    it('in demo mode, a gate that rejects rejects the simulated spend, and nothing is debited', async () => {
+        mockDemoMode = true
+        const refusal = new Error('the open refused')
+
+        const caught = await spend({
+            gate: async () => {
+                throw refusal
+            },
+        })
+
+        expect(caught).toBe(refusal)
+        expect(mockDebitDemo).not.toHaveBeenCalled()
+    })
+
+    it('in demo mode, a gate that passes is awaited before the simulated spend', async () => {
+        mockDemoMode = true
+        const gate = jest.fn(async () => undefined)
+
+        expect(await spend({ gate })).toBeUndefined()
+
+        expect(gate).toHaveBeenCalledTimes(1)
+        expect(mockDebitDemo).toHaveBeenCalledWith(AMOUNT)
+    })
 
     it('a spend with neither sends the smart-only op as before', async () => {
         await spend({})

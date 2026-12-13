@@ -399,9 +399,10 @@ export const useZeroDev = () => {
                 gate?: () => Promise<void>
             }
         ): Promise<{ userOpHash: Hash; receipt: TransactionReceipt | null }> => {
-            // demo mode: simulated success, no chain.
+            // demo mode: simulated success, no chain. A gated caller still hears its gate's answer first.
             if (isDemoMode()) {
                 await new Promise((resolve) => setTimeout(resolve, 600))
+                await opts?.gate?.()
                 return { userOpHash: DEMO_USEROP_HASH, receipt: null }
             }
 
