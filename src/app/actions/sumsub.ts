@@ -1,10 +1,6 @@
 import * as Sentry from '@/utils/sentry-lazy'
 import { criticalFlowTags } from '@/utils/sentry-critical-flow'
-import {
-    type InitiateSumsubKycResponse,
-    type KYCRegionIntent,
-    type VerificationActionSession,
-} from './types/sumsub.types'
+import { type KYCRegionIntent } from './types/sumsub.types'
 import { serverFetch } from '@/utils/api-fetch'
 import { customDecoder, decodeApiResponse, openApiDecoder } from '@/utils/api-decode'
 import { isRecord } from '@/utils/is-record'
@@ -58,14 +54,6 @@ export type SumsubActionErrorCode =
 
 const PIX_PROVIDER_MOVED = API_ERROR_CODES.PIX_PROVIDER_MOVED
 
-/** The identity-start answers useSumsubKycFlow turns into another step (offered-step-refusal.ts). */
-const IDENTITY_START_FOLLOWS = [
-    'feature_selection_required',
-    'paperwork_verification_required',
-    PIX_PROVIDER_MOVED,
-    'entry',
-]
-
 interface SumsubActionError {
     error: string
     code?: SumsubActionErrorCode
@@ -87,50 +75,17 @@ const TERMINAL_ACTION_CODES = new Set<string>([
 /** True when the result is a refusal no retry can change. */
 export const isTerminalActionCode = (code?: SumsubActionErrorCode): boolean => !!code && TERMINAL_ACTION_CODES.has(code)
 
-/**
- * The backend's `error` field carries a MACHINE CODE on these routes, while
- * `userMessage` carries the prose — but older routes put developer prose in
- * `error`. So `error` is only read as a code when it matches one we know, and
- * is never shown to the user: rendering it verbatim is the raw-code outcome
- * this whole path exists to remove.
- */
 const stringOrUndefined = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined)
 
 const errorBodyOf = (body: unknown): Record<string, unknown> => (isRecord(body) ? body : {})
 
-const initiateSumsubDecoder = customDecoder<InitiateSumsubKycResponse>('POST /users/identity', (body) => {
-    if (!isRecord(body)) return null
-    if (body.token !== undefined && body.token !== null && typeof body.token !== 'string') return null
-    if (body.applicantId !== undefined && body.applicantId !== null && typeof body.applicantId !== 'string') return null
-    if (body.status !== undefined && typeof body.status !== 'string') return null
-    if (
-        body.token === undefined &&
-        body.status === undefined &&
-        body.session === undefined &&
-        body.actionType === undefined
-    ) {
-        return null
-    }
-    return {
-        token: (body.token ?? null) as string | null,
-        applicantId: (body.applicantId ?? null) as string | null,
-        status: body.status as InitiateSumsubKycResponse['status'],
-        actionType: body.actionType as InitiateSumsubKycResponse['actionType'],
-        session: body.session as InitiateSumsubKycResponse['session'],
-        workflow: body.workflow as InitiateSumsubKycResponse['workflow'],
-        attemptId: typeof body.attemptId === 'string' ? body.attemptId : undefined,
-        sdkConfig: body.sdkConfig as InitiateSumsubKycResponse['sdkConfig'],
-    }
-})
+const RESTART_REGION_INTENTS: ReadonlySet<string> = new Set(['LATAM', 'ROW', 'EU', 'NA'])
 
 const restartIdentityDecoder = customDecoder<RestartIdentityResponse>('POST /users/identity/restart', (body) => {
     if (!isRecord(body)) return null
     if (typeof body.token !== 'string' || !body.token) return null
     if (typeof body.levelName !== 'string') return null
     if (typeof body.applicantId !== 'string') return null
-    // Sanitize on the way OUT as well as in. `regionIntent` is stored in the ref
-    // that `refreshToken` later replays to `initiateSumsubKyc`, so an unrecognised
-    // value must be dropped rather than sent back to the API.
     const resolved = body.regionIntent
     const regionIntent =
         typeof resolved === 'string' && RESTART_REGION_INTENTS.has(resolved) ? (resolved as KYCRegionIntent) : undefined
@@ -155,29 +110,6 @@ const selfHealResubmissionDecoder = customDecoder<SelfHealResubmissionResponse>(
 
 const startKycActionDecoder = openApiDecoder('POST /users/kyc/start-action')
 const kycRefreshDecoder = openApiDecoder('POST /users/kyc/refresh')
-
-const sessionTokenDecoder = customDecoder<string>('POST /users/identity/session-token', (body) => {
-    if (!isRecord(body)) return null
-    if (typeof body.token !== 'string' || !body.token) return null
-    return body.token
-})
-
-const verificationSessionEnvelopeDecoder = customDecoder<{ session: VerificationActionSession | null }>(
-    'GET /users/identity/sessions/:id',
-    (body) => {
-        if (!isRecord(body)) return null
-        if (body.session === undefined || body.session === null) return { session: null }
-        if (
-            !isRecord(body.session) ||
-            typeof body.session.id !== 'string' ||
-            typeof body.session.generation !== 'number' ||
-            typeof body.session.state !== 'string'
-        ) {
-            return null
-        }
-        return { session: body.session as unknown as VerificationActionSession }
-    }
-)
 
 const terminalCodeOf = (responseJson: Record<string, unknown>): SumsubActionErrorCode | undefined =>
     [responseJson.code, responseJson.error].find(
@@ -204,18 +136,9 @@ const backendOrFallback = (
             error: responseUserMessage || 'Continue your verification in the app',
         }
     const terminal = terminalCodeOf(responseJson)
-    // `userMessage` is written for users. On a 4xx, `error` is a code or an
-    // English developer string ("No provider rejection found", provider
-    // names): shown verbatim it reached users untranslated and was quoted back
-    // to support, so an unknown 4xx `error` falls to our own copy. Older
-    // routes' 5xx prose ("try again shortly") still passes through.
     const isClientError = status >= 400 && status < 500
     const backendMessage = responseUserMessage || (terminal || isClientError ? undefined : responseError)
-    // A permanent refusal keeps its code so the caller can suppress the retry,
-    // AND its message — the two are not in competition.
     if (terminal) return { error: backendMessage || fallback, code: terminal }
-    // Keep the recovery code when prose is absent. A frozen choice also needs
-    // its document envelope when the API supplies a user-facing message.
     if (
         isClientError &&
         responseCode &&
@@ -223,9 +146,6 @@ const backendOrFallback = (
         (!backendMessage || responseCode === 'replacement_choice_frozen')
     )
         return { error: backendMessage || fallback, code: responseCode }
-    // Everything else: a backend message stays codeless, because
-    // `actionErrorMessage` prefers a mapped code over the message and would
-    // replace a specific explanation with generic retry copy.
     if (!backendMessage) return { error: fallback, code }
     return { error: backendMessage }
 }
@@ -247,139 +167,6 @@ const restartIdentityRedirect = (
 const caughtError = (e: unknown): SumsubActionError =>
     e instanceof Error ? { error: e.message } : { error: 'An unexpected error occurred', code: 'unexpected' }
 
-type IdentityPost = paths['/users/identity']['post']
-type IdentityBody = NonNullable<IdentityPost['requestBody']>['content']['application/json']
-type IdentitySetupError = Extract<IdentityPost['responses'][503]['content']['application/json'], { code: string }>
-export const QR_POOL_REFUSED = 'feature_not_open' satisfies IdentitySetupError['code']
-export const QR_POOL_UNAVAILABLE = 'feature_setup_unavailable' satisfies IdentitySetupError['code']
-
-// initiate kyc flow (using sumsub) and get websdk access token
-export const initiateSumsubKyc = async (
-    params?: {
-        feature?: Extract<IdentityBody['feature'], 'qr'>
-        /**
-         * The deposit corridor the user is verifying for (a rail method code, e.g.
-         * `BANK_TRANSFER_CO`). The backend reads the level, the rails and the
-         * endorsement from its corridor table; `regionIntent` is the older form.
-         */
-        corridor?: string
-        regionIntent?: KYCRegionIntent
-        levelName?: string
-        crossRegion?: boolean
-        targetCountry?: string
-        correctSession?: boolean
-    },
-    entryUserId?: string,
-    signal?: AbortSignal
-): Promise<{
-    data?: InitiateSumsubKycResponse
-    error?: string
-    code?: SumsubActionErrorCode
-    feature?: 'local' | 'bank'
-    entry?: FeatureReverificationEntry
-    retryAfter?: string
-}> => {
-    const qrPool = params?.feature === 'qr'
-    const body: IdentityBody = qrPool
-        ? { feature: 'qr' }
-        : {
-              corridor: params?.corridor,
-              regionIntent: params?.regionIntent,
-              levelName: params?.levelName,
-              crossRegion: params?.crossRegion,
-              targetCountry: params?.targetCountry,
-              correctSession: params?.correctSession,
-          }
-
-    let status: number | undefined
-    try {
-        const response = await serverFetch('/users/identity', {
-            method: 'POST',
-            ...(signal && { signal, beforeDispatch: () => !signal.aborted }),
-            offeredStep: qrPool
-                ? { step: 'qr_unlock', family: 'qr' }
-                : {
-                      step: params?.correctSession ? 'identity_correction' : 'identity_start',
-                      family:
-                          (params?.correctSession
-                              ? params.targetCountry
-                              : (params?.corridor ?? params?.regionIntent)) ?? 'none',
-                      follows: IDENTITY_START_FOLLOWS,
-                  },
-            // lets the API refuse today's start to a user it put on Smart Paperwork Verification
-            headers: {
-                'x-residence-format': 'compact',
-                ...kycClientHeaders(),
-                ...(entryUserId ? { 'x-kyc-entry-start': '1', 'x-kyc-entry-user': entryUserId } : {}),
-            },
-            body: JSON.stringify(body),
-        })
-
-        status = response.status
-        const decoded = await decodeApiResponse(response, initiateSumsubDecoder, {
-            route: '/users/identity',
-            method: 'POST',
-            fallbackMessage: 'Failed to initiate identity verification',
-        })
-
-        if (!decoded.ok) {
-            if (signal?.aborted) throw signal.reason
-            if (decoded.kind !== 'http') {
-                // An undecodable 2xx body (truncated JSON or invalid shape) cannot prove the
-                // API did not commit. When a signal is bound, throw so the entry flow reconciles
-                // before retrying instead of treating it as a definite refusal.
-                if (signal) throw new Error(decoded.error)
-                return { error: decoded.error, code: 'invalid_response' }
-            }
-            const responseJson = errorBodyOf(decoded.body)
-            if (response.status >= 500)
-                Sentry.captureException(new Error('KYC request failed'), {
-                    tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_session' },
-                })
-            if (
-                qrPool &&
-                ((response.status === 409 && responseJson.code === QR_POOL_REFUSED) ||
-                    (response.status === 503 && responseJson.code === QR_POOL_UNAVAILABLE))
-            ) {
-                const retryAfter = response.status === 503 ? response.headers?.get('Retry-After') : null
-                return {
-                    code: responseJson.code as SumsubActionErrorCode,
-                    error: stringOrUndefined(responseJson.userMessage),
-                    ...(retryAfter && { retryAfter }),
-                }
-            }
-            if (response.status === 409 && (responseJson.code ?? responseJson.error) === 'feature_selection_required') {
-                return {
-                    code: 'feature_selection_required',
-                    ...(responseJson.feature === 'local' || responseJson.feature === 'bank'
-                        ? { feature: responseJson.feature as 'local' | 'bank' }
-                        : {}),
-                    error: stringOrUndefined(responseJson.userMessage) || 'Choose the features to set up',
-                }
-            }
-            return {
-                ...backendOrFallback(
-                    responseJson,
-                    'Failed to initiate identity verification',
-                    'initiate_failed',
-                    response.status
-                ),
-                ...(responseJson.session ? { data: responseJson as unknown as InitiateSumsubKycResponse } : {}),
-            }
-        }
-
-        return { data: decoded.data }
-    } catch (e: unknown) {
-        // A cancelled connection says nothing about whether the API committed.
-        // Keep that outcome distinct so the entry flow reconciles before retry.
-        if (signal?.aborted) throw signal.reason
-        if (!(status !== undefined && status >= 400 && status < 500))
-            Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_session' } })
-        if (signal) throw e
-        return caughtError(e)
-    }
-}
-
 export interface SelfHealResubmissionResponse {
     token: string
     applicantId: string
@@ -395,13 +182,6 @@ export interface RestartIdentityResponse {
     token: string
     levelName: string
     applicantId: string
-    /**
-     * The intent the SERVER resolved. Drive the SDK session from this, not from
-     * what was asked for: the declared residence can overrule the request, and
-     * `levelName` cannot stand in for it (EU and NA share `bridge-requirements`,
-     * LATAM and ROW share `general`, and only EU and LATAM are multi-level).
-     * Optional so a response from an older backend still parses.
-     */
     regionIntent?: KYCRegionIntent
     /** Set when the restart replaced an attempt-based identity's documents. */
     attemptId?: string
@@ -410,14 +190,9 @@ export interface RestartIdentityResponse {
 }
 
 /**
- * Reset the user's Sumsub IDENTITY step and mint a fresh token. Used as the
- * "Verify with a different document" CTA on a Manteca rail that's blocked
- * because the user verified with a non-AR/BR document.
+ * Reset the user's Sumsub IDENTITY step and mint a fresh token for Smart Paperwork
+ * document replacement (called by `startKycDocumentReplacement` in `kyc-workflow.ts`).
  */
-// The intents the restart route accepts; a server action is a public endpoint,
-// so anything else is dropped here rather than forwarded.
-const RESTART_REGION_INTENTS: ReadonlySet<string> = new Set(['LATAM', 'ROW', 'EU', 'NA'])
-
 export const restartIdentityVerification = async (
     regionIntent?: KYCRegionIntent,
     replacement?: KycReplacementChoices,
@@ -498,8 +273,6 @@ export const restartIdentityVerification = async (
 // initiate self-heal document resubmission for a provider-rejected user
 export const initiateSelfHealResubmission = async (
     provider: 'BRIDGE' | 'MANTECA' | 'RAIN',
-    // Optional — target a specific (e.g. future-dated advisory) Bridge requirement
-    // by key. Omitted for the legacy blocking flow (current nextAction).
     requirementKey?: string
 ): Promise<{
     data?: SelfHealResubmissionResponse
@@ -555,13 +328,8 @@ export const initiateSelfHealResubmission = async (
 }
 
 /**
- * Exchange a hosted-verification capability action for its provider's hosted
- * URL (same POST /users/kyc/start-action endpoint as {@link startKycAction},
- * different response shape: that path mints Sumsub tokens, this one returns a
- * URL — hence its own guard). Serves both `bridge-hosted` (Bridge/Persona) and
- * `rain-hosted` (Rain's card-member portal); the key selects the provider.
- * `nothingOwed`: Bridge has nothing left to ask, so there is no page to open
- * (409 with `fallback: 'wait'`); the API has already asked Bridge for the result.
+ * Exchange a hosted-verification capability action for its provider's hosted URL
+ * (POST /users/kyc/start-action for `bridge-hosted` and `rain-hosted`).
  */
 export const startHostedVerification = async (
     key: 'bridge-hosted' | 'rain-hosted' = 'bridge-hosted'
@@ -614,16 +382,6 @@ export const startHostedVerification = async (
     }
 }
 
-/**
- * Ask the API to poll the caller's Bridge customer soon (POST
- * /users/kyc/refresh): it puts the pending KYC row back on the poller's fresh
- * cadence instead of the hours-long one a months-old row sits in. Called on
- * the way back from a hosted flow: the user has just done something at the
- * vendor, and the app should reflect it within a minute, not hours. Best
- * effort by design — a missing route (an API that predates it), a rate-limit
- * answer or a network error all read as "not expedited", and the caller falls
- * back to plain refetching.
- */
 type KycRefreshResponse = paths['/users/kyc/refresh']['post']['responses'][200]['content']['application/json']
 
 export const refreshKycState = async (): Promise<KycRefreshResponse> => {
@@ -647,7 +405,6 @@ const SUPPLEMENT_FALLBACKS = new Set<string>(['contact-support', 'restart-identi
 
 export interface StartKycActionResponse {
     token?: string
-    session?: VerificationActionSession
     levelName: string
     externalActionId?: string
     /** Sumsub had already reviewed this action: nothing to open, the backend recorded the review. */
@@ -656,12 +413,7 @@ export interface StartKycActionResponse {
 
 /**
  * Mint a Sumsub WebSDK token for a capability nextAction by its `key`
- * (POST /users/kyc/start-action). The capability model returns action
- * descriptors (a stable key + a registry levelKey) and never carries a token;
- * the FE posts the key here to get an unexpired token bound to the right RFI
- * level. Used by the advisory pre-empt — an already-approved user starting a
- * future-dated RFI early, where /users/identity would short-circuit on
- * "already approved" and never mint a token.
+ * (POST /users/kyc/start-action).
  */
 export const startKycAction = async (
     key: string
@@ -724,8 +476,8 @@ export const startKycAction = async (
                     : {}),
             }
         }
-        const { sumsubAccessToken, session, status: actionStatus, levelName, externalActionId } = decoded.data
-        if (!sumsubAccessToken && !session && actionStatus === 'completed') {
+        const { sumsubAccessToken, status: actionStatus, levelName, externalActionId, session } = decoded.data
+        if (!sumsubAccessToken && actionStatus === 'completed') {
             return {
                 data: {
                     levelName: levelName ?? '',
@@ -734,7 +486,34 @@ export const startKycAction = async (
                 },
             }
         }
-        if (!sumsubAccessToken && !session) {
+        if (!sumsubAccessToken && session) {
+            if (session.state === 'COMPLETED' || session.state === 'APPROVED') {
+                return {
+                    data: {
+                        levelName: levelName ?? '',
+                        externalActionId: externalActionId ?? session.externalActionId,
+                        completed: true,
+                    },
+                }
+            }
+            if (session.state === 'BLOCKED' || session.state === 'CORRECTION_REQUIRED') {
+                return {
+                    error: 'Contact support to finish setting up your local bank account.',
+                    code: 'start_action_failed',
+                    reason:
+                        session.state === 'CORRECTION_REQUIRED'
+                            ? 'manteca_action_correction_required'
+                            : 'manteca_action_expired',
+                    fallback: 'contact-support',
+                }
+            }
+            return {
+                error: 'Verification is being processed. Please try again shortly.',
+                code: 'verification_processing',
+                fallback: 'wait',
+            }
+        }
+        if (!sumsubAccessToken) {
             Sentry.captureException(new Error('Invalid KYC session response'), {
                 tags: { ...criticalFlowTags('kyc'), kyc_step: 'action_session' },
             })
@@ -745,72 +524,11 @@ export const startKycAction = async (
                 token: sumsubAccessToken,
                 levelName: levelName ?? '',
                 externalActionId,
-                session: session as VerificationActionSession | undefined,
             },
         }
     } catch (e: unknown) {
         if (!(status !== undefined && status >= 400 && status < 500))
             Sentry.captureException(e, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'action_session' } })
         return caughtError(e)
-    }
-}
-
-export async function refreshVerificationSession(
-    session: Pick<VerificationActionSession, 'id' | 'generation'>,
-    signal?: AbortSignal
-): Promise<string> {
-    let status: number | undefined
-    try {
-        const response = await serverFetch('/users/identity/session-token', {
-            method: 'POST',
-            ...(signal && { signal, beforeDispatch: () => !signal.aborted }),
-            headers: kycClientHeaders(),
-            body: JSON.stringify({ sessionId: session.id, generation: session.generation }),
-        })
-        status = response.status
-        const decoded = await decodeApiResponse(response, sessionTokenDecoder, {
-            route: '/users/identity/session-token',
-            method: 'POST',
-            fallbackMessage: 'Verification session changed. Please reopen verification.',
-        })
-        if (!decoded.ok) throw new Error('Verification session changed. Please reopen verification.')
-        return decoded.data
-    } catch (error) {
-        if (signal?.aborted) throw error
-        if (!(status !== undefined && status >= 400 && status < 500))
-            Sentry.captureException(error, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'identity_session' } })
-        throw error
-    }
-}
-
-export async function getVerificationSession(
-    id: string,
-    signal?: AbortSignal
-): Promise<VerificationActionSession | null> {
-    let status: number | undefined
-    try {
-        const response = await serverFetch(`/users/identity/sessions/${encodeURIComponent(id)}`, {
-            method: 'GET',
-            ...(signal && { signal, beforeDispatch: () => !signal.aborted }),
-            headers: kycClientHeaders(),
-            cache: 'no-store',
-        })
-        status = response.status
-        if (response.status >= 500)
-            Sentry.captureException(new Error('KYC session read failed'), {
-                tags: { ...criticalFlowTags('kyc'), kyc_step: 'session_read' },
-            })
-        if (!response.ok) return null
-        const decoded = await decodeApiResponse(response, verificationSessionEnvelopeDecoder, {
-            route: '/users/identity/sessions/:id',
-            method: 'GET',
-            fallbackMessage: 'Failed to read verification session',
-        })
-        return decoded.ok ? decoded.data.session : null
-    } catch (error) {
-        if (signal?.aborted) throw error
-        if (!(status !== undefined && status >= 400 && status < 500))
-            Sentry.captureException(error, { tags: { ...criticalFlowTags('kyc'), kyc_step: 'session_read' } })
-        throw error
     }
 }

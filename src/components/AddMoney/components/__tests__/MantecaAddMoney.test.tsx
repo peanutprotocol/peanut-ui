@@ -35,13 +35,18 @@ import { ApiError } from '@/services/api-error'
 const render = (ui: React.ReactElement, options?: Omit<Parameters<typeof rtlRender>[1], 'wrapper'>) =>
     rtlRender(ui, { wrapper: IntlWrapper, ...options })
 
+const mockRouterPush = jest.fn()
 const mockParams: Record<string, string> = {}
 jest.mock('next/navigation', () => ({
     useParams: () => mockParams,
     useSearchParams: () => ({ get: () => null }),
-    useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
+    useRouter: () => ({ push: mockRouterPush, replace: jest.fn(), back: jest.fn(), prefetch: jest.fn() }),
     // the residence screen renders NavHeader, whose maintenance banner reads it
     usePathname: () => '/add-money',
+}))
+const mockPaperworkEntryRoute = jest.fn()
+jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    paperworkVerificationEntryRoute: (...args: unknown[]) => mockPaperworkEntryRoute(...args),
 }))
 
 const mockQueryState: Record<string, unknown> = {}
@@ -151,10 +156,9 @@ const mockKycFlow = {
     handleFixableRejection: jest.fn(),
     handleSelfHealResubmit: jest.fn(),
     handleRestartIdentity: jest.fn(),
-    handleInitiateKyc: jest.fn(),
 }
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => mockKycFlow,
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => mockKycFlow,
 }))
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
     useLimitsValidation: () => ({ isBlocking: false, isWarning: false, currency: 'USD' }),
@@ -205,14 +209,14 @@ type KycModalProps = {
     visible: boolean
     variant?: string
     reasonCode?: string
-    taxIdCountry?: string
+    verifyEntry?: unknown
     error?: string | null
     onClose: () => void
     onVerify: () => Promise<unknown>
 }
 let lastKycModalProps: KycModalProps | null = null
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({
-    InitiateKycModal: (props: KycModalProps) => {
+jest.mock('@/components/Kyc/KycGateModal', () => ({
+    KycGateModal: (props: KycModalProps) => {
         lastKycModalProps = props
         return props.visible ? (
             <div role="dialog" aria-label="Identity verification">
@@ -273,9 +277,10 @@ beforeEach(() => {
     mockKycFlow.error = null
     mockKycFlow.isModalOpen = false
     mockKycFlow.showWrapper = false
-    mockKycFlow.handleInitiateKyc.mockReset().mockResolvedValue(true)
     mockKycFlow.handleRestartIdentity.mockReset().mockResolvedValue(true)
     mockKycFlow.handleFixableRejection.mockReset().mockResolvedValue(true)
+    mockPaperworkEntryRoute.mockReset().mockResolvedValue('/verify')
+    mockRouterPush.mockReset()
     mockDeposit.mockReset()
     mockGetOpenDeposit.mockReset().mockResolvedValue({ data: null })
     mockOpenDepositLookup = SETTLED_NONE
@@ -427,7 +432,7 @@ describe('KYC modal — fixable Manteca rejection', () => {
 
         expect(mockKycFlow.handleFixableRejection).toHaveBeenCalledWith(sofRejection)
         expect(mockKycFlow.handleSelfHealResubmit).not.toHaveBeenCalled()
-        expect(mockKycFlow.handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
     })
 })
 
@@ -485,7 +490,7 @@ describe('KYC modal — Manteca asks for a new ID', () => {
             expect(mockKycFlow.handleRestartIdentity).toHaveBeenCalled()
             expect(mockKycFlow.handleFixableRejection).not.toHaveBeenCalled()
             expect(mockKycFlow.handleSelfHealResubmit).not.toHaveBeenCalled()
-            expect(mockKycFlow.handleInitiateKyc).not.toHaveBeenCalled()
+            expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
         }
     )
 })
@@ -506,7 +511,7 @@ describe('identity gate on arrival', () => {
 
         expect(lastKycModalProps!.visible).toBe(true)
         expect(lastKycModalProps!.variant).toBe('country_payments')
-        expect(lastKycModalProps!.taxIdCountry).toBe('AR')
+        expect(lastKycModalProps!.verifyEntry).toEqual({ intent: 'LATAM', targetCountry: 'AR' })
         // the amount input is underneath, not replaced
         expect(screen.getByTestId('input-amount-step')).toBeInTheDocument()
         expect(mockDeposit).not.toHaveBeenCalled()
@@ -556,7 +561,6 @@ describe('identity gate on arrival', () => {
 
 describe('KYC start failure recovery', () => {
     test.each([
-        ['ordinary onboarding', { state: 'happy' }, 'handleInitiateKyc'],
         [
             'identity restart',
             { state: 'restart-identity', provider: 'MANTECA', reasonCode: 'id_expired' },
@@ -647,14 +651,14 @@ describe('KYC start failure recovery', () => {
         }
     )
 
-    test('waits for ordinary start to succeed before closing its drawer', async () => {
+    test('routes ordinary onboarding through /verify and closes the modal', async () => {
         setCountry('argentina')
         mockIsVerifiedForCountry = false
         mockIsIdentityVerified = false
-        let finishStart!: (success: boolean) => void
-        mockKycFlow.handleInitiateKyc.mockImplementation(
+        let finishStart!: (path: string) => void
+        mockPaperworkEntryRoute.mockImplementation(
             () =>
-                new Promise<boolean>((resolve) => {
+                new Promise<string>((resolve) => {
                     finishStart = resolve
                 })
         )
@@ -666,11 +670,12 @@ describe('KYC start failure recovery', () => {
         expect(screen.getByRole('dialog', { name: 'Identity verification' })).toBeVisible()
 
         await act(async () => {
-            finishStart(true)
+            finishStart('/verify?intent=LATAM')
             await verification
         })
 
-        expect(mockKycFlow.handleInitiateKyc).toHaveBeenCalledTimes(1)
+        expect(mockPaperworkEntryRoute).toHaveBeenCalledWith({ intent: 'LATAM', targetCountry: 'AR' })
+        expect(mockRouterPush).toHaveBeenCalledWith('/verify?intent=LATAM')
         expect(screen.queryByRole('dialog', { name: 'Identity verification' })).not.toBeInTheDocument()
     })
 })
@@ -708,7 +713,7 @@ describe('Manteca account rejection during deposit', () => {
         expect(screen.getByText(/You can’t add or withdraw money in Argentina/i)).toBeInTheDocument()
         expect(screen.getByText(/QR payments still work/i)).toBeInTheDocument()
         expect(lastKycModalProps!.visible).toBe(false)
-        expect(mockKycFlow.handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
         expect(mockDeposit).toHaveBeenCalledTimes(1)
         expect(mockFetchUser).toHaveBeenCalledTimes(1)
         expect(screen.queryByTestId('share-details')).not.toBeInTheDocument()
@@ -733,13 +738,13 @@ describe('Manteca account rejection during deposit', () => {
 
         expect(screen.getByText(/You can’t add or withdraw money in Argentina/i)).toBeInTheDocument()
         expect(lastKycModalProps!.visible).toBe(false)
-        expect(mockKycFlow.handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
         expect(mockDeposit).toHaveBeenCalledTimes(1)
         expect(mockFetchUser).toHaveBeenCalledTimes(1)
         mockRejection = { state: 'fixable', userMessage: 'Please verify your identity.' }
         view.rerender(<MantecaAddMoney />)
         expect(lastKycModalProps!.visible).toBe(false)
-        expect(mockKycFlow.handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
         expect(mockDeposit).toHaveBeenCalledTimes(1)
         expect(mockFetchUser).toHaveBeenCalledTimes(1)
     })
@@ -1248,7 +1253,7 @@ describe('refused local accounts retain their own reason and remedy', () => {
             expect(screen.getByText(en.identity.reasons[reason])).toBeInTheDocument()
             fireEvent.click(screen.getByRole('button', { name: /contact support/i }))
             expect(mockSetIsSupportModalOpen.mock.calls.length + mockOpenSupportWithMessage.mock.calls.length).toBe(1)
-            expect(mockKycFlow.handleInitiateKyc).not.toHaveBeenCalled()
+            expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
         }
     )
 
@@ -1262,7 +1267,7 @@ describe('refused local accounts retain their own reason and remedy', () => {
         expectRefused()
         expect(screen.getByText(en.identity.reasons.compliance_block)).toBeInTheDocument()
         expect(screen.queryByText('Provider English must not replace localized copy.')).not.toBeInTheDocument()
-        expect(mockKycFlow.handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
     })
 
     // another entry serving the residence (Brazil's Pix) is the residence's answer for Argentina too
@@ -1354,7 +1359,6 @@ describe('ARS account parked for a missing email', () => {
 
 describe('no-token verification status handoff', () => {
     test.each([
-        ['ordinary onboarding', { state: 'happy' }, 'handleInitiateKyc'],
         [
             'identity restart',
             { state: 'restart-identity', provider: 'MANTECA', reasonCode: 'id_expired' },

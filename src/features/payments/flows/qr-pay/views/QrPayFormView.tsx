@@ -176,7 +176,6 @@ export function QrPayFormView() {
                     onClose={qrLimitIncreaseFlow.handleClose}
                     onComplete={qrLimitIncreaseFlow.handleSdkComplete}
                     onRefreshToken={qrLimitIncreaseFlow.refreshToken}
-                    isMultiLevel
                 />
             </KycControlFlowProvider>
             <PageStack>
@@ -335,9 +334,9 @@ export function QrPayFormView() {
                     {rateUnavailable && <RateUnavailable onRetry={retryRate} />}
 
                     {/* Error State */}
-                    {errorMessage && (
+                    {(errorMessage || qrLimitIncreaseFlow.error) && (
                         <Callout priority="error" data-testid="error-alert">
-                            <CooldownErrorText message={errorMessage} />
+                            <CooldownErrorText message={(errorMessage || qrLimitIncreaseFlow.error)!} />
                         </Callout>
                     )}
                 </PageStack.Center>

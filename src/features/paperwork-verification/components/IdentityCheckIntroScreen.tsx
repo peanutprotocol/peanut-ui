@@ -12,9 +12,9 @@ import { useKycControl } from '../analytics'
 import type { VerifySource } from '../verifySource'
 
 /**
- * Verify start, the one verify intro, in front of today's ID check (InitiateKycModal's unlock offer, the Payment
- * methods rows, the card's first check): full screen, and Verify identity starts the check the caller always started.
- * It reads nothing from the API, so it works for every user the server keeps on today's flow.
+ * Verify start, the one verify intro, in front of the card's first ID check: full screen, and Verify
+ * identity starts the check the caller always started. It reads nothing from the API, so it works for every
+ * user the server keeps on this flow.
  *
  * Over the page and under the drawers (z-30), so the provider's (?) sheet opens on top of it. The provider row
  * stays because Brazil's Resolution 520 wants every ID screen to name the provider (TASK-23295).

@@ -1,7 +1,6 @@
 'use client'
 
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
-import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH } from '@/features/add-money/addMoneyMethods'
 import { workingAddMoneyRoute } from '@/features/add-money/workingRoute'
@@ -34,7 +33,6 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useVerification } from '@/hooks/useVerification'
 import { useKycDegraded } from '@/hooks/useKycDegraded'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import type { ProviderId } from '@/types/provider.types'
 import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { providerIdFor } from '@/utils/provider.utils'
@@ -105,8 +103,7 @@ function VerificationDrawers() {
     const isKycDegraded = useKycDegraded()
     // why a row cannot be used, once its drawer closed: verification is down, or the rail is paused
     const [closedRow, setClosedRow] = useState<ClosedRow | null>(null)
-    const kycFlow = useMultiPhaseKycFlow({})
-    const idCheck = useIdCheckGate(kycFlow, 'unlock_payments')
+    const idCheck = useIdCheckGate('unlock_payments')
     // At Manteca's monthly limit, Manteca's info drawer offers "Verify income" (it was on the old limits page).
     // The SDK opens here, after the drawers close: a modal under an open drawer can be neither seen nor tapped.
     const capNudge = useCapNudge()
@@ -462,7 +459,6 @@ function VerificationDrawers() {
             {accountStep.modals}
             {idCheck.modals}
             {capNudge.sdk}
-            <SumsubKycModals flow={kycFlow} />
             <ClosedRowDrawer
                 closed={closedRow}
                 onClose={() => setClosedRow(null)}

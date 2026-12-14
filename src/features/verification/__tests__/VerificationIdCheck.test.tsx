@@ -43,11 +43,9 @@ jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ setIsSupportModalOpen: mockOpenSupport, openSupportWithMessage: mockOpenSupport }),
     useModalsContextOptional: () => null,
 }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
 jest.mock('@/features/paperwork-verification/useIdentityCheckStart', () => ({
     useIdentityCheckStart: () => ({ start: mockStart, modals: null }),
 }))
-jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('@/components/Kyc/KycStatusDrawer', () => ({
     KycStatusDrawer: ({ isOpen }: { isOpen: boolean }) => (isOpen ? <p>identity status drawer</p> : null),
 }))

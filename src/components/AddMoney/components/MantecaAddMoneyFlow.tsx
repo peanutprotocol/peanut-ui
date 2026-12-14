@@ -11,7 +11,8 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import { formatAmountNumber } from '@/utils/currency'
 import InputAmountStep from '@/components/AddMoney/components/InputAmountStep'
 import { ProviderFinePrint } from '@/components/Provider/ProviderFinePrint'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
+import { paperworkVerificationEntryRoute } from '@/features/paperwork-verification/paperworkVerificationEntry'
 import { useReturnTo, useSafeBack } from '@/hooks/useSafeBack'
 import { countryData } from '@/components/AddMoney/consts'
 import { type MantecaDepositResponseData } from '@/types/manteca.types'
@@ -23,9 +24,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useVerification } from '@/hooks/useVerification'
 import { deriveProviderRejection } from '@/utils/provider-rejection.utils'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
-import { InitiateKycModal } from '@/components/Kyc/InitiateKycModal'
+import { KycGateModal } from '@/components/Kyc/KycGateModal'
 import ProvideEmailStep from '@/components/Kyc/ProvideEmailStep'
 import { MIN_MANTECA_DEPOSIT_AMOUNT } from '@/constants/payment.consts'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
@@ -164,8 +165,8 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     const currencyData = useCurrency(selectedCountry?.currency ?? 'ARS')
     // inline sumsub kyc flow for manteca users who need LATAM verification
     // regionIntent is NOT passed here to avoid creating a backend record on mount.
-    // intent is passed at call time: handleInitiateKyc('LATAM')
-    const sumsubFlow = useMultiPhaseKycFlow({})
+    const router = useRouter()
+    const sumsubFlow = useSumsubKycFlow({})
     const [showKycModal, setShowKycModal] = useState(false)
     // Dismissing the gate must not re-open it on the next render — same
     // one-shot prompt contract as QrPayKycGateView's kycPromptDismissed.
@@ -508,7 +509,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             return (
                 <>
                     <NavHeader title={t('title')} onPrev={onBack} />
-                    <InitiateKycModal
+                    <KycGateModal
                         visible
                         variant="restart_identity"
                         reasonCode={refusal}
@@ -544,14 +545,11 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                 {emailRequired && (
                     <ProvideEmailStep visible={showKycModal} onComplete={closeKycModal} onSkip={closeKycModal} />
                 )}
-                <InitiateKycModal
+                <KycGateModal
                     presentation={documentRequest ? 'page' : 'modal'}
                     navTitle={documentRequest ? t('title') : undefined}
                     onBack={documentRequest ? onBack : undefined}
                     onContactSupport={documentRequest ? () => setIsSupportModalOpen(true) : undefined}
-                    cooldownActive={!!sumsubFlow.errorCooldown}
-                    prepPath="extended"
-                    taxIdCountry={residenceGatedCountry ?? undefined}
                     visible={showKycModal && !emailRequired}
                     onClose={closeKycModal}
                     onVerify={async () => {
@@ -568,13 +566,12 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                             const opened = await sumsubFlow.handleFixableRejection(mantecaRejection)
                             if (opened) closeKycModal()
                         } else {
-                            const opened = await sumsubFlow.handleInitiateKyc(
-                                'LATAM',
-                                undefined,
-                                true,
-                                selectedCountry?.id
-                            )
-                            if (opened) closeKycModal()
+                            const path = await paperworkVerificationEntryRoute({
+                                intent: 'LATAM',
+                                targetCountry: selectedCountry?.id,
+                            })
+                            closeKycModal()
+                            router.push(path ?? '/verify')
                         }
                     }}
                     isLoading={sumsubFlow.isLoading}
@@ -596,7 +593,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                     reasonCode={mantecaRejection.reasonCode ?? undefined}
                     verifyEntry={{ intent: 'LATAM', targetCountry: selectedCountry?.id }}
                 />
-                <SumsubKycModals flow={sumsubFlow} onCooldownClose={closeKycModal} />
+                <SumsubKycModals flow={sumsubFlow} />
                 {!documentRequest && (
                     <InputAmountStep
                         tokenAmount={displayedAmount}

@@ -27,7 +27,7 @@ import {
 } from '@/app/actions/kyc-paperwork-verification'
 import { findKycDocumentPlan, getKycDocumentStatus, refreshKycIdentityStatus } from '@/app/actions/kyc-workflow'
 import type { FeatureReverificationEntry } from '@/app/actions/types/kyc-reverification.types'
-import { safeReverificationReturnTo } from '@/utils/kyc-reverification'
+import { featureReverificationPath, safeReverificationReturnTo } from '@/utils/kyc-reverification'
 import type { SumsubKycStatus } from '@/app/actions/types/sumsub.types'
 import type {
     PaperworkVerificationAnswers,
@@ -358,13 +358,13 @@ function PaperworkVerificationAccount({
         []
     )
 
-    const owner = useRef({ candidate, startedStatus, userId })
-    owner.current = { candidate, startedStatus, userId }
+    const owner = useRef({ candidate, startedStatus, userId, returnTo })
+    owner.current = { candidate, startedStatus, userId, returnTo }
 
     // `quiet` refreshes a cached open behind its screens instead of showing the loading one.
     const load = useCallback(async (quiet = false) => {
         const generation = ++loadGeneration.current
-        const { candidate, startedStatus, userId } = owner.current
+        const { candidate, startedStatus, userId, returnTo } = owner.current
         const fence = candidate ? captureSessionFence(userId) : null
         const current = () => generation === loadGeneration.current && (fence?.current() ?? true)
         if (!quiet) setState({ kind: 'loading' })
@@ -412,6 +412,10 @@ function PaperworkVerificationAccount({
                 setState({ kind: 'residence-not-supported' })
                 return
             }
+            if (plan?.entry?.kind === 'reverify_for_feature') {
+                routerRef.current.replace(featureReverificationPath(plan.entry, returnTo ?? null))
+                return
+            }
             if (!plan || plan.flow === undefined) throw new Error('KYC plan unavailable')
             const [questionsRead, statusRead] = await Promise.allSettled([getKycQuestions(), readIdentityStatus()])
             if (!current()) return
@@ -427,7 +431,8 @@ function PaperworkVerificationAccount({
                 questionsRead.reason?.status === 409 &&
                 questionsRead.reason?.code === 'existing_verification'
             ) {
-                routerRef.current.replace('/home')
+                const safeBack = safeReverificationReturnTo(returnTo)
+                routerRef.current.replace(safeBack ?? '/home')
                 return
             }
             if (statusRead.status === 'rejected') throw statusRead.reason
@@ -436,7 +441,12 @@ function PaperworkVerificationAccount({
                 return
             }
             if (plan.flow === null) {
-                routerRef.current.replace('/home')
+                if (status && RETRYABLE_STATUSES.has(status)) {
+                    setState({ kind: 'rejected', status })
+                    return
+                }
+                const safeBack = status && APPROVED_STATUSES.has(status) ? safeReverificationReturnTo(returnTo) : null
+                routerRef.current.replace(safeBack ?? '/home')
                 return
             }
             if (questionsRead.status === 'rejected') throw questionsRead.reason

@@ -8,10 +8,14 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useDepositGateRemediation } from '../useDepositGateRemediation'
 import { type GateState } from '@/utils/capability-gate'
 
-const handleInitiateKyc = jest.fn()
 const handleRestartIdentity = jest.fn()
 const handleSelfHealResubmit = jest.fn()
 const handleFixableGate = jest.fn()
+const mockPaperworkEntryRoute = jest.fn()
+jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    paperworkVerificationEntryRoute: (...args: unknown[]) => mockPaperworkEntryRoute(...args),
+    paperworkVerificationFeaturePath: (feature: string) => `/verify?mode=reverify&feature=${feature}`,
+}))
 let mockShowWrapper = false
 let mockLoading = false
 let mockError: string | null = null
@@ -24,16 +28,14 @@ jest.mock('@tanstack/react-query', () => ({
     useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
 }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: (_options: FlowOptions) => {
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: (_options: FlowOptions) => {
         return {
-            handleInitiateKyc: (...args: unknown[]) => handleInitiateKyc(...args),
             handleRestartIdentity: () => handleRestartIdentity(),
             handleSelfHealResubmit: (...args: unknown[]) => handleSelfHealResubmit(...args),
             handleFixableGate: (...args: unknown[]) => handleFixableGate(...args),
             isLoading: mockLoading,
             error: mockError,
-            errorCooldown: null,
             showWrapper: mockShowWrapper,
         }
     },
@@ -64,8 +66,8 @@ jest.mock('@/components/Kyc/SumsubKycModals', () => ({
 }))
 
 let mockModalVisible = false
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({
-    InitiateKycModal: ({ visible }: { visible: boolean }) => {
+jest.mock('@/components/Kyc/KycGateModal', () => ({
+    KycGateModal: ({ visible }: { visible: boolean }) => {
         mockModalVisible = visible
         return null
     },
@@ -97,6 +99,7 @@ function mountRemediation() {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockPaperworkEntryRoute.mockReset().mockResolvedValue('/verify')
     handleFixableGate.mockReset()
     mockShowWrapper = false
     mockLoading = false
@@ -152,7 +155,7 @@ describe('direct address launch recovery contract', () => {
             ])
             expect(screen.getByTestId('sdk-wrapper')).toBeInTheDocument()
             expect(screen.queryByText(failure)).not.toBeInTheDocument()
-            expect(handleInitiateKyc).not.toHaveBeenCalled()
+            expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
             expect(handleRestartIdentity).not.toHaveBeenCalled()
             expect(handleSelfHealResubmit).not.toHaveBeenCalled()
         }
@@ -163,6 +166,6 @@ describe('direct address launch recovery contract', () => {
         act(() => view.current().resolveGate({ kind: 'needs-identity' } as GateState, 'ACH_US'))
         expect(mockModalVisible).toBe(true)
         expect(handleFixableGate).not.toHaveBeenCalled()
-        expect(handleInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
     })
 })

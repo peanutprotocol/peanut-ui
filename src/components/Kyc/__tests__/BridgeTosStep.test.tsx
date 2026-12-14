@@ -16,7 +16,7 @@ import { BridgeTosStep } from '../BridgeTosStep'
 import { __resetBridgeTosAcceptedForTests, useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
 // type-only imports — the modules themselves are mocked below
 import { type IframeCloseSource } from '@/components/Global/IframeWrapper'
-import type { resolveBridgeTosClose } from '@/hooks/useMultiPhaseKycFlow'
+import type { resolveBridgeTosClose } from '@/utils/kyc-phase-signals'
 import messages from '@/i18n/app/messages/en.json'
 
 type CloseOutcome = Awaited<ReturnType<typeof resolveBridgeTosClose>>
@@ -42,7 +42,7 @@ jest.mock('@/context/authContext', () => {
 })
 
 const mockResolveClose = jest.fn<Promise<CloseOutcome>, [unknown, IframeCloseSource]>()
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
+jest.mock('@/utils/kyc-phase-signals', () => ({
     resolveBridgeTosClose: (fetchUser: unknown, source: IframeCloseSource) => mockResolveClose(fetchUser, source),
 }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))

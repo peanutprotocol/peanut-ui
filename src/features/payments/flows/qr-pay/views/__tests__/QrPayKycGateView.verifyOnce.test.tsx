@@ -30,7 +30,9 @@ jest.mock('../../QrPayFlowContext', () => ({
     useQrPayFlow: () => ({
         gate: {
             kycGateState: QrKycState.REQUIRES_IDENTITY_VERIFICATION,
-            sumsubFlow: { errorCooldown: null, isQrUnlockRefused: !!mockRefusal, error: mockRefusal },
+            isQrUnlockRefused: !!mockRefusal,
+            unlockError: mockRefusal,
+            sumsubFlow: { error: null },
             startVerification: jest.fn(),
         },
         methodIcon: undefined,
@@ -69,7 +71,7 @@ it('keeps the stored refusal visible with a way back', () => {
     expect(findKycDocumentPlan).not.toHaveBeenCalled()
 })
 
-it('sends a verify-once user to /verify instead of the unlock offer; today’s flow keeps the offer', async () => {
+it('sends users on /qr-pay straight to /verify, including when plan flow is null', async () => {
     // the scan lives in the page URL; the check returns to it, as "Add $X" does (ui#4339)
     const scan = '/qr-pay?qrCode=mercadopago%253A%252F%252Fpay%253Fid%253D123&t=1700000000000&type=MERCADO_PAGO'
     window.history.replaceState(null, '', scan)
@@ -86,8 +88,7 @@ it('sends a verify-once user to /verify instead of the unlock offer; today’s f
     jest.mocked(findKycDocumentPlan).mockResolvedValue(plan(null) as never)
     mockReplace.mockClear()
     renderView()
-    expect(await screen.findByText('Unlock QR payments')).toBeInTheDocument()
-    expect(mockReplace).not.toHaveBeenCalled()
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(`/verify?returnTo=${encodeURIComponent(scan)}`))
     expect(mockPush).not.toHaveBeenCalled()
 })
 
@@ -121,28 +122,27 @@ it.each(['AR', 'BR'])('keeps the %s QR unlock independent of the local-account p
 
     renderView()
     await waitFor(() => expect(findKycDocumentPlan).toHaveBeenCalled())
-    expect(await screen.findByText('Unlock QR payments')).toBeInTheDocument()
     expect(jest.mocked(findKycDocumentPlan).mock.calls.every(([, , feature]) => feature === 'qr')).toBe(true)
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(expect.stringMatching(/^\/verify(\?|$)/)))
     expect(mockPush).not.toHaveBeenCalled()
-    expect(mockReplace).not.toHaveBeenCalled()
 })
 
 // TASK-25514: the QR gate by where the ID check stands
 describe('the QR gate by where the ID check stands', () => {
     beforeEach(() => {
-        jest.mocked(findKycDocumentPlan).mockResolvedValue(plan(null) as never)
+        jest.mocked(findKycDocumentPlan).mockResolvedValue(plan('verify-once') as never)
     })
 
-    it('never started: offers to verify', async () => {
+    it('never started: routes straight to /verify', async () => {
         renderView()
-        expect(await screen.findByText('Unlock QR payments')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'Verify identity' })).toBeInTheDocument()
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(expect.stringMatching(/^\/verify(\?|$)/)))
     })
 
-    it('started, scan not sent: the one button continues the check', async () => {
+    it('started, scan not sent: continues via /verify without showing legacy unlock CTA', async () => {
         mockIdentity = { status: 'action_required', notSubmitted: true }
+        jest.mocked(getKycDocumentStatus).mockResolvedValue('ACTION_REQUIRED' as never)
         renderView()
-        expect(await screen.findByRole('button', { name: 'Continue' })).toBeInTheDocument()
+        await waitFor(() => expect(mockReplace).toHaveBeenCalledWith(expect.stringMatching(/^\/verify(\?|$)/)))
         expect(screen.queryByRole('button', { name: 'Verify identity' })).not.toBeInTheDocument()
     })
 
@@ -161,6 +161,15 @@ describe('the QR gate by where the ID check stands', () => {
         expect(screen.getByText('Documents in review')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument()
         expect(screen.queryByText('Unlock QR payments')).not.toBeInTheDocument()
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        expect(findKycDocumentPlan).not.toHaveBeenCalled()
+        expect(mockReplace).not.toHaveBeenCalled()
+    })
+
+    it('verified identity on /qr-pay stays in the unlock gate instead of auto-redirecting to /verify', async () => {
+        mockIdentity = { status: 'verified' }
+        renderView()
+        expect(screen.getByText('Unlock QR payments')).toBeInTheDocument()
         await new Promise((resolve) => setTimeout(resolve, 0))
         expect(findKycDocumentPlan).not.toHaveBeenCalled()
         expect(mockReplace).not.toHaveBeenCalled()

@@ -7,12 +7,12 @@ import { PaymentConfirmingView } from '@/features/payments/shared/components/Pay
 import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { KycReverificationPendingModal } from '@/components/Kyc/KycReverificationPendingModal'
-import { InitiateKycModal } from '@/components/Kyc/InitiateKycModal'
+import { KycGateModal } from '@/components/Kyc/KycGateModal'
 import ProvideEmailStep from '@/components/Kyc/ProvideEmailStep'
 import { useGateActions } from '@/hooks/useGateActions'
 import { resolveKycModalVariant, getGateUserMessage, getGateReasonCode } from '@/utils/capability-gate'
 import { getCountryFromPath } from '@/utils/bridge.utils'
-import { useBankRegionIntent } from '@/hooks/useBankRegionIntent'
+import { getBankRegionIntent } from '@/utils/regions.utils'
 import { shortenStringLong } from '@/utils/general.utils'
 import { useTranslations } from 'next-intl'
 import { useBridgeOfframpFlow } from '@/features/withdraw/useBridgeOfframpFlow'
@@ -20,7 +20,6 @@ import { WithdrawBankReviewView } from '@/features/withdraw/views/WithdrawBankRe
 import RateGateScreen from '@/components/Global/RateUnavailable/RateGateScreen'
 import { payoutAmounts } from '@/features/withdraw/bank-amount'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
-import { providerForRegionIntent } from '@/utils/regions.utils'
 import { formatUnits } from 'viem'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
@@ -43,7 +42,6 @@ export default function BridgeBankWithdrawView() {
     // earlier entries, so back from home re-entered the flow
     const leaveToHome = useReturnTo('/home')
     const flow = useBridgeOfframpFlow()
-    const bankRegionIntent = useBankRegionIntent()
     const providerId = useBridgeProviderId()
 
     const {
@@ -60,7 +58,7 @@ export default function BridgeBankWithdrawView() {
         bankAmount,
     } = flow
     const gateActions = useGateActions(sumsubFlow)
-    const verifyEntry = { intent: bankRegionIntent(countryFromPath), targetCountry: getCountryFromPath(country)?.id }
+    const verifyEntry = { intent: getBankRegionIntent(countryFromPath), targetCountry: getCountryFromPath(country)?.id }
 
     // A short balance adds the gap in place (TASK-25467), against the live balance as on Send. A bank amount
     // typed in its currency leaves today's USD estimate, so it asks for that plus 1%. The account rides back
@@ -189,12 +187,8 @@ export default function BridgeBankWithdrawView() {
                 onSkip={flow.hideTos}
             />
 
-            <InitiateKycModal
+            <KycGateModal
                 source="withdraw_bank"
-                providerId={
-                    providerForRegionIntent(bankRegionIntent(countryFromPath)) === 'bridge' ? providerId : undefined
-                }
-                cooldownActive={!!flow.sumsubFlow.errorCooldown}
                 visible={flow.showKycModal}
                 onClose={() => {
                     // dismiss = abandon: clear the uplift latch so a later
@@ -229,13 +223,7 @@ export default function BridgeBankWithdrawView() {
                 message={pendingModal.message}
                 onContactSupport={pendingModal.onContactSupport}
             />
-            <SumsubKycModals
-                flow={flow.sumsubFlow}
-                onCooldownClose={() => {
-                    flow.setShowKycModal(false)
-                    flow.resetUpliftFunnel()
-                }}
-            />
+            <SumsubKycModals flow={flow.sumsubFlow} />
         </div>
     )
 }

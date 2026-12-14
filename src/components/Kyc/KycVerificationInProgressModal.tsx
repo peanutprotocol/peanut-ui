@@ -41,7 +41,7 @@ const PHASE_SCREEN: Record<KycModalPhase, string> = {
 }
 
 // multi-phase modal shown during and after kyc verification.
-// useMultiPhaseKycFlow controls phase transitions.
+// useSumsubKycFlow controls phase transitions.
 export const KycVerificationInProgressModal = ({
     isOpen,
     onClose,

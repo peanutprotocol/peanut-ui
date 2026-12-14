@@ -21,10 +21,6 @@ jest.mock('@/features/limits/useCapNudge', () => ({
         sdk: null,
     }),
 }))
-jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
-jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
-// the ID check gate has its own suite; after a final refusal it offers nothing
 jest.mock('../useIdCheckGate', () => ({ useIdCheckGate: () => ({ gate: null, open: jest.fn(), modals: null }) }))
 jest.mock('@/hooks/useCapabilities', () => ({ useCapabilities: () => ({ capabilities: {}, nextActions: [] }) }))
 jest.mock('@/hooks/useIdentityVerification', () => ({

@@ -12,8 +12,8 @@ jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => nu
 
 const mockHandleSelfHealResubmit = jest.fn()
 const mockHandleFixableRejection = jest.fn()
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({
         isLoading: false,
         error: null,
         handleSelfHealResubmit: mockHandleSelfHealResubmit,

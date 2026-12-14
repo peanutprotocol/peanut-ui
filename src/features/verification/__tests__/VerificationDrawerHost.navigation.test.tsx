@@ -29,8 +29,6 @@ jest.mock('@/features/limits/useCapNudge', () => ({
         sdk: null,
     }),
 }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
-jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('../useIdCheckGate', () => ({
     useIdCheckGate: () => ({ gate: mockIdCheck, open: mockOpenIdCheck, modals: null }),
 }))

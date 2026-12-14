@@ -62,3 +62,23 @@ it('ignores an invitation returned after the active account changes', async () =
     expect(mockPush).not.toHaveBeenCalled()
     expect(result.current.showWrapper).toBe(false)
 })
+
+it('refreshToken returns empty string without throwing when identityStartRefusalPath matches', async () => {
+    const fetchToken = jest
+        .fn()
+        .mockResolvedValueOnce({ data: { token: 'tok-1', status: 'pending' } })
+        .mockResolvedValueOnce({ code: 'paperwork_verification_required', error: 'Verify first' })
+    const { result } = renderHook(() => useSumsubActionFlow({ fetchToken }))
+
+    await act(() => result.current.handleInitiate())
+    expect(result.current.showWrapper).toBe(true)
+
+    let refreshed: string | undefined
+    await act(async () => {
+        refreshed = await result.current.refreshToken()
+    })
+
+    expect(refreshed).toBe('')
+    expect(result.current.showWrapper).toBe(false)
+    expect(mockPush).toHaveBeenCalledWith('/verify')
+})

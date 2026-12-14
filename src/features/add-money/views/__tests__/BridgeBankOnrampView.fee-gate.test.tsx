@@ -17,7 +17,7 @@ jest.mock('@/hooks/useBridgeProviderId', () => ({ useBridgeProviderId: () => 'br
 jest.mock('@/components/Global/AmountInput', () => ({ __esModule: true, default: () => <div>amount</div> }))
 jest.mock('@/features/attention/AttentionSlot', () => ({ AttentionSlot: () => null }))
 jest.mock('@/components/AddMoney/components/OnrampConfirmationModal', () => ({ OnrampConfirmationModal: () => null }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({ InitiateKycModal: () => null }))
+jest.mock('@/components/Kyc/KycGateModal', () => ({ KycGateModal: () => null }))
 jest.mock('@/components/Kyc/KycReverificationPendingModal', () => ({ KycReverificationPendingModal: () => null }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('next-intl', () => ({ useTranslations: () => (k: string) => k }))

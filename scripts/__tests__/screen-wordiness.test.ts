@@ -22,7 +22,7 @@ describe('isScreenRoot', () => {
     it('takes app pages and Screen/View/Modal/Drawer components, not marketing or primitives', () => {
         expect(isScreenRoot('app/(mobile-ui)/home/page.tsx')).toBe(true)
         expect(isScreenRoot('features/x/components/ClaimScreen.tsx')).toBe(true)
-        expect(isScreenRoot('components/Kyc/InitiateKycModal.tsx')).toBe(true)
+        expect(isScreenRoot('components/Kyc/KycGateModal.tsx')).toBe(true)
         expect(isScreenRoot('app/[locale]/(marketing)/pricing/page.tsx')).toBe(false)
         expect(isScreenRoot('app/page.tsx')).toBe(false)
         expect(isScreenRoot('components/Global/ActionModal.tsx')).toBe(false)

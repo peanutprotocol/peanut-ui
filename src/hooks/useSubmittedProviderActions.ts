@@ -161,6 +161,16 @@ function getServerSnapshot(): readonly SubmittedKeyEntry[] {
     return EMPTY_ENTRIES
 }
 
+export function getSubmittedProviderActionKeys(userId: string | null | undefined): ReadonlySet<string> {
+    pruneExpired()
+    if (!userId || entries.length === 0) return EMPTY_SET
+    const keys = new Set<string>()
+    for (const entry of entries) {
+        if (entry.userId === userId) keys.add(entry.actionKey)
+    }
+    return keys.size > 0 ? keys : EMPTY_SET
+}
+
 export function useSubmittedProviderActionKeys(userId: string | null | undefined): ReadonlySet<string> {
     const liveEntries = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
     return useMemo(() => {

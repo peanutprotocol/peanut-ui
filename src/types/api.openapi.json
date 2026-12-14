@@ -23939,42 +23939,90 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"properties": {
-										"code": {
+									"anyOf": [
+										{
 											"anyOf": [
 												{
-													"enum": [
-														"geo-blocked"
+													"properties": {
+														"code": {
+															"enum": [
+																"residence_not_supported"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
 													],
-													"type": "string"
+													"type": "object"
 												},
 												{
-													"enum": [
-														"provider-not-in-plan"
+													"properties": {
+														"error": {
+															"enum": [
+																"Forbidden"
+															],
+															"type": "string"
+														}
+													},
+													"required": [
+														"error"
 													],
-													"type": "string"
+													"type": "object"
 												}
 											]
 										},
-										"message": {
-											"type": "string"
-										},
-										"reason": {
-											"type": "string"
-										},
-										"status": {
-											"enum": [
-												"error"
+										{
+											"properties": {
+												"code": {
+													"anyOf": [
+														{
+															"enum": [
+																"geo-blocked"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"provider-not-in-plan"
+															],
+															"type": "string"
+														}
+													]
+												},
+												"message": {
+													"type": "string"
+												},
+												"reason": {
+													"type": "string"
+												},
+												"status": {
+													"enum": [
+														"error"
+													],
+													"type": "string"
+												}
+											},
+											"required": [
+												"status",
+												"code",
+												"message"
 											],
-											"type": "string"
+											"type": "object"
 										}
-									},
-									"required": [
-										"status",
-										"code",
-										"message"
-									],
-									"type": "object"
+									]
 								}
 							}
 						},
@@ -24132,18 +24180,68 @@
 											"type": "object"
 										},
 										{
+											"anyOf": [
+												{
+													"properties": {
+														"code": {
+															"enum": [
+																"paperwork_verification_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
+												},
+												{
+													"properties": {
+														"code": {
+															"enum": [
+																"kyc_client_update_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
+												}
+											]
+										},
+										{
 											"properties": {
 												"code": {
 													"anyOf": [
 														{
 															"enum": [
 																"application-outcome-unknown"
-															],
-															"type": "string"
-														},
-														{
-															"enum": [
-																"paperwork_verification_required"
 															],
 															"type": "string"
 														},
@@ -25423,6 +25521,7 @@
 											"type": "boolean"
 										},
 										"ready": {
+											"description": "True once Sumsub has reviewed the identity verification GREEN.",
 											"type": "boolean"
 										},
 										"readyAt": {
@@ -37990,11 +38089,118 @@
 					}
 				},
 				"responses": {
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"properties": {
+												"code": {
+													"enum": [
+														"residence_not_supported"
+													],
+													"type": "string"
+												},
+												"error": {
+													"type": "string"
+												},
+												"message": {
+													"type": "string"
+												},
+												"userMessage": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"code",
+												"userMessage",
+												"message",
+												"error"
+											],
+											"type": "object"
+										},
+										{
+											"properties": {
+												"error": {
+													"enum": [
+														"Forbidden"
+													],
+													"type": "string"
+												}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						},
+						"description": "Default Response"
+					},
 					"409": {
 						"content": {
 							"application/json": {
 								"schema": {
 									"anyOf": [
+										{
+											"anyOf": [
+												{
+													"properties": {
+														"code": {
+															"enum": [
+																"paperwork_verification_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
+												},
+												{
+													"properties": {
+														"code": {
+															"enum": [
+																"kyc_client_update_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
+												}
+											]
+										},
 										{
 											"properties": {
 												"code": {
@@ -38450,15 +38656,45 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"properties": {
-										"error": {
-											"type": "string"
+									"anyOf": [
+										{
+											"properties": {
+												"code": {
+													"enum": [
+														"residence_not_supported"
+													],
+													"type": "string"
+												},
+												"error": {
+													"type": "string"
+												},
+												"message": {
+													"type": "string"
+												},
+												"userMessage": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"code",
+												"userMessage",
+												"message",
+												"error"
+											],
+											"type": "object"
+										},
+										{
+											"properties": {
+												"error": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
 										}
-									},
-									"required": [
-										"error"
-									],
-									"type": "object"
+									]
 								}
 							}
 						},
@@ -38468,36 +38704,96 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"properties": {
-										"code": {
-											"type": "string"
+									"anyOf": [
+										{
+											"anyOf": [
+												{
+													"properties": {
+														"code": {
+															"enum": [
+																"paperwork_verification_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
+												},
+												{
+													"properties": {
+														"code": {
+															"enum": [
+																"kyc_client_update_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
+												}
+											]
 										},
-										"document": {
+										{
 											"properties": {
-												"issuingCountry": {
+												"code": {
 													"type": "string"
 												},
-												"type": {
+												"document": {
+													"properties": {
+														"issuingCountry": {
+															"type": "string"
+														},
+														"type": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"type",
+														"issuingCountry"
+													],
+													"type": "object"
+												},
+												"error": {
+													"type": "string"
+												},
+												"userMessage": {
 													"type": "string"
 												}
 											},
 											"required": [
-												"type",
-												"issuingCountry"
+												"error"
 											],
 											"type": "object"
-										},
-										"error": {
-											"type": "string"
-										},
-										"userMessage": {
-											"type": "string"
 										}
-									},
-									"required": [
-										"error"
-									],
-									"type": "object"
+									]
 								}
 							}
 						},
@@ -38585,7 +38881,127 @@
 					"required": true
 				},
 				"responses": {
-					"200": {
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"properties": {
+												"code": {
+													"enum": [
+														"residence_not_supported"
+													],
+													"type": "string"
+												},
+												"error": {
+													"type": "string"
+												},
+												"message": {
+													"type": "string"
+												},
+												"userMessage": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"code",
+												"userMessage",
+												"message",
+												"error"
+											],
+											"type": "object"
+										},
+										{
+											"properties": {
+												"error": {
+													"enum": [
+														"Forbidden"
+													],
+													"type": "string"
+												}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"anyOf": [
+												{
+													"properties": {
+														"code": {
+															"enum": [
+																"paperwork_verification_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
+												},
+												{
+													"properties": {
+														"code": {
+															"enum": [
+																"kyc_client_update_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
+												}
+											]
+										},
+										{
+											"additionalProperties": true,
+											"properties": {},
+											"type": "object"
+										}
+									]
+								}
+							}
+						},
 						"description": "Default Response"
 					}
 				}
@@ -38614,11 +39030,118 @@
 		"/users/increase-limits": {
 			"post": {
 				"responses": {
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"properties": {
+												"code": {
+													"enum": [
+														"residence_not_supported"
+													],
+													"type": "string"
+												},
+												"error": {
+													"type": "string"
+												},
+												"message": {
+													"type": "string"
+												},
+												"userMessage": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"code",
+												"userMessage",
+												"message",
+												"error"
+											],
+											"type": "object"
+										},
+										{
+											"properties": {
+												"error": {
+													"enum": [
+														"Forbidden"
+													],
+													"type": "string"
+												}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						},
+						"description": "Default Response"
+					},
 					"409": {
 						"content": {
 							"application/json": {
 								"schema": {
 									"anyOf": [
+										{
+											"anyOf": [
+												{
+													"properties": {
+														"code": {
+															"enum": [
+																"paperwork_verification_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
+												},
+												{
+													"properties": {
+														"code": {
+															"enum": [
+																"kyc_client_update_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
+												}
+											]
+										},
 										{
 											"properties": {
 												"code": {
@@ -41508,6 +42031,57 @@
 						},
 						"description": "Default Response"
 					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"properties": {
+												"code": {
+													"enum": [
+														"residence_not_supported"
+													],
+													"type": "string"
+												},
+												"error": {
+													"type": "string"
+												},
+												"message": {
+													"type": "string"
+												},
+												"userMessage": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"code",
+												"userMessage",
+												"message",
+												"error"
+											],
+											"type": "object"
+										},
+										{
+											"properties": {
+												"error": {
+													"enum": [
+														"Forbidden"
+													],
+													"type": "string"
+												}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						},
+						"description": "Default Response"
+					},
 					"404": {
 						"content": {
 							"application/json": {
@@ -41961,6 +42535,57 @@
 						},
 						"description": "Default Response"
 					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"properties": {
+												"code": {
+													"enum": [
+														"residence_not_supported"
+													],
+													"type": "string"
+												},
+												"error": {
+													"type": "string"
+												},
+												"message": {
+													"type": "string"
+												},
+												"userMessage": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"code",
+												"userMessage",
+												"message",
+												"error"
+											],
+											"type": "object"
+										},
+										{
+											"properties": {
+												"error": {
+													"enum": [
+														"Forbidden"
+													],
+													"type": "string"
+												}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						},
+						"description": "Default Response"
+					},
 					"404": {
 						"content": {
 							"application/json": {
@@ -41976,28 +42601,88 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"properties": {
-										"code": {
-											"type": "string"
-										},
-										"error": {
-											"type": "string"
-										},
-										"step": {
+									"anyOf": [
+										{
 											"anyOf": [
 												{
-													"type": "string"
+													"properties": {
+														"code": {
+															"enum": [
+																"paperwork_verification_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
 												},
 												{
-													"type": "null"
+													"properties": {
+														"code": {
+															"enum": [
+																"kyc_client_update_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
 												}
 											]
 										},
-										"userMessage": {
-											"type": "string"
+										{
+											"properties": {
+												"code": {
+													"type": "string"
+												},
+												"error": {
+													"type": "string"
+												},
+												"step": {
+													"anyOf": [
+														{
+															"type": "string"
+														},
+														{
+															"type": "null"
+														}
+													]
+												},
+												"userMessage": {
+													"type": "string"
+												}
+											},
+											"type": "object"
 										}
-									},
-									"type": "object"
+									]
 								}
 							}
 						},
@@ -45133,6 +45818,12 @@
 													"type": "null"
 												}
 											]
+										},
+										"unavailableReason": {
+											"enum": [
+												"residence_not_supported"
+											],
+											"type": "string"
 										}
 									},
 									"required": [
@@ -47277,6 +47968,57 @@
 						},
 						"description": "Default Response"
 					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"properties": {
+												"code": {
+													"enum": [
+														"residence_not_supported"
+													],
+													"type": "string"
+												},
+												"error": {
+													"type": "string"
+												},
+												"message": {
+													"type": "string"
+												},
+												"userMessage": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"code",
+												"userMessage",
+												"message",
+												"error"
+											],
+											"type": "object"
+										},
+										{
+											"properties": {
+												"error": {
+													"enum": [
+														"Forbidden"
+													],
+													"type": "string"
+												}
+											},
+											"required": [
+												"error"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						},
+						"description": "Default Response"
+					},
 					"409": {
 						"content": {
 							"application/json": {
@@ -47885,11 +48627,109 @@
 						},
 						"description": "Default Response"
 					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"anyOf": [
+										{
+											"properties": {
+												"code": {
+													"enum": [
+														"residence_not_supported"
+													],
+													"type": "string"
+												},
+												"error": {
+													"type": "string"
+												},
+												"message": {
+													"type": "string"
+												},
+												"userMessage": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"code",
+												"userMessage",
+												"message",
+												"error"
+											],
+											"type": "object"
+										},
+										{
+											"additionalProperties": true,
+											"properties": {},
+											"type": "object"
+										}
+									]
+								}
+							}
+						},
+						"description": "Default Response"
+					},
 					"409": {
 						"content": {
 							"application/json": {
 								"schema": {
 									"anyOf": [
+										{
+											"anyOf": [
+												{
+													"properties": {
+														"code": {
+															"enum": [
+																"paperwork_verification_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
+												},
+												{
+													"properties": {
+														"code": {
+															"enum": [
+																"kyc_client_update_required"
+															],
+															"type": "string"
+														},
+														"error": {
+															"type": "string"
+														},
+														"message": {
+															"type": "string"
+														},
+														"userMessage": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"code",
+														"userMessage",
+														"message",
+														"error"
+													],
+													"type": "object"
+												}
+											]
+										},
 										{
 											"properties": {
 												"code": {

@@ -32,7 +32,7 @@ import { useZeroDev } from '@/hooks/useZeroDev'
 import { writeStoredValue } from '@/utils/safe-storage'
 import { isRainBalanceKnown } from '@/utils/balance.utils'
 import { useSumsubReloadResume } from '@/hooks/useSumsubReloadResume'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { useSumsubKycFlow } from '@/hooks/useSumsubKycFlow'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import { useKycFeatureActivation } from '@/features/paperwork-verification/useKycFeatureActivation'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
@@ -292,7 +292,7 @@ export function useCardFlow() {
     }, [queryClient])
 
     // The identity steps a plan refusal asks for: a supplement, or a restart with another document.
-    const kycFlow = useMultiPhaseKycFlow({
+    const kycFlow = useSumsubKycFlow({
         onActionSubmitted: (key) => {
             if (key === RESIDENCE_ADDRESS_ACTION_KEY) refreshResidenceAddress()
         },
@@ -300,18 +300,15 @@ export function useCardFlow() {
             setPlanRefusal(null)
             invalidateOverview()
         },
-        // The card's own Sumsub resumes from `kyc`; replaying it here started a legacy identity check.
-        resumeOnReload: false,
     })
     const startFlowAction = kycFlow.handleStartAction
     const restartIdentity = kycFlow.handleRestartIdentity
     const blockIfFinal = kycFlow.blockIfFinal
 
     // Proof-of-address self-heal — a dedicated, deliberately tiny flow. The
-    // multi-phase KYC machinery (useMultiPhaseKycFlow) is bank-onboarding
-    // shaped: its post-approval phase machine polls a mutating endpoint, can
-    // fan out to Bridge ToS modals, and completes on rail semantics that never
-    // match the Rain PoA lifecycle. Here we only need: mint an action token →
+    // bank-onboarding KYC flow (`useSumsubKycFlow`) has post-approval phase
+    // tracking that fans out to Bridge ToS modals and rail completion semantics
+    // that never match the Rain PoA lifecycle. Here we only need: mint an action token →
     // open the SDK → on submit, thank the user and refetch. Separate surface
     // from the card-application SumsubKycWrapper below — that one is driven by
     // applyForCard tokens with its own refresh/poll semantics.
@@ -411,6 +408,13 @@ export function useCardFlow() {
                     void restartIdentity()
                     return
                 }
+                const refusalPath = identityStartRefusalPath(response.code)
+                if (refusalPath) {
+                    setInformationSession(null)
+                    if (refusalPath === '/verify') markVerifySource('card')
+                    router.push(refusalPath)
+                    return
+                }
                 if (response.error || !response.data?.token) {
                     setInformationError(
                         response.code ? t('informationStartFailed') : (response.error ?? t('informationStartFailed'))
@@ -431,9 +435,16 @@ export function useCardFlow() {
     const refreshInformationToken = useCallback(async () => {
         if (!informationSession) throw new Error('No card information action to refresh')
         const response = await startKycAction(informationSession.key)
+        const refusalPath = identityStartRefusalPath(response.code)
+        if (refusalPath) {
+            setInformationSession(null)
+            if (refusalPath === '/verify') markVerifySource('card')
+            router.push(refusalPath)
+            return ''
+        }
         if (!response.data?.token) throw new Error(response.error ?? 'Failed to refresh token')
         return response.data.token
-    }, [informationSession])
+    }, [informationSession, router])
 
     // Once the backend's own state takes over (the rail's sumsub action gives
     // way to the review-wait state, an approval, or a different ask), drop the

@@ -9,7 +9,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import messages from '@/i18n/app/messages/en.json'
 import { gateFromEntry, getGateUserMessage, getKycModalVariant } from '@/utils/capability-gate'
-import { InitiateKycModal } from '../InitiateKycModal'
+import { KycGateModal } from '../KycGateModal'
 
 let mockOptionalAuth: { user: unknown; isFetchingUser: boolean } | null = null
 jest.mock('@/context/authContext', () => ({
@@ -27,10 +27,10 @@ jest.mock('next/navigation', () => ({
     usePathname: () => '/add-money/germany/bank',
 }))
 
-const renderModal = (props: Partial<React.ComponentProps<typeof InitiateKycModal>> = {}) =>
+const renderModal = (props: Partial<React.ComponentProps<typeof KycGateModal>> = {}) =>
     render(
         <IntlWrapper>
-            <InitiateKycModal
+            <KycGateModal
                 visible
                 onClose={jest.fn()}
                 onVerify={jest.fn()}
@@ -45,7 +45,7 @@ beforeEach(() => {
     mockOptionalAuth = null
 })
 
-describe('InitiateKycModal — gate kinds', () => {
+describe('KycGateModal — gate kinds', () => {
     it("names Bridge's hosted check and continues to it, never asking for an ID upload", () => {
         const onVerify = jest.fn()
         renderModal({
@@ -91,8 +91,6 @@ describe('InitiateKycModal — gate kinds', () => {
         expect(onVerify).not.toHaveBeenCalled()
     })
 
-    // TASK-24969: an unknown block read "We couldn't confirm your ID", which
-    // blames the ID for a refusal that may have nothing to do with it
     it('does not blame the ID for a block the app has no words for', () => {
         renderModal({ variant: 'blocked', reasonCode: 'some_code_without_app_copy' })
 
@@ -166,11 +164,6 @@ describe('page processing actions match their purpose', () => {
     })
 })
 
-/*
- * TASK-24909: an ask the app has no step for became a document request that
- * said "upload a clearer photo of your ID" while Bridge was reviewing the
- * customer. It shows the ask's own words, or a line that blames no document.
- */
 describe('a provider ask with no step the app knows', () => {
     const askFrom = (message?: string) =>
         gateFromEntry({ state: 'action_required', ...(message ? { message } : {}) }, { rails: [], nextActions: [] })

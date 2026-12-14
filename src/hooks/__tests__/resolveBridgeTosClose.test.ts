@@ -6,7 +6,7 @@
  * a page that closed by itself, Bridge's answer is the only source of truth.
  */
 import posthog from 'posthog-js'
-import { resolveBridgeTosClose } from '@/hooks/useMultiPhaseKycFlow'
+import { resolveBridgeTosClose } from '@/utils/kyc-phase-signals'
 import { markSubmitted } from '@/hooks/useSubmissionWindow'
 import { type IframeCloseSource } from '@/components/Global/IframeWrapper'
 import type { FeatureReport, FeatureReportEntry, NextAction, UserCapabilities } from '@/types/capabilities'

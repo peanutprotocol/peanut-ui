@@ -1,52 +1,50 @@
 'use client'
 
-import { useCallback, useEffect, useRef, type ReactNode } from 'react'
-import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useTranslations } from 'next-intl'
+import { useRouter } from 'next/navigation'
 import { useToast } from '@/components/0_Bruddle/Toast'
-import { QrKycState } from '@/constants/kyc.consts'
+import { KycDegradedModal } from '@/components/Kyc/KycDegradedModal'
+import { KycRegionRestrictedModal } from '@/components/Kyc/modals/KycRegionRestrictedModal'
 import { useAuth } from '@/context/authContext'
 import { useCapabilities } from '@/hooks/useCapabilities'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
-import { qrVerificationNeedsRestart, selectQrKycGate } from './qrKycGate.utils'
+import { useIdentityVerification } from '@/hooks/useIdentityVerification'
+import { useKycDegraded } from '@/hooks/useKycDegraded'
+import { useVerification } from '@/hooks/useVerification'
+import { resolveQrUnlock } from './qrUnlock'
+import { qrVerificationNeedsRestart } from './qrKycGate.utils'
 
 /**
- * The QR ID check started outside /qr-pay: Home's Verify row for a residence
- * with no bank rail and no card, and the "Unlock QR code payments" slide.
- *
- * Two things the QR pay page does for itself, done here too:
- * - An approval enables only the pay-only QR rails. The flow's own finish
- *   line waits for a bank deposit, which never comes for this user, so the
- *   flow closes as soon as the QR-pay gate opens (useQrPayKycGate's watcher).
- * - A start that fails has no screen of its own to show the error on, so it
- *   is a toast: never a tap that does nothing.
+ * The QR ID check started outside /qr-pay (the "Unlock QR code payments" slide
+ * and AttentionFlowHost). Routes unverified users and restarts through `/verify`
+ * and activates QR in-place via `POST /users/kyc/features/qr/activate` for
+ * already-verified users.
  */
 export function useQrIdentityCheck(): { start: () => void; modals: ReactNode } {
-    const flow = useMultiPhaseKycFlow({})
-    const { user } = useAuth()
-    const { capabilities, railsForProvider, nextActions, isLoading } = useCapabilities()
+    const router = useRouter()
+    const { fetchUser } = useAuth()
+    const { railsForProvider, nextActions } = useCapabilities()
+    const { isRegionRestricted } = useIdentityVerification()
+    const { identityVerified } = useVerification()
+    const isKycDegraded = useKycDegraded()
+    const tKyc = useTranslations('kyc')
+    const tQrPay = useTranslations('qrPay.kyc')
     const toast = useToast()
-    const startedRef = useRef(false)
+    const [showDegraded, setShowDegraded] = useState(false)
+    const [showRegionRestricted, setShowRegionRestricted] = useState(false)
+    const [error, setError] = useState<string | null>(null)
+    const startingRef = useRef(false)
+    const mountedRef = useRef(true)
+
+    useEffect(() => {
+        mountedRef.current = true
+        return () => {
+            mountedRef.current = false
+        }
+    }, [])
 
     const mantecaRails = railsForProvider('manteca')
-    const canPayNow =
-        selectQrKycGate({
-            isLoading: isLoading || !user,
-            features: capabilities.features,
-            nextActions,
-            rails: capabilities.rails,
-        }).kycGateState === QrKycState.PROCEED_TO_PAY
-    // An approved user whose identity evidence is missing: the start route
-    // answers "already approved" and opens nothing, so this is the restart.
     const needsRestart = qrVerificationNeedsRestart({ mantecaRails, nextActions })
-
-    const { showWrapper, isModalOpen, completeFlow, error } = flow
-    useEffect(() => {
-        if (!startedRef.current || !canPayNow) return
-        if (showWrapper || isModalOpen) {
-            startedRef.current = false
-            completeFlow()
-        }
-    }, [canPayNow, showWrapper, isModalOpen, completeFlow])
 
     useEffect(() => {
         if (!error) return
@@ -55,12 +53,52 @@ export function useQrIdentityCheck(): { start: () => void; modals: ReactNode } {
         // eslint-disable-next-line react-hooks/exhaustive-deps -- once per failed start
     }, [error])
 
-    const { handleUnlockQr, handleRestartIdentity } = flow
     const start = useCallback(() => {
-        startedRef.current = true
-        if (needsRestart) void handleRestartIdentity()
-        else void handleUnlockQr()
-    }, [needsRestart, handleUnlockQr, handleRestartIdentity])
+        if (isKycDegraded) {
+            setShowDegraded(true)
+            return
+        }
+        if (isRegionRestricted) {
+            setShowRegionRestricted(true)
+            return
+        }
+        if (startingRef.current) return
+        startingRef.current = true
+        setError(null)
+        void resolveQrUnlock({
+            needsRestart,
+            identityVerified,
+        })
+            .then(async (outcome) => {
+                if (!mountedRef.current) return
+                if (outcome.action === 'navigate') {
+                    router.push(outcome.path)
+                } else if (outcome.action === 'refresh') {
+                    await fetchUser()
+                } else if (outcome.action === 'refused') {
+                    setError(tQrPay('blockedDescription'))
+                } else {
+                    setError(tKyc('errorInitiateFailed'))
+                }
+            })
+            .catch(() => {
+                if (mountedRef.current) setError(tKyc('errorInitiateFailed'))
+            })
+            .finally(() => {
+                startingRef.current = false
+            })
+    }, [fetchUser, identityVerified, isKycDegraded, isRegionRestricted, needsRestart, router, tKyc, tQrPay])
 
-    return { start, modals: <SumsubKycModals flow={flow} /> }
+    return {
+        start,
+        modals: (
+            <>
+                <KycDegradedModal visible={showDegraded} onClose={() => setShowDegraded(false)} />
+                <KycRegionRestrictedModal
+                    visible={showRegionRestricted}
+                    onClose={() => setShowRegionRestricted(false)}
+                />
+            </>
+        ),
+    }
 }

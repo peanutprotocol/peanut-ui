@@ -7,9 +7,7 @@ import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import NavHeader from '@/components/Global/NavHeader'
-import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useIdCheckGate } from '@/features/verification/useIdCheckGate'
-import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import { currentReverificationDestination } from '@/utils/kyc-reverification'
 
 /**
@@ -23,8 +21,7 @@ export function PixVerifyScreen({ title, onBack }: { title: string; onBack: () =
     const t = useTranslations('pix.setup')
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
-    const kycFlow = useMultiPhaseKycFlow({})
-    const idCheck = useIdCheckGate(kycFlow, 'unlock_payments', currentReverificationDestination)
+    const idCheck = useIdCheckGate('unlock_payments', currentReverificationDestination)
     const inReview = idCheck.gate === 'wait'
     return (
         <PageStack>
@@ -53,7 +50,6 @@ export function PixVerifyScreen({ title, onBack }: { title: string; onBack: () =
                 )}
             </PageStack.Center>
             {idCheck.modals}
-            <SumsubKycModals flow={kycFlow} />
         </PageStack>
     )
 }

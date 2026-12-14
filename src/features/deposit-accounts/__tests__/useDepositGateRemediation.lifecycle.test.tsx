@@ -8,7 +8,6 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useDepositGateRemediation } from '../useDepositGateRemediation'
 import { type GateState } from '@/utils/capability-gate'
 
-const handleInitiateKyc = jest.fn()
 const handleRestartIdentity = jest.fn()
 const handleSelfHealResubmit = jest.fn()
 const handleFixableGate = jest.fn()
@@ -24,17 +23,15 @@ jest.mock('@tanstack/react-query', () => ({
     useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
 }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: (_options: FlowOptions) => {
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: (_options: FlowOptions) => {
         return {
-            handleInitiateKyc: (...args: unknown[]) => handleInitiateKyc(...args),
             handleRestartIdentity: () => handleRestartIdentity(),
             handleSelfHealResubmit: (...args: unknown[]) => handleSelfHealResubmit(...args),
             handleFixableGate: (...args: unknown[]) => handleFixableGate(...args),
             handleSdkClose: mockSdkClose,
             isLoading: mockLoading,
             error: mockError,
-            errorCooldown: null,
             showWrapper: mockShowWrapper,
         }
     },
@@ -64,8 +61,8 @@ jest.mock('@/components/Kyc/SumsubKycModals', () => ({
     SumsubKycModals: () => (mockShowWrapper ? <div data-testid="sdk-wrapper" /> : null),
 }))
 
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({
-    InitiateKycModal: () => null,
+jest.mock('@/components/Kyc/KycGateModal', () => ({
+    KycGateModal: () => null,
 }))
 
 type Remediation = ReturnType<typeof useDepositGateRemediation>

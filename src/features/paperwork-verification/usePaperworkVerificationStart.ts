@@ -10,6 +10,7 @@ import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useKycDegraded } from '@/hooks/useKycDegraded'
 import { useOptionalAuth } from '@/context/authContext'
 import { identityStartRefusalPath } from './paperworkVerificationEntry'
+import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
 
 export const PAPERWORK_VERIFICATION_PLAN_QUERY_KEY = ['kyc-plan', 'paperwork-verification'] as const
 export const PAPERWORK_VERIFICATION_QUESTIONS_QUERY_KEY = ['kyc-questions', 'paperwork-verification'] as const
@@ -76,9 +77,12 @@ export function usePaperworkVerificationStart(): () => Promise<string | null> {
         if (!userId) return '/verify'
         const key = [...PAPERWORK_VERIFICATION_PLAN_QUERY_KEY, userId]
         const route = (plan: KycDocumentPlan | null) =>
-            identityStartRefusalPath(plan?.unavailableReason) ?? (plan?.flow === null ? null : '/verify')
+            identityStartRefusalPath(plan?.unavailableReason) ??
+            (plan?.entry?.kind === 'reverify_for_feature'
+                ? featureReverificationPath(plan.entry, currentReverificationDestination())
+                : '/verify')
         const cached = queryClient.getQueryState<KycDocumentPlan | null>(key)
-        if (cached?.status === 'success' && cached.data?.flow !== null) {
+        if (cached?.status === 'success') {
             void queryClient.invalidateQueries({ queryKey: key })
             return route(cached.data ?? null)
         }

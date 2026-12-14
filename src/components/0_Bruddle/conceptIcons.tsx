@@ -51,7 +51,7 @@ export const CONCEPT_ICONS = {
     withdraw: { icon: 'arrow-up', color: 'blue' },
     exchange: { icon: 'exchange', color: 'blue' },
     support: { icon: 'peanut-support', color: 'blue' },
-    // the KYC start drawer's hero glyph (InitiateKycModal)
+    // the verification hero glyph
     verification: { icon: 'badge', color: 'blue' },
     otherCountries: { icon: 'globe', color: 'blue' },
     // 5/8 of the bubble: 20px in the s bubble, as the mascot was drawn there

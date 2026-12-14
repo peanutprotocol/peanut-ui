@@ -40,29 +40,23 @@ jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn()
 // covered by ActivationCTAs.test, which shares useIdentityCheckStart).
 let mockRegionRestricted = false
 jest.mock('@/hooks/useIdentityVerification', () => ({
-    useIdentityVerification: () => ({ isRegionRestricted: mockRegionRestricted }),
+    useIdentityVerification: () => ({ isRegionRestricted: mockRegionRestricted, needsDocumentRestart: false }),
 }))
+let mockKycDegraded = false
+jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => mockKycDegraded }))
 let mockRestrictions = { banking: false, card: false }
 jest.mock('@/hooks/useResidenceRestrictions', () => ({ useResidenceRestrictions: () => mockRestrictions }))
-let mockOpensVerify = true
+let mockOpensVerify: string | null = '/verify'
 jest.mock('@/features/paperwork-verification/usePaperworkVerificationStart', () => ({
-    usePaperworkVerificationStart: () => async () => (mockOpensVerify ? '/verify' : null),
+    usePaperworkVerificationStart: () => async () => mockOpensVerify,
 }))
-let mockKycOptions: { onKycSuccess?: () => void } = {}
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: (options: { onKycSuccess?: () => void }) => {
-        mockKycOptions = options
-        return { showWrapper: false, handleInitiateKyc: jest.fn(), isLoading: false }
-    },
+jest.mock('@/components/Kyc/KycDegradedModal', () => ({
+    KycDegradedModal: ({ visible, onClose }: { visible: boolean; onClose: () => void }) =>
+        visible ? <button onClick={onClose}>kyc-degraded-modal</button> : null,
 }))
-jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({
-    // a tap stands for its Remind me later
-    InitiateKycModal: ({ visible, onClose }: { visible: boolean; onClose: () => void }) =>
-        visible ? <button onClick={onClose}>initiate-kyc-modal</button> : null,
-}))
-jest.mock('@/features/payments/flows/qr-pay/useQrIdentityCheck', () => ({
-    useQrIdentityCheck: () => ({ start: jest.fn(), modals: null }),
+jest.mock('@/components/Kyc/modals/KycRegionRestrictedModal', () => ({
+    KycRegionRestrictedModal: ({ visible, onClose }: { visible: boolean; onClose: () => void }) =>
+        visible ? <button onClick={onClose}>kyc-region-modal</button> : null,
 }))
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: jest.fn() }) }))
 jest.mock('lottie-web/build/player/lottie_light', () => ({
@@ -132,7 +126,7 @@ beforeEach(() => {
     mockRedirectUri = null
     mockRegionRestricted = false
     mockRestrictions = { banking: false, card: false }
-    mockOpensVerify = true
+    mockOpensVerify = '/verify'
     setReducedMotion(false)
     disableDemoMode()
 })
@@ -336,23 +330,19 @@ describe('12 Celebration and the one verify screen (a default sign-up)', () => {
         expect(getStoredRedirect()).toBeNull()
     })
 
-    it('VS-4 a user outside the /verify flow gets the same start modal as Home; closing it leaves sign-up for Home', async () => {
-        mockOpensVerify = false
-        renderStep()
-        await act(async () => fireEvent.click(celebrationVerify()))
-        expect(mockPush).not.toHaveBeenCalled()
-        fireEvent.click(screen.getByText('initiate-kyc-modal'))
-        expect(screen.queryByText('initiate-kyc-modal')).toBeNull()
-        expect(mockReplace).toHaveBeenCalledWith('/home')
-    })
-
-    it('VS-4 the legacy start, once verified, goes where sign-up goes', async () => {
-        mockOpensVerify = false
-        renderStep()
-        await act(async () => fireEvent.click(celebrationVerify()))
-        expect(mockReplace).not.toHaveBeenCalled()
-        act(() => mockKycOptions.onKycSuccess?.())
-        expect(mockReplace).toHaveBeenCalledWith('/home')
+    it('VS-4 a degraded outage drawer opens when KYC is down; closing it leaves sign-up for Home', async () => {
+        mockKycDegraded = true
+        try {
+            renderStep()
+            await act(async () => fireEvent.click(celebrationVerify()))
+            expect(mockPush).not.toHaveBeenCalled()
+            expect(mockReplace).not.toHaveBeenCalled()
+            fireEvent.click(screen.getByText('kyc-degraded-modal'))
+            expect(screen.queryByText('kyc-degraded-modal')).toBeNull()
+            expect(mockReplace).toHaveBeenCalledWith('/home')
+        } finally {
+            mockKycDegraded = false
+        }
     })
 
     it('VS-5 Celebration Remind me later schedules the reminder and goes Home without starting the check', () => {

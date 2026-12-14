@@ -89,8 +89,8 @@ jest.mock('@/hooks/useZeroDev', () => ({ useZeroDev: () => ({ address: '0xA' }) 
 jest.mock('@/context/kernelClient.context', () => ({
     useKernelClient: () => ({ address: '0xA', isKernelClientReady: true }),
 }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({ handleStartAction: mockStartAction, blockIfFinal: () => false }),
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({ handleStartAction: mockStartAction, blockIfFinal: () => false }),
 }))
 jest.mock('@/hooks/useNotifications', () => ({ offerPushPrompt: jest.fn() }))
 

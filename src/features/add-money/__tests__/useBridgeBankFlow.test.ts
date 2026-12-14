@@ -80,13 +80,19 @@ const mockSumsubFlow = {
     isLoading: false,
     error: null,
     showWrapper: false,
-    handleInitiateKyc: jest.fn(),
     handleSelfHealResubmit: jest.fn(),
     handleFixableGate: jest.fn(),
     handleRestartIdentity: jest.fn(),
 }
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => mockSumsubFlow,
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => mockSumsubFlow,
+}))
+
+const mockPaperworkEntryRoute = jest.fn()
+jest.mock('@/features/paperwork-verification/paperworkVerificationEntry', () => ({
+    ...jest.requireActual('@/features/paperwork-verification/paperworkVerificationEntry'),
+    paperworkVerificationEntryRoute: (...args: unknown[]) => mockPaperworkEntryRoute(...args),
+    paperworkVerificationFeaturePath: (feature: string) => `/verify?mode=reverify&feature=${feature}`,
 }))
 
 jest.mock('@/hooks/useSafeBack', () => ({
@@ -102,10 +108,6 @@ jest.mock('@/hooks/useCapabilities', () => ({
             withFeatureReport({ rails: [], nextActions: [], restrictions: [] }, { identity: { status: 'verified' } }),
         gateFor: () => mockGate,
     }),
-}))
-
-jest.mock('@/hooks/useBankRegionIntent', () => ({
-    useBankRegionIntent: () => (country: { region: string }) => `intent:${country.region}`,
 }))
 
 const mockPendingModalOpen = jest.fn()
@@ -144,11 +146,13 @@ jest.mock('@/components/AddMoney/consts', () => ({
         { type: 'country', id: 'DE', path: 'germany', region: 'europe' },
         { type: 'country', id: 'US', path: 'us', region: 'north-america' },
     ],
+    BRIDGE_ALPHA3_TO_ALPHA2: { DEU: 'DE', USA: 'US' },
 }))
 
 jest.mock('@/constants/countryCurrencyMapping', () => ({
     __esModule: true,
     default: [{ country: 'germany', currencyCode: 'EUR', path: 'germany' }],
+    getFlagUrl: jest.fn(() => '/flag.svg'),
     isNonEuroSepaCountry: jest.fn(() => false),
     isUKCountry: jest.fn(() => false),
 }))
@@ -213,6 +217,7 @@ describe('useBridgeBankFlow', () => {
         })
         mockUseLimitsValidation.mockReturnValue({ isBlocking: false, isWarning: false })
         mockSumsubFlow.showWrapper = false
+        mockPaperworkEntryRoute.mockReset().mockResolvedValue('/verify')
     })
 
     it('resolves the selected country from the path and fetches the user on mount', () => {
@@ -426,12 +431,17 @@ describe('useBridgeBankFlow', () => {
         mockGate = { kind: 'needs-identity' }
         ;({ result } = renderFlow('?step=verify'))
         await act(async () => result.current.handleVerify())
-        expect(mockSumsubFlow.handleInitiateKyc).toHaveBeenCalledWith('intent:europe', undefined, undefined, 'DE')
+        expect(mockPaperworkEntryRoute).toHaveBeenCalledWith({
+            intent: 'EU',
+            corridor: undefined,
+            targetCountry: 'DE',
+        })
+        expect(mockRouterPush).toHaveBeenCalledWith('/verify')
     })
 
     describe('each gate kind leads to the step that resolves it', () => {
         const expectNoVerificationStarted = () => {
-            expect(mockSumsubFlow.handleInitiateKyc).not.toHaveBeenCalled()
+            expect(mockPaperworkEntryRoute).not.toHaveBeenCalled()
             expect(mockSumsubFlow.handleFixableGate).not.toHaveBeenCalled()
             expect(mockSumsubFlow.handleRestartIdentity).not.toHaveBeenCalled()
         }
@@ -439,7 +449,7 @@ describe('useBridgeBankFlow', () => {
         it('names the entry to the start screen, so a verify-once user goes straight to /verify', () => {
             mockGate = { kind: 'needs-identity' }
             const { result } = renderFlow('?step=verify')
-            expect(result.current.verifyEntry).toEqual({ intent: 'intent:europe', targetCountry: 'DE' })
+            expect(result.current.verifyEntry).toEqual({ intent: 'EU', targetCountry: 'DE' })
         })
 
         it('provide-email stays on the amount step and opens the email sheet, never the verify screen', async () => {

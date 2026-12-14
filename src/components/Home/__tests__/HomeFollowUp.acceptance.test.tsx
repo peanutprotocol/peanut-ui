@@ -38,25 +38,21 @@ jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => ({ identity: { status: 'verified' }, isRegionRestricted: false }),
 }))
 jest.mock('@/hooks/useCardSurfaceAccess', () => ({ useCardSurfaceAccess: () => ({ canSpendPathViaCard: false }) }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({ handleFixableRejection: mockHeal }),
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({ handleFixableRejection: mockHeal }),
 }))
 jest.mock('@/hooks/useEeaUpliftFunnel', () => ({
     useEeaUpliftFunnel: () => ({ trackStarted: jest.fn(), trackCompleted: jest.fn(), reset: jest.fn() }),
 }))
 jest.mock('@/utils/general.utils', () => ({ getUserPreferences: () => ({}), updateUserPreferences: jest.fn() }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
-jest.mock('@/components/Kyc/InitiateKycModal', () => ({ InitiateKycModal: () => null }))
 jest.mock('@/components/Kyc/BridgeTosStep', () => ({ BridgeTosStep: () => null }))
 jest.mock('@/components/Home/GettingStartedChecklist', () => ({
     __esModule: true,
     default: () => <div>Checklist</div>,
 }))
-jest.mock('@/features/payments/flows/qr-pay/useQrIdentityCheck', () => ({
-    useQrIdentityCheck: () => ({ start: jest.fn(), modals: null }),
-}))
 jest.mock('@/features/paperwork-verification/usePaperworkVerificationStart', () => ({
-    usePaperworkVerificationStart: () => () => Promise.resolve(null),
+    usePaperworkVerificationStart: () => () => Promise.resolve('/verify'),
 }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
 

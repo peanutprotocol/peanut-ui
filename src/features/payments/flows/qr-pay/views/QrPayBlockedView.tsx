@@ -63,7 +63,7 @@ export function QrPayBlockedView() {
                         title={tCommon('qrPaymentCouldNotStart')}
                         description={
                             refused
-                                ? (gate.sumsubFlow.error ?? t('kyc.blockedDescription'))
+                                ? (gate.unlockError ?? gate.sumsubFlow.error ?? t('kyc.blockedDescription'))
                                 : isVerificationClosed
                                   ? tRoot(refusalLineKey(refusal.rejection, 'kyc.terminalDescription') as never)
                                   : needsAccountSupport
@@ -74,8 +74,8 @@ export function QrPayBlockedView() {
                         {canVerify ? (
                             <Button
                                 onClick={() => gate.startVerification()}
-                                loading={gate.sumsubFlow.isLoading}
-                                disabled={gate.sumsubFlow.isQrUnlockBlocked}
+                                loading={gate.isUnlocking || gate.sumsubFlow.isLoading}
+                                disabled={gate.isQrUnlockBlocked}
                                 variant="primary"
                                 icon="check-circle"
                             >

@@ -23,7 +23,7 @@ jest.mock('../../QrPayFlowContext', () => ({
             qrKycActionKey: null,
             needsIdentityRestart: true,
             identityRestartReason: mockReason,
-            sumsubFlow: { errorCooldown: null, handleRestartIdentity: mockHandleRestartIdentity },
+            sumsubFlow: { handleRestartIdentity: mockHandleRestartIdentity },
         },
         methodIcon: undefined,
         onBack: jest.fn(),

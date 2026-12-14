@@ -718,7 +718,7 @@ export function useQrPayFlowController(
     const { status: identityStatus } = useIdentityVerification()
     const initErrorKycStep = initErrorNeedsVerification
         ? qrKycRefusalStep({
-              isUnlockRefused: qrGate.sumsubFlow.isQrUnlockRefused,
+              isUnlockRefused: qrGate.isQrUnlockRefused,
               isTerminalFailure: qrGate.isTerminalFailure,
               needsIdentityRestart: qrGate.needsIdentityRestart,
               identityStatus,

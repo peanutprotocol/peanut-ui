@@ -149,8 +149,8 @@ jest.mock('@/hooks/useSumsubReloadResume', () => ({
 }))
 const mockStartAction = jest.fn()
 const mockBlockIfFinal = jest.fn(() => false)
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: () => ({ handleStartAction: mockStartAction, blockIfFinal: mockBlockIfFinal }),
+jest.mock('@/hooks/useSumsubKycFlow', () => ({
+    useSumsubKycFlow: () => ({ handleStartAction: mockStartAction, blockIfFinal: mockBlockIfFinal }),
 }))
 
 const mockApplyForCard = rainApi.applyForCard as jest.Mock

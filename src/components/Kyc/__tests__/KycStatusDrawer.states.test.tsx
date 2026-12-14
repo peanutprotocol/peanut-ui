@@ -13,19 +13,6 @@ let mockIdentity: Partial<UseIdentityVerificationResult>
 jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => mockIdentity,
 }))
-const mockInitiateKyc = jest.fn()
-const mockRestartIdentity = jest.fn()
-let mockFlowOptions: { onIdentityVerified?: () => void } = {}
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
-    useMultiPhaseKycFlow: (options: typeof mockFlowOptions) => ({
-        ...((mockFlowOptions = options), {}),
-        handleInitiateKyc: mockInitiateKyc,
-        handleRestartIdentity: mockRestartIdentity,
-        isLoading: false,
-        error: null,
-    }),
-}))
-jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 const mockOpenSupportWithMessage = jest.fn()
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ setIsSupportModalOpen: jest.fn(), openSupportWithMessage: mockOpenSupportWithMessage }),
@@ -122,8 +109,7 @@ describe('KycStatusDrawer — a rejected imported identity', () => {
         expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(
             expect.stringMatching(/reason: imported_identity_rejected[\s\S]*Bridge asks/)
         )
-        expect(mockInitiateKyc).not.toHaveBeenCalled()
-        expect(mockRestartIdentity).not.toHaveBeenCalled()
+        expect(mockPush).not.toHaveBeenCalled()
     })
 })
 
@@ -175,29 +161,26 @@ describe('KycStatusDrawer — a final rejection', () => {
 // api#1776: an approval with no identity document on file reads action_required.
 // The start route answers "already approved" for it and opens nothing, so the
 // button must restart the identity check.
-describe('KycStatusDrawer — the button follows the API', () => {
+describe('KycStatusDrawer — the button routes through Smart Paperwork Verification', () => {
     const awaitingDocument = {
         status: 'action_required' as const,
         actionMessage: 'We need an identity document and a selfie to complete your verification.',
     }
 
     beforeEach(() => {
-        mockInitiateKyc.mockClear()
-        mockRestartIdentity.mockClear()
+        mockPush.mockClear()
     })
 
-    it('restarts the identity check when the approval has no identity document', () => {
+    it('restarts the identity check on /verify?step=id&restart=1 when the approval has no identity document', () => {
         actionRequired({ identity: awaitingDocument, needsDocumentRestart: true })
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-        expect(mockRestartIdentity).toHaveBeenCalledWith()
-        expect(mockInitiateKyc).not.toHaveBeenCalled()
+        expect(mockPush).toHaveBeenCalledWith('/verify?step=id&restart=1')
     })
 
-    it('starts the identity check as before for every other user', () => {
+    it('opens /verify for every other actionable user', () => {
         actionRequired({ identity: awaitingDocument, needsDocumentRestart: false })
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
-        expect(mockInitiateKyc).toHaveBeenCalledWith()
-        expect(mockRestartIdentity).not.toHaveBeenCalled()
+        expect(mockPush).toHaveBeenCalledWith('/verify')
     })
 })
 
@@ -213,24 +196,5 @@ describe('KycStatusDrawer — processing', () => {
         render(<KycStatusDrawer isOpen onClose={jest.fn()} />)
         expect(screen.queryByText(/not available/i)).not.toBeInTheDocument()
         expect(screen.queryByText('Submitted')).not.toBeInTheDocument()
-    })
-})
-
-// Kush, add-money slice 1: resuming the check from Home's status drawer is self-started, so its approval ends on
-// the verified page (the hook's own test covers which approvals call onIdentityVerified)
-describe('KycStatusDrawer — a resumed check ends on the verified page', () => {
-    it('closes the drawer and opens /verified on approval', () => {
-        const onClose = jest.fn()
-        mockIdentity = {
-            status: 'action_required',
-            identity: { status: 'action_required', rejectLabels: [] },
-            isRegionRestricted: false,
-            isTerminalFailure: false,
-            isEmailCollision: false,
-        }
-        render(<KycStatusDrawer isOpen onClose={onClose} />)
-        mockFlowOptions.onIdentityVerified?.()
-        expect(onClose).toHaveBeenCalled()
-        expect(mockPush).toHaveBeenCalledWith('/verified')
     })
 })

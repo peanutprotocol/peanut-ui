@@ -3,7 +3,6 @@
 import { useTranslations } from 'next-intl'
 import Loading from '@/components/Global/Loading'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
-import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { NameChip } from '@/components/Setup/redesign/shell/NameChip'
 import { SetupScreen } from '@/components/Setup/redesign/shell/SetupScreen'
 import { useRemindLater } from '@/components/Setup/redesign/VerifyStart/useRemindLater'
@@ -132,7 +131,6 @@ export function CelebrationScreen({ quiet = false }: { quiet?: boolean }) {
                 }
             />
             {verify.modals}
-            <SumsubKycModals flow={verify.kycFlow} />
         </>
     )
 }

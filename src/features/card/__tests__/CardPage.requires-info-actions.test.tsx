@@ -512,24 +512,15 @@ describe("Rain's selfie-and-ID ask (needsVerification) on the card", () => {
         expect(openSdkTokens()).toEqual([])
     })
 
-    it('restarts a legacy identity in place through the restart route', async () => {
-        mockFetch.mockImplementation(async (url) =>
-            url === '/users/identity/restart'
-                ? respond(200, { token: 'tok_restart', levelName: 'general', applicantId: 'app-1' })
-                : respond(404, {})
-        )
+    it('routes an identity restart without a replacement plan to /verify?step=id&restart=1 instead of legacy /users/identity/restart', async () => {
         render()
 
         fireEvent.click(screen.getByText('Upload identity documents'))
-        await waitFor(() =>
-            expect(mockFetch).toHaveBeenCalledWith(
-                '/users/identity/restart',
-                expect.objectContaining({ method: 'POST' })
-            )
-        )
-        await waitFor(() => expect(openSdkTokens()).toContain('tok_restart'))
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/verify?step=id&restart=1'))
+        expect(mockFetch).not.toHaveBeenCalledWith('/users/identity/restart', expect.anything())
         expect(mockSelfHeal).not.toHaveBeenCalled()
         expect(startActionKeys()).toEqual([])
+        expect(openSdkTokens()).toEqual([])
     })
 
     it('a proof-of-address start the API answers with the restart opens the restart instead', async () => {
@@ -546,5 +537,25 @@ describe("Rain's selfie-and-ID ask (needsVerification) on the card", () => {
         await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/verify?step=id&restart=1'))
         expect(openSdkTokens()).toEqual([])
         expect(screen.queryByText('Take a selfie and a photo of your ID.')).not.toBeInTheDocument()
+    })
+
+    it('redirects to /verify when a card information start-action refuses with paperwork_verification_required', async () => {
+        const tinAction: NextAction = {
+            key: 'sumsub:tax_identification_number',
+            kind: 'sumsub',
+            purpose: 'rain-card',
+            levelKey: 'tax_identification_number',
+        }
+        setCapabilities({ cardActions: [tinAction] })
+        mockFetch.mockResolvedValueOnce({
+            ok: false,
+            status: 409,
+            json: async () => ({ code: 'paperwork_verification_required', error: 'Verify first' }),
+        } as unknown as Response)
+        render()
+
+        fireEvent.click(screen.getByRole('button', { name: /tax/i }))
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/verify'))
+        expect(openSdkTokens()).toEqual([])
     })
 })

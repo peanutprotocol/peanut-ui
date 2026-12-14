@@ -9,7 +9,7 @@ import IframeWrapper, { type IframeCloseSource } from '@/components/Global/Ifram
 import { type IconName } from '@/components/Global/Icons/Icon'
 import { getBridgeTosLink } from '@/app/actions/users'
 import { useAuth } from '@/context/authContext'
-import { resolveBridgeTosClose } from '@/hooks/useMultiPhaseKycFlow'
+import { resolveBridgeTosClose } from '@/utils/kyc-phase-signals'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { markBridgeTosAccepted } from '@/hooks/useBridgeTosAccepted'
 import { BridgeTermsCard } from '@/components/Kyc/BridgeTermsCard'
