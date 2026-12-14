@@ -32,8 +32,8 @@ let mockCanonicalStatus: Fixture['canonicalStatus']
 let mockNavigate: (path: string) => void
 let mockFetch: (path: string, options?: RequestInit & { beforeDispatch?: () => boolean }) => Promise<Response>
 
-jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({
+jest.mock('@/context/authContext', () => {
+    const auth = () => ({
         user: {
             user: { userId: mockUserId },
             identityVerification: {
@@ -42,8 +42,9 @@ jest.mock('@/context/authContext', () => ({
             },
         },
         fetchUser: async () => {},
-    }),
-}))
+    })
+    return { useAuth: auth, useOptionalAuth: auth }
+})
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: mockNavigate, replace: mockNavigate }),
     useSearchParams: () => new URLSearchParams(window.location.search),

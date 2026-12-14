@@ -26,6 +26,9 @@ const fails = async (): Promise<never> => {
 }
 const mockStart = jest.fn()
 const mockOpenSupport = jest.fn()
+const mockPush = jest.fn()
+const mockRestartIdentity = jest.fn()
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('@/context/authContext', () => ({
     useOptionalAuth: () => ({ user: { user: { userId: 'user-a' } } }),
     useAuth: () => ({ user: { user: { userId: 'user-a' } } }),
@@ -43,7 +46,9 @@ jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ setIsSupportModalOpen: mockOpenSupport, openSupportWithMessage: mockOpenSupport }),
     useModalsContextOptional: () => null,
 }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
+jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
+    useMultiPhaseKycFlow: () => ({ handleRestartIdentity: mockRestartIdentity }),
+}))
 jest.mock('@/features/paperwork-verification/useIdentityCheckStart', () => ({
     useIdentityCheckStart: () => ({ start: mockStart, modals: null }),
 }))
@@ -94,6 +99,8 @@ beforeEach(() => {
     mockQuestionsRead = async () => mockQuestions
     mockStart.mockReset()
     mockOpenSupport.mockReset()
+    mockPush.mockReset()
+    mockRestartIdentity.mockReset()
 })
 
 // Smoke test of 30 Nov (TASK-25133): a user who answered the questions and left at the ID photo saw the residence
@@ -144,6 +151,12 @@ describe('idCheckStage', () => {
             'region_restricted',
         ],
         ['verified', { status: 'verified' }, false, 'verified'],
+        [
+            'verified with pending restart stays verified so working features stay unlocked',
+            { status: 'verified', restartPending: true },
+            false,
+            'verified',
+        ],
     ])('%s', (_, identity, terminal, stage) => {
         expect(idCheckStage(identity, terminal)).toBe(stage)
     })
@@ -301,5 +314,23 @@ describe('VerificationIdCheck', () => {
         mockIdentity = { status: 'verified' }
         const { container } = render()
         expect(container).toBeEmptyDOMElement()
+    })
+
+    it('verified with an open unsubmitted restart (one-shot): attention notice and Continue opens the restart picker', () => {
+        mockIdentity = { status: 'verified', oneShot: true, restartPending: true }
+        render()
+        expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('Finish your new ID check.')
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+        expect(mockPush).toHaveBeenCalledWith('/verify?step=id&restart=1')
+        expect(mockRestartIdentity).not.toHaveBeenCalled()
+    })
+
+    it('verified with an open unsubmitted restart (legacy): Continue delegates to handleRestartIdentity', () => {
+        mockIdentity = { status: 'verified', restartPending: true }
+        render()
+        expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('Finish your new ID check.')
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+        expect(mockRestartIdentity).toHaveBeenCalledTimes(1)
+        expect(mockPush).not.toHaveBeenCalled()
     })
 })

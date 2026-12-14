@@ -608,6 +608,66 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /config/kill-switches': { kycVerificationDown: true },
         },
     },
+    'paperwork-verification-open-restart': {
+        capture: { expectSelector: '[data-testid="verify-id-option-PASSPORT-PT"]' },
+        route: '/verify',
+        about: 'Opening /verify with an unsubmitted ID restart pending routes straight into the document picker with the QR-pause warning (TASK-25960).',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified', restartPending: true, submittedAt: null },
+                residence: {
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+            },
+            'GET /users/kyc/details': {
+                name: { first: null, last: null },
+                nationality: 'PT',
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            },
+            'GET /users/kyc/plan': {
+                ...approvedPlan(),
+                activeAttemptId: 'fixture-replacement',
+                residence: 'PT',
+                routes: [
+                    {
+                        id: 'eu',
+                        documents: [
+                            {
+                                key: 'identity',
+                                code: 'IDENTITY',
+                                requiredBy: ['SUMSUB'],
+                                countries: ['PT', 'DE'],
+                                types: ['PASSPORT', 'ID_CARD', 'RESIDENCE_PERMIT', 'DRIVERS'],
+                            },
+                        ],
+                    },
+                ],
+            },
+            'GET /users/kyc/profile': {
+                ...profile('REVERIFYING'),
+                identity: {
+                    verificationId: 'vo-identity',
+                    applicantId: 'vo-applicant',
+                    canonicalStatus: 'REVERIFYING',
+                    status: 'verified',
+                    restartPending: true,
+                    oneShot: true,
+                },
+                attempts: [
+                    {
+                        id: 'fixture-replacement',
+                        kind: 'IDENTITY',
+                        verificationId: 'vo-identity',
+                        status: 'COLLECTING',
+                    },
+                ],
+            },
+        },
+    },
     'paperwork-verification-restart-foreign': {
         capture: { expectSelector: '[data-testid="verify-id"]' },
         route: '/verify?step=id&restart=1',
