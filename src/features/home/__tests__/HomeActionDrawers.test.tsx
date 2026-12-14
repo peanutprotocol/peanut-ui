@@ -1,14 +1,16 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
-import type { ReactNode } from 'react'
+import type { ContextType, ReactNode } from 'react'
 import { USER } from '@/constants/query.consts'
 import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
 import type { AddMoneyPickerMethod, AddMoneyRowStates } from '@/features/add-money/addMoneyMethods'
 import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 import { isCapacitor } from '@/utils/capacitor'
+import { AuthContext } from '@/context/authContext'
 import { HomeActionDrawers } from '../components/HomeActionDrawers'
 import { resetBottomNavVisibilityForTests, useBottomNavHidden } from '@/utils/bottom-nav-visibility'
+import { brazilPausedDrawerBlock, closeBrazilPausedDrawer } from '@/features/brazil-pause/brazil-paused-drawer-store'
 
 let lastTosProps: { visible: boolean; onAccepted?: () => void; onComplete: () => void; actionKey?: string } | null =
     null
@@ -110,6 +112,7 @@ beforeEach(() => {
     lastTosProps = null
     jest.clearAllMocks()
     resetBottomNavVisibilityForTests()
+    closeBrazilPausedDrawer()
     depositAccountsEnabled = true
     jest.mocked(isCapacitor).mockReturnValue(false)
     mockPickerMethods = ['bank', 'crypto']
@@ -135,16 +138,172 @@ describe('HomeActionDrawers', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 
-    it('opens the send drawer from ?drawer=send and routes on click after clearing the param', async () => {
+    it('opens the send drawer from ?drawer=send with 2 rows when Pix is ineligible and routes on click after clearing the param', async () => {
         const urlUpdates: UrlUpdateEvent[] = []
         renderWithUrl('?drawer=send', (e) => urlUpdates.push(e))
 
+        const rows = screen.getAllByTestId(/^home-drawer-send-/)
+        expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
+            'home-drawer-send-send-friends',
+            'home-drawer-send-withdraw',
+        ])
+        expect(screen.queryByTestId('home-drawer-send-pix')).not.toBeInTheDocument()
         expect(screen.getByText('sendToFriends')).toBeInTheDocument()
         fireEvent.click(screen.getByTestId('home-drawer-send-withdraw'))
         // push must wait for the queued url reset (coderabbit #2780)
         await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/withdraw'))
         // the drawer param was cleared from the URL before routing
         expect(urlUpdates.at(-1)?.searchParams.get('drawer')).toBeNull()
+    })
+
+    describe('Send drawer Pix row (TASK-25988)', () => {
+        type AuthValue = NonNullable<ContextType<typeof AuthContext>>
+        const renderSendWithUser = (
+            user: AuthValue['user'],
+            search = '?drawer=send',
+            onUrlUpdate?: (e: UrlUpdateEvent) => void
+        ) =>
+            render(
+                <AuthContext.Provider value={{ user } as AuthValue}>
+                    <HomeActionDrawers addMoney={{ ...returning, isLoading: false }} />
+                </AuthContext.Provider>,
+                { wrapper: makeWrapper({ searchParams: search, onUrlUpdate }) }
+            )
+
+        it('prepends Pix first for an Avenia user and routes to /withdraw/pix?sendMethod=bank after clearing drawer', async () => {
+            const urlUpdates: UrlUpdateEvent[] = []
+            renderSendWithUser(
+                {
+                    user: { userId: 'br-avenia' },
+                    capabilities: {
+                        routes: [
+                            {
+                                operation: 'deposit',
+                                method: 'PIX_BR',
+                                provider: 'avenia',
+                                state: 'ready',
+                                candidates: [],
+                            },
+                            {
+                                operation: 'withdraw',
+                                method: 'PIX_BR',
+                                provider: 'avenia',
+                                state: 'ready',
+                                candidates: [],
+                            },
+                        ],
+                        rails: [],
+                        nextActions: [],
+                        restrictions: [],
+                    },
+                } as unknown as AuthValue['user'],
+                '?drawer=send',
+                (e) => urlUpdates.push(e)
+            )
+
+            const rows = screen.getAllByTestId(/^home-drawer-send-/)
+            expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
+                'home-drawer-send-pix',
+                'home-drawer-send-send-friends',
+                'home-drawer-send-withdraw',
+            ])
+            expect(rows[0]).toHaveTextContent('pix')
+            expect(rows[0]).toHaveTextContent('pixKeyDescription')
+
+            fireEvent.click(rows[0])
+            await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/withdraw/pix?sendMethod=bank'))
+            expect(urlUpdates.at(-1)?.searchParams.get('drawer')).toBeNull()
+        })
+
+        it('prepends Pix first for an active full Manteca BR user and routes to Manteca Pix-key flow', async () => {
+            const urlUpdates: UrlUpdateEvent[] = []
+            renderSendWithUser(
+                {
+                    user: { userId: 'br-manteca-full' },
+                    capabilities: {
+                        routes: [
+                            {
+                                operation: 'withdraw',
+                                method: 'PIX_BR',
+                                provider: 'manteca',
+                                state: 'ready',
+                                candidates: [],
+                            },
+                        ],
+                        rails: [
+                            {
+                                id: 'manteca.pix_br',
+                                provider: 'manteca',
+                                method: 'PIX_BR',
+                                channel: 'bank',
+                                country: 'BR',
+                                currency: 'BRL',
+                                status: 'enabled',
+                                operations: { deposit: 'enabled', withdraw: 'enabled' },
+                            },
+                        ],
+                        nextActions: [],
+                        restrictions: [],
+                    },
+                } as unknown as AuthValue['user'],
+                '?drawer=send',
+                (e) => urlUpdates.push(e)
+            )
+
+            const rows = screen.getAllByTestId(/^home-drawer-send-/)
+            expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
+                'home-drawer-send-pix',
+                'home-drawer-send-send-friends',
+                'home-drawer-send-withdraw',
+            ])
+
+            fireEvent.click(rows[0])
+            await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/withdraw/manteca?method=pix&country=brazil'))
+            expect(urlUpdates.at(-1)?.searchParams.get('drawer')).toBeNull()
+        })
+
+        it('opens the Brazil paused drawer instead of pushing when Manteca pay route is blocked', async () => {
+            renderSendWithUser({
+                user: { userId: 'br-manteca-blocked' },
+                capabilities: {
+                    routes: [
+                        {
+                            operation: 'withdraw',
+                            method: 'PIX_BR',
+                            provider: 'manteca',
+                            state: 'ready',
+                            candidates: [],
+                        },
+                        {
+                            operation: 'pay',
+                            method: 'PIX_BR',
+                            provider: 'manteca',
+                            state: 'paused',
+                            reason: { code: 'residence_paused', userMessage: '' },
+                            candidates: [],
+                        },
+                    ],
+                    rails: [
+                        {
+                            id: 'manteca.pix_br',
+                            provider: 'manteca',
+                            method: 'PIX_BR',
+                            channel: 'bank',
+                            country: 'BR',
+                            currency: 'BRL',
+                            status: 'enabled',
+                            operations: { deposit: 'enabled', withdraw: 'enabled' },
+                        },
+                    ],
+                    nextActions: [],
+                    restrictions: [],
+                },
+            } as unknown as AuthValue['user'])
+
+            fireEvent.click(screen.getByTestId('home-drawer-send-pix'))
+            await waitFor(() => expect(brazilPausedDrawerBlock()).toBe('paused'))
+            expect(mockPush).not.toHaveBeenCalled()
+        })
     })
 
     it('shows the Add picker rows and opens the bank hub after clearing the drawer', async () => {

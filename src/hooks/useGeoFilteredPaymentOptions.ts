@@ -2,6 +2,7 @@
 import { useMemo } from 'react'
 import { useGeoLocation } from './useGeoLocation'
 import { ACTION_METHODS, type PaymentMethod } from '@/constants/actionlist.consts'
+import { usePixSendState } from '@/features/pix/usePixSendState'
 
 /**
  * hook to filter and sort payment options based on user's geolocation
@@ -35,17 +36,17 @@ export const useGeoFilteredPaymentOptions = (
     } = {}
 ) => {
     const { methods = ACTION_METHODS, sortUnavailable = false, isMethodUnavailable } = options
-    const { countryCode, isLoading } = useGeoLocation()
+    const { isLoggedIn, offered: pixOffered } = usePixSendState()
+    const { countryCode, isLoading } = useGeoLocation({ enabled: !isLoggedIn })
+    const showPix = isLoggedIn ? pixOffered : countryCode === 'BR'
 
     const filteredAndSortedMethods = useMemo(() => {
-        // filter methods based on geolocation
+        // signed-in users filter Pix from capabilities; guests fall back to IP country
         const filtered = methods.filter((method) => {
-            // show pix only in brazil
-            if (countryCode === 'BR' && method.id === 'mercadopago') {
+            if (showPix && method.id === 'mercadopago') {
                 return false
             }
-            // show mercado pago everywhere except brazil
-            if (countryCode !== 'BR' && method.id === 'pix') {
+            if (!showPix && method.id === 'pix') {
                 return false
             }
             return true
@@ -67,11 +68,11 @@ export const useGeoFilteredPaymentOptions = (
         }
 
         return filtered
-    }, [countryCode, methods, sortUnavailable, isMethodUnavailable])
+    }, [showPix, methods, sortUnavailable, isMethodUnavailable])
 
     return {
         filteredMethods: filteredAndSortedMethods,
-        isLoading,
+        isLoading: isLoggedIn ? false : isLoading,
         countryCode,
     }
 }
