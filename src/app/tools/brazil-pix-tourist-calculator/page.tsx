@@ -14,12 +14,11 @@ const PAGE_PATH = '/tools/brazil-pix-tourist-calculator'
 
 export const metadata = metadataHelper({
     title: 'Brazil Pix Tourist Calculator (BRL/USD Rate, No CPF) | Peanut',
-    description:
-        'Enter a price in reais or a dollar budget to estimate a Pix payment in Brazil with Peanut. No CPF needed.',
+    description: 'Enter a price in reais to estimate a Pix payment in Brazil with Peanut. No CPF needed.',
     canonical: PAGE_PATH,
     dynamicOg: true,
     ogTitle: 'Brazil Pix Tourist Calculator',
-    ogSubtitle: 'Convert dollars to reais for Pix payments without a CPF.',
+    ogSubtitle: 'See the dollar cost of a Pix payment in reais, without a CPF.',
     locale: 'en',
 })
 
@@ -47,7 +46,6 @@ const FAQS: StarLpFaqItem[] = [
 export default async function BrazilPixTouristCalculatorPage() {
     const quote = await fetchUsdBrlRate()
     const liveRate = quote?.rate ?? null
-    const rateTimestamp = quote?.fetchedAt
 
     const toolSchema = {
         '@context': 'https://schema.org',
@@ -59,7 +57,7 @@ export default async function BrazilPixTouristCalculatorPage() {
                 applicationCategory: 'FinanceApplication',
                 operatingSystem: 'Web',
                 offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-                description: 'Estimate the dollar cost of a Pix payment in Brazil with Peanut.',
+                description: 'Estimate the dollar cost of a Pix payment in reais in Brazil with Peanut.',
                 publisher: { '@id': `${BASE_URL}/#organization` },
             },
             {
@@ -85,11 +83,10 @@ export default async function BrazilPixTouristCalculatorPage() {
                     localCurrencyCode="BRL"
                     subtitle={
                         liveRate !== null
-                            ? 'Check the live Pix rate. No CPF needed.'
-                            : 'Estimate a Pix payment. No CPF needed.'
+                            ? 'Scan Pix QR codes in Brazil — no CPF needed.'
+                            : 'Estimate Pix QR payments in Brazil — no CPF needed.'
                     }
                     liveRate={liveRate}
-                    rateTimestamp={rateTimestamp}
                     fallbackRate={5.8}
                     hideCardComparison
                     qrPageHref="/qr-payments/brazil?utm_medium=content&utm_source=tools&utm_campaign=brazil-pix-calculator&utm_content=calc"
