@@ -1442,8 +1442,8 @@ describe('GROUP 2: Payment Form States', () => {
     })
 
     test('Provider maintenance shows maintenance banner and never calls /init', async () => {
-        const maintenanceConfig = require('@/features/kill-switches/kill-switches-store').getKillSwitches()
-        maintenanceConfig.disabledPaymentProviders = ['MANTECA']
+        const killSwitches = require('@/features/kill-switches/kill-switches-store').getKillSwitches()
+        killSwitches.disabledPaymentProviders = ['MANTECA']
 
         setupMantecaPayment()
 
@@ -1461,7 +1461,7 @@ describe('GROUP 2: Payment Form States', () => {
         } finally {
             // finally, not a trailing statement: a failed assertion above would otherwise
             // leak MANTECA into every later test through this module singleton.
-            maintenanceConfig.disabledPaymentProviders = []
+            killSwitches.disabledPaymentProviders = []
         }
     })
 
