@@ -21,6 +21,9 @@ import { readLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 import type { useAddMoneyReadiness } from '@/features/add-money/useAddMoneyReadiness'
 import { AddMoneyMethodList } from '@/features/add-money/AddMoneyMethodList'
 import { corridorOf } from '@/features/verification/accountsDrawerModel'
+import { openBrazilPausedDrawer } from '@/features/brazil-pause/brazil-paused-drawer-store'
+import { pixSendTarget, type PixSendTarget } from '@/features/pix/pixRoute.utils'
+import { usePixSendState } from '@/features/pix/usePixSendState'
 import { readReturnTo, RETURN_TO_PARAM, withReturnTo } from '@/utils/return-to.utils'
 
 /**
@@ -37,7 +40,10 @@ export function HomeActionDrawers({
     const queryClient = useQueryClient()
     const t = useTranslations('home.drawers')
     const tNav = useTranslations('navigation')
+    const tAddMethods = useTranslations('addMoney.methods')
+    const tSendMethods = useTranslations('send.methods')
     const router = useRouter()
+    const { offered: pixSendOffered, pixKeySend } = usePixSendState()
     // Carry origins from existing Add drawer links into the chosen destination.
     const [returnTo, setReturnTo] = useQueryState(RETURN_TO_PARAM, parseAsString)
     const origin = readReturnTo(new URLSearchParams(returnTo ? { returnTo } : {}), '/home')
@@ -62,23 +68,52 @@ export function HomeActionDrawers({
         }
         if (drawer !== 'add') redirecting.current = false
     }, [drawer, staleAdd, origin, router, setDrawer, setReturnTo])
-    // the Add drawer shows the Add picker's rows (TASK-25133, spec 6.5); Send keeps its own options
-    const options = (content && content !== 'add' ? homeDrawerOptions(content, depositAccounts) : []).map((option) => ({
-        key: option.key,
-        href: origin ? withReturnTo(option.href, origin) : option.href,
-        leading: <IconBubble {...CONCEPT_ICONS[option.concept]} size="s" />,
-        title: t(option.titleKey),
-        body: option.bodyKey ? t(option.bodyKey) : undefined,
-    }))
+    // the Add drawer shows the Add picker's rows (TASK-25133, spec 6.5); Send prepends Pix when capabilities offer it (TASK-25988)
+    const baseOptions = (content && content !== 'add' ? homeDrawerOptions(content, depositAccounts) : []).map(
+        (option) => {
+            const href = origin ? withReturnTo(option.href, origin) : option.href
+            return {
+                key: option.key,
+                leading: <IconBubble {...CONCEPT_ICONS[option.concept]} size="s" />,
+                title: t(option.titleKey),
+                body: option.bodyKey ? t(option.bodyKey) : undefined,
+                action: { kind: 'push' as const, href } as PixSendTarget,
+            }
+        }
+    )
+    const pixSendOption =
+        content === 'send' && pixSendOffered
+            ? (() => {
+                  const target = pixSendTarget(pixKeySend)
+                  return {
+                      key: 'pix',
+                      leading: <IconBubble {...CONCEPT_ICONS.pix} size="s" />,
+                      title: tAddMethods('pix'),
+                      body: tSendMethods('pixKeyDescription'),
+                      action:
+                          target.kind === 'push'
+                              ? ({
+                                    kind: 'push',
+                                    href: origin ? withReturnTo(target.href, origin) : target.href,
+                                } as PixSendTarget)
+                              : target,
+                  }
+              })()
+            : null
+    const options = pixSendOption ? [pixSendOption, ...baseOptions] : baseOptions
     // Clear Home's drawer state before leaving so Back lands on closed Home.
     const closeHomeDrawer = () => Promise.all([setDrawer(null), setReturnTo(null)])
 
-    const navigate = async (option: { href: string }) => {
+    const navigate = async (option: { action: PixSendTarget }) => {
         if (navigating.current) return
         navigating.current = true
         try {
             await closeHomeDrawer()
-            router.push(option.href)
+            if (option.action.kind === 'paused-drawer') {
+                openBrazilPausedDrawer(option.action.block)
+            } else {
+                router.push(option.action.href)
+            }
         } finally {
             navigating.current = false
         }
