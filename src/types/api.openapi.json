@@ -10815,6 +10815,207 @@
 				}
 			}
 		},
+		"/fx/card-rate": {
+			"get": {
+				"description": "Public, indicative simultaneous Peanut USD→ARS rate and foreign-card tourist settlement rate (Visa CITE) for live card-rate calculator comparisons.",
+				"parameters": [
+					{
+						"description": "ISO-style currency code or supported four-letter internal ticker",
+						"in": "query",
+						"name": "currency",
+						"required": true,
+						"schema": {
+							"pattern": "^[A-Za-z]{3,4}$",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"base": "USD",
+									"cardEffectiveAt": "2026-01-01T00:00:00.000Z",
+									"cardRate": "1545.120055",
+									"cardSource": "visa_cite",
+									"currency": "ARS",
+									"generatedAt": "2026-01-01T00:00:00.000Z",
+									"indicative": true,
+									"issuerFeePctDefault": "0",
+									"peanutEffectiveAt": "2026-01-01T00:00:00.000Z",
+									"peanutRate": "1725.12"
+								},
+								"schema": {
+									"additionalProperties": false,
+									"properties": {
+										"base": {
+											"enum": [
+												"USD"
+											],
+											"type": "string"
+										},
+										"cardEffectiveAt": {
+											"format": "date-time",
+											"type": "string"
+										},
+										"cardRate": {
+											"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+											"type": "string"
+										},
+										"cardSource": {
+											"enum": [
+												"visa_cite"
+											],
+											"type": "string"
+										},
+										"currency": {
+											"enum": [
+												"ARS"
+											],
+											"type": "string"
+										},
+										"generatedAt": {
+											"format": "date-time",
+											"type": "string"
+										},
+										"indicative": {
+											"enum": [
+												true
+											],
+											"type": "boolean"
+										},
+										"issuerFeePctDefault": {
+											"enum": [
+												"0"
+											],
+											"type": "string"
+										},
+										"peanutEffectiveAt": {
+											"anyOf": [
+												{
+													"format": "date-time",
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"peanutRate": {
+											"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+											"type": "string"
+										}
+									},
+									"required": [
+										"currency",
+										"base",
+										"indicative",
+										"peanutRate",
+										"peanutEffectiveAt",
+										"cardRate",
+										"cardSource",
+										"cardEffectiveAt",
+										"issuerFeePctDefault",
+										"generatedAt"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": false,
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": false,
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": false,
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"503": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": false,
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
 		"/fx/fees": {
 			"get": {
 				"description": "Public per-transfer fee schedule for bank rails, Peanut Card, and crypto deposits/withdrawals. Separate from live FX conversion spreads.",
@@ -43329,6 +43530,12 @@
 														"provider_setup_failed"
 													],
 													"type": "string"
+												},
+												{
+													"enum": [
+														"identity_restart_pending"
+													],
+													"type": "string"
 												}
 											]
 										},
@@ -46228,6 +46435,9 @@
 																	"type": "null"
 																}
 															]
+														},
+														"restartPending": {
+															"type": "boolean"
 														},
 														"reviewPending": {
 															"type": "boolean"
@@ -49944,6 +50154,9 @@
 															"type": "null"
 														}
 													]
+												},
+												"restartPending": {
+													"type": "boolean"
 												},
 												"reviewPending": {
 													"type": "boolean"
