@@ -1,0 +1,102 @@
+[
+  {
+    "label": "B-A: 0.60 % differ, 1 box masked (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "D-A.en: 0.32 % differ, 2 boxes masked (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "D-A.es-419: 0.32 % differ, 2 boxes masked (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "D-A.es-AR: 0.31 % differ, 2 boxes masked (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "D-A.pt-BR: 0.32 % differ, 2 boxes masked (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "H1: 2.82 % differ, 1 box masked (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "H10: 0.74 % differ (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "H2: 1.23 % differ (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "H3: 1.68 % differ (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "H4: 2.50 % differ (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "H5: 1.87 % differ (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "H6: 1.26 % differ (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "H7: 2.72 % differ, 1 box masked (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "H8: 0.75 % differ (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "H9: 1.02 % differ, 1 box masked (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "I1: 0.17 % differ, 1 box masked (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "I2: 1.19 % differ (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "I3: 1.23 % differ (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "I4: 0.45 % differ (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "I5: 0.75 % differ (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "M1: 0.26 % differ, 1 box masked (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "M2: 0.36 % differ, 1 box masked (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "M3: 0.80 % differ, 1 box masked (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "M4: 0.28 % differ (reference | render | diff)",
+    "ok": true
+  },
+  {
+    "label": "T2: 0.45 % differ (reference | render | diff)",
+    "ok": true
+  }
+]

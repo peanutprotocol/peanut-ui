@@ -1,0 +1,98 @@
+[
+  {
+    "id": "legacy-invite",
+    "route": "/invite?code=ALICEINVITESYOU610",
+    "ua": "facebookexternalhit/1.1",
+    "template": "invite",
+    "bytes": 41042,
+    "passed": true
+  },
+  {
+    "id": "legacy-invite",
+    "route": "/invite?code=ALICEINVITESYOU610",
+    "ua": "WhatsApp/2.26",
+    "template": "invite",
+    "bytes": 41042,
+    "passed": true
+  },
+  {
+    "id": "legacy-invite",
+    "route": "/invite?code=ALICEINVITESYOU610",
+    "ua": "Twitterbot/1.0",
+    "template": "invite",
+    "bytes": 41042,
+    "passed": true
+  },
+  {
+    "id": "campaign",
+    "route": "/invite?code=SQUIRRELINVITESYOU",
+    "ua": "facebookexternalhit/1.1",
+    "template": "default",
+    "bytes": 108743,
+    "passed": true
+  },
+  {
+    "id": "campaign",
+    "route": "/invite?code=SQUIRRELINVITESYOU",
+    "ua": "WhatsApp/2.26",
+    "template": "default",
+    "bytes": 108743,
+    "passed": true
+  },
+  {
+    "id": "campaign",
+    "route": "/invite?code=SQUIRRELINVITESYOU",
+    "ua": "Twitterbot/1.0",
+    "template": "default",
+    "bytes": 108743,
+    "passed": true
+  },
+  {
+    "id": "partial-receipt",
+    "route": "/pay/alice?chargeId=9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    "ua": "facebookexternalhit/1.1",
+    "template": "receipt",
+    "bytes": 27107,
+    "passed": true
+  },
+  {
+    "id": "partial-receipt",
+    "route": "/pay/alice?chargeId=9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    "ua": "WhatsApp/2.26",
+    "template": "receipt",
+    "bytes": 27107,
+    "passed": true
+  },
+  {
+    "id": "partial-receipt",
+    "route": "/pay/alice?chargeId=9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+    "ua": "Twitterbot/1.0",
+    "template": "receipt",
+    "bytes": 27107,
+    "passed": true
+  },
+  {
+    "id": "repeat-contributor",
+    "route": "/pay/alice?id=3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f",
+    "ua": "facebookexternalhit/1.1",
+    "template": "pot",
+    "bytes": 23900,
+    "passed": true
+  },
+  {
+    "id": "repeat-contributor",
+    "route": "/pay/alice?id=3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f",
+    "ua": "WhatsApp/2.26",
+    "template": "pot",
+    "bytes": 23900,
+    "passed": true
+  },
+  {
+    "id": "repeat-contributor",
+    "route": "/pay/alice?id=3f2b8c1e-5d4a-4e6b-9c7d-1a2b3c4d5e6f",
+    "ua": "Twitterbot/1.0",
+    "template": "pot",
+    "bytes": 23900,
+    "passed": true
+  }
+]
