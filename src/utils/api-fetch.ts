@@ -11,7 +11,7 @@ import { getCachedBinaryVersion } from './app-version'
 import { isDemoMode } from './demo'
 import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 import { currentAppLocale } from '@/i18n/app/locale-store'
-import { ensureActiveFixture } from '@/dev/fixtures/active'
+import { ensureActiveFixture, FIXTURE_SESSION_TOKEN } from '@/dev/fixtures/active'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import {
@@ -59,6 +59,13 @@ function waitForReadiness<T>(readiness: Promise<T>, signal?: AbortSignal | null)
     return Promise.race([readiness, cancelled]).finally(() => signal.removeEventListener('abort', onAbort))
 }
 
+const FIXTURE_SERVER_HISTORY_PATH = /^\/history\/[^/?#]+(?:[?#]|$)/
+
+function mayUseFixtureServer(path: string, options?: RequestInit): boolean {
+    if ((options?.method ?? 'GET').toUpperCase() === 'GET' && FIXTURE_SERVER_HISTORY_PATH.test(path)) return true
+    return new Headers(options?.headers).get('authorization') === `Bearer ${FIXTURE_SESSION_TOKEN}`
+}
+
 async function callApi(path: string, options?: FetchOptions): Promise<Response> {
     // Explicit demo sessions route to synthetic data before any auth/network work.
     // Lazy import keeps the fixtures out of the initial bundle.
@@ -78,7 +85,7 @@ async function callApi(path: string, options?: FetchOptions): Promise<Response> 
     // come from the fixture registry, so a synthetic id never reaches an API.
     // `typeof window` first: the client build inlines it as false, so webpack
     // drops this import (server-respond reads next/headers) from client chunks.
-    if (typeof window === 'undefined' && DEV_TOOLS_ENABLED) {
+    if (typeof window === 'undefined' && DEV_TOOLS_ENABLED && mayUseFixtureServer(path, options)) {
         const answer = await import('@/dev/fixtures/server-respond').then((m) => m.fixtureServerRespond(path, options))
         if (answer) return answer
     }

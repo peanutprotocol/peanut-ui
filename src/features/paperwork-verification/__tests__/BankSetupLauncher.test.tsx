@@ -35,6 +35,7 @@ it("renders Bridge's terms drawer nested in the drawer it was opened from", () =
             failed: false,
             onAccept: jest.fn(),
             onRetry: jest.fn(),
+            onContinueIdCheck: jest.fn(),
         },
     })
     render(<BankSetupLauncher nested openPage={openPage} />)

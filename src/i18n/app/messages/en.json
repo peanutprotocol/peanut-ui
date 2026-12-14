@@ -302,10 +302,10 @@
             "verifyDescriptionCorridorAdvisory": "Finish verifying to keep {corridor} available.",
             "tosTitle": "Accept terms of service",
             "tosDescription": "Accept our provider's terms to enable bank transfers.",
-            "tosDescriptionAdvisory": "Accept our payment partner's terms to keep bank transfers available.",
-            "tosSepaTitle": "Accept updated bank transfer provider terms",
-            "tosSepaDescription": "Accept our bank transfer provider's updated Terms of Service to enable euro and British pound bank transfers.",
-            "tosSepaDescriptionAdvisory": "Accept our bank transfer provider's updated Terms of Service to keep euro and British pound bank transfers available.",
+            "tosDescriptionAdvisory": "Accept our provider's terms to keep bank transfers available.",
+            "tosSepaTitle": "Accept updated provider terms",
+            "tosSepaDescription": "Accept our provider's updated terms of service to enable euro and British pound bank transfers.",
+            "tosSepaDescriptionAdvisory": "Accept our provider's updated terms of service to keep euro and British pound bank transfers available.",
             "corridors": {
                 "USD": "US dollar bank transfers",
                 "EUR": "Euro bank transfers",
@@ -2709,7 +2709,8 @@
                 "quoteExpired": "The quote took too long. Try again.",
                 "afterInit": "Check History before trying again.",
                 "quoteChanged": "The amount changed while it was quoted. Try again.",
-                "noRecord": "This browser cannot keep a record of this withdrawal, so it was not sent. Try another browser."
+                "noRecord": "This browser cannot keep a record of this withdrawal, so it was not sent. Try another browser.",
+                "notConfirmed": "We couldn't confirm this withdrawal. Nothing was sent. Tap Confirm to try again."
             },
             "changeKey": "Change key",
             "withdrawing": "Withdrawing"
@@ -3535,7 +3536,7 @@
         },
         "bridgeTos": {
             "title": "Accept terms",
-            "description": "Accept the provider's terms to turn on bank transfers.",
+            "description": "Accept our provider's terms to turn on bank transfers.",
             "lastStepDescription": "Last step: accept terms of service to unlock bank transfers in the US, Europe, and Mexico.",
             "errorTitle": "Could not load terms",
             "loadFailed": "Could not load terms. You can accept them later from your activity feed.",
@@ -4239,7 +4240,7 @@
             },
             "midpoint": {
                 "restartTitle": "Verify with a different document",
-                "restartDescription": "Pick the ID you’ll use now. Then take photos of it and a quick selfie.",
+                "restartDescription": "Pick the ID to upload with a selfie. QR payments may pause until it’s checked.",
                 "privacy": "Your documents are handled securely by Sumsub.",
                 "failed": "We couldn’t start the ID check. Try again.",
                 "unavailable": "We can’t show the documents right now. Try again later.",
@@ -4446,7 +4447,7 @@
             "bridge_answers_rejected": "Our payment partner couldn't accept one of your answers. Answer the questions again.",
             "requirements_missing": "To open your bank accounts, our payment partner needs a proof of address, such as a recent bank statement or utility bill. Add it and we'll finish setting them up automatically.",
             "requirements_in_review": "We're checking your proof of address. Bank accounts open once it's approved.",
-            "identity_document_insufficient": "The document you verified with can't be used for this account. Verify again with a different ID document.",
+            "identity_document_insufficient": "This ID isn't accepted here. Verify again with an ID issued where you live, like a national ID or residence permit. QR payments may pause during the check.",
             "requirements_uncollectable": "Our payment partner needs something we can't collect in the app. Message support and we'll finish setting this up with you.",
             "proof_of_address": "We need a valid proof of address document.",
             "source_of_funds": "We need information about your source of funds.",
@@ -4468,7 +4469,7 @@
             "identity_verification_review": "We sent your selfie and ID to our card partner. They're being reviewed.",
             "identity_verification_received": "We received your selfie and ID and are passing them to our card partner.",
             "bridge_tos_required": "Accept our payment partner's terms to continue.",
-            "bridge_tos_v2_required": "Accept the bank transfer provider's updated Terms of Service to enable euro and British pound bank transfers.",
+            "bridge_tos_v2_required": "Accept our provider's updated terms of service to enable euro and British pound bank transfers.",
             "bridge_processing": "Our payment partner is finishing your verification. This usually takes a few minutes, but in some cases it can take longer.",
             "verification_blocked": "Verification issue. Contact support for help.",
             "invalid_bank_postal_code": "We couldn’t use the postal code on your verified address.",
@@ -4492,7 +4493,7 @@
             "residence_bank_restricted": "Bank transfers aren't available for residents of your country. Your funds are safe. You can withdraw them as crypto anytime.",
             "identity_region_restricted": "Our verification partner doesn't accept documents issued in your country. Re-uploading won't change the result.",
             "identity_document_missing": "We need an identity document and a selfie to complete your verification.",
-            "document_country_unsupported": "The document you verified with can't be used for this account. Verify again with a different ID document.",
+            "document_country_unsupported": "This ID isn't accepted here. Verify again with an ID issued where you live, like a national ID or residence permit. QR payments may pause during the check.",
             "card_unavailable_for_verification": "Not available with the current verification",
             "local_tax_id_missing": "Needs a tax ID: CPF in Brazil, CUIT, CUIL or DNI in Argentina",
             "under_minimum_age": "Only from age 18",
@@ -5571,7 +5572,6 @@
             "regulator": "Regulator and license",
             "terms": "Terms",
             "privacy": "Privacy",
-            "view": "View",
             "taxId": "Tax ID",
             "role": "Role",
             "programManager": "Program manager",
@@ -5798,7 +5798,8 @@
             "start": "Start",
             "inReview": "Documents in review. Nothing to do for now.",
             "retake": "The selfie needs a retake.",
-            "notAccepted": "The documents were not accepted."
+            "notAccepted": "The documents were not accepted.",
+            "restartPending": "Finish your new ID check."
         },
         "status": {
             "gettingReady": "Getting ready",

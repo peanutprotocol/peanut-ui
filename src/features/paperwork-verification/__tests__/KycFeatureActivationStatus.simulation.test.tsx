@@ -76,4 +76,19 @@ describe('KycFeatureActivationStatus state simulation (no false ready screen)', 
             unmount()
         }
     })
+
+    it('renders Continue to restart flow instead of FeatureReadyScreen when reason is identity_restart_pending', () => {
+        renderWithIntl(
+            <KycFeatureActivationStatus
+                feature="bank"
+                result={{ kind: 'report', report: { state: 'pending', reason: 'identity_restart_pending' } }}
+                isLoading={false}
+                onRetry={jest.fn()}
+                onBack={jest.fn()}
+            />
+        )
+        expect(screen.queryByTestId('feature-ready')).toBeNull()
+        const continueCta = screen.getByTestId('kyc-activation-continue-id-check')
+        expect(continueCta).toHaveAttribute('href', '/verify?step=id&restart=1&returnToFeature=1')
+    })
 })

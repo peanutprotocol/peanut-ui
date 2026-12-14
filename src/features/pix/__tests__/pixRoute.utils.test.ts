@@ -11,6 +11,8 @@ import {
     pixRouteOpen,
     pixRouteReportEntry,
     pixScreen,
+    pixSendOffered,
+    pixSendTarget,
     withPixRoute,
 } from '../pixRoute.utils'
 import { pixDepositCodeUrl } from '../pix.routes'
@@ -376,5 +378,136 @@ describe('pixKeySend', () => {
         expect(pixKeySend(null, withdraw('manteca', 'ready'))).toEqual({ via: 'pay', block: null })
         expect(pixKeySend('residence', withdraw('avenia', 'refused'))).toEqual({ via: 'pay', block: 'residence' })
         expect(pixKeySend('paused', undefined)).toEqual({ via: 'pay', block: 'paused' })
+    })
+})
+
+describe('pixSendOffered', () => {
+    const residencePaused = { code: 'residence_paused', userMessage: '' }
+    const outage = { code: 'provider_paused', userMessage: '' }
+    const deposit = (overrides: Partial<CapabilityRoute> = {}) => route({ operation: 'deposit', ...overrides })
+    const withdraw = (overrides: Partial<CapabilityRoute> = {}) => route({ operation: 'withdraw', ...overrides })
+
+    it('offers Pix for declared or verified BR residents on Avenia across setup, active, review, and outage states', () => {
+        expect(
+            pixSendOffered({
+                depositRoute: deposit({ state: 'action_required', action: 'verify' }),
+                withdrawRoute: withdraw({ state: 'action_required', action: 'verify' }),
+                mantecaFullPixEnabled: false,
+            })
+        ).toBe(true)
+        expect(
+            pixSendOffered({
+                depositRoute: deposit({ state: 'action_required', action: 'activate' }),
+                withdrawRoute: withdraw({ state: 'action_required', action: 'activate' }),
+                mantecaFullPixEnabled: false,
+            })
+        ).toBe(true)
+        expect(
+            pixSendOffered({
+                depositRoute: deposit({ state: 'pending' }),
+                withdrawRoute: withdraw({ state: 'pending' }),
+                mantecaFullPixEnabled: false,
+            })
+        ).toBe(true)
+        expect(
+            pixSendOffered({
+                depositRoute: deposit({ state: 'paused', reason: outage }),
+                withdrawRoute: withdraw({ state: 'paused', reason: outage }),
+                mantecaFullPixEnabled: false,
+            })
+        ).toBe(true)
+    })
+
+    it('offers Pix for active full Avenia accounts', () => {
+        expect(
+            pixSendOffered({
+                depositRoute: deposit({ provider: 'avenia', state: 'ready' }),
+                withdrawRoute: withdraw({ provider: 'avenia', state: 'ready' }),
+                mantecaFullPixEnabled: false,
+            })
+        ).toBe(true)
+    })
+
+    it('offers Pix for active full personal Manteca BR accounts when not under Brazil pause', () => {
+        expect(
+            pixSendOffered({
+                depositRoute: deposit({ provider: 'manteca', state: 'ready' }),
+                withdrawRoute: withdraw({ provider: 'manteca', state: 'ready' }),
+                mantecaFullPixEnabled: true,
+            })
+        ).toBe(true)
+        expect(
+            pixSendOffered({
+                depositRoute: deposit({ provider: 'manteca', state: 'paused', reason: residencePaused }),
+                withdrawRoute: withdraw({ provider: 'manteca', state: 'paused', reason: residencePaused }),
+                mantecaFullPixEnabled: true,
+            })
+        ).toBe(false)
+    })
+
+    it('excludes pay-only non-residents on Avenia (payout without deposit)', () => {
+        expect(
+            pixSendOffered({
+                depositRoute: deposit({
+                    provider: null,
+                    state: 'refused',
+                    reason: { code: 'residence_not_served', userMessage: '' },
+                }),
+                withdrawRoute: withdraw({ provider: 'avenia', state: 'ready' }),
+                mantecaFullPixEnabled: false,
+            })
+        ).toBe(false)
+    })
+
+    it('excludes Manteca QR pool-only non-residents without full deposit+withdraw', () => {
+        expect(
+            pixSendOffered({
+                depositRoute: deposit({ provider: 'manteca', state: 'ready' }),
+                withdrawRoute: withdraw({ provider: 'manteca', state: 'ready' }),
+                mantecaFullPixEnabled: false,
+            })
+        ).toBe(false)
+    })
+
+    it('excludes guests and users with no Pix routes or under Brazil residence pause', () => {
+        expect(
+            pixSendOffered({
+                depositRoute: undefined,
+                withdrawRoute: undefined,
+                mantecaFullPixEnabled: false,
+            })
+        ).toBe(false)
+        expect(
+            pixSendOffered({
+                depositRoute: deposit({ state: 'paused', reason: residencePaused }),
+                withdrawRoute: withdraw({ state: 'paused', reason: residencePaused }),
+                mantecaFullPixEnabled: false,
+            })
+        ).toBe(false)
+    })
+})
+
+describe('pixSendTarget', () => {
+    it('routes Avenia withdraw sends to the Pix send form', () => {
+        expect(pixSendTarget({ via: 'withdraw', block: null })).toEqual({
+            kind: 'push',
+            href: '/withdraw/pix?sendMethod=bank',
+        })
+    })
+
+    it('opens the paused drawer when pay route is blocked', () => {
+        expect(pixSendTarget({ via: 'pay', block: 'paused' })).toEqual({ kind: 'paused-drawer', block: 'paused' })
+        expect(pixSendTarget({ via: 'pay', block: 'outage' })).toEqual({ kind: 'paused-drawer', block: 'outage' })
+        expect(pixSendTarget({ via: 'pay', block: 'residence' })).toEqual({
+            kind: 'paused-drawer',
+            block: 'residence',
+        })
+    })
+
+    it('routes unblocked Manteca sends to the Manteca Pix-key form', () => {
+        expect(pixSendTarget({ via: 'pay', block: null })).toEqual({
+            kind: 'push',
+            href: '/withdraw/manteca?method=pix&country=brazil',
+        })
     })
 })

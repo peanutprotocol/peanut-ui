@@ -43,7 +43,10 @@ export function PixAccountOpening({
     const degraded = useKycDegraded()
     const activation = useKycFeatureActivation('pix', { enabled: !degraded, automatic: true })
     const result = activation.result
-    const waiting = result?.kind === 'report' && WAITING.has(result.report.state)
+    const waiting =
+        result?.kind === 'report' &&
+        WAITING.has(result.report.state) &&
+        result.report.reason !== 'identity_restart_pending'
     // the step the user last answered, and how many times they answered: each answer asks afresh
     const [answered, setAnswered] = useState<{ step: string | null | undefined; round: number } | null>(null)
     const missing = result?.kind === 'conflict' && result.code === 'questions_missing' ? result : null

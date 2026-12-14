@@ -10,9 +10,10 @@ import NavHeader from '@/components/Global/NavHeader'
 import NetworkFeeRow from '@/components/Global/NetworkFeeRow'
 import PeanutActionDetailsCard from '@/components/Global/PeanutActionDetailsCard'
 import { PaymentInfoRow } from '@/components/Payment/PaymentInfoRow'
+import { Tooltip } from '@/components/Tooltip'
 import { useTokenChainIcons } from '@/hooks/useTokenChainIcons'
 import { type IToken } from '@/interfaces/interfaces'
-import { formatCurrency, isStableCoin } from '@/utils/general.utils'
+import { formatCurrency, isCryptoAddress, isStableCoin } from '@/utils/general.utils'
 import type { ChainWithTokens } from '@/interfaces/chain-meta'
 import { useMemo } from 'react'
 import { ROUTE_NOT_FOUND_ERROR } from '@/constants/general.consts'
@@ -155,9 +156,11 @@ export default function ConfirmWithdrawView({
                     <PaymentInfoRow
                         hideBottomBorder
                         label={t('confirm.to')}
-                        value={
-                            toNickname ? (
-                                <span className="text-foreground-primary">
+                        allowCopy
+                        copyValue={toAddress}
+                        value={(() => {
+                            const recipientDisplay = toNickname ? (
+                                <span className="font-mono text-foreground-primary">
                                     {savedAddressLabel(toNickname, toAddress)}
                                 </span>
                             ) : (
@@ -167,7 +170,17 @@ export default function ConfirmWithdrawView({
                                     className="text-foreground-primary no-underline"
                                 />
                             )
-                        }
+                            if (!isCryptoAddress(toAddress)) return recipientDisplay
+                            return (
+                                <Tooltip
+                                    content={<span className="font-mono text-body-xs break-all">{toAddress}</span>}
+                                    position="bottom"
+                                    triggerTestId="confirm-to-address-tooltip"
+                                >
+                                    {recipientDisplay}
+                                </Tooltip>
+                            )
+                        })()}
                     />
                 </Card>
 

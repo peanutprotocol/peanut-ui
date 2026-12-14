@@ -13,17 +13,21 @@ import { DepositFeeLine } from './DepositFeeLine'
 import { DepositRuleList, RuleWithInfo } from './DepositRuleList'
 
 /**
- * Rules that limit the holder's OWN use of the account. Every other rule is
- * about third-party payers and waits behind the toggle; these decide whether
- * the account works for the user at all, so they stay beside the card. The
- * minimum is one of them: a smaller deposit is neither added nor returned
- * (TASK-23245). So is Peanut's fee: every payment in pays it, and the holder
- * reads it before handing the details out.
+ * Rules that decide whether a transfer lands at all. Every other rule waits
+ * behind the toggle; these stay beside the card because missing them causes
+ * immediate transfer returns or rejected payroll/broker forms (TASK-25982):
+ *   - `ownName` / `stateRestricted` / `ownAccountNo`: holder restrictions
+ *   - `providerHeld`: GBP accounts are held in our partner's name, not the holder's
+ *   - `individualNotYet`: EUR/GBP accounts return transfers from other private people
+ *   - `minimum`: a smaller deposit is neither added nor returned (TASK-23245)
+ *   - `depositFee`: every payment in pays Peanut's fee
  */
 const GATE_RULE_KEYS: ReadonlySet<DepositRuleKey> = new Set<DepositRuleKey>([
     'ownName',
     'stateRestricted',
     'ownAccountNo',
+    'providerHeld',
+    'individualNotYet',
     'minimum',
     'depositFee',
 ])

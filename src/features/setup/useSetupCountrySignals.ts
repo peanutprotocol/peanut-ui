@@ -11,7 +11,7 @@ import {
 } from './country-signals'
 
 export function useSetupCountrySignals() {
-    const { countryCode } = useGeoLocation()
+    const { countryCode, source } = useGeoLocation()
     const signals = useSyncExternalStore(
         subscribeSetupCountrySignals,
         currentSetupCountrySignals,
@@ -21,7 +21,7 @@ export function useSetupCountrySignals() {
         void startSetupCountrySignals()
     }, [])
     useEffect(() => {
-        recordSetupIpCountry(countryCode)
-    }, [countryCode])
+        if (source === 'ipapi') recordSetupIpCountry(countryCode)
+    }, [countryCode, source])
     return signals
 }

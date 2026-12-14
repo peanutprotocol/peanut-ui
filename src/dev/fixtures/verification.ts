@@ -147,6 +147,7 @@ export const DUPLICATE_IDENTITY = {
 /** The ID check as the mock's cases have it; a retake comes after approved documents. */
 type Identity =
     | 'verified'
+    | 'restart_pending'
     | 'not_started'
     | 'part_way'
     | 'processing'
@@ -156,6 +157,7 @@ type Identity =
     | 'duplicate'
 const IDENTITY: Record<Identity, Record<string, unknown>> = {
     verified: { status: 'verified' },
+    restart_pending: { status: 'verified', oneShot: true, restartPending: true, submittedAt: null },
     not_started: { status: 'not_started' },
     part_way: { status: 'action_required', notSubmitted: true },
     processing: { status: 'processing', reviewPending: true },
@@ -191,8 +193,8 @@ function pixRoutes(residence: Residence, verified: boolean, paused = false) {
 export function responses(state: State): Record<string, unknown> {
     const { residence } = state
     const identity = state.identity ?? 'verified'
-    // what the documents opened: everything after approval, also while a selfie waits for a retake
-    const verified = identity === 'verified' || identity === 'retake'
+    // what the documents opened: everything after approval, also while a selfie waits for a retake or an unsubmitted restart is open
+    const verified = identity === 'verified' || identity === 'restart_pending' || identity === 'retake'
     const person = PEOPLE[residence]
     const bankDefault = verified ? READY : VERIFY
     const bank = { USD: bankDefault, EUR: bankDefault, GBP: bankDefault, MXN: bankDefault, ...state.bank }
@@ -755,4 +757,34 @@ export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
         'The ID is on another Peanut account: the notice says the duplicate message every screen shows, with Contact support.',
         { residence: 'DE', identity: 'duplicate' }
     ),
+    'verification-restart-pending': {
+        ...screen(
+            'An open unsubmitted ID restart: keeps working methods Available and shows the Finish your new ID check notice with Continue (TASK-25960).',
+            { residence: 'DE', bank: { USD: ON, EUR: ON }, held: [usdAccount, eurAccount], identity: 'restart_pending' }
+        ),
+        capture: { expectSelector: '[data-testid="verification-id-notice"]' },
+    },
+    'verification-card-document-country-unsupported': {
+        ...screen(
+            'Card refused for document issuing country: explains residence ID is needed and warns QR payments may pause during the check (TASK-25960).',
+            { residence: 'DE', card: { state: 'refused', reason: 'document_country_unsupported' } }
+        ),
+        route: '/card',
+        responses: {
+            ...responses({ residence: 'DE', card: { state: 'refused', reason: 'document_country_unsupported' } }),
+            'GET /users/kyc/details': {
+                ...(responses({ residence: 'DE', card: { state: 'refused', reason: 'document_country_unsupported' } })[
+                    'GET /users/kyc/details'
+                ] as Record<string, unknown>),
+                document: { type: 'PASSPORT', country: 'TUR' },
+            },
+            'GET /card': { isEligible: true, geoProhibited: false },
+            'GET /rain/cards': {
+                status: { hasApplication: false, railStatus: null, applicationStatus: null },
+                cards: [],
+                balance: null,
+            },
+        },
+        capture: { expectSelector: '[data-testid="document-request"]' },
+    },
 }

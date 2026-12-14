@@ -104,13 +104,13 @@ export function forgetStagedFloors(): void {
 }
 
 /**
- * Which binary a release version belongs to.
+ * The sprint line a release version belongs to.
  *
- * Peanut's scheme is `<major>.<build>.<ota>` (scripts/release-version.mjs):
- * `<major>.<build>` names a native build and `<ota>` counts the JS shipped on
- * top of it, so the first two segments — and only those — say which binary a
- * bundle was built against. Staging bundles use the same shape with the commit
- * count as their `<ota>`, so they compare identically.
+ * Peanut's scheme is `<major>.<line>.<n>` (scripts/release-version.mjs): the
+ * line is the sprint, and store builds and OTAs share the `<n>` counter, so a
+ * line can hold two binaries (1.73.0, then 1.73.5). The line alone is only the
+ * fallback for a bundle without floors; floors compare on all three numbers.
+ * Staging bundles use the same shape with the commit count as their `<n>`.
  */
 export function nativeLine(version: string): [number, number] | null {
     const match = /^(\d+)\.(\d+)(?:\.|$)/.exec(version.trim())
@@ -118,12 +118,34 @@ export function nativeLine(version: string): [number, number] | null {
 }
 
 /**
+ * Whether release version `a` sorts above `b` on all three numbers, ignoring a
+ * `-ios`/`-android` suffix; a bare `1.6`, as App.getInfo() can report a
+ * binary, reads as 1.6.0. Versions only ever increase, so a native version
+ * below a floor is a binary older than the one that floor names, and a bundle
+ * below a binary is JS older than the binary. Fails open (false) on a version
+ * either side cannot be parsed, for the reason given on bundleNeedsNewerBinary.
+ */
+export function releaseAbove(a: string, b: string): boolean {
+    const parse = (version: string) =>
+        /^(\d+)\.(\d+)(?:\.(\d+))?(?:-|$)/
+            .exec(version.trim())
+            ?.slice(1)
+            .map((value) => Number(value ?? 0))
+    const x = parse(a)
+    const y = parse(b)
+    if (!x || !y) return false
+    const difference = x.map((value, i) => value - y[i]).find((value) => value !== 0)
+    return difference !== undefined && difference > 0
+}
+
+/**
  * Whether `bundleVersion` was built for a newer binary than `binaryVersion` —
- * i.e. only a store update can deliver it.
+ * i.e. only a store update can deliver it. Line-level: the fallback for a
+ * candidate that carries no floors.
  *
  * The opposite direction is checked separately by `bundlePredatesBinary`:
  * legacy bridge channels deliberately allow below-native updates in Capgo.
- * A native release auto-publishes a matching `<major>.<build>.0` bundle so that
+ * A native release auto-publishes a bundle under its own version so that
  * devices on the new binary have something to update to (TASK-21793), and that
  * bundle is built from the same commit as the binary — new plugins, permissions
  * and entitlements included. Delivered to an older shell it is JS calling
@@ -148,14 +170,13 @@ export function bundleNeedsNewerBinary(bundleVersion: string, binaryVersion: str
  * says it can RUN here, not that it includes this release's fixes.
  *
  * The 1.5/1.6 fleet still needs lower-version bridge recovery, so this starts
- * with native 1.7. Same-release OTA rollbacks remain allowed; only the native
- * release line is compared. Unreadable versions keep the existing fail-open
+ * with native 1.7. OTA rollbacks to JS built after this binary remain allowed. Unreadable versions keep the existing fail-open
  * behavior, and later candidates still pass through needsStoreUpdate.
  */
 export async function bundlePredatesBinary(bundleVersion: string): Promise<boolean> {
     const binary = await getBinaryInfo()
     if (!binary?.appVersion || !bundleNeedsNewerBinary(binary.appVersion, '1.6.0')) return false
-    return bundleNeedsNewerBinary(binary.appVersion, bundleVersion)
+    return releaseAbove(binary.appVersion, bundleVersion)
 }
 
 /**
@@ -176,7 +197,7 @@ export async function needsStoreUpdate(bundleVersion: string, candidateComment?:
     const candidate = parseCandidateFloors(candidateComment)
     if (candidate) {
         const floor = isIOSNative() ? candidate.ios : candidate.android
-        return bundleNeedsNewerBinary(floor, binary.appVersion)
+        return releaseAbove(floor, binary.appVersion)
     }
 
     // No floors on the candidate — a bundle published before they existed, or a
@@ -199,5 +220,5 @@ export async function runningBundleOutranksBinary(): Promise<boolean> {
     if (!floor) return false
     const binary = await getBinaryInfo()
     if (!binary?.appVersion) return false
-    return bundleNeedsNewerBinary(floor, binary.appVersion)
+    return releaseAbove(floor, binary.appVersion)
 }

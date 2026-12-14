@@ -383,9 +383,15 @@ export function useKycFeatureActivation(
         }
     }, [enabled, identityStatus, activate])
 
+    const restartPending =
+        result?.kind === 'report' &&
+        result.report.state === 'pending' &&
+        result.report.reason === 'identity_restart_pending'
     const waiting = selectedStatus
         ? selectedStatus.state === 'setting_up'
-        : result?.kind === 'report' && (result.report.state === 'setting_up' || result.report.state === 'pending')
+        : !restartPending &&
+          result?.kind === 'report' &&
+          (result.report.state === 'setting_up' || result.report.state === 'pending')
     // One wait per visit, whether this visit asked for the account or found it already being set up: a user
     // who left the first wait and came back sees the progress again, not the exit (TASK-25059).
     const settleWindow = settles && waiting && !settleSpent

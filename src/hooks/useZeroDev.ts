@@ -61,6 +61,11 @@ import {
 import { bindSignupDraft, discardSignupDraft, readSignupDraft } from '@/features/setup/signup-draft'
 import { AccountType } from '@/interfaces/interfaces'
 import { describeSignedUserOp, type BroadcastUserOp } from '@/hooks/wallet/spendBroadcast'
+import { readFromTap, takeWarmRead, type SpendWarmup } from '@/hooks/wallet/spendWarmup'
+import { isPreparedUserOpUsable, WalletChangedError, type PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
+import { prepareCallsOperation } from '@/hooks/wallet/smartSpendPreparation'
+import { PAYMASTER_PREVIEW_CONTEXT } from '@/hooks/wallet/paymasterSponsorship'
+import { consumeSponsorship, paymasterCallbacks } from '@/hooks/wallet/consumeSponsorship'
 
 // types
 type UserOpEncodedParams = {
@@ -381,11 +386,30 @@ export const useZeroDev = () => {
                  *  useSpendBundle's ceremony-rejection carve-out. Carries the
                  *  signed op, so a caller can find it on chain later. */
                 onBroadcastAttempt?: (userOp: BroadcastUserOp | null) => void
+                /** The Pay tap's warm-up: its nonce is used when it settled while the warm-up was
+                 *  still usable for the client this send signs with (`takeWarmRead`). Pass it only for
+                 *  the account's first op since the tap: an op sent in between spends that nonce. */
+                warm?: SpendWarmup | null
+                /** Fired once the op is prepared, right before its passkey prompt. */
+                onPrepared?: () => void
+                /** An op prepared before the tap on a preview sponsorship (`prepareUserOp`). Used only when it
+                 *  was made with the client this send resolves, for exactly the calls it encodes now, at most
+                 *  120 s ago, and only with the one consuming sponsorship it takes first; otherwise the op is
+                 *  prepared again. A failed consuming sponsorship throws before the prompt and is never asked
+                 *  for again. The calls decide what is signed, never the handle. */
+                prepared?: PreparedUserOp | null
+                /** Awaited after the signature and before `onBroadcastAttempt` and the send. A rejection
+                 *  sends nothing and reaches the caller as it is. */
+                gate?: () => Promise<void>
+                /** Runs right before the passkey prompt and waits on nothing: the part of the gate whose reads
+                 *  are already in. A throw asks no passkey, sends nothing and reaches the caller as it is. */
+                refuseBeforePrompt?: () => void
             }
         ): Promise<{ userOpHash: Hash; receipt: TransactionReceipt | null }> => {
-            // demo mode: simulated success, no chain.
+            // demo mode: simulated success, no chain. A gated caller still hears its gate's answer first.
             if (isDemoMode()) {
                 await new Promise((resolve) => setTimeout(resolve, 600))
+                await opts?.gate?.()
                 return { userOpHash: DEMO_USEROP_HASH, receipt: null }
             }
 
@@ -396,9 +420,22 @@ export const useZeroDev = () => {
             // not leave isSendingUserOp stuck true (that suppresses
             // stale-deployment reloads for the rest of the session).
             const encodedCallData = await client.account!.encodeCalls(calls)
+            const prepared =
+                opts?.prepared &&
+                opts.prepared.callData === encodedCallData &&
+                isPreparedUserOpUsable(opts.prepared, client)
+                    ? opts.prepared
+                    : null
+            // A prepared op's nonce is checked on a read from the tap, which runs beside the passkey prompt.
+            const nextNonce = prepared
+                ? readFromTap(opts?.warm, client, 'nonce', () => client.account!.getNonce())
+                : undefined
+            // Checked against the client resolved above: a rebuild finished since the tap is another signer.
+            const warmNonce = opts?.warm && !prepared ? await takeWarmRead(opts.warm, client, 'nonce') : undefined
             zeroDevFlowActions.setIsSendingUserOp(true)
 
             let userOpHash: Hash
+            let refusedAtGate = false
             try {
                 // Decomposed so onBroadcastAttempt fires at the TRUE transport
                 // boundary: estimation + paymaster (prepareUserOperation) and
@@ -409,15 +446,44 @@ export const useZeroDev = () => {
                 // eth_sendUserOperation transport call (viem skips both the
                 // prepare fill-list and signing when they are supplied).
                 userOpHash = await withCeremonyPurpose('user_op', async () => {
-                    const preparedOp = await client.prepareUserOperation({
-                        account: client.account!,
-                        callData: encodedCallData,
-                    })
+                    // A preview sponsorship is never signed: a prepared op takes its one consuming sponsorship
+                    // now, the only wait before its prompt. Its failure ends the send before the prompt: the
+                    // policy may be used already, and a fresh preparation would use it again. Only a client
+                    // with no paymaster, which asks for nothing, prepares the op afresh.
+                    const paymaster = prepared ? paymasterCallbacks(client) : null
+                    const sponsored =
+                        prepared && paymaster ? await consumeSponsorship(paymaster, client, prepared.op, chainId) : null
+                    const preparedOp =
+                        sponsored ??
+                        (await client.prepareUserOperation({
+                            account: client.account!,
+                            callData: encodedCallData,
+                            // a given nonce skips viem's own read
+                            ...(warmNonce !== undefined ? { nonce: warmNonce } : {}),
+                        }))
+                    try {
+                        opts?.refuseBeforePrompt?.()
+                    } catch (refusal) {
+                        refusedAtGate = true
+                        throw refusal
+                    }
+                    opts?.onPrepared?.()
                     // Same cast viem's sendUserOperation applies internally
                     // before calling account.signUserOperation.
                     const signature = await client.account!.signUserOperation(
                         preparedOp as Parameters<NonNullable<typeof client.account>['signUserOperation']>[0]
                     )
+                    // the prepared op's nonce, checked on the tap's read; a fresh op read its own
+                    const tapNonce = sponsored ? nextNonce : undefined
+                    if (tapNonce || opts?.gate) {
+                        try {
+                            if (tapNonce && (await tapNonce) !== preparedOp.nonce) throw new WalletChangedError()
+                            await opts?.gate?.()
+                        } catch (refusal) {
+                            refusedAtGate = true
+                            throw refusal
+                        }
+                    }
                     opts?.onBroadcastAttempt?.(
                         describeSignedUserOp(client.account!, Number(chainId), preparedOp, signature)
                     )
@@ -429,6 +495,11 @@ export const useZeroDev = () => {
                     } as never)
                 })
             } catch (error) {
+                // The gate's own answer: the op never left and no passkey failed.
+                if (refusedAtGate) {
+                    zeroDevFlowActions.setIsSendingUserOp(false)
+                    throw error
+                }
                 const reportedPasskey = reportPasskeyFailure(error, 'send-user-op')
                 if (!reportedPasskey) console.error('Error sending UserOp:', error)
                 capturePasskeySignFailure(error, 'send-user-op')
@@ -516,6 +587,30 @@ export const useZeroDev = () => {
         ]
     )
 
+    /**
+     * Prepares the op a send of `calls` would sign (nonce, gas) on a preview sponsorship, which uses no
+     * sponsorship policy, and signs nothing: no passkey, no send, no sending flag. The send takes the one
+     * consuming sponsorship before its prompt. The bundler and the paymaster see the unsigned op.
+     */
+    const prepareUserOp = useCallback(
+        async (
+            calls: UserOpEncodedParams[],
+            chainId: string,
+            opts?: { warm?: SpendWarmup | null }
+        ): Promise<PreparedUserOp> => {
+            await ensureClientForChain(chainId)
+            const client = getClientForChain(chainId)
+            const nonce = opts?.warm ? await takeWarmRead(opts.warm, client, 'nonce') : undefined
+            const preparedAt = Date.now()
+            const { callData, userOperation } = await prepareCallsOperation(client, calls, {
+                nonce,
+                paymasterContext: PAYMASTER_PREVIEW_CONTEXT,
+            })
+            return { client, callData, op: userOperation, preparedAt }
+        },
+        [getClientForChain, ensureClientForChain]
+    )
+
     return {
         isKernelClientReady,
         setIsKernelClientReady: (value: boolean) => zeroDevFlowActions.setIsKernelClientReady(value),
@@ -528,6 +623,7 @@ export const useZeroDev = () => {
         handleRegister,
         handleLogin,
         handleSendUserOpEncoded,
+        prepareUserOp,
         address,
     }
 }

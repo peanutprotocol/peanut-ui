@@ -15,7 +15,8 @@ export default function DesignSystemLayout({ children }: { children: React.React
         // instead of using sticky. The cap drops --safe-top because the shell
         // already pads by it, so a plain 100dvh would run past the fold on
         // edge-to-edge iOS/Android and drift the header out of view.
-        <div className="flex h-[calc(100dvh_-_var(--spacing-safe-top))] w-full min-w-0 flex-col overflow-hidden">
+        // select-text overrides body's global select-none so guidance and examples on /dev/ds can be selected and copied
+        <div className="flex h-[calc(100dvh_-_var(--spacing-safe-top))] w-full min-w-0 flex-col overflow-hidden select-text">
             {/* Header — one row: back left, title centre, Menu in the trailing
                 slot (board navigation.top.trailing, same idiom as Profile). It
                 does not scroll, so Menu stays reachable however long the page

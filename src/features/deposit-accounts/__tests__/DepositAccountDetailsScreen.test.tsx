@@ -196,7 +196,6 @@ describe('the details screen, collapsed and open', () => {
     }
     const secondary = [
         messages.depositAccounts.rules.ownOrBusinessAny.line,
-        messages.depositAccounts.rules.individualNotYet.line,
         messages.depositAccounts.fees.converted,
         messages.depositAccounts.corridors.SEPA_EU.arrivalDetail,
     ]
@@ -231,6 +230,8 @@ describe('the details screen, collapsed and open', () => {
         expect(screen.getByRole('button', { name: messages.depositAccounts.details.shareCta })).toBeInTheDocument()
         expect(screen.getByRole('button', { name: messages.depositAccounts.share.copyCta })).toBeInTheDocument()
         for (const line of secondary) expect(screen.queryByText(line)).not.toBeInTheDocument()
+        // rules that stop a first deposit stay beside the card (TASK-25982)
+        expect(screen.getByText(messages.depositAccounts.rules.individualNotYet.line)).toBeInTheDocument()
         // the minimum decides whether a deposit lands at all, so it stays beside the card
         expect(screen.getByText('Minimum: €1')).toBeInTheDocument()
         expect(screen.queryByText(messages.depositAccounts.claim.whoCanPay)).not.toBeInTheDocument()
@@ -256,10 +257,11 @@ describe('the details screen, collapsed and open', () => {
     })
 
     /*
-     * QA 2026-09-24: each rule is stated once per screen. A business-only
-     * account used to repeat its rule in a sentence above the toggle.
+     * QA 2026-09-24 + TASK-25982: each rule is stated once per screen.
+     * Partner-held name and "Other people: Not yet" stop a first deposit, so
+     * both stay outside the toggle and are not repeated inside it.
      */
-    it('states a business-only rule once, inside the toggle', () => {
+    it('states partner-held and business-only rules once, outside the toggle', () => {
         details(
             {
                 ...eur,
@@ -280,8 +282,11 @@ describe('the details screen, collapsed and open', () => {
             DEPOSIT_RAILS.FASTER_PAYMENTS_GB
         )
 
-        expect(screen.queryByText(messages.depositAccounts.rules.individualNotYet.line)).not.toBeInTheDocument()
+        expect(screen.getByText(messages.depositAccounts.rules.providerHeld.line)).toBeInTheDocument()
+        expect(screen.getByText(messages.depositAccounts.rules.individualNotYet.line)).toBeInTheDocument()
+        expect(screen.queryByText(messages.depositAccounts.rules.ownOrBusinessAny.line)).not.toBeInTheDocument()
         openTerms()
+        expect(screen.getAllByText(messages.depositAccounts.rules.providerHeld.line)).toHaveLength(1)
         expect(screen.getAllByText(messages.depositAccounts.rules.individualNotYet.line)).toHaveLength(1)
         expect(screen.getAllByText(messages.depositAccounts.rules.ownOrBusinessAny.line)).toHaveLength(1)
         expect(screen.getByText('Minimum: £2')).toBeInTheDocument()

@@ -5842,6 +5842,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fx/card-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Public, indicative simultaneous Peanut USD→ARS rate and foreign-card tourist settlement rate (Visa CITE) for live card-rate calculator comparisons. */
+        get: {
+            parameters: {
+                query: {
+                    /** @description ISO-style currency code or supported four-letter internal ticker */
+                    currency: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "base": "USD",
+                         *       "cardEffectiveAt": "2026-01-01T00:00:00.000Z",
+                         *       "cardRate": "1545.120055",
+                         *       "cardSource": "visa_cite",
+                         *       "currency": "ARS",
+                         *       "generatedAt": "2026-01-01T00:00:00.000Z",
+                         *       "indicative": true,
+                         *       "issuerFeePctDefault": "0",
+                         *       "peanutEffectiveAt": "2026-01-01T00:00:00.000Z",
+                         *       "peanutRate": "1725.12"
+                         *     }
+                         */
+                        "application/json": {
+                            /** @enum {string} */
+                            base: "USD";
+                            /** Format: date-time */
+                            cardEffectiveAt: string;
+                            cardRate: string;
+                            /** @enum {string} */
+                            cardSource: "visa_cite";
+                            /** @enum {string} */
+                            currency: "ARS";
+                            /** Format: date-time */
+                            generatedAt: string;
+                            /** @enum {boolean} */
+                            indicative: true;
+                            /** @enum {string} */
+                            issuerFeePctDefault: "0";
+                            peanutEffectiveAt: string | null;
+                            peanutRate: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fx/fees": {
         parameters: {
             query?: never;
@@ -9383,6 +9501,8 @@ export interface paths {
                         idempotencyKey: string;
                         /** @description The review’s withdrawUsd: the init refuses a fresh spend more than 1% above it (409 PIX_QUOTE_CHANGED) */
                         maxSpendUsd: string;
+                        /** @description The review’s prepared.token, sent once. The open claims that commitment and its numbers, or opens nothing and answers 409 PIX_QUOTE_CHANGED: review again, and the next open sends no token. */
+                        prepared?: string;
                     };
                 };
             };
@@ -9666,6 +9786,8 @@ export interface paths {
                         amountBrl?: string;
                         /** @description A Pix BR Code */
                         brCode: string;
+                        /** @description Ask the provider to prepare the signature’s commitment while the user reads the review. The answer then may carry prepared; without it, the review is today’s. */
+                        prepare?: boolean;
                     };
                 };
             };
@@ -9708,6 +9830,24 @@ export interface paths {
                             merchantName: string | null;
                             /** @description The merchant’s tax id as the provider sends it: a CNPJ in full, a CPF masked */
                             merchantTaxIdMasked: string | null;
+                            /** @description Sent only when the provider prepared the signature’s commitment: withdrawUsd is then sign.payAmount. Broadcast nothing before the open with this token answered a sign with the same commitment. */
+                            prepared?: {
+                                /** @description What the wallet signs: the open’s sign without the ticket’s expiry */
+                                sign: {
+                                    commitmentId: string;
+                                    contractAddress: string;
+                                    /** @enum {string} */
+                                    kind: "deposit-with-id";
+                                    payAmount: string;
+                                    payAmountUnits: string;
+                                    quoteExpiresAt: string;
+                                    tokenAddress: string;
+                                };
+                                /** @description How long after this answer, by the app’s own clock, the Pay tap may still start a signature on it */
+                                signWithinMs: number;
+                                /** @description Opaque. Send it back once, as the open’s prepared. */
+                                token: string;
+                            };
                             /** @description The payments partner’s name, for the review’s "processed by" line */
                             provider: string;
                             /** @description The provider’s flat fee per Pix, in reais to the centavo (Avenia’s In Fee or Out Fee). Deposit: (amountBrl − providerFeeBrl) ÷ exchangeRate = usdcAmount. Withdrawal or payment: withdrawUsd × exchangeRate − providerFeeBrl = amountBrl. Sent only with exchangeRate, and only when the provider’s amounts show the fees deducted. */
@@ -10482,6 +10622,8 @@ export interface paths {
                         /** @description USDC, at most six decimals */
                         amountUsd?: string;
                         pixKey: string;
+                        /** @description The review’s prepared.token, sent once. The open claims that commitment and its numbers, or opens nothing and answers 409 PIX_QUOTE_CHANGED: review again, and the next open sends no token. */
+                        prepared?: string;
                         /** @description USDC to leave the wallet, every fee included ("Use balance"). Send one of the three amounts. */
                         spendUsd?: string;
                     };
@@ -10754,6 +10896,8 @@ export interface paths {
                         /** @description USDC, at most six decimals */
                         amountUsd?: string;
                         pixKey: string;
+                        /** @description Ask the provider to prepare the signature’s commitment while the user reads the review. The answer then may carry prepared; without it, the review is today’s. */
+                        prepare?: boolean;
                         /** @description USDC to leave the wallet, every fee included ("Use balance"). Send one of the three amounts. */
                         spendUsd?: string;
                     };
@@ -10800,6 +10944,24 @@ export interface paths {
                             /** @description The key looks like the user’s own: information, never a gate. Null when the provider cannot tell. */
                             ownAccount: boolean | null;
                             pixKey: string;
+                            /** @description Sent only when the provider prepared the signature’s commitment: withdrawUsd is then sign.payAmount. Broadcast nothing before the open with this token answered a sign with the same commitment. */
+                            prepared?: {
+                                /** @description What the wallet signs: the open’s sign without the ticket’s expiry */
+                                sign: {
+                                    commitmentId: string;
+                                    contractAddress: string;
+                                    /** @enum {string} */
+                                    kind: "deposit-with-id";
+                                    payAmount: string;
+                                    payAmountUnits: string;
+                                    quoteExpiresAt: string;
+                                    tokenAddress: string;
+                                };
+                                /** @description How long after this answer, by the app’s own clock, the Pay tap may still start a signature on it */
+                                signWithinMs: number;
+                                /** @description Opaque. Send it back once, as the open’s prepared. */
+                                token: string;
+                            };
                             /** @description The payments partner’s name, for the review’s "processed by" line */
                             provider: string;
                             /** @description The provider’s flat fee per Pix, in reais to the centavo (Avenia’s In Fee or Out Fee). Deposit: (amountBrl − providerFeeBrl) ÷ exchangeRate = usdcAmount. Withdrawal or payment: withdrawUsd × exchangeRate − providerFeeBrl = amountBrl. Sent only with exchangeRate, and only when the provider’s amounts show the fees deducted. */
@@ -20368,7 +20530,7 @@ export interface paths {
                          */
                         "application/json": {
                             action?: "supplement:bridge" | "supplement:manteca" | "supplement:rain" | "activate";
-                            reason?: "under_minimum_age" | "residence_unknown" | "residence_sanctioned" | "uk_resident_blocked" | "residence_bank_restricted" | "us_state_unsupported" | "us_state_required" | "geo-blocked" | "local_residence_unsupported" | "local_served_elsewhere" | "manteca_us_nationality_restricted" | "local_tax_id_missing" | "document_country_unsupported" | "identity_document_insufficient" | "requirements_uncollectable" | "provider_rejected" | "provider_setup_failed";
+                            reason?: "under_minimum_age" | "residence_unknown" | "residence_sanctioned" | "uk_resident_blocked" | "residence_bank_restricted" | "us_state_unsupported" | "us_state_required" | "geo-blocked" | "local_residence_unsupported" | "local_served_elsewhere" | "manteca_us_nationality_restricted" | "local_tax_id_missing" | "document_country_unsupported" | "identity_document_insufficient" | "requirements_uncollectable" | "provider_rejected" | "provider_setup_failed" | "identity_restart_pending";
                             state: "ready" | "on" | "setting_up" | "action_required" | "refused" | "not_requested" | "pending";
                         };
                     };
@@ -21262,6 +21424,7 @@ export interface paths {
                                 };
                                 rejectLabels?: string[];
                                 rejectType?: "FINAL" | "RETRY" | null;
+                                restartPending?: boolean;
                                 reviewPending?: boolean;
                                 reviewedAt?: string;
                                 status: "not_started" | "processing" | "verified" | "action_required" | "failed";
@@ -22236,6 +22399,7 @@ export interface paths {
                                 };
                                 rejectLabels?: string[];
                                 rejectType?: "FINAL" | "RETRY" | null;
+                                restartPending?: boolean;
                                 reviewPending?: boolean;
                                 reviewedAt?: string;
                                 status: "not_started" | "processing" | "verified" | "action_required" | "failed";

@@ -68,8 +68,13 @@ export const PaymentInfoRow = ({
                     <div className="flex w-fit min-w-0 justify-end text-body-s font-bold break-words">
                         <span className="min-w-0">{value}</span>
                     </div>
-                    {allowCopy && typeof value === 'string' && (
-                        <CopyToClipboard textToCopy={copyValue ?? value} fill="black" iconSize="4" />
+                    {allowCopy && (copyValue !== undefined || typeof value === 'string') && (
+                        <CopyToClipboard
+                            textToCopy={copyValue ?? String(value)}
+                            fill="black"
+                            iconSize="4"
+                            className="shrink-0"
+                        />
                     )}
                 </div>
             )}
