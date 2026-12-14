@@ -2,7 +2,7 @@ import { accountEntry, VERIFY_ACTION } from '@/features/kyc-features/report'
 import { residenceAddressEntry } from '@/features/kyc-features/residenceAddressEntry'
 import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
 import type { GateState } from '@/utils/capability-gate'
-import { PIX_ADD_MONEY_PATH, PIX_WITHDRAW_PATH } from '@/features/pix/pix.routes'
+import { PIX_ADD_MONEY_PATH, PIX_SEND_PATH, PIX_WITHDRAW_PATH } from '@/features/pix/pix.routes'
 
 export const PIX_METHOD = 'PIX_BR'
 
@@ -163,6 +163,47 @@ export function pixKeySend(
     if (withdrawRoute?.provider === 'avenia' && withdrawRoute.state !== 'refused')
         return { via: 'withdraw', block: null }
     return { via: 'pay', block: payBlock }
+}
+
+/**
+ * Whether Send surfaces (Home's Send drawer and `/send`) offer the dedicated Pix row:
+ * - `pixDepositOffered(depositRoute)`: everyone with declared or verified BR residency on Avenia,
+ *   whether active, still opening, or before ID verification (same eligibility rule as Add via Pix).
+ * - Active full Pix account (`deposit` + `withdraw` capabilities active): active Avenia (`deposit` +
+ *   `withdraw` ready) or active personal ("full") Manteca BR (`manteca.pix_br` has both `deposit` and
+ *   `withdraw` operations enabled, with `withdraw:PIX_BR` ready on Manteca and not under the Brazil
+ *   residence pause).
+ * Pay-only non-residents (Avenia payout/QR without deposit, or Manteca QR pool) and guests get false.
+ */
+export function pixSendOffered(input: {
+    depositRoute: Pick<CapabilityRoute, 'state' | 'provider' | 'reason'> | undefined
+    withdrawRoute: Pick<CapabilityRoute, 'state' | 'provider' | 'reason'> | undefined
+    mantecaFullPixEnabled: boolean
+}): boolean {
+    if (pixDepositOffered(input.depositRoute)) return true
+    if (pixResidencePaused(input.withdrawRoute)) return false
+    if (
+        input.depositRoute?.provider === 'avenia' &&
+        input.depositRoute.state === 'ready' &&
+        input.withdrawRoute?.provider === 'avenia' &&
+        input.withdrawRoute.state === 'ready'
+    ) {
+        return true
+    }
+    return (
+        input.withdrawRoute?.provider === 'manteca' &&
+        input.withdrawRoute.state === 'ready' &&
+        input.mantecaFullPixEnabled
+    )
+}
+
+export type PixSendTarget = { kind: 'push'; href: string } | { kind: 'paused-drawer'; block: PixPayBlock }
+
+/** Where tapping the Pix send row leads: Avenia withdraw/send form, paused drawer, or Manteca Pix-key send. */
+export function pixSendTarget(send: PixKeySend): PixSendTarget {
+    if (send.via === 'withdraw') return { kind: 'push', href: PIX_SEND_PATH }
+    if (send.block) return { kind: 'paused-drawer', block: send.block }
+    return { kind: 'push', href: '/withdraw/manteca?method=pix&country=brazil' }
 }
 
 /**

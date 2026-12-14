@@ -3,10 +3,10 @@ import path from 'path'
 import { RESIDENCE_STICKERS, RESIDENCE_STICKER_DIR, residenceStickerSrc } from '../residence-stickers.consts'
 
 const PUBLIC_DIR = path.join(process.cwd(), 'public')
-const COUNTRIES = 'AR BR US ES PY MX PT DE CO PH FR NG PE ID IT AO UY CL BO VE'.split(' ')
+const COUNTRIES = 'AR BR US ES PY MX PT DE CO PH FR NG PE ID IT AO UY CL BO VE CN HK TW JP SG MY'.split(' ')
 
 describe('residence stickers', () => {
-    it('covers exactly the 20 approved countries', () => {
+    it('covers exactly the 26 sticker countries', () => {
         expect(Object.keys(RESIDENCE_STICKERS).sort()).toEqual([...COUNTRIES].sort())
     })
 

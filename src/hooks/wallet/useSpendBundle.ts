@@ -31,6 +31,7 @@ import { resolveSettledTxHash } from '@/utils/settled-tx-hash.utils'
 import {
     ensureCurrentControllerApproval,
     ensurePreparedControllerApproval,
+    fetchLiveSmartUsdcBalance,
     isStaleGrantApproval,
     isUserCancellation,
     resolveSpendStrategy,
@@ -40,6 +41,8 @@ import {
     type SpendStrategy,
 } from './spendPreflight'
 import { isDefinitiveSendRefusal, markSpendMayHaveBroadcast, type SpendBroadcast } from './spendBroadcast'
+import { answeredRead, readFromTap, type SpendWarmup } from './spendWarmup'
+import { isPreparedUserOpUsable, WalletChangedError, type PreparedUserOp } from './preparedUserOp'
 
 type UserOpEncodedParams = { to: Hex; value: bigint; data: Hex }
 
@@ -88,6 +91,21 @@ export interface SpendBundleInput {
      *  can look the send up instead of offering it again. A throw stops the
      *  send: nothing has left this device yet. */
     onBroadcast?: (broadcast: SpendBroadcast) => void
+    /** The Pay tap's warm-up (`useSpendWarmup`). Routing takes its balance, and a smart-only op
+     *  its nonce, where it is usable for the client this spend signs with. The other strategies
+     *  may send other ops first, so their op reads its own nonce. */
+    warm?: SpendWarmup | null
+    /** Fires once a smart-only spend's op is prepared, right before its passkey prompt, the
+     *  spend's only one. The other strategies ask a card signature first: it does not fire there. */
+    onPrepared?: () => void
+    /** An op prepared before the tap (`usePreparedSpend`), only ever for a smart-only spend. Where it is
+     *  usable for this spend's client, routing and the card checks were made when it was prepared, so the
+     *  prompt waits only on the op's one consuming sponsorship; its gate checks the tap's balance read. */
+    prepared?: PreparedUserOp | null
+    /** Awaited after the signature and before the op leaves; a rejection sends nothing. Only a
+     *  smart-only op waits on it: any other strategy, given a gate or a prepared op, refuses with
+     *  `WalletChangedError` first. */
+    gate?: () => Promise<void>
 }
 
 export interface SpendBundleResult {
@@ -172,6 +190,10 @@ export const useSpendBundle = () => {
                 onStrategyDecided,
                 onGrantRequired,
                 onBroadcast,
+                warm,
+                onPrepared,
+                prepared,
+                gate: callerGate,
             } = input
 
             // demo mode: simulated success, no chain. Debit the persisted demo
@@ -179,6 +201,8 @@ export const useSpendBundle = () => {
             if (isDemoMode()) {
                 onStrategyDecided?.('smart-only')
                 await new Promise((resolve) => setTimeout(resolve, 600))
+                // a gated caller still hears its gate's answer first: a refusal spends nothing
+                await callerGate?.()
                 debitDemoBalance(requiredUsdcAmount)
                 return { strategy: 'smart-only', userOpHash: `0x${'de'.repeat(32)}` as Hash, receipt: null }
             }
@@ -194,14 +218,25 @@ export const useSpendBundle = () => {
             // getClientForChain also asserts the client belongs to the logged-in
             // user, so this is the authoritative sender + balance pair.
             const kernelClient = getClientForChain(chainIdStr)
-            const { strategy, smartBalance } = await resolveSpendStrategy({
-                queryClient,
-                accountAddress: kernelClient.account!.address,
-                requiredUsdcAmount,
-                rainSpendingPower,
-                collateralOnlyAllowed,
-                rainBalanceKnown: isRainBalanceKnown(overview),
-            })
+            // An op is prepared only after this same routing answered smart-only; its gate reads the
+            // balance again, so the prompt waits on no read.
+            const preparedOp = prepared && isPreparedUserOpUsable(prepared, kernelClient) ? prepared : null
+            let strategy: Exclude<SpendStrategy, 'insufficient'> = 'smart-only'
+            let smartBalance = 0n
+            if (!preparedOp) {
+                ;({ strategy, smartBalance } = await resolveSpendStrategy({
+                    queryClient,
+                    accountAddress: kernelClient.account!.address,
+                    requiredUsdcAmount,
+                    rainSpendingPower,
+                    collateralOnlyAllowed,
+                    rainBalanceKnown: isRainBalanceKnown(overview),
+                    warm: warm ? { warmup: warm, client: kernelClient } : undefined,
+                }))
+            }
+            // The card strategies sign or send before their last op, where no gate can hold them, and a
+            // prepared op exists only for a smart-only spend.
+            if ((callerGate || prepared) && strategy !== 'smart-only') throw new WalletChangedError()
 
             onStrategyDecided?.(strategy)
             posthog.capture(ANALYTICS_EVENTS.CARD_WITHDRAW_ATTEMPTED, { strategy, kind })
@@ -282,7 +317,65 @@ export const useSpendBundle = () => {
                     return await run()
                 }
             }
+
+            const sendSmartOnly = async (): Promise<SpendBundleResult> => {
+                const calls: UserOpEncodedParams[] = []
+                if (recipient) {
+                    calls.push({
+                        to: PEANUT_WALLET_TOKEN as Hex,
+                        value: 0n,
+                        data: encodeFunctionData({
+                            abi: erc20Abi,
+                            functionName: 'transfer',
+                            args: [recipient, requiredUsdcAmount],
+                        }),
+                    })
+                }
+                calls.push(...subsequentCalls)
+                if (calls.length === 0) {
+                    throw new Error('useSpendBundle: smart-only path needs either recipient or subsequentCalls')
+                }
+                // A prepared op skipped routing: the balance read at the tap must still cover the spend.
+                const balance = preparedOp
+                    ? readFromTap(warm, kernelClient, 'smartBalance', () =>
+                          fetchLiveSmartUsdcBalance(queryClient, kernelClient.account!.address)
+                      )
+                    : undefined
+                const covers = (covered: bigint | undefined) => covered !== undefined && covered >= requiredUsdcAmount
+                const gate =
+                    balance || callerGate
+                        ? async () => {
+                              if (balance && !covers(await balance)) throw new WalletChangedError()
+                              await callerGate?.()
+                          }
+                        : undefined
+                // a read that answered by the prompt refuses before it; one still in flight waits for the gate
+                const refuseBeforePrompt = balance
+                    ? () => {
+                          const answered = answeredRead(balance)
+                          if (answered && !covers(answered.value)) throw new WalletChangedError()
+                      }
+                    : undefined
+                const { userOpHash, receipt } = await handleSendUserOpEncoded(calls, chainIdStr, {
+                    // this op is the account's first since the tap
+                    warm,
+                    onPrepared,
+                    prepared: preparedOp,
+                    gate,
+                    refuseBeforePrompt,
+                    onBroadcastAttempt: (userOp) => {
+                        onBroadcast?.({ via: 'wallet', userOp })
+                        broadcastAttempted = true
+                    },
+                })
+                posthog.capture(ANALYTICS_EVENTS.CARD_WITHDRAW_SUCCEEDED, { strategy, kind })
+                return { strategy, userOpHash, receipt }
+            }
+
             try {
+                // the controller and collateral checks below do nothing for a smart-only spend
+                if (preparedOp) return await sendSmartOnly()
+
                 // Controller + approval check before anything is prepared or
                 // signed. Once per spend: the replacement legs below read the
                 // controller through their own recovery.
@@ -427,32 +520,7 @@ export const useSpendBundle = () => {
                 }
 
                 // ─── smart-only ──────────────────────────────────────────────────
-                if (strategy === 'smart-only') {
-                    const calls: UserOpEncodedParams[] = []
-                    if (recipient) {
-                        calls.push({
-                            to: PEANUT_WALLET_TOKEN as Hex,
-                            value: 0n,
-                            data: encodeFunctionData({
-                                abi: erc20Abi,
-                                functionName: 'transfer',
-                                args: [recipient, requiredUsdcAmount],
-                            }),
-                        })
-                    }
-                    calls.push(...subsequentCalls)
-                    if (calls.length === 0) {
-                        throw new Error('useSpendBundle: smart-only path needs either recipient or subsequentCalls')
-                    }
-                    const { userOpHash, receipt } = await handleSendUserOpEncoded(calls, chainIdStr, {
-                        onBroadcastAttempt: (userOp) => {
-                            onBroadcast?.({ via: 'wallet', userOp })
-                            broadcastAttempted = true
-                        },
-                    })
-                    posthog.capture(ANALYTICS_EVENTS.CARD_WITHDRAW_SUCCEEDED, { strategy, kind })
-                    return { strategy, userOpHash, receipt }
-                }
+                if (strategy === 'smart-only') return await sendSmartOnly()
 
                 // ─── mixed ───────────────────────────────────────────────────────
                 // Pull the shortfall from collateral into the smart account, then

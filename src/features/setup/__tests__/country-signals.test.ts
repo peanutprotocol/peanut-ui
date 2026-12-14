@@ -9,6 +9,7 @@ const mockRawDeviceTag = jest.fn()
 const mockApiBaseUrl = jest.fn()
 const mockGetStoreCountry = jest.fn()
 let mockIpCountry: string | null = null
+let mockIpSource: 'edge' | 'ipapi' | null = null
 let mockIdentified = true
 
 jest.mock('posthog-js', () => ({
@@ -22,7 +23,9 @@ jest.mock('posthog-js', () => ({
 }))
 jest.mock('@/i18n/app/locale-store', () => ({ rawDeviceTag: () => mockRawDeviceTag() }))
 jest.mock('@/utils/capacitor', () => ({ getApiBaseUrl: () => mockApiBaseUrl() }))
-jest.mock('@/hooks/useGeoLocation', () => ({ useGeoLocation: () => ({ countryCode: mockIpCountry }) }))
+jest.mock('@/hooks/useGeoLocation', () => ({
+    useGeoLocation: () => ({ countryCode: mockIpCountry, source: mockIpSource }),
+}))
 jest.mock('@/utils/store-country', () => ({ getStoreCountry: () => mockGetStoreCountry() }))
 
 type Store = typeof import('../country-signals')
@@ -32,6 +35,7 @@ const originalFetch = global.fetch
 beforeEach(() => {
     jest.clearAllMocks()
     mockIpCountry = null
+    mockIpSource = null
     mockIdentified = true
     mockGetStoreCountry.mockResolvedValue(null)
     mockApiBaseUrl.mockReturnValue('')
@@ -215,7 +219,7 @@ it('falls back to an offered IP country when the edge country is not in the pick
     })
 })
 
-it('shares updates with the mounted hook without waiting for another screen', async () => {
+it('records ipCountry from useGeoLocation only when source is ipapi, never edge', async () => {
     // Use the same module registry for React and the hook; isolate only the store.
     jest.doMock('../country-signals', () => store)
     const { useSetupCountrySignals } =
@@ -223,7 +227,18 @@ it('shares updates with the mounted hook without waiting for another screen', as
     const { result, rerender } = renderHook(() => useSetupCountrySignals())
     await waitFor(() => expect(result.current.edgeSettled).toBe(true))
     expect(result.current.vercelIpCountry).toBe('AR')
+
+    // Edge result from useGeoLocation must not overwrite ipCountry (which is ipapi-only).
+    mockIpCountry = 'DE'
+    mockIpSource = 'edge'
+    act(() => {
+        rerender()
+    })
+    expect(result.current.ipCountry).toBeNull()
+
+    // Fallback result from ipapi is recorded as ipCountry.
     mockIpCountry = 'BR'
+    mockIpSource = 'ipapi'
     act(() => {
         rerender()
     })

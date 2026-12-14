@@ -21,6 +21,7 @@ import { PixWithdrawForm, type PixWithdrawAmountSeed } from '@/features/pix/comp
 import { PixWithdrawOutcome } from '@/features/pix/components/PixWithdrawOutcome'
 import { usePixRefusalMessage } from '@/features/pix/usePixRefusalMessage'
 import { usePixWithdrawSubmit } from '@/features/pix/usePixWithdrawSubmit'
+import { usePixPreparation } from '@/features/pix/usePixPreparation'
 import { WITHDRAW_BACK_FALLBACK_URL } from '@/features/withdraw/routes'
 import { TYPING_SETTLE_MS, usePixQuoteCurrency } from '@/features/pix/usePixQuoteCurrency'
 import { usePixPendingTransfer } from '@/features/pix/usePixPendingTransfer'
@@ -36,7 +37,7 @@ import { useSendFlowOrigin } from '@/hooks/useSendFlowOrigin'
 import { usePendingTransactions } from '@/hooks/wallet/usePendingTransactions'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
-import { pixApi, type PixKeyInfo } from '@/services/pix'
+import { pixApi, type PixKeyInfo, type PixWithdrawDisplay } from '@/services/pix'
 import { API_ERROR_CODES, wireErrorCode } from '@/services/api-error'
 import type { CapabilityRoute } from '@/types/capabilities'
 import { isAmountWithinBalance } from '@/utils/balance.utils'
@@ -206,9 +207,15 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
 
     const amount = pixWithdrawAmount(form)
     const request = pixKey && amount ? { pixKey, ...amount } : null
+    const previewKey = [PIX_WITHDRAW_PREVIEW, request]
+    // it asks the API to prepare the signature until its request spent its preparations (below)
+    const readPreview = (): Promise<PixWithdrawDisplay> =>
+        pixApi.previewWithdrawal(preparation.shouldPrepare(previewKey) ? request! : { ...request!, prepare: false })
+    // a focus or reconnect read would prepare again: while a preparation is held, the hook refreshes it
+    const unlessHeld = (): boolean => !preparation.holds()
     const preview = useQuery({
-        queryKey: [PIX_WITHDRAW_PREVIEW, request],
-        queryFn: () => pixApi.previewWithdrawal(request!),
+        queryKey: previewKey,
+        queryFn: readPreview,
         // The form shows it; once Confirm opened the ticket (`?intentId=`), the confirmed numbers stand.
         // Only once the field settled: `amountError` reads the field and the request lags it, so typing
         // over R$3 used to quote R$3 and show its refusal next to the minimum (Aleks, 16 Nov 2026).
@@ -217,6 +224,8 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
         enabled: formOpen && settled && !!request && !minimumError && !intentId && !pending,
         retry: false,
         staleTime: 30_000,
+        refetchOnWindowFocus: unlessHeld,
+        refetchOnReconnect: unlessHeld,
     })
 
     // a refused route or a paused provider since the screen loaded: the capabilities say where the user stands now
@@ -242,6 +251,14 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
     // ones the wallet signs; else the preview of the settled amount. Null while the amount still
     // changes or its quote is in flight, so Confirm and the exact rows wait for it.
     const display = submit.opened?.display ?? (settled ? (preview.data ?? null) : null)
+    // the review's preparation (TASK-25863): Confirm on a prepared review asks the passkey at once
+    const preparation = usePixPreparation({
+        review: display,
+        arrivedAt: preview.dataUpdatedAt,
+        idle: formOpen && submit.phase === 'idle',
+        request: previewKey,
+        read: readPreview,
+    })
     // the holder and bank, from any quote of this key or from the key step
     const named = submit.opened?.display ?? preview.data ?? null
     const holderName = named?.holderName ?? keyInfo?.holderName ?? null
@@ -404,7 +421,7 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
               ? { message: refusalMessage(preview.error), action: previewAction(wireErrorCode(preview.error)) }
               : fundsShort
                 ? { message: insufficient }
-                : reconfirm
+                : reconfirm || preparation.movedAgainstUser
                   ? { message: t('quoteMoved'), priority: 'attention' as const }
                   : null
 
@@ -479,6 +496,8 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
                 !hasPendingTransactions &&
                 // a ticked "Save to favorites" needs its name, as on the payment form
                 !pixKeySave.blocksPay &&
+                // the review is read again because its preparation aged out: the new figures come first
+                !preparation.refreshing &&
                 // the open ticket signs from its own numbers; only a new one needs the form's request
                 (submit.canSignOpened || (!submit.lockedAfterInit && !!request && !amountError))
             }
@@ -490,7 +509,7 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
                     method_type: route.provider,
                     country: 'brazil',
                 })
-                await submit.submit(request, preview.data)
+                await submit.submit(request, preview.data, preparation.take(preview.data))
             }}
         />
     )

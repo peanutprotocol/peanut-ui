@@ -10,7 +10,6 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { ACTION_METHODS, type PaymentMethod } from '@/constants/actionlist.consts'
-import { useGeoFilteredPaymentOptions } from '@/hooks/useGeoFilteredPaymentOptions'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
@@ -23,8 +22,8 @@ import { isAddress } from 'viem'
 import dynamic from 'next/dynamic'
 import { useTranslations } from 'next-intl'
 import { openBrazilPausedDrawer } from '@/features/brazil-pause/brazil-paused-drawer-store'
-import { usePixKeySend } from '@/features/pix/usePixKeySend'
-import { PIX_SEND_PATH } from '@/features/pix/pix.routes'
+import { pixSendTarget } from '@/features/pix/pixRoute.utils'
+import { usePixSendState } from '@/features/pix/usePixSendState'
 
 // Lazy — only needed for address/ENS recipients, and pulls the heavy
 // TokenSelector → wagmi config graph. Static-importing it bloats the common
@@ -43,8 +42,8 @@ export const SendRouterView = () => {
     const tCommon = useTranslations('common')
     const router = useRouter()
     const searchParams = useSearchParams()
-    // a withdraw route on Avenia sends to the key; else the pay:PIX_BR route says whether a Pix-key send can start
-    const pixKeySend = usePixKeySend()
+    // capabilities decide whether Send offers Pix and where tapping it leads
+    const { offered: pixOffered, pixKeySend } = usePixSendState()
     const isSendingByLink = searchParams.get('view') === 'link' || searchParams.get('createLink') === 'true'
     const isSendingToContacts = searchParams.get('view') === 'contacts'
     // direct send to a specific user — supports both:
@@ -100,13 +99,12 @@ export const SendRouterView = () => {
                 // forwarded here (TASK-23054).
                 router.push('/withdraw/crypto?method=crypto')
                 break
-            case 'pix':
-                // a withdraw route on Avenia pays any key: the Pix-key form of /withdraw/pix
-                if (pixKeySend.via === 'withdraw') return router.push(PIX_SEND_PATH)
-                if (pixKeySend.block) return openBrazilPausedDrawer(pixKeySend.block)
-                // navigate to pix send flow
-                router.push('/withdraw/manteca?method=pix&country=brazil')
+            case 'pix': {
+                const target = pixSendTarget(pixKeySend)
+                if (target.kind === 'paused-drawer') return openBrazilPausedDrawer(target.block)
+                router.push(target.href)
                 break
+            }
             default:
                 console.warn(`Unknown method id: ${methodId}`)
         }
@@ -116,9 +114,11 @@ export const SendRouterView = () => {
     // (leading bubbles per the SendLink board 17832:79996).
     // Mercado Pago is excluded here: it is a withdraw-to-OWN-account rail
     // (Manteca), so it does not belong in the send-to-others list (PR #2813
-    // review). It stays available in the /withdraw flow.
-    const extendedActionMethods = useMemo(() => {
-        return ACTION_METHODS.filter((method) => method.id !== 'mercadopago').map((method) => {
+    // review). Pix is gated on capabilities (TASK-25988), not IP geolocation.
+    const sendActionMethods = useMemo(() => {
+        return ACTION_METHODS.filter(
+            (method) => method.id !== 'mercadopago' && (method.id !== 'pix' || pixOffered)
+        ).map((method) => {
             // add identifier icon based on method id
             switch (method.id) {
                 case 'bank':
@@ -146,12 +146,7 @@ export const SendRouterView = () => {
                     return method
             }
         })
-    }, [t])
-
-    // filter send options based on geolocation
-    const { filteredMethods: geoFilteredMethods } = useGeoFilteredPaymentOptions({
-        methods: extendedActionMethods,
-    })
+    }, [pixOffered, t])
 
     // prepend peanut contacts option to the filtered methods
     const sendOptions = useMemo(() => {
@@ -164,8 +159,8 @@ export const SendRouterView = () => {
             soon: false,
         }
 
-        return [peanutContactsOption, ...geoFilteredMethods]
-    }, [geoFilteredMethods, t])
+        return [peanutContactsOption, ...sendActionMethods]
+    }, [sendActionMethods, t])
 
     // direct send to a specific recipient (native app uses /send?recipient=...).
     // Mirrors the web [...recipient] dispatch: an EVM address / ENS / a recipient

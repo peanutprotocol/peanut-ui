@@ -302,10 +302,10 @@
             "verifyDescriptionCorridorAdvisory": "Finish verifying to keep {corridor} available.",
             "tosTitle": "Accept terms of service",
             "tosDescription": "Accept our provider's terms to enable bank transfers.",
-            "tosDescriptionAdvisory": "Accept our payment partner's terms to keep bank transfers available.",
-            "tosSepaTitle": "Accept updated bank transfer provider terms",
-            "tosSepaDescription": "Accept our bank transfer provider's updated Terms of Service to enable euro and British pound bank transfers.",
-            "tosSepaDescriptionAdvisory": "Accept our bank transfer provider's updated Terms of Service to keep euro and British pound bank transfers available.",
+            "tosDescriptionAdvisory": "Accept our provider's terms to keep bank transfers available.",
+            "tosSepaTitle": "Accept updated provider terms",
+            "tosSepaDescription": "Accept our provider's updated terms of service to enable euro and British pound bank transfers.",
+            "tosSepaDescriptionAdvisory": "Accept our provider's updated terms of service to keep euro and British pound bank transfers available.",
             "corridors": {
                 "USD": "US dollar bank transfers",
                 "EUR": "Euro bank transfers",
@@ -2709,7 +2709,8 @@
                 "quoteExpired": "The quote took too long. Try again.",
                 "afterInit": "Check History before trying again.",
                 "quoteChanged": "The amount changed while it was quoted. Try again.",
-                "noRecord": "This browser cannot keep a record of this withdrawal, so it was not sent. Try another browser."
+                "noRecord": "This browser cannot keep a record of this withdrawal, so it was not sent. Try another browser.",
+                "notConfirmed": "We couldn't confirm this withdrawal. Nothing was sent. Tap Confirm to try again."
             },
             "changeKey": "Change key",
             "withdrawing": "Withdrawing"
@@ -3535,7 +3536,7 @@
         },
         "bridgeTos": {
             "title": "Accept terms",
-            "description": "Accept the provider's terms to turn on bank transfers.",
+            "description": "Accept our provider's terms to turn on bank transfers.",
             "lastStepDescription": "Last step: accept terms of service to unlock bank transfers in the US, Europe, and Mexico.",
             "errorTitle": "Could not load terms",
             "loadFailed": "Could not load terms. You can accept them later from your activity feed.",
@@ -4468,7 +4469,7 @@
             "identity_verification_review": "We sent your selfie and ID to our card partner. They're being reviewed.",
             "identity_verification_received": "We received your selfie and ID and are passing them to our card partner.",
             "bridge_tos_required": "Accept our payment partner's terms to continue.",
-            "bridge_tos_v2_required": "Accept the bank transfer provider's updated Terms of Service to enable euro and British pound bank transfers.",
+            "bridge_tos_v2_required": "Accept our provider's updated terms of service to enable euro and British pound bank transfers.",
             "bridge_processing": "Our payment partner is finishing your verification. This usually takes a few minutes, but in some cases it can take longer.",
             "verification_blocked": "Verification issue. Contact support for help.",
             "invalid_bank_postal_code": "We couldn’t use the postal code on your verified address.",
@@ -5571,7 +5572,6 @@
             "regulator": "Regulator and license",
             "terms": "Terms",
             "privacy": "Privacy",
-            "view": "View",
             "taxId": "Tax ID",
             "role": "Role",
             "programManager": "Program manager",

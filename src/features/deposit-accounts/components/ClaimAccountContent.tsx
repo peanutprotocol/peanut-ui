@@ -235,12 +235,10 @@ export function ClaimAccountContent({
                         {/* The terms the tap agrees to: the provider's own, named by
                             their title. It sits under the button, so the shell
                             reservation still clears the button. */}
-                        {providerId ? (
+                        {providerId && PROVIDERS[providerId].termsUrl && PROVIDERS[providerId].termsName ? (
                             <p className="text-center text-body-xs text-foreground-secondary">
                                 {t.rich('claim.providerTerms', {
-                                    termsName: PROVIDERS[providerId].termsName
-                                        ? tProvider(`termsName.${PROVIDERS[providerId].termsName}`)
-                                        : PROVIDERS[providerId].brand,
+                                    termsName: tProvider(`termsName.${PROVIDERS[providerId].termsName}`),
                                     terms: (chunks) => (
                                         <a
                                             href={PROVIDERS[providerId].termsUrl}

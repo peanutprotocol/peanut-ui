@@ -1867,8 +1867,9 @@ export function useQrPayFlowController(
         amountInputRevision,
         // controller-rotation quote handoff; on the Pix pay routes, a quote that moved before the signature
         quoteUpdatedNotice: isPixPay ? pixPayment.notice : quoteUpdatedNotice,
-        // a re-read of the price after funding holds Pay as a re-quote does
-        isQuoteRecovering: isQuoteRecovering || isPriceRechecking,
+        // a re-read of the price after funding, or of a Pix review whose preparation aged out, holds Pay
+        // as a re-quote does
+        isQuoteRecovering: isQuoteRecovering || isPriceRechecking || (isPixPay && pixPayment.isRefreshingQuote),
         cancelQuoteRecovery,
         // the wallet's spendable balance, surfaced here so views read ONE flow
         // object instead of re-calling useWallet next to it

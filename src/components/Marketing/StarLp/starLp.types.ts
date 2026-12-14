@@ -108,6 +108,8 @@ export interface StarLpCtaProps {
     children: ReactNode
     /** Analytics surface of the click. Star LPs leave it at STAR_LP; another page passes its own. */
     surface?: MigrationSurface
+    /** Optional width/layout override (e.g. `w-full` inside full-width tool cards). */
+    className?: string
 }
 
 export interface PhoneFrameProps {

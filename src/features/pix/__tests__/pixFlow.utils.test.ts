@@ -1,4 +1,6 @@
 import {
+    fundsPreparedCommitment,
+    quoteLeavesTimeToSend,
     pixDepositPhase,
     pixWithdrawAmount,
     pixShownRate,
@@ -242,5 +244,41 @@ describe('pixShownRate', () => {
         const shownUsd = Math.round(Number(usd) * 100) / 100
         const shownRate = Number(pixShownRate(display(usd, brl)))
         expect(Math.abs(shownUsd * shownRate - 0.75 - Number(brl))).toBeLessThan(0.005)
+    })
+})
+
+// TASK-25863: an op signed for a review's preparation funds only that commitment, and only with time to land
+describe('a prepared commitment', () => {
+    const sign = {
+        contractAddress: '0x10417734001162ea139e8b044dfe28dbb8b28ad0',
+        tokenAddress: '0xaf88d065e77c8cc2239327c5edb3a432268e5831',
+        payAmountUnits: '8062211',
+        commitmentId: '6aeb17ea29f84d1e9b0c3a5d7e2f1c08',
+    }
+
+    it('is funded by an open that names the same commitment, contract, token and amount, in any case', () => {
+        expect(
+            fundsPreparedCommitment(sign, {
+                ...sign,
+                contractAddress: '0x10417734001162Ea139e8b044DFe28DbB8B28ad0',
+                tokenAddress: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+            })
+        ).toBe(true)
+    })
+
+    it.each([
+        ['commitmentId', 'ffeb17ea29f84d1e9b0c3a5d7e2f1c08'],
+        ['contractAddress', '0x00000000000000000000000000000000000000c1'],
+        ['tokenAddress', '0x00000000000000000000000000000000000000d2'],
+        ['payAmountUnits', '8062212'],
+    ])('is not funded by an open with another %s', (field, value) => {
+        expect(fundsPreparedCommitment(sign, { ...sign, [field]: value })).toBe(false)
+    })
+
+    it('leaves only while Rhino’s quote has 15 s or more', () => {
+        const now = Date.parse('2026-12-12T12:00:00.000Z')
+        expect(quoteLeavesTimeToSend({ quoteExpiresAt: '2026-12-12T12:00:15.000Z' }, now)).toBe(true)
+        expect(quoteLeavesTimeToSend({ quoteExpiresAt: '2026-12-12T12:00:14.999Z' }, now)).toBe(false)
+        expect(quoteLeavesTimeToSend({ quoteExpiresAt: 'not a date' }, now)).toBe(false)
     })
 })

@@ -267,6 +267,9 @@ const mockSignSpend = jest.fn()
 jest.mock('@/hooks/wallet/useSignSpendBundle', () => ({
     useSignSpendBundle: () => ({ signSpend: mockSignSpend }),
 }))
+jest.mock('@/hooks/wallet/useSmartSpendPreparation', () => ({
+    useSmartSpendPreparation: () => ({ takePreparedSmartSpend: () => null }),
+}))
 jest.mock('@/hooks/wallet/useStaleSessionGuard', () => ({
     useStaleSessionGuard: () => jest.fn(),
 }))

@@ -6,7 +6,7 @@ import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import Card from '@/components/Global/Card'
 import { ProviderRow } from '@/components/Provider/ProviderRow'
 import { PROVIDERS } from '@/constants/providers.consts'
-import type { ProviderId } from '@/types/provider.types'
+import type { BridgeProviderId } from '@/types/provider.types'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
 
 /**
@@ -14,7 +14,7 @@ import { useKycControl } from '@/features/paperwork-verification/analytics'
  * the terms the next screen asks the user to accept, named by the document's
  * own title so a resident sees which entity's terms apply (TASK-23295).
  */
-export const BridgeTermsCard = ({ providerId }: { providerId: ProviderId }) => {
+export const BridgeTermsCard = ({ providerId }: { providerId: BridgeProviderId }) => {
     const { track } = useKycControl('tos', 'kyc_legacy')
     const t = useTranslations('provider')
     const provider = PROVIDERS[providerId]
@@ -28,12 +28,12 @@ export const BridgeTermsCard = ({ providerId }: { providerId: ProviderId }) => {
                 onDocumentClick={(document) => track(`provider_${document}`, 'tap')}
                 onOpenChange={(open) => track('provider_help', open ? 'open' : 'dismiss')}
             />
-            {provider.termsUrl && (
+            {provider.termsUrl && provider.termsName && (
                 <DataRow
                     label={t('field.terms')}
                     value={
                         <LinkButton href={provider.termsUrl} external icon onClick={() => track('terms', 'tap')}>
-                            {provider.termsName ? t(`termsName.${provider.termsName}`) : t('field.view')}
+                            {t(`termsName.${provider.termsName}`)}
                         </LinkButton>
                     }
                 />

@@ -24,6 +24,8 @@ interface DataRowProps {
     wrapValue?: boolean
     /** A sentence value (a card decline reason) sits under the label, full width and left-aligned, instead of a narrow right column. */
     stacked?: boolean
+    /** Optional class applied to the value text (e.g. font-mono for crypto addresses). */
+    valueClassName?: string
 }
 
 /**
@@ -48,6 +50,7 @@ export const DataRow = ({
     wrapLabel = false,
     wrapValue = false,
     stacked = false,
+    valueClassName,
 }: DataRowProps) => {
     const tooltipId = useId()
     return (
@@ -107,7 +110,8 @@ export const DataRow = ({
                     <span
                         className={twMerge(
                             'min-w-0 break-words',
-                            allowCopy && typeof value === 'string' && !wrapValue && 'ds-data-row-copyable-value'
+                            allowCopy && typeof value === 'string' && !wrapValue && 'ds-data-row-copyable-value',
+                            valueClassName
                         )}
                     >
                         {value}
