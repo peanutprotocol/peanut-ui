@@ -5135,6 +5135,33 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         }),
     },
+    'pix-activity-long-name': {
+        route: '/history',
+        about: 'Pix rows in Activity, one sent to a name too long for the line: every Pix logo stays in the same column.',
+        responses: {
+            'GET /users/history': {
+                entries: [
+                    AVENIA_PAID_DEPOSIT,
+                    {
+                        ...aveniaSend('COMPLETED'),
+                        recipientAccount: {
+                            ...aveniaSend('COMPLETED').recipientAccount,
+                            fullName: 'MARIA APARECIDA DOS SANTOS OLIVEIRA FERREIRA',
+                        },
+                        extraData: {
+                            ...aveniaSend('COMPLETED').extraData,
+                            pixPayout: {
+                                ...aveniaSend('COMPLETED').extraData.pixPayout,
+                                holderName: 'Maria Aparecida dos Santos Oliveira Ferreira',
+                            },
+                        },
+                    },
+                    aveniaQrEntry('COMPLETED'),
+                ],
+                hasMore: false,
+            },
+        },
+    },
     'pix-receipt-send': {
         route: `/history?tx=${AVENIA_SEND_ID}`,
         about: "The receipt of a Pix send to another person's key: the holder by name, the Pix key row punctuated, the raw key copied.",

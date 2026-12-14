@@ -19,6 +19,12 @@ describe('ListItem title', () => {
         expect(title).not.toHaveClass('truncate')
     })
 
+    it('keeps the leading slot at its size beside a long title', () => {
+        render(<ListItem title="A name far too long for one line" truncate leading={<img alt="Pix" />} />)
+        // an img with max-width 100% has no min width, so without shrink-0 a long title squeezes it
+        expect(screen.getByAltText('Pix').parentElement).toHaveClass('shrink-0')
+    })
+
     it('keeps a data title on one line when asked', () => {
         render(<ListItem title="0x28c6c06298d514db089934071355e5743bf21d60" truncate />)
         const title = screen.getByText('0x28c6c06298d514db089934071355e5743bf21d60')
