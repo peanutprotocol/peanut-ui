@@ -36443,10 +36443,20 @@
 														"type": "string"
 													},
 													"pauseReason": {
-														"enum": [
-															"information-request"
-														],
-														"type": "string"
+														"anyOf": [
+															{
+																"enum": [
+																	"information-request"
+																],
+																"type": "string"
+															},
+															{
+																"enum": [
+																	"waitlist"
+																],
+																"type": "string"
+															}
+														]
 													},
 													"pendingSince": {
 														"format": "date-time",
@@ -40333,6 +40343,12 @@
 																		"provider_setup_failed"
 																	],
 																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"bank_waitlist"
+																	],
+																	"type": "string"
 																}
 															]
 														},
@@ -40520,6 +40536,12 @@
 																{
 																	"enum": [
 																		"provider_setup_failed"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"bank_waitlist"
 																	],
 																	"type": "string"
 																}
@@ -40711,6 +40733,12 @@
 																		"provider_setup_failed"
 																	],
 																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"bank_waitlist"
+																	],
+																	"type": "string"
 																}
 															]
 														},
@@ -40898,6 +40926,12 @@
 																{
 																	"enum": [
 																		"provider_setup_failed"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"bank_waitlist"
 																	],
 																	"type": "string"
 																}
@@ -43327,6 +43361,12 @@
 												{
 													"enum": [
 														"provider_setup_failed"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"bank_waitlist"
 													],
 													"type": "string"
 												}
