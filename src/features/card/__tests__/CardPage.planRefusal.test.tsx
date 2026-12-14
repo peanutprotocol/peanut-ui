@@ -112,7 +112,7 @@ describe('CardPage — a card the plan does not send to Rain', () => {
 
         expect(
             screen.getByText(
-                'This ID isn’t accepted here. Verify again with an ID issued where you live, like a national ID or residence permit. QR payments pause during the check.'
+                "This ID isn't accepted here. Verify again with an ID issued where you live, like a national ID or residence permit. QR payments may pause during the check."
             )
         ).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'Upload identity documents' }))

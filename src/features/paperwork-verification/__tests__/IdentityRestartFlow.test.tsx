@@ -35,12 +35,25 @@ jest.mock('@/app/actions/kyc-workflow', () => ({
     startKycDocumentReplacement: jest.fn(),
 }))
 const mockFetchUser = jest.fn(async () => {})
+let mockRestartPending = false
+const mockLegacyHandleRestartIdentity = jest.fn(async () => {})
 let mockCapabilities: UserCapabilities | undefined
 const approved = (country: string) => ({ country, status: 'VERIFIED' as const, updatedAt: null })
 const declared = (country: string) => ({ country, status: 'UNVERIFIED', updatedAt: null, secondCountry: null })
 let mockResidence: { verified: ReturnType<typeof approved> | null; declared: ReturnType<typeof declared> | null }
+jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
+    useMultiPhaseKycFlow: () => ({
+        handleRestartIdentity: mockLegacyHandleRestartIdentity,
+        isLoading: false,
+        error: null,
+    }),
+}))
+jest.mock('@/components/Kyc/SumsubKycModals', () => ({
+    SumsubKycModals: () => <div data-testid="legacy-sumsub-modals" />,
+}))
 jest.mock('@/context/authContext', () => ({
-    useOptionalAuth: () => null,
+    useOptionalAuth: () =>
+        mockRestartPending ? { user: { identityVerification: { status: 'verified', restartPending: true } } } : null,
     useAuth: () => ({
         fetchUser: mockFetchUser,
         user: {
@@ -131,6 +144,7 @@ const renderFlow = (onExit = jest.fn()) =>
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockRestartPending = false
     mockCapabilities = undefined
     mockResidence = { verified: approved('PT'), declared: declared('PT') }
     jest.mocked(getKycDetails).mockResolvedValue({
@@ -383,6 +397,15 @@ describe('IdentityRestartFlow', () => {
         renderFlow()
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'))
         expect(mockReplacement).not.toHaveBeenCalled()
+    })
+
+    it('resumes an open legacy restart in place when no paperwork replacement plan exists (TASK-25960)', async () => {
+        mockRestartPending = true
+        mockPlan.mockResolvedValue(null)
+        renderFlow()
+        expect(await screen.findByTestId('legacy-sumsub-modals')).toBeInTheDocument()
+        await waitFor(() => expect(mockLegacyHandleRestartIdentity).toHaveBeenCalledTimes(1))
+        expect(mockReplace).not.toHaveBeenCalled()
     })
 
     it('a failed load offers a retry', async () => {

@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense } from 'react'
+import { Suspense, useState } from 'react'
 import { parseAsStringEnum, useQueryState } from 'nuqs'
 import { useOptionalAuth } from '@/context/authContext'
 import { useKycDegraded } from '@/hooks/useKycDegraded'
@@ -29,13 +29,25 @@ function VerifyPage() {
     const [step] = useQueryState('step')
     const [reason] = useQueryState('reason', parseAsStringEnum(['residence_not_supported'] as const))
     const auth = useOptionalAuth()
+    const [latchedRestart, setLatchedRestart] = useState(false)
+    const [completedRestart, setCompletedRestart] = useState(false)
+    const leavingRestart = Boolean(feature) || mode === 'reverify' || step === 'review'
+    if (leavingRestart && (latchedRestart || (step === 'review' && !completedRestart))) {
+        if (latchedRestart) setLatchedRestart(false)
+        if (step === 'review' && !completedRestart) setCompletedRestart(true)
+    }
     // An unsubmitted identity restart keeps `status: 'verified'` so working rails stay open,
-    // but opening /verify must resume the open ID check instead of showing "ID verified" (TASK-25960).
-    const openRestart =
+    // but opening bare /verify must resume the open ID check instead of showing "ID verified" (TASK-25960).
+    // Latch once entered so background /users/me refetches cannot tear down an active Sumsub session,
+    // and never re-enter after handing off to step=review while cached restartPending clears.
+    const shouldEnterOpenRestart =
         !feature &&
         mode !== 'reverify' &&
-        step !== 'review' &&
+        !step &&
+        !completedRestart &&
         auth?.user?.identityVerification?.restartPending === true
+    if (shouldEnterOpenRestart && !latchedRestart) setLatchedRestart(true)
+    const openRestart = !leavingRestart && (latchedRestart || shouldEnterOpenRestart)
     const exit = useSafeBack('/home')
     const degraded = useKycDegraded()
     if (reason === 'residence_not_supported') return <ResidenceNotSupportedScreen onBack={exit} />
