@@ -4240,7 +4240,7 @@
             },
             "midpoint": {
                 "restartTitle": "Verifique com outro documento",
-                "restartDescription": "Escolha o documento que você vai usar agora. Depois tire fotos dele e uma selfie rápida.",
+                "restartDescription": "Escolha o documento para enviar com uma selfie. Os pagamentos com QR ficam pausados até a análise.",
                 "privacy": "A Sumsub cuida dos seus documentos com segurança.",
                 "failed": "Não conseguimos iniciar a verificação. Tente de novo.",
                 "unavailable": "Não conseguimos mostrar os documentos agora. Tente mais tarde.",
@@ -4448,7 +4448,7 @@
             "bridge_answers_rejected": "Nosso parceiro de pagamentos não pôde aceitar uma das suas respostas. Responda às perguntas novamente.",
             "requirements_missing": "Para abrir suas contas bancárias, nosso parceiro de pagamentos precisa de um comprovante de endereço, como um extrato bancário ou uma conta de consumo recente. Envie e terminaremos de configurá-las automaticamente.",
             "requirements_in_review": "Estamos analisando seu comprovante de endereço. Suas contas bancárias serão abertas assim que ele for aprovado.",
-            "identity_document_insufficient": "O documento que você usou na verificação não pode ser usado para esta conta. Verifique novamente com outro documento de identidade.",
+            "identity_document_insufficient": "Este documento não é aceito aqui. Verifique novamente com um documento emitido onde você mora, como um documento nacional ou autorização de residência. Os pagamentos com QR ficam pausados durante a análise.",
             "requirements_uncollectable": "Nosso parceiro de pagamentos precisa de algo que não conseguimos coletar no app. Fale com o suporte e terminaremos a configuração com você.",
             "proof_of_address": "Precisamos de um comprovante de residência válido.",
             "source_of_funds": "Precisamos de informações sobre a origem dos seus fundos.",
@@ -4493,7 +4493,7 @@
             "residence_bank_restricted": "Transferências bancárias não estão disponíveis para residentes do seu país. Seu dinheiro está seguro. Você pode sacá-lo como cripto a qualquer momento.",
             "identity_region_restricted": "Nosso parceiro de verificação não aceita documentos emitidos no seu país. Enviar de novo não vai mudar o resultado.",
             "identity_document_missing": "Precisamos de um documento de identidade e uma selfie para concluir sua verificação.",
-            "document_country_unsupported": "O documento que você usou na verificação não pode ser usado para esta conta. Verifique novamente com outro documento de identidade.",
+            "document_country_unsupported": "Este documento não é aceito aqui. Verifique novamente com um documento emitido onde você mora, como um documento nacional ou autorização de residência. Os pagamentos com QR ficam pausados durante a análise.",
             "card_unavailable_for_verification": "Indisponível com a verificação atual",
             "local_tax_id_missing": "Precisa de um número fiscal: CPF no Brasil, CUIT, CUIL ou DNI na Argentina",
             "under_minimum_age": "Somente a partir de 18 anos",
@@ -5798,7 +5798,8 @@
             "start": "Começar",
             "inReview": "Documentos em análise. Nada a fazer por enquanto.",
             "retake": "É preciso tirar outra selfie.",
-            "notAccepted": "Os documentos não foram aceitos."
+            "notAccepted": "Os documentos não foram aceitos.",
+            "restartPending": "Conclua sua nova verificação de identidade."
         },
         "status": {
             "gettingReady": "Em preparação",

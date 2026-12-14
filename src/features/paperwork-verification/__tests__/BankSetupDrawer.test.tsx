@@ -17,6 +17,7 @@ const props = {
     onOpenChange: jest.fn(),
     onAccept: jest.fn(),
     onRetry: jest.fn(),
+    onContinueIdCheck: jest.fn(),
 }
 const copy = messages.kyc.paperworkVerification
 
@@ -43,4 +44,12 @@ it("Bridge's terms: the sentence with the links, and Accept", () => {
     expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', US.terms)
     fireEvent.click(screen.getByRole('button', { name: messages.kyc.bridgeTerms.accept }))
     expect(props.onAccept).toHaveBeenCalledTimes(1)
+})
+
+it('an open ID restart explains that identity must finish and Continue calls onContinueIdCheck', () => {
+    renderWithIntl(<BankSetupDrawer {...props} documents={null} outcome="restart_pending" />)
+    expect(screen.getByText(copy.activation.identityRequired)).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('bank-setup-restart_pending'))
+    expect(props.onContinueIdCheck).toHaveBeenCalledTimes(1)
+    expect(props.onAccept).not.toHaveBeenCalled()
 })
