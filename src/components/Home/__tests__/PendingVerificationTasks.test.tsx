@@ -217,13 +217,13 @@ describe('PendingVerificationTasks', () => {
         mockNextActions = [tosAction, sepaTosAction]
         render(<PendingVerificationTasks />)
         expect(screen.getByText('Accept terms of service')).toBeInTheDocument()
-        expect(screen.getByText('Accept updated bank transfer provider terms')).toBeInTheDocument()
+        expect(screen.getByText('Accept updated provider terms')).toBeInTheDocument()
 
         act(() => {
             markBridgeTosAccepted('user-1', 'accept-tos')
         })
         expect(screen.queryByText('Accept terms of service')).not.toBeInTheDocument()
-        expect(screen.getByText('Accept updated bank transfer provider terms')).toBeInTheDocument()
+        expect(screen.getByText('Accept updated provider terms')).toBeInTheDocument()
     })
 
     it('with BOTH ToS variants pending, each row opens the one terms step', () => {
