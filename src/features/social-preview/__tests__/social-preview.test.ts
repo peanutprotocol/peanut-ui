@@ -10,6 +10,39 @@ const images = (value: unknown) => value as Image[]
 const tokenOf = (url: string) => new URL(url, 'https://peanut.me').searchParams.get('t')!
 
 describe('socialPreview', () => {
+    afterEach(() => jest.restoreAllMocks())
+
+    it('serves PR preview images from the deployment that sealed them, for both social tags', () => {
+        jest.replaceProperty(process, 'env', {
+            ...process.env,
+            VERCEL_ENV: 'preview',
+            VERCEL_GIT_COMMIT_REF: 'feat/social-previews',
+            VERCEL_URL: 'peanut-wallet-qa.vercel.app',
+            NEXT_PUBLIC_BASE_URL: 'https://staging.peanut.me',
+        })
+        const preview = socialPreview({ kind: 'default', locale: 'en' })
+        const [og] = images(preview.openGraph!.images)
+        const [twitter] = images(preview.twitter!.images)
+        expect(new URL(og.url).origin).toBe('https://peanut-wallet-qa.vercel.app')
+        expect(twitter.url).toBe(og.url)
+        expect(openCard(tokenOf(og.url), 'page')).toMatchObject({ t: 'default', locale: 'en' })
+    })
+
+    it.each([
+        ['staging', 'preview', 'dev', 'peanut-wallet-staging.vercel.app'],
+        ['production', 'production', 'main', 'peanut-wallet-prod.vercel.app'],
+        ['local preview', 'preview', 'feat/social-previews', undefined],
+    ])('leaves %s images relative to the canonical metadata base', (_name, env, branch, host) => {
+        jest.replaceProperty(process, 'env', {
+            ...process.env,
+            VERCEL_ENV: env,
+            VERCEL_GIT_COMMIT_REF: branch,
+            VERCEL_URL: host,
+        })
+        const preview = socialPreview({ kind: 'default', locale: 'en' })
+        expect(images(preview.openGraph!.images)[0].url).toMatch(/^\/api\/og\/page\?t=/)
+    })
+
     it.each(FIXTURES.map(({ id, subject }) => [id, subject] as const))(
         '%s carries Open Graph and Twitter tags with one image',
         (_id, subject) => {
