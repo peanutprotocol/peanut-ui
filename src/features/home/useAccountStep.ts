@@ -1,11 +1,12 @@
 'use client'
 
 import { useAuth } from '@/context/authContext'
+import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccounts'
 import { useDepositGateRemediation } from '@/features/deposit-accounts/useDepositGateRemediation'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
 import { accountEntry, entryAction, UNKNOWN_REPORT } from '@/features/kyc-features/report'
-import { isNonUnifiedBridgeAction } from '@/utils/capability-gate'
+import { getGateReasonCode, isNonUnifiedBridgeAction } from '@/utils/capability-gate'
 import { corridorOf } from '@/features/verification/accountsDrawerModel'
 import { useVerificationDrawer, type AccountCurrency } from '@/features/verification/verificationDrawerParams'
 import { useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
@@ -48,8 +49,30 @@ export function useAccountStep(enabled: boolean) {
                 resolveGate({ kind: 'accept-tos', userMessage: null }, corridor)
                 return
             }
-            if (action?.kind === 'restart-identity') verifyCorridor(corridor, action)
-            else resolveGate(gates[corridor], corridor)
+            if (action?.kind === 'restart-identity') {
+                verifyCorridor(corridor, action)
+                return
+            }
+            const gate = gates[corridor]
+            const isBankPostalCorrection =
+                !!gate &&
+                DEPOSIT_RAILS[corridor].provider === 'bridge' &&
+                getGateReasonCode(gate) === 'invalid_bank_postal_code'
+            // resolveGate returns early for loading/ready/pending/waiting-on-provider; open the accounts drawer
+            // instead so a tap while gates are loading or syncing never silently drops
+            if (
+                !gate ||
+                (!isBankPostalCorrection &&
+                    (gate.kind === 'loading' ||
+                        gate.kind === 'ready' ||
+                        gate.kind === 'pending' ||
+                        gate.kind === 'waiting-on-provider'))
+            ) {
+                if (feature === 'local') void openDrawer('account', currency as AccountCurrency)
+                else void openDrawer('accounts')
+                return
+            }
+            resolveGate(gate, corridor)
         },
         [acceptedTosKeys, gates, openDrawer, report, resolveGate, resolvedNextActions, verifyCorridor]
     )

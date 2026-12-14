@@ -27,6 +27,7 @@ import {
     getOfframpConfigFromAccount,
 } from '@/utils/bridge.utils'
 import { getBridgeChainName, getBridgeTokenName } from '@/utils/bridge-accounts.utils'
+import { resolveBridgeTosActionKey } from '@/utils/bridge-tos.utils'
 import { generateKeysFromString, getParamsFromLink } from '@/utils/peanut-link.utils'
 import { getContractAddress } from '@/utils/peanut-claim.utils'
 import { addBankAccount } from '@/app/actions/users'
@@ -116,7 +117,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     // primitive. The bank-claim gate only fires for logged-in users (guest claims
     // leverage the sender's KYC and bypass `gate` entirely below), so this reads
     // the *claimer's* own capabilities. See utils/capability-gate.ts.
-    const { gateFor, nextActions } = useCapabilities()
+    const { capabilities, gateFor, nextActions } = useCapabilities()
     const bankRegionIntent = useBankRegionIntent()
     const bridgeProviderId = useBridgeProviderId()
     const { banking: isBankRestricted } = useResidenceRestrictions()
@@ -712,6 +713,12 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                         <BridgeTosStep
                             visible={showBridgeTos}
                             country={bankRailCountry ?? selectedCountry?.id}
+                            actionKey={resolveBridgeTosActionKey({
+                                capabilities,
+                                nextActions,
+                                currency: selectedCountry?.currency,
+                                country: bankRailCountry ?? selectedCountry?.id,
+                            })}
                             onComplete={() => {
                                 hideTos()
                                 handleCreateOfframpAndClaim(localBankDetails)

@@ -13,7 +13,11 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
  * user auto-refresh.
  */
 import React from 'react'
-import { screen, fireEvent } from '@testing-library/react'
+import { screen, fireEvent, act } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { USER } from '@/constants/query.consts'
+import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
+import { __resetBridgeTosAcceptedForTests, markBridgeTosAccepted } from '@/hooks/useBridgeTosAccepted'
 import { renderWithIntl as render } from '@/test-utils/intl'
 import type { NextAction, RailCapability } from '@/types/capabilities'
 import PendingVerificationTasks from '../PendingVerificationTasks'
@@ -89,8 +93,13 @@ jest.mock('@/utils/general.utils', () => ({
     getUserPreferences: () => ({ pendingVerificationTasksDismissed: mockStoredDismissal }),
     updateUserPreferences: (userId: string, prefs: Record<string, unknown>) => mockUpdatePreferences(userId, prefs),
 }))
+let lastBridgeTosProps: { visible: boolean; actionKey?: string; country?: string; onAccepted?: () => void } | null =
+    null
 jest.mock('@/components/Kyc/BridgeTosStep', () => ({
-    BridgeTosStep: (props: { visible: boolean }) => (props.visible ? <div data-testid="tos-step" /> : null),
+    BridgeTosStep: (props: { visible: boolean; actionKey?: string; country?: string; onAccepted?: () => void }) => {
+        lastBridgeTosProps = props
+        return props.visible ? <div data-testid="tos-step" /> : null
+    },
 }))
 jest.mock('@/utils/capacitor', () => ({
     isNativeBridge: () => false,
@@ -138,6 +147,8 @@ const hostedAction: NextAction = {
 
 describe('PendingVerificationTasks', () => {
     beforeEach(() => {
+        __resetBridgeTosAcceptedForTests()
+        lastBridgeTosProps = null
         mockNextActions = []
         mockRails = []
         mockBankInformationRequest = undefined
@@ -178,13 +189,41 @@ describe('PendingVerificationTasks', () => {
         expect(container).toBeEmptyDOMElement()
     })
 
-    it('accept-tos task opens BridgeTosStep', () => {
+    it('accept-tos task opens BridgeTosStep with its actionKey, country, and cache invalidation', () => {
+        const queryClient = new QueryClient()
+        const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries')
         mockNextActions = [sepaTosAction]
-        render(<PendingVerificationTasks />)
+        render(
+            <QueryClientProvider client={queryClient}>
+                <PendingVerificationTasks />
+            </QueryClientProvider>
+        )
 
         expect(screen.getByText('Accept updated provider terms')).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: /review terms/i }))
         expect(screen.getByTestId('tos-step')).toBeInTheDocument()
+        expect(lastBridgeTosProps?.actionKey).toBe('accept-tos:sepa')
+        expect(lastBridgeTosProps?.country).toBe('EU')
+
+        act(() => {
+            lastBridgeTosProps?.onAccepted?.()
+        })
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [USER] })
+        expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
+        queryClient.clear()
+    })
+
+    it('hides only the accepted accept-tos task immediately while keeping distinct variants visible', () => {
+        mockNextActions = [tosAction, sepaTosAction]
+        render(<PendingVerificationTasks />)
+        expect(screen.getByText('Accept terms of service')).toBeInTheDocument()
+        expect(screen.getByText('Accept updated bank transfer provider terms')).toBeInTheDocument()
+
+        act(() => {
+            markBridgeTosAccepted('user-1', 'accept-tos')
+        })
+        expect(screen.queryByText('Accept terms of service')).not.toBeInTheDocument()
+        expect(screen.getByText('Accept updated bank transfer provider terms')).toBeInTheDocument()
     })
 
     it('with BOTH ToS variants pending, each row opens the one terms step', () => {
@@ -523,6 +562,8 @@ describe('PendingVerificationTasks — a card application waiting on a document'
     const rainHosted: NextAction = { key: 'rain-hosted', kind: 'rain-hosted', purpose: 'rain-card' }
 
     beforeEach(() => {
+        __resetBridgeTosAcceptedForTests()
+        lastBridgeTosProps = null
         mockNextActions = []
         mockRails = []
         mockRouterPush.mockReset()
@@ -734,6 +775,8 @@ describe('PendingVerificationTasks — active bank account advisory information 
     }
 
     beforeEach(() => {
+        __resetBridgeTosAcceptedForTests()
+        lastBridgeTosProps = null
         mockNextActions = []
         mockRails = [enabledUsdRail]
         mockStoredDismissal = undefined

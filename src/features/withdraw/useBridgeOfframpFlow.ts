@@ -792,6 +792,7 @@ export function useBridgeOfframpFlow() {
             : undefined,
         // gate + modal surface
         gate,
+        capabilities,
         nextActions,
         sumsubFlow,
         showKycModal,

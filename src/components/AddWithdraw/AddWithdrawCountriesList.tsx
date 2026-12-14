@@ -55,6 +55,7 @@ import {
 } from '@/utils/capability-gate'
 import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
 import { railJurisdictionForBank } from '@/utils/bridge.utils'
+import { resolveBridgeTosActionKey } from '@/utils/bridge-tos.utils'
 import { useBankRegionIntent } from '@/hooks/useBankRegionIntent'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { providerForRegionIntent } from '@/utils/regions.utils'
@@ -270,7 +271,7 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
     // second-country enrollment, a still-provisioning rail) can't re-block
     // them. The prior unscoped `isBankRailUnderReview` check did exactly that
     // and dead-ended ready users behind a "You're all set / Go back" modal.
-    const { gateFor, nextActions } = useCapabilities()
+    const { capabilities, gateFor, nextActions } = useCapabilities()
     const bankRegionIntent = useBankRegionIntent()
     const bridgeProviderId = useBridgeProviderId()
     const bankCountry = useMemo(() => railJurisdictionForBank(currentCountry?.id), [currentCountry?.id])
@@ -651,6 +652,12 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
             <BridgeTosStep
                 visible={showBridgeTos}
                 country={currentCountry?.id}
+                actionKey={resolveBridgeTosActionKey({
+                    capabilities,
+                    nextActions: modalNextActions,
+                    currency: currentCountry?.currency,
+                    country: bankCountry ?? currentCountry?.id,
+                })}
                 onComplete={() => {
                     hideTos()
                     const replay = pendingAfterTosRef.current

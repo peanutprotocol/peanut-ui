@@ -10,7 +10,12 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import { BridgeTosStep } from '@/components/Kyc/BridgeTosStep'
 import { BridgeSelfieChoiceDrawer } from '@/components/Kyc/BridgeSelfieChoiceDrawer'
 import { useAuth } from '@/context/authContext'
+import { USER } from '@/constants/query.consts'
+import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
+import { applyBridgeTosAccepted, useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
+import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient'
 import { useCapabilities } from '@/hooks/useCapabilities'
+import { bridgeTosCountryForAction } from '@/utils/bridge-tos.utils'
 import { useDocumentRequestFlow } from '@/hooks/useDocumentRequestFlow'
 import type { NextAction } from '@/types/capabilities'
 import {
@@ -136,6 +141,7 @@ function PendingTasksContent({
     const tIdentity = useTranslations('identity')
     const tVerification = useTranslations('verification')
     const { nextActions, capabilities } = useCapabilities()
+    const queryClient = useOptionalQueryClient()
     const locale = useLocale()
     const { user } = useAuth()
     const [localTosTask, setLocalTosTask] = useState<NextAction | null>(null)
@@ -153,12 +159,14 @@ function PendingTasksContent({
     const [storedDismissals, setStoredDismissals] = useState<{ forUserId: string; keys: string[] } | null>(null)
 
     const userId = user?.user?.userId
-    const report = capabilities.features
+    const acceptedTosKeys = useAcceptedBridgeTosKeys(userId)
+    const report = applyBridgeTosAccepted(capabilities.features, nextActions, acceptedTosKeys)
     const homeTasks = placement === 'home' ? selectHomeTasks(nextActions, report) : null
     // Home: an account's own step shows only while no account works (TASK-25133, spec 6.2)
-    const baseTasks = homeTasks
+    const rawBaseTasks = homeTasks
         ? homeDueTasks(homeTasks.largeTasks, report ?? UNKNOWN_REPORT)
         : selectBridgeTasks(nextActions, report)
+    const baseTasks = rawBaseTasks.filter((task) => !(task.kind === 'accept-tos' && acceptedTosKeys.has(task.key)))
     const bankRequest = report?.bank.informationRequest
     const profileInfoTask = placement === 'profile' ? bankInformationRequestTask(report) : null
     const tasks = profileInfoTask ? [...baseTasks, profileInfoTask] : baseTasks
@@ -274,6 +282,10 @@ function PendingTasksContent({
     )
 
     const closeTos = useCallback(() => setActiveTosTask(null), [setActiveTosTask])
+    const handleTosAccepted = useCallback(() => {
+        void queryClient?.invalidateQueries({ queryKey: [USER] })
+        void queryClient?.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
+    }, [queryClient])
 
     // Advisory tasks (future-dated, rails still usable) are about KEEPING
     // access; blocking tasks are about ENABLING it — don't tell a blocked user
@@ -466,7 +478,16 @@ function PendingTasksContent({
 
             {!hostedFlows && documentFlow.modals}
 
-            {!hostedFlows && activeTosTask && <BridgeTosStep visible onComplete={closeTos} onSkip={closeTos} />}
+            {!hostedFlows && activeTosTask && (
+                <BridgeTosStep
+                    visible
+                    country={bridgeTosCountryForAction(activeTosTask)}
+                    actionKey={activeTosTask.key}
+                    onAccepted={handleTosAccepted}
+                    onComplete={closeTos}
+                    onSkip={closeTos}
+                />
+            )}
 
             <BridgeSelfieChoiceDrawer
                 open={!!choiceTask}

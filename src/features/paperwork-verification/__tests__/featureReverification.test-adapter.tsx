@@ -232,11 +232,14 @@ export async function mountFeatureGate(fixture: Fixture) {
     }
     const view = render(tree())
     await act(async () => {})
-    await act(async () => {
-        fireEvent.click(screen.getByTestId(conflict ? 'kyc-activation-continue' : 'feature-reverification-open'))
-    })
+    if (conflict) {
+        await act(async () => {
+            fireEvent.click(screen.getByTestId('kyc-activation-continue'))
+        })
+    }
 
     const tapStart = () => fireEvent.click(screen.getByTestId('verify-reverification-start'))
+    const tapGate = () => fireEvent.click(screen.getByTestId('feature-reverification-open'))
     const requestInFlight = () => {
         if (!pending) throw new Error('No re-verification request pending')
         const request = pending
@@ -253,6 +256,21 @@ export async function mountFeatureGate(fixture: Fixture) {
             routeVersion += 1
             await act(async () => view.rerender(tree()))
             await screen.findByTestId('verify-reverification-start')
+        },
+        syncRoute: async () => {
+            routeVersion += 1
+            await act(async () => view.rerender(tree()))
+        },
+        tapGateStart: async () => {
+            await act(async () => {
+                tapGate()
+            })
+        },
+        doubleTapGateStart: async () => {
+            await act(async () => {
+                tapGate()
+                tapGate()
+            })
         },
         doubleTapStart: async () => {
             await act(async () => {

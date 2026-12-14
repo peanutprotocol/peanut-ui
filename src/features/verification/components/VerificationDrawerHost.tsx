@@ -422,6 +422,7 @@ function VerificationDrawers() {
                                         setBankSetup(null)
                                         go(CLAIM_HREF(corridor))
                                     }}
+                                    onDone={() => setBankSetup(null)}
                                 />
                             )
                         }

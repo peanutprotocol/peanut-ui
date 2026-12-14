@@ -11,8 +11,7 @@ import { FeatureReadyScreen, FeatureSettingUpScreen } from './components/StatusS
 import { useKycControl } from './analytics'
 import type { FeatureReportEntry } from '@/types/capabilities'
 import type { FeatureReverificationEntry } from '@/app/actions/types/kyc-reverification.types'
-import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
-import { LinkButton } from '@/components/0_Bruddle/LinkButton'
+import { FeatureReverificationInvitation } from './FeatureReverificationInvitation'
 
 export function KycFeatureActivationStatus({
     feature,
@@ -24,6 +23,7 @@ export function KycFeatureActivationStatus({
     onRetry,
     onBack,
     reverification,
+    onReverificationResolved,
 }: {
     /** The feature whose words the screen shows; the Pix screens show local's for `pix`. */
     feature: Exclude<KycActivationFeature, 'pix'>
@@ -36,6 +36,7 @@ export function KycFeatureActivationStatus({
     onRetry: () => void
     onBack: () => void
     reverification?: FeatureReverificationEntry | null
+    onReverificationResolved?: () => void
 }) {
     const t = useTranslations('kyc.paperworkVerification')
     const controls = useKycControl('feature-status', 'kyc_status')
@@ -45,32 +46,10 @@ export function KycFeatureActivationStatus({
         (result?.kind === 'conflict' && result.code === 'feature_reverification_required' ? result.entry : null)
     if (entry)
         return (
-            <VerifyHeroLayout
-                statusTone="warning"
-                screenId="feature-reverification-invitation"
-                pose="thinking"
+            <FeatureReverificationInvitation
+                entry={entry}
                 onBack={onBack}
-                title={t('reverify.inviteTitle')}
-                description={t(
-                    entry.feature === 'card'
-                        ? 'reverify.inviteCard'
-                        : entry.feature === 'bank'
-                          ? 'reverify.inviteBank'
-                          : 'reverify.inviteLocal'
-                )}
-                footer={
-                    <VerifyFooter
-                        actions={
-                            <LinkButton
-                                data-testid="feature-reverification-open"
-                                className="w-full"
-                                href={featureReverificationPath(entry, currentReverificationDestination())}
-                            >
-                                {t('continue')}
-                            </LinkButton>
-                        }
-                    />
-                }
+                onResolved={onReverificationResolved ?? onRetry}
             />
         )
     const report = accountStatus ?? (result?.kind === 'report' ? result.report : null)

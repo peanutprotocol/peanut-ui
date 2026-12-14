@@ -1,13 +1,22 @@
 import React from 'react'
-import { screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import { KycFeatureActivationStatus } from '@/features/paperwork-verification/KycFeatureActivationStatus'
+import { startFeatureReverification } from '@/app/actions/kyc-reverification'
 import type { FeatureReportEntry } from '@/types/capabilities'
 
+const mockPush = jest.fn()
+const mockReplace = jest.fn()
 jest.mock('next/navigation', () => ({
-    useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
-    usePathname: () => '/verify',
+    useRouter: () => ({ push: mockPush, replace: mockReplace, back: jest.fn() }),
+    usePathname: () => '/add-money',
     useSearchParams: () => new URLSearchParams(),
+}))
+jest.mock('@/context/authContext', () => ({
+    useAuth: () => ({ user: { user: { userId: 'sim-user' } }, fetchUser: jest.fn() }),
+}))
+jest.mock('@/app/actions/kyc-reverification', () => ({
+    startFeatureReverification: jest.fn(),
 }))
 jest.mock('@/features/paperwork-verification/analytics', () => ({
     useKycControl: () => ({ track: jest.fn() }),
@@ -75,5 +84,62 @@ describe('KycFeatureActivationStatus state simulation (no false ready screen)', 
             expect(screen.getByTestId('feature-ready')).toHaveTextContent('bank')
             unmount()
         }
+    })
+
+    it('renders reverification invitation with primary Verify identity button and Not now link without auto-starting', () => {
+        jest.mocked(startFeatureReverification).mockClear()
+        const onBack = jest.fn()
+        renderWithIntl(
+            <KycFeatureActivationStatus
+                feature="bank"
+                result={null}
+                reverification={{
+                    kind: 'reverify_for_feature',
+                    feature: 'bank',
+                    targetProvider: 'BRIDGE',
+                    attemptId: null,
+                }}
+                isLoading={false}
+                onRetry={jest.fn()}
+                onBack={onBack}
+            />
+        )
+        expect(startFeatureReverification).not.toHaveBeenCalled()
+        const primary = screen.getByTestId('feature-reverification-open')
+        expect(primary.tagName).toBe('BUTTON')
+        expect(primary).toHaveTextContent('Verify identity')
+        const notNow = screen.getByTestId('feature-reverification-not-now')
+        expect(notNow).toHaveTextContent('Not now')
+        fireEvent.click(notNow)
+        expect(onBack).toHaveBeenCalledTimes(1)
+        expect(startFeatureReverification).not.toHaveBeenCalled()
+    })
+
+    it('navigates directly without calling POST when reverification already has a prepared attemptId', async () => {
+        mockPush.mockClear()
+        jest.mocked(startFeatureReverification).mockClear()
+        renderWithIntl(
+            <KycFeatureActivationStatus
+                feature="bank"
+                result={null}
+                reverification={{
+                    kind: 'reverify_for_feature',
+                    feature: 'bank',
+                    targetProvider: 'BRIDGE',
+                    attemptId: 'attempt-ready',
+                    prepared: true,
+                }}
+                isLoading={false}
+                onRetry={jest.fn()}
+                onBack={jest.fn()}
+            />
+        )
+        const primary = screen.getByTestId('feature-reverification-open')
+        expect(primary).toHaveTextContent('Continue')
+        await act(async () => {
+            fireEvent.click(primary)
+        })
+        expect(startFeatureReverification).not.toHaveBeenCalled()
+        expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/verify\?mode=reverify&feature=bank/))
     })
 })

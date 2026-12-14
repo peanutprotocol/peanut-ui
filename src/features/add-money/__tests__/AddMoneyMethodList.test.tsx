@@ -35,8 +35,19 @@ jest.mock('../useAddMoneyReadiness', () => ({
 
 // TASK-25694: a bank row not set up mounts the launcher, which sets bank up or opens Bridge's terms
 jest.mock('@/features/paperwork-verification/components/BankSetupLauncher', () => ({
-    BankSetupLauncher: ({ nested, openPage }: { nested?: boolean; openPage: () => void }) => (
-        <button data-testid="bank-setup-launcher" data-nested={String(!!nested)} onClick={openPage} />
+    BankSetupLauncher: ({
+        nested,
+        openPage,
+        onDone,
+    }: {
+        nested?: boolean
+        openPage: () => void
+        onDone?: () => void
+    }) => (
+        <div>
+            <button data-testid="bank-setup-launcher" data-nested={String(!!nested)} onClick={openPage} />
+            <button data-testid="bank-setup-launcher-done" onClick={onDone} />
+        </div>
     ),
 }))
 
@@ -105,6 +116,15 @@ describe('the bank row', () => {
         )
         fireEvent.click(row('bank'))
         expect(screen.getByTestId('bank-setup-launcher')).toHaveAttribute('data-nested', 'true')
+    })
+
+    it('unmounts BankSetupLauncher when setup finishes or closes so polling does not leak', () => {
+        const bank = withBank({ kind: 'not-asked' })
+        fireEvent.click(bank)
+        expect(screen.getByTestId('bank-setup-launcher')).toBeInTheDocument()
+
+        fireEvent.click(screen.getByTestId('bank-setup-launcher-done'))
+        expect(screen.queryByTestId('bank-setup-launcher')).toBeNull()
     })
 
     it.each([
