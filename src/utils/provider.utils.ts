@@ -1,9 +1,9 @@
 import type { TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { PROVIDERS } from '@/constants/providers.consts'
-import type { ProviderId } from '@/types/provider.types'
+import type { BridgeProviderId, ProviderId } from '@/types/provider.types'
 import { bridgeEntityForResidence, type BridgeEntity } from '@/utils/bridge-terms.utils'
 
-const BRIDGE_PROVIDER_ID: Record<BridgeEntity, ProviderId> = {
+const BRIDGE_PROVIDER_ID: Record<BridgeEntity, BridgeProviderId> = {
     us: 'bridge-us',
     eea: 'bridge-eea',
     restOfWorld: 'bridge-row',
@@ -15,7 +15,7 @@ const BRIDGE_PROVIDER_ID: Record<BridgeEntity, ProviderId> = {
  * put the UK under the rest-of-world documents, but the provider register
  * (TASK-23295) does not confirm which entity serves UK residents.
  */
-export function bridgeProviderIdForResidence(residenceIso2: string | null | undefined): ProviderId {
+export function bridgeProviderIdForResidence(residenceIso2: string | null | undefined): BridgeProviderId {
     if (residenceIso2?.toUpperCase() === 'GB') return 'bridge'
     const entity = bridgeEntityForResidence(residenceIso2)
     return entity ? BRIDGE_PROVIDER_ID[entity] : 'bridge'

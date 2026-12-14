@@ -6,7 +6,7 @@ import { useDebounce } from '@/hooks/useDebounce'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import * as Sentry from '@sentry/nextjs'
 import { useTranslations } from 'next-intl'
-import { type ChangeEvent, useEffect, useRef, useState } from 'react'
+import { type ChangeEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { twMerge } from '@/utils/tw'
 import { Icon } from '../Icons/Icon'
 import Loading from '../Loading'
@@ -33,6 +33,10 @@ type ValidatedInputProps = {
     prefix?: string
     /** The clear (×) button was tapped. */
     onClear?: () => void
+    /** Wrap long values (such as wallet addresses) onto multiple lines instead of clipping horizontally. */
+    multiline?: boolean
+    /** Render the field value in a monospaced font for character-by-character verification. */
+    monospace?: boolean
 }
 
 export type InputUpdate = {
@@ -61,6 +65,8 @@ const ValidatedInput = ({
     smartPasteKind,
     prefix,
     onClear,
+    multiline = false,
+    monospace = false,
 }: ValidatedInputProps) => {
     const t = useTranslations('global')
     const reduceMotion = useReducedMotion()
@@ -75,7 +81,10 @@ const ValidatedInput = ({
     const previousValueRef = useRef(value)
     const currentValueRef = useRef(value)
     const _listId = useRef(`datalist-${Math.random().toString(36).substr(2, 9)}`)
-    const inputRef = useRef<HTMLInputElement>(null)
+    const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null)
+    const setInputRef = (el: HTMLInputElement | HTMLTextAreaElement | null) => {
+        inputRef.current = el
+    }
 
     useEffect(() => {
         if (!inputRef.current) return
@@ -172,14 +181,34 @@ const ValidatedInput = ({
         currentValueRef.current = value
     }, [value])
 
-    const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-        const newValue = e.target.value
+    const displayValue = formatDisplayValue ? formatDisplayValue(value) : value
+
+    // auto-size multiline textarea so short inputs stay 48px and long addresses wrap cleanly
+    useLayoutEffect(() => {
+        if (!multiline) return
+        const el = inputRef.current
+        if (!(el instanceof HTMLTextAreaElement)) return
+        el.style.height = 'auto'
+        if (el.scrollHeight > 0) {
+            el.style.height = `${el.scrollHeight}px`
+        }
+    }, [multiline, displayValue])
+
+    const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        // strip newlines in multiline mode so pasted or typed line breaks never enter a single-value field
+        const newValue = multiline ? e.target.value.replace(/[\r\n]+/g, '') : e.target.value
         currentValueRef.current = newValue
         onUpdate({
             value: newValue,
             isValid: false,
             isChanging: true,
         })
+    }
+
+    const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+        if (e.key === 'Enter') {
+            e.preventDefault()
+        }
     }
 
     return (
@@ -214,37 +243,74 @@ const ValidatedInput = ({
                 </div>
 
                 <div className="notranslate flex w-full items-center" translate="no">
-                    <BaseInput
-                        ref={inputRef}
-                        type="text"
-                        value={formatDisplayValue ? formatDisplayValue(value) : value}
-                        onChange={handleChange}
-                        onFocus={smartPasteKind ? () => checkClipboard() : undefined}
-                        onPaste={
-                            smartPasteKind
-                                ? createSmartPasteHandler(smartPasteKind, (v) => {
-                                      dismissSuggestion()
-                                      onUpdate({ value: v, isValid: false, isChanging: true })
-                                  })
-                                : undefined
-                        }
-                        className={twMerge(
-                            `notranslate w-full border-0 bg-background-default pr-1 text-body-s outline-none focus:outline-none focus-visible:outline-none active:bg-background-default`,
-                            !!infoText ? 'pl-0' : prefix ? 'pl-8' : 'pl-4'
-                        )}
-                        placeholder={placeholder}
-                        spellCheck="false"
-                        autoComplete={autoComplete || 'off'}
-                        autoCorrect="off"
-                        autoCapitalize="off"
-                        name={name}
-                        aria-label={ariaLabel}
-                        translate="no"
-                        style={{
-                            WebkitTapHighlightColor: 'transparent',
-                            WebkitTextFillColor: 'inherit',
-                        }}
-                    />
+                    {multiline ? (
+                        <textarea
+                            ref={setInputRef}
+                            rows={1}
+                            value={displayValue}
+                            onChange={handleChange}
+                            onKeyDown={handleKeyDown}
+                            onFocus={smartPasteKind ? () => checkClipboard() : undefined}
+                            onPaste={
+                                smartPasteKind
+                                    ? createSmartPasteHandler(smartPasteKind, (v) => {
+                                          dismissSuggestion()
+                                          onUpdate({ value: v, isValid: false, isChanging: true })
+                                      })
+                                    : undefined
+                            }
+                            className={twMerge(
+                                'notranslate block min-h-12 w-full resize-none overflow-hidden border-0 bg-background-default py-3.5 pr-1 text-body-s break-all text-foreground-primary outline-none select-text focus:outline-none focus-visible:outline-none active:bg-background-default',
+                                !!infoText ? 'pl-0' : prefix ? 'pl-8' : 'pl-4',
+                                monospace && 'font-mono'
+                            )}
+                            placeholder={placeholder}
+                            spellCheck={false}
+                            autoComplete={autoComplete || 'off'}
+                            autoCorrect="off"
+                            autoCapitalize="off"
+                            name={name}
+                            aria-label={ariaLabel}
+                            translate="no"
+                            style={{
+                                WebkitTapHighlightColor: 'transparent',
+                                WebkitTextFillColor: 'inherit',
+                            }}
+                        />
+                    ) : (
+                        <BaseInput
+                            ref={setInputRef}
+                            type="text"
+                            value={displayValue}
+                            onChange={handleChange}
+                            onFocus={smartPasteKind ? () => checkClipboard() : undefined}
+                            onPaste={
+                                smartPasteKind
+                                    ? createSmartPasteHandler(smartPasteKind, (v) => {
+                                          dismissSuggestion()
+                                          onUpdate({ value: v, isValid: false, isChanging: true })
+                                      })
+                                    : undefined
+                            }
+                            className={twMerge(
+                                `notranslate w-full border-0 bg-background-default pr-1 text-body-s outline-none focus:outline-none focus-visible:outline-none active:bg-background-default`,
+                                !!infoText ? 'pl-0' : prefix ? 'pl-8' : 'pl-4',
+                                monospace && 'font-mono'
+                            )}
+                            placeholder={placeholder}
+                            spellCheck="false"
+                            autoComplete={autoComplete || 'off'}
+                            autoCorrect="off"
+                            autoCapitalize="off"
+                            name={name}
+                            aria-label={ariaLabel}
+                            translate="no"
+                            style={{
+                                WebkitTapHighlightColor: 'transparent',
+                                WebkitTextFillColor: 'inherit',
+                            }}
+                        />
+                    )}
                     {value && (
                         <div
                             className={`h-full ${

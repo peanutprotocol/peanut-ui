@@ -182,7 +182,7 @@ describe('PendingVerificationTasks', () => {
         mockNextActions = [sepaTosAction]
         render(<PendingVerificationTasks />)
 
-        expect(screen.getByText('Accept updated bank transfer provider terms')).toBeInTheDocument()
+        expect(screen.getByText('Accept updated provider terms')).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: /review terms/i }))
         expect(screen.getByTestId('tos-step')).toBeInTheDocument()
     })
@@ -193,7 +193,7 @@ describe('PendingVerificationTasks', () => {
         render(<PendingVerificationTasks />)
 
         expect(screen.getByText('Accept terms of service')).toBeInTheDocument()
-        expect(screen.getByText('Accept updated bank transfer provider terms')).toBeInTheDocument()
+        expect(screen.getByText('Accept updated provider terms')).toBeInTheDocument()
 
         const buttons = screen.getAllByRole('button', { name: /review terms/i })
         fireEvent.click(buttons[1]) // sepa row (render order follows nextActions)
@@ -411,10 +411,8 @@ describe('PendingVerificationTasks', () => {
             mockNextActions = [advisoryTos, advisoryHosted]
             render(<PendingVerificationTasks placement="home" />)
 
-            fireEvent.click(
-                screen.getByRole('button', { name: /dismiss accept updated bank transfer provider terms/i })
-            )
-            expect(screen.queryByText('Accept updated bank transfer provider terms')).not.toBeInTheDocument()
+            fireEvent.click(screen.getByRole('button', { name: /dismiss accept updated provider terms/i }))
+            expect(screen.queryByText('Accept updated provider terms')).not.toBeInTheDocument()
             expect(screen.getByText('Additional verification needed')).toBeInTheDocument()
             expect(mockUpdatePreferences).toHaveBeenCalledWith('user-1', {
                 pendingVerificationTasksDismissed: [advisoryTosFingerprint],
@@ -453,7 +451,7 @@ describe('PendingVerificationTasks', () => {
             mockStoredDismissal = [advisoryTosFingerprint]
             mockNextActions = [advisoryTos, advisoryHosted]
             render(<PendingVerificationTasks placement="home" />)
-            expect(screen.queryByText('Accept updated bank transfer provider terms')).not.toBeInTheDocument()
+            expect(screen.queryByText('Accept updated provider terms')).not.toBeInTheDocument()
             expect(screen.getByText('Additional verification needed')).toBeInTheDocument()
         })
 
@@ -463,7 +461,7 @@ describe('PendingVerificationTasks', () => {
             // …and on Sep 1 Bridge reclassifies the same requirement as due now.
             mockNextActions = [{ ...sepaTosAction, requirementKey: 'tos_v2_acceptance' }]
             render(<PendingVerificationTasks placement="home" />)
-            expect(screen.getByText('Accept updated bank transfer provider terms')).toBeInTheDocument()
+            expect(screen.getByText('Accept updated provider terms')).toBeInTheDocument()
         })
 
         it('a NEW requirement under the shared bridge-hosted key re-surfaces despite a dismissal', () => {
@@ -491,7 +489,7 @@ describe('PendingVerificationTasks', () => {
             mockUserId = 'user-2'
             mockStoredDismissal = undefined
             rerender(<PendingVerificationTasks placement="home" />)
-            expect(screen.getByText('Accept updated bank transfer provider terms')).toBeInTheDocument()
+            expect(screen.getByText('Accept updated provider terms')).toBeInTheDocument()
             expect(screen.getByText('Additional verification needed')).toBeInTheDocument()
         })
 
@@ -499,7 +497,7 @@ describe('PendingVerificationTasks', () => {
             mockStoredDismissal = [advisoryTosFingerprint, advisoryHostedFingerprint]
             mockNextActions = [advisoryTos, advisoryHosted]
             render(<PendingVerificationTasks />)
-            expect(screen.getByText('Accept updated bank transfer provider terms')).toBeInTheDocument()
+            expect(screen.getByText('Accept updated provider terms')).toBeInTheDocument()
             expect(screen.queryByRole('button', { name: /dismiss/i })).not.toBeInTheDocument()
         })
     })
@@ -566,7 +564,7 @@ describe('PendingVerificationTasks — a card application waiting on a document'
         mockRails = [cardRail([rainPoa.key])]
         render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
 
-        expect(screen.getByText('Accept updated bank transfer provider terms')).toBeInTheDocument()
+        expect(screen.getByText('Accept updated provider terms')).toBeInTheDocument()
         expect(screen.getByText(en.home.pendingTasks.cardDocumentTitle)).toBeInTheDocument()
     })
 

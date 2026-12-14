@@ -1,7 +1,16 @@
 import React from 'react'
 import { screen, fireEvent } from '@testing-library/react'
-import { renderWithIntl } from '@/test-utils/intl'
+import { ToastProvider } from '@/components/0_Bruddle/Toast'
+import { renderWithIntl as baseRenderWithIntl } from '@/test-utils/intl'
 import ConfirmWithdrawView from '../ConfirmWithdrawView'
+
+const renderWithIntl = (ui: React.ReactElement) => {
+    const view = baseRenderWithIntl(<ToastProvider>{ui}</ToastProvider>)
+    return {
+        ...view,
+        rerender: (next: React.ReactElement) => view.rerender(<ToastProvider>{next}</ToastProvider>),
+    }
+}
 
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Global/PeanutActionDetailsCard', () => ({
@@ -209,5 +218,19 @@ describe('ConfirmWithdrawView — address-book prompt placement', () => {
         const fee = screen.getByText('Network fee')
         expect(recipient.compareDocumentPosition(prompt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(prompt.compareDocumentPosition(fee) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('lets the user inspect the full address in a DS tooltip and copy it', () => {
+        const evmAddress = '0x71C7656EC7ab88b098defB751B7401B5f6d8976F'
+        renderWithIntl(<ConfirmWithdrawView {...baseProps} toAddress={evmAddress} />)
+
+        // copy button is rendered for the full recipient address
+        expect(screen.getByRole('button', { name: /copy/i })).toBeInTheDocument()
+
+        // tapping the address opens the DS tooltip with the full monospace address
+        fireEvent.click(screen.getByTestId('confirm-to-address-tooltip'))
+        const tooltip = screen.getByRole('tooltip')
+        expect(tooltip).toHaveTextContent(evmAddress)
+        expect(tooltip.querySelector('.font-mono')).not.toBeNull()
     })
 })

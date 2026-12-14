@@ -3,6 +3,7 @@ import ValidatedInput, { type InputUpdate } from '@/components/Global/ValidatedI
 import type { RecipientType } from '@/interfaces/interfaces'
 import { validateBankAccount } from '@/utils/bridge-accounts.utils'
 import { formatBankAccountDisplay, sanitizeBankAccount } from '@/utils/format.utils'
+import { isCryptoAddress } from '@/utils/general.utils'
 import * as Senty from '@sentry/nextjs'
 import { useTranslations } from 'next-intl'
 import { useCallback, useRef } from 'react'
@@ -173,11 +174,17 @@ const GeneralRecipientInput = ({
         return value
     }
 
+    const inputValue = recipient.name ?? recipient.address
+    const trimmedInputValue = inputValue.trim()
+    const isAddressLike =
+        trimmedInputValue.length > 0 &&
+        (trimmedInputValue.toLowerCase().startsWith('0x') || isCryptoAddress(trimmedInputValue))
+
     return (
         <div className="w-full">
             <label className="mb-2 block text-left text-label-l">{t('generalRecipientInput.walletAddress')}</label>
             <ValidatedInput
-                value={recipient.name ?? recipient.address}
+                value={inputValue}
                 placeholder={placeholder}
                 validate={checkAddress}
                 onUpdate={onInputUpdate}
@@ -187,6 +194,8 @@ const GeneralRecipientInput = ({
                 infoText={showInfoText ? infoText : undefined}
                 formatDisplayValue={formatDisplayValue}
                 smartPasteKind="recipient"
+                multiline
+                monospace={isAddressLike}
             />
         </div>
     )

@@ -68,10 +68,10 @@ interface InitiateKycModalProps {
     /** The user's next actions: a proof of address Bridge also takes as a selfie on its own page offers that under the upload. */
     nextActions?: readonly NextAction[]
     pendingSince?: string
-    /** extended for the Manteca (BR/AR) flows, whose check asks questions of its own; standard elsewhere */
+    /** extended for the Manteca (AR) flow, whose check asks questions of its own; standard elsewhere */
     prepPath?: 'standard' | 'extended'
     /** the Manteca country the extended check is for, which names its account provider */
-    taxIdCountry?: 'AR' | 'BR'
+    taxIdCountry?: 'AR'
     /**
      * 'modal' overlays the caller; 'page' renders the same decision as a flow
      * step. The unlock offer is /verify's full-screen intro in both forms. Both
@@ -412,9 +412,9 @@ export const InitiateKycModal = ({
     // the check takes, the same screen a Smart Paperwork Verification user sees
     // (Slava, 2026-11-03; one intro everywhere, Kush 2026-11-18). Every other variant is an error/action state of its own.
     if (isUnlockOffer && !error && !isSupplementInReview && !slow) {
-        // the account provider: bridge from the caller, manteca from the tax-id country
+        // the account provider: bridge from the caller, manteca-ar for the extended AR check
         const introProviderId =
-            prepPath === 'extended' ? taxIdCountry && (taxIdCountry === 'AR' ? 'manteca-ar' : 'manteca-br') : providerId
+            prepPath === 'extended' ? (taxIdCountry === 'AR' ? 'manteca-ar' : undefined) : providerId
         return (
             <IdentityCheckIntroScreen
                 visible={visible}

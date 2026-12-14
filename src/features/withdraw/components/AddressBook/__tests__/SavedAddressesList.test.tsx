@@ -35,12 +35,15 @@ describe('SavedAddressesList', () => {
             wrapper: IntlWrapper,
         })
         expect(screen.getByText('Binance')).toBeInTheDocument()
-        expect(screen.getAllByText(/^0xab58\.\.\.ec9b · \S/)).toHaveLength(2)
+        // address segment stays monospaced while chain name keeps Roboto Flex so "Arbitrum One" does not clip
+        const addressSpans = screen.getAllByText('0xab58...ec9b')
+        expect(addressSpans).toHaveLength(2)
+        for (const addr of addressSpans) expect(addr).toHaveClass('font-mono')
         // every row has the same two body lines, so rows keep one height
         for (const recency of ['Used yesterday', 'Used 45 days ago']) {
             const line = screen.getByText(recency)
             expect(line).toHaveClass('block', 'truncate')
-            expect(line.previousElementSibling).toHaveTextContent(/^0xab58\.\.\.ec9b · /)
+            expect(line.previousElementSibling).toHaveTextContent(/^0xab58\.\.\.ec9b · \S/)
         }
     })
 
