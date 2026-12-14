@@ -1,13 +1,6 @@
-export type ProviderId =
-    | 'bridge-us'
-    | 'bridge-eea'
-    | 'bridge-row'
-    | 'bridge'
-    | 'manteca-ar'
-    | 'manteca-br'
-    | 'avenia-br'
-    | 'rhino'
-    | 'third-national'
+export type BridgeProviderId = 'bridge-us' | 'bridge-eea' | 'bridge-row' | 'bridge'
+
+export type ProviderId = BridgeProviderId | 'manteca-ar' | 'manteca-br' | 'avenia-br' | 'rhino' | 'third-national'
 
 // key under `provider.role` and `provider.execution` in the app catalogs
 export type ProviderRole = 'bridge' | 'bridgeEea' | 'mantecaAr' | 'mantecaBr' | 'aveniaBr' | 'rhino' | 'thirdNational'
