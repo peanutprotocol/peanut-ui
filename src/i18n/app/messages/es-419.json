@@ -4469,7 +4469,7 @@
             "identity_verification_review": "Enviamos tu selfie y tu documento de identidad a nuestro socio de tarjetas; están en revisión.",
             "identity_verification_received": "Recibimos tu selfie y tu documento de identidad y los estamos enviando a nuestro socio de tarjetas.",
             "bridge_tos_required": "Acepta los términos de nuestro socio de pagos para continuar.",
-            "bridge_tos_v2_required": "Acepta los términos de servicio actualizados de nuestro proveedor para habilitar transferencias en euros y libras esterlinas.",
+            "bridge_tos_v2_required": "Acepta los términos de servicio actualizados de nuestro proveedor para habilitar las transferencias en euros y libras esterlinas.",
             "bridge_processing": "Nuestro socio de pagos está finalizando tu verificación. Esto suele tomar unos minutos, pero en algunos casos puede tardar más.",
             "verification_blocked": "Problema de verificación: contacta a soporte para recibir ayuda.",
             "invalid_bank_postal_code": "No pudimos usar el código postal de tu domicilio verificado.",
