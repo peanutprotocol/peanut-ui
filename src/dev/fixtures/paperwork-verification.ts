@@ -609,12 +609,12 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         },
     },
     'paperwork-verification-open-restart': {
-        capture: { expectSelector: '[data-testid="verify-id"]' },
+        capture: { expectSelector: '[data-testid="verify-id-option-PASSPORT-PT"]' },
         route: '/verify',
         about: 'Opening /verify with an unsubmitted ID restart pending routes straight into the document picker with the QR-pause warning (TASK-25960).',
         responses: {
             'GET /users/me': {
-                identityVerification: { oneShot: true, status: 'verified', restartPending: true },
+                identityVerification: { oneShot: true, status: 'verified', restartPending: true, submittedAt: null },
                 residence: {
                     verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
                     declared: null,
@@ -628,9 +628,35 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
                 document: null,
                 heldBySumsub: [],
             },
-            'GET /users/kyc/plan': approvedPlan(),
+            'GET /users/kyc/plan': {
+                ...approvedPlan(),
+                activeAttemptId: 'fixture-replacement',
+                residence: 'PT',
+                routes: [
+                    {
+                        id: 'eu',
+                        documents: [
+                            {
+                                key: 'identity',
+                                code: 'IDENTITY',
+                                requiredBy: ['SUMSUB'],
+                                countries: ['PT', 'DE'],
+                                types: ['PASSPORT', 'ID_CARD', 'RESIDENCE_PERMIT', 'DRIVERS'],
+                            },
+                        ],
+                    },
+                ],
+            },
             'GET /users/kyc/profile': {
                 ...profile('REVERIFYING'),
+                identity: {
+                    verificationId: 'vo-identity',
+                    applicantId: 'vo-applicant',
+                    canonicalStatus: 'REVERIFYING',
+                    status: 'verified',
+                    restartPending: true,
+                    oneShot: true,
+                },
                 attempts: [
                     {
                         id: 'fixture-replacement',

@@ -157,7 +157,7 @@ type Identity =
     | 'duplicate'
 const IDENTITY: Record<Identity, Record<string, unknown>> = {
     verified: { status: 'verified' },
-    restart_pending: { status: 'verified', oneShot: true, restartPending: true },
+    restart_pending: { status: 'verified', oneShot: true, restartPending: true, submittedAt: null },
     not_started: { status: 'not_started' },
     part_way: { status: 'action_required', notSubmitted: true },
     processing: { status: 'processing', reviewPending: true },
@@ -757,18 +757,27 @@ export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
         'The ID is on another Peanut account: the notice says the duplicate message every screen shows, with Contact support.',
         { residence: 'DE', identity: 'duplicate' }
     ),
-    'verification-restart-pending': screen(
-        'An open unsubmitted ID restart: keeps working methods Available and shows the Finish your new ID check notice with Continue (TASK-25960).',
-        { residence: 'DE', bank: { USD: ON, EUR: ON }, held: [usdAccount, eurAccount], identity: 'restart_pending' }
-    ),
+    'verification-restart-pending': {
+        ...screen(
+            'An open unsubmitted ID restart: keeps working methods Available and shows the Finish your new ID check notice with Continue (TASK-25960).',
+            { residence: 'DE', bank: { USD: ON, EUR: ON }, held: [usdAccount, eurAccount], identity: 'restart_pending' }
+        ),
+        capture: { expectSelector: '[data-testid="verification-id-notice"]' },
+    },
     'verification-card-document-country-unsupported': {
         ...screen(
-            'Card refused for document issuing country: explains residence ID is needed and warns QR payments pause during the check (TASK-25960).',
+            'Card refused for document issuing country: explains residence ID is needed and warns QR payments may pause during the check (TASK-25960).',
             { residence: 'DE', card: { state: 'refused', reason: 'document_country_unsupported' } }
         ),
         route: '/card',
         responses: {
             ...responses({ residence: 'DE', card: { state: 'refused', reason: 'document_country_unsupported' } }),
+            'GET /users/kyc/details': {
+                ...(responses({ residence: 'DE', card: { state: 'refused', reason: 'document_country_unsupported' } })[
+                    'GET /users/kyc/details'
+                ] as Record<string, unknown>),
+                document: { type: 'PASSPORT', country: 'TUR' },
+            },
             'GET /card': { isEligible: true, geoProhibited: false },
             'GET /rain/cards': {
                 status: { hasApplication: false, railStatus: null, applicationStatus: null },
@@ -776,6 +785,6 @@ export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
                 balance: null,
             },
         },
-        capture: { expectSelector: 'button' },
+        capture: { expectSelector: '[data-testid="document-request"]' },
     },
 }

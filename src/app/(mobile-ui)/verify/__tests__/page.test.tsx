@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import posthog from 'posthog-js'
 import { IntlWrapper } from '@/test-utils/intl'
@@ -9,15 +9,25 @@ jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn()
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
 let mockDegraded = false
 let mockRestartPending = false
+let mockSetStep: ((value: string | null) => void) | null = null
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => mockDegraded }))
 jest.mock('@/context/authContext', () => ({
     useOptionalAuth: () =>
         mockRestartPending ? { user: { identityVerification: { status: 'verified', restartPending: true } } } : null,
 }))
 jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => null }))
-jest.mock('@/features/paperwork-verification/PaperworkVerificationFlow', () => ({
-    PaperworkVerificationFlow: () => <div>paperwork-verification</div>,
-}))
+jest.mock('@/features/paperwork-verification/PaperworkVerificationFlow', () => {
+    const { useQueryState } = jest.requireActual<typeof import('nuqs')>('nuqs')
+    return {
+        PaperworkVerificationFlow: () => {
+            const [, setStep] = useQueryState('step')
+            mockSetStep = (value: string | null) => {
+                void setStep(value)
+            }
+            return <div>paperwork-verification</div>
+        },
+    }
+})
 jest.mock('@/features/paperwork-verification/AddFeatureFlow', () => ({
     AddFeatureFlow: ({ feature }: { feature: string }) => <div>add-{feature}</div>,
 }))
@@ -41,6 +51,7 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockDegraded = false
     mockRestartPending = false
+    mockSetStep = null
 })
 
 describe('/verify', () => {
@@ -69,6 +80,38 @@ describe('/verify', () => {
         mockRestartPending = true
         renderAt(search)
         expect(await screen.findByText(shown)).toBeInTheDocument()
+    })
+
+    it('keeps IdentityRestartFlow mounted when restartPending clears during a background auth refresh', async () => {
+        mockRestartPending = true
+        const { rerender } = renderAt('')
+        expect(await screen.findByText('identity-restart')).toBeInTheDocument()
+        mockRestartPending = false
+        rerender(
+            <IntlWrapper>
+                <NuqsTestingAdapter searchParams="">
+                    <VerifyRoute />
+                </NuqsTestingAdapter>
+            </IntlWrapper>
+        )
+        expect(screen.getByText('identity-restart')).toBeInTheDocument()
+    })
+
+    it('does not re-enter IdentityRestartFlow after step=review clears while cached restartPending is still true', async () => {
+        mockRestartPending = true
+        render(
+            <IntlWrapper>
+                <NuqsTestingAdapter searchParams="?step=review" hasMemory>
+                    <VerifyRoute />
+                </NuqsTestingAdapter>
+            </IntlWrapper>
+        )
+        expect(await screen.findByText('paperwork-verification')).toBeInTheDocument()
+        await act(async () => {
+            mockSetStep?.(null)
+        })
+        await waitFor(() => expect(screen.getByText('paperwork-verification')).toBeInTheDocument())
+        expect(screen.queryByText('identity-restart')).toBeNull()
     })
 })
 

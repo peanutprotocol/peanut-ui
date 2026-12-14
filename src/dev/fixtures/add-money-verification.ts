@@ -198,7 +198,7 @@ export const ADD_MONEY_VERIFICATION_FIXTURES: Record<string, Fixture> = {
                 ...base.responses,
                 'GET /users/me': {
                     ...me,
-                    identityVerification: { ...me.identityVerification, restartPending: true },
+                    identityVerification: { ...me.identityVerification, restartPending: true, submittedAt: null },
                 },
                 'POST /users/kyc/features/bank/activate': {
                     state: 'pending',

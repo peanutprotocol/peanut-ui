@@ -1955,7 +1955,7 @@
             },
             "midpoint": {
                 "restartTitle": "Verificate con otro documento",
-                "restartDescription": "Elegí el documento para subir con una selfie. Los pagos con QR se pausan hasta revisarlo.",
+                "restartDescription": "Elegí el documento para subir con una selfie. Los pagos con QR pueden pausarse hasta revisarlo.",
                 "failed": "No pudimos iniciar la verificación. Intentá de nuevo.",
                 "unavailable": "No podemos mostrar los documentos ahora. Intentá más tarde.",
                 "frozenChoice": "Continuá con el documento que elegiste.",
@@ -2056,8 +2056,8 @@
             "residence_unresolved": "Todavía necesitamos tu domicilio para terminar de configurar las transferencias bancarias. Agregalo y lo reintentaremos automáticamente.",
             "bridge_answers_rejected": "Nuestro socio de pagos no pudo aceptar una de tus respuestas. Respondé las preguntas de nuevo.",
             "requirements_missing": "Para abrir tus cuentas bancarias, nuestro socio de pagos necesita un comprobante de domicilio, como un estado de cuenta bancario o una factura de servicios reciente. Agregalo y terminaremos de configurarlas automáticamente.",
-            "identity_document_insufficient": "Este documento no se acepta acá. Verificate de nuevo con un documento emitido donde vivís, como un DNI o permiso de residencia. Los pagos con QR se pausan durante la revisión.",
-            "document_country_unsupported": "Este documento no se acepta acá. Verificate de nuevo con un documento emitido donde vivís, como un DNI o permiso de residencia. Los pagos con QR se pausan durante la revisión.",
+            "identity_document_insufficient": "Este documento no se acepta acá. Verificate de nuevo con un documento emitido donde vivís, como un documento nacional o permiso de residencia. Los pagos con QR pueden pausarse durante la revisión.",
+            "document_country_unsupported": "Este documento no se acepta acá. Verificate de nuevo con un documento emitido donde vivís, como un documento nacional o permiso de residencia. Los pagos con QR pueden pausarse durante la revisión.",
             "id_expired": "Tu documento de identidad venció. Agregá uno válido para que tus cuentas sigan funcionando.",
             "id_verification_failed": "No pudimos verificar tu documento de identidad. Agregá uno válido para que tus cuentas sigan funcionando.",
             "card_id_not_accepted": "El documento con el que te verificaste no sirve para la Peanut Card. Volvé a verificarte con otro documento.",
@@ -2588,6 +2588,9 @@
         },
         "actionSummary": {
             "takeSelfie": "Sacar una selfie"
+        },
+        "screen": {
+            "restartPending": "Terminá tu nueva verificación de identidad."
         },
         "bankReadyToast": "Tus cuentas bancarias están listas. Abrí Agregar dinero para configurar una."
     },

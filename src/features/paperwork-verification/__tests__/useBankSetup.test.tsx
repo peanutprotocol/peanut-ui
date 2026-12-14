@@ -11,12 +11,7 @@ import { useKycFeatureActivation } from '../useKycFeatureActivation'
 import { useBankSetup } from '../useBankSetup'
 
 const mockPush = jest.fn()
-let mockRestartPending = false
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
-jest.mock('@/context/authContext', () => ({
-    useOptionalAuth: () =>
-        mockRestartPending ? { user: { identityVerification: { status: 'verified', restartPending: true } } } : null,
-}))
 jest.mock('../useKycFeatureActivation', () => ({ useKycFeatureActivation: jest.fn() }))
 jest.mock('@/app/actions/users', () => ({ acceptBridgeTerms: jest.fn() }))
 
@@ -35,7 +30,6 @@ const activate = jest.fn(async () => {
 
 beforeEach(() => {
     jest.clearAllMocks()
-    mockRestartPending = false
     state = { allowed: false, bridgeTerms: null, result: null }
     answer = { kind: 'report', report: { state: 'setting_up' } } as KycFeatureActivationResult
     jest.mocked(useKycFeatureActivation).mockImplementation(
@@ -170,8 +164,10 @@ it('an open unsubmitted ID restart keeps the drawer up after Accept and Continue
 })
 
 it('an open unsubmitted ID restart with no terms owed opens the drawer directly', async () => {
-    mockRestartPending = true
-    answer = { kind: 'report', report: { state: 'pending' } } as KycFeatureActivationResult
+    answer = {
+        kind: 'report',
+        report: { state: 'pending', reason: 'identity_restart_pending' },
+    } as unknown as KycFeatureActivationResult
     const { result, rerender } = renderHook(() => useBankSetup(openPage))
     await act(async () => result.current.start())
     rerender()

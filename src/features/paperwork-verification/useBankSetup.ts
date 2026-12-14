@@ -3,7 +3,6 @@
 import { useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { KycFeatureActivationResult } from '@/app/actions/kyc-feature-activation'
-import { useOptionalAuth } from '@/context/authContext'
 import { paperworkVerificationRestartPath } from './paperworkVerificationEntry'
 import { useBridgeTermsAcceptance } from './useBridgeTermsAcceptance'
 import { useKycFeatureActivation } from './useKycFeatureActivation'
@@ -16,13 +15,13 @@ export type BankSetupOutcome = 'failed' | 'unavailable' | 'restart_pending'
  * the ID check instead of closing silently (TASK-25960). Every other answer shows on the row (its new
  * pill) or opens the step it names (questions, an ID check, a re-verification).
  */
-function setupOutcome(result: KycFeatureActivationResult | null, restartPending: boolean): BankSetupOutcome | null {
+function setupOutcome(result: KycFeatureActivationResult | null): BankSetupOutcome | null {
     if (result?.kind === 'failed') return 'failed'
     if (result?.kind === 'conflict' && result.code === 'feature_not_open') return 'unavailable'
     if (
         result?.kind === 'report' &&
         result.report.state === 'pending' &&
-        (result.report.reason === 'identity_restart_pending' || restartPending)
+        result.report.reason === 'identity_restart_pending'
     )
         return 'restart_pending'
     return null
@@ -37,14 +36,12 @@ function setupOutcome(result: KycFeatureActivationResult | null, restartPending:
  */
 export function useBankSetup(openPage: () => void) {
     const router = useRouter()
-    const auth = useOptionalAuth()
     const activation = useKycFeatureActivation('bank')
     const terms = useBridgeTermsAcceptance()
     // 'terms' while Bridge's terms are up, 'started' once the set-up was asked for
     const [phase, setPhase] = useState<'closed' | 'terms' | 'started'>('closed')
     const { activate, allowed, bridgeTerms, result, isLoading } = activation
-    const restartPending = auth?.user?.identityVerification?.restartPending === true
-    const outcome = setupOutcome(result, restartPending)
+    const outcome = setupOutcome(result)
     const start = useCallback(() => {
         if (allowed) return openPage()
         if (bridgeTerms) return setPhase('terms')
