@@ -110,6 +110,22 @@ describe('loadRequestSubject', () => {
             })
         })
 
+        it('counts repeat contributions from a person or wallet once, retaining anonymous contributions', async () => {
+            answer(200, {
+                ...REQUEST,
+                totalCollectedAmount: 40,
+                charges: [
+                    { fulfillmentPayment: { payerAccount: { user: { username: 'Maria' } }, payerAddress: PAYER } },
+                    { fulfillmentPayment: { payerAccount: { user: { username: 'maria' } }, payerAddress: REQUESTER } },
+                    { fulfillmentPayment: { payerAddress: PAYER } },
+                    { fulfillmentPayment: { payerAddress: PAYER.toLowerCase() } },
+                    {},
+                    {},
+                ],
+            })
+            expect(await loadRequestSubject({ id: REQUEST_ID })).toMatchObject({ payers: 3 })
+        })
+
         it('has no asked amount for an open-amount request', async () => {
             answer(200, { ...REQUEST, tokenAmount: null })
             expect(await loadRequestSubject({ id: REQUEST_ID })).toMatchObject({ asked: undefined })
@@ -211,6 +227,33 @@ describe('loadRequestSubject', () => {
                 initiatorLocale: 'pt-BR',
             })
         })
+
+        it('shows the settled amount on a completed short-payment receipt', async () => {
+            answer(200, charge(true, { status: 'COMPLETED', settledAmount: '10', partialPayment: true }))
+            expect(await loadRequestSubject({ chargeId: CHARGE_ID })).toMatchObject({
+                kind: 'receipt',
+                amount: { amount: '10', currency: 'USD' },
+            })
+        })
+
+        it('keeps the asked amount on an unpaid charge even if some money has arrived', async () => {
+            answer(200, charge(false, { settledAmount: '10' }))
+            expect(await loadRequestSubject({ chargeId: CHARGE_ID })).toMatchObject({
+                kind: 'request',
+                asked: { amount: '25', currency: 'USD' },
+            })
+        })
+
+        it.each(['0', '-1', 'invalid'])(
+            'does not present an invalid settled amount %s as paid',
+            async (settledAmount) => {
+                answer(200, charge(true, { settledAmount }))
+                expect(await loadRequestSubject({ chargeId: CHARGE_ID })).toMatchObject({
+                    kind: 'receipt',
+                    amount: undefined,
+                })
+            }
+        )
 
         it('gives a paid charge in a token that is no USD stablecoin a receipt without amount (the site default)', async () => {
             answer(200, charge(true, { tokenSymbol: 'ETH', tokenAmount: '0.1' }))

@@ -67,6 +67,47 @@ describe('loadInviteSubject: the profile read (TASK-25435, ported)', () => {
         expect(subject).toMatchObject({ badge: { name: 'Beta Tester' } })
     })
 
+    it('resolves a personal legacy code through the API and localizes the resolved inviter’s badge', async () => {
+        mockServerFetch
+            .mockResolvedValueOnce(answer({ error: 'Invalid username' }, 400))
+            .mockResolvedValueOnce(
+                answer({
+                    username: 'konrad',
+                    attributionResolved: true,
+                    onboardingResolved: true,
+                    referralOfferEligible: false,
+                })
+            )
+            .mockResolvedValueOnce(answer(profile({ initiatorLocale: 'es-AR' })))
+            .mockResolvedValueOnce(answer(profile({ badges: [{ ...betaTester, name: 'Probador Beta' }] })))
+
+        expect(await loadInviteSubject({ code: 'KONRADINVITESYOU610', badge: 'beta_tester' })).toEqual({
+            kind: 'invite',
+            inviter: { name: 'konrad' },
+            initiatorLocale: 'es-AR',
+            badge: { code: 'BETA_TESTER', name: 'Probador Beta' },
+        })
+        expect(mockServerFetch.mock.calls.map(([path]) => path)).toEqual([
+            '/users/username/konradinvitesyou610',
+            '/invites/validate',
+            '/users/username/konrad',
+            '/users/username/konrad',
+        ])
+        expect(mockServerFetch.mock.calls[1][1]).toMatchObject({ method: 'POST', includeAuth: false, timeoutMs: 3000 })
+        expect(mockServerFetch.mock.calls[3][1].headers).toEqual({ 'Accept-Language': 'es-AR' })
+    })
+
+    it.each([
+        ['SQUIRRELINVITESYOU', { username: 'squirrel', attributionResolved: true, onboardingResolved: true }],
+        ['campaign-only', { username: '', attributionResolved: false, onboardingResolved: true }],
+    ])('keeps campaign code %s generic', async (code, resolution) => {
+        mockServerFetch
+            .mockResolvedValueOnce(answer({ error: 'User not found' }, 404))
+            .mockResolvedValueOnce(answer(resolution))
+        expect(await loadInviteSubject({ code })).toEqual({ kind: 'unreadable' })
+        expect(mockServerFetch).toHaveBeenCalledTimes(2)
+    })
+
     it.each([
         ['a prototype key', 'constructor', [betaTester]],
         ['another prototype key', '__proto__', [betaTester]],
@@ -111,6 +152,7 @@ describe('loadInviteSubject: when the read fails', () => {
             kind: 'unreadable',
         })
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('invite lookup failed'), expect.anything())
+        expect(mockServerFetch).toHaveBeenCalledTimes(1)
     })
 })
 

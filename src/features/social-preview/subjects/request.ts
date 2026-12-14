@@ -59,8 +59,8 @@ function parseRequest(body: unknown): RequestRead | null {
         recipientAddress: body.recipientAddress,
         username: text(account.username) ?? undefined,
         totalCollectedAmount: typeof body.totalCollectedAmount === 'number' ? body.totalCollectedAmount : 0,
-        // the public read lists only the charges that were paid
-        payers: Array.isArray(body.charges) ? body.charges.length : 0,
+        // The public read lists paid charges; the same wallet can contribute more than once.
+        payers: countPayers(body.charges),
         // the API stamps paidAt when it closes a request that is paid off, bank transfers included
         paidOff: typeof body.paidAt === 'string',
         // initiatorLocale arrives with peanut-api-ts#2550; until then the card is English
@@ -69,6 +69,24 @@ function parseRequest(body: unknown): RequestRead | null {
 }
 
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null)
+
+function countPayers(charges: unknown): number {
+    if (!Array.isArray(charges)) return 0
+    const payers = charges.map((charge) => {
+        const payment = isRecord(charge) && isRecord(charge.fulfillmentPayment) ? charge.fulfillmentPayment : {}
+        const account = isRecord(payment.payerAccount) ? payment.payerAccount : {}
+        const user = isRecord(account.user) ? account.user : {}
+        return { username: text(user.username)?.toLowerCase(), address: text(payment.payerAddress)?.toLowerCase() }
+    })
+    const usersByAddress = new Map(
+        payers.filter((payer) => payer.username && payer.address).map((payer) => [payer.address!, payer.username!])
+    )
+    const identities = payers.map(({ username, address }, index) => {
+        const user = username || (address && usersByAddress.get(address))
+        return user ? `user:${user}` : address ? `address:${address}` : `charge:${index}`
+    })
+    return new Set(identities).size
+}
 
 /**
  * A request link (?id=): M1 before anyone paid, M2 once someone did (at
@@ -112,6 +130,7 @@ async function requestSubject(uuid: string): Promise<PreviewSubject> {
 const decimal = (value: string): boolean => /^(\d+\.?\d*|\.\d+)$/.test(value) && Number(value) > 0
 
 type ChargeRead = Pick<TRequestChargeResponse, 'tokenSymbol' | 'tokenAmount' | 'initiatorLocale'> & {
+    settledAmount: string | null
     paid: boolean
     paidOn?: string
     payer?: Person
@@ -136,6 +155,7 @@ function parseCharge(body: unknown): ChargeRead | null {
     return {
         tokenSymbol: text(body.tokenSymbol) ?? '',
         tokenAmount: text(body.tokenAmount) ?? '',
+        settledAmount: text(body.settledAmount),
         paid,
         paidOn: (fulfilment && (text(fulfilment.verifiedAt) ?? text(fulfilment.createdAt))) || undefined,
         payer: paid
@@ -157,10 +177,10 @@ function parseCharge(body: unknown): ChargeRead | null {
 async function chargeSubject(uuid: string): Promise<PreviewSubject> {
     const charge = await read('/request-charges/{uuid}', `/request-charges/${uuid}`, parseCharge)
     if (!charge) return UNREADABLE
+    // A completed short payment settles less than was asked. Older responses omit this field.
+    const paidAmount = charge.paid ? (charge.settledAmount ?? charge.tokenAmount) : charge.tokenAmount
     const amount: Money | undefined =
-        decimal(charge.tokenAmount) && isStableCoin(charge.tokenSymbol)
-            ? { amount: charge.tokenAmount, currency: 'USD' }
-            : undefined
+        decimal(paidAmount) && isStableCoin(charge.tokenSymbol) ? { amount: paidAmount, currency: 'USD' } : undefined
     const initiatorLocale = charge.initiatorLocale ?? null
     if (charge.paid) {
         const receipt: SubjectOf<'receipt'> = {

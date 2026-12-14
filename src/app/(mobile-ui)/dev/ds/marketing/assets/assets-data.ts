@@ -207,7 +207,7 @@ export const DOODLE_ENTRIES: ArtEntry[] = [
         label: 'peanut-card-hand',
         asset: peanutCardHand,
         path: 'assets/cards/peanut-card-hand.svg',
-        usedIn: 'Card share asset (PixelatedCardFace)',
+        usedIn: 'Card share asset (PixelatedCardFace); Peanut Card and card-LP link previews; blog card-tag preview',
     },
     {
         label: 'exclamations',
@@ -232,8 +232,18 @@ export const DOODLE_ENTRIES: ArtEntry[] = [
 
 /** Landing illustrations. Multicolour, so not doodles by the fill rule; approved as they are. */
 export const LANDING_ILLUSTRATION_ENTRIES: ArtEntry[] = [
-    { label: 'flag-ar', asset: flagAr, path: 'assets/illustrations/flag-ar.svg', usedIn: 'no current call site' },
-    { label: 'flag-br', asset: flagBr, path: 'assets/illustrations/flag-br.svg', usedIn: 'no current call site' },
+    {
+        label: 'flag-ar',
+        asset: flagAr,
+        path: 'assets/illustrations/flag-ar.svg',
+        usedIn: 'Country and number link-preview cards',
+    },
+    {
+        label: 'flag-br',
+        asset: flagBr,
+        path: 'assets/illustrations/flag-br.svg',
+        usedIn: 'Country and number link-preview cards',
+    },
     {
         label: 'landing-countries',
         asset: landingCountries,

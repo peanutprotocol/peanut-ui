@@ -2,6 +2,7 @@ import { findSharedBadge, sharedBadgeCode } from '@/components/Badges/badge.util
 import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 import { usersApi, type ApiUser } from '@/services/users'
 import { toInviteCode } from '@/utils/invite-code.utils'
+import { validateInviteCode } from '@/app/actions/invites'
 import { badgeArtFile } from '../badge-art'
 import { toCardLocale } from '../language'
 import type { CardLocale, PreviewSubject } from '../types'
@@ -9,9 +10,9 @@ import type { CardLocale, PreviewSubject } from '../types'
 /*
  * The subject of an invite link (/invite?code=<username>&badge=<code>). One
  * public read of the inviter's profile gives the name, the inviter's language
- * and the badges they hold. It replaces the old POST /invites/validate read,
- * which answered from the server's region and dropped the card to a generic
- * image whenever onboarding was not resolved. Plan section 1.7.
+ * and the badges they hold. Legacy codes use POST /invites/validate only
+ * after the direct profile is not found; the API owns legacy-code resolution.
+ * Referral-offer eligibility does not determine the card. Plan section 1.7.
  *
  * Never throws: an unknown code, a failed or slow read gives `unreadable`,
  * which draws the English site default (D-A). A failure other than "no such
@@ -54,8 +55,19 @@ export async function loadInviteSubject(
         // The status is read off the error: in the built server `instanceof ApiError` missed a 400 (boat run)
         if (!UNKNOWN_HANDLE.has((error as { status?: unknown } | null)?.status as number)) {
             console.warn('social preview: invite lookup failed, drawing the site default', error)
+            return { kind: 'unreadable' }
         }
-        return { kind: 'unreadable' }
+        const { data } = await validateInviteCode(code!, undefined, LOOKUP_TIMEOUT_MS)
+        // Campaign attribution can resolve to the system user; it is not a personal invitation.
+        const resolved = data?.username ? toInviteCode(data.username) : ''
+        if (!resolved || resolved === username || resolved === 'squirrel' || resolved === '.' || resolved === '..') {
+            return { kind: 'unreadable' }
+        }
+        try {
+            profile = await read(resolved)
+        } catch {
+            return { kind: 'unreadable' }
+        }
     }
 
     const initiatorLocale = profile.initiatorLocale ?? null
@@ -74,7 +86,9 @@ export async function loadInviteSubject(
     if (!held) return subject
     const language = toCardLocale(initiatorLocale) ?? 'en'
     const name =
-        language === 'en' ? held.name : ((await localizedName(read, username, held.code, language)) ?? held.name)
+        language === 'en'
+            ? held.name
+            : ((await localizedName(read, profile.username, held.code, language)) ?? held.name)
     return { ...subject, badge: { code: held.code, name } }
 }
 
