@@ -7,7 +7,7 @@
 import type { FeatureReportEntry } from '@/types/capabilities'
 import { PAPERWORK_VERIFICATION_FIXTURES } from './paperwork-verification'
 import type { Fixture } from './types'
-import { eurAccount, responses, usdAccount, type State } from './verification'
+import { eurAccount, responses, usdAccount, WAITLISTED, type State } from './verification'
 
 const ON: FeatureReportEntry = { state: 'on' }
 const READY: FeatureReportEntry = { state: 'ready' }
@@ -58,6 +58,11 @@ const VERIFIED_CASES: Record<string, { about: string; state: State }> = {
     'not-approved': {
         about: 'A provider said no: the bank row reads Not approved, which opens the Accounts drawer.',
         state: { residence: 'DE', bank: { USD: REFUSED, EUR: REFUSED } },
+    },
+    // TASK-25921: the Bridge waitlist is no refusal: Waitlist, never Not approved
+    waitlist: {
+        about: 'The Bridge waitlist: the bank row reads Waitlist, which opens the Accounts drawer.',
+        state: WAITLISTED,
     },
     'euros-held': {
         about: 'Dollars work, euros held: the bank row shows no pill; the request stays in the Accounts drawer.',
@@ -151,6 +156,26 @@ function bankSetup(route: string, about: string, residence: 'AR' | 'DE', country
     }
 }
 
+/**
+ * A bank page for a one-shot user the Bridge waitlist holds (the waitlist holds new signups, who verify once).
+ * Withdraw names no currency, so its page reads the activation's answer, which says the same as the report.
+ */
+function bankWaitlist(route: string, about: string): Fixture {
+    const all = responses(WAITLISTED)
+    const me = all['GET /users/me'] as { identityVerification: object }
+    return {
+        route,
+        about,
+        balance: '20',
+        responses: {
+            ...all,
+            'GET /users/me': { ...me, identityVerification: { ...me.identityVerification, oneShot: true } },
+            'POST /users/kyc/features/bank/activate': { state: 'refused', reason: 'bank_waitlist' },
+        },
+        completeResponses: ['GET /users/kyc/details'],
+    }
+}
+
 export const ADD_MONEY_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     ...Object.fromEntries(
         Object.entries(VERIFIED_CASES).flatMap(([name, { about, state }]) => [
@@ -188,6 +213,15 @@ export const ADD_MONEY_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         '/home?verification=accounts',
         "Bridge's terms owed (Argentina): a bank account's Set up opens them nested in the Accounts drawer.",
         'AR'
+    ),
+    // TASK-25921: the bank pages of a user on the Bridge waitlist: where they stand, the working route, no support
+    'add-money-bank-waitlist': bankWaitlist(
+        '/add-money/us/bank',
+        'Add money by bank on the Bridge waitlist: "On the waitlist", the waitlist line, Add money with crypto.'
+    ),
+    'withdraw-bank-waitlist': bankWaitlist(
+        '/withdraw/us/bank',
+        'Withdraw to a bank on the Bridge waitlist: "On the waitlist", the waitlist line, Got it.'
     ),
     'after-id-check-getting-ready': afterIdCheck(
         'new-user',

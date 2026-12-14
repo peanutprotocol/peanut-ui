@@ -106,6 +106,8 @@ export const REASON_CODE_KEYS = {
     // account only. A screen that knows the currency names it
     // (`depositAccounts.list.regionUnavailableBody`, TASK-24969).
     bridge_region_unavailable: 'reasons.bridge_region_unavailable',
+    // The Bridge waitlist (a cost throttle): no new bank account until we release the user. Names no cause.
+    bank_waitlist: 'reasons.bank_waitlist',
 } as const
 
 export type KnownReasonCode = keyof typeof REASON_CODE_KEYS
@@ -120,7 +122,14 @@ export const reasonCodeKey = (code: string | null | undefined): ReasonCodeKey | 
  * The `depositAccounts` title a bank refusal gets for its reason, with or
  * without a currency; undefined keeps the screen's "We cannot open" title.
  * A duplicate customer can still use the other Peanut account, so the title
- * asks about that account (Aleks, 2026-11-16).
+ * asks about that account (Aleks, 2026-11-16). The Bridge waitlist is no refusal of this
+ * user, so its title says where they stand.
  */
-export const refusalTitleKey = (code: string | null | undefined): 'gate.duplicateTitle' | undefined =>
-    code === 'duplicate_customer_detected' ? 'gate.duplicateTitle' : undefined
+export const refusalTitleKey = (
+    code: string | null | undefined
+): 'gate.duplicateTitle' | 'gate.waitlistTitle' | undefined =>
+    code === 'duplicate_customer_detected'
+        ? 'gate.duplicateTitle'
+        : code === 'bank_waitlist'
+          ? 'gate.waitlistTitle'
+          : undefined

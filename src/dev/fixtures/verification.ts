@@ -23,6 +23,33 @@ const IN_REVIEW: Entry = { state: 'setting_up', inReview: true }
 const LONG_AGO = '2026-01-05T00:00:00.000Z'
 const SETTING_UP_LATE: Entry = { ...SETTING_UP, since: LONG_AGO }
 const REFUSED: Entry = { state: 'refused', reason: 'provider_rejected' }
+/** The Bridge waitlist holds the user (TASK-25921): a refusal on the wire, with no action and no time. */
+const WAITLIST: Entry = {
+    state: 'refused',
+    reason: 'bank_waitlist',
+    message: "You're on the waitlist for bank accounts. We'll tell you when yours is ready.",
+    offered: true,
+}
+/** Every bank account on the waitlist. */
+const ALL_WAITLIST = { USD: WAITLIST, EUR: WAITLIST, GBP: WAITLIST, MXN: WAITLIST }
+const BRIDGE_CORRIDORS = [
+    ['ACH_US', 'US', 'USD'],
+    ['SEPA_EU', 'EU', 'EUR'],
+    ['FASTER_PAYMENTS_GB', 'GB', 'GBP'],
+    ['SPEI_MX', 'MX', 'MXN'],
+    ['BANK_TRANSFER_CO', 'CO', 'COP'],
+] as const
+/** What `GET /users/deposit-accounts` sends for each corridor a waitlisted user could open, all but the held ones. */
+const waitlistCorridors = (...held: string[]) =>
+    BRIDGE_CORRIDORS.filter(([method]) => !held.includes(method)).map(([method, country, currency]) => ({
+        railId: `bridge.${method.toLowerCase()}`,
+        method,
+        country,
+        currency,
+        reason: 'not-offered',
+        cause: 'paused',
+        pauseReason: 'waitlist',
+    }))
 const ADDRESS: Entry = { state: 'action_required', action: 'sumsub:address_of_residence' }
 const BRIDGE_POA: Entry = { state: 'action_required', action: 'sumsub:proof_of_address' }
 const VERIFY: Entry = { state: 'action_required', action: 'verify' }
@@ -82,6 +109,8 @@ export interface State {
     residence: Residence
     /** the bank accounts by currency; the rest read Not set up */
     bank?: Partial<Record<'USD' | 'EUR' | 'GBP' | 'MXN', Entry>>
+    /** the bank feature's own entry, where the API refuses the whole feature (the Bridge waitlist) */
+    bankFeature?: Entry
     /** the local account of the residence */
     local?: Entry
     card?: Entry
@@ -96,6 +125,14 @@ export interface State {
     mantecaAtLimit?: boolean
     /** the corridors `GET /users/deposit-accounts` withholds, and why */
     unavailable?: Record<string, unknown>[]
+}
+
+/** A new user the Bridge waitlist holds, as the API sends it: the feature, every account, every corridor. */
+export const WAITLISTED: State = {
+    residence: 'DE',
+    bank: ALL_WAITLIST,
+    bankFeature: WAITLIST,
+    unavailable: waitlistCorridors(),
 }
 
 /** Manteca's ask at its monthly limit: a source-of-funds document, on the user's Manteca rail. */
@@ -225,7 +262,8 @@ export function responses(state: State): Record<string, unknown> {
                         accounts: { ARS: ars, BRL: brl },
                     },
                     bank: {
-                        ...(Object.values(bank).some((entry) => entry.state === 'on') ? ON : bankDefault),
+                        ...(state.bankFeature ??
+                            (Object.values(bank).some((entry) => entry.state === 'on') ? ON : bankDefault)),
                         accounts: bank,
                     },
                     card: state.card ?? (verified ? READY : VERIFY),
@@ -426,6 +464,29 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         },
         'EUR'
     ),
+    // TASK-25921: the Bridge waitlist. Nobody refused, nothing to do and nothing support can lift: Waitlist,
+    // the waitlist line, the working route, and no support anywhere
+    'verification-accounts-waitlist': fixture(
+        'accounts',
+        'The Bridge waitlist: every bank account reads Waitlist, with the other ways to add money and no support.',
+        WAITLISTED
+    ),
+    'verification-account-waitlist': fixture(
+        'account',
+        'The Bridge waitlist, the USD drawer: "On the waitlist", the waitlist line and Add money with crypto.',
+        WAITLISTED,
+        'USD'
+    ),
+    'verification-accounts-waitlist-held': fixture(
+        'accounts',
+        'A Bridge customer on the waitlist: the held EUR account stays Available; USD, GBP and MXN read Waitlist.',
+        {
+            residence: 'DE',
+            bank: { USD: READY, EUR: ON, GBP: READY, MXN: READY },
+            held: [eurAccount],
+            unavailable: waitlistCorridors('SEPA_EU'),
+        }
+    ),
     'verification-account-refused': fixture(
         'account',
         'Mock "A provider said no", the USD drawer: other ways to add money and Contact support.',
@@ -609,6 +670,53 @@ export const VERIFICATION_HUB_FIXTURES: Record<string, Fixture> = {
             capture: { expectSelector: '[data-testid="other-ways"]' },
         }
     })(),
+    'verification-hub-waitlist': waitlistHub(
+        'The bank hub of a Bridge customer on the waitlist (TASK-25921): the held EUR account stays Available; USD, GBP and MXN read Waitlist.'
+    ),
+    'verification-hub-waitlist-drawer': {
+        ...waitlistHub(
+            'The bank hub on the waitlist, USD tapped: "On the waitlist", the waitlist line, Add money with crypto, no support.'
+        ),
+        capture: {
+            actions: [{ clickSelector: '[data-testid="deposit-account-ACH_US"]' }],
+            expectSelector: '[data-testid="closed-row-drawer"]',
+        },
+    },
+}
+
+/** The bank hub of a Bridge customer the waitlist holds: EUR held, every other Bridge corridor waits. */
+function waitlistHub(about: string): Fixture {
+    const base = responses({
+        residence: 'DE',
+        bank: { USD: READY, EUR: ON, GBP: READY, MXN: READY },
+        held: [eurAccount],
+        unavailable: waitlistCorridors('SEPA_EU'),
+    })
+    const me = base['GET /users/me'] as { capabilities: Record<string, unknown> }
+    return {
+        route: '/add-money?method=bank',
+        about,
+        responses: {
+            ...base,
+            'GET /users/me': {
+                ...me,
+                capabilities: {
+                    ...me.capabilities,
+                    rails: BRIDGE_CORRIDORS.map(([method, country, currency]) => ({
+                        id: `bridge.${method.toLowerCase()}`,
+                        provider: 'bridge',
+                        method,
+                        channel: 'bank',
+                        country,
+                        currency,
+                        status: 'enabled',
+                    })),
+                },
+            },
+        },
+        completeResponses: ['GET /users/kyc/details'],
+        capture: { expectSelector: '[data-testid="deposit-account-ACH_US"]' },
+    }
 }
 
 /** Questions answered, left at the ID photo (smoke test of 30 Nov, TASK-25133). */
@@ -690,6 +798,7 @@ export const VERIFICATION_SCREEN_FIXTURES: Record<string, Fixture> = {
         residence: 'DE',
         bank: { USD: REFUSED, EUR: REFUSED },
     }),
+    'verification-waitlist': screen('The Bridge waitlist: Accounts reads Waitlist (TASK-25921).', WAITLISTED),
     'verification-document-task': screen('Mock "Approved, selfie retake": the retake notice above Available methods.', {
         residence: 'AR',
         local: ON,

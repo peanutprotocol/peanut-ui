@@ -10,7 +10,7 @@ import { useKycControl } from '@/features/paperwork-verification/analytics'
 import { ReplacementDocumentAction } from '@/features/paperwork-verification/ReplacementDocumentAction'
 import { VerifyFooter, VerifyHeroLayout } from '@/features/paperwork-verification/components/VerifyLayout'
 import { kycFeatureRefusalCopy } from '@/utils/kyc-feature-outcome.utils'
-import { isLocalResidenceRefusal } from '@/features/kyc-features/report'
+import { isBankWaitlist, isLocalResidenceRefusal } from '@/features/kyc-features/report'
 import { noteRailUnavailableShown } from '@/features/stuck-detector/signalStore'
 import type { RailOperation } from '@/types/capabilities'
 import { useWorkingAddMoneyRoute } from './useWorkingAddMoneyRoute'
@@ -43,6 +43,8 @@ export function CurrencyRefusalScreen({
     useEffect(() => noteRailUnavailableShown(), [])
     const reasonKey = reasonCodeKey(reason)
     const titleKey = refusalTitleKey(reason)
+    // the Bridge waitlist refuses nothing: a wait with no error tone, and no support, which cannot lift it
+    const waitlist = isBankWaitlist(reason)
     // A local refusal for the residence names the residence under a currency title: the Pix line
     // (`local_served_elsewhere`) answers a Brazil resident on the ARS page with Pix (TASK-24947).
     const description =
@@ -58,9 +60,9 @@ export function CurrencyRefusalScreen({
                       : tKyc(kycFeatureRefusalCopy(reason), { feature: tKyc('documents.bank') })))
     return (
         <VerifyHeroLayout
-            statusTone="error"
+            statusTone={waitlist ? 'warning' : 'error'}
             screenId="feature-status"
-            pose="sad"
+            pose={waitlist ? 'thinking' : 'sad'}
             onBack={onBack}
             title={
                 titleKey
@@ -87,6 +89,10 @@ export function CurrencyRefusalScreen({
                             >
                                 {tRoot('addMoney.workingRoute.primary', { kind: activeWorkingRoute.kind })}
                             </Button>
+                        ) : waitlist ? (
+                            <Button className="w-full" onClick={onBack}>
+                                {t('gotIt')}
+                            </Button>
                         ) : (
                             <Button
                                 className="w-full"
@@ -101,7 +107,7 @@ export function CurrencyRefusalScreen({
                         )
                     }
                     secondary={
-                        reason === 'identity_document_insufficient' || !activeWorkingRoute ? undefined : (
+                        reason === 'identity_document_insufficient' || !activeWorkingRoute || waitlist ? undefined : (
                             <LinkButton
                                 onClick={() => {
                                     if (!modals) return onBack()

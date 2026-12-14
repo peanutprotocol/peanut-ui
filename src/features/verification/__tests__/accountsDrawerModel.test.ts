@@ -465,3 +465,37 @@ it('a held account that takes money opens its details; one still getting ready o
     expect(m.mine.find((row) => row.currency === 'EUR')).toMatchObject({ word: 'getting_ready' })
     expect(m.mine.find((row) => row.currency === 'MXN')).toMatchObject({ word: 'closed', link: 'support' })
 })
+
+// TASK-25921: the API sends each corridor a waitlisted user could open as paused with `pauseReason: 'waitlist'`
+describe('accountsDrawerModel: the Bridge waitlist', () => {
+    const waiting = (...corridors: DepositCorridor[]) =>
+        Object.fromEntries(
+            corridors.map((corridor) => [corridor, { reason: 'not-offered', cause: 'paused', pauseReason: 'waitlist' }])
+        ) as AccountsDrawerInput['unavailable']
+
+    it('reads Waitlist on every account not opened, and offers the other ways while none works', () => {
+        const m = model({ unavailable: waiting('ACH_US', 'SEPA_EU', 'FASTER_PAYMENTS_GB', 'SPEI_MX') })
+        expect(main(m)).toEqual([
+            { corridor: 'ACH_US', currency: 'USD', word: 'waitlist', link: 'paused' },
+            { corridor: 'SEPA_EU', currency: 'EUR', word: 'waitlist', link: 'paused' },
+        ])
+        expect(m.otherWays).toBe(true)
+    })
+
+    it('an account the user holds keeps working; only the ones not opened wait', () => {
+        const m = model({ ...holding('SEPA_EU'), unavailable: waiting('ACH_US', 'FASTER_PAYMENTS_GB', 'SPEI_MX') })
+        expect(main(m)).toEqual([
+            { corridor: 'ACH_US', currency: 'USD', word: 'waitlist', link: 'paused' },
+            { corridor: 'SEPA_EU', currency: 'EUR', word: 'available', link: 'details' },
+        ])
+        expect(m.hasWorkingBank).toBe(true)
+        expect(m.otherWays).toBe(false)
+    })
+
+    it('a pause without the waitlist reason still reads Paused', () => {
+        const m = model({
+            unavailable: { ACH_US: { reason: 'not-offered', cause: 'paused' } } as AccountsDrawerInput['unavailable'],
+        })
+        expect(main(m)[0]).toMatchObject({ currency: 'USD', word: 'paused' })
+    })
+})

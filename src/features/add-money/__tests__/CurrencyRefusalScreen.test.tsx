@@ -108,3 +108,31 @@ describe('CurrencyRefusalScreen — working route scoping', () => {
         expect(screen.getByRole('button', { name: messages.common.contactSupport })).toBeInTheDocument()
     })
 })
+
+describe('CurrencyRefusalScreen — the Bridge waitlist (TASK-25921)', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        mockAuth = { user: userWithPix, isFetchingUser: false }
+    })
+
+    it('on withdraw says where the user stands, with Got it and no support', () => {
+        const onBack = jest.fn()
+        renderWithIntl(<CurrencyRefusalScreen reason="bank_waitlist" operation="withdraw" onBack={onBack} />)
+        expect(screen.getByText(messages.depositAccounts.gate.waitlistTitle)).toBeInTheDocument()
+        expect(screen.getByText(messages.identity.reasons.bank_waitlist)).toBeInTheDocument()
+        expect(screen.queryByText(messages.depositAccounts.gate.blockedTitleAll)).toBeNull()
+        expect(screen.queryByRole('button', { name: messages.common.contactSupport })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: messages.common.gotIt }))
+        expect(onBack).toHaveBeenCalled()
+        expect(mockOpenSupport).not.toHaveBeenCalled()
+    })
+
+    it('on deposit leads with the working route and drops the support link', () => {
+        renderWithIntl(
+            <CurrencyRefusalScreen currency="USD" reason="bank_waitlist" operation="deposit" onBack={jest.fn()} />
+        )
+        expect(screen.getByText(messages.depositAccounts.gate.waitlistTitle)).toBeInTheDocument()
+        expect(screen.getByTestId('currency-refusal-working-route')).toHaveTextContent('Add money with Pix')
+        expect(screen.queryByRole('button', { name: messages.common.contactSupport })).toBeNull()
+    })
+})

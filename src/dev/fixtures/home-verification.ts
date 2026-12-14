@@ -8,7 +8,7 @@
 
 import type { FeatureReportEntry, NextAction, SignupIntents } from '@/types/capabilities'
 import type { Fixture } from './types'
-import { DUPLICATE_IDENTITY, eurAccount, responses, usdAccount, type State } from './verification'
+import { DUPLICATE_IDENTITY, eurAccount, responses, usdAccount, WAITLISTED, type State } from './verification'
 
 const ON: FeatureReportEntry = { state: 'on' }
 const READY: FeatureReportEntry = { state: 'ready' }
@@ -129,6 +129,13 @@ const CASES: Record<string, Case> = {
         intent: 'bank',
         after: "the USD and EUR accounts, Not approved, with no time: their rows sort below every payment, so Home's five rows leave them out and History lists them last.",
         activityOnly: true,
+    },
+    // TASK-25921: the Bridge waitlist is no refusal: Waitlist, never Not approved
+    waitlist: {
+        about: 'The Bridge waitlist: Add money reads "USD account · Waitlist".',
+        state: WAITLISTED,
+        intent: 'bank',
+        after: 'the USD and EUR accounts, Waitlist, with no time: their rows sort below every payment.',
     },
     'document-task': {
         about: 'Approved, selfie retake: the Verify row reads "The selfie needs a retake" in yellow; ARS still works.',

@@ -19,6 +19,8 @@ const TONES = {
     not_available: 'neutral',
     closed: 'closed',
     paused: 'neutral',
+    // nobody refused and nobody acts: a fact with no tone, like Paused
+    waitlist: 'neutral',
 } as const satisfies Record<StatusWord, string>
 
 /** The pill of one of the status words (`statusWord` in `report.ts`). Renders nothing for null. */

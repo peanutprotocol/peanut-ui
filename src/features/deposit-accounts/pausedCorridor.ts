@@ -16,3 +16,16 @@ export function isPausedCorridor(withheld: UnavailableCorridor | undefined): boo
 export function pauseReasonOf(withheld: UnavailableCorridor | undefined): UnavailableCorridor['pauseReason'] {
     return isPausedCorridor(withheld) ? withheld?.pauseReason : undefined
 }
+
+/**
+ * The Bridge waitlist holds this user (TASK-25921): the API sends each corridor they could open as paused, with
+ * `pauseReason: 'waitlist'`. The accounts they hold keep working; only an account not opened yet waits.
+ */
+export function isWaitlistCorridor(withheld: UnavailableCorridor | undefined): boolean {
+    return pauseReasonOf(withheld) === 'waitlist'
+}
+
+/** The word of a paused corridor's row: Waitlist for the waitlist, else Paused. */
+export function pausedCorridorWord(withheld: UnavailableCorridor | undefined): 'paused' | 'waitlist' {
+    return isWaitlistCorridor(withheld) ? 'waitlist' : 'paused'
+}

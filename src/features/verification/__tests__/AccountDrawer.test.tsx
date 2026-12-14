@@ -276,3 +276,41 @@ describe('working route and accept-terms CTA (Release 172)', () => {
         expect(onStep).toHaveBeenCalledTimes(1)
     })
 })
+
+describe('the Bridge waitlist (TASK-25921)', () => {
+    const drawer = (props: Partial<Parameters<typeof AccountDrawer>[0]> = {}) =>
+        renderWithIntl(
+            <AccountDrawer
+                open
+                onClose={jest.fn()}
+                title="USD account"
+                word="waitlist"
+                providerId="bridge"
+                addressStep={false}
+                onStep={jest.fn()}
+                onOtherWays={jest.fn()}
+                onContactSupport={jest.fn()}
+                {...props}
+            />
+        )
+
+    it('reads Waitlist with the waitlist line, never a refusal, and offers no support', () => {
+        const onClose = jest.fn()
+        drawer({ onClose })
+        const body = screen.getByTestId('verification-account-drawer')
+        expect(body).toHaveTextContent(messages.verification.status.waitlist)
+        expect(body).toHaveTextContent(messages.identity.reasons.bank_waitlist)
+        expect(body).not.toHaveTextContent(messages.verification.drawers.refusedBody)
+        expect(screen.queryByRole('button', { name: messages.common.contactSupport })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: messages.common.gotIt }))
+        expect(onClose).toHaveBeenCalled()
+    })
+
+    it('leads with the working route where one exists', () => {
+        const onOpen = jest.fn()
+        drawer({ workingRoute: { kind: 'crypto', onOpen } })
+        fireEvent.click(screen.getByTestId('account-drawer-working-route'))
+        expect(onOpen).toHaveBeenCalled()
+        expect(screen.queryByRole('button', { name: messages.common.contactSupport })).toBeNull()
+    })
+})

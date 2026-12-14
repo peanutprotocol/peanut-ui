@@ -53,6 +53,7 @@ export function ClaimAccountContent({
     onContactSupport,
     isUnavailable = false,
     isPaused = false,
+    isWaitlisted = false,
     onClaim,
     onBack,
 }: {
@@ -69,6 +70,8 @@ export function ClaimAccountContent({
     isUnavailable?: boolean
     /** the rail is paused for everyone (`RAIL_PAUSED`): no claim passes until it reopens */
     isPaused?: boolean
+    /** the pause is the Bridge waitlist: it says where the user stands, with no support (TASK-25921) */
+    isWaitlisted?: boolean
     onClaim: () => void
     onBack: () => void
 }) {
@@ -77,6 +80,7 @@ export function ClaimAccountContent({
     // aside (BalanceWarningDrawer) — reused rather than re-authored so the
     // catalog does not carry two English strings with two translations.
     const tGlobal = useTranslations('global')
+    const tIdentity = useTranslations('identity')
     const tProvider = useTranslations('provider')
     const bridgeProviderId = useBridgeProviderId()
     // only bridge corridors are claimable, but the rail says so rather than this screen assuming it
@@ -163,7 +167,11 @@ export function ClaimAccountContent({
             <PageStack.Footer>
                 {/* one Callout, max: an error the user must act on replaces
                     the general conditions rather than stacking beside them */}
-                {isPaused ? (
+                {isWaitlisted ? (
+                    <Callout priority="info" title={t('gate.waitlistTitle')}>
+                        {tIdentity('reasons.bank_waitlist')}
+                    </Callout>
+                ) : isPaused ? (
                     /*
                      * The rail is paused for everyone, held accounts included, so
                      * this is the hub drawer's paused copy, not a failure, and

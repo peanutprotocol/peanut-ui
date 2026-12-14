@@ -4499,7 +4499,8 @@
             "bridge_processing_slow": "This is taking longer than usual. Our payment partner is still reviewing your details. Contact support and we'll check on it.",
             "questions_missing": "Answer one more question to finish setting this up.",
             "bridge_region_unavailable": "Our payment partner doesn't offer this account where you live. Your other accounts and your funds on Peanut are not affected.",
-            "bridge_id_photo_replica": "Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID."
+            "bridge_id_photo_replica": "Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID.",
+            "bank_waitlist": "You're on the waitlist for bank accounts. We'll tell you when yours is ready."
         }
     },
     "recoverFunds": {
@@ -5409,6 +5410,7 @@
             "blockedTitle": "We cannot open a {currency} account",
             "blockedTitleAll": "We cannot open your bank accounts",
             "duplicateTitle": "Already have an account?",
+            "waitlistTitle": "On the waitlist",
             "supportCta": "Contact support",
             "emailTitle": "We need an email address",
             "emailBody": "Your identity is verified. We never got an email address to pass on, so the account cannot be opened until you add one.",
@@ -5805,7 +5807,8 @@
             "notApproved": "Not approved",
             "notSetUp": "Not set up",
             "closed": "Closed",
-            "paused": "Paused"
+            "paused": "Paused",
+            "waitlist": "Waitlist"
         },
         "drawers": {
             "accountName": "{currency} account",

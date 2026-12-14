@@ -28,6 +28,8 @@ const ADDRESS: FeatureReportEntry = { state: 'action_required', action: 'sumsub:
 const NOT_HERE: FeatureReportEntry = { state: 'refused', reason: 'local_residence_unsupported', offered: false }
 /** Bridge could not use the postal code: the user corrects it in the app. */
 const POSTAL: FeatureReportEntry = { state: 'refused', reason: 'invalid_bank_postal_code', action: 'contact-support' }
+/** The Bridge waitlist holds the user (TASK-25921): no new bank account until we release them. */
+const WAITLIST: FeatureReportEntry = { state: 'refused', reason: 'bank_waitlist', offered: true }
 
 /** A report for one residence: the local transfers, the bank currencies and the card. */
 function report(input: {
@@ -310,10 +312,25 @@ describe('the Activity rows after onboarding (spec 6.2 rule 1)', () => {
             })
         ).toEqual([{ kind: 'account', account: { currency: 'USD', transfer: false }, word: 'not_approved' }])
     })
+    test('an account on the Bridge waitlist is a row that reads Waitlist, never Not approved (TASK-25921)', () => {
+        expect(
+            activityStatusRows({ report: report({ bank: { USD: WAITLIST, EUR: WAITLIST } }), identityVerified: true })
+        ).toEqual([
+            { kind: 'account', account: { currency: 'USD', transfer: false }, word: 'waitlist' },
+            { kind: 'account', account: { currency: 'EUR', transfer: false }, word: 'waitlist' },
+        ])
+        expect(
+            addMoneyRow({
+                report: report({ bank: { USD: WAITLIST, EUR: WAITLIST } }),
+                intents: BANK,
+                identityVerified: true,
+            })
+        ).toEqual({ kind: 'account', account: { currency: 'USD', transfer: false }, word: 'waitlist' })
+    })
     test("every row shows its drawer's word, and the drawer has a view for it (TASK-25133)", () => {
         const heldStatuses = [undefined, 'unclaimed', 'provisioning', 'active', 'retiring', 'revoked'] as const
         for (const held of heldStatuses) {
-            for (const entry of [ON, READY, SETTING_UP, IN_REVIEW, REFUSED, ADDRESS, POSTAL]) {
+            for (const entry of [ON, READY, SETTING_UP, IN_REVIEW, REFUSED, ADDRESS, POSTAL, WAITLIST]) {
                 const rows = activityStatusRows({
                     report: report({ bank: { USD: entry } }),
                     identityVerified: true,

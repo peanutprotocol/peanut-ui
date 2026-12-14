@@ -10,7 +10,13 @@ import {
     type KycActivationFeature,
     type KycFeatureActivationResult,
 } from '@/app/actions/kyc-feature-activation'
-import { entryAction, reportEntry, supportRefusal, type ReportScope } from '@/features/kyc-features/report'
+import {
+    entryAction,
+    isBankWaitlist,
+    reportEntry,
+    supportRefusal,
+    type ReportScope,
+} from '@/features/kyc-features/report'
 import type { FeatureReportEntry } from '@/types/capabilities'
 import { paperworkVerificationFeaturePath } from './paperworkVerificationEntry'
 import { markVerifySource } from './verifySource'
@@ -120,11 +126,13 @@ export function useKycFeatureActivation(
                         selectedActionKind === 'accept-tos'))))
     const selectedWaiting =
         selected?.state === 'pending' || selected?.state === 'setting_up' || selectedActionKind === 'wait'
-    // Bank accounts a provider refused for good (a Bridge duplicate, TASK-24968): the report already
-    // says why, and a new activation would only answer "setting up".
+    // Bank accounts a provider refused for good (a Bridge duplicate, TASK-24968), or the Bridge waitlist
+    // (TASK-25921): the report already says why. A new activation would only answer the same, and Bridge's
+    // terms must not be asked first.
     const bankSupportRefusal =
         feature === 'bank' && !selectedCurrency && !isInformationRequestEntry(existing)
-            ? supportRefusal(existing, capabilityActions)
+            ? (supportRefusal(existing, capabilityActions) ??
+              (existing?.state === 'refused' && isBankWaitlist(existing.reason) ? existing : undefined))
             : undefined
     const selectedStatus: FeatureReportEntry | undefined =
         !handledByDepositFlow && selected

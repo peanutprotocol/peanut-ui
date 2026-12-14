@@ -17,7 +17,7 @@ import { DrawerStatusHeader } from './DrawerStatusHeader'
 /** The words the one-account drawer has a body for (spec 5.2); the others open their own screens. */
 export type AccountDrawerWord = Extract<
     StatusWord,
-    'getting_ready' | 'under_review' | 'action_needed' | 'not_approved' | 'closed'
+    'getting_ready' | 'under_review' | 'action_needed' | 'not_approved' | 'closed' | 'waitlist'
 >
 
 export function isAccountDrawerWord(word: StatusWord | null): word is AccountDrawerWord {
@@ -26,12 +26,14 @@ export function isAccountDrawerWord(word: StatusWord | null): word is AccountDra
         word === 'under_review' ||
         word === 'action_needed' ||
         word === 'not_approved' ||
-        word === 'closed'
+        word === 'closed' ||
+        word === 'waitlist'
     )
 }
 
 /**
- * One account that waits, asks for a step, was refused or was closed (spec 5.2). Copy says "our provider"; the
+ * One account that waits, asks for a step, was refused or was closed (spec 5.2). The Bridge waitlist says where the
+ * user stands and offers the working route: nobody refused it and support cannot lift it, so no support. Copy says "our provider"; the
  * provider's name is the one detail line, with its (?) sheet.
  */
 export function AccountDrawer({
@@ -97,6 +99,7 @@ export function AccountDrawer({
         under_review: reviewOffersRoute && !late ? t('reviewing') : `${t('reviewing')} ${wait}`,
         action_needed: stepBody,
         not_approved: t('refusedBody'),
+        waitlist: tIdentity('reasons.bank_waitlist'),
         // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget
         closed: null,
     }[word]
@@ -142,7 +145,7 @@ export function AccountDrawer({
                                 <LinkButton onClick={onContactSupport}>{tCommon('contactSupport')}</LinkButton>
                             </div>
                         </>
-                    ) : reviewOffersRoute && workingRoute ? (
+                    ) : (reviewOffersRoute || word === 'waitlist') && workingRoute ? (
                         <Button
                             variant="primary"
                             className="w-full"

@@ -4499,7 +4499,8 @@
             "bridge_processing_slow": "Está tardando más de lo normal. Nuestro socio de pagos todavía está revisando tus datos. Contacta a soporte y lo revisamos.",
             "questions_missing": "Responde una pregunta más para terminar de configurarlo.",
             "bridge_region_unavailable": "Nuestro socio de pagos no ofrece esta cuenta donde vives. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
-            "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Toma una foto nueva de tu documento físico."
+            "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Toma una foto nueva de tu documento físico.",
+            "bank_waitlist": "Estás en la lista de espera para cuentas bancarias. Te avisaremos cuando la tuya esté lista."
         }
     },
     "recoverFunds": {
@@ -5409,6 +5410,7 @@
             "blockedTitle": "No podemos abrir una cuenta en {currency}",
             "blockedTitleAll": "No podemos abrir tus cuentas bancarias",
             "duplicateTitle": "¿Tienes otra cuenta?",
+            "waitlistTitle": "En lista de espera",
             "supportCta": "Contactar soporte",
             "emailTitle": "Necesitamos un correo electrónico",
             "emailBody": "Tu identidad está verificada. Nunca recibimos un correo para reenviar, así que no podemos abrir la cuenta hasta que agregues uno.",
@@ -5805,7 +5807,8 @@
             "notApproved": "No aprobado",
             "notSetUp": "Sin configurar",
             "closed": "Cerrada",
-            "paused": "Pausado"
+            "paused": "Pausado",
+            "waitlist": "Lista de espera"
         },
         "drawers": {
             "accountName": "Cuenta en {currency}",

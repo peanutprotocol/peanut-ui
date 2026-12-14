@@ -41,7 +41,7 @@ import {
     type HubAccounts,
     type OpenAccountRow,
 } from '../hubRows'
-import { isPausedCorridor } from '../pausedCorridor'
+import { isPausedCorridor, pausedCorridorWord } from '../pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER, isClaimable } from '../rails'
 import { SKELETON_PULSE } from '../skeleton'
 import type { DepositCorridor } from '../types'
@@ -175,7 +175,7 @@ export function AccountsHubList({
     // the rail is paused for everyone, a holder's account included: the row says so whatever else holds
     const paused = (corridor: DepositCorridor) => isPausedCorridor(accounts?.unavailable?.[corridor])
     const openWord = (row: OpenAccountRow): StatusWord | null => {
-        if (paused(row.corridor)) return 'paused'
+        if (paused(row.corridor)) return pausedCorridorWord(accounts?.unavailable?.[row.corridor])
         // the tap gives the one-time transfer, which the limit does not touch: nothing to flag.
         // At the limit the tap explains the cap, and a read that failed, or a corridor the backend gave
         // no verdict on, says nothing about the row.

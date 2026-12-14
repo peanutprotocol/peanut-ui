@@ -152,3 +152,30 @@ describe('entryChip: what a tap on a bank row does', () => {
         expect(entryChip(entry('pending', { offered: false }))).toBe('notAvailable')
     })
 })
+
+// TASK-25921: the Bridge waitlist is a refusal on the wire, but nobody said no and nobody can act
+describe('the Bridge waitlist', () => {
+    const WAITLIST = entry('refused', {
+        reason: 'bank_waitlist',
+        message: "You're on the waitlist for bank accounts. We'll tell you when yours is ready.",
+        offered: true,
+    })
+
+    it('reads Waitlist, never Not approved', () => {
+        expect(statusWord(WAITLIST)).toBe('waitlist')
+        expect(offeredStatusWord(WAITLIST)).toBe('waitlist')
+    })
+
+    it('a row the waitlist holds is closed, so its tap explains it', () => {
+        expect(entryChip(WAITLIST)).toBe('notAvailable')
+    })
+
+    it('an account the user holds keeps its own status', () => {
+        expect(heldAccountWord('active', WAITLIST)).toBe('available')
+        expect(heldAccountWord('provisioning', WAITLIST)).toBe('getting_ready')
+    })
+
+    it('a region rule still wins: not offered reads Not available', () => {
+        expect(statusWord({ ...WAITLIST, offered: false })).toBe('not_available')
+    })
+})

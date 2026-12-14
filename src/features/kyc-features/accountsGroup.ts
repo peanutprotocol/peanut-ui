@@ -18,6 +18,7 @@ const GROUP_ORDER: readonly StatusWord[] = [
     'under_review',
     'getting_ready',
     'not_set_up',
+    'waitlist',
     'not_approved',
 ]
 

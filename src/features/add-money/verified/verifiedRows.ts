@@ -42,7 +42,8 @@ export const rowsSettled = (states: Partial<Record<AddMoneyPickerMethod, RowStat
 /**
  * The value the page's events send for a row. Funnels read the values the page sent before TASK-25133, so a row's
  * state maps back to them: `loading` while it opens or has no answer (until `settled`, the wait after approval),
- * `ready`, `open` (its tap opens it), `review`, `action`, `refused`. `closed`, `paused` and `before-id-check` are new.
+ * `ready`, `open` (its tap opens it), `review`, `action`, `refused`. `closed`, `paused`, `waitlist` and `before-id-check`
+ * are new.
  */
 export type VerifiedEventState =
     | 'loading'
@@ -53,6 +54,7 @@ export type VerifiedEventState =
     | 'refused'
     | 'closed'
     | 'paused'
+    | 'waitlist'
     | 'before-id-check'
 
 export function verifiedEventState(state: RowStateName, settled: boolean): VerifiedEventState {
@@ -75,6 +77,7 @@ export function verifiedEventState(state: RowStateName, settled: boolean): Verif
             return 'refused'
         case 'closed':
         case 'paused':
+        case 'waitlist':
         case 'before-id-check':
             return state
         case 'unknown':

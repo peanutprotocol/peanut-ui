@@ -11,4 +11,5 @@ export const STATUS_WORD_KEYS = {
     not_available: 'depositAccounts.list.badgeNotOffered',
     closed: 'verification.status.closed',
     paused: 'verification.status.paused',
+    waitlist: 'verification.status.waitlist',
 } as const satisfies Record<StatusWord, string>

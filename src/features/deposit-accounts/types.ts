@@ -82,7 +82,12 @@ export type ClaimableCorridor = DepositAccountsResponse['claimable'][number]
  *
  * Optional because an API that predates the field sends nothing.
  */
-export type UnavailableCorridor = NonNullable<DepositAccountsResponse['unavailable']>[number]
+type GeneratedUnavailableCorridor = NonNullable<DepositAccountsResponse['unavailable']>[number]
+// TEMPORARY (TASK-25921): adds `pauseReason: 'waitlist'` until `pnpm gen:api` takes the API's refreshed
+// openapi.json. Once it does, restore the plain alias of the generated type.
+export type UnavailableCorridor = Omit<GeneratedUnavailableCorridor, 'pauseReason'> & {
+    pauseReason?: GeneratedUnavailableCorridor['pauseReason'] | 'waitlist'
+}
 
 /**
  * What stands behind `reason`, where the backend says: the user's own review

@@ -22,6 +22,7 @@ import type { DepositCorridor } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { kycFeatureRefusalCopy } from '@/utils/kyc-feature-outcome.utils'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
+import { isBankWaitlist } from '@/features/kyc-features/report'
 import { buildContactSupportMessage } from '@/utils/contact-support.utils'
 import { identityRejection, rejectionSupportMessage } from '@/utils/identity-rejection.utils'
 import type { WorkingRouteKind } from '@/features/add-money/workingRoute'
@@ -132,7 +133,7 @@ export function ClosedRowDrawer({
             case 'refused': {
                 const key = reasonCodeKey(row.reason)
                 return {
-                    title: t('list.badgeNotOffered'),
+                    title: isBankWaitlist(row.reason) ? t('gate.waitlistTitle') : t('list.badgeNotOffered'),
                     body:
                         row.reason === 'bridge_region_unavailable' && row.currency
                             ? t('list.regionUnavailableBody', { currency: row.currency })
@@ -223,6 +224,13 @@ export function ClosedRowDrawer({
                 }
             case 'paused': {
                 const currency = DEPOSIT_RAILS[row.corridor].currency
+                // the Bridge waitlist: no step to take and nothing support can lift, so no support
+                if (row.pauseReason === 'waitlist')
+                    return {
+                        title: t('gate.waitlistTitle'),
+                        body: tIdentity('reasons.bank_waitlist'),
+                        cta: routeCta ?? { label: tCommon('gotIt') },
+                    }
                 // our payment partner's request holds only this user's deposits; support takes the answer
                 if (row.pauseReason === 'information-request') {
                     const support = {

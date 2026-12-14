@@ -85,3 +85,19 @@ describe('accountsGroupWord (spec 4.3)', () => {
         expect(accountsGroupWord(old)).toBe('getting_ready')
     })
 })
+
+describe('the Bridge waitlist (TASK-25921)', () => {
+    const WAITLIST = e('refused', { reason: 'bank_waitlist', offered: true })
+
+    it('reads Waitlist for the accounts the user asked for', () => {
+        expect(accountsGroupWord(report({ USD: WAITLIST, EUR: WAITLIST, GBP: WAITLIST, MXN: WAITLIST }))).toBe(
+            'waitlist'
+        )
+    })
+
+    it('ranks after Not set up and before Not approved', () => {
+        expect(groupWord(['waitlist', 'available'])).toBe('available')
+        expect(groupWord(['waitlist', 'not_set_up'])).toBe('not_set_up')
+        expect(groupWord(['not_approved', 'waitlist'])).toBe('waitlist')
+    })
+})

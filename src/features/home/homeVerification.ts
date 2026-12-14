@@ -117,6 +117,7 @@ const ADD_MONEY_ORDER: readonly Exclude<StatusWord, 'available'>[] = [
     'under_review',
     'getting_ready',
     'not_set_up',
+    'waitlist',
     'not_approved',
 ]
 
@@ -185,7 +186,7 @@ export type ActivityStatusRow = (
     | {
           kind: 'account'
           account: HomeAccount
-          word: 'getting_ready' | 'under_review' | 'not_approved' | 'action_needed'
+          word: 'getting_ready' | 'under_review' | 'not_approved' | 'action_needed' | 'waitlist'
       }
     | { kind: 'card'; word: 'getting_ready' | 'under_review' | 'not_approved' }
 ) & { since?: string }
@@ -201,13 +202,16 @@ const sinceOf = (entry: FeatureReportEntry | undefined) => {
 
 /**
  * A provider's request for more information the user can answer is an Activity row too: it has no Home card
- * (the cards are the API's tasks), and the row's drawer holds its deadline and its questions.
+ * (the cards are the API's tasks), and the row's drawer holds its deadline and its questions. So is an account on
+ * the bank waitlist: nothing failed, and the row says where it stands.
  */
 const isActivityWord = (
     word: StatusWord | null,
     entry: FeatureReportEntry
-): word is 'getting_ready' | 'under_review' | 'not_approved' | 'action_needed' =>
-    isWaitOrRefusal(word) || (word === 'action_needed' && entry.informationRequest?.state === 'open')
+): word is 'getting_ready' | 'under_review' | 'not_approved' | 'action_needed' | 'waitlist' =>
+    isWaitOrRefusal(word) ||
+    word === 'waitlist' ||
+    (word === 'action_needed' && entry.informationRequest?.state === 'open')
 
 /**
  * The Activity rows after onboarding: each local transfer, USD, EUR and the card that waits or was

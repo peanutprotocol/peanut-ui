@@ -288,5 +288,5 @@ function bankRowState(
 
 /** Whether a status word represents a blocked/waiting rail that cannot be used right now. */
 export function isBlockedOrReviewWord(word: StatusWord | null | undefined): boolean {
-    return word === 'under_review' || word === 'not_approved'
+    return word === 'under_review' || word === 'not_approved' || word === 'waitlist'
 }

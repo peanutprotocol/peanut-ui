@@ -234,3 +234,65 @@ describe('the residence door', () => {
         expect(screen.queryByRole('button', { name: 'Change residence' })).not.toBeInTheDocument()
     })
 })
+
+// TASK-25921: the Bridge waitlist is no refusal and no outage. It says where the user stands, never why, and
+// offers no support, which cannot lift it.
+describe('the Bridge waitlist', () => {
+    it.each<AppLocale>(['en', 'es-419', 'es-AR', 'pt-BR'])(
+        'a waitlisted corridor reads the waitlist, not the pause, in %s',
+        async (locale) => {
+            const messages = await loadMessages(locale)
+            render(
+                <NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC">
+                    <ClosedRowDrawer
+                        closed={{ kind: 'paused', corridor: 'ACH_US', pauseReason: 'waitlist' }}
+                        onClose={() => {}}
+                    />
+                </NextIntlClientProvider>
+            )
+            const dialog = await screen.findByRole('dialog')
+            expect(dialog).toHaveTextContent(messages.depositAccounts.gate.waitlistTitle)
+            expect(dialog).toHaveTextContent(messages.identity.reasons.bank_waitlist)
+            expect(screen.queryByRole('button', { name: messages.common.contactSupport })).toBeNull()
+            expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
+        }
+    )
+
+    it('a waitlisted corridor leads with the working route', async () => {
+        const onOpenWorking = jest.fn()
+        const messages = await loadMessages('en')
+        render(
+            <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+                <ClosedRowDrawer
+                    closed={{ kind: 'paused', corridor: 'SEPA_EU', pauseReason: 'waitlist' }}
+                    onClose={() => {}}
+                    workingRoute={{ kind: 'crypto', onOpen: onOpenWorking }}
+                />
+            </NextIntlClientProvider>
+        )
+        const button = await screen.findByRole('button', { name: 'Add money with crypto' })
+        expect(screen.queryByRole('button', { name: messages.common.contactSupport })).toBeNull()
+        jest.useFakeTimers()
+        fireEvent.click(button)
+        jest.runAllTimers()
+        jest.useRealTimers()
+        expect(onOpenWorking).toHaveBeenCalledTimes(1)
+        expect(mockOpenSupport).not.toHaveBeenCalled()
+    })
+
+    it('a bank row the waitlist refused takes the waitlist title, not Not available', async () => {
+        const messages = await loadMessages('en')
+        render(
+            <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+                <ClosedRowDrawer
+                    closed={{ kind: 'refused', reason: 'bank_waitlist', currency: 'USD' }}
+                    onClose={() => {}}
+                />
+            </NextIntlClientProvider>
+        )
+        const dialog = await screen.findByRole('dialog')
+        expect(dialog).toHaveTextContent(messages.depositAccounts.gate.waitlistTitle)
+        expect(dialog).toHaveTextContent(messages.identity.reasons.bank_waitlist)
+        expect(dialog).not.toHaveTextContent(messages.depositAccounts.list.badgeNotOffered)
+    })
+})

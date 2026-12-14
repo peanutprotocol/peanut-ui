@@ -10,6 +10,7 @@ import { addressStepOf, type AddressStepState } from '../addressStep'
 import { offerPushPrompt } from '@/hooks/useNotifications'
 import { PUSH_PROMPT_TRIGGERS } from '@/constants/push-prompt.consts'
 import { claimErrorKey, claimErrorOffersSupport, claimRailPaused } from '../claimErrors'
+import { isWaitlistCorridor } from '../pausedCorridor'
 import { DEPOSIT_ACCOUNT_PARAMS, DEPOSIT_CORRIDORS, type DepositAccountScreen } from '../params'
 import { DEPOSIT_RAILS, isClaimable } from '../rails'
 import { DRAWER_CLOSE_MS } from '../drawer'
@@ -482,6 +483,8 @@ export function DepositAccountsFlow({
         // a failure on another corridor is not this screen's news
         const failure = claimError?.corridor === corridor ? claimError : undefined
         const paused = !!failure && claimRailPaused(failure.code)
+        // the Bridge waitlist answers a claim as a paused rail; the corridor's own answer tells it apart
+        const waitlisted = paused && isWaitlistCorridor(unavailable?.[corridor])
         return (
             <ClaimAccountScreen
                 rail={rail}
@@ -491,12 +494,15 @@ export function DepositAccountsFlow({
                 // the localized sentence for the wire code, never the backend's own
                 error={failure && claimErrorBody(failure.code, failure.status)}
                 onContactSupport={
-                    failure && (paused || claimErrorOffersSupport(claimErrorKey(failure.code, failure.status)))
+                    failure &&
+                    !waitlisted &&
+                    (paused || claimErrorOffersSupport(claimErrorKey(failure.code, failure.status)))
                         ? () => onContactSupport(corridor, 'blocked')
                         : undefined
                 }
                 isUnavailable={failure?.unavailable}
                 isPaused={paused}
+                isWaitlisted={waitlisted}
                 // no screen change here: once the account exists, resolveScreen
                 // moves the user on by itself, and if it never does the error
                 // renders on this screen rather than nowhere

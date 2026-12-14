@@ -6,7 +6,7 @@ import { useSafeBack } from '@/hooks/useSafeBack'
 import { useKycDegraded } from '@/hooks/useKycDegraded'
 import Loading from '@/components/Global/Loading'
 import { VerificationOutage } from './components/LoadScreens'
-import type { ReportScope } from '@/features/kyc-features/report'
+import { isBankWaitlist, type ReportScope } from '@/features/kyc-features/report'
 import type { RailOperation } from '@/types/capabilities'
 import { CurrencyRefusalScreen } from '@/features/add-money/CurrencyRefusalScreen'
 import { KycFeatureActivationStatus } from './KycFeatureActivationStatus'
@@ -70,8 +70,12 @@ export function KycFeatureActivationGate({
         return <Loading variant="mascot" />
     }
     const report = activation.selectedStatus ?? (activation.result?.kind === 'report' ? activation.result.report : null)
-    // A bank refusal reads the same with or without a currency picked: the reason, then support.
-    if ((selectedCurrency || (feature === 'bank' && activation.selectedStatus)) && report?.state === 'refused')
+    // A bank refusal reads the same with or without a currency picked: the reason, then support. The Bridge waitlist
+    // reads the same from the report and from the activation's answer: no "isn't available" screen.
+    if (
+        (selectedCurrency || (feature === 'bank' && (activation.selectedStatus || isBankWaitlist(report?.reason)))) &&
+        report?.state === 'refused'
+    )
         return (
             <CurrencyRefusalScreen
                 currency={selectedCurrency}

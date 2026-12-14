@@ -16,7 +16,7 @@ import {
     virtualAccountRows,
     type ClosedRow,
 } from '@/features/deposit-accounts/hubRows'
-import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
+import { isPausedCorridor, pausedCorridorWord } from '@/features/deposit-accounts/pausedCorridor'
 import { DEPOSIT_RAIL_ORDER, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import { isHeld } from '@/features/deposit-accounts/resolveScreen'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
@@ -152,7 +152,7 @@ export function AddMoneyOptions() {
                             const rail = DEPOSIT_RAILS[row.corridor]
                             const gate = deposit.gates[row.corridor]
                             const word = isPausedCorridor(deposit.unavailable[row.corridor])
-                                ? 'paused'
+                                ? pausedCorridorWord(deposit.unavailable[row.corridor])
                                 : statusWord(currencyEntry(row.corridor))
                             return (
                                 <ListItem

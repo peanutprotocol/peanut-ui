@@ -189,6 +189,18 @@ export function isBankPostalCodeStep(entry: FeatureReportEntry | undefined): boo
     )
 }
 
+/** The Bridge waitlist holds the user (api `bridge/waitlist.ts`): no new bank account until we release them. */
+export const BANK_WAITLIST_REASON = 'bank_waitlist'
+
+/**
+ * A bank refusal that is the waitlist: a cost throttle, not a decision about the user. Nothing failed, the
+ * user has no step to take and support cannot lift it, so it reads Waitlist, never Not approved, and offers
+ * no support. Takes any reason string: the activation answer's generated union may predate the code.
+ */
+export function isBankWaitlist(reason: string | undefined): boolean {
+    return reason === BANK_WAITLIST_REASON
+}
+
 /** A `setting_up` entry a provider or the address review is reviewing. Absent on an older API: not in review. */
 export function isInReview(entry: FeatureReportEntry): boolean {
     return entry.state === 'setting_up' && entry.inReview === true
@@ -208,6 +220,7 @@ export const STATUS_WORDS = [
     'not_available',
     'closed',
     'paused',
+    'waitlist',
 ] as const
 export type StatusWord = (typeof STATUS_WORDS)[number]
 
@@ -220,6 +233,7 @@ export type StatusWord = (typeof STATUS_WORDS)[number]
  * repairs alone, the Bridge postal code ({@link isBankPostalCodeStep}), reads "Action needed": its
  * link names the step ("Correct postal code"), as every other step's does. A provider's request for more
  * information on an account the user asked for (`informationRequest`) gives the word of the request.
+ * The Bridge waitlist ({@link isBankWaitlist}) reads Waitlist: a refusal in the API's terms, but nobody said no.
  */
 export function statusWord(entry: FeatureReportEntry | undefined): StatusWord | null {
     const word = entryWord(entry)
@@ -257,6 +271,7 @@ function entryWord(entry: FeatureReportEntry | undefined): StatusWord | null {
         case 'action_required':
             return entry.action === VERIFY_ACTION ? 'not_set_up' : 'action_needed'
         case 'refused':
+            if (isBankWaitlist(entry.reason)) return 'waitlist'
             return isBankPostalCodeStep(entry) ? 'action_needed' : 'not_approved'
         case 'ready':
             return 'not_set_up'

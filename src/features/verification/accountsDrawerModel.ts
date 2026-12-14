@@ -15,7 +15,7 @@ import {
     type StatusWord,
 } from '@/features/kyc-features/report'
 import { withheldStillOpens } from '@/features/deposit-accounts/hubRows'
-import { isPausedCorridor } from '@/features/deposit-accounts/pausedCorridor'
+import { isPausedCorridor, pausedCorridorWord } from '@/features/deposit-accounts/pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositAccountView, DepositCorridor, UnavailableCorridor } from '@/features/deposit-accounts/types'
 import type { CapabilityRoute, FeatureReport, FeatureReportEntry, NextAction } from '@/types/capabilities'
@@ -91,7 +91,7 @@ export interface AccountsDrawerModel {
     arsPay: StatusWord | null
     /** "Pix · Send to a Pix key", for a user outside Brazil */
     pixSend: StatusWord | null
-    /** a row reads Not approved: the drawer offers the other ways to add money */
+    /** a row reads Not approved, or waits (Under review, Waitlist) with no bank account working: the drawer offers the other ways to add money */
     otherWays: boolean
     /** at least one bank account is already available to use */
     hasWorkingBank: boolean
@@ -194,8 +194,10 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     const unheld = (currency: string): AccountRow | null => {
         const corridor = corridorOf(currency)
         if (heldCurrencies.has(currency)) return null
-        // A paused rail's accounts are not listed, so a holder's account is here too: it reads Paused
-        if (isPausedCorridor(unavailable?.[corridor])) return { corridor, currency, word: 'paused', link: 'paused' }
+        // A paused rail's accounts are not listed, so a holder's account is here too: it reads Paused, or
+        // Waitlist while the Bridge waitlist holds the user (an account they hold is listed and keeps its word)
+        if (isPausedCorridor(unavailable?.[corridor]))
+            return { corridor, currency, word: pausedCorridorWord(unavailable?.[corridor]), link: 'paused' }
         // COP is not in the feature report: only the accounts list says its residence closes it. Every
         // other currency's refusal is the report's (the list labels each refusal a residence one)
         const inReport = currency in report.bank.accounts || currency in report.local.accounts
@@ -272,7 +274,8 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         pixSend,
         // a review has no set time: while no bank account works, the working route keeps the user able to add money
         otherWays:
-            allWords.includes('not_approved') || (allWords.includes('under_review') && !words.includes('available')),
+            allWords.includes('not_approved') ||
+            ((allWords.includes('under_review') || allWords.includes('waitlist')) && !words.includes('available')),
         hasWorkingBank,
         lateWait: [...mine, ...transfers].some(late),
         ...(sharedStep ? { sharedStep, sharedStepMultiple: actionMine.length > 1 } : {}),
