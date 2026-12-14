@@ -15,7 +15,7 @@ const PAGE_PATH = '/tools/argentina-tourist-payment-calculator'
 export const metadata = metadataHelper({
     title: 'Argentina Tourist Payment Calculator (QR vs Card) | Peanut',
     description:
-        'Compare the cost of a Mercado Pago QR payment with a foreign card in Argentina. Enter a peso bill or a dollar budget and adjust your card fee.',
+        'Compare the cost of a Mercado Pago QR payment with your card in Argentina. Enter a peso bill to see what it costs in dollars.',
     canonical: PAGE_PATH,
     dynamicOg: true,
     ogTitle: 'Argentina Tourist Payment Calculator',
@@ -32,7 +32,7 @@ const FAQS: StarLpFaqItem[] = [
     {
         id: 'card-vs-qr',
         question: 'Which costs less, QR or card?',
-        answer: 'It depends on the exchange rates and your bank’s fee. Enter the peso bill and adjust the card fee to compare the same purchase.',
+        answer: 'It depends on the exchange rates and your foreign card’s issuer fee. Enter the peso bill to compare the same purchase.',
     },
     {
         id: 'supported-codes',
@@ -44,7 +44,6 @@ const FAQS: StarLpFaqItem[] = [
 export default async function ArgentinaTouristCalculatorPage() {
     const [reading, cardRate] = await Promise.all([fetchUsdArsRate(), fetchUsdArsCardRate()])
     const liveRate = (reading.tier === 'live' ? (reading.quote?.rate ?? null) : null) ?? cardRate?.peanutRate ?? null
-    const rateTimestamp = (reading.tier === 'live' ? reading.quote?.fetchedAt : undefined) ?? cardRate?.fetchedAt
 
     const toolSchema = {
         '@context': 'https://schema.org',
@@ -80,13 +79,9 @@ export default async function ArgentinaTouristCalculatorPage() {
             <Suspense>
                 <TouristPaymentCalculator
                     localCurrencyCode="ARS"
-                    subtitle="Compare Mercado Pago QR with a foreign card."
                     liveRate={liveRate}
-                    rateTimestamp={rateTimestamp}
                     fallbackRate={1200}
                     liveCardRate={cardRate?.rate ?? null}
-                    liveCardSourceLabel={cardRate?.sourceLabel}
-                    cardRateTimestamp={cardRate?.effectiveAt ?? cardRate?.fetchedAt}
                     qrPageHref="/qr-payments/argentina?utm_medium=content&utm_source=tools&utm_campaign=argentina-tourist-calculator&utm_content=calc"
                     guideHref="/en/help/mercadopago-without-dni"
                 />

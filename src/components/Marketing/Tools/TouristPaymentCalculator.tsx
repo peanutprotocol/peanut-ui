@@ -1,18 +1,14 @@
 'use client'
 
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import Image from 'next/image'
 import { parseAsFloat, parseAsStringLiteral, useQueryStates } from 'nuqs'
 import flagAr from '@/assets/illustrations/flag-ar.svg'
 import flagBr from '@/assets/illustrations/flag-br.svg'
-import { PEANUTMAN_MOBILE } from '@/assets/mascot'
-import { MERCADO_PAGO, PIX } from '@/assets/payment-apps'
-import { Accordion } from '@/components/0_Bruddle/Accordion'
-import { BaseInput } from '@/components/0_Bruddle/BaseInput'
-import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
+import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
+import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
-import { Tabs } from '@/components/0_Bruddle/Tabs'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { ProductSplitHero } from '@/components/Marketing/ProductSplitHero'
 import { StarLpCta } from '@/components/Marketing/StarLp/StarLpCta'
@@ -23,10 +19,9 @@ import { formatAmountNumber, formatFiatRate } from '@/utils/currency'
 import { calculateTouristPaymentComparison, clampNumber, type TouristCalculatorResult } from './calculator.utils'
 
 export type TouristPaymentCalculatorProps = {
-    subtitle: string
+    subtitle?: string
     liveRate: number | null
     fallbackRate: number
-    rateTimestamp?: string
     qrPageHref: string
     guideHref: string
 } & (
@@ -34,8 +29,6 @@ export type TouristPaymentCalculatorProps = {
           localCurrencyCode: 'ARS'
           hideCardComparison?: false
           liveCardRate: number | null
-          liveCardSourceLabel?: string
-          cardRateTimestamp?: string
       }
     | {
           localCurrencyCode: 'BRL'
@@ -47,59 +40,59 @@ const DESTINATIONS = {
     ARS: {
         country: 'Argentina',
         flag: flagAr,
-        network: 'Mercado Pago',
-        logo: MERCADO_PAGO,
-        benefit: 'No DNI needed',
+        guideLinkLabel: 'How QR payments work',
         ground: 'sky',
+        presets: [50_000, 250_000, 1_000_000],
+        defaultAmount: '1000000',
     },
     BRL: {
         country: 'Brazil',
         flag: flagBr,
-        network: 'Pix',
-        logo: PIX,
-        benefit: 'Pix keys or QR codes',
+        guideLinkLabel: 'How Pix works',
         ground: 'yellow',
+        presets: [100, 500, 1_000],
+        defaultAmount: '1000',
     },
 } as const
-const USD_PRESETS = [50, 250, 1000]
-const MODES = ['usd', 'local'] as const
 
-function formatUtcStamp(iso?: string) {
-    if (!iso || !iso.includes('T') || !Number.isFinite(Date.parse(iso))) return ''
-    return ` · ${new Date(iso).toISOString().slice(0, 16).replace('T', ' ')} UTC`
-}
+const MODES = ['local', 'usd'] as const
 
-function CurrencyRow({
+function LocalAmountInput({
     currency,
-    label,
     amount,
     onChange,
+    draft,
+    setDraft,
+    mark,
+    setMark,
 }: {
-    currency: 'USD' | 'ARS' | 'BRL'
-    label: string
+    currency: 'ARS' | 'BRL'
     amount: number
     onChange: (value: string) => void
+    draft: string | null
+    setDraft: (value: string | null) => void
+    mark: DecimalMark
+    setMark: (value: DecimalMark) => void
 }) {
-    const [draft, setDraft] = useState<string | null>(null)
-    const [mark, setMark] = useState<DecimalMark>(',')
     const flag = getCurrencyFlagUrl(currency)
     const locale = decimalCommaLocale(currency)
     const formatted = amount > 0 ? formatAmountNumber(amount, 2, 2, locale) : ''
     const value = draft ?? formatted
-    const size = value.length > 10 ? 'text-heading-xs lg:text-heading-m' : 'text-heading-m lg:text-heading-l'
+    const size = value.length > 10 ? 'text-heading-s sm:text-heading-m' : 'text-heading-m sm:text-heading-l'
 
     return (
-        <label className="flex cursor-text items-center gap-2 rounded-sm border border-border-default px-3 py-2 focus-within:border-transparent focus-within:outline-[3px] focus-within:outline-action-focus lg:px-4 lg:py-3">
+        <label className="flex cursor-text items-center justify-between gap-3 rounded-card border border-border-default bg-background-default px-4 py-3 focus-within:border-transparent focus-within:outline-[3px] focus-within:outline-action-focus">
             <span className="min-w-0 flex-1">
-                <span className="block text-body-s text-foreground-secondary">{label}</span>
+                <span className="block text-body-s text-foreground-secondary">If you spend</span>
                 <input
                     type="text"
                     autoComplete="off"
                     inputMode="decimal"
-                    placeholder="0.00"
+                    placeholder="0"
+                    aria-label={`Amount in ${currency}`}
                     value={value}
                     onFocus={(event) => {
-                        // Focusing the rounded quote must not change the source amount.
+                        // Focusing the rounded quote selects the raw digits without shifting the bill.
                         const input = event.currentTarget
                         setMark(',')
                         setDraft(locale ? formatted : formatted.replaceAll(',', ''))
@@ -120,87 +113,187 @@ function CurrencyRow({
                         onChange(raw === '.' ? '' : raw)
                     }}
                     onBlur={() => setDraft(null)}
-                    className={`block h-11 w-full min-w-0 bg-transparent text-foreground-primary tabular-nums outline-none ${size}`}
+                    className={`mt-0.5 block h-10 w-full min-w-0 bg-transparent text-foreground-primary tabular-nums outline-none ${size}`}
                 />
             </span>
-            <span className="flex shrink-0 items-center gap-2 text-body-m-semibold lg:text-heading-card">
-                {flag && <Image src={flag} width={28} height={28} alt="" className="size-6 lg:size-8" />}
+            <span className="flex shrink-0 items-center gap-2 rounded-full border border-border-default bg-background-default px-3 py-1 text-label-l text-foreground-primary">
+                {flag && <Image src={flag} width={20} height={20} alt="" className="size-5 rounded-full" />}
                 {currency}
             </span>
         </label>
     )
 }
 
-function CardComparison({ result, live }: { result: TouristCalculatorResult; live: boolean }) {
+function ArgentinaComparison({
+    result,
+    live,
+    assumedFeePct,
+}: {
+    result: TouristCalculatorResult
+    live: boolean
+    assumedFeePct: number
+}) {
+    const isSaving = result.valid && result.usdDifference >= 0.005
+    const showBest = live && isSaving
+    const isCardCheaper = result.valid && result.usdDifference <= -0.005
     const difference = formatAmountNumber(Math.abs(result.usdDifference))
-    const pct = result.effectiveSavingsPct >= 0.1 ? ` (${formatAmountNumber(result.effectiveSavingsPct, 1, 1)}%)` : ''
-    const isSaving = result.usdDifference >= 0.005
-    const isCardCheaper = result.usdDifference <= -0.005
-    const comparison = isSaving
-        ? `Save $${difference}${pct} with Peanut`
-        : isCardCheaper
-          ? `The card costs $${difference} less`
-          : 'Both cost about the same'
-    // In either editing direction compare the cost of the same peso bill, not two equal USD budgets.
+    const pct = result.effectiveSavingsPct >= 0.1 ? `${formatAmountNumber(result.effectiveSavingsPct, 1, 1)}% less` : ''
+    // Always compare the cost of the same peso bill across both methods.
     const cardCost = result.peanutUsdCost + result.usdDifference
+
     return (
-        <div
-            className={`flex items-center gap-3 rounded-sm p-3 ${isSaving ? 'bg-background-badge-success' : 'bg-background-disabled'}`}
-        >
-            <Icon name={isSaving ? 'check-circle' : 'credit-card'} size={24} className="shrink-0" />
-            <div className="min-w-0 break-words tabular-nums">
-                <p className="text-heading-card">{comparison}</p>
-                <p className="text-body-s">
-                    {live ? 'Same bill by card' : 'Hypothetical card'} · ${formatAmountNumber(cardCost)}
-                </p>
+        <>
+            <div className="relative mt-3 grid grid-cols-2 gap-3">
+                <div
+                    className={`relative flex flex-col items-center justify-center rounded-card px-3 py-4 text-center ${
+                        showBest
+                            ? 'border-2 border-border-default bg-background-badge-success shadow-4'
+                            : 'border border-border-default bg-background-default'
+                    }`}
+                >
+                    {showBest && (
+                        <span className="absolute -top-3 right-3 inline-flex items-center gap-1 rounded-full bg-foreground-primary px-2 py-0.5 text-label-m text-foreground-inverse">
+                            <Icon name="check" size={16} />
+                            Best
+                        </span>
+                    )}
+                    <Icon name="qr-code" size={24} className="text-foreground-primary" />
+                    <span className="mt-2 text-body-s-semibold text-foreground-primary">With Peanut</span>
+                    <span className="mt-1 text-heading-xs text-foreground-primary tabular-nums xs:text-heading-s">
+                        {result.valid ? `$${formatAmountNumber(result.peanutUsdCost)}` : '—'}
+                    </span>
+                    <span className="mt-1 text-body-xs text-foreground-secondary">Supported QRs · $0 fee</span>
+                </div>
+
+                <span
+                    aria-hidden
+                    className="pointer-events-none absolute top-1/2 left-1/2 z-10 grid size-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-border-default bg-background-default text-label-m text-foreground-primary"
+                >
+                    vs
+                </span>
+
+                <div className="flex flex-col items-center justify-center rounded-card border border-border-subtle bg-background-page px-3 py-4 text-center">
+                    <Icon name="credit-card" size={24} className="text-foreground-secondary" />
+                    <span className="mt-2 text-body-s-semibold text-foreground-secondary">With your card</span>
+                    <span className="mt-1 text-heading-xs text-foreground-secondary tabular-nums xs:text-heading-s">
+                        {result.valid ? `$${formatAmountNumber(cardCost)}` : '—'}
+                    </span>
+                    <span className="mt-1 text-body-xs text-foreground-secondary">
+                        {live ? 'Visa or Mastercard' : `Hypothetical · ${assumedFeePct}% fee`}
+                    </span>
+                </div>
             </div>
+
+            {result.valid ? (
+                showBest ? (
+                    <div className="mt-3 flex items-center justify-between gap-2 rounded-card border-2 border-border-default bg-background-badge-success px-4 py-3 shadow-4">
+                        <span className="text-heading-xs text-foreground-primary tabular-nums">
+                            You save ${difference}
+                        </span>
+                        {pct && (
+                            <span className="shrink-0 rounded-full border border-border-default bg-background-default px-3 py-1 text-label-l text-foreground-primary tabular-nums">
+                                {pct}
+                            </span>
+                        )}
+                    </div>
+                ) : (
+                    <div className="mt-3 rounded-card border border-border-default bg-background-page px-4 py-3 text-body-m-semibold text-foreground-primary tabular-nums">
+                        {!live
+                            ? isSaving
+                                ? `Hypothetical card costs $${difference} more`
+                                : isCardCheaper
+                                  ? `Hypothetical card costs $${difference} less`
+                                  : 'Both cost about the same'
+                            : isCardCheaper
+                              ? `Your card costs $${difference} less`
+                              : 'Both cost about the same'}
+                    </div>
+                )
+            ) : (
+                <div className="mt-3 rounded-card border border-border-subtle bg-background-page px-4 py-3 text-body-s text-foreground-secondary">
+                    Enter an amount to compare
+                </div>
+            )}
+        </>
+    )
+}
+
+function BrazilPixCost({ result }: { result: TouristCalculatorResult }) {
+    return (
+        <div className="mt-3 flex items-center justify-between gap-4 rounded-card border-2 border-border-default bg-background-badge-success px-4 py-4 shadow-4">
+            <div className="flex min-w-0 items-center gap-3">
+                <Icon name="qr-code" size={24} className="shrink-0 text-foreground-primary" />
+                <div className="min-w-0">
+                    <p className="text-body-m-semibold text-foreground-primary">With Peanut</p>
+                    <p className="text-body-xs text-foreground-secondary">Pix QR or key · $0 Peanut fee</p>
+                </div>
+            </div>
+            <span className="shrink-0 text-heading-m text-foreground-primary tabular-nums">
+                {result.valid ? `$${formatAmountNumber(result.peanutUsdCost)}` : '—'}
+            </span>
         </div>
     )
 }
 
-function PercentOptions({
-    label,
-    values,
-    selected,
-    onSelect,
-}: {
-    label: string
-    values: number[]
-    selected: number
-    onSelect: (value: number) => void
-}) {
+function NarrativePill({ leading, label }: { leading: ReactNode; label: string }) {
     return (
-        <div className="grid gap-2">
-            <span className="text-body-s-semibold">{label}</span>
-            <Tabs
-                aria-label={label}
-                fullWidth="stretch"
-                value={String(selected)}
-                onValueChange={(value) => onSelect(Number(value))}
-                tabs={values.map((value) => ({ value: String(value), label: `${value}%` }))}
+        <span className="shadow-2 inline-flex items-center gap-1 rounded-full border border-border-default bg-background-default px-2 py-1 text-label-m whitespace-nowrap text-foreground-primary sm:px-3">
+            {leading}
+            <span>{label}</span>
+        </span>
+    )
+}
+
+function NarrativePills({ firstStep, thirdStep }: { firstStep: string; thirdStep: string }) {
+    return (
+        <div className="flex flex-wrap items-center justify-center gap-1 sm:justify-between sm:gap-2">
+            <NarrativePill leading={<Icon name="qr-code" size={16} className="shrink-0" />} label={firstStep} />
+            <span aria-hidden className="text-label-m text-foreground-primary">
+                →
+            </span>
+            <NarrativePill
+                leading={
+                    <IconBubble {...CONCEPT_ICONS.balance} size="xs" className="size-5 border border-border-default" />
+                }
+                label="Pay in dollars"
+            />
+            <span aria-hidden className="text-label-m text-foreground-primary">
+                →
+            </span>
+            <NarrativePill
+                leading={
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full border border-border-default bg-pink-200 text-foreground-primary">
+                        <Icon name="check" size={16} />
+                    </span>
+                }
+                label={thirdStep}
             />
         </div>
     )
 }
 
-function Converter(props: TouristPaymentCalculatorProps) {
-    const { localCurrencyCode, liveRate, fallbackRate, hideCardComparison, rateTimestamp } = props
-    const { network, logo } = DESTINATIONS[localCurrencyCode]
+export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
+    const { localCurrencyCode, liveRate, fallbackRate, hideCardComparison } = props
+    const { country, flag, guideLinkLabel, ground, presets, defaultAmount } = DESTINATIONS[localCurrencyCode]
+    const localLocale = decimalCommaLocale(localCurrencyCode)
     const isLive = liveRate !== null
     const liveCardRate = hideCardComparison ? null : props.liveCardRate
     const hasLiveCardRate = liveCardRate !== null && Number.isFinite(liveCardRate) && liveCardRate > 0
     const isLiveComparison = isLive && hasLiveCardRate
+
     const [state, setState] = useQueryStates(
         {
-            mode: parseAsStringLiteral(MODES).withDefault('usd'),
-            amount: parseAsAmount.withDefault('1000'),
+            mode: parseAsStringLiteral(MODES).withDefault('local'),
+            amount: parseAsAmount.withDefault(defaultAmount),
             cardFee: parseAsFloat.withDefault(isLiveComparison ? 0 : 3),
             cardGap: parseAsFloat.withDefault(0),
             customRate: parseAsFloat.withDefault(fallbackRate),
         },
         { shallow: true }
     )
-    const [customRateDraft, setCustomRateDraft] = useState<string | null>(null)
+    const [draft, setDraft] = useState<string | null>(null)
+    const [mark, setMark] = useState<DecimalMark>(',')
+
     const activeRate =
         liveRate ?? (Number.isFinite(state.customRate) && state.customRate > 0 ? state.customRate : fallbackRate)
     const fee = clampNumber(state.cardFee, 0, 10)
@@ -214,214 +307,141 @@ function Converter(props: TouristPaymentCalculatorProps) {
         liveCardRate: isLiveComparison ? liveCardRate : null,
     })
 
-    return (
-        <Card shadowSize="8" className="border-2 p-4 lg:p-6">
-            <CurrencyRow
-                currency="USD"
-                label="You spend"
-                amount={result.peanutUsdCost}
-                onChange={(amount) => setState({ mode: 'usd', amount: amount || '0' })}
-            />
-            <div className="mt-3 flex gap-2">
-                {USD_PRESETS.map((usd) => (
-                    <Button
-                        key={usd}
-                        type="button"
-                        variant="secondary"
-                        size="small"
-                        shadowSize="2"
-                        className="flex-1 aria-pressed:bg-background-selection"
-                        aria-pressed={result.peanutUsdCost === usd}
-                        onClick={() => setState({ mode: 'usd', amount: String(usd) })}
-                    >
-                        ${formatAmountNumber(usd)}
-                    </Button>
-                ))}
-            </div>
+    const liveSavingsPct =
+        isLiveComparison && liveRate > 0 ? (1 - liveCardRate / (liveRate * (1 + fee / 100))) * 100 : 0
+    const roundedLivePct = Math.round(liveSavingsPct)
+    const livePeanutBeatsCard = isLiveComparison && roundedLivePct >= 1
 
-            <div className="flex min-h-12 flex-wrap items-center gap-2 py-2 text-body-s tabular-nums">
-                <Icon name={state.mode === 'usd' ? 'arrow-down' : 'arrow-up'} size={20} />
-                <span>
-                    {isLive ? 'Live rate' : 'Indicative'} · 1 USD ={' '}
-                    {formatFiatRate(activeRate, decimalCommaLocale(localCurrencyCode))} {localCurrencyCode}
-                </span>
-            </div>
-            <CurrencyRow
-                currency={localCurrencyCode}
-                label="They receive"
-                amount={result.peanutLocalAmount}
-                onChange={(amount) => setState({ mode: 'local', amount: amount || '0' })}
-            />
-            <div className="mt-3 flex items-center justify-between gap-2 text-body-s">
-                <span className="flex items-center gap-2">
-                    <Image src={logo} width={20} height={20} alt="" />
-                    {network} QR
-                </span>
-                <span>$0 Peanut fee</span>
-            </div>
+    const lead =
+        props.subtitle ??
+        (localCurrencyCode === 'BRL'
+            ? isLive
+                ? 'Scan Pix QR codes in Brazil — no CPF needed.'
+                : 'Estimate Pix QR payments in Brazil — no CPF needed.'
+            : livePeanutBeatsCard
+              ? 'Scan QR codes with Peanut and pay less than with your card.'
+              : 'Scan QR codes with Peanut and compare with your card.')
 
-            <div role="status" aria-atomic="true">
-                {result.valid && (
-                    <span className="sr-only">
-                        {state.mode === 'usd'
-                            ? `They receive ${formatAmountNumber(result.peanutLocalAmount)} ${localCurrencyCode}.`
-                            : `You spend ${formatAmountNumber(result.peanutUsdCost)} USD.`}
-                    </span>
-                )}
-                {!hideCardComparison && result.valid && (
-                    <div className="mt-4">
-                        <CardComparison result={result} live={isLiveComparison} />
-                    </div>
-                )}
-            </div>
-            <div className="mt-4 flex justify-center">
-                <StarLpCta ground="white" qrPlacement="hero">
-                    Get Peanut <Icon name="arrow-up-right" size={20} />
-                </StarLpCta>
-            </div>
+    const firstStep = localCurrencyCode === 'BRL' ? 'Scan Pix QR' : 'Scan QR'
+    const thirdStep =
+        localCurrencyCode === 'BRL'
+            ? 'No CPF needed'
+            : livePeanutBeatsCard
+              ? `Save ~${roundedLivePct}%`
+              : 'Lock your rate'
 
-            {(!hideCardComparison || !isLive) && (
-                <Accordion type="single" collapsible variant="link" className="mt-2">
-                    <Accordion.Item value="card-assumptions">
-                        <Accordion.Trigger>
-                            {hideCardComparison
-                                ? `Adjust indicative rate (1 USD = ${formatFiatRate(activeRate, decimalCommaLocale(localCurrencyCode))} ${localCurrencyCode})`
-                                : isLiveComparison
-                                  ? `Adjust card fee (${fee}%)`
-                                  : `Adjust card fee (${fee}%) and spread (${gap}%)`}
-                        </Accordion.Trigger>
-                        <Accordion.Content>
-                            <div className="grid gap-4">
-                                {!isLive && (
-                                    <div className="grid gap-2">
-                                        <span className="text-body-s-semibold">
-                                            Custom rate ({localCurrencyCode} per USD)
-                                        </span>
-                                        <BaseInput
-                                            aria-label={`Custom ${localCurrencyCode} per USD rate`}
-                                            type="number"
-                                            inputMode="decimal"
-                                            min={0}
-                                            step="any"
-                                            value={customRateDraft ?? String(activeRate)}
-                                            onChange={(event) => {
-                                                const raw = event.target.value
-                                                setCustomRateDraft(raw)
-                                                const rate = Number(raw)
-                                                if (Number.isFinite(rate) && rate > 0) setState({ customRate: rate })
-                                            }}
-                                            onBlur={() => setCustomRateDraft(null)}
-                                            className="px-3 text-body-m tabular-nums"
-                                        />
-                                    </div>
-                                )}
-                                {!hideCardComparison && (
-                                    <PercentOptions
-                                        label="Foreign transaction fee"
-                                        values={[0, 1, 2, 3]}
-                                        selected={fee}
-                                        onSelect={(cardFee) => setState({ cardFee })}
-                                    />
-                                )}
-                                {!hideCardComparison && !isLiveComparison && (
-                                    <div>
-                                        <PercentOptions
-                                            label="Card network spread"
-                                            values={[0, 3, 5, 10]}
-                                            selected={gap}
-                                            onSelect={(cardGap) => setState({ cardGap })}
-                                        />
-                                        <input
-                                            aria-label="Custom card network spread"
-                                            aria-valuetext={`${gap}%`}
-                                            type="range"
-                                            min={0}
-                                            max={12}
-                                            step={0.5}
-                                            value={gap}
-                                            onChange={(event) => setState({ cardGap: Number(event.target.value) })}
-                                            className="h-11 w-full accent-foreground-primary focus-visible:outline-[3px] focus-visible:outline-action-focus"
-                                        />
-                                    </div>
-                                )}
-                            </div>
-                        </Accordion.Content>
-                    </Accordion.Item>
-                </Accordion>
-            )}
-            <div className={`text-body-xs text-foreground-secondary ${hideCardComparison ? 'mt-4 text-center' : ''}`}>
-                {isLive && (
-                    <p>
-                        Peanut {network}
-                        {formatUtcStamp(rateTimestamp)}
-                    </p>
-                )}
-                {!hideCardComparison &&
-                    (isLiveComparison ? (
-                        <p>
-                            {props.liveCardSourceLabel || 'Foreign card'}
-                            {formatUtcStamp(props.cardRateTimestamp)}. Card rates and fees vary.
-                        </p>
-                    ) : (
-                        <p>
-                            Example only. Card rate assumes a {gap}% spread and {fee}% fee.
-                        </p>
-                    ))}
-                <p>Check the final quote in the app before you pay.</p>
-            </div>
-        </Card>
-    )
-}
-
-export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
-    const { country, flag, network, benefit, ground } = DESTINATIONS[props.localCurrencyCode]
     // Only an explicit visit to the QR guide should carry the calculator's campaign tags.
     const [backHref] = props.qrPageHref.split('?')
+
     return (
         <>
             <ProductSplitHero
                 ground={ground}
                 backHref={backHref}
+                headerRight={<Image src={flag} alt="" priority className="h-auto w-12 shrink-0" />}
                 headline={
-                    <span className="font-roboto-flex-extrabold block text-heading-m xs:text-headingSmall md:text-heading lg:text-headingMedium">
-                        Pay in{' '}
-                        <Image
-                            src={flag}
-                            alt=""
-                            priority
-                            className="absolute top-4 right-4 h-auto w-12 -rotate-6 md:static md:inline-block md:w-16 md:align-top lg:w-24"
-                        />
-                        <span className="md:block">{country}.</span>
+                    <span className="font-roboto-flex-extrabold block text-heading-m text-foreground-primary xs:text-headingSmall">
+                        <span className="block">Pay like a local</span>
+                        <span className="block">in {country}.</span>
                     </span>
                 }
-                lead={props.subtitle}
-                art={
-                    <div className="flex items-center gap-6 lg:gap-8">
-                        <Image
-                            src={PEANUTMAN_MOBILE}
-                            alt=""
-                            sizes="(min-width: 1024px) 160px, 112px"
-                            className="h-auto w-28 lg:w-40"
+                lead={lead}
+                steps={<NarrativePills firstStep={firstStep} thirdStep={thirdStep} />}
+                tool={
+                    <Card shadowSize="8" className="rounded-card border-2 p-4 sm:p-6">
+                        <LocalAmountInput
+                            currency={localCurrencyCode}
+                            amount={result.peanutLocalAmount}
+                            draft={draft}
+                            setDraft={setDraft}
+                            mark={mark}
+                            setMark={setMark}
+                            onChange={(amount) => setState({ mode: 'local', amount: amount || '0' })}
                         />
-                        <ul className="grid gap-3 text-body-m-semibold lg:text-heading-card">
-                            {[benefit, 'No local bank', 'Passport accepted'].map((item) => (
-                                <li key={item} className="flex items-center gap-2">
-                                    <Icon name="check-circle" size={20} />
-                                    {item}
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
+
+                        <div className="mt-3 flex flex-wrap gap-2">
+                            {presets.map((preset) => {
+                                const isActive = state.mode === 'local' && Number(state.amount) === preset
+                                return (
+                                    <button
+                                        key={preset}
+                                        type="button"
+                                        aria-pressed={isActive}
+                                        onClick={() => {
+                                            setDraft(null)
+                                            setMark(',')
+                                            setState({ mode: 'local', amount: String(preset) })
+                                        }}
+                                        className={`relative h-9 rounded-full border border-border-default px-3 text-label-l text-foreground-primary tabular-nums transition-colors duration-instant after:absolute after:-inset-1 focus-visible:outline-[3px] focus-visible:outline-action-focus active:translate-y-0.5 ${
+                                            isActive
+                                                ? 'bg-background-selection'
+                                                : 'bg-background-default hover:bg-background-page active:bg-background-selection'
+                                        }`}
+                                    >
+                                        {formatAmountNumber(preset, 0, 0, localLocale)}
+                                    </button>
+                                )
+                            })}
+                        </div>
+
+                        <p className="mt-3 text-body-s text-foreground-secondary tabular-nums">
+                            {isLive ? '' : 'Indicative · '}1 USD = {formatFiatRate(activeRate, localLocale)}{' '}
+                            {localCurrencyCode}
+                        </p>
+
+                        <div role="status" aria-atomic="true" className="mt-4">
+                            {result.valid && (
+                                <span className="sr-only">
+                                    With Peanut you pay ${formatAmountNumber(result.peanutUsdCost)} USD for{' '}
+                                    {formatAmountNumber(result.peanutLocalAmount, 2, 2, localLocale)}{' '}
+                                    {localCurrencyCode}.
+                                </span>
+                            )}
+                            <p className="text-label-l text-foreground-primary">What it costs you</p>
+                            {hideCardComparison ? (
+                                <BrazilPixCost result={result} />
+                            ) : (
+                                <ArgentinaComparison result={result} live={isLiveComparison} assumedFeePct={fee} />
+                            )}
+                        </div>
+
+                        <div className="mt-4">
+                            <StarLpCta ground="white" qrPlacement="hero" className="w-full">
+                                Get Peanut <Icon name="arrow-up-right" size={24} />
+                            </StarLpCta>
+                        </div>
+
+                        <div className="mt-4 text-body-xs text-foreground-secondary">
+                            {hideCardComparison ? (
+                                <>
+                                    <p>{isLive ? 'Rates updated today.' : 'Indicative rate only.'}</p>
+                                    <p>Check the final amount in the app before you pay.</p>
+                                </>
+                            ) : isLiveComparison ? (
+                                <>
+                                    <p>Rates updated today. Card rates and fees vary.</p>
+                                    <p>Check the final amount in the app before you pay.</p>
+                                </>
+                            ) : (
+                                <>
+                                    <p>
+                                        {isLive ? 'Peanut rate updated today.' : 'Indicative rates.'} Card rates and
+                                        fees vary. Example assumes {gap > 0 ? `${gap}% spread and ` : ''}
+                                        {fee}% card fee.
+                                    </p>
+                                    <p>Check the final amount in the app before you pay.</p>
+                                </>
+                            )}
+                        </div>
+                    </Card>
                 }
-                tool={<Converter {...props} />}
             />
-            {/* PR #4614 calls for a static divider and guide links in place of the usual moving band. */}
             <nav
                 aria-label={`${country} payment guides`}
                 className="flex flex-wrap justify-center gap-x-6 gap-y-8 px-4 pt-8"
             >
                 <LinkButton href={props.qrPageHref} icon>
-                    How {network} works
+                    {guideLinkLabel}
                 </LinkButton>
                 <LinkButton href={props.guideHref} icon>
                     Full guide for travelers
