@@ -19,4 +19,21 @@ describe('serverFetch with dev tools on', () => {
         expect(await response.json()).toMatchObject({ uuid: 'fixture-expired-ars-deposit' })
         expect(fetchWithSentry).not.toHaveBeenCalled()
     })
+
+    it('skips the fixture server for non-fixture routes such as Manteca health checks (TASK-25931)', async () => {
+        const ok = new Response(JSON.stringify({ buy: '1200', sell: '1190' }), { status: 200 })
+        ;(fetchWithSentry as jest.Mock).mockResolvedValueOnce(ok)
+        const response = await serverFetch('/manteca/prices?asset=USDC&against=ARS', { includeAuth: false })
+        expect(response.status).toBe(200)
+        expect(fetchWithSentry).toHaveBeenCalledTimes(1)
+    })
+
+    it('blocks a fixture session token on non-history server routes without calling the API', async () => {
+        ;(fetchWithSentry as jest.Mock).mockClear()
+        const response = await serverFetch('/users/me', {
+            headers: { Authorization: 'Bearer fixture' },
+        })
+        expect(response.status).toBe(401)
+        expect(fetchWithSentry).not.toHaveBeenCalled()
+    })
 })

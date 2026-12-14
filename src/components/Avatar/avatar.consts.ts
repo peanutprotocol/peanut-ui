@@ -1,4 +1,4 @@
-import { parseAsBoolean, parseAsString } from 'nuqs'
+import { parseAsBoolean, parseAsString } from 'nuqs/server'
 
 /** nuqs URL state of the profile avatar picker (TASK-22142). One source for
  *  the profile page and fixtures. */
