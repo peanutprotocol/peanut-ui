@@ -138,7 +138,8 @@
             "selfieRetake": "The selfie needs a retake",
             "rowStatus": "{name} · {status}",
             "addMoneyOpenAccount": "{currency} account ready · Copy details",
-            "addMoneyOpenAccounts": "Accounts ready · Copy details"
+            "addMoneyOpenAccounts": "Accounts ready · Copy details",
+            "verifyIdentityDepositFirst": "Add {required} to start it"
         },
         "fundingSetup": {
             "updateTitle": "Card payments update",
@@ -4405,6 +4406,21 @@
             "sentence": "By clicking \"Accept\", you agree to Bridge's <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>.",
             "accept": "Accept",
             "saveFailed": "The acceptance was not saved. Try again."
+        },
+        "depositGate": {
+            "title": "Add {required} to verify",
+            "titleMore": "Add {left} more to verify",
+            "body": "Bank accounts and the card need a one-time ID check. Add at least {required} to your balance to start it.",
+            "bodyMore": "You added {added}. Add {left} more to start it.",
+            "progress": "{added} of {required} added",
+            "toGo": "{left} to go",
+            "staysYours": "The {required} stays yours. Spend it, send it or withdraw it anytime.",
+            "notAFee": "This is not a fee. Nothing is charged.",
+            "opensRightAway": "Once {required} is in, the ID check opens right away.",
+            "note": "Many people are joining right now. Adding money first keeps the ID check fast for people who use Peanut.",
+            "addMoney": "Add money",
+            "addMore": "Add {left} more",
+            "notNow": "Not now"
         }
     },
     "identity": {

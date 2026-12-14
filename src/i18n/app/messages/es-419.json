@@ -138,7 +138,8 @@
             "selfieRetake": "Hay que tomar otra selfie",
             "rowStatus": "{name} · {status}",
             "addMoneyOpenAccount": "Cuenta en {currency} lista · Copia los datos",
-            "addMoneyOpenAccounts": "Cuentas listas · Copia los datos"
+            "addMoneyOpenAccounts": "Cuentas listas · Copia los datos",
+            "verifyIdentityDepositFirst": "Agrega {required} para empezarla"
         },
         "fundingSetup": {
             "updateTitle": "Actualización de pagos con tarjeta",
@@ -4405,6 +4406,21 @@
             "sentence": "Al hacer clic en \"Aceptar\", aceptas los <terms>Términos de servicio</terms> y la <privacy>Política de privacidad</privacy> de Bridge.",
             "accept": "Aceptar",
             "saveFailed": "No se guardó la aceptación. Intenta de nuevo."
+        },
+        "depositGate": {
+            "title": "Agrega {required} para verificarte",
+            "titleMore": "Agrega {left} más para verificarte",
+            "body": "Las cuentas bancarias y la tarjeta necesitan una verificación de identidad única. Agrega al menos {required} a tu saldo para empezarla.",
+            "bodyMore": "Agregaste {added}. Agrega {left} más para empezarla.",
+            "progress": "{added} de {required} agregados",
+            "toGo": "Faltan {left}",
+            "staysYours": "Los {required} siguen siendo tuyos. Gástalos, envíalos o retíralos cuando quieras.",
+            "notAFee": "Esto no es una comisión. No se cobra nada.",
+            "opensRightAway": "Cuando tengas {required}, la verificación se abre de inmediato.",
+            "note": "Mucha gente se está uniendo ahora. Agregar dinero primero mantiene la verificación rápida para quienes usan Peanut.",
+            "addMoney": "Agregar dinero",
+            "addMore": "Agregar {left} más",
+            "notNow": "Ahora no"
         }
     },
     "identity": {

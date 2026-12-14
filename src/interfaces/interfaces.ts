@@ -1,3 +1,4 @@
+import type { KycDepositGate } from '@/features/paperwork-verification/kycDepositGate'
 import type { AttentionLedgerEntry } from '@/utils/general.utils'
 import type { SignupPreferences } from '@/types/signup-preferences'
 import { type UserCapabilities, type IdentityVerification, type SignupIntents } from '@/types/capabilities'
@@ -303,6 +304,8 @@ export interface IUserProfile {
     // referral v3 money is live for this user (api#2519): true in the team phase for a listed user, while the
     // global kill switch stays off. Read via useReferralOfferForMe(). Absent (older api) reads as off.
     referralV3OfferLive?: boolean
+    // the deposit before the first ID check (temporary). Read via useKycDepositGate(). Absent (older api) reads as off.
+    kycDepositGate?: KycDepositGate
     // Accounts in a live DUPLICATE_EMAIL collision with this one, for the
     // support sidebar only (TASK-24046). Ids and usernames, nothing else.
     supportLinkedAccounts?: SupportLinkedAccount[]

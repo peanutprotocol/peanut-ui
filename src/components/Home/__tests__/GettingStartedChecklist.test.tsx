@@ -80,6 +80,11 @@ jest.mock('@/features/deposit-accounts/useDepositAccountsEnabled', () => ({
 let mockWallet: { spendableBalance: bigint | undefined; isSpendableBalanceSettled: boolean }
 jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => mockWallet }))
 
+let mockDepositGate: { required: boolean; requiredUsd: number; depositedUsd: number } | null = null
+jest.mock('@/features/paperwork-verification/useKycDepositGate', () => ({
+    useKycDepositGate: () => mockDepositGate,
+}))
+
 let mockRestrictions = { banking: false, card: false }
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => mockRestrictions,
@@ -118,6 +123,7 @@ describe('GettingStartedChecklist', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         mockRestrictions = { banking: false, card: false }
+        mockDepositGate = null
         mockDepositAccounts = false
         mockWallet = { spendableBalance: 5_000_000n, isSpendableBalanceSettled: true }
     })
@@ -150,6 +156,15 @@ describe('GettingStartedChecklist', () => {
     })
 
     describe('the Verify row, per state (never the Accounts list)', () => {
+        it('not started, deposit first: says so and opens the deposit screen on /verify', () => {
+            mockDepositGate = { required: true, requiredUsd: 10, depositedUsd: 0 }
+            render()
+            expect(screen.getByText('Add $10 to start it')).toBeInTheDocument()
+            fireEvent.click(screen.getByText('One-time ID check'))
+            expect(mockPush).toHaveBeenCalledWith('/verify')
+            expect(mockStartIdentityCheck).not.toHaveBeenCalled()
+        })
+
         it('not started: starts the ID check in place', () => {
             render()
             fireEvent.click(screen.getByText('Verify identity'))

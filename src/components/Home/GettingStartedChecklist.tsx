@@ -15,6 +15,8 @@ import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH, bankAccountDetailsHref } from '@/features/add-money/addMoneyMethods'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
+import { formatGateUsd } from '@/features/paperwork-verification/kycDepositGate'
+import { useKycDepositGate } from '@/features/paperwork-verification/useKycDepositGate'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { checklistProgress, type OnboardingState } from '@/utils/activation-step.utils'
 import { KycStatusDrawer } from '@/components/Kyc/KycStatusDrawer'
@@ -138,6 +140,8 @@ const GettingStartedChecklist = ({
     const router = useRouter()
     const { setIsQRScannerOpen } = useModalsContext()
     const restrictions = useResidenceRestrictions()
+    // the deposit before the first ID check: the row says so and opens its screen on /verify
+    const depositGate = useKycDepositGate()
     const depositAccountsEnabled = useDepositAccountsEnabled()
     const { spendableBalance, isSpendableBalanceSettled } = useWallet()
     // a settled live zero only: a balance loading or refreshing (a deposit landing) keeps the payment row as it is
@@ -161,8 +165,11 @@ const GettingStartedChecklist = ({
         const accountNeedsAction = !addMoneyDone && addMoney.kind === 'account' && addMoney.word === 'action_needed'
         const accountName = (currency: string, transfer: boolean) =>
             transfer ? currency : tDrawers('accountName', { currency })
+        const depositFirst = depositGate !== null && idRow === 'start'
         const openIdCheck = () => {
-            if (verify !== 'todo') {
+            if (depositFirst) {
+                router.push('/verify')
+            } else if (verify !== 'todo') {
                 // the check's own status: its fix (resubmit, or
                 // the email collision's way out), "in review", or
                 // verified with what a feature still asks for (/verify)
@@ -203,13 +210,14 @@ const GettingStartedChecklist = ({
             {
                 id: 'verify-identity',
                 bubble: idNeedsAction ? { ...CONCEPT_ICONS.verification, color: 'yellow' } : CONCEPT_ICONS.verification,
-                label: t('verifyIdentity'),
-                sub:
-                    idRow === 'action_needed'
-                        ? tKyc('actionNeeded')
-                        : idRow === 'failed'
-                          ? tRoot((refusalTitleKey ?? 'home.verification.documentsRefusedTitle') as never)
-                          : t(ID_ROW_KEY[idRow]),
+                label: depositFirst ? t('verifyIdentityNote') : t('verifyIdentity'),
+                sub: depositFirst
+                    ? t('verifyIdentityDepositFirst', { required: formatGateUsd(depositGate.requiredUsd) })
+                    : idRow === 'action_needed'
+                      ? tKyc('actionNeeded')
+                      : idRow === 'failed'
+                        ? tRoot((refusalTitleKey ?? 'home.verification.documentsRefusedTitle') as never)
+                        : t(ID_ROW_KEY[idRow]),
                 done: idRow === 'done',
                 inReview: idRow === 'in_review',
                 opensWhenDone: true,
@@ -276,6 +284,7 @@ const GettingStartedChecklist = ({
         onboarding.cardHeld,
         addMoney,
         cardWord,
+        depositGate,
         idRow,
         onAccountStep,
         refusalTitleKey,

@@ -6,12 +6,16 @@ import { useOptionalAuth } from '@/context/authContext'
 import { useKycDegraded } from '@/hooks/useKycDegraded'
 import { LoadFailed, VerificationOutage } from '@/features/paperwork-verification/components/LoadScreens'
 import { ResidenceNotSupportedScreen } from '@/features/paperwork-verification/components/ResidenceNotSupportedScreen'
+import { KycDepositGateScreen } from '@/features/paperwork-verification/components/KycDepositGateScreen'
 import { FeatureReverificationFlow } from '@/features/paperwork-verification/FeatureReverificationFlow'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { AddFeatureFlow } from '@/features/paperwork-verification/AddFeatureFlow'
 import { IdentityRestartFlow } from '@/features/paperwork-verification/IdentityRestartFlow'
 import { PaperworkVerificationFlow } from '@/features/paperwork-verification/PaperworkVerificationFlow'
-import { VERIFY_RESTART_PARAM } from '@/features/paperwork-verification/paperworkVerificationEntry'
+import {
+    DEPOSIT_REQUIRED_REASON,
+    VERIFY_RESTART_PARAM,
+} from '@/features/paperwork-verification/paperworkVerificationEntry'
 import {
     PaperworkVerificationTrackingProvider,
     type PaperworkVerificationTrackingContext,
@@ -27,7 +31,10 @@ function VerifyPage() {
     )
     const [restart] = useQueryState(VERIFY_RESTART_PARAM, parseAsStringEnum(['1'] as const))
     const [step] = useQueryState('step')
-    const [reason] = useQueryState('reason', parseAsStringEnum(['residence_not_supported'] as const))
+    const [reason] = useQueryState(
+        'reason',
+        parseAsStringEnum(['residence_not_supported', DEPOSIT_REQUIRED_REASON] as const)
+    )
     const auth = useOptionalAuth()
     const [latchedRestart, setLatchedRestart] = useState(false)
     const [completedRestart, setCompletedRestart] = useState(false)
@@ -51,6 +58,15 @@ function VerifyPage() {
     const exit = useSafeBack('/home')
     const degraded = useKycDegraded()
     if (reason === 'residence_not_supported') return <ResidenceNotSupportedScreen onBack={exit} />
+    // the deposit before the first ID check: the API's refusal opens it too, until /users/me reads not required
+    const depositGate = auth?.user?.kycDepositGate
+    if (depositGate?.required || (reason === DEPOSIT_REQUIRED_REASON && depositGate?.required !== false))
+        return (
+            <KycDepositGateScreen
+                gate={depositGate ?? { required: true, requiredUsd: 10, depositedUsd: 0 }}
+                onBack={exit}
+            />
+        )
     if (degraded) {
         // The flow the user was opening, as the flow itself would report it.
         const tracking: PaperworkVerificationTrackingContext =

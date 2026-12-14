@@ -11,9 +11,21 @@ let mockDegraded = false
 let mockRestartPending = false
 let mockSetStep: ((value: string | null) => void) | null = null
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => mockDegraded }))
+let mockDepositGate: { required: boolean; requiredUsd: number; depositedUsd: number } | null = null
 jest.mock('@/context/authContext', () => ({
     useOptionalAuth: () =>
-        mockRestartPending ? { user: { identityVerification: { status: 'verified', restartPending: true } } } : null,
+        mockDepositGate
+            ? { user: { kycDepositGate: mockDepositGate } }
+            : mockRestartPending
+              ? { user: { identityVerification: { status: 'verified', restartPending: true } } }
+              : null,
+}))
+jest.mock('@/features/paperwork-verification/components/KycDepositGateScreen', () => ({
+    KycDepositGateScreen: ({ gate }: { gate: { requiredUsd: number; depositedUsd: number } }) => (
+        <div>
+            deposit-gate-{gate.depositedUsd}-of-{gate.requiredUsd}
+        </div>
+    ),
 }))
 jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/features/paperwork-verification/PaperworkVerificationFlow', () => {
@@ -51,7 +63,27 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockDegraded = false
     mockRestartPending = false
+    mockDepositGate = null
     mockSetStep = null
+})
+
+describe('/verify: the deposit before the first ID check', () => {
+    it('shows the deposit screen while /users/me reports the gate', async () => {
+        mockDepositGate = { required: true, requiredUsd: 10, depositedUsd: 4 }
+        renderAt('')
+        expect(await screen.findByText('deposit-gate-4-of-10')).toBeInTheDocument()
+    })
+
+    it('shows it on the API refusal before /users/me knows', async () => {
+        renderAt('?reason=deposit_required')
+        expect(await screen.findByText('deposit-gate-0-of-10')).toBeInTheDocument()
+    })
+
+    it('opens the ID check once /users/me reports enough in', async () => {
+        mockDepositGate = { required: false, requiredUsd: 10, depositedUsd: 10 }
+        renderAt('?reason=deposit_required')
+        expect(await screen.findByText('paperwork-verification')).toBeInTheDocument()
+    })
 })
 
 describe('/verify', () => {

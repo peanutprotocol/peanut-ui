@@ -47,7 +47,8 @@
             "firstPaymentHeldCardQrNote": "Pagá con la tarjeta o un QR",
             "continueIdCheck": "Continuá la verificación",
             "addMoneyOpenAccount": "Cuenta en {currency} lista · Copiá los datos",
-            "addMoneyOpenAccounts": "Cuentas listas · Copiá los datos"
+            "addMoneyOpenAccounts": "Cuentas listas · Copiá los datos",
+            "verifyIdentityDepositFirst": "Agregá {required} para empezarla"
         },
         "fundingSetup": {
             "updateTitle": "Actualización de pagos con tarjeta",
@@ -2045,6 +2046,13 @@
         "bridgeTerms": {
             "sentence": "Al hacer clic en \"Aceptar\", aceptás los <terms>Términos de servicio</terms> y la <privacy>Política de privacidad</privacy> de Bridge.",
             "saveFailed": "No se guardó la aceptación. Intentá de nuevo."
+        },
+        "depositGate": {
+            "title": "Agregá {required} para verificarte",
+            "titleMore": "Agregá {left} más para verificarte",
+            "body": "Las cuentas bancarias y la tarjeta necesitan una verificación de identidad única. Agregá al menos {required} a tu saldo para empezarla.",
+            "bodyMore": "Agregaste {added}. Agregá {left} más para empezarla.",
+            "staysYours": "Los {required} siguen siendo tuyos. Gastalos, envialos o retiralos cuando quieras."
         }
     },
     "identity": {

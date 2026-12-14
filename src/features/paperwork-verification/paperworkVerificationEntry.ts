@@ -7,6 +7,7 @@ import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import type { FeatureReport } from '@/types/capabilities'
 import { APPROVED_STATUSES } from './paperworkVerification.utils'
+import { DEPOSIT_REQUIRED } from './kycDepositGate'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
 
 export const paperworkVerificationFeaturePath = (feature: PaperworkVerificationFeature) =>
@@ -14,8 +15,13 @@ export const paperworkVerificationFeaturePath = (feature: PaperworkVerificationF
 // These redirects carry display context only. The API authorizes verification.
 export const RESIDENCE_NOT_SUPPORTED_PATH = '/verify?reason=residence_not_supported'
 
+/** /verify's reason for the deposit before the first ID check (kycDepositGate.ts). */
+export const DEPOSIT_REQUIRED_REASON = 'deposit_required'
+export const DEPOSIT_REQUIRED_PATH = `/verify?reason=${DEPOSIT_REQUIRED_REASON}`
+
 export function identityStartRefusalPath(code?: string): string | null {
     if (code === 'paperwork_verification_required') return '/verify'
+    if (code === DEPOSIT_REQUIRED) return DEPOSIT_REQUIRED_PATH
     if (code === 'residence_not_supported') return RESIDENCE_NOT_SUPPORTED_PATH
     return null
 }
