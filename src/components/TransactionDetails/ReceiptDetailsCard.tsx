@@ -44,7 +44,7 @@ import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
 import { getTransactionSign } from '@/utils/history.utils'
 import { formatBankAmount } from '@/utils/currency'
 import { formatPoints } from '@/utils/format.utils'
-import { printableAddress, shortenStringLong } from '@/utils/general.utils'
+import { isCryptoAddress, printableAddress, shortenStringLong } from '@/utils/general.utils'
 import { RequestPotProgressRow } from './provider-rows/RequestPotProgressRow'
 import { RequestPotContributorRows } from './provider-rows/RequestPotContributorRows'
 import { ProviderRow } from '@/components/Provider/ProviderRow'
@@ -179,6 +179,7 @@ export function ReceiptDetailsCard({
                         <DataRow
                             label={t('rows.to')}
                             value={printableAddress(transaction.userName)}
+                            valueClassName={isCryptoAddress(transaction.userName) ? 'font-mono' : undefined}
                             allowCopy
                             copyValue={transaction.userName}
                         />

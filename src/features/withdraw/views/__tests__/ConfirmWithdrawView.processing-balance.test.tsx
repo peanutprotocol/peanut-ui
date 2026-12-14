@@ -1,7 +1,16 @@
 import React from 'react'
 import { fireEvent, screen } from '@testing-library/react'
-import { renderWithIntl } from '@/test-utils/intl'
+import { ToastProvider } from '@/components/0_Bruddle/Toast'
+import { renderWithIntl as baseRenderWithIntl } from '@/test-utils/intl'
 import ConfirmWithdrawView from '../ConfirmWithdrawView'
+
+const renderWithIntl = (ui: React.ReactElement) => {
+    const view = baseRenderWithIntl(<ToastProvider>{ui}</ToastProvider>)
+    return {
+        ...view,
+        rerender: (next: React.ReactElement) => view.rerender(<ToastProvider>{next}</ToastProvider>),
+    }
+}
 
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Global/PeanutActionDetailsCard', () => ({
@@ -70,7 +79,7 @@ describe('ConfirmWithdrawView — processing balance gate', () => {
                 />
             )
 
-            const cta = screen.getByRole('button')
+            const cta = screen.getByRole('button', { name: /withdraw/i })
             expect(screen.queryByText(BALANCE_WARNING) !== null).toBe(warning)
             expect(cta).toHaveProperty('disabled', disabled)
 
@@ -89,7 +98,7 @@ describe('ConfirmWithdrawView — processing balance gate', () => {
 
         view.rerender(<ConfirmWithdrawView {...baseProps} onConfirm={onConfirm} isProcessing insufficientBalance />)
 
-        const processingCta = screen.getByRole('button')
+        const processingCta = screen.getByRole('button', { name: /withdraw/i })
         expect(processingCta).toBeDisabled()
         expect(screen.queryByText(BALANCE_WARNING)).not.toBeInTheDocument()
         fireEvent.click(processingCta)
