@@ -576,6 +576,13 @@ export const SIDEBAR_CONFIG: Record<string, NavItem[]> = {
             description: 'Hero, FAQ, tables, gutter, page header — one rule each, with the mdx to copy',
             status: 'production',
         },
+        {
+            label: 'Social previews',
+            icon: Share2,
+            href: '/dev/ds/marketing/social-preview',
+            description: 'Link-preview cards: the lockup rule, the three families, the square crop',
+            status: 'production',
+        },
     ],
     audit: [
         { label: 'Code Audit', icon: FileSearch, href: '/dev/ds/audit' },

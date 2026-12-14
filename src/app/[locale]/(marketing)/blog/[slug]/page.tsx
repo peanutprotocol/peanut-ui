@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { type Metadata } from 'next'
 import { generateMetadata as metadataHelper } from '@/app/metadata'
+import { socialPreview } from '@/features/social-preview/social-preview'
 import { getAllPosts, getPostBySlug } from '@/lib/blog'
 import { MarketingShell } from '@/components/Marketing/MarketingShell'
 import { Hero } from '@/components/Marketing/mdx/Hero'
@@ -44,12 +45,24 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         publishedLocales.map((lang) => [HREFLANG_MAP[lang], `${BASE_URL}/${lang}/blog/${slug}`])
     )
 
+    const { title, description, og_kicker, tags, date, author } = post.frontmatter
     return {
         ...metadataHelper({
             locale: contentLocale,
-            title: `${post.frontmatter.title} | Peanut`,
-            description: post.frontmatter.description,
+            title: `${title} | Peanut`,
+            description,
             canonical: `/${contentLocale}/blog/${slug}`,
+            preview: socialPreview({
+                kind: 'blog',
+                locale: contentLocale,
+                title,
+                description,
+                canonical: `/${contentLocale}/blog/${slug}`,
+                kicker: og_kicker,
+                firstTag: tags?.[0],
+                date,
+                author: author ?? 'Peanut',
+            }),
         }),
         alternates: {
             canonical: `/${contentLocale}/blog/${slug}`,

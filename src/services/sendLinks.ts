@@ -4,6 +4,7 @@ import type { SendLink } from '@/services/services.types'
 import { apiFetch, serverFetch } from '@/utils/api-fetch'
 import { apiErrorFromResponse } from '@/services/api-error'
 import { sendLinkReadProof } from '@/utils/send-link-proof.utils'
+import { narrow, nullable, oneOf, optional, record, text, type Narrowed } from '@/utils/json-shape'
 
 export type { SendLink } from '@/services/services.types'
 export { getParamsFromLink } from '@/utils/peanut-link.utils'
@@ -63,6 +64,41 @@ export const resolveClaimLink = (currentLink: string): string => {
     if (params.password) saveToLocalStorage(key, currentLink, CLAIM_LINK_TTL_SECONDS)
     return currentLink
 }
+
+/**
+ * The body of GET /send-links?c&v&i, the password-less lookup that only link
+ * previews call (peanut-api-ts `toLinkPreview`, an allowlist). The amount
+ * arrives in token units as the API's BigInt envelope. `initiatorLocale` and
+ * `createdAt` arrive with peanut-api-ts#2550; an older API leaves them out.
+ */
+export type SendLinkPreview = {
+    chainId: string
+    depositIdx: number
+    contractVersion: string
+    /** a SendLinkStatus; the reader maps the ones it knows */
+    status: string
+    amount: { '@type': 'BigInt'; value: string }
+    tokenAddress: string
+    senderAddress: string
+    sender: { username: string } | null
+    /** App language of the sender, for link previews (BCP 47). Null when unknown. */
+    initiatorLocale?: string | null
+    /** When the link was made (ISO 8601) */
+    createdAt?: string
+}
+
+const SEND_LINK_PREVIEW = record({
+    chainId: text,
+    status: text,
+    amount: record({ '@type': oneOf({ BigInt: true }), value: text }),
+    tokenAddress: text,
+    senderAddress: text,
+    sender: nullable(record({ username: text })),
+    initiatorLocale: optional(nullable(text)),
+    createdAt: optional(text),
+})
+
+export const parseSendLinkPreview = (value: unknown): Narrowed<SendLinkPreview> => narrow(value, SEND_LINK_PREVIEW)
 
 type CreateLinkBody = {
     pubKey: string
@@ -187,29 +223,6 @@ export const sendLinksApi = {
         if (response.status === 404) {
             return sendLinksApi.get(link)
         }
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`)
-        }
-        const data: SendLink = jsonParse(await response.text())
-        return data
-    },
-
-    /**
-     * Get send link by query parameters (chainId, depositIdx, contractVersion)
-     * Does NOT require password - useful for SSR/metadata generation
-     * Uses backend's belt-and-suspenders logic (DB + blockchain fallback)
-     */
-    getByParams: async (params: {
-        chainId: string
-        depositIdx: number | string
-        contractVersion: string
-    }): Promise<SendLink> => {
-        const response = await serverFetch(
-            `/send-links?c=${params.chainId}&v=${params.contractVersion}&i=${params.depositIdx}`,
-            {
-                method: 'GET',
-            }
-        )
         if (!response.ok) {
             throw new Error(`HTTP error! status: ${response.status}`)
         }

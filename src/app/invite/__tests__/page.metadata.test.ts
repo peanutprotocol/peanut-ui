@@ -1,75 +1,84 @@
+/** @jest-environment node */
+import { openCard } from '@/features/social-preview/seal'
 import { generateMetadata } from '../page'
 
-// the network edges only: the invite lookup and the inviter's public profile
-const mockValidateInviteCode = jest.fn()
+// the network edge only: the inviter's public profile
 const mockGetByUsername = jest.fn()
-jest.mock('@/app/actions/invites', () => ({
-    validateInviteCode: (code: string) => mockValidateInviteCode(code),
+jest.mock('@/services/users', () => ({
+    usersApi: { getByUsername: (name: string, init: unknown) => mockGetByUsername(name, init) },
 }))
-jest.mock('@/services/users', () => ({ usersApi: { getByUsername: (name: string) => mockGetByUsername(name) } }))
-jest.mock('@/lib/hosting/get-origin', () => ({ __esModule: true, default: async () => 'https://peanut.me' }))
 jest.mock('@/components/Invites/InvitesPage', () => ({ __esModule: true, default: () => null }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
 const betaTester = { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: '/badges/beta_tester.svg' }
 
 async function metadataFor(search: Record<string, string>) {
-    const metadata = await generateMetadata({
-        params: Promise.resolve({}),
-        searchParams: Promise.resolve(search),
-    })
-    const images = metadata.openGraph?.images as Array<{ url: string }>
-    return { title: metadata.title, twitterTitle: metadata.twitter?.title, image: new URL(images[0].url) }
+    const metadata = await generateMetadata({ searchParams: Promise.resolve(search) })
+    const [image] = metadata.openGraph?.images as Array<{ url: string }>
+    const [twitterImage] = metadata.twitter?.images as Array<{ url: string }>
+    const url = new URL(image.url, 'https://peanut.me')
+    const audience = url.pathname === '/api/og/card' ? 'card' : 'page'
+    return {
+        title: metadata.title,
+        twitterTitle: metadata.twitter?.title,
+        twitterImage: twitterImage.url,
+        image: image.url,
+        spec: openCard(url.searchParams.get('t') ?? '', audience),
+    }
 }
 
-describe('invite link preview (TASK-25435)', () => {
+describe('invite link preview', () => {
     beforeEach(() => {
         jest.clearAllMocks()
-        mockValidateInviteCode.mockResolvedValue({
-            data: { success: true, onboardingResolved: true, attributionResolved: true, username: 'konrad' },
-        })
-        mockGetByUsername.mockResolvedValue({ username: 'konrad', badges: [betaTester] })
+        mockGetByUsername.mockResolvedValue({ username: 'konrad', badges: [betaTester], initiatorLocale: null })
     })
 
-    it('names the badge in the title and asks the image for it, for a badge the inviter holds', async () => {
-        const preview = await metadataFor({ code: 'konrad', badge: 'beta_tester' })
-
-        expect(preview.title).toBe('konrad earned the Beta Tester badge on Peanut')
-        expect(preview.twitterTitle).toBe('konrad earned the Beta Tester badge on Peanut')
-        expect(preview.image.pathname).toBe('/api/og')
-        expect(preview.image.searchParams.get('badge')).toBe('BETA_TESTER')
-        expect(preview.image.searchParams.has('badgeName')).toBe(false)
-        expect(mockGetByUsername).toHaveBeenCalledWith('konrad')
-    })
-
-    it.each([
-        ['an unknown code', 'not_a_badge', [betaTester]],
-        ['a hidden badge (the api leaves it out of the profile)', 'shhhhh', [betaTester]],
-        ['an ended badge', 'beta_tester', [{ ...betaTester, isActive: false }]],
-        ['a badge with no preview art', 'future_badge', [{ ...betaTester, code: 'FUTURE_BADGE' }]],
-        ['a prototype key', 'constructor', [betaTester]],
-    ])("keeps today's preview for %s", async (_case, badge, badges) => {
-        mockGetByUsername.mockResolvedValue({ username: 'konrad', badges })
-
-        const preview = await metadataFor({ code: 'konrad', badge })
-
-        expect(preview.title).toBe('konrad invited you to join Peanut')
-        expect(preview.image.searchParams.has('badge')).toBe(false)
-        expect(preview.image.searchParams.get('isInvite')).toBe('true')
-    })
-
-    it("keeps today's preview when the profile lookup fails", async () => {
-        mockGetByUsername.mockRejectedValue(new Error('down'))
-
-        const preview = await metadataFor({ code: 'konrad', badge: 'beta_tester' })
-
-        expect(preview.title).toBe('konrad invited you to join Peanut')
-    })
-
-    it('never looks up a profile for a plain invite', async () => {
+    it('draws I1 from the inviter’s public profile, as a person card', async () => {
         const preview = await metadataFor({ code: 'konrad' })
 
-        expect(preview.title).toBe('konrad invited you to join Peanut')
-        expect(mockGetByUsername).not.toHaveBeenCalled()
+        expect(preview.title).toBe('konrad invites you to Peanut')
+        expect(preview.twitterTitle).toBe(preview.title)
+        expect(preview.image).toMatch(/^\/api\/og\/card\?t=/)
+        expect(preview.twitterImage).toBe(preview.image)
+        expect(preview.spec).toMatchObject({ t: 'invite', locale: 'en', intro: 'konrad invites you to' })
+        expect(mockGetByUsername).toHaveBeenCalledTimes(1)
+    })
+
+    it('draws I4 for a shared badge the inviter holds, and names it in the title', async () => {
+        const preview = await metadataFor({ code: 'konrad', badge: 'beta_tester' })
+
+        expect(preview.title).toBe('konrad unlocked Beta Tester on Peanut')
+        expect(preview.spec).toMatchObject({ t: 'badge', badgeArt: 'badge:BETA_TESTER', badgeName: 'Beta Tester' })
+    })
+
+    it('speaks the inviter’s language, not the viewer’s', async () => {
+        mockGetByUsername.mockResolvedValue({ username: 'konrad', badges: [], initiatorLocale: 'es-AR' })
+
+        const preview = await metadataFor({ code: 'konrad' })
+
+        expect(preview.title).toBe('konrad te invita a Peanut')
+        expect(preview.spec).toMatchObject({ t: 'invite', locale: 'es-AR', cta: 'Tocá para sumarte' })
+    })
+
+    // every fallback is the sealed English site default
+    it.each<[string, Record<string, string>, () => void]>([
+        [
+            'the profile read fails',
+            { code: 'konrad' },
+            () => {
+                mockGetByUsername.mockRejectedValue(new Error('down'))
+            },
+        ],
+        ['the link has no code', {}, () => undefined],
+    ])('draws the English site default when %s', async (_case, search, arrange) => {
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+        arrange()
+
+        const preview = await metadataFor(search)
+
+        expect(preview.title).toBe('Peanut')
+        expect(preview.image).toMatch(/^\/api\/og\/page\?t=/)
+        expect(preview.spec).toMatchObject({ t: 'default', locale: 'en' })
+        warn.mockRestore()
     })
 })

@@ -20,7 +20,7 @@ export const galleryIndexChange = (path) => /^scripts\/screens\/(?:publication-i
 /** Marketing site and content: no captured state renders them (capture-marketing.test.mjs proves it). */
 export const marketingOnly = (path) =>
     validPath(path) &&
-    /^src\/(?:content(?:\/|$)|app\/(?:\[locale\]\/|(?:es-419|es-ar|pt-br)\/|page\.tsx$|api\/og\/marketing\/)|components\/Marketing\/|i18n\/(?:(?:en|es-419|es-ar|pt-br)\.json|app\/(?:messages\/[^/]+\.marketing\.json|marketing-namespaces\.json|messages\.marketing\.ts|MarketingIntlProvider\.tsx))$)/.test(
+    /^src\/(?:content(?:\/|$)|app\/(?:\[locale\]\/|(?:es-419|es-ar|pt-br)\/|page\.tsx$)|components\/Marketing\/|i18n\/(?:(?:en|es-419|es-ar|pt-br)\.json|app\/(?:messages\/[^/]+\.marketing\.json|marketing-namespaces\.json|messages\.marketing\.ts|MarketingIntlProvider\.tsx))$)/.test(
         path
     )
 

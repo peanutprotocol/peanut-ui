@@ -31,7 +31,10 @@ describe('marketing message catalogs', () => {
         // Guards the generator's list against a new namespace being introduced
         // on the landing page without being added here.
         // navigation: NavHeader (via HeroBackNav on content pages) reads it
-        expect(new Set(namespaces)).toEqual(new Set(['common', 'errors', 'migration', 'navigation', 'shhhhh']))
+        // socialPreview: the link-preview card strings (src/features/social-preview/strings.ts)
+        expect(new Set(namespaces)).toEqual(
+            new Set(['common', 'errors', 'migration', 'navigation', 'shhhhh', 'socialPreview'])
+        )
     })
 
     it('is a small fraction of the full catalog', () => {

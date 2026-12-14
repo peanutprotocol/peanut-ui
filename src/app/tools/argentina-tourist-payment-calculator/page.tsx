@@ -16,10 +16,15 @@ export const metadata = metadataHelper({
     title: 'Argentina Tourist Payment Calculator (QR vs Card) | Peanut',
     description:
         'Compare the cost of a Mercado Pago QR payment with your card in Argentina. Enter a peso bill to see what it costs in dollars.',
+    card: {
+        chip: 'Calculator',
+        pre: 'Tourist payments in',
+        kicker: 'ARGENTINA',
+        line: 'Compare QR with your foreign card',
+        art: 'ar-mate',
+    },
     canonical: PAGE_PATH,
     dynamicOg: true,
-    ogTitle: 'Argentina Tourist Payment Calculator',
-    ogSubtitle: 'Compare Mercado Pago QR with your foreign card in Argentina.',
     locale: 'en',
 })
 

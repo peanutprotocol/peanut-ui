@@ -2,6 +2,7 @@ import type { MetadataRoute } from 'next'
 import { BASE_URL } from '@/constants/general.consts'
 import { SUPPORTED_LOCALES } from '@/i18n/types'
 import {
+    CARD_IMAGE_CRAWL_ALLOW_PATHS,
     GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS,
     MARKETING_CRAWL_ALLOW_PATHS,
     ROBOTS_DISALLOWED_PATHS,
@@ -28,6 +29,8 @@ export default function robots(): MetadataRoute.Robots {
     // Every group that repeats the disallows also repeats these allows, or the
     // bare '/request' and '/qr' prefixes would hide the marketing pages.
     const marketingAllows = [...MARKETING_CRAWL_ALLOW_PATHS]
+    // A named group does not inherit `*`, so every group lists the card images.
+    const cardImageAllows = [...CARD_IMAGE_CRAWL_ALLOW_PATHS]
 
     return {
         rules: [
@@ -38,19 +41,16 @@ export default function robots(): MetadataRoute.Robots {
             // links users share most.
             {
                 userAgent: 'Twitterbot',
-                allow: ['/api/og'],
+                allow: cardImageAllows,
                 disallow: [],
             },
 
-            // Googlebot must be able to fetch the dynamic OG images too — the
-            // generic `disallow: /api/` below would otherwise block them. The
-            // shared disallows are repeated here on purpose: Googlebot obeys
-            // this group INSTEAD of the `*` group, so without them it would
-            // treat every auth-gated route as crawlable. The narrower
-            // `/api/og` allow still wins over `/api/` by longest-match.
+            // The shared disallows are repeated here on purpose: Googlebot
+            // obeys this group INSTEAD of the `*` group, so without them it
+            // would treat every auth-gated route as crawlable.
             {
                 userAgent: 'Googlebot',
-                allow: ['/api/og', ...GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS, ...marketingAllows],
+                allow: [...cardImageAllows, ...GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS, ...marketingAllows],
                 disallow: disallowedPaths,
             },
 
@@ -70,7 +70,7 @@ export default function robots(): MetadataRoute.Robots {
                     'Google-Extended',
                     'Applebot-Extended',
                 ],
-                allow: ['/', ...marketingAllows],
+                allow: ['/', ...marketingAllows, ...cardImageAllows],
                 disallow: disallowedPaths,
             },
 
@@ -86,6 +86,7 @@ export default function robots(): MetadataRoute.Robots {
                     // Narrow crawling lets engines process and refresh noindex.
                     ...GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS,
                     ...marketingAllows,
+                    ...cardImageAllows,
                     // SEO routes (all locale-prefixed)
                     ...SUPPORTED_LOCALES.map((l) => `/${l}/`),
                 ],
@@ -93,9 +94,24 @@ export default function robots(): MetadataRoute.Robots {
             },
 
             // A named group does not inherit `*`, so repeat the shared blocks.
-            { userAgent: 'AhrefsBot', allow: marketingAllows, disallow: disallowedPaths, crawlDelay: 10 },
-            { userAgent: 'SemrushBot', allow: marketingAllows, disallow: disallowedPaths, crawlDelay: 10 },
-            { userAgent: 'MJ12bot', allow: marketingAllows, disallow: disallowedPaths, crawlDelay: 10 },
+            {
+                userAgent: 'AhrefsBot',
+                allow: [...marketingAllows, ...cardImageAllows],
+                disallow: disallowedPaths,
+                crawlDelay: 10,
+            },
+            {
+                userAgent: 'SemrushBot',
+                allow: [...marketingAllows, ...cardImageAllows],
+                disallow: disallowedPaths,
+                crawlDelay: 10,
+            },
+            {
+                userAgent: 'MJ12bot',
+                allow: [...marketingAllows, ...cardImageAllows],
+                disallow: disallowedPaths,
+                crawlDelay: 10,
+            },
         ],
         sitemap: `${BASE_URL}/sitemap.xml`,
     }

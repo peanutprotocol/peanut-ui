@@ -15,10 +15,15 @@ const PAGE_PATH = '/tools/brazil-pix-tourist-calculator'
 export const metadata = metadataHelper({
     title: 'Brazil Pix Tourist Calculator (BRL/USD Rate, No CPF) | Peanut',
     description: 'Enter a price in reais to estimate a Pix payment in Brazil with Peanut. No CPF needed.',
+    card: {
+        chip: 'Calculator',
+        pre: 'Pix for tourists in',
+        kicker: 'BRAZIL',
+        line: 'See the dollar cost of a Pix payment',
+        art: 'br-tucano',
+    },
     canonical: PAGE_PATH,
     dynamicOg: true,
-    ogTitle: 'Brazil Pix Tourist Calculator',
-    ogSubtitle: 'See the dollar cost of a Pix payment in reais, without a CPF.',
     locale: 'en',
 })
 

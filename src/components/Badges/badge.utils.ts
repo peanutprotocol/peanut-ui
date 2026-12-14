@@ -153,11 +153,6 @@ export function findSharedBadge(badges: readonly PublicBadge[] | undefined, code
     }
 }
 
-// the link preview renders only local svg and png art; hasOwn keeps prototype keys out
-export function sharedBadgeArt(code: string | null): string | null {
-    return code && Object.hasOwn(BADGE_ASSET_FALLBACKS, code) ? BADGE_ASSET_FALLBACKS[code] : null
-}
-
 // The sharer's own invite link, so a guest signup credits them.
 // `generateInviteCodeLink` has no null guard — the ternary is load-bearing.
 export function getBadgeShareLink(

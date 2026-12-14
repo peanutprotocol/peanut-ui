@@ -25,7 +25,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const canonical = `/${locale}/content/${topic}`
 
     return {
-        ...metadataHelper({ locale, title: `${title} | Peanut`, description, canonical }),
+        ...metadataHelper({
+            locale,
+            title: `${title} | Peanut`,
+            description,
+            canonical,
+            dynamicOg: true,
+            ogSubtitle: description,
+            card: { entity: title },
+        }),
         alternates: { canonical, languages: getAlternates('content', topic) },
     }
 }

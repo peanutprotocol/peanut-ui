@@ -21,13 +21,16 @@ const pageDirs = (tier: string) =>
         .map((e) => `/dev/ds/${tier}/${e.name}`)
         .sort()
 
-describe.each(['foundations', 'primitives', 'patterns'] as const)('%s nav-config vs filesystem', (tier) => {
-    it('lists every page dir exactly once', () => {
-        const fs = pageDirs(tier)
-        const config = SIDEBAR_CONFIG[tier].map((i) => i.href).sort()
-        expect(config).toEqual(fs)
-    })
-})
+describe.each(['foundations', 'primitives', 'patterns', 'marketing'] as const)(
+    '%s nav-config vs filesystem',
+    (tier) => {
+        it('lists every page dir exactly once', () => {
+            const fs = pageDirs(tier)
+            const config = SIDEBAR_CONFIG[tier].map((i) => i.href).sort()
+            expect(config).toEqual(fs)
+        })
+    }
+)
 
 // icons carry meaning here: a repeated one in a group means at least one entry
 // is wearing an icon that belongs to something else
@@ -74,7 +77,7 @@ describe('filterNav', () => {
 
     it('searches across tiers', () => {
         const groups = filterNav('card')
-        expect(groups.map((g) => g.tier.key)).toEqual(['patterns', 'primitives'])
+        expect(groups.map((g) => g.tier.key)).toEqual(['patterns', 'primitives', 'marketing'])
     })
 
     it('matches a tier label and keeps that tier whole', () => {

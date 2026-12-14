@@ -209,5 +209,136 @@
                 "answer": "Peanut Card is virtual. A physical card is not available."
             }
         }
+    },
+    "socialPreview": {
+        "common": {
+            "footer": "Get paid globally. Spend locally.",
+            "openPeanut": "Open Peanut",
+            "monthsShort": "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec"
+        },
+        "default": {
+            "pair1": {
+                "label": "Get paid",
+                "word": "GLOBALLY"
+            },
+            "pair2": {
+                "label": "Spend",
+                "word": "LOCALLY"
+            }
+        },
+        "page": {
+            "vs": "vs",
+            "chip": {
+                "country": "Country",
+                "send": "Send money",
+                "receive": "Receive money",
+                "payWith": "How to pay",
+                "deposit": "Deposit",
+                "withdraw": "Withdraw",
+                "compare": "Compare",
+                "useCase": "Guide",
+                "story": "Story",
+                "help": "Help",
+                "hub": "Guides",
+                "pricing": "Pricing",
+                "networks": "Networks"
+            },
+            "hub": {
+                "content": {
+                    "pre": "All about Peanut",
+                    "kicker": "EXPLORE",
+                    "line": "Guides, countries and stories"
+                },
+                "help": {
+                    "pre": "Peanut",
+                    "kicker": "HELP",
+                    "line": "Answers to common questions"
+                },
+                "stories": {
+                    "pre": "Peanut",
+                    "kicker": "STORIES",
+                    "line": "People who use Peanut"
+                }
+            }
+        },
+        "blog": {
+            "chip": "Blog",
+            "tags": {
+                "earn": {
+                    "kicker": "EARN"
+                },
+                "rewards": {
+                    "kicker": "REWARDS"
+                },
+                "brazil": {
+                    "kicker": "BRAZIL"
+                },
+                "card": {
+                    "kicker": "CARD"
+                }
+            }
+        },
+        "profile": {
+            "lead": "Send or Request money",
+            "with": "with",
+            "title": "{name} on Peanut",
+            "description": "Send or request money from {name} in one tap."
+        },
+        "invite": {
+            "intro": "{name} invites you to",
+            "word": "PEANUT",
+            "cta": "Tap to join",
+            "title": "{name} invites you to Peanut"
+        },
+        "badge": {
+            "kickerTop": "BADGE",
+            "kickerBottom": "UNLOCKED",
+            "line": "{name} earned it on Peanut",
+            "cta": "Get yours",
+            "title": "{name} unlocked {badge} on Peanut",
+            "description": "Join Peanut and get yours."
+        },
+        "claim": {
+            "kicker": "FOR YOU",
+            "intro": "{name} sent you",
+            "cta": "Tap to receive it",
+            "title": "{name} sent you {amount}"
+        },
+        "claimClosed": {
+            "claimedTitle": "This link was already collected",
+            "cancelledTitle": "This link was cancelled",
+            "sentOn": "{name} sent it on {day}",
+            "sentBy": "Sent by {name}"
+        },
+        "receipt": {
+            "from": "From",
+            "to": "To",
+            "date": "Date",
+            "total": "Total",
+            "paid": "Paid",
+            "title": "{from} paid {to} {amount}",
+            "description": "Paid on {day}"
+        },
+        "request": {
+            "intro": "{name} is asking you for",
+            "cta": "Tap to pay",
+            "ctaSub": "No Peanut fee",
+            "title": "{name} is asking you for {amount}",
+            "description": "Tap to pay. No Peanut fee."
+        },
+        "pot": {
+            "intro": "{name}’s pot",
+            "goal": "of {goal}",
+            "payersOne": "{count} person has chipped in",
+            "payersOther": "{count} people have chipped in",
+            "cta": "Tap to add your share",
+            "title": "{name}’s pot: {amount} of {goal}",
+            "titleNoGoal": "{name}’s pot: {amount}",
+            "description": "{payers}. Tap to add your share."
+        },
+        "requestClosed": {
+            "title": "This request is closed",
+            "line": "Requested by {name}"
+        }
     }
 }

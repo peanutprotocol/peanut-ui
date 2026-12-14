@@ -4,6 +4,7 @@ import BlogPostPage, { generateMetadata, generateStaticParams } from '../page'
 import * as blog from '@/lib/blog'
 import { SUPPORTED_LOCALES } from '@/i18n/types'
 import { getTranslations } from '@/i18n'
+import { openCard } from '@/features/social-preview/seal'
 
 jest.mock('@/lib/mdx', () => ({
     renderContent: async (body: string) => ({ content: body }),
@@ -288,5 +289,30 @@ it('advertises only the published owner when a blog article has no English versi
         expect(
             (await sitemap()).filter(({ url }) => url.endsWith(`/blog/${ENGLISH_ONLY_SLUG}`)).map(({ url }) => url)
         ).toEqual([`https://peanut.me/es-419/blog/${ENGLISH_ONLY_SLUG}`])
+    })
+})
+
+it('gives a post its own blog card, in the language of its prose, with article tags', async () => {
+    const metadata = await generateMetadata(params('pt-br', 'iof-brasil-2026'))
+    const og = metadata.openGraph as Record<string, unknown> & { images: { url: string }[] }
+    const twitter = metadata.twitter as { images: { url: string }[] }
+    const url = og.images[0].url
+
+    expect(metadata.title).toBe('Pix sem IOF no Peanut: entenda as regras em 2026 | Peanut')
+    expect(og).toMatchObject({
+        type: 'article',
+        publishedTime: '2026-10-23T00:00:00.000Z',
+        authors: ['Konrad'],
+        url: 'https://peanut.me/pt-br/blog/iof-brasil-2026',
+        locale: 'pt_BR',
+    })
+    expect(twitter.images[0].url).toBe(url)
+    expect(openCard(new URL(url, 'https://peanut.me').searchParams.get('t')!, 'page')).toMatchObject({
+        t: 'blog',
+        locale: 'pt-BR',
+        ground: 'green',
+        art: 'br-tucano',
+        title: 'Pix sem IOF no Peanut: entenda as regras em 2026',
+        meta: '23 out 2026 · Konrad',
     })
 })

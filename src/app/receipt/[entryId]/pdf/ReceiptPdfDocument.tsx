@@ -5,7 +5,7 @@ import { ReceiptPdfWordmark } from './receipt-pdf-wordmark'
 // so this module's runtime graph stays react-pdf-only.
 import type { ReceiptPdfModel } from './receipt-pdf-model'
 
-// Same brand fonts the OG receipt image uses (src/app/api/og/route.tsx).
+// The brand fonts, read from the folder the link-preview cards read too (src/features/social-preview/render/fonts.ts).
 const fontDir = path.join(process.cwd(), 'src', 'assets', 'fonts')
 Font.register({
     family: 'Montserrat',

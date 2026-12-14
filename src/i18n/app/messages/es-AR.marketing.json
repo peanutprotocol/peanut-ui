@@ -103,5 +103,62 @@
                 "answer": "Usá tu tarjeta en comercios en línea que aceptan Visa y para pagos sin contacto con Apple Pay o Google Pay donde estén disponibles."
             }
         }
+    },
+    "socialPreview": {
+        "common": {
+            "footer": "Cobrá del exterior. Pagá donde vivís."
+        },
+        "default": {
+            "pair1": {
+                "label": "Cobrá del"
+            },
+            "pair2": {
+                "label": "Pagá donde",
+                "word": "VIVÍS"
+            }
+        },
+        "page": {
+            "hub": {
+                "content": {
+                    "kicker": "EXPLORÁ"
+                }
+            }
+        },
+        "blog": {
+            "tags": {
+                "earn": {
+                    "kicker": "GANÁ"
+                }
+            }
+        },
+        "profile": {
+            "lead": "Enviá o pedí dinero",
+            "description": "Enviale o pedile dinero a {name} con un toque."
+        },
+        "invite": {
+            "cta": "Tocá para sumarte"
+        },
+        "badge": {
+            "cta": "Conseguí la tuya",
+            "description": "Sumate a Peanut y conseguí la tuya."
+        },
+        "claim": {
+            "kicker": "PARA VOS",
+            "intro": "{name} te mandó",
+            "cta": "Tocá para recibirla",
+            "title": "{name} te mandó {amount}"
+        },
+        "claimClosed": {
+            "sentOn": "{name} lo mandó el {day}",
+            "sentBy": "Lo mandó {name}"
+        },
+        "request": {
+            "cta": "Tocá para pagar",
+            "description": "Tocá para pagar. Sin comisión de Peanut."
+        },
+        "pot": {
+            "cta": "Tocá para poner tu parte",
+            "description": "{payers}. Tocá para poner tu parte."
+        }
     }
 }

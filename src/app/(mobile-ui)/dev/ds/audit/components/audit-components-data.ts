@@ -938,21 +938,6 @@ export const BIG_COMPONENT_CATEGORIES: UsageCategory[] = [
                     'New since the last sweep. Home carousel slide on 0_Bruddle/Card, paired with 0_Bruddle/CarouselDots.',
             },
             {
-                name: 'InviteCardOG / PaymentCardOG / ProfileCardOG / ReceiptCardOG',
-                realUsages: 4,
-                status: 'variant',
-                source: 'components/og/InviteCardOG.tsx',
-                divergence:
-                    "Four near-identical og:image cards. They render through satori, which supports no Tailwind, so each repeats the border and layout as an inline style object (border: '3px solid #000'). A shared OG card shell would collapse the four. Not a Card-primitive candidate — the constraint is real.",
-                usedIn: [
-                    'components/og/InviteCardOG.tsx',
-                    'components/og/PaymentCardOG.tsx',
-                    'components/og/ProfileCardOG.tsx',
-                    'components/og/ReceiptCardOG.tsx',
-                ],
-                verified: true,
-            },
-            {
                 name: 'CatalogCard',
                 realUsages: 0,
                 devUsages: 38,

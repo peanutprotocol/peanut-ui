@@ -1,11 +1,9 @@
 import { type Metadata } from 'next'
-import { smartAppBanner } from '@/app/metadata'
+import { landingMetadata } from '@/lib/seo/landing'
 
-// /lp is an alias for the root landing page — canonical points to /
-export const metadata: Metadata = {
-    alternates: { canonical: '/' },
-    itunes: smartAppBanner('/'),
-}
+// /lp is an alias for the English landing page: same title, description and
+// card. Its canonical is / and it claims no hreflang set of its own.
+export const metadata: Metadata = { ...landingMetadata('en'), alternates: { canonical: '/' } }
 
 export default function LpLayout({ children }: { children: React.ReactNode }) {
     return children

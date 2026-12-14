@@ -3,9 +3,11 @@ import { cookies, headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { creatorPageExperiment } from '@/features/creator-pages/experiments'
 import { creatorInvitePath } from '@/features/creator-pages/invite-path'
+import { loadCreatorSubject } from '@/features/creator-pages/link-preview'
 import { creatorPageLocale } from '@/features/creator-pages/locale'
 import { selectCreatorPage } from '@/features/creator-pages/registry'
 import { creatorUsernameFromSegment } from '@/features/creator-pages/route-username'
+import { socialPreview } from '@/features/social-preview/social-preview'
 
 // The variant and the language depend on the request's cookies and headers. No loading.tsx or Suspense above the
 // page: either would turn the 307 into a soft 200 and stream the page in a hidden block.
@@ -13,13 +15,17 @@ export const dynamic = 'force-dynamic'
 
 type CreatorPageRouteProps = { params: Promise<{ username: string }> }
 
+const NOINDEX = { index: false, follow: false }
+
 export async function generateMetadata({ params }: CreatorPageRouteProps): Promise<Metadata> {
     const [{ username: segment }, cookieStore, requestHeaders] = await Promise.all([params, cookies(), headers()])
     const username = creatorUsernameFromSegment(segment)
-    const title = username
-        ? creatorPageExperiment(username)?.title[creatorPageLocale(cookieStore, requestHeaders)]
-        : undefined
-    return { ...(title ? { title } : {}), robots: { index: false, follow: false } }
+    const experiment = username ? creatorPageExperiment(username) : null
+    // no creator page: the route answers 404 or a 307 to the invite, which has its own card
+    if (!username || !experiment) return { robots: NOINDEX }
+    const locale = creatorPageLocale(cookieStore, requestHeaders)
+    // the tab keeps the creator's title; a creator without a card of their own shows the invite card
+    return { ...socialPreview(loadCreatorSubject(username, locale)), title: experiment.title[locale], robots: NOINDEX }
 }
 
 /**

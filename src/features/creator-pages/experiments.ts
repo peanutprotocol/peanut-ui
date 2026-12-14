@@ -1,6 +1,7 @@
 // How to change the split, add a creator and read the result: mono engineering/ui/creator-pages.md
 // Plain data per creator, no components: the route reads the title and the experiment from here, and the components live in page-components.ts.
 
+import type { CreatorArt } from '@/features/social-preview/types'
 import type { Locale } from '@/i18n/types'
 
 export type CreatorPageExperiment = {
@@ -18,6 +19,15 @@ export type CreatorPageExperiment = {
         /** Share of new visitors, relative to the other weights. 0 parks the variant. */
         weight: number
     }[]
+    /**
+     * The creator's own link-preview card (I2, src/features/social-preview/kinds/creator.ts): art the
+     * card draws and its lines, one per landing-page locale. Without it the link shows the invite card.
+     */
+    card?: {
+        art: CreatorArt
+        line: Record<Locale, string>
+        cta: Record<Locale, string>
+    }
 }
 
 /** One entry per creator, keyed by lowercase username. A creator without an entry is sent to /invite?code=<username>. */
@@ -35,6 +45,21 @@ export const CREATOR_PAGE_EXPERIMENTS: Record<string, CreatorPageExperiment> = {
             { id: 'g2', weight: 1 },
             { id: 'e1', weight: 1 },
         ],
+        card: {
+            art: { paper: 'e1-paper', wordmark: 'e1-nita-wordmark', cutout: 'e1-nita-cutout' },
+            line: {
+                'es-ar': 'Yo cobro del exterior con Peanut.',
+                'es-419': 'Cobro del exterior con Peanut.',
+                en: 'I get paid from abroad with Peanut.',
+                'pt-br': 'Eu recebo do exterior com o Peanut.',
+            },
+            cta: {
+                'es-ar': 'Sumate con Nita',
+                'es-419': 'Únete con Nita',
+                en: 'Join with Nita',
+                'pt-br': 'Entre com a Nita',
+            },
+        },
     },
     // Not a creator: `squirrel` is the inviter behind the Palermo poster QR codes (TASK-24170).
     // peanut.me/go/palermo/<n> lands here. One page, no test.
