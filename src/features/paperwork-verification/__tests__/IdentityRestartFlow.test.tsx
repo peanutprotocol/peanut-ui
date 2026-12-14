@@ -166,6 +166,20 @@ describe('IdentityRestartFlow', () => {
         expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('tester')
     })
 
+    it('sends a fresh requestKey when the user closes Sumsub and picks a different document (TASK-25960)', async () => {
+        renderFlow()
+        fireEvent.click(await screen.findByTestId('verify-id-option-PASSPORT-PT'))
+        fireEvent.click(await screen.findByText('sumsub-close'))
+
+        fireEvent.click(screen.getByTestId('verify-id-option-ID_CARD-PT'))
+        await screen.findByTestId('sumsub')
+        expect(mockReplacement).toHaveBeenCalledTimes(2)
+        expect(mockReplacement.mock.calls[1][0].requestKey).not.toBe(mockReplacement.mock.calls[0][0].requestKey)
+        expect(mockReplacement.mock.calls[1][0].documents).toEqual([
+            { key: 'identity', type: 'ID_CARD', issuingCountry: 'PT' },
+        ])
+    })
+
     // Smoke test 30 Nov (TASK-25133): every ID check screen has the close that leaves the flow.
     it('the ID screen has the close; Exit in "Exit for now?" leaves the restart', async () => {
         const onExit = jest.fn()

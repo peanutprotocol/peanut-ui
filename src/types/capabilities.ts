@@ -328,6 +328,12 @@ export interface IdentityVerification {
     /** Set by the API only for an uploaded identity check awaiting a decision. */
     reviewPending?: boolean
     /**
+     * Set by the API only on `verified` when an identity restart was opened (`REVERIFYING`
+     * with nothing submitted yet). Keeps `status: 'verified'` so already-working rails keep
+     * working while `/verify`, Settings, and bank setup surface the unfinished ID check.
+     */
+    restartPending?: boolean
+    /**
      * True only on `action_required` when nothing is submitted for the current attempt: the user
      * continues the check. Absent on an API before api#2301, which shows no "Continue" line.
      */

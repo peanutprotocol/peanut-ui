@@ -5842,6 +5842,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/fx/card-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Public, indicative simultaneous Peanut USD→ARS rate and foreign-card tourist settlement rate (Visa CITE) for live card-rate calculator comparisons. */
+        get: {
+            parameters: {
+                query: {
+                    /** @description ISO-style currency code or supported four-letter internal ticker */
+                    currency: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "base": "USD",
+                         *       "cardEffectiveAt": "2026-01-01T00:00:00.000Z",
+                         *       "cardRate": "1545.120055",
+                         *       "cardSource": "visa_cite",
+                         *       "currency": "ARS",
+                         *       "generatedAt": "2026-01-01T00:00:00.000Z",
+                         *       "indicative": true,
+                         *       "issuerFeePctDefault": "0",
+                         *       "peanutEffectiveAt": "2026-01-01T00:00:00.000Z",
+                         *       "peanutRate": "1725.12"
+                         *     }
+                         */
+                        "application/json": {
+                            /** @enum {string} */
+                            base: "USD";
+                            /** Format: date-time */
+                            cardEffectiveAt: string;
+                            cardRate: string;
+                            /** @enum {string} */
+                            cardSource: "visa_cite";
+                            /** @enum {string} */
+                            currency: "ARS";
+                            /** Format: date-time */
+                            generatedAt: string;
+                            /** @enum {boolean} */
+                            indicative: true;
+                            /** @enum {string} */
+                            issuerFeePctDefault: "0";
+                            peanutEffectiveAt: string | null;
+                            peanutRate: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fx/fees": {
         parameters: {
             query?: never;
@@ -20368,7 +20486,7 @@ export interface paths {
                          */
                         "application/json": {
                             action?: "supplement:bridge" | "supplement:manteca" | "supplement:rain" | "activate";
-                            reason?: "under_minimum_age" | "residence_unknown" | "residence_sanctioned" | "uk_resident_blocked" | "residence_bank_restricted" | "us_state_unsupported" | "us_state_required" | "geo-blocked" | "local_residence_unsupported" | "local_served_elsewhere" | "manteca_us_nationality_restricted" | "local_tax_id_missing" | "document_country_unsupported" | "identity_document_insufficient" | "requirements_uncollectable" | "provider_rejected" | "provider_setup_failed";
+                            reason?: "under_minimum_age" | "residence_unknown" | "residence_sanctioned" | "uk_resident_blocked" | "residence_bank_restricted" | "us_state_unsupported" | "us_state_required" | "geo-blocked" | "local_residence_unsupported" | "local_served_elsewhere" | "manteca_us_nationality_restricted" | "local_tax_id_missing" | "document_country_unsupported" | "identity_document_insufficient" | "requirements_uncollectable" | "provider_rejected" | "provider_setup_failed" | "identity_restart_pending";
                             state: "ready" | "on" | "setting_up" | "action_required" | "refused" | "not_requested" | "pending";
                         };
                     };
@@ -21262,6 +21380,7 @@ export interface paths {
                                 };
                                 rejectLabels?: string[];
                                 rejectType?: "FINAL" | "RETRY" | null;
+                                restartPending?: boolean;
                                 reviewPending?: boolean;
                                 reviewedAt?: string;
                                 status: "not_started" | "processing" | "verified" | "action_required" | "failed";
@@ -22236,6 +22355,7 @@ export interface paths {
                                 };
                                 rejectLabels?: string[];
                                 rejectType?: "FINAL" | "RETRY" | null;
+                                restartPending?: boolean;
                                 reviewPending?: boolean;
                                 reviewedAt?: string;
                                 status: "not_started" | "processing" | "verified" | "action_required" | "failed";

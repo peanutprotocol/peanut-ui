@@ -10,6 +10,13 @@ import type { KycFeatureActivationResult } from '@/app/actions/kyc-feature-activ
 import { useKycFeatureActivation } from '../useKycFeatureActivation'
 import { useBankSetup } from '../useBankSetup'
 
+const mockPush = jest.fn()
+let mockRestartPending = false
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
+jest.mock('@/context/authContext', () => ({
+    useOptionalAuth: () =>
+        mockRestartPending ? { user: { identityVerification: { status: 'verified', restartPending: true } } } : null,
+}))
 jest.mock('../useKycFeatureActivation', () => ({ useKycFeatureActivation: jest.fn() }))
 jest.mock('@/app/actions/users', () => ({ acceptBridgeTerms: jest.fn() }))
 
@@ -28,6 +35,7 @@ const activate = jest.fn(async () => {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockRestartPending = false
     state = { allowed: false, bridgeTerms: null, result: null }
     answer = { kind: 'report', report: { state: 'setting_up' } } as KycFeatureActivationResult
     jest.mocked(useKycFeatureActivation).mockImplementation(
@@ -140,4 +148,40 @@ it('an identity of the older flow (the activation allows it at once) opens the p
     expect(openPage).toHaveBeenCalledTimes(1)
     expect(activate).not.toHaveBeenCalled()
     expect(result.current.drawer?.open).toBe(false)
+})
+
+it('an open unsubmitted ID restart keeps the drawer up after Accept and Continue routes to the restart picker', async () => {
+    state.bridgeTerms = US
+    answer = {
+        kind: 'report',
+        report: { state: 'pending', reason: 'identity_restart_pending' },
+    } as unknown as KycFeatureActivationResult
+    jest.mocked(acceptBridgeTerms).mockResolvedValue({ accepted: true })
+    const { result } = renderHook(() => useBankSetup(openPage))
+    act(() => result.current.start())
+    await act(async () => {
+        result.current.drawer?.onAccept()
+        await Promise.resolve()
+    })
+    expect(result.current.drawer).toMatchObject({ open: true, outcome: 'restart_pending' })
+    act(() => result.current.drawer?.onContinueIdCheck())
+    expect(result.current.drawer?.open).toBe(false)
+    expect(mockPush).toHaveBeenCalledWith('/verify?step=id&restart=1&returnToFeature=1')
+})
+
+it('an open unsubmitted ID restart with no terms owed opens the drawer directly', async () => {
+    mockRestartPending = true
+    answer = { kind: 'report', report: { state: 'pending' } } as KycFeatureActivationResult
+    const { result, rerender } = renderHook(() => useBankSetup(openPage))
+    await act(async () => result.current.start())
+    rerender()
+    expect(result.current.drawer).toMatchObject({ open: true, outcome: 'restart_pending' })
+})
+
+it('a plain pending report without an open restart does not open the restart drawer', async () => {
+    answer = { kind: 'report', report: { state: 'pending' } } as KycFeatureActivationResult
+    const { result, rerender } = renderHook(() => useBankSetup(openPage))
+    await act(async () => result.current.start())
+    rerender()
+    expect(result.current.drawer).toBeNull()
 })

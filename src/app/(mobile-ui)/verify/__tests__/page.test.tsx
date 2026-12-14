@@ -8,7 +8,12 @@ import VerifyRoute from '../page'
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn(), setPersonProperties: jest.fn() } }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
 let mockDegraded = false
+let mockRestartPending = false
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => mockDegraded }))
+jest.mock('@/context/authContext', () => ({
+    useOptionalAuth: () =>
+        mockRestartPending ? { user: { identityVerification: { status: 'verified', restartPending: true } } } : null,
+}))
 jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/features/paperwork-verification/PaperworkVerificationFlow', () => ({
     PaperworkVerificationFlow: () => <div>paperwork-verification</div>,
@@ -35,6 +40,7 @@ const renderAt = (search: string) =>
 beforeEach(() => {
     jest.clearAllMocks()
     mockDegraded = false
+    mockRestartPending = false
 })
 
 describe('/verify', () => {
@@ -45,6 +51,22 @@ describe('/verify', () => {
         ['?mode=reverify&feature=bank&restart=1', 'reverify-bank'],
         ['?restart=yes', 'paperwork-verification'],
     ])('%s opens %s', async (search, shown) => {
+        renderAt(search)
+        expect(await screen.findByText(shown)).toBeInTheDocument()
+    })
+
+    it('opens the restart flow on /verify when an unsubmitted ID restart is pending', async () => {
+        mockRestartPending = true
+        renderAt('')
+        expect(await screen.findByText('identity-restart')).toBeInTheDocument()
+    })
+
+    it.each([
+        ['?step=review', 'paperwork-verification'],
+        ['?feature=bank', 'add-bank'],
+        ['?mode=reverify&feature=bank&restart=1', 'reverify-bank'],
+    ])('does not hijack %s when an unsubmitted ID restart is pending', async (search, shown) => {
+        mockRestartPending = true
         renderAt(search)
         expect(await screen.findByText(shown)).toBeInTheDocument()
     })
@@ -85,6 +107,27 @@ describe('/verify during a verification outage', () => {
         expect(controls).toEqual([
             { ...flow, screen_id: 'outage', control: 'back', action: 'tap' },
             { ...flow, screen_id: 'outage', control: 'notify_me', action: 'tap' },
+        ])
+    })
+
+    it('reports restart=true on outage when /verify opens from an unsubmitted pending restart', async () => {
+        mockDegraded = true
+        mockRestartPending = true
+        renderAt('')
+        fireEvent.click(await screen.findByTestId('verify-back'))
+        const controls = jest
+            .mocked(posthog.capture)
+            .mock.calls.filter(([event]) => event === ANALYTICS_EVENTS.CONTROL_USED)
+            .map(([, props]) => props)
+        expect(controls).toEqual([
+            {
+                flow: 'paperwork_verification',
+                residence: null,
+                restart: true,
+                screen_id: 'outage',
+                control: 'back',
+                action: 'tap',
+            },
         ])
     })
 })

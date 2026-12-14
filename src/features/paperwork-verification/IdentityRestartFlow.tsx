@@ -227,6 +227,8 @@ function RestartSteps({
     }, [])
 
     const closeSession = () => {
+        // Closing Sumsub without submitting lets the user pick a different document on retry (TASK-25960).
+        requestKeyRef.current = null
         sessionRef.current = null
         setSession(null)
     }

@@ -2,6 +2,7 @@
 
 import { Suspense } from 'react'
 import { parseAsStringEnum, useQueryState } from 'nuqs'
+import { useOptionalAuth } from '@/context/authContext'
 import { useKycDegraded } from '@/hooks/useKycDegraded'
 import { LoadFailed, VerificationOutage } from '@/features/paperwork-verification/components/LoadScreens'
 import { ResidenceNotSupportedScreen } from '@/features/paperwork-verification/components/ResidenceNotSupportedScreen'
@@ -25,7 +26,16 @@ function VerifyPage() {
         parseAsStringEnum(['RAIN', 'BRIDGE', 'MANTECA', 'AVENIA'] as const)
     )
     const [restart] = useQueryState(VERIFY_RESTART_PARAM, parseAsStringEnum(['1'] as const))
+    const [step] = useQueryState('step')
     const [reason] = useQueryState('reason', parseAsStringEnum(['residence_not_supported'] as const))
+    const auth = useOptionalAuth()
+    // An unsubmitted identity restart keeps `status: 'verified'` so working rails stay open,
+    // but opening /verify must resume the open ID check instead of showing "ID verified" (TASK-25960).
+    const openRestart =
+        !feature &&
+        mode !== 'reverify' &&
+        step !== 'review' &&
+        auth?.user?.identityVerification?.restartPending === true
     const exit = useSafeBack('/home')
     const degraded = useKycDegraded()
     if (reason === 'residence_not_supported') return <ResidenceNotSupportedScreen onBack={exit} />
@@ -34,7 +44,7 @@ function VerifyPage() {
         const tracking: PaperworkVerificationTrackingContext =
             mode === 'reverify' && feature
                 ? { flow: 'paperwork_verification', residence: null, purpose: 'reverify_for_feature', feature }
-                : restart
+                : restart || openRestart
                   ? { flow: 'paperwork_verification', residence: null, restart: true }
                   : feature
                     ? { flow: 'add_later', residence: null, feature }
@@ -55,7 +65,7 @@ function VerifyPage() {
             />
         )
     if (mode === 'reverify') return <LoadFailed onRetry={exit} onHome={exit} />
-    if (restart) return <IdentityRestartFlow onExit={exit} />
+    if (restart || openRestart) return <IdentityRestartFlow onExit={exit} />
     // a first-time check ends where it was opened from, when that place passed returnTo (the card step)
     return feature ? (
         <AddFeatureFlow feature={feature} onExit={exit} />
