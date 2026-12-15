@@ -9,7 +9,7 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import RhinoDepositView from '@/components/AddMoney/views/RhinoDeposit.view'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
-import { formatGateUsd, type KycGate } from '@/features/paperwork-verification/kycGate'
+import { formatGateUsd, gatePaymentLeft, type KycGate } from '@/features/paperwork-verification/kycGate'
 import { usePaymentRecorder } from '@/features/payments/shared/hooks/usePaymentRecorder'
 import { usePendingChargeSend } from '@/features/payments/shared/hooks/usePendingChargeSend'
 import { chargeOrderState, type PendingChargeSend } from '@/features/payments/shared/utils/pending-charge-send'
@@ -54,10 +54,10 @@ export function KycGateCheckout({
     const [payError, setPayError] = useState<string | null>(null)
     const { address, sendMoney } = useWallet()
     const { recordPayment } = usePaymentRecorder()
-    const amount = formatGateUsd(gate.requiredUsd)
-
     const isShortSettled = gate.required && gate.paymentStatus === 'COMPLETED' && (gate.paidUsd ?? 0) > 0
     const isProcessingOnServer = gate.paymentStatus === 'PROCESSING'
+    const remainingUsd = isShortSettled ? gatePaymentLeft(gate) : gate.requiredUsd
+    const amount = formatGateUsd(remainingUsd)
 
     // Per-charge Rhino deposit address
     const {
@@ -71,9 +71,9 @@ export function KycGateCheckout({
         staleTime: 1000 * 60 * 60 * 24,
     })
 
-    const covered = !isShortSettled && spendableUsd !== undefined && spendableUsd >= gate.requiredUsd
+    const covered = !isShortSettled && spendableUsd !== undefined && spendableUsd >= remainingUsd
 
-    // Fetch charge details (recipientAddress) when the user can pay from balance.
+    // Always fetch the charge so remounts see fresher charge.status (e.g. PROCESSING) even if /me lags.
     const {
         data: charge,
         isError: isChargeError,
@@ -81,9 +81,10 @@ export function KycGateCheckout({
     } = useQuery({
         queryKey: ['kyc-gate-charge', chargeId],
         queryFn: () => chargesApi.get(chargeId),
-        enabled: covered,
-        staleTime: 1000 * 60 * 5,
+        staleTime: 1000 * 30,
     })
+
+    const chargeIsProcessing = charge?.status === 'PROCESSING'
 
     const rawRecipient = charge?.requestLink?.recipientAddress
     const recipientAddress: Address | undefined = rawRecipient && isAddress(rawRecipient) ? rawRecipient : undefined
@@ -134,24 +135,32 @@ export function KycGateCheckout({
         setError: handleRecoveryError,
     })
 
-    const isSettling = isPayingBalance || isConfirming || pendingSend.isPending || isProcessingOnServer
+    const isSettling =
+        !isShortSettled &&
+        (isPayingBalance || isConfirming || pendingSend.isPending || isProcessingOnServer || chargeIsProcessing)
+
+    // Release confirming hold if /me returns a confirmed partial settlement so the short-deposit card shows.
+    useEffect(() => {
+        if (isShortSettled && isConfirming) setIsConfirming(false)
+    }, [isShortSettled, isConfirming])
 
     // Poll /users/me while waiting for backend charge settlement so we transition to "Account unlocked".
     useEffect(() => {
-        if (!isConfirming && !isProcessingOnServer) return
+        if (!isConfirming && !isProcessingOnServer && !chargeIsProcessing) return
         const timer = setInterval(() => {
             onPaid()
         }, SETTLE_POLL_MS)
         return () => clearInterval(timer)
-    }, [isConfirming, isProcessingOnServer, onPaid])
+    }, [isConfirming, isProcessingOnServer, chargeIsProcessing, onPaid])
 
     const handlePayFromBalance = async () => {
         if (isSettling || !address || !isAddress(address) || !recipientAddress) return
+        if (!pendingSend.claim()) return
         setIsPayingBalance(true)
         setPayError(null)
         try {
             pendingSend.begin(chargeId)
-            const txResult = await sendMoney(recipientAddress, String(gate.requiredUsd), {
+            const txResult = await sendMoney(recipientAddress, String(remainingUsd), {
                 kind: 'REQUEST_PAY',
                 chargeId,
                 onBroadcast: pendingSend.onBroadcast,
@@ -227,7 +236,7 @@ export function KycGateCheckout({
                 onSuccess={handleExternalPaid}
                 onBack={onBack}
                 showUserCard
-                amount={gate.requiredUsd}
+                amount={remainingUsd}
                 identifier={t('payee')}
                 payeeTitle={t('payee')}
             />

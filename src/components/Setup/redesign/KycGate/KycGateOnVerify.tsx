@@ -5,7 +5,7 @@ import { formatUnits } from 'viem'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { useAuth } from '@/context/authContext'
 import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
-import { kycGateMode, type KycGate } from '@/features/paperwork-verification/kycGate'
+import { gateUsdLeft, kycGateMode, type KycGate } from '@/features/paperwork-verification/kycGate'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { KycGateCheckout } from './KycGateCheckout'
 import { KycGateIntro } from './KycGateIntro'
@@ -43,8 +43,8 @@ export function KycGateOnVerify({
     const addMoney = useAddMoneyAction({
         place: 'kyc_gate',
         method: 'crypto',
-        targetUsd: gate.requiredUsd,
-        spendableUsd: deposit ? gate.depositedUsd : spendableUsd,
+        targetUsd: deposit ? gateUsdLeft(gate) : gate.requiredUsd,
+        spendableUsd: deposit ? 0 : spendableUsd,
         balanceSettled: deposit ? true : isSpendableBalanceSettled,
         step: 'kyc-gate',
         urlState: {},

@@ -559,7 +559,8 @@ export function DrawerCryptoDepositView({
 
     // the ask comes from the fresh read: the live gap, raised to the network minimum or capped at its
     // maximum (the rest is asked for once that deposit lands, as after any short deposit)
-    const gapUsd = live === undefined ? undefined : addMoneyGapUsd(targetUsd, live)
+    // For kyc_gate, targetUsd is already the exact remaining lifetime deposit (not balance-relative).
+    const gapUsd = place === 'kyc_gate' ? targetUsd : live === undefined ? undefined : addMoneyGapUsd(targetUsd, live)
     const ask = gapUsd ? cryptoAskUsd(gapUsd, data.minDepositLimitUsd, data.maxDepositLimitUsd) : undefined
     return (
         <div className="flex flex-col items-center gap-4" data-testid="card-add-money-address">
