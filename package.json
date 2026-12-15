@@ -257,6 +257,7 @@
     },
     "pnpm": {
         "overrides": {
+            "tar": "^8.0.2",
             "handlebars": "^4.7.9",
             "lodash": "^4.18.0",
             "lodash-es": "^4.18.0",
