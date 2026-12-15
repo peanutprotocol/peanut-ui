@@ -247,6 +247,8 @@ describe('KycGateCheckout', () => {
         mockGetCharge.mockResolvedValue({
             uuid: 'chg-1',
             status: 'PENDING',
+            tokenAmount: '10',
+            settledAmount: null,
             requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
         })
         mockSendMoney.mockResolvedValue({
@@ -331,6 +333,13 @@ describe('KycGateCheckout', () => {
 
     test('short-settled payment shows shortDeposit card, offers remaining $0.50 top-up, and holds until paidUsd rises', async () => {
         const onPaid = jest.fn()
+        mockGetCharge.mockResolvedValue({
+            uuid: 'chg-short',
+            status: 'COMPLETED',
+            tokenAmount: '10',
+            settledAmount: '9.5',
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
         wrap(
             <KycGateCheckout
                 gate={{
@@ -348,13 +357,13 @@ describe('KycGateCheckout', () => {
                 onPaid={onPaid}
             />
         )
-        expect(screen.getByTestId('rhino-short-deposit')).toHaveTextContent('9.5/10')
+        await waitFor(() => expect(screen.getByTestId('rhino-short-deposit')).toHaveTextContent('9.5/10'))
         const payBtn = screen.getByTestId('kyc-gate-pay-balance')
         await waitFor(() => expect(payBtn).not.toBeDisabled())
         expect(payBtn).toHaveTextContent('Pay $0.50 from balance')
         fireEvent.click(payBtn)
 
-        // Top-up sends remaining 0.5 and stays held in confirming state while paidUsd is still 9.5.
+        // Top-up sends remaining 0.5 and stays held in confirming state while settledAmount is still 9.5.
         await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
         expect(mockSendMoney).toHaveBeenCalledWith(
             '0x1111111111111111111111111111111111111111',
@@ -362,6 +371,82 @@ describe('KycGateCheckout', () => {
             expect.objectContaining({ kind: 'REQUEST_PAY', chargeId: 'chg-short' })
         )
         expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+    })
+
+    test('stale /me COMPLETED-short vs fresh charge fully paid disables Pay and skips Rhino address', async () => {
+        mockGetCharge.mockResolvedValue({
+            uuid: 'chg-full-fresh',
+            status: 'COMPLETED',
+            tokenAmount: '10',
+            settledAmount: '10',
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        wrap(
+            <KycGateCheckout
+                gate={{
+                    required: true,
+                    mode: 'payment',
+                    requiredUsd: 10,
+                    depositedUsd: 0,
+                    paidUsd: 9.5,
+                    paymentStatus: 'COMPLETED',
+                    chargeId: 'chg-full-fresh',
+                }}
+                chargeId="chg-full-fresh"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        expect(mockSendMoney).not.toHaveBeenCalled()
+        expect(mockCreateFulfilmentAddress).not.toHaveBeenCalled()
+    })
+
+    test('PROCESSING charge polling to COMPLETED-short unlocks $0.50 remainder without reopening', async () => {
+        jest.useFakeTimers()
+        try {
+            mockGetCharge
+                .mockResolvedValueOnce({
+                    uuid: 'chg-proc-to-short',
+                    status: 'PROCESSING',
+                    tokenAmount: '10',
+                    settledAmount: null,
+                    requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+                })
+                .mockResolvedValue({
+                    uuid: 'chg-proc-to-short',
+                    status: 'COMPLETED',
+                    tokenAmount: '10',
+                    settledAmount: '9.5',
+                    requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+                })
+            wrap(
+                <KycGateCheckout
+                    gate={{
+                        required: true,
+                        mode: 'payment',
+                        requiredUsd: 10,
+                        depositedUsd: 0,
+                        paymentStatus: 'PROCESSING',
+                        chargeId: 'chg-proc-to-short',
+                    }}
+                    chargeId="chg-proc-to-short"
+                    spendableUsd={25}
+                    onBack={jest.fn()}
+                    onPaid={jest.fn()}
+                />
+            )
+            await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+            jest.advanceTimersByTime(3_100)
+            await waitFor(() => expect(screen.getByTestId('rhino-short-deposit')).toHaveTextContent('9.5/10'))
+            const payBtn = screen.getByTestId('kyc-gate-pay-balance')
+            expect(payBtn).not.toBeDisabled()
+            expect(payBtn).toHaveTextContent('Pay $0.50 from balance')
+        } finally {
+            jest.useRealTimers()
+        }
     })
 
     test('FAILED/CANCELLED charge hides both payment methods and shows support message', () => {
@@ -390,6 +475,8 @@ describe('KycGateCheckout', () => {
         mockGetCharge.mockResolvedValue({
             uuid: 'chg-lag',
             status: 'COMPLETED',
+            tokenAmount: '10',
+            settledAmount: '10',
             requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
         })
         wrap(

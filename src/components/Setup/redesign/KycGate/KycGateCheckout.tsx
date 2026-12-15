@@ -10,17 +10,19 @@ import NavHeader from '@/components/Global/NavHeader'
 import RhinoDepositView from '@/components/AddMoney/views/RhinoDeposit.view'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
-import { formatGateUsd, gatePaymentLeft, type KycGate } from '@/features/paperwork-verification/kycGate'
+import { formatGateUsd, type KycGate } from '@/features/paperwork-verification/kycGate'
 import { usePaymentRecorder } from '@/features/payments/shared/hooks/usePaymentRecorder'
 import { usePendingChargeSend } from '@/features/payments/shared/hooks/usePendingChargeSend'
 import { chargeOrderState, type PendingChargeSend } from '@/features/payments/shared/utils/pending-charge-send'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { chargesApi } from '@/services/charges'
 import { rhinoApi } from '@/services/rhino'
-import type { RhinoChainType } from '@/services/services.types'
+import type { RhinoChainType, TRequestChargeResponse } from '@/services/services.types'
 import { resolveSettledTxHash } from '@/utils/settled-tx-hash.utils'
 
 const SETTLE_POLL_MS = 3_000
+const GATE_TOLERANCE_USD = 0.25
+
 type GatePaymentHold = { paidUsdAtSend: number; txHash?: string }
 
 const holdKey = (chargeId: string) => `kyc-gate-paid:${chargeId}`
@@ -50,13 +52,37 @@ const writeHold = (chargeId: string, hold: GatePaymentHold | null) => {
 const isConflictError = (err: unknown): boolean =>
     typeof err === 'object' && err !== null && 'status' in err && (err as { status?: unknown }).status === 409
 
+function freshChargeProgress(charge: TRequestChargeResponse | undefined, fallbackObligationUsd: number) {
+    const parsedObligation = charge?.tokenAmount != null ? Number(charge.tokenAmount) : NaN
+    const obligationUsd =
+        Number.isFinite(parsedObligation) && parsedObligation > 0 ? parsedObligation : fallbackObligationUsd
+    const status = charge?.status
+    const parsedSettled = status === 'COMPLETED' && charge?.settledAmount != null ? Number(charge.settledAmount) : 0
+    const settledUsd = Number.isFinite(parsedSettled) && parsedSettled > 0 ? Math.floor(parsedSettled * 100) / 100 : 0
+    const threshold = Math.max(0, Math.round((obligationUsd - GATE_TOLERANCE_USD) * 100) / 100)
+    const isFullyPaid = status === 'COMPLETED' && settledUsd >= threshold
+    const isShortSettled = status === 'COMPLETED' && settledUsd > 0 && !isFullyPaid
+    const outstandingUsd = isFullyPaid ? 0 : Math.max(0, Math.round((obligationUsd - settledUsd) * 100) / 100)
+    const isProcessing = status === 'PROCESSING'
+    const isTerminalUnpayable = status === 'CANCELLED' || status === 'FAILED'
+    return {
+        status,
+        obligationUsd,
+        settledUsd,
+        outstandingUsd,
+        isFullyPaid,
+        isShortSettled,
+        isProcessing,
+        isTerminalUnpayable,
+    }
+}
+
 /**
  * The payment arm's checkout: "Pay $10 to Peanut", two ways on one screen.
- * (a) External wallet/exchange: RhinoDepositView with EVM / Solana / Tron tabs, QR and copyable address for this
- *     user's charge.
- * (b) Peanut balance: one-tap bar when the spendable balance covers the remaining amount, guarded by a fresh
- *     charge fetch on every mount and `usePendingChargeSend` + durable per-charge hold so a recording timeout,
- *     cached reopen, or top-up in flight never invites a duplicate transfer.
+ * Outstanding amount, short-settlement state, and eligibility are computed strictly from the fresh charge
+ * fetched on this mount (never from cached /users/me paidUsd). Before sendMoney, the charge is refetched
+ * again to confirm outstandingUsd > 0; while held/settling, both the charge and /users/me are polled so
+ * PROCESSING -> COMPLETED-short becomes payable without reopening.
  */
 export function KycGateCheckout({
     gate,
@@ -85,12 +111,6 @@ export function KycGateCheckout({
     const { address, sendMoney } = useWallet()
     const { recordPayment } = usePaymentRecorder()
 
-    const currentPaidUsd = gate.paidUsd ?? 0
-    const isShortSettled = gate.required && gate.paymentStatus === 'COMPLETED' && currentPaidUsd > 0
-    const isProcessingOnServer = gate.paymentStatus === 'PROCESSING'
-    const remainingUsd = isShortSettled ? gatePaymentLeft(gate) : gate.requiredUsd
-    const amount = formatGateUsd(remainingUsd)
-
     const persistHold = useCallback(
         (next: GatePaymentHold | null) => {
             writeHold(chargeId, next)
@@ -99,7 +119,7 @@ export function KycGateCheckout({
         [chargeId]
     )
 
-    // Always fetch fresh charge status on mount so reopen never acts on stale cached PENDING.
+    // Always fetch fresh charge status + settledAmount on this mount so we never act on stale cached state.
     const {
         data: charge,
         dataUpdatedAt: chargeUpdatedAt,
@@ -113,30 +133,23 @@ export function KycGateCheckout({
         refetchOnMount: 'always',
     })
 
-    const hasFreshCharge = chargeUpdatedAt >= mountStartedAt.current && !isChargeFetching && !isChargeError && !!charge
+    const hasFreshCharge = chargeUpdatedAt >= mountStartedAt.current && !isChargeError && !!charge
+    const freshCharge = hasFreshCharge ? charge : undefined
+    const progress = freshChargeProgress(freshCharge, gate.requiredUsd)
+
     const isTerminalUnpayable =
-        gate.paymentStatus === 'CANCELLED' ||
-        gate.paymentStatus === 'FAILED' ||
-        charge?.status === 'CANCELLED' ||
-        charge?.status === 'FAILED'
+        progress.isTerminalUnpayable ||
+        (!hasFreshCharge && (gate.paymentStatus === 'CANCELLED' || gate.paymentStatus === 'FAILED'))
 
-    // Per-charge Rhino deposit address (skipped when charge is terminal unpayable).
-    const {
-        data: depositAddressData,
-        isLoading: isDepositAddressLoading,
-        isError: isAddressError,
-        refetch: refetchAddress,
-    } = useQuery({
-        queryKey: ['rhino-deposit-address', chargeId, chainType],
-        queryFn: () => rhinoApi.createRequestFulfilmentAddress(chainType, chargeId, address),
-        enabled: !isTerminalUnpayable,
-        staleTime: 1000 * 60 * 60 * 24,
-    })
+    // Release a hold on a short-settled charge ONLY once the fresh charge's settledUsd rises past paidUsdAtSend.
+    const holdSupersededByNewShort =
+        hold !== null && hasFreshCharge && progress.isShortSettled && progress.settledUsd > hold.paidUsdAtSend
+    useEffect(() => {
+        if (holdSupersededByNewShort) persistHold(null)
+    }, [holdSupersededByNewShort, persistHold])
 
-    const chargeIsProcessing = charge?.status === 'PROCESSING' || (charge?.status === 'COMPLETED' && !isShortSettled)
-
-    const rawRecipient = charge?.requestLink?.recipientAddress
-    const recipientAddress: Address | undefined = rawRecipient && isAddress(rawRecipient) ? rawRecipient : undefined
+    const activeHold = hold !== null && !holdSupersededByNewShort
+    const isWaitingForUnlock = hasFreshCharge && progress.isFullyPaid
 
     const readOrder = useCallback(async ({ chargeId: id }: PendingChargeSend) => {
         const found = await chargesApi.get(id)
@@ -153,11 +166,11 @@ export function KycGateCheckout({
                 payerAddress: address as Address,
             })
             return () => {
-                persistHold({ paidUsdAtSend: currentPaidUsd, txHash })
+                persistHold({ paidUsdAtSend: progress.settledUsd, txHash })
                 onPaid()
             }
         },
-        [recordPayment, address, currentPaidUsd, persistHold, onPaid]
+        [recordPayment, address, progress.settledUsd, persistHold, onPaid]
     )
 
     const noop = useCallback(() => {}, [])
@@ -173,62 +186,86 @@ export function KycGateCheckout({
         canResume: !isTerminalUnpayable,
         setIsSuccess: (ok) => {
             if (ok) {
-                persistHold({ paidUsdAtSend: currentPaidUsd })
+                persistHold({ paidUsdAtSend: progress.settledUsd })
                 onPaid()
             }
         },
         setIsPaymentStatusUnknown: (unknown) => {
-            if (unknown) persistHold({ paidUsdAtSend: currentPaidUsd })
+            if (unknown) persistHold({ paidUsdAtSend: progress.settledUsd })
         },
         setCurrentView: noop,
         setError: handleRecoveryError,
     })
 
-    // Release a hold on a short-settled charge ONLY after server paidUsd actually rises past paidUsdAtSend
-    // (a top-up started at paidUsd=9.5 stays held and polling until paidUsd rises or the gate unlocks).
-    const holdSupersededByNewShort = hold !== null && isShortSettled && currentPaidUsd > hold.paidUsdAtSend
-    useEffect(() => {
-        if (holdSupersededByNewShort) persistHold(null)
-    }, [holdSupersededByNewShort, persistHold])
-
-    const activeHold = hold !== null && !holdSupersededByNewShort
     const isSettling =
         !isTerminalUnpayable &&
         (isPayingBalance ||
             activeHold ||
             pendingSend.isPending ||
-            isProcessingOnServer ||
-            chargeIsProcessing ||
+            progress.isProcessing ||
+            isWaitingForUnlock ||
             rhinoInFlight)
 
-    const covered = !isTerminalUnpayable && spendableUsd !== undefined && spendableUsd >= remainingUsd
+    const remainingUsd = progress.outstandingUsd
+    const amount = formatGateUsd(remainingUsd > 0 ? remainingUsd : progress.obligationUsd)
+    const eligibleForPayment = hasFreshCharge && !isTerminalUnpayable && !isSettling && remainingUsd > 0
 
-    // Poll /users/me while waiting for backend settlement so we transition to "Account unlocked" (or updated paidUsd).
+    // Fresh-eligibility check before provisioning/showing the Rhino deposit address.
+    const {
+        data: depositAddressData,
+        isLoading: isDepositAddressLoading,
+        isError: isAddressError,
+        refetch: refetchAddress,
+    } = useQuery({
+        queryKey: ['rhino-deposit-address', chargeId, chainType],
+        queryFn: () => rhinoApi.createRequestFulfilmentAddress(chainType, chargeId, address),
+        enabled: eligibleForPayment,
+        staleTime: 1000 * 60 * 60 * 24,
+    })
+
+    const rawRecipient = freshCharge?.requestLink?.recipientAddress
+    const recipientAddress: Address | undefined = rawRecipient && isAddress(rawRecipient) ? rawRecipient : undefined
+    const covered = eligibleForPayment && spendableUsd !== undefined && spendableUsd >= remainingUsd
+
+    // While held/settling, poll BOTH the fresh charge and /users/me so PROCESSING -> COMPLETED-short becomes
+    // payable without reopening and full settlement transitions to "Account unlocked".
     useEffect(() => {
         if (!isSettling) return
         const timer = setInterval(() => {
+            void refetchCharge()
             onPaid()
         }, SETTLE_POLL_MS)
         return () => clearInterval(timer)
-    }, [isSettling, onPaid])
+    }, [isSettling, refetchCharge, onPaid])
 
     const handlePayFromBalance = async () => {
-        if (
-            isSettling ||
-            isTerminalUnpayable ||
-            !hasFreshCharge ||
-            !address ||
-            !isAddress(address) ||
-            !recipientAddress
-        )
-            return
+        if (isSettling || isChargeFetching || !eligibleForPayment || !address || !isAddress(address)) return
         if (!pendingSend.claim()) return
-        const paidAtStart = currentPaidUsd
         setIsPayingBalance(true)
         setPayError(null)
+        let paidAtStart = progress.settledUsd
         try {
+            // Refetch the charge immediately before sendMoney and confirm outstanding > 0.
+            const latest = await chargesApi.get(chargeId)
+            queryClient.setQueryData(['kyc-gate-charge', chargeId], latest)
+            const latestProgress = freshChargeProgress(latest, gate.requiredUsd)
+            paidAtStart = latestProgress.settledUsd
+            if (latestProgress.isTerminalUnpayable) {
+                return
+            }
+            if (latestProgress.isProcessing || latestProgress.isFullyPaid || latestProgress.outstandingUsd <= 0) {
+                persistHold({ paidUsdAtSend: paidAtStart })
+                onPaid()
+                return
+            }
+            const latestRecipient = latest.requestLink?.recipientAddress
+            if (!latestRecipient || !isAddress(latestRecipient)) {
+                setPayError(t('loadFailed'))
+                return
+            }
+
             pendingSend.begin(chargeId)
-            const txResult = await sendMoney(recipientAddress, String(remainingUsd), {
+            const txResult = await sendMoney(latestRecipient, String(latestProgress.outstandingUsd), {
                 kind: 'REQUEST_PAY',
                 chargeId,
                 onBroadcast: pendingSend.onBroadcast,
@@ -273,7 +310,7 @@ export function KycGateCheckout({
     }
 
     const handleExternalPaid = () => {
-        persistHold({ paidUsdAtSend: currentPaidUsd })
+        persistHold({ paidUsdAtSend: progress.settledUsd })
         onPaid()
     }
 
@@ -287,9 +324,9 @@ export function KycGateCheckout({
                 status === 'processing' ||
                 status === 'completed'
             setRhinoInFlight(active)
-            if (active) persistHold({ paidUsdAtSend: currentPaidUsd })
+            if (active) persistHold({ paidUsdAtSend: progress.settledUsd })
         },
-        [currentPaidUsd, persistHold]
+        [progress.settledUsd, persistHold]
     )
 
     if (isTerminalUnpayable) {
@@ -303,9 +340,10 @@ export function KycGateCheckout({
         )
     }
 
-    const shortDeposit = isShortSettled
-        ? { received: String(currentPaidUsd), asked: String(gate.requiredUsd) }
-        : undefined
+    const shortDeposit =
+        hasFreshCharge && progress.isShortSettled
+            ? { received: String(progress.settledUsd), asked: String(progress.obligationUsd) }
+            : undefined
 
     return (
         // with the balance bar on screen the content ends above it
@@ -330,16 +368,16 @@ export function KycGateCheckout({
                 headerTitle={t('title', { amount })}
                 chainType={chainType}
                 setChainType={setChainType}
-                depositAddressData={depositAddressData}
-                isDepositAddressDataLoading={isDepositAddressLoading}
+                depositAddressData={eligibleForPayment ? depositAddressData : undefined}
+                isDepositAddressDataLoading={isDepositAddressLoading || !hasFreshCharge}
                 isConfirming={isSettling}
                 shortDeposit={shortDeposit}
-                onDone={isShortSettled ? onBack : undefined}
+                onDone={hasFreshCharge && progress.isShortSettled ? onBack : undefined}
                 onSuccess={handleExternalPaid}
                 onStatusChange={handleRhinoStatusChange}
                 onBack={onBack}
                 showUserCard
-                amount={remainingUsd}
+                amount={remainingUsd > 0 ? remainingUsd : progress.obligationUsd}
                 identifier={t('payee')}
                 payeeTitle={t('payee')}
             />
@@ -382,7 +420,7 @@ export function KycGateCheckout({
                                 variant="primary"
                                 className="w-full"
                                 loading={isPayingBalance || isChargeFetching}
-                                disabled={isSettling || !hasFreshCharge || !recipientAddress}
+                                disabled={isSettling || isChargeFetching || !eligibleForPayment || !recipientAddress}
                                 onClick={handlePayFromBalance}
                                 data-testid="kyc-gate-pay-balance"
                             >
