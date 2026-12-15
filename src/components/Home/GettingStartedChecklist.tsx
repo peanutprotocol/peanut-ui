@@ -10,6 +10,7 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { CONCEPT_ICONS, type ConceptIcon } from '@/components/0_Bruddle/conceptIcons'
 import Badge from '@/components/Global/Badges/Badge'
 import FirstPaymentChooser from '@/components/Home/FirstPaymentChooser'
+import { KycGateDepositDrawer } from '@/components/Home/KycGateDepositDrawer'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH, bankAccountDetailsHref } from '@/features/add-money/addMoneyMethods'
@@ -151,6 +152,8 @@ const GettingStartedChecklist = ({
     const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState(false)
     // keeps the drawer mounted while the verification it started runs
     const [keepStatusDrawerMounted, setKeepStatusDrawerMounted] = useState(false)
+    // opens the gate's $10 crypto drawer (place='kyc_gate') for deposit-arm users instead of generic /add-money
+    const [isGateDepositOpen, setIsGateDepositOpen] = useState(false)
 
     const { verify, addMoneyDone, firstPaymentDone, firstPaymentRoute } = onboarding
     const { idRow, addMoney, cardWord } = verification
@@ -186,7 +189,9 @@ const GettingStartedChecklist = ({
         }
         // a request opens its step; an already-opened bank account at $0 goes straight to its details
         const openAddMoney = () => {
-            if (addMoney.kind === 'account' && accountNeedsAction) {
+            if (gated && gateMode === 'deposit') {
+                setIsGateDepositOpen(true)
+            } else if (addMoney.kind === 'account' && accountNeedsAction) {
                 onAccountStep(addMoney.account.currency)
             } else if (addMoney.kind === 'open_account') {
                 router.push(bankAccountDetailsHref(addMoney.account.corridor))
@@ -407,6 +412,9 @@ const GettingStartedChecklist = ({
             )}
             {firstPaymentRoute === 'card_qr' && (
                 <FirstPaymentChooser open={isChooserOpen} onClose={() => setIsChooserOpen(false)} onScanQr={payByQr} />
+            )}
+            {isGateDepositOpen && gate && (
+                <KycGateDepositDrawer targetUsd={gateUsdLeft(gate)} onClose={() => setIsGateDepositOpen(false)} />
             )}
         </Section>
     )
