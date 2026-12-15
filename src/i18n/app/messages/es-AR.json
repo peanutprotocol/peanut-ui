@@ -2036,6 +2036,10 @@
             },
             "review": {
                 "description": "La revisión suele tardar unos minutos. Si una persona necesita revisarlo, tarda de 1 a 3 días hábiles. Podés salir de esta pantalla y te vamos a avisar cuando esté listo."
+            },
+            "intermediaryConfirm": {
+                "title": "¿Movés dinero de otras personas?",
+                "meaning": "Elegí “En nombre de otras personas” solo si enviás o recibís dinero por cuenta de otros, por ejemplo como agente o servicio de pagos. Enviar tu propio dinero a familia o amigos es “Solo para mí”."
             }
         },
         "setup": {

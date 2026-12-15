@@ -4399,6 +4399,13 @@
                     "status": "Nosso parceiro de Pix encontrou este CPF irregular ou inexistente. Confira no gov.br e digite o CPF de novo."
                 },
                 "retryLater": "Este CPF foi verificado há menos de um dia. Regularize a situação na Receita Federal e tente de novo amanhã."
+            },
+            "intermediaryConfirm": {
+                "title": "Você movimenta dinheiro de outras pessoas?",
+                "meaning": "Escolha “Em nome de outras pessoas” só se você envia ou recebe dinheiro por conta de outros, por exemplo como agente ou serviço de pagamento. Enviar seu próprio dinheiro para família ou amigos é “Só para mim”.",
+                "declined": "Nosso parceiro bancário não pode abrir conta para quem movimenta dinheiro de outras pessoas. Com essa resposta, sua conta bancária é recusada de forma definitiva.",
+                "onlyMyself": "Só para mim",
+                "confirm": "Sim, movimento dinheiro de outras pessoas"
             }
         },
         "bridgeTerms": {
