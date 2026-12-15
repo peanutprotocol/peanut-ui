@@ -14,18 +14,33 @@ describe('resolveLocale', () => {
         ['pt-BR', 'pt-BR'],
         ['pt-PT', 'pt-BR'],
         ['pt', 'pt-BR'],
+        ['zh', 'zh-Hans'],
+        ['ZH_cn', 'zh-Hans'],
+        ['zh-SG', 'zh-Hans'],
+        ['zh-Hans-CN', 'zh-Hans'],
+        ['zh-Hans-HK', 'zh-Hans'],
         ['ES-419', 'es-419'],
         ['PT-br', 'pt-BR'],
     ] as const)('%s → %s', (input, expected) => {
         expect(resolveLocale(input)).toBe(expected)
     })
 
-    it.each([null, undefined, '', '   ', 'fr-FR', 'de', 'zh-Hans-CN', 'garbage', 'espresso'])(
-        'unsupported %p falls back to en',
-        (input) => {
-            expect(resolveLocale(input)).toBe('en')
-        }
-    )
+    it.each([
+        null,
+        undefined,
+        '',
+        '   ',
+        'fr-FR',
+        'de',
+        'zh-Hant-CN',
+        'zh-TW',
+        'zh-MO',
+        'zh-HK',
+        'garbage',
+        'espresso',
+    ])('unsupported %p falls back to en', (input) => {
+        expect(resolveLocale(input)).toBe('en')
+    })
 
     it('every supported locale resolves to itself and has a label', () => {
         for (const locale of APP_LOCALES) {
@@ -46,12 +61,22 @@ describe('resolveLocaleOrNull', () => {
         expect(resolveLocaleOrNull(input)).toBe(expected)
     })
 
-    it.each([null, undefined, '', '   ', 'fr-FR', 'de', 'garbage', 'espresso'])(
-        'unsupported %p is null, not the English fallback',
-        (input) => {
-            expect(resolveLocaleOrNull(input)).toBeNull()
-        }
-    )
+    it.each([
+        null,
+        undefined,
+        '',
+        '   ',
+        'fr-FR',
+        'de',
+        'zh-Hant',
+        'zh-HK',
+        'zh_Hant_TW',
+        'zh-CN-junk!',
+        'garbage',
+        'espresso',
+    ])('unsupported %p is null, not the English fallback', (input) => {
+        expect(resolveLocaleOrNull(input)).toBeNull()
+    })
 
     it('resolveLocale is the same normalization with the default applied', () => {
         for (const input of ['es-ar', 'pt', 'en-GB', 'fr', '']) {

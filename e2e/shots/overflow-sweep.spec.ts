@@ -22,6 +22,7 @@ import en from '../../src/i18n/app/messages/en.json'
 import es419 from '../../src/i18n/app/messages/es-419.json'
 import esAR from '../../src/i18n/app/messages/es-AR.json'
 import ptBR from '../../src/i18n/app/messages/pt-BR.json'
+import zhHans from '../../src/i18n/app/messages/zh-Hans.json'
 import { findOverflows } from './overflow-check'
 import { EXTRA_APP_ROUTES, LANDING_TARGETS, MARKETING_TARGETS, OVERLAY_TARGETS } from './sweep-targets'
 import { KEEP_WEB_COOKIE, KEEP_WEB_TOKEN } from '../../src/constants/migration.consts'
@@ -54,7 +55,7 @@ const FREEZE_CSS = `
 // same justification as the per-PR gate
 const EXEMPT: string[] = ['.rfm-marquee-container']
 
-const APP_LOCALES_SWEEP = ['en', 'es-419', 'es-AR', 'pt-BR'] as const
+const APP_LOCALES_SWEEP = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'] as const
 
 // locale fallback chains mirror src/i18n/app/messages.ts deepMerge order
 const CATALOGS: Record<string, object[]> = {
@@ -62,6 +63,7 @@ const CATALOGS: Record<string, object[]> = {
     'es-419': [es419, en],
     'es-AR': [esAR, es419, en],
     'pt-BR': [ptBR, en],
+    'zh-Hans': [zhHans, en],
 }
 
 function resolveLabel(locale: string, keyPath: string): string | null {
@@ -312,7 +314,7 @@ for (const locale of APP_LOCALES_SWEEP) {
 // ---- marketing: locale in the URL; full slug list at 320, reps everywhere ----
 
 for (const target of MARKETING_TARGETS) {
-    for (const locale of target.locales ?? ['en', 'es-419', 'es-ar', 'pt-br']) {
+    for (const locale of target.locales ?? ['en', 'es-419', 'es-ar', 'pt-br', 'zh-hans']) {
         const path = target.path.replace('{locale}', locale)
         test(`marketing:${path}`, async ({ page }, testInfo) => {
             test.skip(!target.allWidths && width(testInfo) !== 320, 'full slug list runs at 320 only')

@@ -10,7 +10,7 @@ import namespaces from '../marketing-namespaces.json'
  * over rather than discovering visually.
  */
 const MESSAGES_DIR = path.join(__dirname, '..', 'messages')
-const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR'] as const
+const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'] as const
 
 const read = (file: string) => JSON.parse(fs.readFileSync(path.join(MESSAGES_DIR, file), 'utf8'))
 

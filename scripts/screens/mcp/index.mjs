@@ -17,7 +17,7 @@ function serverFor(env, actor, posthog) {
             description: 'Find captured app screens by screen name, state ID, or flow before creating a collection.',
             inputSchema: {
                 query: z.string().max(200).optional(),
-                locale: z.enum(['en', 'es-419', 'es-AR', 'pt-BR']).default('en'),
+                locale: z.enum(['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']).default('en'),
             },
         },
         async ({ query = '', locale }) =>
@@ -35,7 +35,7 @@ function serverFor(env, actor, posthog) {
             description:
                 'List published before/after comparisons and their exact commits. Use a comparison path with compare_collection to view a custom collection across two revisions.',
             inputSchema: {
-                locale: z.enum(['en', 'es-419', 'es-AR', 'pt-BR']).default('en'),
+                locale: z.enum(['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']).default('en'),
                 beforeCommit: z
                     .string()
                     .regex(/^[a-f0-9]{40}$/)
@@ -63,7 +63,7 @@ function serverFor(env, actor, posthog) {
                 title: z.string().min(1).max(120),
                 description: z.string().max(2000).optional(),
                 locales: z
-                    .array(z.enum(['en', 'es-419', 'es-AR', 'pt-BR']))
+                    .array(z.enum(['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']))
                     .min(1)
                     .max(4)
                     .default(['en']),

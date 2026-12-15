@@ -38,10 +38,12 @@ describe('toMarketingLocale', () => {
         expect(toMarketingLocale('es')).toBe('es-419')
         expect(toMarketingLocale('pt-PT')).toBe('pt-br')
         expect(toMarketingLocale('pt')).toBe('pt-br')
+        expect(toMarketingLocale('zh-Hans-CN')).toBe('zh-hans')
+        expect(toMarketingLocale('zh_SG')).toBe('zh-hans')
     })
 
     it('defaults to en for unsupported, empty, or missing tags', () => {
-        for (const tag of ['fr-FR', 'zh-Hans-CN', 'de', '', '   ', null, undefined]) {
+        for (const tag of ['fr-FR', 'zh-Hant-CN', 'zh-TW', 'zh-HK', 'de', '', '   ', null, undefined]) {
             expect(toMarketingLocale(tag)).toBe('en')
         }
     })

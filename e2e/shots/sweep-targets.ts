@@ -1,7 +1,7 @@
 /**
  * Target inventory for the full i18n overflow sweep. Enumerated from
  * src/app/[locale]/(marketing) generateStaticParams + the content tree
- * (2026-09-11). Every slug runs at 320px in all four URL locales; the
+ * (2026-09-11). Every slug runs at 320px in all URL locales; the
  * REPRESENTATIVES (one per template + every composition-flagged slug) also
  * run at 375/393/430. /status is excluded: revalidate=0 live incident feed,
  * nondeterministic by design.
@@ -9,7 +9,7 @@
 
 import { HOME_ADD_DRAWER_CHECKPOINT } from '../../src/dev/screens/pages'
 
-export const MARKETING_LOCALES = ['en', 'es-419', 'es-ar', 'pt-br'] as const
+export const MARKETING_LOCALES = ['en', 'es-419', 'es-ar', 'pt-br', 'zh-hans'] as const
 
 const COUNTRIES = [
     'argentina',

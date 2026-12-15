@@ -425,6 +425,7 @@ describe('buildReceiptPdfModel — app locales', () => {
         ['es-419', 'Comprobante de la transacción', 'Fecha', 'ID de transacción'],
         ['es-AR', 'Comprobante de la transacción', 'Fecha', 'ID de transacción'],
         ['pt-BR', 'Comprovante da transação', 'Data', 'ID da transação'],
+        ['zh-Hans', '交易回执', '日期', '交易 ID'],
     ]
 
     test('covers every supported app locale', () => {

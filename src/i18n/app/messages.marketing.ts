@@ -27,5 +27,7 @@ export async function loadMarketingMessages(locale: AppLocale): Promise<AppMessa
         }
         case 'pt-BR':
             return merge((await import('./messages/pt-BR.marketing.json')).default)
+        case 'zh-Hans':
+            return merge((await import('./messages/zh-Hans.marketing.json')).default)
     }
 }

@@ -28,6 +28,7 @@ export const CREATOR_PAGE_EXPERIMENTS: Record<string, CreatorPageExperiment> = {
             'es-ar': 'Invitación de Nita',
             'es-419': 'Invitación de Nita',
             en: 'Nita’s invite',
+            'zh-hans': 'Nita 的邀请',
             'pt-br': 'Convite da Nita',
         },
         variants: [
@@ -44,6 +45,7 @@ export const CREATOR_PAGE_EXPERIMENTS: Record<string, CreatorPageExperiment> = {
             'es-ar': 'Peanut no es un banco',
             'es-419': 'Peanut no es un banco',
             en: 'Peanut is not a bank',
+            'zh-hans': 'Peanut 不是银行',
             'pt-br': 'O Peanut não é um banco',
         },
         variants: [{ id: 'bank', weight: 1 }],

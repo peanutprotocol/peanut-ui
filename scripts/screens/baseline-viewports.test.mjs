@@ -45,12 +45,13 @@ const matrix = () => {
             captures.set(baselineArtifactName(sha, locale, profile, 2), manifest(locale, profile))
     return captures
 }
-test('publisher requires exactly four locales by four viewport profiles at one immutable dev SHA', () => {
+test('publisher requires all five locales by four viewport profiles at one immutable dev SHA', () => {
     const captures = matrix()
     const artifacts = [...captures.keys()].map((name) => ({ name, expired: false }))
     const result = verifyBaselineMatrix({ sha, attempt: 2, artifacts, readCapture: (name) => captures.get(name) })
-    assert.equal(result.length, 16)
-    assert.equal(result.filter((item) => item.profile !== '393x852').length, 12)
+    assert.equal(result.length, 20)
+    assert.equal(result.find((item) => item.locale === 'zh-Hans' && item.profile === '320x712').slug, 'zh-hans')
+    assert.equal(result.filter((item) => item.profile !== '393x852').length, 15)
     assert.equal(result.find((item) => item.locale === 'es-AR' && item.profile === '320x712').slug, 'es-ar')
     assert.equal(baselineArtifactName(sha, 'en', '393x852', 2), `screen-library-baseline-${sha}-en-2`)
     assert.throws(

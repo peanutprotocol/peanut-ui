@@ -44,6 +44,7 @@ export interface ReceiptPdfOwner {
 }
 
 export interface ReceiptPdfModel {
+    locale: string
     title: string
     issuedBy: string
     companyName: string
@@ -260,6 +261,7 @@ export function buildReceiptPdfModel(
           : receiptConversionLine(transaction, headline.sign)
 
     return {
+        locale,
         title: t('transaction.officialReceipt.pdf.title'),
         issuedBy: t('transaction.officialReceipt.pdf.issuedBy'),
         companyName: RECEIPT_COMPANY.name,

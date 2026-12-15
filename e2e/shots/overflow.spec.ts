@@ -87,6 +87,7 @@ const LANDING_ROUTES: Record<string, string[]> = {
         '/en/stories',
         '/careers',
     ],
+    'zh-Hans': ['/zh-hans'],
     'pt-BR': [
         '/pt-br',
         '/pt-br/argentina',

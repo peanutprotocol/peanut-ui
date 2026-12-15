@@ -20,7 +20,7 @@ export const APP_LEGAL_SLUGS = [
 export const APP_HELP_SLUGS = [...HELP_ARTICLE_SLUGS, ...APP_LEGAL_SLUGS] as const
 export type AppHelpSlug = (typeof APP_HELP_SLUGS)[number]
 
-export const HELP_LOCALES = ['en', 'es-419', 'es-ar', 'pt-br'] as const
+export const HELP_LOCALES = ['en', 'es-419', 'es-ar', 'pt-br', 'zh-hans'] as const
 export type HelpLocale = (typeof HELP_LOCALES)[number]
 
 /** Literal props only: the article is data, so nothing in it can hold a function or an object. */
@@ -63,8 +63,8 @@ export const appHelpPagePath = (slug: AppHelpSlug, locale: HelpLocale) =>
 
 /** Legal documents opt in so consent modals retain their existing navigation. */
 export function appHelpSlugForHref(href: string, includeLegal = false): AppHelpSlug | null {
-    const help = href.match(/^\/(?:en|es-419|es-ar|pt-br)\/help\/([^/?#]+)$/)?.[1]
+    const help = href.match(/^\/(?:en|es-419|es-ar|pt-br|zh-hans)\/help\/([^/?#]+)$/)?.[1]
     if (help && isAppHelpSlug(help) && appHelpContentType(help) === 'help') return help
-    const legal = href.match(/^\/(?:(?:en|es-419|es-ar|pt-br)\/)?([^/?#]+)$/)?.[1]
+    const legal = href.match(/^\/(?:(?:en|es-419|es-ar|pt-br|zh-hans)\/)?([^/?#]+)$/)?.[1]
     return includeLegal && legal && isAppHelpSlug(legal) && appHelpContentType(legal) === 'legal' ? legal : null
 }

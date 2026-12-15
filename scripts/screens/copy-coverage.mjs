@@ -1,4 +1,4 @@
-export const COPY_LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR']
+export const COPY_LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
 export const COPY_EXCEPTION_PREFIX = 'Screen Library copy exception:'
 export const COPY_SHOWN_LIMIT = 5000
 const copyKey = /^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/

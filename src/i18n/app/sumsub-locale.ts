@@ -5,6 +5,7 @@ const SUMSUB_LOCALES: Record<AppLocale, string> = {
     'es-419': 'es',
     'es-AR': 'es',
     'pt-BR': 'pt-br',
+    'zh-Hans': 'zh',
 }
 
 export function toSumsubLocale(locale: AppLocale): string {

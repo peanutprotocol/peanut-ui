@@ -51,6 +51,16 @@ export const NITA_G2_COPY: Record<Locale, NitaG2Copy> = {
         invite: 'With Nita’s invite',
         legal: 'Peanut is not a\u00a0bank.',
     },
+    'zh-hans': {
+        reelAlt: 'Nita 短视频截图',
+        eyebrow: '来自 @juanacervio 的邀请',
+        headline: 'Nita 在用 Peanut。',
+        headlineAccent: '立即下载',
+        benefit: '接收美国和欧洲的付款。',
+        cta: { ios: '在 App Store 中打开', android: '在 Google Play 中打开', other: '下载 Peanut' },
+        invite: '使用 Nita 的邀请',
+        legal: 'Peanut 不是银行。',
+    },
     'pt-br': {
         reelAlt: 'Cena do Reel da Nita',
         eyebrow: 'Convite de @juanacervio',

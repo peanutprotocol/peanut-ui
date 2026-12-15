@@ -186,6 +186,33 @@ export const NITA_E1_COPY: Record<Locale, NitaE1Copy> = {
         quoteNote:
             'Quoted word for word, in Spanish, from Nita’s post on X (Nov 2026). […] marks a cut. Peanut added the highlights.',
     },
+    'zh-hans': {
+        chip: 'Nita × Peanut · 境外收款',
+        headline: '从境外收取美元和欧元',
+        portraitAlt: 'Nita 的照片',
+        post: { name: NAME, meta: '@eudtoxic · 2026 年 11 月', runs: POST_RUNS },
+        peanutAlt: 'Peanut',
+        cta: { ios: '在 App Store 中打开', android: '在 Google Play 中打开', other: '下载 Peanut' },
+        invite: '使用 Nita 的邀请',
+        notABank: 'Peanut 不是银行。',
+        how: {
+            label: '使用方法',
+            headline: ['从海外收款，', '在当地消费。'],
+            steps: [
+                { title: '下载应用', body: '使用 Nita 的邀请设置用户名。' },
+                { title: '验证身份', body: '完成后即可申请美元和欧元账户，查看收款信息。' },
+                {
+                    title: '将收款信息发给客户',
+                    body: '接收美国和欧洲的付款。不同币种对付款人有不同要求，详见应用内各账户的说明。',
+                },
+                { title: '在阿根廷消费', body: '扫 Mercado Pago 二维码，用余额付款。' },
+            ],
+        },
+        ticket: { label: '此链接', title: 'Nita 的邀请', body: '通过此链接下载 Peanut，即可使用 Nita 的邀请。' },
+        wordmarkAlt: NAME,
+        fine: '扫码付款前需验证身份。',
+        quoteNote: '引文摘自 Nita 于 2026 年 11 月在 X 发布的西班牙语原帖。[…] 表示省略，重点由 Peanut 标出。',
+    },
     'pt-br': {
         chip: 'Nita × Peanut · para receber de fora',
         headline: 'Receba do exterior em USD e EUR',

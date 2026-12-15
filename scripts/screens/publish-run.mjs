@@ -40,9 +40,11 @@ const LOCALES = {
     'es-419': 'Español',
     'es-AR': 'Español (Argentina)',
     'pt-BR': 'Português (Brasil)',
+    'zh-Hans': '简体中文',
 }
 const visualChangeStatuses = new Set(['changed', 'added', 'new', 'removed'])
-const localeSlug = (locale) => ({ en: 'en', 'es-419': 'es-419', 'es-AR': 'es-ar', 'pt-BR': 'pt-br' })[locale]
+const localeSlug = (locale) =>
+    ({ en: 'en', 'es-419': 'es-419', 'es-AR': 'es-ar', 'pt-BR': 'pt-br', 'zh-Hans': 'zh-hans' })[locale]
 
 async function mapBounded(values, operation, limit = 2) {
     const output = new Array(values.length)

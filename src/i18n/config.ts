@@ -38,6 +38,7 @@ export const HREFLANG_MAP: Record<Locale, string> = {
     'es-419': 'es-419',
     'es-ar': 'es-AR',
     'pt-br': 'pt-BR',
+    'zh-hans': 'zh-Hans',
 }
 
 /**
@@ -49,6 +50,7 @@ export const OG_LOCALE_MAP: Record<Locale, string> = {
     'es-419': 'es_LA',
     'es-ar': 'es_AR',
     'pt-br': 'pt_BR',
+    'zh-hans': 'zh_CN',
 }
 
 /** Build a localized path: all locales get /{locale}/ prefix */

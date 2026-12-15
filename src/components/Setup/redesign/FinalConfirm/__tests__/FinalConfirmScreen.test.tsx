@@ -141,12 +141,14 @@ const DOCS: SetupDocuments = {
         'es-419': { title: 'Recovery doc', content: <p>r</p> },
         'es-ar': { title: 'Recovery doc', content: <p>r</p> },
         'pt-br': { title: 'Recovery doc', content: <p>r</p> },
+        'zh-hans': { title: 'Recovery doc', content: <p>r</p> },
     },
     passkeys: {
         en: { title: 'Passkeys guide doc', content: <p>guide</p> },
         'es-419': { title: 'Passkeys guide doc', content: <p>guide</p> },
         'es-ar': { title: 'Passkeys guide doc', content: <p>guide</p> },
         'pt-br': { title: 'Passkeys guide doc', content: <p>guide</p> },
+        'zh-hans': { title: 'Passkeys guide doc', content: <p>guide</p> },
     },
 }
 
@@ -460,13 +462,16 @@ describe('11 Final confirm: where the passkey is saved', () => {
         )
     })
 
-    it.each(['en', 'es-419', 'es-AR', 'pt-BR'] as const)('%s has a distinct line for each platform', (locale) => {
-        const lines = ['android', 'ios', 'web'].map((platform) =>
-            copy('setupRedesign.final.recovery', { platform }, locale)
-        )
-        expect(new Set(lines).size).toBe(3)
-        expect(lines[1]).toMatch(/iPhone/)
-    })
+    it.each(['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'] as const)(
+        '%s has a distinct line for each platform',
+        (locale) => {
+            const lines = ['android', 'ios', 'web'].map((platform) =>
+                copy('setupRedesign.final.recovery', { platform }, locale)
+            )
+            expect(new Set(lines).size).toBe(3)
+            expect(lines[1]).toMatch(/iPhone/)
+        }
+    )
 
     it('an error takes the line’s place so it stays next to the button', async () => {
         mockSend.mockRejectedValue(aa24())

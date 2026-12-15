@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocale } from 'next-intl'
 import { DayPicker, type DateRange } from 'react-day-picker'
-import { es, ptBR } from 'react-day-picker/locale'
+import { es, ptBR, zhCN } from 'react-day-picker/locale'
 import { twMerge } from '@/utils/tw'
 import { heavyImpactHaptic, impactHaptic } from '@/utils/haptics'
 import { rangeBetween, selectableDay, selectableDayAt } from './calendar.utils'
@@ -52,7 +52,13 @@ interface Press {
  */
 export const Calendar = ({ selected, onSelect, defaultMonth, className }: CalendarProps) => {
     const locale = useLocale()
-    const dayPickerLocale = locale.startsWith('es') ? es : locale === 'pt-BR' ? ptBR : undefined
+    const dayPickerLocale = locale.startsWith('es')
+        ? es
+        : locale === 'pt-BR'
+          ? ptBR
+          : locale === 'zh-Hans'
+            ? zhCN
+            : undefined
     const today = new Date()
     const focusRing = 'focus-visible:outline-[3px] focus-visible:outline-action-focus'
 

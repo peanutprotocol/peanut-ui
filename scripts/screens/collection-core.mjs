@@ -4,8 +4,8 @@ const ID = /^[a-z0-9][a-z0-9-]{0,119}$/
 const ASSET = /^[a-f0-9]{64}\.(?:png|webp)$/
 const SHA = /^[a-f0-9]{40}$/
 export const COMPARISON_REPORT_PATH =
-    /^\d{4}-\d{2}-\d{2}\/(?:compare-dev|compare-main|pr-[1-9][0-9]*|compare-main-\d{4}-\d{2}-\d{2})\/(?:en|es-419|es-ar|pt-br)\/[a-f0-9]{40}(?:\/run-[0-9]+-[0-9]+)?$/
-export const COLLECTION_LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR']
+    /^\d{4}-\d{2}-\d{2}\/(?:compare-dev|compare-main|pr-[1-9][0-9]*|compare-main-\d{4}-\d{2}-\d{2})\/(?:en|es-419|es-ar|pt-br|zh-hans)\/[a-f0-9]{40}(?:\/run-[0-9]+-[0-9]+)?$/
+export const COLLECTION_LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
 
 function capturePresentation(capture) {
     if (capture.device === undefined) return null

@@ -12,5 +12,6 @@ export const LOCALE_META: Record<Locale, { flag: string; label: string; shortLab
     en: { flag: '/flags/us.svg', label: 'English', shortLabel: 'English' },
     'es-419': { flag: '/flags/es.svg', label: 'Español (Latam)', shortLabel: 'Español' },
     'es-ar': { flag: '/flags/ar.svg', label: 'Español (Argentina)', shortLabel: 'Español (AR)' },
+    'zh-hans': { flag: '/flags/cn.svg', label: '简体中文', shortLabel: '简体中文' },
     'pt-br': { flag: '/flags/br.svg', label: 'Português (Brasil)', shortLabel: 'Português' },
 }

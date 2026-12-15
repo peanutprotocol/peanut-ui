@@ -13,7 +13,7 @@ const sha = /^[a-f0-9]{40}$/
 const digest = /^[a-f0-9]{64}$/
 const asset = /^[a-f0-9]{64}\.(png|webp)$/
 const id = /^[a-z0-9][a-z0-9-]{0,119}$/
-const supportedLocales = new Set(['en', 'es-419', 'es-AR', 'pt-BR'])
+const supportedLocales = new Set(['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'])
 const routeOrigin = 'https://screen-library.invalid'
 const assert = (ok, message) => {
     if (!ok) throw new Error(message)

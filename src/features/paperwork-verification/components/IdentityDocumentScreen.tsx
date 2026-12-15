@@ -228,6 +228,7 @@ export function IdentityDocumentScreen({
               : t('documentList.issuedBy', { country })
         return (
             <ListItem
+                className="@max-[16rem]:gap-1 @max-[16rem]:px-2"
                 key={key}
                 title={typeName(c.type)}
                 body={issued}
@@ -254,6 +255,7 @@ export function IdentityDocumentScreen({
         body = t('documentList.notAccepted', { country: countryName(c.issuingCountry) })
     ) => (
         <ListItem
+            className="@max-[16rem]:gap-1 @max-[16rem]:px-2"
             key={`refused-${keyOf(c)}`}
             title={typeName(c.type)}
             body={body}
@@ -298,7 +300,7 @@ export function IdentityDocumentScreen({
             <div className="setup-hero-background relative h-68 w-full shrink-0 short:h-52">
                 <IdCardScanAnimation className="absolute bottom-2.5 left-1/2 size-55 -translate-x-1/2 short:size-40" />
             </div>
-            <div className="flex min-h-0 flex-1 flex-col gap-3 px-6 pt-6 pb-6">
+            <div className="@container flex min-h-0 flex-1 flex-col gap-3 px-[min(1.5rem,7.5vw)] pt-6 pb-6">
                 <h1 className="text-heading-m whitespace-pre-line text-foreground-primary">
                     {t(restart ? 'midpoint.restartTitle' : 'documentList.title')}
                 </h1>
@@ -322,8 +324,10 @@ export function IdentityDocumentScreen({
                         {!frozenDocument && refused.map((c) => refusedRow(c))}
                         {!frozenDocument && sheetChoices.length > 0 && (
                             <ListItem
+                                className="@max-[16rem]:gap-1 @max-[16rem]:px-2"
                                 title={t('documentList.other')}
                                 body={t('documentList.otherHint')}
+                                bodyWrap
                                 leading={<IconBubble icon="docs" size="s" color="gray" />}
                                 chevron
                                 disabled={busy}

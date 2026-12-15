@@ -36,6 +36,7 @@ const ITEMS_TO_DISABLE = [
     { path: '[locale]', type: 'dir' }, // marketing/blog/seo pages
     { path: 'es-419', type: 'dir' }, // localized landing (web-only)
     { path: 'es-ar', type: 'dir' }, // localized landing (web-only)
+    { path: 'zh-hans', type: 'dir' },
     { path: 'pt-br', type: 'dir' }, // localized landing (web-only)
     { path: 'invite', type: 'dir' }, // invite landing pages
     { path: 'exchange', type: 'dir' }, // exchange pages

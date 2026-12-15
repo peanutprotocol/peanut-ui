@@ -42,6 +42,7 @@ const FALLBACK_CHAINS: Record<string, string[]> = {
     'es-ar': ['es-419', 'en'],
     'es-es': ['es-419', 'en'],
     'pt-br': ['en'],
+    'zh-hans': ['en'],
 }
 
 /** Get ordered list of locales to try (requested locale first, then fallbacks) */

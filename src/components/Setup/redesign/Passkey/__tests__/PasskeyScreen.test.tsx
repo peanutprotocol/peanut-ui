@@ -118,6 +118,7 @@ const localized = (title: string) => ({
     'es-419': doc(title),
     'es-ar': doc(title),
     'pt-br': doc(title),
+    'zh-hans': doc(title),
 })
 const DOCUMENTS: SetupDocuments = {
     terms: doc('Terms doc'),
