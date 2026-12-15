@@ -6,6 +6,7 @@ import star from '@/assets/illustrations/star.svg'
 import { ArtPiece } from '@/components/Setup/redesign/shell/ArtPiece'
 import { CoinCharacter } from '@/components/Setup/redesign/shell/CoinCharacter'
 import { MascotStage } from '@/components/Setup/redesign/shell/MascotStage'
+import { useShellDevice } from '@/components/Setup/redesign/shell/useShellDevice'
 import type { MascotPose } from '@/components/Global/PeanutMascot/PeanutMascot.types'
 
 // [left, top, width, sparkle] in art-box px, as the Celebration places its stars
@@ -23,8 +24,12 @@ const STARS: [number, number, number, boolean][] = [
  */
 export function KycGateArt({ scene }: { scene: 'asking' | 'unlocked' }) {
     const pose: MascotPose = scene === 'asking' ? 'pointing' : 'cheering'
+    const sm = useShellDevice() === 'sm'
+    // On small/short phones (320×568, smScale=0.6), lift the art within the scaled box (66px screen px)
+    // so the mascot's feet clear the bottom-anchored heading while keeping 375×667 untouched.
+    const transform = sm ? 'translateY(-110px)' : undefined
     return (
-        <div className="absolute inset-0" data-testid="kyc-gate-art">
+        <div className="absolute inset-0" style={{ transform }} data-testid="kyc-gate-art">
             <MascotStage pose={pose} left={25} top={146} width={340} zIndex={4} />
             <CoinCharacter
                 coin="usd"
