@@ -20,9 +20,8 @@ describe('verified-session', () => {
         setSessionVerified(true)
         expect(hasVerifiedSession()).toBe(true)
 
+        // do not call hasVerifiedSession() while locked so we prove the subscriber itself cleared it
         setLockState('locked')
-        expect(hasVerifiedSession()).toBe(false)
-
         setLockState('unlocked')
         expect(hasVerifiedSession()).toBe(false)
     })

@@ -7,8 +7,8 @@ import { getLockState, subscribeLockState } from '@/utils/app-lock-state'
 // (clearEpoch bump) or native app lock (setLockState('locked')).
 let verifiedClearEpoch: number | null = null
 
-subscribeLockState((state) => {
-    if (state === 'locked') verifiedClearEpoch = null
+subscribeLockState(() => {
+    if (getLockState() === 'locked') verifiedClearEpoch = null
 })
 
 export function hasVerifiedSession(): boolean {
