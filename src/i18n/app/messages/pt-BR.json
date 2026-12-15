@@ -4402,10 +4402,10 @@
             },
             "intermediaryConfirm": {
                 "title": "Você movimenta dinheiro de outras pessoas?",
-                "meaning": "Escolha “Em nome de outras pessoas” só se você envia ou recebe dinheiro por conta de outros, por exemplo como agente ou serviço de pagamento. Enviar seu próprio dinheiro para família ou amigos é “Só para mim”.",
-                "declined": "Nosso parceiro bancário não pode abrir conta para quem movimenta dinheiro de outras pessoas. Com essa resposta, sua conta bancária é recusada de forma definitiva.",
+                "meaning": "Escolha isto só se você movimenta dinheiro de outras pessoas, por exemplo como agente. Enviar seu próprio dinheiro para a família é “Só para mim”.",
+                "declined": "Nosso parceiro bancário recusa essas contas de forma definitiva.",
                 "onlyMyself": "Só para mim",
-                "confirm": "Sim, movimento dinheiro de outras pessoas"
+                "confirm": "Sim, para outras pessoas"
             }
         },
         "bridgeTerms": {

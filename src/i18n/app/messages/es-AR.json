@@ -2039,7 +2039,7 @@
             },
             "intermediaryConfirm": {
                 "title": "¿Movés dinero de otras personas?",
-                "meaning": "Elegí “En nombre de otras personas” solo si enviás o recibís dinero por cuenta de otros, por ejemplo como agente o servicio de pagos. Enviar tu propio dinero a familia o amigos es “Solo para mí”."
+                "meaning": "Elegí esto solo si movés dinero de otras personas, por ejemplo como agente. Enviar tu propio dinero a tu familia es “Solo para mí”."
             }
         },
         "setup": {

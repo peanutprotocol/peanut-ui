@@ -100,7 +100,7 @@ describe('AnswerPicker: acting as an intermediary', () => {
         open(onChange)
         fireEvent.click(screen.getByRole('button', { name: 'On behalf of others' }))
         expect(onChange).not.toHaveBeenCalled()
-        expect(screen.getByTestId('verify-intermediary-confirm')).toHaveTextContent('declined for good')
+        expect(screen.getByTestId('verify-intermediary-confirm')).toHaveTextContent('declines these accounts for good')
         fireEvent.click(screen.getByTestId('verify-intermediary-no'))
         expect(onChange).toHaveBeenCalledWith('no')
     })

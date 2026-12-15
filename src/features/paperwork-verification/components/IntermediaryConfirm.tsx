@@ -15,7 +15,14 @@ export function IntermediaryConfirm({ onOnlyMyself, onConfirm }: { onOnlyMyself:
             <DrawerTitle>{t('title')}</DrawerTitle>
             <p className="text-body-s text-foreground-secondary">{t('meaning')}</p>
             <p className="text-body-s text-foreground-secondary">{t('declined')}</p>
-            <Button shadowSize="4" className="w-full" onClick={onOnlyMyself} data-testid="verify-intermediary-no">
+            {/* Same weight for both answers: the page explains the term, it does not pick for the user. */}
+            <Button
+                variant="secondary"
+                shadowSize="4"
+                className="w-full"
+                onClick={onOnlyMyself}
+                data-testid="verify-intermediary-no"
+            >
                 {t('onlyMyself')}
             </Button>
             <Button
