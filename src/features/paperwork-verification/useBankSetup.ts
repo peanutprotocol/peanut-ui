@@ -1,18 +1,29 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import type { KycFeatureActivationResult } from '@/app/actions/kyc-feature-activation'
+import { paperworkVerificationRestartPath } from './paperworkVerificationEntry'
 import { useBridgeTermsAcceptance } from './useBridgeTermsAcceptance'
 import { useKycFeatureActivation } from './useKycFeatureActivation'
 
+export type BankSetupOutcome = 'failed' | 'unavailable' | 'restart_pending'
+
 /**
  * What a set-up answer the row cannot show needs from the drawer: a failed call offers Try again, a
- * feature the API does not open says so. Every other answer shows on the row (its new pill) or opens
- * the step it names (questions, an ID check, a re-verification).
+ * feature the API does not open says so, and an open unsubmitted ID restart sends the user to finish
+ * the ID check instead of closing silently (TASK-25960). Every other answer shows on the row (its new
+ * pill) or opens the step it names (questions, an ID check, a re-verification).
  */
-function setupOutcome(result: KycFeatureActivationResult | null): 'failed' | 'unavailable' | null {
+function setupOutcome(result: KycFeatureActivationResult | null): BankSetupOutcome | null {
     if (result?.kind === 'failed') return 'failed'
     if (result?.kind === 'conflict' && result.code === 'feature_not_open') return 'unavailable'
+    if (
+        result?.kind === 'report' &&
+        result.report.state === 'pending' &&
+        result.report.reason === 'identity_restart_pending'
+    )
+        return 'restart_pending'
     return null
 }
 
@@ -24,6 +35,7 @@ function setupOutcome(result: KycFeatureActivationResult | null): 'failed' | 'un
  * the older flow has nothing to set up here (the activation allows it at once): the tap opens `openPage`.
  */
 export function useBankSetup(openPage: () => void, onDone?: () => void) {
+    const router = useRouter()
     const activation = useKycFeatureActivation('bank')
     const terms = useBridgeTermsAcceptance()
     // 'waiting' holds a tap while the legacy plan probe runs; 'terms' shows Bridge's terms; 'started' ran activation
@@ -128,12 +140,17 @@ export function useBankSetup(openPage: () => void, onDone?: () => void) {
             setSubmitting(false)
         }
     }, [acceptTerms, activate])
-
     const handleOpenChange = useCallback((open: boolean) => {
         if (open) return
         setPhase('closed')
         onDoneRef.current?.()
     }, [])
+
+    const continueIdCheck = useCallback(() => {
+        setPhase('closed')
+        onDoneRef.current?.()
+        router.push(paperworkVerificationRestartPath(true))
+    }, [router])
 
     return {
         start,
@@ -149,6 +166,7 @@ export function useBankSetup(openPage: () => void, onDone?: () => void) {
                       failed: terms.failed,
                       onAccept: () => void accept(),
                       onRetry: () => void runActivate(),
+                      onContinueIdCheck: continueIdCheck,
                   }
                 : null,
     }

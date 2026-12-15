@@ -268,7 +268,7 @@ export default function MarketingAssetsPage() {
 
             <DocSection
                 title="Residence stickers"
-                description="Three per country, 20 countries. Slapped around the mascot on the sign-up Residence step."
+                description="Three per country, 26 countries. Slapped around the mascot on the sign-up Residence step."
             >
                 <DesignNote type="info">{RESIDENCE_STICKER_RULE}</DesignNote>
                 <PublicArtGrid entries={RESIDENCE_STICKER_ENTRIES} tile="h-16" />

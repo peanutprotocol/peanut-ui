@@ -197,12 +197,16 @@ describe('TransactionCard — received request renders as inbound', () => {
     })
 })
 
-// TASK-20700: `truncate` only engages when every flex ancestor can shrink
-// (min-w-0) and the trailing block refuses to (shrink-0). The DS ListItem owns
-// that chain now, so this locks the invariant where it actually lives.
+// TASK-20700: the name's ellipsis only engages when every flex ancestor can
+// shrink (min-w-0) and the leading slot and the trailing block refuse to
+// (shrink-0). The DS ListItem owns that chain now, so this locks the invariant
+// where it actually lives. A leading slot that could shrink let a long name
+// squeeze the Pix logo out of the icon column.
 describe('TransactionCard — long-name overflow containment', () => {
-    it('keeps a min-w-0 chain around the name and shrink-0 on the amount block', () => {
-        renderCard(eligibleTx())
+    it('keeps a min-w-0 chain around the name and shrink-0 on the leading slot and the amount block', () => {
+        const tx = eligibleTx()
+        ;(tx.extraDataForDrawer as Record<string, unknown>).isPix = true
+        renderCard(tx)
 
         const nameEl = screen.getByText('natalia')
         const card = nameEl.closest('[data-testid="transaction-card"]') as HTMLElement
@@ -217,11 +221,27 @@ describe('TransactionCard — long-name overflow containment', () => {
         expect(flexAncestors.length).toBeGreaterThan(0)
         flexAncestors.forEach((el) => expect(el.className).toContain('min-w-0'))
 
-        // the trailing (amount) cluster refuses to shrink
-        const trailing = Array.from(card.querySelectorAll('div')).find((el) =>
-            el.className.includes('shrink-0')
-        ) as HTMLElement
-        expect(trailing).toBeDefined()
+        // the Pix logo's slot and the amount cluster refuse to shrink
+        const leadingSlot = screen.getByAltText('Icon').closest('.shrink-0')
+        expect(card).toContainElement(leadingSlot as HTMLElement)
+        expect(leadingSlot).not.toContainElement(nameEl)
+        const trailing = screen.getByText('-$10').closest('.shrink-0')
+        expect(card).toContainElement(trailing as HTMLElement)
+        expect(trailing).not.toContainElement(nameEl)
+    })
+
+    it('sets no nowrap around the name, so its line clamp can draw the ellipsis', () => {
+        renderCard(eligibleTx())
+
+        const nameEl = screen.getByText('natalia')
+        expect(nameEl).toHaveClass('line-clamp-1')
+        const card = nameEl.closest('[data-testid="transaction-card"]') as HTMLElement
+        let node: HTMLElement | null = nameEl.parentElement
+        while (node && node !== card) {
+            expect(node).not.toHaveClass('truncate')
+            expect(node).not.toHaveClass('whitespace-nowrap')
+            node = node.parentElement
+        }
     })
 })
 

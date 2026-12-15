@@ -12,6 +12,7 @@ import { useKycControl } from './analytics'
 import type { FeatureReportEntry } from '@/types/capabilities'
 import type { FeatureReverificationEntry } from '@/app/actions/types/kyc-reverification.types'
 import { FeatureReverificationInvitation } from './FeatureReverificationInvitation'
+import { paperworkVerificationRestartPath } from './paperworkVerificationEntry'
 
 export function KycFeatureActivationStatus({
     feature,
@@ -55,6 +56,33 @@ export function KycFeatureActivationStatus({
     const report = accountStatus ?? (result?.kind === 'report' ? result.report : null)
     if (report?.state === 'action_required' && report.action?.startsWith('supplement:')) {
         return <FeatureAction action={report.action} onBack={onBack} onDone={onRetry} />
+    }
+    if (!accountStatus && report?.state === 'pending' && report.reason === 'identity_restart_pending') {
+        return (
+            <VerifyHeroLayout
+                statusTone="warning"
+                screenId="feature-status"
+                pose="thinking"
+                onBack={onBack}
+                title={t(`activation.title.${feature}`)}
+                description={t('activation.identityRequired')}
+                footer={
+                    <VerifyFooter
+                        actions={
+                            <Button
+                                variant="primary"
+                                className="w-full"
+                                href={paperworkVerificationRestartPath(true)}
+                                data-testid="kyc-activation-continue-id-check"
+                                onClick={() => controls.track('continue', 'tap')}
+                            >
+                                {t('continue')}
+                            </Button>
+                        }
+                    />
+                }
+            />
+        )
     }
     const identityRequired = !accountStatus && result?.kind === 'conflict' && result.code === 'identity_not_approved'
     // a start on arrival keeps this answer instead of redirecting: the set-up tap opens the questions

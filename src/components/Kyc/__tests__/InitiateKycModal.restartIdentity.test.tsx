@@ -67,7 +67,7 @@ describe('InitiateKycModal — restart_identity', () => {
 
         expect(
             screen.getByText(
-                "The document you verified with can't be used for this account. Verify again with a different ID document."
+                "This ID isn't accepted here. Verify again with an ID issued where you live, like a national ID or residence permit. QR payments may pause during the check."
             )
         ).toBeInTheDocument()
         expect(screen.queryByText('Backend English prose')).not.toBeInTheDocument()

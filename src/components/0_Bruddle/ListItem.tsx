@@ -87,7 +87,10 @@ export const ListItem = ({
             )}
         >
             <div className="flex min-w-0 items-center gap-3">
-                {leading}
+                {/* the slot keeps its size whatever the leading is: a long title
+                    once shrank a Pix logo (an img with max-width 100% has no
+                    min width), so that row's icon and text sat left of the others */}
+                {leading && <div className="flex shrink-0">{leading}</div>}
                 {/* copy wraps, never ellipsizes: a cut title hid the row's meaning at
                     375px ("Withdraw to your own accou…", QA 2026-09-24). A word too long for
                     the line hyphenates in the page language instead of breaking bare

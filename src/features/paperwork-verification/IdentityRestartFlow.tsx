@@ -6,7 +6,9 @@ import { parseAsString, useQueryStates } from 'nuqs'
 import { useLocale, useTranslations } from 'next-intl'
 import { SumsubKycWrapper } from '@/components/Kyc/SumsubKycWrapper'
 import { ANALYTICS_EVENTS, type AnalyticsEvent } from '@/constants/analytics.consts'
-import { useAuth } from '@/context/authContext'
+import { useAuth, useOptionalAuth } from '@/context/authContext'
+import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
+import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useFlowStepper } from '@/hooks/useFlowStepper'
 import {
     getKycReplacementPlan,
@@ -51,19 +53,31 @@ type Failure = Extract<KycReplacementResult, { kind: 'failed' }>
  */
 export function IdentityRestartFlow({ onExit }: { onExit: () => void }) {
     const router = useRouter()
+    const auth = useOptionalAuth()
     const [state, setState] = useState<
-        { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; plan: KycDocumentPlan; nationality: string | null }
+        | { kind: 'loading' }
+        | { kind: 'failed' }
+        | { kind: 'legacy' }
+        | { kind: 'ready'; plan: KycDocumentPlan; nationality: string | null }
     >({ kind: 'loading' })
-    // A load must not re-run because the router object changed identity.
+    // A load must not re-run because the router or auth object changed identity.
     const routerRef = useRef(router)
     routerRef.current = router
+    const restartPendingRef = useRef(auth?.user?.identityVerification?.restartPending === true)
+    restartPendingRef.current = auth?.user?.identityVerification?.restartPending === true
 
     const load = useCallback(async () => {
         setState({ kind: 'loading' })
         try {
             const [plan, details] = await Promise.all([getKycReplacementPlan(), getKycDetails()])
-            // Every other identity restarts through today's flow, which starts from Home.
+            // Legacy and older document-first identities have no paperwork replacement plan:
+            // when a restart is already pending, resume it in place via the legacy Sumsub flow
+            // instead of bouncing the user silently back to /home (TASK-25960).
             if (!plan) {
+                if (restartPendingRef.current) {
+                    setState({ kind: 'legacy' })
+                    return
+                }
                 routerRef.current.replace('/home')
                 return
             }
@@ -81,6 +95,7 @@ export function IdentityRestartFlow({ onExit }: { onExit: () => void }) {
         void load()
     }, [load])
 
+    if (state.kind === 'legacy') return <LegacyIdentityRestart onExit={onExit} />
     if (state.kind !== 'ready')
         return (
             <PaperworkVerificationTrackingProvider
@@ -94,6 +109,34 @@ export function IdentityRestartFlow({ onExit }: { onExit: () => void }) {
             </PaperworkVerificationTrackingProvider>
         )
     return <RestartSteps plan={state.plan} nationality={state.nationality} onExit={onExit} />
+}
+
+function LegacyIdentityRestart({ onExit }: { onExit: () => void }) {
+    const router = useRouter()
+    const kycFlow = useMultiPhaseKycFlow({
+        onKycSuccess: () => router.push('/home'),
+        onManualClose: onExit,
+    })
+    const startedRef = useRef(false)
+    const startLegacy = kycFlow.handleRestartIdentity
+    useEffect(() => {
+        if (startedRef.current) return
+        startedRef.current = true
+        void startLegacy()
+    }, [startLegacy])
+
+    return (
+        <PaperworkVerificationTrackingProvider
+            value={{ flow: 'paperwork_verification', residence: null, restart: true }}
+        >
+            {kycFlow.error && !kycFlow.isLoading ? (
+                <LoadFailed onRetry={() => void kycFlow.handleRestartIdentity()} onHome={() => router.push('/home')} />
+            ) : (
+                <VerifyLoading onBack={onExit} />
+            )}
+            <SumsubKycModals flow={kycFlow} />
+        </PaperworkVerificationTrackingProvider>
+    )
 }
 
 function RestartSteps({
@@ -227,6 +270,8 @@ function RestartSteps({
     }, [])
 
     const closeSession = () => {
+        // Closing Sumsub without submitting lets the user pick a different document on retry (TASK-25960).
+        requestKeyRef.current = null
         sessionRef.current = null
         setSession(null)
     }

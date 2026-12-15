@@ -514,3 +514,20 @@ describe('legacy verified mount plan probe', () => {
         expect(result.current.allowed).toBe(true)
     })
 })
+
+it('does not poll on timer or focus when activation is waiting on an unsubmitted identity restart', async () => {
+    jest.mocked(activateKycFeature).mockResolvedValue({
+        kind: 'report',
+        report: { state: 'pending', reason: 'identity_restart_pending' },
+    } as unknown as Reply)
+    const { result } = renderActivation(() => useKycFeatureActivation('bank'))
+    await flush()
+    expect(result.current.allowed).toBe(false)
+    expect(activateKycFeature).toHaveBeenCalledTimes(1)
+    await advance(60000)
+    act(() => {
+        window.dispatchEvent(new Event('focus'))
+    })
+    await flush()
+    expect(activateKycFeature).toHaveBeenCalledTimes(1)
+})

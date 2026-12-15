@@ -10,6 +10,8 @@ import type { KycFeatureActivationResult } from '@/app/actions/kyc-feature-activ
 import { useKycFeatureActivation } from '../useKycFeatureActivation'
 import { useBankSetup } from '../useBankSetup'
 
+const mockPush = jest.fn()
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('../useKycFeatureActivation', () => ({ useKycFeatureActivation: jest.fn() }))
 jest.mock('@/app/actions/users', () => ({ acceptBridgeTerms: jest.fn() }))
 
@@ -264,4 +266,45 @@ it('redirects via activate() instead of opening page when plan probe resolves to
     expect(activate).toHaveBeenCalledTimes(1)
     expect(openPage).not.toHaveBeenCalled()
     expect(onDone).toHaveBeenCalledTimes(1)
+})
+
+it('an open unsubmitted ID restart keeps the drawer up after Accept and Continue routes to the restart picker', async () => {
+    state.bridgeTerms = US
+    const onDone = jest.fn()
+    answer = {
+        kind: 'report',
+        report: { state: 'pending', reason: 'identity_restart_pending' },
+    } as unknown as KycFeatureActivationResult
+    jest.mocked(acceptBridgeTerms).mockResolvedValue({ accepted: true })
+    const { result } = renderHook(() => useBankSetup(openPage, onDone))
+    act(() => result.current.start())
+    await act(async () => {
+        result.current.drawer?.onAccept()
+        await Promise.resolve()
+    })
+    expect(result.current.drawer).toMatchObject({ open: true, outcome: 'restart_pending' })
+    expect(onDone).not.toHaveBeenCalled()
+    act(() => result.current.drawer?.onContinueIdCheck())
+    expect(result.current.drawer?.open).toBe(false)
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(mockPush).toHaveBeenCalledWith('/verify?step=id&restart=1&returnToFeature=1')
+})
+
+it('an open unsubmitted ID restart with no terms owed opens the drawer directly', async () => {
+    answer = {
+        kind: 'report',
+        report: { state: 'pending', reason: 'identity_restart_pending' },
+    } as unknown as KycFeatureActivationResult
+    const { result, rerender } = renderHook(() => useBankSetup(openPage))
+    await act(async () => result.current.start())
+    rerender()
+    expect(result.current.drawer).toMatchObject({ open: true, outcome: 'restart_pending' })
+})
+
+it('a plain pending report without an open restart does not open the restart drawer', async () => {
+    answer = { kind: 'report', report: { state: 'pending' } } as KycFeatureActivationResult
+    const { result, rerender } = renderHook(() => useBankSetup(openPage))
+    await act(async () => result.current.start())
+    rerender()
+    expect(result.current.drawer).toBeNull()
 })
