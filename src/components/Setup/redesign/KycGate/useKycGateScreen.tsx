@@ -1,8 +1,11 @@
 'use client'
 
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { parseAsStringEnum, useQueryState } from 'nuqs'
+import posthog from 'posthog-js'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useOptionalAuth } from '@/context/authContext'
+import { kycGateMode } from '@/features/paperwork-verification/kycGate'
 import { KycGateOnVerify } from './KycGateOnVerify'
 import { KYC_GATE_UNLOCKED_PARAM } from './kycGateRoutes'
 import { KycGateUnlockedOnVerify } from './KycGateUnlockedOnVerify'
@@ -17,7 +20,20 @@ export function useKycGateScreen(onExit: () => void): ReactNode {
     const [arrived] = useQueryState(KYC_GATE_UNLOCKED_PARAM, parseAsStringEnum(['unlocked'] as const))
     const [gateShown, setGateShown] = useState(false)
     const [unlockedDone, setUnlockedDone] = useState(false)
+    const trackedCompleted = useRef(false)
+
     if (gate?.required && !gateShown) setGateShown(true)
+
+    // Emit money_completed once when the API confirms the gate passed (never on raw wallet balance).
+    useEffect(() => {
+        if (!gate?.passed || !(gateShown || arrived) || trackedCompleted.current) return
+        trackedCompleted.current = true
+        posthog.capture(ANALYTICS_EVENTS.KYC_GATE_MONEY_COMPLETED, {
+            arm: kycGateMode(gate),
+            required_usd: gate.requiredUsd,
+        })
+    }, [gate, gateShown, arrived])
+
     if (gate?.required) return <KycGateOnVerify gate={gate} onExit={onExit} />
     if (gate?.passed && (gateShown || arrived) && !unlockedDone)
         return <KycGateUnlockedOnVerify gate={gate} onVerify={() => setUnlockedDone(true)} onExit={onExit} />

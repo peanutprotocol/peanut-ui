@@ -16,6 +16,7 @@ export const RESIDENCE_NOT_SUPPORTED_PATH = '/verify?reason=residence_not_suppor
 
 export function identityStartRefusalPath(code?: string): string | null {
     if (code === 'paperwork_verification_required') return '/verify'
+    if (code === 'DEPOSIT_REQUIRED') return '/verify'
     if (code === 'residence_not_supported') return RESIDENCE_NOT_SUPPORTED_PATH
     return null
 }

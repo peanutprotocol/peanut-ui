@@ -29,7 +29,7 @@ export function KycGateSplash({
     /** what the ask is, in one line */
     line: string
     primary: { label: string; loading?: boolean; onClick: () => void; testId: string }
-    link: ReactNode
+    link?: ReactNode
 }) {
     return (
         <SetupScreen
@@ -40,7 +40,7 @@ export function KycGateSplash({
             artBesideTitle
             chrome={{ back: false, dots: false, lang: false }}
             art={<KycGateArt scene={scene} />}
-            footer={{ primary: { ...primary, variant: 'secondary' }, slot: link }}
+            footer={{ primary: { ...primary, variant: 'secondary' }, ...(link ? { slot: link } : {}) }}
             state={state}
             testId="kyc-gate"
             stageCopy={

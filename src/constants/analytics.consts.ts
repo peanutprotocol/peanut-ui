@@ -478,6 +478,12 @@ export const ANALYTICS_EVENTS = {
     KYC_GATE_ADD_MONEY_VERIFY_TAPPED: 'kyc_gate_add_money_verify_tapped',
     KYC_GATE_ADD_MONEY_CAME_BACK_FUNDED: 'kyc_gate_add_money_came_back_funded',
     KYC_GATE_ADD_MONEY_METHOD_PICKED: 'kyc_gate_add_money_method_picked',
+    // A/B comparison funnel for the HK/PH ID-check gate (deposit vs payment arm)
+    KYC_GATE_SHOWN: 'kyc_gate_shown',
+    KYC_GATE_CTA_TAPPED: 'kyc_gate_cta_tapped',
+    KYC_GATE_MONEY_COMPLETED: 'kyc_gate_money_completed',
+    KYC_GATE_UNLOCKED_SHOWN: 'kyc_gate_unlocked_shown',
+    KYC_GATE_VERIFY_STARTED: 'kyc_gate_verify_started',
     // POST /rain/cards lifecycle. `outcome` ∈
     // pending|terms-required|incomplete|main-kyc-required|enabled|error|already-applied.
     CARD_APPLY_ATTEMPTED: 'card_apply_attempted',

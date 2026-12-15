@@ -37,6 +37,8 @@ interface RhinoDepositViewProps {
     /** the exact amount in the token the charge settles in, e.g. "58.51 USDC"; shown on the user card */
     tokenAmount?: string
     identifier?: string
+    /** Overrides the UserCard title line (e.g. "Peanut" instead of "Sending Peanut"). */
+    payeeTitle?: string
     /**
      * The requester behind a handle `identifier`, from the flow that already
      * resolved them (the charge or the request). The card never waits on a
@@ -71,6 +73,7 @@ const RhinoDepositView = ({
     amount,
     tokenAmount,
     identifier,
+    payeeTitle,
     person,
     isConfirming = false,
     shortDeposit,
@@ -210,6 +213,7 @@ const RhinoDepositView = ({
                         <UserCard
                             type="request_fulfilment"
                             username={identifier ?? ''}
+                            titleOverride={payeeTitle}
                             amount={amount}
                             tokenAmount={tokenAmount}
                             amountNote={t('sendExtraForFees')}

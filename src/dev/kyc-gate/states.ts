@@ -21,7 +21,7 @@ const payment = (paid: boolean): KycGate => ({
     mode: 'payment',
     requiredUsd: 10,
     depositedUsd: 0,
-    paymentChargeId: 'fixture-kyc-gate-payment',
+    chargeId: 'fixture-kyc-gate-payment',
 })
 
 export const KYC_GATE_PREVIEW_STATES: Record<string, KycGatePreviewState> = {

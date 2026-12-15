@@ -121,6 +121,11 @@
             "addMoneyRoutesNoBank": "Cripto desde una wallet",
             "verifyIdentity": "Verificar identidad",
             "verifyIdentityNote": "Verificación única",
+            "verifyIdentityDepositFirst": "Después del depósito de {amount}",
+            "verifyIdentityDepositMore": "Después de {left} más",
+            "verifyIdentityPaymentFirst": "Después de un pago único de {amount}",
+            "addMoneyGateNote": "{amount} desbloquean la cuenta",
+            "addMoneyGateMore": "{left} más desbloquean la cuenta",
             "firstPaymentCardNote": "Pide la tarjeta o paga un QR",
             "firstPaymentQrNote": "Paga un código QR",
             "firstPaymentCardOnlyNote": "Pide la Peanut Card",
@@ -1307,6 +1312,39 @@
             "remindLater": "Recordármelo más tarde",
             "remindSet": "Te lo recordaremos mañana a las {at, time, short}.",
             "remindFailed": "No pudimos programar el recordatorio. Puedes verificar cuando quieras desde Inicio."
+        },
+        "kycGate": {
+            "deposit": {
+                "title": "Agrega {amount} primero",
+                "titleMore": "Agrega {left} más",
+                "body": "Como se unió mucha gente últimamente, estamos pidiendo temporalmente un depósito antes de desbloquear tu cuenta.",
+                "line": "Es tu dinero. Queda en tu saldo.",
+                "cta": "Agregar {amount}",
+                "ctaMore": "Agregar {left} más"
+            },
+            "payment": {
+                "title": "Paga {amount} primero",
+                "body": "Como se unió mucha gente últimamente, estamos pidiendo temporalmente un pago único antes de desbloquear tu cuenta.",
+                "line": "Un pago único de {amount}.",
+                "cta": "Pagar {amount}"
+            },
+            "unlocked": {
+                "title": "Cuenta desbloqueada",
+                "depositBody": "Los {amount} están en tu saldo y siguen siendo tuyos.",
+                "paymentBody": "El pago único de {amount} se acreditó. Gracias.",
+                "next": "Siguiente: verificación única de identidad."
+            },
+            "checkout": {
+                "title": "Pagar {amount} a Peanut",
+                "payee": "Peanut",
+                "fromBalance": "Pagar {amount} con tu saldo",
+                "balance": "Saldo de Peanut: {balance}",
+                "confirming": "Confirmando pago…",
+                "loadFailed": "No se pudieron cargar los datos de pago.",
+                "retry": "Reintentar",
+                "payFailed": "No se pudo completar el pago. Intenta de nuevo o envía desde otra wallet."
+            },
+            "notNow": "Ahora no"
         },
         "iosCopy": {
             "invite": {

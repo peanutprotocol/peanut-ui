@@ -18,7 +18,7 @@ const unpaid: KycGate = {
     mode: 'payment',
     requiredUsd: 10,
     depositedUsd: 0,
-    paymentChargeId: PAYMENT_CHARGE,
+    chargeId: PAYMENT_CHARGE,
 }
 
 const CASES: Record<string, { about: string; gate: KycGate; balance: string }> = {

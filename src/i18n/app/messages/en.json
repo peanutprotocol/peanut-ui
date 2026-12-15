@@ -1338,7 +1338,11 @@
                 "title": "Pay {amount} to Peanut",
                 "payee": "Peanut",
                 "fromBalance": "Pay {amount} from balance",
-                "balance": "Peanut balance: {balance}"
+                "balance": "Peanut balance: {balance}",
+                "confirming": "Confirming payment…",
+                "loadFailed": "Couldn’t load payment details.",
+                "retry": "Try again",
+                "payFailed": "Payment couldn’t be completed. Try again or send from another wallet."
             },
             "notNow": "Not now"
         },

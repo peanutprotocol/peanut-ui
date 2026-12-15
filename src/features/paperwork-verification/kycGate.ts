@@ -1,11 +1,11 @@
+import type { TransactionIntentStatus } from '@/constants/api-enums.generated'
 import { formatAmountNumber } from '@/utils/currency'
 
 /**
- * The gate before the account is unlocked (design proposal, Dec 2026; extends the deposit hotfix ui#4636 /
- * api#2582). The API decides it, from the residence declared at sign-up, and reports it on GET /users/me as
- * `kycDepositGate`; its ID-check routes refuse while it applies. Two arms of one 50/50 test: `deposit` asks the
- * person to add money that stays theirs, `payment` asks for a one-time payment to Peanut. The API assigns the
- * arm; the app only draws what it is told.
+ * The gate before the account is unlocked (Dec 2026). The API decides it, from the residence declared at sign-up,
+ * and reports it on GET /users/me as `kycDepositGate`; its ID-check routes refuse while it applies. Two arms of
+ * one 50/50 test: `deposit` asks the person to add money that stays theirs, `payment` asks for a one-time payment
+ * to Peanut. The API assigns the arm; the app only draws what it is told.
  */
 export type KycGateMode = 'deposit' | 'payment'
 
@@ -23,7 +23,11 @@ export interface KycGate {
      * payment arm: the one charge the API made for this person, payable to Peanut's own account. Its
      * pay-a-request screen is the checkout.
      */
-    paymentChargeId?: string
+    chargeId?: string
+    /** payment arm: settled USD received on the user's gate charge */
+    paidUsd?: number
+    /** payment arm: current settlement state of the gate charge */
+    paymentStatus?: TransactionIntentStatus
 }
 
 export const kycGateMode = (gate: KycGate): KycGateMode => gate.mode ?? 'deposit'
@@ -34,3 +38,7 @@ export const formatGateUsd = (usd: number): string => `$${formatAmountNumber(usd
 /** What is left to add in the deposit arm, never below zero, to the cent. */
 export const gateUsdLeft = (gate: KycGate): number =>
     Math.max(0, Math.round((gate.requiredUsd - gate.depositedUsd) * 100) / 100)
+
+/** What is left on the payment arm after a short settlement, never below zero, to the cent. */
+export const gatePaymentLeft = (gate: KycGate): number =>
+    Math.max(0, Math.round((gate.requiredUsd - (gate.paidUsd ?? 0)) * 100) / 100)
