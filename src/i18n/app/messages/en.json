@@ -121,6 +121,11 @@
             "addMoneyRoutesNoBank": "Crypto from any wallet",
             "verifyIdentity": "Verify identity",
             "verifyIdentityNote": "One-time ID check",
+            "verifyIdentityDepositFirst": "Add {amount} first",
+            "verifyIdentityDepositMore": "Add {left} more first",
+            "verifyIdentityFeeFirst": "One-time {amount} fee first",
+            "addMoneyGateNote": "{amount} opens the ID check",
+            "addMoneyGateMore": "{left} more opens the ID check",
             "firstPaymentCardNote": "Get the card or pay a QR",
             "firstPaymentQrNote": "Pay a QR code",
             "firstPaymentCardOnlyNote": "Get the Peanut Card",
@@ -1307,6 +1312,41 @@
             "remindLater": "Remind me later",
             "remindSet": "We'll remind you tomorrow at {at, time, short}.",
             "remindFailed": "We couldn’t set the reminder. You can verify from Home any time."
+        },
+        "kycGate": {
+            "deposit": {
+                "title": "Add {amount} before the ID check",
+                "titleMore": "Add {left} more before the ID check",
+                "sub": "The money stays yours. It is not a fee.",
+                "stepMoney": "Add {amount} to the balance",
+                "cardNote": "Spend, send or withdraw it anytime. Peanut fee: $0.",
+                "cta": "Add {amount}",
+                "ctaMore": "Add {left} more",
+                "doneRow": "{amount} added",
+                "whyMoney": "A first {amount} shows the account will be used. It stays in your balance, and Peanut charges nothing for it."
+            },
+            "fee": {
+                "title": "One-time {amount} fee",
+                "sub": "Opening accounts now costs {amount}, because so many people joined recently.",
+                "stepMoney": "Pay the one-time {amount} fee",
+                "coversLabel": "Covers",
+                "coversValue": "ID check and accounts",
+                "againLabel": "Charged again",
+                "againValue": "Never",
+                "cta": "Pay {amount}",
+                "doneRow": "{amount} fee paid",
+                "whyMoney": "The one-time {amount} fee covers that cost. Peanut charges it once, before the ID check."
+            },
+            "progress": "{added} of {required} added",
+            "toGo": "{left} to go",
+            "stepIdCheck": "One-time ID check",
+            "stepOpen": "Bank details and card",
+            "stepBank": "Bank details",
+            "stepCard": "Peanut Card",
+            "stepDone": "done",
+            "notNow": "Not now",
+            "why": "Why {amount}?",
+            "whyCost": "Many people joined Peanut recently. Every ID check and every bank account costs us money."
         },
         "iosCopy": {
             "invite": {
