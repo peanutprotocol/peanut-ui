@@ -260,11 +260,11 @@ export function KycGateCheckout({
     return (
         // with the balance bar on screen the content ends above it
         <div
-            className={covered && !isSettling ? 'flex min-h-[inherit] flex-col pb-28' : 'flex min-h-[inherit] flex-col'}
+            className={covered && !isSettling ? 'flex min-h-[inherit] flex-col pb-24' : 'flex min-h-[inherit] flex-col'}
             data-testid="kyc-gate-checkout"
         >
             {isAddressError && !isSettling && (
-                <div className="px-4 pt-3">
+                <div className="px-4 pt-4">
                     <Callout priority="error">
                         <div className="flex items-center justify-between gap-2">
                             <span>{t('loadFailed')}</span>
@@ -293,48 +293,58 @@ export function KycGateCheckout({
                 identifier={t('payee')}
                 payeeTitle={t('payee')}
             />
-            {covered && !isSettling && (
-                // the one-tap way stays on screen while the deposit details scroll under it
-                <div className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-xl flex-col gap-2 border-t border-border-default bg-background-page px-4 pt-4 pb-[calc(var(--safe-bottom)_+_0.75rem)]">
-                    {isChargeError && (
-                        <div
-                            className="text-foreground-danger flex items-center justify-between gap-2 text-body-xs"
-                            role="alert"
-                        >
-                            <span>{t('loadFailed')}</span>
-                            <button type="button" className="underline" onClick={() => void refetchCharge()}>
-                                {t('retry')}
-                            </button>
-                        </div>
-                    )}
-                    {payError && (
-                        <p className="text-foreground-danger text-center text-body-xs" role="alert">
-                            {payError}
-                        </p>
-                    )}
-                    <Button
-                        variant="primary"
-                        className="w-full"
-                        loading={isPayingBalance}
-                        disabled={isSettling || !recipientAddress}
-                        onClick={handlePayFromBalance}
-                        data-testid="kyc-gate-pay-balance"
-                    >
-                        {t('fromBalance', { amount })}
-                    </Button>
-                    <p className="text-center text-body-xs text-foreground-secondary">
-                        {t('balance', { balance: formatGateUsd(Math.floor(spendableUsd * 100) / 100) })}
-                    </p>
-                </div>
-            )}
-            {isSettling && (
+            {(covered || isSettling) && (
+                // the one-tap way (or confirming hold) stays on screen while the deposit details scroll under it
                 <div
-                    className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-xl flex-col gap-2 border-t border-border-default bg-background-page px-4 pt-4 pb-[calc(var(--safe-bottom)_+_0.75rem)]"
-                    data-testid="kyc-gate-confirming"
+                    className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-xl flex-col gap-2 border-t border-border-default bg-background-page px-4 pt-4 pb-4"
+                    style={{ paddingBottom: 'calc(var(--safe-bottom) + 1rem)' }}
+                    data-testid={isSettling ? 'kyc-gate-confirming' : undefined}
                 >
-                    <Button variant="primary" className="w-full" loading disabled data-testid="kyc-gate-pay-balance">
-                        {t('confirming')}
-                    </Button>
+                    {isSettling ? (
+                        <Button
+                            variant="primary"
+                            className="w-full"
+                            loading
+                            disabled
+                            data-testid="kyc-gate-pay-balance"
+                        >
+                            {t('confirming')}
+                        </Button>
+                    ) : (
+                        <>
+                            {isChargeError && (
+                                <div
+                                    className="text-foreground-danger flex items-center justify-between gap-2 text-body-xs"
+                                    role="alert"
+                                >
+                                    <span>{t('loadFailed')}</span>
+                                    <button type="button" className="underline" onClick={() => void refetchCharge()}>
+                                        {t('retry')}
+                                    </button>
+                                </div>
+                            )}
+                            {payError && (
+                                <p className="text-foreground-danger text-center text-body-xs" role="alert">
+                                    {payError}
+                                </p>
+                            )}
+                            <Button
+                                variant="primary"
+                                className="w-full"
+                                loading={isPayingBalance}
+                                disabled={isSettling || !recipientAddress}
+                                onClick={handlePayFromBalance}
+                                data-testid="kyc-gate-pay-balance"
+                            >
+                                {t('fromBalance', { amount })}
+                            </Button>
+                            {spendableUsd !== undefined && (
+                                <p className="text-center text-body-xs text-foreground-secondary">
+                                    {t('balance', { balance: formatGateUsd(Math.floor(spendableUsd * 100) / 100) })}
+                                </p>
+                            )}
+                        </>
+                    )}
                 </div>
             )}
         </div>

@@ -1316,7 +1316,7 @@
         "kycGate": {
             "deposit": {
                 "title": "Adicione {amount} primeiro",
-                "titleMore": "Adicione mais {left}",
+                "titleMore": "Adicionar mais {left}",
                 "body": "Como muita gente entrou recentemente, estamos pedindo temporariamente um depósito antes de desbloquear sua conta.",
                 "line": "O dinheiro é seu. Ele fica no seu saldo.",
                 "cta": "Adicionar {amount}",
@@ -1341,7 +1341,7 @@
                 "balance": "Saldo Peanut: {balance}",
                 "confirming": "Confirmando pagamento…",
                 "loadFailed": "Não foi possível carregar os dados do pagamento.",
-                "retry": "Tentar novamente",
+                "retry": "Tentar de novo",
                 "payFailed": "Não foi possível concluir o pagamento. Tente novamente ou envie de outra carteira."
             },
             "notNow": "Agora não"

@@ -839,8 +839,7 @@
         },
         "kycGate": {
             "deposit": {
-                "title": "Agregá {amount} primero",
-                "titleMore": "Agregá {left} más"
+                "title": "Agregá {amount} primero"
             },
             "payment": {
                 "title": "Pagá {amount} primero"

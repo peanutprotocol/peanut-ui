@@ -2,7 +2,8 @@
 
 import { type ReactNode, useLayoutEffect } from 'react'
 import { useTranslations } from 'next-intl'
-import { Icon } from '@/components/Global/Icons/Icon'
+import { Button } from '@/components/0_Bruddle/Button'
+import { NAV_CIRCLE_BUTTON_CLASSES } from '@/components/Global/NavHeader/navHeader.consts'
 import { SetupShell } from '@/components/Setup/redesign/shell/SetupShell'
 import { restoreNativeStatusBar } from '@/features/paperwork-verification/useInsetColor'
 
@@ -16,15 +17,15 @@ export function KycGateIntro({ children, onClose }: { children: ReactNode; onClo
     // the shell paints the native status bar; a layout cleanup runs before the next screen paints its own
     useLayoutEffect(() => restoreNativeStatusBar, [])
     const closeButton = onClose ? (
-        <button
-            type="button"
+        <Button
+            variant="ghost"
             onClick={onClose}
             aria-label={tCommon('close')}
             data-testid="kyc-gate-close"
-            className="flex h-10 w-10 items-center justify-center rounded-full text-foreground-primary"
-        >
-            <Icon name="cancel" size={20} />
-        </button>
+            className={NAV_CIRCLE_BUTTON_CLASSES}
+            icon="cancel"
+            iconSize={20}
+        />
     ) : undefined
     // the step sign-up shows Verify start on (FinalStep), so the gate runs as the same screen
     return (
