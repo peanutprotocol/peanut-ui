@@ -115,6 +115,7 @@ export function useCryptoDepositPolling(
         resetStatus,
         isResetting,
         isStatusRead: statusData !== undefined && !synthetic,
+        statusUpdatedAt: dataUpdatedAt,
         statusError: isError && (statusData === undefined || synthetic),
         /** the latest read failed, so even a known status may be out of date (the poll keeps trying) */
         statusFailing: isError,

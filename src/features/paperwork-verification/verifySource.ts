@@ -11,6 +11,7 @@ export type VerifySource =
     | 'payment_methods'
     | 'card'
     | 'card_decline'
+    | 'kyc_gate'
     | 'send'
     | 'send_link'
     | 'withdraw_bank'

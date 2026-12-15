@@ -26,8 +26,12 @@ interface UserCardBaseProps {
     amount?: number
     /** request_fulfilment: the exact amount in the token the charge settles in, e.g. "58.51 USDC" */
     tokenAmount?: string
+    /** request_fulfilment: overrides the default "Send the exact amount!" warning line */
+    amountWarning?: string
     /** request_fulfilment: one line under the amount, e.g. that wallet fees come on top */
     amountNote?: string
+    /** Overrides the default action-prefixed title (e.g. "Peanut" instead of "Sending Peanut"). */
+    titleOverride?: string
     amountCollected?: number
     isRequestPot?: boolean
     /** A request sent with no amount: the person paying chooses it. */
@@ -54,7 +58,9 @@ const UserCard = ({
     haveSentMoneyToUser,
     amount,
     tokenAmount,
+    amountWarning,
     amountNote,
+    titleOverride,
     amountCollected,
     isRequestPot,
     isOpenAmount,
@@ -72,18 +78,20 @@ const UserCard = ({
 
     const getTitle = useCallback(() => {
         const icon = getIcon()
-        let title = ''
-        if (type === 'send') title = t('userCard.sendingMoneyTo')
-        if (type === 'request') title = t('userCard.requestingMoneyFrom')
-        if (type === 'received_link') title = t('userCard.youReceived')
-        if (type === 'request_pay') title = t('userCard.isRequesting', { name: fullName ?? username })
-        if (type === 'request_fulfilment') title = t('userCard.sendingTo', { name: fullName ?? username })
+        let title = titleOverride ?? ''
+        if (!titleOverride) {
+            if (type === 'send') title = t('userCard.sendingMoneyTo')
+            if (type === 'request') title = t('userCard.requestingMoneyFrom')
+            if (type === 'received_link') title = t('userCard.youReceived')
+            if (type === 'request_pay') title = t('userCard.isRequesting', { name: fullName ?? username })
+            if (type === 'request_fulfilment') title = t('userCard.sendingTo', { name: fullName ?? username })
+        }
         return (
             <div className="flex items-center gap-2 text-body-xs text-foreground-secondary">
                 {icon && <Icon name={icon} size={16} />} {title}
             </div>
         )
-    }, [type, fullName, username, t])
+    }, [type, fullName, username, titleOverride, t])
 
     const getAddressLinkTitle = () => {
         if (isOpenAmount) return t('userCard.yourChoice')
@@ -120,12 +128,16 @@ const UserCard = ({
                             {type === 'request_fulfilment' && (
                                 <div>
                                     <p className="text-heading-s text-foreground-primary">${amount}</p>
-                                    <div className="flex items-center gap-2">
-                                        <Icon name="alert-filled" size={16} className="text-foreground-attention" />
-                                        <p className="text-body-s text-foreground-attention">
-                                            {t('userCard.sendExactAmount')}
-                                        </p>
-                                    </div>
+                                    {amountWarning ? (
+                                        <p className="text-body-s text-foreground-secondary">{amountWarning}</p>
+                                    ) : (
+                                        <div className="flex items-center gap-2">
+                                            <Icon name="alert-filled" size={16} className="text-foreground-attention" />
+                                            <p className="text-body-s text-foreground-attention">
+                                                {t('userCard.sendExactAmount')}
+                                            </p>
+                                        </div>
+                                    )}
                                     {/* the figure to type into the wallet, and the deposit
                                         screen's note on fees: a charge paid short stays partly paid */}
                                     {tokenAmount && (

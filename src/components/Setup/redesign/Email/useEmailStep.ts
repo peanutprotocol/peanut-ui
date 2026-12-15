@@ -57,7 +57,8 @@ export function useEmailStep() {
     const savingRef = useRef(false)
     const saveAttemptsRef = useRef(0)
     const { track, trackOnce, trackError } = useSignupControl()
-    const { handleLoginClick, isLoggingIn } = useLogin()
+    // setup/page.tsx owns the post-login redirect and hard-nav fallback on /setup
+    const { handleLoginClick, isLoggingIn } = useLogin({ redirect: false })
     const toast = useToast()
     const tSetup = useTranslations('setup')
 
