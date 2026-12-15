@@ -1,13 +1,19 @@
 'use client'
 
-import { useFormatter, useLocale } from 'next-intl'
+import { useLocale } from 'next-intl'
 import { useCallback, useMemo } from 'react'
 import { formatFiniteDisplay } from '@/utils/currency'
 import { withoutTrailingPeriod } from '@/utils/referral-offer.utils'
 
+// pt-BR's short month ends in its own period ("5 de mar."), which a line without one must not show
+function dayBeforeMonth(formatter: Intl.DateTimeFormat, date: Date) {
+    const parts = formatter.formatToParts(date)
+    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value
+    return withoutTrailingPeriod(`${part('day')} ${part('month')}`)
+}
+
 /** dollar amounts and short dates ("5 Mar") as the rewards screens print them */
 export function useRewardsFormat() {
-    const format = useFormatter()
     const locale = useLocale()
     // rewards screens always print both decimals ("$10.00"), so a column of amounts lines up; everywhere else
     // keeps design.md's format with no ".00" (Kush, 9 dec 2026). en-US in every language, like the home balance:
@@ -17,34 +23,23 @@ export function useRewardsFormat() {
             `$${formatFiniteDisplay(usd, 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'halfExpand' })}`,
         []
     )
+    // day before month in every locale ("9 Jan", "9 ene", "9 jan"): en-US would print "Jan 9" and pt-BR
+    // "9 de jan", which the history's last row has no room for (Kush, 11 dec 2026). the season row and
+    // sheet print the same way (TASK-25867). one formatter per time zone, made once per locale
+    const formatters = useMemo(() => {
+        const dayMonth = (timeZone: string) =>
+            new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone })
+        return { utc: dayMonth('UTC'), argentina: dayMonth('America/Argentina/Buenos_Aires') }
+    }, [locale])
     // a calendar date (season end, season start) is the same day everywhere, so it is read in utc
-    const calendarDay = useCallback(
-        // pt-BR's short month ends in its own period ("5 de mar."), which a line without one must not show
-        (date: string) =>
-            withoutTrailingPeriod(format.dateTime(new Date(date), { day: 'numeric', month: 'short', timeZone: 'UTC' })),
-        [format]
-    )
+    const calendarDay = useCallback((date: string) => dayBeforeMonth(formatters.utc, new Date(date)), [formatters])
     // a reward dies at 03:00 in argentina on its expiry day, so that morning is not a day to use it. the card
     // prints the day the pushes name: the argentina calendar day 12 hours before the expiry
     // (peanut-api-ts src/rewards/reward-notices.ts lastUsableDay), whatever the viewer's time zone
-    // day before month in every locale ("9 Jan", "9 ene", "9 jan"): en-US would print "Jan 9" and pt-BR
-    // "9 de jan", which the history's last row has no room for (Kush, 11 dec 2026)
-    const lastUsableDayFormatter = useMemo(
-        () =>
-            new Intl.DateTimeFormat(locale, {
-                day: 'numeric',
-                month: 'short',
-                timeZone: 'America/Argentina/Buenos_Aires',
-            }),
-        [locale]
-    )
     const lastUsableDay = useCallback(
-        (expiresAt: string) => {
-            const parts = lastUsableDayFormatter.formatToParts(new Date(Date.parse(expiresAt) - 12 * 60 * 60 * 1000))
-            const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value
-            return withoutTrailingPeriod(`${part('day')} ${part('month')}`)
-        },
-        [lastUsableDayFormatter]
+        (expiresAt: string) =>
+            dayBeforeMonth(formatters.argentina, new Date(Date.parse(expiresAt) - 12 * 60 * 60 * 1000)),
+        [formatters]
     )
     return { money, calendarDay, lastUsableDay }
 }

@@ -318,10 +318,10 @@ describe('the season', () => {
     it('is a row under the balance card that opens the season sheet', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         const row = screen.getByTestId('rewards-season')
-        expect(row).toHaveTextContent(/^Navidad seasonInvite until Jan 7$/)
+        expect(row).toHaveTextContent(/^Navidad seasonInvite until 7 Jan$/)
         fireEvent.click(row)
         const sheet = screen.getByTestId('rewards-season-sheet')
-        expect(sheet).toHaveTextContent('Invite friends until Jan 7.')
+        expect(sheet).toHaveTextContent('Invite friends until 7 Jan.')
         // every step GET /rewards sends, the first in full and each later one as "+"
         expect(
             within(sheet)
@@ -329,7 +329,7 @@ describe('the season', () => {
                 .map((label) => label.closest('.ds-data-row')?.textContent)
         ).toEqual(['$100.00 spent$20.00', '$250.00 spent+$10.00'])
         expect(sheet).toHaveTextContent('Your friend gets $10.00 back on their first $100.')
-        expect(sheet).toHaveTextContent('Their spend counts until Feb 6.')
+        expect(sheet).toHaveTextContent('Their spend counts until 6 Feb.')
         expect(sheet).toHaveTextContent('Rewards unlock after 1 day and expire 3 months later.')
     })
 
@@ -347,7 +347,7 @@ describe('the season', () => {
                 .getAllByText(/ spent$/)
                 .map((label) => label.closest('.ds-data-row')?.textContent)
         ).toEqual(['$100.00 spent$20.00', '$250.00 spent+$10.00', '$500.00 spent+$15.00'])
-        expect(sheet).toHaveTextContent('Their spend counts until Mar 1.')
+        expect(sheet).toHaveTextContent('Their spend counts until 1 Mar.')
     })
 
     it('becomes a "Next season" row, with no tap and no date, once the offer is stopped', async () => {
@@ -470,7 +470,8 @@ describe('the history', () => {
         expect(within(row).getByText('Last season')).toHaveClass('whitespace-nowrap')
         expect(within(row).getByText('Partly spent').closest('.whitespace-nowrap')).toBeInTheDocument()
         // the left column never shrinks; the trailing column takes the width that remains
-        expect(row).toHaveClass('[&>div:first-child]:shrink-0', '[&>div:last-child]:min-w-0')
+        expect(row.firstElementChild).toHaveClass('shrink-0')
+        expect(row.lastElementChild).toHaveClass('min-w-0', 'shrink')
         const left = within(row).getByTestId('last-season-left')
         const expires = within(row).getByTestId('last-season-expires')
         expect(left).toHaveTextContent(/^\$12\.40 left$/)
