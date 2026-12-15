@@ -1,6 +1,7 @@
 import Image from 'next/image'
+import { IconBubble } from '@/components/0_Bruddle/IconBubble'
+import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { type SelectOption } from '@/components/0_Bruddle/SelectList.types'
-import { Icon } from '@/components/Global/Icons/Icon'
 import { APP_LOCALES, LOCALE_LABELS, MARKETING_SEGMENT, type AppLocale } from '@/i18n/app/config'
 import { LOCALE_META } from '@/i18n/localeMeta'
 
@@ -11,9 +12,7 @@ export const LANGUAGE_OPTIONS: SelectOption<AppLocale>[] = APP_LOCALES.map((loca
     lang: locale,
     leading:
         locale === 'zh-Hans' ? (
-            <span className="flex size-6 items-center justify-center" aria-hidden="true">
-                <Icon name="globe" size={24} />
-            </span>
+            <IconBubble {...CONCEPT_ICONS.otherCountries} size="xs" aria-hidden="true" />
         ) : (
             <Image
                 // Public locales share the Help Center flag. App-only Chinese has no country flag.

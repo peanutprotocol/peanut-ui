@@ -27,8 +27,8 @@ describe('language flags', () => {
         const { container } = render(<>{option?.leading}</>)
         expect(container.querySelector('img')).toBeNull()
         const slot = container.querySelector('[aria-hidden="true"]')
-        expect(slot).toHaveClass('size-6')
-        expect(slot?.querySelector('svg')).toHaveAttribute('width', '24')
+        expect(slot).toHaveClass('size-6', 'rounded-full')
+        expect(slot?.querySelector('svg')).toHaveClass('lucide-globe')
     })
 
     // TASK-25341: Kush chose Spain over Mexico for Español
