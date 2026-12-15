@@ -1,12 +1,14 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { parseAsString, useQueryState } from 'nuqs'
 import { formatUnits } from 'viem'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { useAuth } from '@/context/authContext'
 import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { gateUsdLeft, kycGateMode, type KycGate } from '@/features/paperwork-verification/kycGate'
 import { useWallet } from '@/hooks/wallet/useWallet'
+import { clearConfetti } from '@/utils/confetti'
 import { KycGateCheckout } from './KycGateCheckout'
 import { KycGateIntro } from './KycGateIntro'
 import { KycGateScreen } from './KycGateScreen'
@@ -52,9 +54,16 @@ export function KycGateOnVerify({
         step: 'kyc-gate',
         urlState: {},
     })
-    const [checkout, setCheckout] = useState(initialCheckout)
+    // eslint-disable-next-line no-restricted-syntax -- checkout is a distinct step; push lets browser/Android back return to the splash instead of Home
+    const [gateStep, setGateStep] = useQueryState('gate', parseAsString.withOptions({ history: 'push' }))
+    const checkout = initialCheckout || gateStep === 'checkout'
     const [pollingUnlock, setPollingUnlock] = useState(false)
     const reread = () => void Promise.resolve(fetchUser()).catch(() => null)
+
+    // Clear any lingering onboarding celebration confetti when the gate opens so it never floats over checkout.
+    useEffect(() => {
+        clearConfetti()
+    }, [])
 
     // Re-read /users/me and briefly poll (3s for 30s) when live spendable balance increases so Rhino webhook /
     // indexer booking lag unlocks the deposit arm without requiring a manual reload.
@@ -95,7 +104,7 @@ export function KycGateOnVerify({
                 gate={gate}
                 chargeId={gate.chargeId}
                 spendableUsd={spendableUsd}
-                onBack={() => setCheckout(false)}
+                onBack={() => void setGateStep(null)}
                 onPaid={reread}
             />
         )
@@ -108,7 +117,7 @@ export function KycGateOnVerify({
                     onLater={onExit}
                     onContinue={() => {
                         if (deposit) addMoney.openAddMoney()
-                        else setCheckout(true)
+                        else void setGateStep('checkout')
                     }}
                 />
             </KycGateIntro>

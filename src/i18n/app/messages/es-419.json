@@ -1342,8 +1342,9 @@
                 "confirming": "Confirmando pago…",
                 "loadFailed": "No se pudieron cargar los datos de pago.",
                 "retry": "Intentar de nuevo",
-                "payFailed": "No se pudo completar el pago. Intenta de nuevo o envía desde otra wallet.",
-                "terminalFailed": "El pago falló. Contacta a soporte."
+                "payFailed": "El pago falló. Intenta de nuevo.",
+                "terminalFailed": "El pago falló. Contacta a soporte.",
+                "sendAtLeast": "Envía al menos {amount}; un poco más está bien."
             },
             "notNow": "Ahora no"
         },
@@ -2261,6 +2262,7 @@
         },
         "addMoney": {
             "pickNetwork": "Elige la red desde la que envías. Si envías desde un exchange, elige la red en la que retiras allí.",
+            "pickNetworkForTarget": "Elige una red para agregar {amount}.",
             "networkOnlyTitle": "Enviar solo en {network}",
             "sendAsk": "Envía {amount}",
             "raisedToMinimum": "El mínimo por transferencia en {network} es {minimum}. Los {extra} de más se suman a tu saldo.",
@@ -4360,6 +4362,8 @@
                 "photo": "Toma una foto de tu documento",
                 "selfie": "Tómate una selfie rápida",
                 "review": "Recibe una revisión segura",
+                "addGateDeposit": "Agrega {amount} a tu saldo",
+                "payGateFee": "Paga {amount} para desbloquear",
                 "done": "Listo",
                 "verifiedNote": "Ahora elige cómo quieres pagar y recibir pagos.",
                 "followUp": {

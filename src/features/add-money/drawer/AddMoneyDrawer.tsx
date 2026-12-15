@@ -10,6 +10,7 @@ import Loading from '@/components/Global/Loading'
 import NavHeader from '@/components/Global/NavHeader'
 import type { AddMoneyPickerMethod } from '@/features/add-money/addMoneyMethods'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
+import { formatGateUsd } from '@/features/paperwork-verification/kycGate'
 import type { RhinoChainType } from '@/services/services.types'
 import { withReturnTo } from '@/utils/return-to.utils'
 import { bankPageHref, type DrawerBankPlan, type DrawerBankRow } from './addMoneyDrawerPlan'
@@ -183,7 +184,11 @@ export function AddMoneyDrawer({
         if (code === 'networks') {
             return (
                 <div className="flex flex-col gap-4">
-                    <p className="text-body-m text-foreground-secondary">{t('pickNetwork')}</p>
+                    <p className="text-body-m text-foreground-secondary">
+                        {place === 'kyc_gate' && targetUsd > 0
+                            ? t('pickNetworkForTarget', { amount: formatGateUsd(targetUsd) })
+                            : t('pickNetwork')}
+                    </p>
                     <NetworkList
                         showEvmChips
                         onSelect={(network) => {

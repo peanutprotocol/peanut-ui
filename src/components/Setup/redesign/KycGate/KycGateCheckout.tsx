@@ -18,6 +18,7 @@ import { useWallet } from '@/hooks/wallet/useWallet'
 import { chargesApi } from '@/services/charges'
 import { rhinoApi } from '@/services/rhino'
 import type { RhinoChainType, TRequestChargeResponse } from '@/services/services.types'
+import { clearConfetti } from '@/utils/confetti'
 import { resolveSettledTxHash } from '@/utils/settled-tx-hash.utils'
 
 const SETTLE_POLL_MS = 3_000
@@ -114,6 +115,10 @@ export function KycGateCheckout({
     const [payError, setPayError] = useState<string | null>(null)
     const { address, sendMoney } = useWallet()
     const { recordPayment } = usePaymentRecorder()
+
+    useEffect(() => {
+        clearConfetti()
+    }, [])
 
     const persistHold = useCallback(
         (next: GatePaymentHold | null) => {
@@ -463,6 +468,8 @@ export function KycGateCheckout({
                 onBack={onBack}
                 showUserCard
                 amount={remainingUsd > 0 ? remainingUsd : progress.obligationUsd}
+                amountWarning={t('sendAtLeast', { amount })}
+                amountNote={null}
                 identifier={t('payee')}
                 payeeTitle={t('payee')}
             />

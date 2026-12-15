@@ -114,11 +114,27 @@ jest.mock('@/components/Home/FirstPaymentChooser', () => ({
         ) : null,
 }))
 
+let mockKycGate: { required: boolean; mode?: 'deposit' | 'payment'; requiredUsd: number; depositedUsd: number } | null =
+    null
+jest.mock('@/features/paperwork-verification/useKycGate', () => ({
+    useKycGate: () => mockKycGate,
+}))
+
+jest.mock('@/components/Home/KycGateDepositDrawer', () => ({
+    KycGateDepositDrawer: ({ targetUsd, onClose }: { targetUsd: number; onClose: () => void }) => (
+        <div data-testid="kyc-gate-deposit-drawer">
+            gate-deposit-drawer:{targetUsd}
+            <button onClick={onClose}>close-gate-drawer</button>
+        </div>
+    ),
+}))
+
 describe('GettingStartedChecklist', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         mockRestrictions = { banking: false, card: false }
         mockDepositAccounts = false
+        mockKycGate = null
         mockWallet = { spendableBalance: 5_000_000n, isSpendableBalanceSettled: true }
     })
 
@@ -643,6 +659,14 @@ describe('GettingStartedChecklist — welcome card and one done row', () => {
             expect(screen.getByText('EUR account ready · Copy details')).toBeInTheDocument()
             fireEvent.click(screen.getByText('Add money'))
             expect(mockPush).toHaveBeenCalledWith('/add-money?method=bank&step=details&corridor=SEPA_EU')
+        })
+
+        it('deposit-arm gated user tapping Add money opens the gate $10 crypto drawer instead of /add-money', () => {
+            mockKycGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0 }
+            render({ verify: 'todo', addMoneyDone: false, step: 'verify' })
+            fireEvent.click(screen.getByText('Add money'))
+            expect(screen.getByTestId('kyc-gate-deposit-drawer')).toHaveTextContent('gate-deposit-drawer:10')
+            expect(mockPush).not.toHaveBeenCalled()
         })
     })
 })
