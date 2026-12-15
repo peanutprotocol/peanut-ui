@@ -8,6 +8,7 @@ import posthog from 'posthog-js'
 import { captureMessage } from '@/utils/sentry-lazy'
 import { isCapacitor, openExternalUrl, closeInAppBrowser, markInAppBrowserClosed } from '@/utils/capacitor'
 import { hasNativeSession } from '@/utils/auth-token'
+import { hasVerifiedSession } from '@/utils/verified-session'
 import { deepLinkToNativePath, isNativeExportPath, redactNativePath } from '@/utils/native-routes'
 import { BASE_URL } from '@/constants/general.consts'
 import { hasDeepLinkNavigated, markDeepLinkNavigated } from '@/utils/deep-link-state'
@@ -179,11 +180,14 @@ export function useNativeAppLinks() {
             const closeBrowser = Promise.race([closeInAppBrowser(), new Promise((r) => setTimeout(r, 500))])
             if (isInviteLink && parsedUrl) {
                 const inviteUrl = parsedUrl
-                void Promise.all([hasNativeSession().catch(() => false), closeBrowser]).then(([signedIn]) => {
+                void Promise.all([
+                    hasVerifiedSession() ? Promise.resolve(true) : hasNativeSession().catch(() => false),
+                    closeBrowser,
+                ]).then(([hasStoredSession]) => {
                     if (disposed) return
                     let finalTarget = safe
-                    if (signedIn) {
-                        // already signed in: do not stash an invite (avoids self-invite 400s) and
+                    if (hasVerifiedSession()) {
+                        // verified authenticated user: do not stash an invite (avoids self-invite 400s) and
                         // skip the /setup bounce unless there is a badge campaign to settle there
                         const explicitRedirect = inviteUrl.searchParams.get('redirect_uri')
                         const safeExplicit = explicitRedirect ? sanitizeRedirectURL(explicitRedirect) : null
@@ -198,7 +202,10 @@ export function useNativeAppLinks() {
                             finalTarget = nonSetupExplicit ?? '/home'
                         }
                         markDeepLinkNavigated(finalTarget)
-                    } else if (inviteCode) {
+                    } else if (!hasStoredSession && inviteCode) {
+                        // clearly signed out: stash immediately. when an unverified token is stored
+                        // (cold start or expired jwt), carry ?code= into /setup so setup stashes it
+                        // only if /users/me rejects the session.
                         stashInvite(inviteCode, EInviteType.DIRECT, 'deep_link')
                     }
                     router.push(finalTarget)

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { BackendError, useUserQuery } from '../user'
 import { apiFetch } from '@/utils/api-fetch'
 import { setAuthToken, clearAuthToken } from '@/utils/auth-token'
+import { hasVerifiedSession, setSessionVerified } from '@/utils/verified-session'
 import { USER } from '@/constants/query.consts'
 import { isDemoMode } from '@/utils/demo'
 
@@ -401,5 +402,29 @@ it('a successful different-user refresh drops the previous account’s non-USER 
     await waitFor(() => expect(result.current.data?.user.userId).toBe('user-b'))
     expect(client.getQueryData(['private-kyc', 'user-a'])).toBeUndefined()
     expect(client.getQueryData([USER])).toMatchObject({ user: { userId: 'user-b' } })
+    client.clear()
+})
+
+it('marks the session verified on /users/me 200 and clears it on 401', async () => {
+    jest.clearAllMocks()
+    setSessionVerified(false)
+    ;(isDemoMode as jest.Mock).mockReturnValue(false)
+    const { getAuthToken, getClearEpoch } = jest.requireMock('@/utils/auth-token')
+    getAuthToken.mockReset().mockReturnValue('tok-1')
+    getClearEpoch.mockReset().mockReturnValue(0)
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+    const wrapper = ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    )
+    mockApiFetch.mockReset().mockResolvedValueOnce(mockResponse(200, { user: { userId: 'user-a' } }))
+    const { result } = renderHook(() => useUserQuery(), { wrapper })
+    await waitFor(() => expect(result.current.data?.user.userId).toBe('user-a'))
+    expect(hasVerifiedSession()).toBe(true)
+
+    mockApiFetch.mockResolvedValueOnce(mockResponse(401, { error: 'Unauthorized' }))
+    await act(async () => {
+        await result.current.refetch()
+    })
+    expect(hasVerifiedSession()).toBe(false)
     client.clear()
 })

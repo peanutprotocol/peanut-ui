@@ -24,6 +24,7 @@ import { PEANUT_API_URL } from '@/constants/general.consts'
 import { OPEN_GATED } from '@/constants/app-lock.consts'
 import { getLockState, setLockState } from './app-lock-state'
 import { forgetAnswerDraft } from '@/features/paperwork-verification/answerDraft'
+import { setSessionVerified } from '@/utils/verified-session'
 import {
     GuardedStoreError,
     canWriteSilently,
@@ -266,6 +267,7 @@ export async function unlockGuardedToken(reason: string): Promise<UnlockResult> 
 export function suspendAuthSession(): void {
     if (!isCapacitor()) return
     sessionGen++
+    setSessionVerified(false)
     nativeToken = null
     hydration = null
     armReadyGate()
@@ -473,6 +475,7 @@ export function mayHoldSession(): boolean {
 export function clearAuthToken(): Promise<void> {
     clearEpoch++
     sessionGen++
+    setSessionVerified(false)
     // A session can end without a sign-out (a 401 or 404 on /users/me): its unsaved KYC answers go with it.
     forgetAnswerDraft(tokenUserId(getAuthToken()))
     let nativeClear: Promise<void> = Promise.resolve()

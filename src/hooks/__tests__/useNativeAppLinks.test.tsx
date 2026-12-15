@@ -16,6 +16,7 @@ import { BASE_URL } from '@/constants/general.consts'
 import { App } from '@capacitor/app'
 import { registerBackHandler, resetBackHandlersForTests } from '@/utils/back-handler'
 import { stashInvite } from '@/utils/invite-stash'
+import { setSessionVerified } from '@/utils/verified-session'
 import { EInviteType } from '@/services/services.types'
 
 const push = jest.fn()
@@ -92,6 +93,7 @@ beforeEach(() => {
     launchUrl = undefined
     mockHasNativeSession.mockReset()
     mockHasNativeSession.mockResolvedValue(false)
+    setSessionVerified(false)
     // Module state + the launch-url guard outlive a test: without these resets
     // an earlier test's navigation suppresses the next test's launch dispatch.
     resetDeepLinkStateForTests()
@@ -337,10 +339,10 @@ describe('launch-url replay guard', () => {
         expect(mockQueuePendingBadgeCampaigns).toHaveBeenCalledWith(['bug_whisperer'], 30)
     })
 
-    // PostHog 01a27027: already-logged-in user cold-starting from an invite link must not bounce
+    // PostHog 01a27027: verified signed-in user opening an invite link must not bounce
     // through /setup or stash the invite (which triggered invite_accept_failed 400).
-    it('routes an already-logged-in cold-start invite directly to /home without stashing', async () => {
-        mockHasNativeSession.mockResolvedValue(true)
+    it('routes a verified signed-in invite directly to /home without stashing', async () => {
+        setSessionVerified(true)
         launchUrl = 'https://peanut.me/invite?code=alice'
 
         renderHook(() => useNativeAppLinks())
@@ -350,10 +352,10 @@ describe('launch-url replay guard', () => {
         expect(stashInvite).not.toHaveBeenCalled()
     })
 
-    // PostHog 01a27297: already-logged-in user tapping their own shared invite link (app_url_open)
+    // PostHog 01a27297: verified signed-in user tapping their own shared invite link (app_url_open)
     // must land on /home directly without bouncing through /setup or stashing the self-invite.
-    it('routes an already-logged-in warm-start self-invite directly to /home without stashing', async () => {
-        mockHasNativeSession.mockResolvedValue(true)
+    it('routes a verified signed-in warm-start self-invite directly to /home without stashing', async () => {
+        setSessionVerified(true)
         renderHook(() => useNativeAppLinks())
 
         const addListener = App.addListener as jest.Mock
@@ -369,8 +371,21 @@ describe('launch-url replay guard', () => {
         expect(stashInvite).not.toHaveBeenCalled()
     })
 
-    it('honours a safe redirect_uri on an invite link for an already-logged-in user without stashing', async () => {
+    it('preserves ?code= into /setup when a stored native token has not been verified (e.g. expired session)', async () => {
+        // storage holds a token, but /users/me has not accepted it yet (cold start or expired jwt):
+        // do not drop the invite code by jumping to /home, and do not pre-stash before /users/me settles
         mockHasNativeSession.mockResolvedValue(true)
+        setSessionVerified(false)
+        launchUrl = 'https://peanut.me/invite?code=alice'
+
+        renderHook(() => useNativeAppLinks())
+
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/setup?step=signup&code=alice'))
+        expect(stashInvite).not.toHaveBeenCalled()
+    })
+
+    it('honours a safe redirect_uri on an invite link for a verified signed-in user without stashing', async () => {
+        setSessionVerified(true)
         launchUrl = 'https://peanut.me/invite?code=alice&redirect_uri=%2Frewards'
 
         renderHook(() => useNativeAppLinks())
@@ -379,8 +394,8 @@ describe('launch-url replay guard', () => {
         expect(stashInvite).not.toHaveBeenCalled()
     })
 
-    it('settles badge campaigns for an already-logged-in invite without stashing or forwarding code', async () => {
-        mockHasNativeSession.mockResolvedValue(true)
+    it('settles badge campaigns for a verified signed-in invite without stashing or forwarding code', async () => {
+        setSessionVerified(true)
         launchUrl = 'https://peanut.me/invite?code=alice&badge_campaign=bug_whisperer'
 
         renderHook(() => useNativeAppLinks())
