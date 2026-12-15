@@ -2833,8 +2833,8 @@
         },
         "name": {
             "merchant": "商户",
-            "cardPayment": "银行卡支付",
-            "cardRefund": "银行卡退款",
+            "cardPayment": "Peanut Card 付款",
+            "cardRefund": "Peanut Card 退款",
             "refundFrom": "来自 {name} 的退款",
             "refund": "退款",
             "depositSource": "充值来源",

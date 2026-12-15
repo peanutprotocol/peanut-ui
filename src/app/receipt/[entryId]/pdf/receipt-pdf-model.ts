@@ -118,6 +118,8 @@ export function buildReceiptPdfModel(
     owner?: ReceiptPdfOwner | null
 ): ReceiptPdfModel {
     const rows: ReceiptPdfRow[] = []
+    // A shared Chinese receipt can be read in a market with its own dollar.
+    const usd = (display: string) => (locale === 'zh-Hans' ? display.replace('$', 'US$') : display)
     const push = (label: string, value: string | undefined | null, note?: string) => {
         if (value) rows.push(note ? { label, value, note } : { label, value })
     }
@@ -215,14 +217,17 @@ export function buildReceiptPdfModel(
     // pending fee has not happened yet. Same status gate as the screen.
     const deliveredSomething = !['cancelled', 'failed', 'refunded'].includes(status ?? '')
     if (transaction.networkFeeDetails?.state === 'charged' && deliveredSomething) {
-        push(t('transaction.rows.networkFee'), transaction.networkFeeDetails.amountDisplay)
+        push(t('transaction.rows.networkFee'), usd(transaction.networkFeeDetails.amountDisplay))
         if (transaction.recipientReceivesUsd !== undefined) {
-            push(t('transaction.rows.recipientReceives'), formatBankAmount(transaction.recipientReceivesUsd, 'USD'))
+            push(
+                t('transaction.rows.recipientReceives'),
+                usd(formatBankAmount(transaction.recipientReceivesUsd, 'USD'))
+            )
         }
     }
 
     if (transaction.fee !== undefined && !isCancelled) {
-        push(t('transaction.rows.fee'), formatBankAmount(transaction.fee, 'USD'))
+        push(t('transaction.rows.fee'), usd(formatBankAmount(transaction.fee, 'USD')))
     }
 
     if (provider) {
@@ -250,7 +255,7 @@ export function buildReceiptPdfModel(
 
     // One rule for both the screen and this document — see receiptHeadlineAmount.
     const headline = receiptHeadlineAmount(transaction, Number(transaction.amount), getTransactionSign(transaction))
-    const safeAmount = Math.abs(headline.amount)
+    const amount = formatBankAmount(Math.abs(headline.amount), headline.currency)
     // Same rule as the screen: no conversion on a cancelled entry; settled it
     // is a fact, before that an estimate. Under a dollar headline the line is
     // the other currency; under reais, the screen's Converted line.
@@ -267,7 +272,7 @@ export function buildReceiptPdfModel(
         companyName: RECEIPT_COMPANY.name,
         companyAddressLines: RECEIPT_COMPANY.addressLines,
         site: RECEIPT_COMPANY.site,
-        amountDisplay: `${headline.sign}${formatBankAmount(safeAmount, headline.currency)}`,
+        amountDisplay: `${headline.sign}${headline.currency === 'USD' ? usd(amount) : amount}`,
         convertedAmountDisplay: converted && !isSettledConversion(transaction) ? `≈ ${converted}` : converted,
         rows,
         provider: provider && {

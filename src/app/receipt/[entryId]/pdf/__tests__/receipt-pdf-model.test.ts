@@ -111,6 +111,12 @@ describe('buildReceiptPdfModel — completed bank withdraw', () => {
         expect(labels(model)).not.toContain('transaction.rows.pointsEarned')
     })
 
+    test('names the US dollar in the Chinese headline and fee', () => {
+        const receipt = buildReceiptPdfModel(baseTx, t, 'zh-Hans')
+        expect(receipt.amountDisplay).toBe('-US$125.50')
+        expect(row(receipt, 'transaction.rows.fee')).toBe('US$0.50')
+    })
+
     test('completed OFFRAMP uses one Date field at the top', () => {
         expect(row(model, 'transaction.officialReceipt.pdf.date')).toContain('2026')
         expect(labels(model)).not.toContain('transaction.rows.completed')
@@ -384,6 +390,16 @@ describe('buildReceiptPdfModel — crypto withdrawal network fee (TASK-23487)', 
             { status, direction: 'withdraw', amount: 64.5, fee: undefined, networkFeeDetails, recipientReceivesUsd },
             { kind: 'CRYPTO_WITHDRAW', transactionCardType: 'withdraw' }
         )
+
+    test('keeps sub-cent fees and delivery amounts in US dollars in Chinese', () => {
+        const model = buildReceiptPdfModel(
+            withdraw('completed', { state: 'charged', amountDisplay: '< $0.01' }, 64.496),
+            t,
+            'zh-Hans'
+        )
+        expect(row(model, 'transaction.rows.networkFee')).toBe('< US$0.01')
+        expect(row(model, 'transaction.rows.recipientReceives')).toBe('US$64.50')
+    })
 
     test('a charged fee prints the fee and what the recipient received, after the money rows', () => {
         const model = buildReceiptPdfModel(
