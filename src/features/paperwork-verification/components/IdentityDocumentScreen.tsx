@@ -271,7 +271,10 @@ export function IdentityDocumentScreen({
     )
 
     return (
-        <div className={twMerge('flex w-full flex-col bg-background-page', SCREEN_HEIGHT)} data-testid="verify-id">
+        <div
+            className={twMerge('@container flex w-full flex-col bg-background-page', SCREEN_HEIGHT)}
+            data-testid="verify-id"
+        >
             <div className="absolute inset-x-0 top-4 z-20 mx-auto grid w-full max-w-md grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center px-4">
                 <Button
                     variant="ghost"
@@ -300,7 +303,7 @@ export function IdentityDocumentScreen({
             <div className="setup-hero-background relative h-68 w-full shrink-0 short:h-52">
                 <IdCardScanAnimation className="absolute bottom-2.5 left-1/2 size-55 -translate-x-1/2 short:size-40" />
             </div>
-            <div className="@container flex min-h-0 flex-1 flex-col gap-3 px-[min(1.5rem,7.5vw)] pt-6 pb-6">
+            <div className="@container flex min-h-0 flex-1 flex-col gap-3 px-6 pt-6 pb-6 @max-[20rem]:px-3">
                 <h1 className="text-heading-m whitespace-pre-line text-foreground-primary">
                     {t(restart ? 'midpoint.restartTitle' : 'documentList.title')}
                 </h1>
