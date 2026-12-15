@@ -889,7 +889,7 @@ jobs:
     # ADVISORY for a one-week trial (runtime and catch rate): NOT in
     # ci-success.needs. Add it there to make it blocking.
     i18n-overflow:
-        name: i18n-overflow
+        name: i18n-overflow (${{ matrix.shard }})
         needs: [backdoor-scan, ds-shots-filter]
         # `!cancelled()` because a skipped ds-shots-filter would skip this job
         # too; the backdoor-scan result is checked by hand for the same reason.
@@ -899,8 +899,12 @@ jobs:
             !cancelled() && needs.backdoor-scan.result == 'success' &&
             needs.ds-shots-filter.outputs.render == 'true'
         runs-on: ubuntu-latest
-        # Build ~6m + gate and stress gate on 4 workers. A hang past this is a bug,
-        # not a slow day.
+        # The five-locale suite exceeds 45 minutes on one runner. Split both
+        # Playwright suites and reuse the build for both checks on each runner.
+        strategy:
+            fail-fast: false
+            matrix:
+                shard: [1, 2, 3, 4, 5]
         timeout-minutes: 45
         permissions:
             contents: read
@@ -995,13 +999,13 @@ jobs:
               run: pnpm build
 
             - name: i18n overflow gate
-              run: pnpm test:i18n-overflow:run
+              run: pnpm test:i18n-overflow:run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
             - name: Upload results on failure
               if: failure()
               uses: actions/upload-artifact@v4
               with:
-                  name: i18n-overflow-results-${{ github.run_number }}
+                  name: i18n-overflow-results-${{ github.run_number }}-${{ matrix.shard }}
                   path: e2e/__results__/
                   retention-days: 7
 
@@ -1016,13 +1020,13 @@ jobs:
               id: stress
               if: ${{ !cancelled() && steps.build.outcome == 'success' }}
               continue-on-error: true
-              run: pnpm test:stress:run
+              run: pnpm test:stress:run --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
             - name: Upload stress results on failure
               if: ${{ !cancelled() && steps.stress.outcome == 'failure' }}
               uses: actions/upload-artifact@v4
               with:
-                  name: stress-results-${{ github.run_number }}
+                  name: stress-results-${{ github.run_number }}-${{ matrix.shard }}
                   path: e2e/__results__/
                   retention-days: 7
 
