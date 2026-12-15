@@ -29,7 +29,7 @@ export function KycGateArt({ scene }: { scene: 'asking' | 'unlocked' }) {
             <CoinCharacter
                 coin="usd"
                 left={scene === 'asking' ? 272 : 286}
-                top={scene === 'asking' ? 150 : 330}
+                top={scene === 'asking' ? 200 : 330}
                 size={104}
                 rotate={12}
                 entrance="pop"

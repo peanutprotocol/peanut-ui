@@ -296,8 +296,13 @@ export function DrawerCryptoDepositView({
                 return
             }
             if (cancelled) return
-            const startedShort = (addMoneyGapUsd(targetUsd, hold.from) ?? 0) > 0
-            const gap = addMoneyGapUsd(targetUsd, value) ?? 0
+            const startedShort = place === 'kyc_gate' ? targetUsd > 0 : (addMoneyGapUsd(targetUsd, hold.from) ?? 0) > 0
+            // For kyc_gate, targetUsd is the remaining lifetime deposit, so compare against the deposited delta
+            // (with $0.25 fee tolerance) rather than total spendable balance.
+            const gap =
+                place === 'kyc_gate'
+                    ? Math.max(0, targetUsd - Math.max(0, value - hold.from) - 0.25)
+                    : (addMoneyGapUsd(targetUsd, value) ?? 0)
             if (roseAbove(hold.from, value) || (startedShort && gap <= 0)) {
                 // a short landing is forgotten (or kept as an early one) with its notice, below
                 const address = depositAddressRef.current
@@ -405,10 +410,16 @@ export function DrawerCryptoDepositView({
                     // the earlier deposit covered the gap (or rose above baseline when opened without a gap): done
                     (value) => {
                         const baseline = landedRef.current
-                        const startedShort = baseline === undefined || (addMoneyGapUsd(targetUsd, baseline) ?? 0) > 0
-                        const satisfied = startedShort
-                            ? (addMoneyGapUsd(targetUsd, value) ?? 1) <= 0
-                            : roseAbove(baseline, value)
+                        const startedShort =
+                            place === 'kyc_gate'
+                                ? targetUsd > 0
+                                : baseline === undefined || (addMoneyGapUsd(targetUsd, baseline) ?? 0) > 0
+                        const satisfied =
+                            place === 'kyc_gate'
+                                ? baseline !== undefined && targetUsd - Math.max(0, value - baseline) <= 0.25
+                                : startedShort
+                                  ? (addMoneyGapUsd(targetUsd, value) ?? 1) <= 0
+                                  : roseAbove(baseline, value)
                         if (satisfied) setDone(true)
                     },
                     () => undefined
@@ -416,7 +427,7 @@ export function DrawerCryptoDepositView({
             15_000
         )
         return () => clearInterval(timer)
-    }, [sentMore, view, readLive, targetUsd])
+    }, [sentMore, view, readLive, targetUsd, place])
 
     const retry = () => {
         if (clearFailed) return void clear()

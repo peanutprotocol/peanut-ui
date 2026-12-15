@@ -18,8 +18,7 @@ function State({ state }: { state: KycGatePreviewState }) {
     if (state.screen === 'flow') return <KycGateOnVerify gate={state.gate} onExit={noop} />
     if (state.screen === 'checkout')
         return (
-            // /dev strips the app shell's inset; an app page keeps it, so the checkout gets it back here
-            <div className="min-h-dvh bg-background-page p-4">
+            <div className="min-h-dvh bg-background-page">
                 <KycGateOnVerify gate={state.gate} onExit={noop} initialCheckout />
             </div>
         )

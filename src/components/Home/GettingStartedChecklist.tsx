@@ -170,6 +170,7 @@ const GettingStartedChecklist = ({
         const gateAmount = gate ? formatGateUsd(gate.requiredUsd) : ''
         const gateLeft = gate ? formatGateUsd(gateUsdLeft(gate)) : ''
         const gatePartly = gated && gateMode === 'deposit' && gate.depositedUsd > 0
+        const addMoneyRowDone = addMoneyDone && !(gated && gateMode === 'deposit')
         const openIdCheck = () => {
             if (gated) {
                 router.push('/verify')
@@ -239,7 +240,7 @@ const GettingStartedChecklist = ({
                 label: t('addMoney'),
                 // A residence no bank provider onboards drops the bank half
                 // rather than offering a route that cannot deliver.
-                sub: addMoneyDone
+                sub: addMoneyRowDone
                     ? t('addMoneyDone')
                     : gated && gateMode === 'deposit'
                       ? gatePartly
@@ -259,7 +260,7 @@ const GettingStartedChecklist = ({
                               : depositAccountsEnabled
                                 ? t('addMoneyStandingAccounts')
                                 : t('addMoneyRoutes'),
-                done: addMoneyDone,
+                done: addMoneyRowDone,
                 onTap: tap('add-money', openAddMoney),
             },
         ]

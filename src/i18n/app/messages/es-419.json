@@ -1337,7 +1337,7 @@
             "checkout": {
                 "title": "Pagar {amount} a Peanut",
                 "payee": "Peanut",
-                "fromBalance": "Pagar {amount} con tu saldo",
+                "fromBalance": "Pagar {amount} con el saldo",
                 "balance": "Saldo de Peanut: {balance}",
                 "confirming": "Confirmando pago…",
                 "loadFailed": "No se pudieron cargar los datos de pago.",

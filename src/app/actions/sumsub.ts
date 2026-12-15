@@ -53,6 +53,8 @@ export type SumsubActionErrorCode =
     | 'restart_identity'
     // a Manteca session for Brazil, refused because the user's Pix moved to another provider (409)
     | typeof API_ERROR_CODES.PIX_PROVIDER_MOVED
+    // temporary HK/PH ID-check gate (428 DEPOSIT_REQUIRED)
+    | 'DEPOSIT_REQUIRED'
     | 'invalid_response'
     | 'unexpected'
 
@@ -62,6 +64,7 @@ const PIX_PROVIDER_MOVED = API_ERROR_CODES.PIX_PROVIDER_MOVED
 const IDENTITY_START_FOLLOWS = [
     'feature_selection_required',
     'paperwork_verification_required',
+    'DEPOSIT_REQUIRED',
     PIX_PROVIDER_MOVED,
     'entry',
 ]
@@ -202,6 +205,11 @@ const backendOrFallback = (
         return {
             code: 'paperwork_verification_required',
             error: responseUserMessage || 'Continue your verification in the app',
+        }
+    if (status === 428 && (responseCode ?? responseError) === 'DEPOSIT_REQUIRED')
+        return {
+            code: 'DEPOSIT_REQUIRED',
+            error: responseUserMessage || fallback,
         }
     const terminal = terminalCodeOf(responseJson)
     // `userMessage` is written for users. On a 4xx, `error` is a code or an
