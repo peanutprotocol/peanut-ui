@@ -55,6 +55,7 @@ import { restoreNativeStatusBar } from './useInsetColor'
 import { ClosedFeaturesNotice, ProofOfAddressScreen, ReviewScreen } from './components/StatusScreens'
 import { StepsScreen } from './components/StepsScreen'
 import { VerifyStartIntro } from '@/components/Setup/redesign/VerifyStart/VerifyStartIntro'
+import { useKycGateDoneRow } from '@/components/Setup/redesign/KycGate/useKycGateDoneRow'
 import { currentVerifySource } from './verifySource'
 import { markIdentityApproved, verifiedPagePath } from '@/features/add-money/verified/verifiedRows'
 import {
@@ -628,6 +629,7 @@ function PaperworkVerificationSteps({
     const locale = useLocale()
     const router = useRouter()
     const { user, fetchUser } = useAuth()
+    const gateDoneRow = useKycGateDoneRow()
     const completeCandidate = useCandidateReturn(returnTo)
     // The picked document's name for Sumsub's ID step; a retry without a pick keeps the last one.
     const [identityStepTitle, setIdentityStepTitle] = useState<string>()
@@ -1327,6 +1329,7 @@ function PaperworkVerificationSteps({
             <VerifyStartIntro
                 controlScreen="steps-overview"
                 questions={!allAnswered}
+                done={gateDoneRow}
                 verifyTestId="verify-steps-continue"
                 onLater={remindLater}
                 onVerify={() => {

@@ -36,11 +36,14 @@ export function CelebrationScreen({ quiet = false }: { quiet?: boolean }) {
     const { capabilities } = useCapabilities()
     const { handleRedirect } = useAccountSetup()
     const { track } = useSignupControl()
-    const buttons = useVerifyStartEligible(signupCompleted)
+    const eligible = useVerifyStartEligible(signupCompleted)
+    // the gate before the ID check: no Verify identity here; after the wait the gate's own screen follows (/verify)
+    const gated = eligible && user?.kycDepositGate?.required === true
+    const buttons = eligible && !gated
     const verify = useCelebrationVerify()
     const remindLater = useRemindLater()
     // a quiet exit never shows the buttons, so it never holds the redirect for them
-    useCelebrationRedirect(signupCompleted, buttons && !quiet, quiet)
+    useCelebrationRedirect(signupCompleted, buttons && !quiet, quiet, gated && !quiet ? '/verify' : undefined)
 
     if (!signupCompleted) return null
     // Confirm later: the account is not confirmed yet, so leave at once without the party
