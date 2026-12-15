@@ -5,7 +5,13 @@ import { useTranslations } from 'next-intl'
 import posthog from 'posthog-js'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
-import { formatGateUsd, gateUsdLeft, kycGateMode, type KycGate } from '@/features/paperwork-verification/kycGate'
+import {
+    formatGateUsd,
+    gatePaymentLeft,
+    gateUsdLeft,
+    kycGateMode,
+    type KycGate,
+} from '@/features/paperwork-verification/kycGate'
 import { KycGateSplash } from './KycGateSplash'
 
 export type KycGateScreenProps = {
@@ -27,7 +33,9 @@ export type KycGateScreenProps = {
 export function KycGateScreen({ gate, starting = false, allowSkip = false, onContinue, onLater }: KycGateScreenProps) {
     const t = useTranslations('setupRedesign.kycGate')
     const mode = kycGateMode(gate)
-    const amount = formatGateUsd(gate.requiredUsd)
+    const amount = formatGateUsd(
+        mode === 'payment' && (gate.paidUsd ?? 0) > 0 ? gatePaymentLeft(gate) : gate.requiredUsd
+    )
     const left = formatGateUsd(gateUsdLeft(gate))
     const partly = mode === 'deposit' && gate.depositedUsd > 0
     const trackedShown = useRef(false)

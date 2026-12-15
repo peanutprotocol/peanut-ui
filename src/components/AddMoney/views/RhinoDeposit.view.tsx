@@ -59,6 +59,8 @@ interface RhinoDepositViewProps {
     onDone?: () => void
     /** The charge a request-payment address was opened for; the API needs it to clear the status. */
     chargeId?: string
+    /** Notifies parent when Rhino deposit status changes (e.g. accepted/processing) so sibling pay buttons lock. */
+    onStatusChange?: (status: string) => void
 }
 
 const RhinoDepositView = ({
@@ -79,6 +81,7 @@ const RhinoDepositView = ({
     shortDeposit,
     onDone,
     chargeId,
+    onStatusChange,
 }: RhinoDepositViewProps) => {
     const t = useTranslations('addMoney.crypto')
     const tCommon = useTranslations('common')
@@ -88,6 +91,10 @@ const RhinoDepositView = ({
         resetStatus,
         isResetting,
     } = useCryptoDepositPolling(depositAddressData?.depositAddress, onSuccess, chargeId)
+
+    useEffect(() => {
+        onStatusChange?.(depositAddressStatus)
+    }, [depositAddressStatus, onStatusChange])
 
     // The requester is a Peanut handle unless the identifier is a wallet address.
     const isAddressIdentifier = isCryptoAddress(identifier ?? '')

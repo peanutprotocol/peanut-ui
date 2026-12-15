@@ -85,6 +85,7 @@ jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
         payeeTitle?: string
         isConfirming?: boolean
         shortDeposit?: { received: string; asked: string }
+        onStatusChange?: (status: string) => void
         onSuccess: (amount: number) => void
     }) => (
         <div data-testid="rhino-deposit-mock">
@@ -96,6 +97,9 @@ jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
                     {props.shortDeposit.received}/{props.shortDeposit.asked}
                 </span>
             )}
+            <button type="button" onClick={() => props.onStatusChange?.('accepted')}>
+                Simulate Rhino accepted
+            </button>
             <button type="button" onClick={() => props.onSuccess(10)}>
                 Simulate external payment
             </button>
@@ -345,6 +349,51 @@ describe('KycGateCheckout', () => {
         )
         expect(screen.getByTestId('rhino-short-deposit')).toHaveTextContent('9.5/10')
         expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
+    })
+
+    test('regression: fresh COMPLETED charge while /me lags as PENDING locks Pay and never sends', async () => {
+        mockGetCharge.mockResolvedValue({
+            uuid: 'chg-lag',
+            status: 'COMPLETED',
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        wrap(
+            <KycGateCheckout
+                gate={{
+                    required: true,
+                    mode: 'payment',
+                    requiredUsd: 10,
+                    depositedUsd: 0,
+                    paymentStatus: 'PENDING',
+                    chargeId: 'chg-lag',
+                }}
+                chargeId="chg-lag"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    test('regression: Rhino accepted status locks balance Pay immediately', async () => {
+        wrap(
+            <KycGateCheckout
+                gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: 'chg-rhino' }}
+                chargeId="chg-rhino"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        const payBtn = screen.getByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+        fireEvent.click(screen.getByText('Simulate Rhino accepted'))
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        expect(mockSendMoney).not.toHaveBeenCalled()
     })
 })
 
