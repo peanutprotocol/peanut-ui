@@ -3796,7 +3796,7 @@
             },
             "DUPLICATE_EMAIL": {
                 "title": "El correo ya está en uso",
-                "description": "Este correo ya está vinculado a otra cuenta de Peanut. Si es tuya, inicia sesión en esa cuenta para continuar. Si la eliminaste, o no es tuya, contacta a soporte."
+                "description": "Este correo ya está vinculado a otra cuenta de Peanut. Si es tuya, inicia sesión en ella. Si la eliminaste, no puedes entrar o no la reconoces, contacta a soporte."
             },
             "FALLBACK": {
                 "title": "Problema de verificación",
@@ -4476,7 +4476,7 @@
             "terminal_rejection": "Problema de verificación: contacta a soporte para recibir ayuda.",
             "bridge_terminal_rejection": "Nuestro socio de pagos no aprobó las transferencias bancarias para esta cuenta, y Peanut no puede cambiar esa decisión. Tus fondos en Peanut no se ven afectados. Si crees que es un error, escribe a soporte.",
             "duplicate_customer_detected": "Tus datos ya están vinculados a otra cuenta de Peanut. Si puedes, inicia sesión y usa esa cuenta. Si la eliminaste o no puedes entrar, contacta a soporte.",
-            "duplicate_account": "Tu correo o tu documento ya está vinculado a otra cuenta de Peanut, así que no podemos terminar de configurar esta. Si la otra cuenta es tuya, inicia sesión en ella. Si la eliminaste, o no es tuya, contacta a soporte y lo resolvemos.",
+            "duplicate_account": "Tu correo o tu documento ya está vinculado a otra cuenta de Peanut, así que no podemos terminar de configurar esta. Si es tuya, inicia sesión en ella. Si la eliminaste, no puedes entrar o no la reconoces, contacta a soporte.",
             "imported_identity_rejected": "Nuestro socio de pagos no pudo verificar el documento de tu verificación anterior. Necesita un documento de identidad oficial vigente y puede pedirte también un comprobante de domicilio. Escríbele a soporte y nos encargamos del resto.",
             "region_block": "La Peanut Card todavía no está disponible en tu región.",
             "compliance_block": "No pudimos aprobar tu solicitud de tarjeta después de una revisión de cumplimiento.",
