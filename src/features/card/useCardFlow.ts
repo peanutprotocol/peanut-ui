@@ -268,10 +268,11 @@ export function useCardFlow() {
             state,
             previous_state: lastReportedStateRef.current,
             application_status: applicationStatus,
-            reason_code: reasonCode,
+            // A card refused by the plan has no Rain rail, so its reason is the report's refusal.
+            reason_code: reasonCode ?? cardRefusal ?? null,
         })
         lastReportedStateRef.current = state
-    }, [state, applicationStatus, reasonCode, userFetching, queryClient])
+    }, [state, applicationStatus, reasonCode, cardRefusal, userFetching, queryClient])
 
     // Write-only URL mirror for the computed state. Lets you see at a glance
     // which screen the user is on (?card_state=add-card, etc.) without
