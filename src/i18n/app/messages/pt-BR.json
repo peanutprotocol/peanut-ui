@@ -4403,7 +4403,6 @@
             "intermediaryConfirm": {
                 "title": "Você movimenta dinheiro de outras pessoas?",
                 "meaning": "Escolha isto só se você movimenta dinheiro de outras pessoas, por exemplo como agente. Enviar seu próprio dinheiro para a família é “Só para mim”.",
-                "declined": "Nosso parceiro bancário recusa essas contas de forma definitiva.",
                 "onlyMyself": "Só para mim",
                 "confirm": "Sim, para outras pessoas"
             }

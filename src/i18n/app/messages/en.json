@@ -4403,7 +4403,6 @@
             "intermediaryConfirm": {
                 "title": "Moving money for others?",
                 "meaning": "Choose this only if you move other people’s money, for example as an agent. Sending your own money to family counts as “Only for myself”.",
-                "declined": "Our banking partner declines these accounts for good.",
                 "onlyMyself": "Only for myself",
                 "confirm": "Yes, for others"
             }

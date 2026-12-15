@@ -14,7 +14,6 @@ export function IntermediaryConfirm({ onOnlyMyself, onConfirm }: { onOnlyMyself:
         <div className="flex flex-col gap-4 pb-4" data-testid="verify-intermediary-confirm">
             <DrawerTitle>{t('title')}</DrawerTitle>
             <p className="text-body-s text-foreground-secondary">{t('meaning')}</p>
-            <p className="text-body-s text-foreground-secondary">{t('declined')}</p>
             {/* Same weight for both answers: the page explains the term, it does not pick for the user. */}
             <Button
                 variant="secondary"
