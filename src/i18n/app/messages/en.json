@@ -711,7 +711,8 @@
             "pointingPeanutAlt": "Peanut pointing",
             "cryingPeanutAlt": "Crying peanut",
             "depositInFlight": "A deposit is still arriving. Wait for it to arrive, then withdraw your balance before deleting your account.",
-            "depositAccountsUnavailable": "We couldn’t close your bank accounts. Your Peanut account is still active. Please try again later."
+            "depositAccountsUnavailable": "We couldn’t close your bank accounts. Your Peanut account is still active. Please try again later.",
+            "confirmDescriptionVerified": "Deleting your account is permanent, and we switch it off right away. Your ID check stays with our partners, so a new account with the same ID may be refused. To change your address or ID, message support instead."
         },
         "notifications": {
             "title": "Notifications",

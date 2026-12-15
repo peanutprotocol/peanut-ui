@@ -711,7 +711,8 @@
             "pointingPeanutAlt": "Peanut apontando",
             "cryingPeanutAlt": "Peanut chorando",
             "depositInFlight": "Há um depósito a caminho. Espere ele chegar e saque seu saldo antes de excluir sua conta.",
-            "depositAccountsUnavailable": "Não conseguimos encerrar suas contas bancárias. Sua conta Peanut continua ativa. Tente novamente mais tarde."
+            "depositAccountsUnavailable": "Não conseguimos encerrar suas contas bancárias. Sua conta Peanut continua ativa. Tente novamente mais tarde.",
+            "confirmDescriptionVerified": "Excluir sua conta é permanente, e nós a desativamos na hora. Sua verificação de identidade fica com nossos parceiros, então uma conta nova com o mesmo documento pode ser recusada. Para mudar seu endereço ou documento, fale com o suporte."
         },
         "notifications": {
             "title": "Notificações",

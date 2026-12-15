@@ -25,6 +25,8 @@ const mockWallet = { spendableBalance: 0n as bigint | undefined, formattedSpenda
 
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ logoutUser: mockLogout }) }))
 jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => mockWallet }))
+let mockIdentityVerified = false
+jest.mock('@/hooks/useVerification', () => ({ useVerification: () => ({ identityVerified: mockIdentityVerified }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('@/components/0_Bruddle/Toast', () => ({ useToast: () => ({ error: mockToastError }) }))
 jest.mock('@/services/users', () => ({
@@ -71,6 +73,7 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockWallet.spendableBalance = 0n
     mockWallet.formattedSpendableBalance = '0.00'
+    mockIdentityVerified = false
 })
 
 describe('DeleteAccountButton', () => {
@@ -80,6 +83,21 @@ describe('DeleteAccountButton', () => {
 
         expect(screen.getByText('Leaving already?')).toBeInTheDocument()
         expect(mockCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.DELETE_ACCOUNT_INITIATED)
+    })
+
+    it('tells a verified user that the ID stays with the partners and a new account may be refused', () => {
+        mockIdentityVerified = true
+        render(<DeleteAccountButton />)
+        fireEvent.click(screen.getByRole('button', { name: 'Delete account' }))
+
+        expect(screen.getByText(/new account with the same ID may be refused/)).toBeInTheDocument()
+    })
+
+    it('keeps the plain confirm text for a user who never verified an ID', () => {
+        render(<DeleteAccountButton />)
+        fireEvent.click(screen.getByRole('button', { name: 'Delete account' }))
+
+        expect(screen.queryByText(/same ID/)).not.toBeInTheDocument()
     })
 
     it('confirm -> success -> done -> logout', async () => {
