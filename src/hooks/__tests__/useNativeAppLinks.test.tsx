@@ -76,6 +76,7 @@ jest.mock('@/utils/deferred-link', () => ({
 const mockHasNativeSession = jest.fn(() => Promise.resolve(false))
 jest.mock('@/utils/auth-token', () => ({
     hasNativeSession: () => mockHasNativeSession(),
+    getClearEpoch: () => 0,
 }))
 
 const mockSendMarketingQrAppOpening = jest.fn()
