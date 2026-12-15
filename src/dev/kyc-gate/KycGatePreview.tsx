@@ -3,32 +3,27 @@
 /** The /dev/kyc-gate body. Loaded only behind DEV_TOOLS_ENABLED: see the route. */
 
 import Link from 'next/link'
-import { useTranslations } from 'next-intl'
 import { parseAsString, useQueryState } from 'nuqs'
 import DevPageShell from '@/app/(mobile-ui)/dev/_components/DevPageShell'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
-import { KycGateIntro } from '@/components/Setup/redesign/KycGate/KycGateIntro'
-import { VerifyStartIntro } from '@/components/Setup/redesign/VerifyStart/VerifyStartIntro'
-import { formatGateUsd, kycGateMode } from '@/features/paperwork-verification/kycGate'
+import { KycGateOnVerify } from '@/components/Setup/redesign/KycGate/KycGateOnVerify'
+import { KycGateUnlockedOnVerify } from '@/components/Setup/redesign/KycGate/KycGateUnlockedOnVerify'
 import { KYC_GATE_PREVIEW_STATES, type KycGatePreviewState } from './states'
 
 const noop = () => {}
 
 function State({ state }: { state: KycGatePreviewState }) {
-    const t = useTranslations('setupRedesign.kycGate')
-    if (state.screen === 'gate')
-        return <KycGateIntro gate={state.gate} dismiss={state.dismiss ?? 'link'} onContinue={noop} onLater={noop} />
-    return (
-        <VerifyStartIntro
-            controlScreen="steps-overview"
-            questions
-            done={t(`${kycGateMode(state.gate)}.doneRow`, { amount: formatGateUsd(state.gate.requiredUsd) })}
-            onVerify={noop}
-            onLater={noop}
-        />
-    )
+    if (state.screen === 'flow') return <KycGateOnVerify gate={state.gate} onExit={noop} />
+    if (state.screen === 'checkout')
+        return (
+            // /dev strips the app shell's inset; an app page keeps it, so the checkout gets it back here
+            <div className="min-h-dvh bg-background-page p-4">
+                <KycGateOnVerify gate={state.gate} onExit={noop} initialCheckout />
+            </div>
+        )
+    return <KycGateUnlockedOnVerify gate={state.gate} onVerify={noop} onExit={noop} />
 }
 
 export default function KycGatePreview() {
@@ -37,7 +32,7 @@ export default function KycGatePreview() {
         return (
             <DevPageShell
                 title="ID check gate"
-                description="The gate before the first ID check: both variants of the A/B test, every state."
+                description="The gate before the account is unlocked: both arms of the test, every state."
                 width="prose"
             >
                 {Object.entries(KYC_GATE_PREVIEW_STATES).map(([stateId, state]) => (

@@ -5,36 +5,53 @@ import sparkle from '@/assets/illustrations/sparkle.svg'
 import star from '@/assets/illustrations/star.svg'
 import { ArtPiece } from '@/components/Setup/redesign/shell/ArtPiece'
 import { CoinCharacter } from '@/components/Setup/redesign/shell/CoinCharacter'
+import { MascotStage } from '@/components/Setup/redesign/shell/MascotStage'
+import type { MascotPose } from '@/components/Global/PeanutMascot/PeanutMascot.types'
+
+// [left, top, width, sparkle] in art-box px, as the Celebration places its stars
+const STARS: [number, number, number, boolean][] = [
+    [36, 250, 26, false],
+    [342, 250, 20, false],
+    [232, 108, 24, true],
+    [44, 410, 16, false],
+]
 
 /**
- * The gate's hero: the approved USD coin character in the band's top right corner, with the sign-up sparkle and
- * star. No new art: the pieces and their pop entrance are the Celebration's. It hangs from the band's top, not
- * from the seam as the shell's art box does, so a band that shrinks to fit the panel never pushes the coin off
- * screen or into the headline.
+ * The gate's hero, composed as the Celebration's: one approved peanut pose in the middle of the full stage, the
+ * USD coin character beside it, the sign-up stars. No new art; code only places the pieces and plays their pop.
+ * `asking` is the gate itself (the peanut points at the coin); `unlocked` is the moment after it (it cheers).
  */
-export function KycGateArt() {
+export function KycGateArt({ scene }: { scene: 'asking' | 'unlocked' }) {
+    const pose: MascotPose = scene === 'asking' ? 'pointing' : 'cheering'
     return (
-        <div
-            aria-hidden
-            className="pointer-events-none absolute top-4 right-[var(--sr-gutter)] size-24 origin-top-right signup-sm:scale-75"
-            data-testid="kyc-gate-art"
-        >
+        <div className="absolute inset-0" data-testid="kyc-gate-art">
+            <MascotStage pose={pose} left={25} top={146} width={340} zIndex={4} />
             <CoinCharacter
                 coin="usd"
-                left={0}
-                top={0}
-                size={96}
+                left={scene === 'asking' ? 272 : 286}
+                top={scene === 'asking' ? 150 : 330}
+                size={104}
                 rotate={12}
                 entrance="pop"
-                order={1}
-                playAfterMs={700}
+                order={2}
+                playAfterMs={900}
+                zIndex={5}
             />
-            <ArtPiece left={-22} top={10} width={20} rotate={-20} entrance="pop" order={2}>
-                <Image src={sparkle} alt="" className="block h-auto w-full" />
-            </ArtPiece>
-            <ArtPiece left={84} top={98} width={16} entrance="pop" order={3} smHide>
-                <Image src={star} alt="" className="block h-auto w-full" />
-            </ArtPiece>
+            {STARS.map(([left, top, width, isSparkle], i) => (
+                <ArtPiece
+                    key={`${left}-${top}`}
+                    left={left}
+                    top={top}
+                    width={width}
+                    rotate={isSparkle ? -20 : 0}
+                    entrance="pop"
+                    order={3 + i}
+                    zIndex={7}
+                    smHide
+                >
+                    <Image src={isSparkle ? sparkle : star} alt="" className="block h-auto w-full" />
+                </ArtPiece>
+            ))}
         </div>
     )
 }
