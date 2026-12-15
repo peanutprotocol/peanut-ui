@@ -711,7 +711,8 @@
             "pointingPeanutAlt": "指向一旁的 Peanut",
             "cryingPeanutAlt": "哭泣的 Peanut",
             "depositInFlight": "还有一笔转入款项未到账。请等款项到账，提现全部余额后再注销账户。",
-            "depositAccountsUnavailable": "未能关闭你的银行账户。你的 Peanut 账户仍可使用，请稍后重试。"
+            "depositAccountsUnavailable": "未能关闭你的银行账户。你的 Peanut 账户仍可使用，请稍后重试。",
+            "confirmDescriptionVerified": "账户一经注销便会立即停用，无法恢复。合作伙伴会保留你的身份验证记录。用同一证件注册新账户时，申请可能会被拒绝。如需更改地址或身份证件，请联系客服。"
         },
         "notifications": {
             "title": "通知",
