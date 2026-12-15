@@ -107,6 +107,8 @@ jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
         shortDeposit?: { received: string; asked: string }
         onStatusChange?: (status: string, isStatusRead?: boolean) => void
         onAddressEngaged?: () => void
+        onAddressCopy?: () => void
+        setChainType?: (chainType: 'EVM' | 'SOL' | 'TRON') => void
         onSuccess: (amount: number) => void
         onBack?: () => void
     }) => (
@@ -136,6 +138,18 @@ jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
             )}
             <button type="button" onClick={() => props.onAddressEngaged?.()}>
                 Simulate address engaged
+            </button>
+            <button
+                type="button"
+                onClick={() => {
+                    props.onAddressEngaged?.()
+                    props.onAddressCopy?.()
+                }}
+            >
+                Simulate copy address
+            </button>
+            <button type="button" onClick={() => props.setChainType?.('SOL')}>
+                Simulate select SOL
             </button>
             <button type="button" onClick={() => props.onStatusChange?.('not_started')}>
                 Simulate Rhino not_started
@@ -997,5 +1011,88 @@ describe('useKycGateScreen', () => {
         fireEvent.click(screen.getByText('Rhino back'))
         expect(await screen.findByRole('heading', { name: 'Pay $10 first' })).toBeInTheDocument()
         first.unmount()
+    })
+})
+
+describe('KycGateCheckout — PostHog analytics', () => {
+    const paymentGate: KycGate = {
+        required: true,
+        mode: 'payment',
+        requiredUsd: 10,
+        depositedUsd: 0,
+        chargeId: 'chg-analytics',
+    }
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        window.sessionStorage.clear()
+        window.localStorage.clear()
+        mockGetCharge.mockResolvedValue({
+            uuid: 'chg-analytics',
+            status: 'PENDING',
+            tokenAmount: '10',
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xrhino1' })
+        mockSendMoney.mockResolvedValue({ receipt: { transactionHash: `0x${'ab'.repeat(32)}` } })
+        mockRecordPayment.mockResolvedValue({})
+    })
+
+    test('fires opened (external), qr_shown, network_selected, address_copied, and payment_submitted on external path', async () => {
+        wrap(
+            <KycGateCheckout
+                gate={paymentGate}
+                chargeId="chg-analytics"
+                spendableUsd={3}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+
+        await waitFor(() =>
+            expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_CHECKOUT_OPENED, {
+                arm: 'payment',
+                method_available: 'external',
+            })
+        )
+        await waitFor(() => expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_QR_SHOWN))
+
+        mockCreateFulfilmentAddress.mockResolvedValueOnce({ depositAddress: 'So1anaAddr1' })
+        fireEvent.click(screen.getByText('Simulate select SOL'))
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_NETWORK_SELECTED, { network: 'SOL' })
+
+        fireEvent.click(screen.getByText('Simulate copy address'))
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_ADDRESS_COPIED, {
+            network: 'SOL',
+            arm: 'payment',
+        })
+
+        fireEvent.click(screen.getByText('Simulate Rhino loading'))
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_PAYMENT_SUBMITTED)
+    })
+
+    test('fires opened (balance), pay_from_balance_tapped, and payment_submitted on balance path', async () => {
+        wrap(
+            <KycGateCheckout
+                gate={paymentGate}
+                chargeId="chg-analytics"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+
+        await waitFor(() =>
+            expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_CHECKOUT_OPENED, {
+                arm: 'payment',
+                method_available: 'balance',
+            })
+        )
+
+        fireEvent.click(await screen.findByTestId('kyc-gate-pay-balance'))
+        await waitFor(() =>
+            expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_PAY_FROM_BALANCE_TAPPED)
+        )
+        await waitFor(() => expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_PAYMENT_SUBMITTED))
     })
 })

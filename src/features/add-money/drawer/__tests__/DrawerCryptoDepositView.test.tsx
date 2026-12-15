@@ -119,7 +119,7 @@ afterEach(() => jest.useRealTimers())
 const onDone = jest.fn()
 const onProcessingChange = jest.fn()
 
-function renderView(network: RhinoChainType = 'TRON') {
+function renderView(network: RhinoChainType = 'TRON', place: 'card' | 'balance' | 'kyc_gate' = 'card') {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const wrapper = ({ children }: { children: ReactNode }) => (
         <QueryClientProvider client={queryClient}>
@@ -130,7 +130,7 @@ function renderView(network: RhinoChainType = 'TRON') {
         <DrawerCryptoDepositView
             network={network}
             targetUsd={10}
-            place="card"
+            place={place}
             onDone={onDone}
             onProcessingChange={onProcessingChange}
         />
@@ -763,5 +763,22 @@ describe('the address view', () => {
         live = 35
         await nextRead()
         expect(await screen.findByTestId('card-add-money-done')).toBeInTheDocument()
+    })
+
+    it('fires kyc_gate_address_copied when copying in the kyc_gate deposit drawer, and not in balance drawer', async () => {
+        const first = renderView('SOL', 'kyc_gate')
+        await screen.findByTestId('card-add-money-address')
+        await act(async () => fireEvent.click(screen.getByLabelText('copyField.copy')))
+        expect(mockCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_ADDRESS_COPIED, {
+            network: 'SOL',
+            arm: 'deposit',
+        })
+        first.unmount()
+
+        mockCapture.mockClear()
+        renderView('SOL', 'balance')
+        await screen.findByTestId('card-add-money-address')
+        await act(async () => fireEvent.click(screen.getByLabelText('copyField.copy')))
+        expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_ADDRESS_COPIED, expect.anything())
     })
 })

@@ -69,6 +69,8 @@ interface RhinoDepositViewProps {
     readStatusNow?: boolean
     /** Notifies parent when the user copies the deposit address or interacts with the QR code. */
     onAddressEngaged?: () => void
+    /** Notifies parent specifically when the user copies the deposit address. */
+    onAddressCopy?: () => void
     /** Optional title/description override for the settling screen (e.g. "Processing payment"). */
     processingTitle?: string
     processingDescription?: string
@@ -101,6 +103,7 @@ const RhinoDepositView = ({
     onStatusChange,
     readStatusNow = false,
     onAddressEngaged,
+    onAddressCopy,
     processingTitle,
     processingDescription,
     hideDepositLimits = false,
@@ -299,7 +302,13 @@ const RhinoDepositView = ({
                             <QRCodeWrapper url={depositAddressData?.depositAddress} />
                         </div>
 
-                        <CopyField text={depositAddressData.depositAddress} onCopy={onAddressEngaged} />
+                        <CopyField
+                            text={depositAddressData.depositAddress}
+                            onCopy={() => {
+                                onAddressEngaged?.()
+                                onAddressCopy?.()
+                            }}
+                        />
 
                         <Callout priority="attention">
                             <div className="flex flex-col gap-2">
