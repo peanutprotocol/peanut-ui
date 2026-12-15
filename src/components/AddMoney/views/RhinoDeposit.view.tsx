@@ -21,7 +21,7 @@ import type { Person } from '@/lib/person/person.types'
 import { isCryptoAddress, printableAddress } from '@/utils/general.utils'
 import { isBelowRhinoMinDeposit } from '@/utils/withdraw.utils'
 import { useTranslations } from 'next-intl'
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { formatBankAmount } from '@/utils/currency'
 
 interface RhinoDepositViewProps {
@@ -69,6 +69,13 @@ interface RhinoDepositViewProps {
     readStatusNow?: boolean
     /** Notifies parent when the user copies the deposit address or interacts with the QR code. */
     onAddressEngaged?: () => void
+    /** Optional title/description override for the settling screen (e.g. "Processing payment"). */
+    processingTitle?: string
+    processingDescription?: string
+    /** Hide the Min/Max deposit limit rows (e.g. when a higher fixed gate amount is required). */
+    hideDepositLimits?: boolean
+    /** Optional content rendered above the external-wallet card/QR (e.g. leading Pay from balance). */
+    topSlot?: ReactNode
 }
 
 const RhinoDepositView = ({
@@ -94,6 +101,10 @@ const RhinoDepositView = ({
     onStatusChange,
     readStatusNow = false,
     onAddressEngaged,
+    processingTitle,
+    processingDescription,
+    hideDepositLimits = false,
+    topSlot,
 }: RhinoDepositViewProps) => {
     const t = useTranslations('addMoney.crypto')
     const tCommon = useTranslations('common')
@@ -179,7 +190,7 @@ const RhinoDepositView = ({
                 {/* no way back while the payment is being booked: the flow would
                     land on the amount screen with its buttons still busy */}
                 <NavHeader title={headerTitle} onPrev={onBack} hideBackBtn={isConfirming} />
-                <DepositProcessingScreen />
+                <DepositProcessingScreen title={processingTitle} description={processingDescription} />
             </PageStack>
         )
     }
@@ -189,6 +200,7 @@ const RhinoDepositView = ({
             <NavHeader title={headerTitle} onPrev={onBack} />
 
             <PageStack.Center className="items-center gap-4">
+                {topSlot}
                 {shortDeposit && (
                     <Card>
                         <div className="flex w-full flex-col items-center justify-center gap-2">
@@ -296,31 +308,33 @@ const RhinoDepositView = ({
                             </div>
                         </Callout>
 
-                        <div className="flex w-full flex-col gap-1">
-                            <div className="flex w-full items-center justify-between">
-                                <div className="flex items-center gap-2">
+                        {!hideDepositLimits && (
+                            <div className="flex w-full flex-col gap-1">
+                                <div className="flex w-full items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <p className="text-body-s text-foreground-secondary">
+                                            {t('minDepositForLabel', { network: amountLimitsTitle })}
+                                        </p>
+                                    </div>
+
                                     <p className="text-body-s text-foreground-secondary">
-                                        {t('minDepositForLabel', { network: amountLimitsTitle })}
+                                        {depositAddressData.minDepositLimitUsd} USD
                                     </p>
                                 </div>
 
-                                <p className="text-body-s text-foreground-secondary">
-                                    {depositAddressData.minDepositLimitUsd} USD
-                                </p>
-                            </div>
+                                <div className="flex w-full items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <p className="text-body-s text-foreground-secondary">
+                                            {t('maxDepositForLabel', { network: amountLimitsTitle })}
+                                        </p>
+                                    </div>
 
-                            <div className="flex w-full items-center justify-between">
-                                <div className="flex items-center gap-2">
                                     <p className="text-body-s text-foreground-secondary">
-                                        {t('maxDepositForLabel', { network: amountLimitsTitle })}
+                                        {depositAddressData.maxDepositLimitUsd} USD
                                     </p>
                                 </div>
-
-                                <p className="text-body-s text-foreground-secondary">
-                                    {depositAddressData.maxDepositLimitUsd} USD
-                                </p>
                             </div>
-                        </div>
+                        )}
 
                         {chainType === 'EVM' && <SupportedEvmNetworksCard />}
                     </>

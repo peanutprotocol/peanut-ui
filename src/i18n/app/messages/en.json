@@ -1340,11 +1340,13 @@
                 "fromBalance": "Pay {amount} from balance",
                 "balance": "Peanut balance: {balance}",
                 "confirming": "Confirming payment…",
-                "loadFailed": "Couldn’t load payment details.",
+                "loadFailed": "Couldn’t load payment.",
                 "retry": "Try again",
                 "payFailed": "Payment failed. Try again.",
                 "terminalFailed": "Payment failed. Contact support.",
-                "sendAtLeast": "Send at least {amount}; a little more is fine."
+                "sendAtLeast": "Send at least {amount}; a little more is fine.",
+                "processingTitle": "Processing payment",
+                "processingBody": "Confirming your payment."
             },
             "notNow": "Not now"
         },

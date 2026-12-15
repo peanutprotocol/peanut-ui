@@ -1340,11 +1340,13 @@
                 "fromBalance": "Pagar {amount} com o saldo",
                 "balance": "Saldo Peanut: {balance}",
                 "confirming": "Confirmando pagamento…",
-                "loadFailed": "Não foi possível carregar os dados do pagamento.",
+                "loadFailed": "Não foi possível carregar o pagamento.",
                 "retry": "Tentar de novo",
                 "payFailed": "O pagamento falhou. Tente novamente.",
                 "terminalFailed": "O pagamento falhou. Fale com o suporte.",
-                "sendAtLeast": "Envie pelo menos {amount}; um pouco mais tudo bem."
+                "sendAtLeast": "Envie pelo menos {amount}; um pouco mais tudo bem.",
+                "processingTitle": "Processando pagamento",
+                "processingBody": "Confirmando seu pagamento."
             },
             "notNow": "Agora não"
         },

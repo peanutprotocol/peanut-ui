@@ -1,7 +1,7 @@
 'use client'
 
 import { type ReactNode, useEffect, useRef, useState } from 'react'
-import { parseAsStringEnum, useQueryState } from 'nuqs'
+import { parseAsString, parseAsStringEnum, useQueryState } from 'nuqs'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useOptionalAuth } from '@/context/authContext'
@@ -18,11 +18,19 @@ import { KycGateUnlockedOnVerify } from './KycGateUnlockedOnVerify'
 export function useKycGateScreen(onExit: () => void): ReactNode {
     const gate = useOptionalAuth()?.user?.kycDepositGate
     const [arrived] = useQueryState(KYC_GATE_UNLOCKED_PARAM, parseAsStringEnum(['unlocked'] as const))
+    const [gateStep, setGateStep] = useQueryState('gate', parseAsString)
     const [gateShown, setGateShown] = useState(false)
     const [unlockedDone, setUnlockedDone] = useState(false)
     const trackedCompleted = useRef(false)
 
     if (gate?.required && !gateShown) setGateShown(true)
+
+    // Clear ?gate=checkout from the URL once the gate unlocks so Account unlocked / /verify stay clean.
+    useEffect(() => {
+        if (!gate?.required && gateStep === 'checkout') {
+            void setGateStep(null)
+        }
+    }, [gate?.required, gateStep, setGateStep])
 
     // Emit money_completed once when the API confirms the gate passed (never on raw wallet balance).
     useEffect(() => {

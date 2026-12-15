@@ -123,13 +123,18 @@ export function VerificationIdCheck() {
                               state: 'current',
                           }
                         : null
+                const residenceDeclared = Boolean(
+                    auth?.user?.residence?.verified?.country?.trim() || auth?.user?.residence?.declared?.country?.trim()
+                )
                 const rows: StepTimelineRow[] = [
                     ...(gateRow ? [gateRow] : []),
                     ...ID_CHECK_STEPS.map((key, index) => ({
                         key,
                         label: tRoot(`kyc.paperworkVerification.steps.${key}`),
                         state: gated
-                            ? ('next' as const)
+                            ? key === 'residence' && (residenceDeclared || index < next)
+                                ? ('done' as const)
+                                : ('next' as const)
                             : index < next
                               ? ('done' as const)
                               : index === next

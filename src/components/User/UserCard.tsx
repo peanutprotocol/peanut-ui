@@ -128,12 +128,16 @@ const UserCard = ({
                             {type === 'request_fulfilment' && (
                                 <div>
                                     <p className="text-heading-s text-foreground-primary">${amount}</p>
-                                    <div className="flex items-center gap-2">
-                                        <Icon name="alert-filled" size={16} className="text-foreground-attention" />
-                                        <p className="text-body-s text-foreground-attention">
-                                            {amountWarning ?? t('userCard.sendExactAmount')}
-                                        </p>
-                                    </div>
+                                    {amountWarning ? (
+                                        <p className="text-body-s text-foreground-secondary">{amountWarning}</p>
+                                    ) : (
+                                        <div className="flex items-center gap-2">
+                                            <Icon name="alert-filled" size={16} className="text-foreground-attention" />
+                                            <p className="text-body-s text-foreground-attention">
+                                                {t('userCard.sendExactAmount')}
+                                            </p>
+                                        </div>
+                                    )}
                                     {/* the figure to type into the wallet, and the deposit
                                         screen's note on fees: a charge paid short stays partly paid */}
                                     {tokenAmount && (

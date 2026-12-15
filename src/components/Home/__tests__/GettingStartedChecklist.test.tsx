@@ -668,5 +668,12 @@ describe('GettingStartedChecklist — welcome card and one done row', () => {
             expect(screen.getByTestId('kyc-gate-deposit-drawer')).toHaveTextContent('gate-deposit-drawer:10')
             expect(mockPush).not.toHaveBeenCalled()
         })
+
+        it('deposit-arm gated user tapping Verify identity opens /verify gate splash', () => {
+            mockKycGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0 }
+            render({ verify: 'todo', addMoneyDone: false, step: 'verify' })
+            fireEvent.click(screen.getByText('Verify identity'))
+            expect(mockPush).toHaveBeenCalledWith('/verify')
+        })
     })
 })

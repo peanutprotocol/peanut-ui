@@ -17,6 +17,7 @@ let mockTerminal = false
 let mockKycGate:
     | { required: boolean; mode?: 'deposit' | 'payment'; requiredUsd: number; depositedUsd: number; paidUsd?: number }
     | undefined
+let mockResidence: { declared?: { country?: string } } | undefined
 // the server's plan and questions; no plan is a user on today's flow
 let mockPlan: KycDocumentPlan | null = null
 let mockQuestions: PaperworkVerificationQuestions
@@ -33,8 +34,12 @@ const mockPush = jest.fn()
 const mockRestartIdentity = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('@/context/authContext', () => ({
-    useOptionalAuth: () => ({ user: { user: { userId: 'user-a' }, kycDepositGate: mockKycGate } }),
-    useAuth: () => ({ user: { user: { userId: 'user-a' }, kycDepositGate: mockKycGate } }),
+    useOptionalAuth: () => ({
+        user: { user: { userId: 'user-a' }, kycDepositGate: mockKycGate, residence: mockResidence },
+    }),
+    useAuth: () => ({
+        user: { user: { userId: 'user-a' }, kycDepositGate: mockKycGate, residence: mockResidence },
+    }),
 }))
 jest.mock('@/app/actions/kyc-workflow', () => ({
     findKycDocumentPlan: () => mockPlanRead(),
@@ -337,12 +342,14 @@ describe('VerificationIdCheck', () => {
         expect(mockPush).not.toHaveBeenCalled()
     })
 
-    it('gated user sees the $10 step first in the ID check step list (deposit and payment arms)', async () => {
+    it('gated user sees the $10 step first and declared residence marked done in the ID check step list', async () => {
         mockIdentity = { status: 'not_started' }
         mockKycGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0 }
+        mockResidence = { declared: { country: 'HK' } }
         try {
             const first = render()
             expect(await screen.findByText('Add $10 to your balance')).toBeInTheDocument()
+            expect(screen.getByText('Done')).toBeInTheDocument()
             first.unmount()
 
             mockKycGate = { required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, paidUsd: 0 }
@@ -350,6 +357,7 @@ describe('VerificationIdCheck', () => {
             expect(await screen.findByText('Pay $10 to unlock')).toBeInTheDocument()
         } finally {
             mockKycGate = undefined
+            mockResidence = undefined
         }
     })
 })
