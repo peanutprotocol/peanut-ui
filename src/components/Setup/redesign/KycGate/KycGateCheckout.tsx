@@ -109,6 +109,7 @@ export function KycGateCheckout({
     const [isPayingBalance, setIsPayingBalance] = useState(false)
     const [hold, setHold] = useState<GatePaymentHold | null>(() => readHold(chargeId))
     const [rhinoInFlight, setRhinoInFlight] = useState(false)
+    const sawRhinoOpenRef = useRef(false)
     const [payError, setPayError] = useState<string | null>(null)
     const { address, sendMoney } = useWallet()
     const { recordPayment } = usePaymentRecorder()
@@ -162,10 +163,12 @@ export function KycGateCheckout({
             if (p.isFullyPaid) return { state: 'completed' as const, show: () => {} }
             if (found.status === 'COMPLETED' && p.isShortSettled) {
                 const txHash = send.txHash?.toLowerCase()
-                const recorded = txHash
-                    ? (found.payments ?? []).some((pay) => pay.payerTransactionHash?.toLowerCase() === txHash)
-                    : false
-                return { state: recorded ? ('settling' as const) : ('unbooked' as const), show: () => {} }
+                const matched = txHash
+                    ? (found.payments ?? []).find((pay) => pay.payerTransactionHash?.toLowerCase() === txHash)
+                    : undefined
+                if (matched?.status === 'SUCCESSFUL') return { state: 'completed' as const, show: () => {} }
+                if (matched?.status === 'PENDING') return { state: 'settling' as const, show: () => {} }
+                return { state: 'unbooked' as const, show: () => {} }
             }
             return { state: chargeOrderState(found.status), show: () => {} }
         },
@@ -213,12 +216,20 @@ export function KycGateCheckout({
         setError: handleRecoveryError,
     })
 
+    const { clear: clearPendingSend } = pendingSend
+    useEffect(() => {
+        if (holdSupersededByNewShort || isWaitingForUnlock) clearPendingSend()
+    }, [holdSupersededByNewShort, isWaitingForUnlock, clearPendingSend])
+
+    const gateTopUpProcessing =
+        gate.paymentStatus === 'PROCESSING' && progress.isShortSettled && progress.settledUsd <= (gate.paidUsd ?? 0)
     const isSettling =
         !isTerminalUnpayable &&
         (isPayingBalance ||
             activeHold ||
             pendingSend.isPending ||
             progress.isProcessing ||
+            gateTopUpProcessing ||
             isWaitingForUnlock ||
             rhinoInFlight)
 
@@ -325,28 +336,38 @@ export function KycGateCheckout({
     }
 
     const handleExternalPaid = () => {
+        if (progress.isShortSettled && !sawRhinoOpenRef.current) return
+        setRhinoInFlight(false)
         persistHold({ source: 'rhino', paidUsdAtSend: progress.settledUsd })
         onPaid()
     }
 
     const handleRhinoStatusChange = useCallback(
         (status: string) => {
-            if (status === 'failed' || status === 'not_started') {
+            if (status === 'failed') {
                 setRhinoInFlight(false)
                 if (hold?.source === 'rhino') persistHold(null)
                 return
             }
-            // Ignore stale 'completed' while shortDeposit is active (racing resetStatus()).
-            if (status === 'completed' && progress.isShortSettled) return
-            // useCryptoDepositPolling maps Rhino `accepted` / `pending` to `loading` before settlement.
-            const active =
-                status === 'loading' ||
-                status === 'accepted' ||
-                status === 'pending' ||
-                status === 'processing' ||
-                status === 'completed'
-            setRhinoInFlight(active)
-            if (active) persistHold({ source: 'rhino', paidUsdAtSend: progress.settledUsd })
+            if (status === 'not_started') {
+                setRhinoInFlight(false)
+                return
+            }
+            if (status === 'completed') {
+                // Ignore stale 'completed' while shortDeposit is active unless a fresh open Rhino status was seen this mount.
+                if (progress.isShortSettled && !sawRhinoOpenRef.current) return
+                setRhinoInFlight(false)
+                persistHold({ source: 'rhino', paidUsdAtSend: progress.settledUsd })
+                return
+            }
+            // Track only pre-completion states in rhinoInFlight; useCryptoDepositPolling maps `accepted`/`pending` to `loading`.
+            const preCompletion =
+                status === 'loading' || status === 'accepted' || status === 'pending' || status === 'processing'
+            if (preCompletion) {
+                sawRhinoOpenRef.current = true
+                setRhinoInFlight(true)
+                persistHold({ source: 'rhino', paidUsdAtSend: progress.settledUsd })
+            }
         },
         [hold?.source, progress.isShortSettled, progress.settledUsd, persistHold]
     )
