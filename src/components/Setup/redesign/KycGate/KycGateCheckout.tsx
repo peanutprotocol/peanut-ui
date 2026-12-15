@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl'
 import { isAddress, type Address } from 'viem'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
+import Card from '@/components/Global/Card'
 import NavHeader from '@/components/Global/NavHeader'
 import RhinoDepositView from '@/components/AddMoney/views/RhinoDeposit.view'
 import { TRANSACTIONS } from '@/constants/query.consts'
@@ -429,11 +430,36 @@ export function KycGateCheckout({
     // own DepositProcessingScreen for status==='loading' while keeping polling active and showing failed state.
     const rhinoConfirming = isSettling && !rhinoInFlight
 
+    // When spendable balance covers the gate amount, lead with Pay from balance above the external QR.
+    const leadingBalanceCard =
+        covered && !isSettling ? (
+            <Card position="solo" className="flex w-full flex-col gap-2 p-4" data-testid="kyc-gate-balance-top">
+                {payError && <Callout priority="error">{payError}</Callout>}
+                <Button
+                    variant="primary"
+                    className="w-full"
+                    loading={isPayingBalance || isChargeFetching}
+                    disabled={
+                        isSettling || addressEngaged || isChargeFetching || !eligibleForPayment || !recipientAddress
+                    }
+                    onClick={handlePayFromBalance}
+                    data-testid="kyc-gate-pay-balance"
+                >
+                    {t('fromBalance', { amount })}
+                </Button>
+                {spendableUsd !== undefined && (
+                    <p className="text-center text-body-xs text-foreground-secondary">
+                        {t('balance', { balance: formatGateUsd(Math.floor(spendableUsd * 100) / 100) })}
+                    </p>
+                )}
+            </Card>
+        ) : null
+
     return (
-        // with the balance bar on screen the content ends above it; px-4 pt-4 restores edge inset stripped on /verify
+        // px-4 pt-4 restores edge inset stripped on /verify; pb-24 leaves room for the fixed confirming bar
         <div
             className={
-                covered || isSettling
+                isSettling
                     ? 'flex min-h-[inherit] flex-col px-4 pt-4 pb-24'
                     : 'flex min-h-[inherit] flex-col px-4 pt-4 pb-6'
             }
@@ -459,6 +485,10 @@ export function KycGateCheckout({
                 depositAddressData={canShowRhinoAddress ? depositAddressData : undefined}
                 isDepositAddressDataLoading={isDepositAddressLoading || !hasFreshCharge}
                 isConfirming={rhinoConfirming}
+                processingTitle={t('processingTitle')}
+                processingDescription={t('processingBody')}
+                hideDepositLimits
+                topSlot={leadingBalanceCard}
                 shortDeposit={shortDeposit}
                 onDone={hasFreshCharge && progress.isShortSettled ? onBack : undefined}
                 onSuccess={handleExternalPaid}
@@ -473,49 +503,15 @@ export function KycGateCheckout({
                 identifier={t('payee')}
                 payeeTitle={t('payee')}
             />
-            {(covered || isSettling) && (
-                // the one-tap way (or confirming hold) stays on screen while the deposit details scroll under it
+            {isSettling && (
                 <div
                     className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-xl flex-col gap-2 border-t border-border-default bg-background-page px-4 pt-4 pb-4"
                     style={{ paddingBottom: 'calc(var(--safe-bottom) + 1rem)' }}
-                    data-testid={isSettling ? 'kyc-gate-confirming' : undefined}
+                    data-testid="kyc-gate-confirming"
                 >
-                    {isSettling ? (
-                        <Button
-                            variant="primary"
-                            className="w-full"
-                            loading
-                            disabled
-                            data-testid="kyc-gate-pay-balance"
-                        >
-                            {t('confirming')}
-                        </Button>
-                    ) : (
-                        <>
-                            {payError && <Callout priority="error">{payError}</Callout>}
-                            <Button
-                                variant="primary"
-                                className="w-full"
-                                loading={isPayingBalance || isChargeFetching}
-                                disabled={
-                                    isSettling ||
-                                    addressEngaged ||
-                                    isChargeFetching ||
-                                    !eligibleForPayment ||
-                                    !recipientAddress
-                                }
-                                onClick={handlePayFromBalance}
-                                data-testid="kyc-gate-pay-balance"
-                            >
-                                {t('fromBalance', { amount })}
-                            </Button>
-                            {spendableUsd !== undefined && (
-                                <p className="text-center text-body-xs text-foreground-secondary">
-                                    {t('balance', { balance: formatGateUsd(Math.floor(spendableUsd * 100) / 100) })}
-                                </p>
-                            )}
-                        </>
-                    )}
+                    <Button variant="primary" className="w-full" loading disabled data-testid="kyc-gate-pay-balance">
+                        {t('confirming')}
+                    </Button>
                 </div>
             )}
         </div>

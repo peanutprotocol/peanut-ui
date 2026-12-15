@@ -847,7 +847,9 @@
             "checkout": {
                 "payFailed": "El pago falló. Intentá de nuevo.",
                 "terminalFailed": "El pago falló. Contactá a soporte.",
-                "sendAtLeast": "Enviá al menos {amount}; un poco más está bien."
+                "sendAtLeast": "Enviá al menos {amount}; un poco más está bien.",
+                "processingTitle": "Procesando el pago",
+                "processingBody": "Confirmando tu pago."
             }
         },
         "iosCopy": {

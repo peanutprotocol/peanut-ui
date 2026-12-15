@@ -97,6 +97,10 @@ jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
         payeeTitle?: string
         amountWarning?: string
         amountNote?: string | null
+        processingTitle?: string
+        processingDescription?: string
+        hideDepositLimits?: boolean
+        topSlot?: React.ReactNode
         depositAddressData?: unknown
         isConfirming?: boolean
         readStatusNow?: boolean
@@ -112,7 +116,11 @@ jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
             data-read-now={String(Boolean(props.readStatusNow))}
             data-amount-warning={props.amountWarning ?? ''}
             data-amount-note={props.amountNote === null ? 'omitted' : (props.amountNote ?? 'default')}
+            data-processing-title={props.processingTitle ?? ''}
+            data-processing-body={props.processingDescription ?? ''}
+            data-hide-limits={String(Boolean(props.hideDepositLimits))}
         >
+            {props.topSlot}
             <span>{props.headerTitle}</span>
             <span data-testid="rhino-payee-title">{props.payeeTitle}</span>
             {props.onBack && (
@@ -331,6 +339,12 @@ describe('KycGateCheckout', () => {
             'Send at least $10; a little more is fine.'
         )
         expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-amount-note', 'omitted')
+        expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-processing-title', 'Processing payment')
+        expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute(
+            'data-processing-body',
+            'Confirming your payment.'
+        )
+        expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-hide-limits', 'true')
         expect(mockClearConfetti).toHaveBeenCalled()
         expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
     })
@@ -348,6 +362,7 @@ describe('KycGateCheckout', () => {
         )
 
         const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        expect(screen.getByTestId('kyc-gate-balance-top')).toContainElement(payBtn)
         await waitFor(() => expect(payBtn).not.toBeDisabled())
         fireEvent.click(payBtn)
 
@@ -384,6 +399,7 @@ describe('KycGateCheckout', () => {
         )
 
         const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        expect(screen.getByTestId('kyc-gate-balance-top')).toContainElement(payBtn)
         await waitFor(() => expect(payBtn).not.toBeDisabled())
         fireEvent.click(payBtn)
 
@@ -574,6 +590,7 @@ describe('KycGateCheckout', () => {
             />
         )
         const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        expect(screen.getByTestId('kyc-gate-balance-top')).toContainElement(payBtn)
         await waitFor(() => expect(payBtn).not.toBeDisabled())
         await waitFor(() =>
             expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-has-address', 'true')
@@ -615,6 +632,7 @@ describe('KycGateCheckout', () => {
 
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
         const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        expect(screen.getByTestId('kyc-gate-balance-top')).toContainElement(payBtn)
         await waitFor(() => expect(payBtn).not.toBeDisabled())
     })
 
@@ -649,6 +667,7 @@ describe('KycGateCheckout', () => {
             />
         )
         const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        expect(screen.getByTestId('kyc-gate-balance-top')).toContainElement(payBtn)
         await waitFor(() => expect(payBtn).not.toBeDisabled())
         fireEvent.click(payBtn)
 
@@ -700,6 +719,7 @@ describe('KycGateCheckout', () => {
             />
         )
         const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        expect(screen.getByTestId('kyc-gate-balance-top')).toContainElement(payBtn)
         await waitFor(() => expect(payBtn).not.toBeDisabled())
 
         fireEvent.click(screen.getByText('Simulate Rhino loading'))
@@ -787,6 +807,7 @@ describe('KycGateCheckout', () => {
             />
         )
         const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        expect(screen.getByTestId('kyc-gate-balance-top')).toContainElement(payBtn)
         await waitFor(() => expect(payBtn).not.toBeDisabled())
         fireEvent.click(payBtn)
 
@@ -822,6 +843,7 @@ describe('KycGateCheckout', () => {
             />
         )
         const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        expect(screen.getByTestId('kyc-gate-balance-top')).toContainElement(payBtn)
         await waitFor(() => expect(payBtn).not.toBeDisabled())
 
         fireEvent.click(screen.getByText('Simulate external payment'))
@@ -897,6 +919,7 @@ describe('KycGateCheckout', () => {
             />
         )
         const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        expect(screen.getByTestId('kyc-gate-balance-top')).toContainElement(payBtn)
         await waitFor(() => expect(payBtn).not.toBeDisabled())
         expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-read-now', 'true')
 
