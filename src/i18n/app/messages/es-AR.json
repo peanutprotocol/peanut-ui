@@ -838,6 +838,21 @@
             "remindSet": "Te lo vamos a recordar mañana a las {at, time, short}.",
             "remindFailed": "No pudimos programar el recordatorio. Podés verificar cuando quieras desde Inicio."
         },
+        "kycGate": {
+            "deposit": {
+                "title": "Agregá {amount} primero"
+            },
+            "payment": {
+                "title": "Pagá {amount} primero"
+            },
+            "checkout": {
+                "payFailed": "El pago falló. Intentá de nuevo.",
+                "terminalFailed": "El pago falló. Contactá a soporte.",
+                "sendAtLeast": "Enviá al menos {amount}; un poco más está bien.",
+                "processingTitle": "Procesando el pago",
+                "processingBody": "Confirmando tu pago."
+            }
+        },
         "iosCopy": {
             "invite": {
                 "offer": "Pagá con la tarjeta o con QR y ganá puntos con tus pagos.",
@@ -1269,6 +1284,7 @@
         },
         "addMoney": {
             "pickNetwork": "Elegí la red desde la que enviás. Si enviás desde un exchange, elegí la red en la que retirás ahí.",
+            "pickNetworkForTarget": "Elegí una red para agregar {amount}.",
             "sendAsk": "Enviá {amount}",
             "sendAbout": "Enviá unos {amount}. El monto exacto depende del tipo de cambio.",
             "sendInCurrency": "Enviá {currency} desde tu banco. Llega en dólares.",
@@ -1986,6 +2002,8 @@
                 "photo": "Sacá una foto de tu documento",
                 "selfie": "Sacate una selfie rápida",
                 "review": "Recibí una revisión segura",
+                "addGateDeposit": "Agregá {amount} a tu saldo",
+                "payGateFee": "Pagá {amount} para desbloquear",
                 "followUp": {
                     "cardAddress": "Agregá un comprobante de domicilio",
                     "cardIdentity": "Enviá el documento otra vez",

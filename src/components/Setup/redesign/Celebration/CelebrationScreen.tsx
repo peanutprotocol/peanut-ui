@@ -36,11 +36,14 @@ export function CelebrationScreen({ quiet = false }: { quiet?: boolean }) {
     const { capabilities } = useCapabilities()
     const { handleRedirect } = useAccountSetup()
     const { track } = useSignupControl()
-    const buttons = useVerifyStartEligible(signupCompleted)
+    const eligible = useVerifyStartEligible(signupCompleted)
+    // the gate before the ID check: no Verify identity here; after the wait the gate's own screen follows (/verify)
+    const gated = eligible && user?.kycDepositGate?.required === true
+    const buttons = eligible && !gated
     const verify = useCelebrationVerify()
     const remindLater = useRemindLater()
     // a quiet exit never shows the buttons, so it never holds the redirect for them
-    useCelebrationRedirect(signupCompleted, buttons && !quiet, quiet)
+    useCelebrationRedirect(signupCompleted, buttons && !quiet, quiet, gated && !quiet ? '/verify' : undefined)
 
     if (!signupCompleted) return null
     // Confirm later: the account is not confirmed yet, so leave at once without the party
@@ -106,7 +109,7 @@ export function CelebrationScreen({ quiet = false }: { quiet?: boolean }) {
                         data-setup-state={state}
                     >
                         <h1 className="text-heading-l text-balance signup-sm:text-heading-s">
-                            {t(claim ? 'claimTitle' : 'title')}
+                            {t(claim || gated ? 'claimTitle' : 'title')}
                         </h1>
                         {username && (
                             <NameChip
@@ -119,7 +122,7 @@ export function CelebrationScreen({ quiet = false }: { quiet?: boolean }) {
                             // ds text tokens stay outside twMerge: it reads them as colours and drops the size. Mock .sub: 16/26, 14/20 small
                             className={`text-body-m leading-[1.625rem] text-foreground-primary signup-sm:text-body-s signup-sm:leading-5 ${twMerge('mt-2.5 signup-sm:mt-2', !claim && 'mt-4')}`}
                         >
-                            {t(claim ? 'claimSub' : 'sub')}
+                            {t(claim || gated ? 'claimSub' : 'sub')}
                         </p>
                         {!buttons && (
                             // a div, not a p: the spinner is a div, and a p cannot hold one

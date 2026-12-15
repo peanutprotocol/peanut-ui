@@ -21,7 +21,7 @@ import type { Person } from '@/lib/person/person.types'
 import { isCryptoAddress, printableAddress } from '@/utils/general.utils'
 import { isBelowRhinoMinDeposit } from '@/utils/withdraw.utils'
 import { useTranslations } from 'next-intl'
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { formatBankAmount } from '@/utils/currency'
 
 interface RhinoDepositViewProps {
@@ -37,6 +37,12 @@ interface RhinoDepositViewProps {
     /** the exact amount in the token the charge settles in, e.g. "58.51 USDC"; shown on the user card */
     tokenAmount?: string
     identifier?: string
+    /** Overrides the UserCard title line (e.g. "Peanut" instead of "Sending Peanut"). */
+    payeeTitle?: string
+    /** Overrides the default "Send the exact amount!" warning on the UserCard. */
+    amountWarning?: string
+    /** Overrides the fee note under the amount (pass null to omit when amountWarning already covers it). */
+    amountNote?: string | null
     /**
      * The requester behind a handle `identifier`, from the flow that already
      * resolved them (the charge or the request). The card never waits on a
@@ -57,6 +63,21 @@ interface RhinoDepositViewProps {
     onDone?: () => void
     /** The charge a request-payment address was opened for; the API needs it to clear the status. */
     chargeId?: string
+    /** Notifies parent when Rhino deposit status changes (e.g. accepted/processing) so sibling pay buttons lock. */
+    onStatusChange?: (status: string, isStatusRead?: boolean) => void
+    /** Start polling Rhino deposit status immediately instead of waiting 15s (e.g. dual-method checkout). */
+    readStatusNow?: boolean
+    /** Notifies parent when the user copies the deposit address or interacts with the QR code. */
+    onAddressEngaged?: () => void
+    /** Notifies parent specifically when the user copies the deposit address. */
+    onAddressCopy?: () => void
+    /** Optional title/description override for the settling screen (e.g. "Processing payment"). */
+    processingTitle?: string
+    processingDescription?: string
+    /** Hide the Min/Max deposit limit rows (e.g. when a higher fixed gate amount is required). */
+    hideDepositLimits?: boolean
+    /** Optional content rendered above the external-wallet card/QR (e.g. leading Pay from balance). */
+    topSlot?: ReactNode
 }
 
 const RhinoDepositView = ({
@@ -71,11 +92,22 @@ const RhinoDepositView = ({
     amount,
     tokenAmount,
     identifier,
+    payeeTitle,
+    amountWarning,
+    amountNote,
     person,
     isConfirming = false,
     shortDeposit,
     onDone,
     chargeId,
+    onStatusChange,
+    readStatusNow = false,
+    onAddressEngaged,
+    onAddressCopy,
+    processingTitle,
+    processingDescription,
+    hideDepositLimits = false,
+    topSlot,
 }: RhinoDepositViewProps) => {
     const t = useTranslations('addMoney.crypto')
     const tCommon = useTranslations('common')
@@ -84,7 +116,18 @@ const RhinoDepositView = ({
         status: depositAddressStatus,
         resetStatus,
         isResetting,
-    } = useCryptoDepositPolling(depositAddressData?.depositAddress, onSuccess, chargeId)
+        isStatusRead,
+        statusUpdatedAt,
+    } = useCryptoDepositPolling(
+        depositAddressData?.depositAddress,
+        onSuccess,
+        chargeId,
+        readStatusNow ? { readNow: true } : undefined
+    )
+
+    useEffect(() => {
+        onStatusChange?.(depositAddressStatus, isStatusRead)
+    }, [depositAddressStatus, isStatusRead, statusUpdatedAt, onStatusChange])
 
     // The requester is a Peanut handle unless the identifier is a wallet address.
     const isAddressIdentifier = isCryptoAddress(identifier ?? '')
@@ -150,7 +193,7 @@ const RhinoDepositView = ({
                 {/* no way back while the payment is being booked: the flow would
                     land on the amount screen with its buttons still busy */}
                 <NavHeader title={headerTitle} onPrev={onBack} hideBackBtn={isConfirming} />
-                <DepositProcessingScreen />
+                <DepositProcessingScreen title={processingTitle} description={processingDescription} />
             </PageStack>
         )
     }
@@ -160,6 +203,7 @@ const RhinoDepositView = ({
             <NavHeader title={headerTitle} onPrev={onBack} />
 
             <PageStack.Center className="items-center gap-4">
+                {topSlot}
                 {shortDeposit && (
                     <Card>
                         <div className="flex w-full flex-col items-center justify-center gap-2">
@@ -190,8 +234,9 @@ const RhinoDepositView = ({
                             username={printableAddress(identifier ?? '')}
                             amount={amount}
                             tokenAmount={tokenAmount}
+                            amountWarning={amountWarning}
                             // a wallet or network fee taken from the deposit leaves the charge partly paid
-                            amountNote={t('sendExtraForFees')}
+                            amountNote={amountNote === undefined ? t('sendExtraForFees') : (amountNote ?? undefined)}
                         />
                     ) : person ? (
                         <UserCard
@@ -201,8 +246,9 @@ const RhinoDepositView = ({
                             username={identifier ?? ''}
                             amount={amount}
                             tokenAmount={tokenAmount}
+                            amountWarning={amountWarning}
                             // a wallet or network fee taken from the deposit leaves the charge partly paid
-                            amountNote={t('sendExtraForFees')}
+                            amountNote={amountNote === undefined ? t('sendExtraForFees') : (amountNote ?? undefined)}
                         />
                     ) : (
                         // no person known for the handle: the amount is the payment and stays on
@@ -210,9 +256,11 @@ const RhinoDepositView = ({
                         <UserCard
                             type="request_fulfilment"
                             username={identifier ?? ''}
+                            titleOverride={payeeTitle}
                             amount={amount}
                             tokenAmount={tokenAmount}
-                            amountNote={t('sendExtraForFees')}
+                            amountWarning={amountWarning}
+                            amountNote={amountNote === undefined ? t('sendExtraForFees') : (amountNote ?? undefined)}
                         />
                     ))}
                 <Tabs
@@ -250,11 +298,17 @@ const RhinoDepositView = ({
 
                 {depositAddressData && !isDepositAddressDataLoading && !isBelowMinDeposit && (
                     <>
-                        <div className="flex items-center justify-center">
+                        <div className="flex items-center justify-center" onClick={onAddressEngaged}>
                             <QRCodeWrapper url={depositAddressData?.depositAddress} />
                         </div>
 
-                        <CopyField text={depositAddressData.depositAddress} />
+                        <CopyField
+                            text={depositAddressData.depositAddress}
+                            onCopy={() => {
+                                onAddressEngaged?.()
+                                onAddressCopy?.()
+                            }}
+                        />
 
                         <Callout priority="attention">
                             <div className="flex flex-col gap-2">
@@ -263,31 +317,33 @@ const RhinoDepositView = ({
                             </div>
                         </Callout>
 
-                        <div className="flex w-full flex-col gap-1">
-                            <div className="flex w-full items-center justify-between">
-                                <div className="flex items-center gap-2">
+                        {!hideDepositLimits && (
+                            <div className="flex w-full flex-col gap-1">
+                                <div className="flex w-full items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <p className="text-body-s text-foreground-secondary">
+                                            {t('minDepositForLabel', { network: amountLimitsTitle })}
+                                        </p>
+                                    </div>
+
                                     <p className="text-body-s text-foreground-secondary">
-                                        {t('minDepositForLabel', { network: amountLimitsTitle })}
+                                        {depositAddressData.minDepositLimitUsd} USD
                                     </p>
                                 </div>
 
-                                <p className="text-body-s text-foreground-secondary">
-                                    {depositAddressData.minDepositLimitUsd} USD
-                                </p>
-                            </div>
+                                <div className="flex w-full items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <p className="text-body-s text-foreground-secondary">
+                                            {t('maxDepositForLabel', { network: amountLimitsTitle })}
+                                        </p>
+                                    </div>
 
-                            <div className="flex w-full items-center justify-between">
-                                <div className="flex items-center gap-2">
                                     <p className="text-body-s text-foreground-secondary">
-                                        {t('maxDepositForLabel', { network: amountLimitsTitle })}
+                                        {depositAddressData.maxDepositLimitUsd} USD
                                     </p>
                                 </div>
-
-                                <p className="text-body-s text-foreground-secondary">
-                                    {depositAddressData.maxDepositLimitUsd} USD
-                                </p>
                             </div>
-                        </div>
+                        )}
 
                         {chainType === 'EVM' && <SupportedEvmNetworksCard />}
                     </>

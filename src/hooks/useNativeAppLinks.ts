@@ -7,6 +7,8 @@ import { setConnectivityAppActive } from '@/utils/connectivity'
 import posthog from 'posthog-js'
 import { captureMessage } from '@/utils/sentry-lazy'
 import { isCapacitor, openExternalUrl, closeInAppBrowser, markInAppBrowserClosed } from '@/utils/capacitor'
+import { hasNativeSession } from '@/utils/auth-token'
+import { hasVerifiedSession } from '@/utils/verified-session'
 import { deepLinkToNativePath, isNativeExportPath, redactNativePath } from '@/utils/native-routes'
 import { BASE_URL } from '@/constants/general.consts'
 import { hasDeepLinkNavigated, markDeepLinkNavigated } from '@/utils/deep-link-state'
@@ -146,25 +148,21 @@ export function useNativeAppLinks() {
                 captureLink(source, url, target, 'dropped')
                 return false
             }
-            // /invite is rewritten to /setup by the mapper (the landing page is
-            // pruned from the native export) — carry the code via the invite
-            // stash, same as the deferred-link restore: it opens signup, and
-            // expires after a day so an existing user re-tapping a friend's
-            // invite is not kept off login. The side effect lives here because
-            // the mapper runs during render.
+            let parsedUrl: URL | null = null
             try {
-                const parsed = new URL(url, 'https://peanut.me')
-                if (parsed.pathname.split('/').filter(Boolean)[0] === 'invite') {
-                    const code = handoffInviteCode(parsed.searchParams.get('code'))
-                    if (code) stashInvite(code, EInviteType.DIRECT, 'deep_link')
-                    const badgeCampaigns = badgeCampaignsFromSearchParams(parsed.searchParams)
-                    if (badgeCampaigns.length > 0) queuePendingBadgeCampaigns(badgeCampaigns, 30)
-                }
+                parsedUrl = new URL(url, 'https://peanut.me')
             } catch {}
+            const isInviteLink = parsedUrl?.pathname.split('/').filter(Boolean)[0] === 'invite'
+            const inviteCode = isInviteLink ? handoffInviteCode(parsedUrl?.searchParams.get('code')) : null
+            const inviteBadgeCampaigns =
+                isInviteLink && parsedUrl ? badgeCampaignsFromSearchParams(parsedUrl.searchParams) : []
+            if (inviteBadgeCampaigns.length > 0) queuePendingBadgeCampaigns(inviteBadgeCampaigns, 30)
             // A landing-page QR that opened the app loaded no web page, so nothing recorded it yet.
-            try {
-                sendMarketingQrAppOpening(new URL(url, 'https://peanut.me'))
-            } catch {}
+            if (parsedUrl) {
+                try {
+                    sendMarketingQrAppOpening(parsedUrl)
+                } catch {}
+            }
             lastDispatchedUrl = url
             lastDispatchedAt = Date.now()
             // Flag first (synchronously): the landing gate's /home replace races
@@ -179,7 +177,44 @@ export function useNativeAppLinks() {
              * native-failure class) must degrade to navigating behind the
              * sheet, never to an eaten tap.
              */
-            void Promise.race([closeInAppBrowser(), new Promise((r) => setTimeout(r, 500))]).finally(() => {
+            const closeBrowser = Promise.race([closeInAppBrowser(), new Promise((r) => setTimeout(r, 500))])
+            if (isInviteLink && parsedUrl) {
+                const inviteUrl = parsedUrl
+                void Promise.all([
+                    hasVerifiedSession() ? Promise.resolve(true) : hasNativeSession().catch(() => false),
+                    closeBrowser,
+                ]).then(([hasStoredSession]) => {
+                    if (disposed) return
+                    let finalTarget = safe
+                    if (hasVerifiedSession()) {
+                        // verified authenticated user: do not stash an invite (avoids self-invite 400s) and
+                        // skip the /setup bounce unless there is a badge campaign to settle there
+                        const explicitRedirect = inviteUrl.searchParams.get('redirect_uri')
+                        const safeExplicit = explicitRedirect ? sanitizeRedirectURL(explicitRedirect) : null
+                        const nonSetupExplicit =
+                            safeExplicit && !/^\/setup(\/|\?|#|$)/.test(safeExplicit) ? safeExplicit : null
+                        if (inviteBadgeCampaigns.length > 0) {
+                            const setupParams = new URLSearchParams()
+                            for (const campaign of inviteBadgeCampaigns) setupParams.append('badge_campaign', campaign)
+                            if (nonSetupExplicit) setupParams.set('redirect_uri', nonSetupExplicit)
+                            finalTarget = `/setup?${setupParams}`
+                        } else {
+                            finalTarget = nonSetupExplicit ?? '/home'
+                        }
+                        markDeepLinkNavigated(finalTarget)
+                    } else if (!hasStoredSession && inviteCode) {
+                        // clearly signed out: stash immediately. when an unverified token is stored
+                        // (cold start or expired jwt), carry ?code= into /setup so setup stashes it
+                        // only if /users/me rejects the session.
+                        stashInvite(inviteCode, EInviteType.DIRECT, 'deep_link')
+                    }
+                    router.push(finalTarget)
+                    captureLink(source, url, finalTarget, 'navigated')
+                })
+                return true
+            }
+            void closeBrowser.finally(() => {
+                if (disposed) return
                 router.push(safe)
                 captureLink(source, url, safe, 'navigated')
             })

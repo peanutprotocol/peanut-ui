@@ -134,7 +134,8 @@ export function useSignupPasskey(username: string) {
     const snapshotRef = useRef(draftSnapshot())
     snapshotRef.current = draftSnapshot()
     const { handleRegister, address, isRegistering } = useZeroDev()
-    const { handleLoginClick, isLoggingIn } = useLogin()
+    // setup/page.tsx owns the post-login redirect and hard-nav fallback on /setup
+    const { handleLoginClick, isLoggingIn } = useLogin({ redirect: false })
     // The user is already in signup here, so the drawer offers no Sign up.
     const { offersRecovery, openRecovery, recoveryDrawer } = useLoginRecovery({ onRetry: () => void logIn() })
     const { deviceType } = useDeviceType()

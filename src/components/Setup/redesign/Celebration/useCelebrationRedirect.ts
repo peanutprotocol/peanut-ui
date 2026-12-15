@@ -16,9 +16,10 @@ export const CELEBRATION_REDIRECT_MS = 4500
  * `celebration:open` and dev's confetti; after 4.5 s, once, demo mode opens /home and everyone else goes where
  * `handleRedirect` sends a new account (an explicit `redirect_uri`, such as a claim link, first). `hold` stops the
  * wait while the screen asks the person where to go (the verify start). `quiet` (after Confirm later) skips the
- * haptic, event and confetti and leaves at once.
+ * haptic, event and confetti and leaves at once. `to` replaces where a new account goes (the gate before the ID
+ * check, on /verify).
  */
-export function useCelebrationRedirect(enabled: boolean, hold = false, quiet = false) {
+export function useCelebrationRedirect(enabled: boolean, hold = false, quiet = false, to?: string) {
     const router = useRouter()
     const { handleRedirect } = useAccountSetup()
     const { track } = useSignupControl()
@@ -43,10 +44,11 @@ export function useCelebrationRedirect(enabled: boolean, hold = false, quiet = f
                 redirecting.current = true
                 // Demo always opens the walkthrough home, even when sign-up came from a deep link.
                 if (isDemoMode()) router.replace('/home')
+                else if (to) router.replace(to)
                 else redirect.current({ isNewAccount: true })
             },
             quiet ? 0 : CELEBRATION_REDIRECT_MS
         )
         return () => clearTimeout(timer)
-    }, [enabled, hold, quiet, router])
+    }, [enabled, hold, quiet, router, to])
 }

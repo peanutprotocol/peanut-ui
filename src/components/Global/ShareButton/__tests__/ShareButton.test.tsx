@@ -451,4 +451,119 @@ describe('ShareButton share sheet', () => {
         expect(onError).not.toHaveBeenCalled()
         expect(mockToastError).not.toHaveBeenCalled()
     })
+
+    it('ignores a second click while a web share sheet is still open, then allows sharing again once it closes', async () => {
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText: jest.fn().mockResolvedValue(undefined) },
+        })
+        let finishShare: (() => void) | undefined
+        const share = jest
+            .fn()
+            .mockImplementationOnce(
+                () =>
+                    new Promise<void>((resolve) => {
+                        finishShare = resolve
+                    })
+            )
+            .mockResolvedValueOnce(undefined)
+        Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+        const onSuccess = jest.fn()
+
+        renderWithIntl(
+            <ShareButton url="https://peanut.me/invite?code=satoshi" onSuccess={onSuccess}>
+                Share invite
+            </ShareButton>
+        )
+        const button = screen.getByRole('button', { name: 'Share invite' })
+        fireEvent.click(button)
+        fireEvent.click(button)
+
+        await waitFor(() => expect(share).toHaveBeenCalledTimes(1))
+        expect(mockToastInfo).toHaveBeenCalledTimes(1)
+
+        finishShare?.()
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+
+        fireEvent.click(button)
+        await waitFor(() => expect(share).toHaveBeenCalledTimes(2))
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(2))
+    })
+
+    it('ignores a second click while a native share sheet is still open', async () => {
+        ;(window as { Capacitor?: unknown }).Capacitor = {
+            isNativePlatform: () => true,
+            isPluginAvailable: (name: string) => name === 'Share',
+        }
+        let finishNativeShare: ((value: unknown) => void) | undefined
+        mockNativeShare
+            .mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        finishNativeShare = resolve
+                    })
+            )
+            .mockResolvedValueOnce({})
+        const onSuccess = jest.fn()
+
+        renderWithIntl(
+            <ShareButton url="https://peanut.me/invite?code=satoshi" onSuccess={onSuccess}>
+                Share invite
+            </ShareButton>
+        )
+        const button = screen.getByRole('button', { name: 'Share invite' })
+        fireEvent.click(button)
+        fireEvent.click(button)
+
+        await waitFor(() => expect(mockNativeShare).toHaveBeenCalledTimes(1))
+        expect(mockNativeClipboardWrite).toHaveBeenCalledTimes(1)
+
+        finishNativeShare?.({})
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+
+        fireEvent.click(button)
+        await waitFor(() => expect(mockNativeShare).toHaveBeenCalledTimes(2))
+    })
+
+    it('releases the native share guard after the app backgrounds and returns so a dropped activityResult never deadlocks the button', async () => {
+        ;(window as { Capacitor?: unknown }).Capacitor = {
+            isNativePlatform: () => true,
+            isPluginAvailable: (name: string) => name === 'Share',
+        }
+        // first native share hangs forever (simulates android singleTask dropping activityResult)
+        mockNativeShare.mockImplementationOnce(() => new Promise(() => {})).mockResolvedValueOnce({})
+        const originalVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState')
+        const setVisibility = (state: DocumentVisibilityState) => {
+            Object.defineProperty(document, 'visibilityState', { configurable: true, value: state })
+            document.dispatchEvent(new Event('visibilitychange'))
+        }
+
+        try {
+            setVisibility('visible')
+            const onSuccess = jest.fn()
+            renderWithIntl(
+                <ShareButton url="https://peanut.me/invite?code=satoshi" onSuccess={onSuccess}>
+                    Share invite
+                </ShareButton>
+            )
+            const button = screen.getByRole('button', { name: 'Share invite' })
+
+            fireEvent.click(button)
+            await waitFor(() => expect(mockNativeShare).toHaveBeenCalledTimes(1))
+
+            // still blocked before the app hides and resumes
+            fireEvent.click(button)
+            expect(mockNativeShare).toHaveBeenCalledTimes(1)
+
+            // user shares in another app and returns to peanut
+            setVisibility('hidden')
+            setVisibility('visible')
+
+            fireEvent.click(button)
+            await waitFor(() => expect(mockNativeShare).toHaveBeenCalledTimes(2))
+            await waitFor(() => expect(onSuccess).toHaveBeenCalledWith('native_share'))
+        } finally {
+            restoreProperty(document, 'visibilityState', originalVisibility)
+        }
+    })
 })
