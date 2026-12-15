@@ -27,6 +27,7 @@ import { mayHoldSession } from '@/utils/auth-token'
 import { hasKeepWebCookie, isKeepWebLink } from '@/utils/migration.utils'
 import { KEEP_WEB_COOKIE } from '@/constants/migration.consts'
 import { getStoredRedirect, getValidRedirectUrl } from '@/utils/general.utils'
+import { consumePostAuthRedirect } from '@/services/post-auth-redirect'
 import { handoffInviteCode } from '@/utils/invite-handoff'
 import { useSearchParams } from 'next/navigation'
 import { useSetupCountrySignals } from '@/features/setup/useSetupCountrySignals'
@@ -60,6 +61,10 @@ import {
 } from '@/features/setup/signup-draft'
 import { flushPendingSignupAnswers } from '@/features/setup/saveSignupAnswers'
 import { SETUP_FEATURE_SCREENS } from '@/features/setup/filterSetupSteps'
+
+function isSetupPath(path: string): boolean {
+    return /^\/setup(\/|\?|#|$)/.test(path)
+}
 
 function setupTargetMatchesSearchParams(target: string | null, searchParamsString: string): boolean {
     if (!target) return false
@@ -164,6 +169,8 @@ function SetupPageContent() {
     const progressRestored = useRef(false)
     const progressOwned = useRef(false)
     const handledIdentity = useRef(signedInUserId)
+    const sawLoggedOut = useRef(false)
+    const signedInOnSetup = useRef(false)
     const registrationIdentity = useRef<string | undefined>(undefined)
     const restoredDraft = useRef<SignupDraft | null>(null)
     const [draftReady, setDraftReady] = useState(false)
@@ -565,6 +572,7 @@ function SetupPageContent() {
             return
         }
         if (handledIdentity.current === signedInUserId) return
+        const previousIdentity = handledIdentity.current
         handledIdentity.current = signedInUserId
         if (
             !signedInUserId ||
@@ -572,6 +580,10 @@ function SetupPageContent() {
             readSignupDraft()?.userId === signedInUserId
         )
             return
+        // a login or account switch that happened on /setup must consume the stored post-auth redirect
+        if (sawLoggedOut.current || previousIdentity !== undefined) {
+            signedInOnSetup.current = true
+        }
         discardSignupDraft()
         restoredDraft.current = null
         resetSetupFlow()
@@ -630,14 +642,14 @@ function SetupPageContent() {
             // hasAppAccess=false profile must not resurrect the retired
             // waitlist or offer to replace an already-created account.
             //
-            // A completed account still honours an explicit redirect_uri: a
-            // link that sends it here on the way to a page (/add-money) must
-            // reach that page, not /home. Only the explicit param counts;
-            // stored redirect state is left alone. A redirect back into /setup
-            // would keep this page mounted behind its loader, so it goes home.
+            // A completed account that arrived already signed in honours only an
+            // explicit redirect_uri so stale localStorage redirects cannot hijack
+            // a bare /setup visit. A login that just happened on /setup consumes
+            // the stored post-auth redirect (e.g. a /rewards push or deep link).
+            // A redirect back into /setup would keep this page mounted behind its
+            // loader, so it falls back to /home.
+            const isFreshLogin = isInitialSessionCheck && (signedInOnSetup.current || sawLoggedOut.current)
             const explicitRedirect = new URLSearchParams(searchParamsString).get('redirect_uri')
-            const safeRedirect = explicitRedirect ? getValidRedirectUrl(explicitRedirect, '/home') : '/home'
-            const signedInExit = safeRedirect.startsWith('/setup') ? '/home' : safeRedirect
             /*
              * A reload mid-signup (a deploy's service worker, chunk recovery,
              * pull to refresh) or an app restart lands here signed in without
@@ -655,6 +667,14 @@ function SetupPageContent() {
             if (resume) resumeSignup.current = true
             const exitSignedIn = () => {
                 if (!resume) {
+                    signedInOnSetup.current = false
+                    sawLoggedOut.current = false
+                    const target = isFreshLogin
+                        ? consumePostAuthRedirect(explicitRedirect).destination
+                        : explicitRedirect
+                          ? getValidRedirectUrl(explicitRedirect, '/home')
+                          : '/home'
+                    const signedInExit = isSetupPath(target) ? '/home' : target
                     setLeavingFor(signedInExit)
                     router.replace(signedInExit)
                     return
@@ -726,9 +746,14 @@ function SetupPageContent() {
                 exitSignedIn()
                 return
             }
-            posthog.capture(ANALYTICS_EVENTS.SIGNUP_EXISTING_SESSION_CONTINUED, { auto: true })
+            if (!isFreshLogin) {
+                posthog.capture(ANALYTICS_EVENTS.SIGNUP_EXISTING_SESSION_CONTINUED, { auto: true })
+            }
             exitSignedIn()
             return
+        }
+        if (isInitialSessionCheck) {
+            sawLoggedOut.current = true
         }
     }, [
         sessionChecked,
@@ -744,6 +769,27 @@ function SetupPageContent() {
         registrationInProgress,
         signedInUserId,
         resetSetupFlow,
+    ])
+
+    // only stash url invite params once we know the visitor is signed out; an
+    // already-signed-in user landing on /setup?code= must never stash an invite
+    useEffect(() => {
+        if (isFetchingUser || profileFetchFailed || signedInUserId || user?.user?.username) return
+        const codeFromUrl = handoffInviteCode(inviteCodeParam)
+        if (codeFromUrl) {
+            const inviteType =
+                inviteTypeParam === EInviteType.PAYMENT_LINK ? EInviteType.PAYMENT_LINK : EInviteType.DIRECT
+            stashInvite(codeFromUrl, inviteType, 'deep_link')
+        }
+        stashAcquisitionInvite(acquisitionInviteParam)
+    }, [
+        isFetchingUser,
+        profileFetchFailed,
+        signedInUserId,
+        user?.user?.username,
+        inviteCodeParam,
+        inviteTypeParam,
+        acquisitionInviteParam,
     ])
 
     useEffect(() => {
@@ -782,20 +828,6 @@ function SetupPageContent() {
             // Why not the campaignTag cookie: retryable campaign acquisition can
             // intentionally persist for 30 days. Using it as onboarding state would
             // route a returning user past Landing onto Signup (regression from PR #2346).
-            /*
-             * ?code= arrives from an /invite deep link (native maps
-             * peanut.me/invite?code=X here — see native-routes.ts). Stash it
-             * like the web InvitesPage does, so it survives the multi-step
-             * signup and reaches registration. A bare code is DIRECT; the
-             * browser handoff also names a PAYMENT_LINK invite's type.
-             */
-            const codeFromUrl = handoffInviteCode(inviteCodeParam)
-            if (codeFromUrl) {
-                const inviteType =
-                    inviteTypeParam === EInviteType.PAYMENT_LINK ? EInviteType.PAYMENT_LINK : EInviteType.DIRECT
-                stashInvite(codeFromUrl, inviteType, 'deep_link')
-            }
-            stashAcquisitionInvite(acquisitionInviteParam)
             // Only a chosen invite skips Landing's Log In; a passive tracked-link inviter does not.
             const hasChosenInvite = readInviteIntent() === 'explicit'
             // Web signup is closed (Landing hides Sign up), so the

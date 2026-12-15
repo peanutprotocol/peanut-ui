@@ -72,6 +72,11 @@ jest.mock('@/utils/deferred-link', () => ({
     applyDeferredPayload: jest.fn(() => ({ dest: null, locale: null })),
 }))
 
+const mockHasNativeSession = jest.fn(() => Promise.resolve(false))
+jest.mock('@/utils/auth-token', () => ({
+    hasNativeSession: () => mockHasNativeSession(),
+}))
+
 const mockSendMarketingQrAppOpening = jest.fn()
 jest.mock('@/features/marketing-qr/appOpening', () => ({
     sendMarketingQrAppOpening: (...args: unknown[]) => mockSendMarketingQrAppOpening(...args),
@@ -85,6 +90,8 @@ beforeEach(() => {
     jest.clearAllMocks()
     __resetConnectivityForTests()
     launchUrl = undefined
+    mockHasNativeSession.mockReset()
+    mockHasNativeSession.mockResolvedValue(false)
     // Module state + the launch-url guard outlive a test: without these resets
     // an earlier test's navigation suppresses the next test's launch dispatch.
     resetDeepLinkStateForTests()
@@ -328,6 +335,59 @@ describe('launch-url replay guard', () => {
         )
         expect(mockQueuePendingBadgeCampaigns).toHaveBeenCalledTimes(1)
         expect(mockQueuePendingBadgeCampaigns).toHaveBeenCalledWith(['bug_whisperer'], 30)
+    })
+
+    // PostHog 01a27027: already-logged-in user cold-starting from an invite link must not bounce
+    // through /setup or stash the invite (which triggered invite_accept_failed 400).
+    it('routes an already-logged-in cold-start invite directly to /home without stashing', async () => {
+        mockHasNativeSession.mockResolvedValue(true)
+        launchUrl = 'https://peanut.me/invite?code=alice'
+
+        renderHook(() => useNativeAppLinks())
+
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/home'))
+        expect(push).not.toHaveBeenCalledWith(expect.stringContaining('/setup'))
+        expect(stashInvite).not.toHaveBeenCalled()
+    })
+
+    // PostHog 01a27297: already-logged-in user tapping their own shared invite link (app_url_open)
+    // must land on /home directly without bouncing through /setup or stashing the self-invite.
+    it('routes an already-logged-in warm-start self-invite directly to /home without stashing', async () => {
+        mockHasNativeSession.mockResolvedValue(true)
+        renderHook(() => useNativeAppLinks())
+
+        const addListener = App.addListener as jest.Mock
+        await waitFor(() => expect(addListener.mock.calls.some(([name]) => name === 'appUrlOpen')).toBe(true))
+        const onAppUrlOpen = addListener.mock.calls.find(([name]) => name === 'appUrlOpen')![1] as (e: {
+            url: string
+        }) => void
+
+        act(() => onAppUrlOpen({ url: 'https://peanut.me/invite?code=selfuser' }))
+
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/home'))
+        expect(push).not.toHaveBeenCalledWith(expect.stringContaining('/setup'))
+        expect(stashInvite).not.toHaveBeenCalled()
+    })
+
+    it('honours a safe redirect_uri on an invite link for an already-logged-in user without stashing', async () => {
+        mockHasNativeSession.mockResolvedValue(true)
+        launchUrl = 'https://peanut.me/invite?code=alice&redirect_uri=%2Frewards'
+
+        renderHook(() => useNativeAppLinks())
+
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/rewards'))
+        expect(stashInvite).not.toHaveBeenCalled()
+    })
+
+    it('settles badge campaigns for an already-logged-in invite without stashing or forwarding code', async () => {
+        mockHasNativeSession.mockResolvedValue(true)
+        launchUrl = 'https://peanut.me/invite?code=alice&badge_campaign=bug_whisperer'
+
+        renderHook(() => useNativeAppLinks())
+
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/setup?badge_campaign=bug_whisperer'))
+        expect(mockQueuePendingBadgeCampaigns).toHaveBeenCalledWith(['bug_whisperer'], 30)
+        expect(stashInvite).not.toHaveBeenCalled()
     })
 
     it('stamps the launch url even when RootRedirect already routed it, so a webview reload cannot replay it', async () => {

@@ -17,6 +17,7 @@ import { act, render, renderHook, screen, waitFor } from '@testing-library/react
 // init registers the permission listener once per module; kept here because
 // clearAllMocks wipes the call log between tests
 let mockPermissionListener: ((permissionState: string) => void) | undefined
+let mockClickListener: ((payload: { deepLink?: string; additionalData: Record<string, unknown> }) => void) | undefined
 const mockAdapter = {
     init: jest.fn().mockResolvedValue(undefined),
     login: jest.fn().mockResolvedValue(undefined),
@@ -29,7 +30,12 @@ const mockAdapter = {
         return () => {}
     }),
     onSubscriptionChange: jest.fn(() => () => {}),
-    onNotificationClick: jest.fn(() => () => {}),
+    onNotificationClick: jest.fn(
+        (listener: (payload: { deepLink?: string; additionalData: Record<string, unknown> }) => void) => {
+            mockClickListener = listener
+            return () => {}
+        }
+    ),
     onNotificationReceived: jest.fn(() => () => {}),
 }
 jest.mock('@/services/onesignal', () => ({
@@ -349,6 +355,25 @@ describe('useNotifications money-moment triggers (TASK-23251)', () => {
         // the ask got no answer of its own (no Notification API here), so the change event carries its trigger
         expect(capturedWith('notification_permission_granted')).toEqual([
             { trigger: DEPOSIT_INTENT, via: 'change', previous_permission: null },
+        ])
+    })
+
+    it('records the redacted deep-link target family on notification_clicked (TASK-25891)', async () => {
+        await renderInitialized()
+        act(() => {
+            mockClickListener?.({
+                deepLink: 'https://peanut.me/home',
+                additionalData: { deepLink: '/rewards?msg=rewards.reward_notice' },
+            })
+            mockClickListener?.({
+                deepLink: 'https://peanut.me/receipt/secret-tx-id?kind=send',
+                additionalData: {},
+            })
+        })
+
+        expect(capturedWith('notification_clicked')).toEqual([
+            expect.objectContaining({ target: '/rewards', msg: 'rewards.reward_notice' }),
+            expect.objectContaining({ target: 'https://peanut.me/receipt/:id' }),
         ])
     })
 })

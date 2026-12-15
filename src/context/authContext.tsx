@@ -222,14 +222,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         void flushPendingSignupAnswers(userId)
 
         let cancelled = false
-        void settlePendingInviteAttribution(userId).then(async (outcome) => {
-            if (cancelled || outcome.status !== 'attributed') return
-            try {
-                await fetchUser()
-            } catch (error) {
-                captureException(error, { tags: { error_type: 'invite_profile_refresh_failed' } })
+        void settlePendingInviteAttribution(userId, 'session', { username: user?.user.username }).then(
+            async (outcome) => {
+                if (cancelled || outcome.status !== 'attributed') return
+                try {
+                    await fetchUser()
+                } catch (error) {
+                    captureException(error, { tags: { error_type: 'invite_profile_refresh_failed' } })
+                }
             }
-        })
+        )
 
         const badgeCampaigns = getPendingBadgeCampaigns()
         if (badgeCampaigns.length > 0) {
@@ -254,7 +256,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return () => {
             cancelled = true
         }
-    }, [user?.user.userId, fetchUser])
+    }, [user?.user.userId, user?.user.username, fetchUser])
 
     const legacy_fetchUser = useCallback(
         async (options?: { throwOnError?: boolean }) => {
