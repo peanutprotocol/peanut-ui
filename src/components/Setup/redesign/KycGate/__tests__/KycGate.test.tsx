@@ -329,7 +329,8 @@ describe('KycGateCheckout', () => {
         expect(mockSendMoney).toHaveBeenCalledTimes(1)
     })
 
-    test('short-settled payment shows shortDeposit card and hides balance re-pay', () => {
+    test('short-settled payment shows shortDeposit card, offers remaining $0.50 top-up, and holds until paidUsd rises', async () => {
+        const onPaid = jest.fn()
         wrap(
             <KycGateCheckout
                 gate={{
@@ -344,10 +345,44 @@ describe('KycGateCheckout', () => {
                 chargeId="chg-short"
                 spendableUsd={25}
                 onBack={jest.fn()}
-                onPaid={jest.fn()}
+                onPaid={onPaid}
             />
         )
         expect(screen.getByTestId('rhino-short-deposit')).toHaveTextContent('9.5/10')
+        const payBtn = screen.getByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+        expect(payBtn).toHaveTextContent('Pay $0.50 from balance')
+        fireEvent.click(payBtn)
+
+        // Top-up sends remaining 0.5 and stays held in confirming state while paidUsd is still 9.5.
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+        expect(mockSendMoney).toHaveBeenCalledWith(
+            '0x1111111111111111111111111111111111111111',
+            '0.5',
+            expect.objectContaining({ kind: 'REQUEST_PAY', chargeId: 'chg-short' })
+        )
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+    })
+
+    test('FAILED/CANCELLED charge hides both payment methods and shows support message', () => {
+        wrap(
+            <KycGateCheckout
+                gate={{
+                    required: true,
+                    mode: 'payment',
+                    requiredUsd: 10,
+                    depositedUsd: 0,
+                    paymentStatus: 'CANCELLED',
+                    chargeId: 'chg-cancelled',
+                }}
+                chargeId="chg-cancelled"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        expect(screen.getByTestId('kyc-gate-terminal-error')).toHaveTextContent('Please contact support')
+        expect(screen.queryByTestId('rhino-deposit-mock')).not.toBeInTheDocument()
         expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
     })
 

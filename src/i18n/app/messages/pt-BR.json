@@ -1342,7 +1342,8 @@
                 "confirming": "Confirmando pagamento…",
                 "loadFailed": "Não foi possível carregar os dados do pagamento.",
                 "retry": "Tentar de novo",
-                "payFailed": "Não foi possível concluir o pagamento. Tente novamente ou envie de outra carteira."
+                "payFailed": "Não foi possível concluir o pagamento. Tente novamente ou envie de outra carteira.",
+                "terminalFailed": "Não foi possível concluir o pagamento para desbloquear sua conta. Entre em contato com o suporte."
             },
             "notNow": "Agora não"
         },
