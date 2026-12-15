@@ -6,6 +6,7 @@ import { useDeviceType } from '../useGetDeviceType'
 import { USER } from '@/constants/query.consts'
 import { apiFetch } from '@/utils/api-fetch'
 import { clearAuthToken, getAuthToken, getClearEpoch, setAuthToken } from '@/utils/auth-token'
+import { setSessionVerified } from '@/utils/verified-session'
 import { isDemoMode } from '@/utils/demo'
 import { normalizeUserProfile, type UserProfileWire } from '@/utils/residence-profile'
 import { parseUserProfile } from '@/services/user-profile'
@@ -56,6 +57,7 @@ export const useUserQuery = (dependsOn: boolean = true) => {
                 fallbackMessage: 'The user profile has the wrong shape.',
             })
             if (!decoded.ok) return null
+            setSessionVerified(Boolean(decoded.data.profile))
             return decoded.data.profile ? normalizeUserProfile(decoded.data.profile) : null
         }
 
@@ -112,6 +114,7 @@ export const useUserQuery = (dependsOn: boolean = true) => {
                 delete payload.token
             }
 
+            setSessionVerified(Boolean(payload))
             if (payload) {
                 // Was: hitUserMetric(userData.user.userId, 'login', ...) → POST /users/:id/metrics/login.
                 // DB `user_metrics` table deprecated 2026-04-24; analytics is PostHog's job.
@@ -152,6 +155,7 @@ export const useUserQuery = (dependsOn: boolean = true) => {
                 throw new Error('auth token rotated mid-request')
             }
             clearAccountQueries(queryClient)
+            setSessionVerified(false)
             await clearAuthToken()
             return null
         }
