@@ -32,8 +32,8 @@ export function VerificationIdCheck() {
     const t = useTranslations('verification.screen')
     const tRoot = useTranslations()
     const router = useRouter()
-    const { user } = useOptionalAuth()
-    const gate = user?.kycDepositGate
+    const auth = useOptionalAuth()
+    const gate = auth?.user?.kycDepositGate
     const { identity, isTerminalFailure } = useIdentityVerification()
     const stage = idCheckStage(identity, isTerminalFailure)
     const progress = useIdCheckProgress(stage === 'not_started' || stage === 'part_way')
