@@ -121,6 +121,11 @@
             "addMoneyRoutesNoBank": "Crypto from any wallet",
             "verifyIdentity": "Verify identity",
             "verifyIdentityNote": "One-time ID check",
+            "verifyIdentityDepositFirst": "After the {amount} deposit",
+            "verifyIdentityDepositMore": "After {left} more",
+            "verifyIdentityPaymentFirst": "After a one-time {amount} payment",
+            "addMoneyGateNote": "{amount} unlocks the account",
+            "addMoneyGateMore": "{left} more unlocks the account",
             "firstPaymentCardNote": "Get the card or pay a QR",
             "firstPaymentQrNote": "Pay a QR code",
             "firstPaymentCardOnlyNote": "Get the Peanut Card",
@@ -1307,6 +1312,40 @@
             "remindLater": "Remind me later",
             "remindSet": "We'll remind you tomorrow at {at, time, short}.",
             "remindFailed": "We couldn’t set the reminder. You can verify from Home any time."
+        },
+        "kycGate": {
+            "deposit": {
+                "title": "Add {amount} first",
+                "titleMore": "Add {left} more",
+                "body": "Because so many people joined recently, we’re temporarily asking for a deposit before you can unlock your account.",
+                "line": "It’s your money. It stays in your balance.",
+                "cta": "Add {amount}",
+                "ctaMore": "Add {left} more"
+            },
+            "payment": {
+                "title": "Pay {amount} first",
+                "body": "Because so many people joined recently, we’re temporarily asking for a one-time payment before you can unlock your account.",
+                "line": "A one-time {amount} payment.",
+                "cta": "Pay {amount}"
+            },
+            "unlocked": {
+                "title": "Account unlocked",
+                "depositBody": "The {amount} is in your balance, and it is still yours.",
+                "paymentBody": "The one-time {amount} payment went through. Thank you.",
+                "next": "Next: the one-time ID check."
+            },
+            "checkout": {
+                "title": "Pay {amount} to Peanut",
+                "payee": "Peanut",
+                "fromBalance": "Pay {amount} from balance",
+                "balance": "Peanut balance: {balance}",
+                "confirming": "Confirming payment…",
+                "loadFailed": "Couldn’t load payment details.",
+                "retry": "Try again",
+                "payFailed": "Payment couldn’t be completed. Try again or send from another wallet.",
+                "terminalFailed": "Payment failed. Contact support."
+            },
+            "notNow": "Not now"
         },
         "iosCopy": {
             "invite": {

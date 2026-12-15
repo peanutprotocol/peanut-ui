@@ -837,6 +837,18 @@
             "remindSet": "Te lo vamos a recordar mañana a las {at, time, short}.",
             "remindFailed": "No pudimos programar el recordatorio. Podés verificar cuando quieras desde Inicio."
         },
+        "kycGate": {
+            "deposit": {
+                "title": "Agregá {amount} primero"
+            },
+            "payment": {
+                "title": "Pagá {amount} primero"
+            },
+            "checkout": {
+                "payFailed": "No se pudo completar el pago. Intentá de nuevo o enviá desde otra wallet.",
+                "terminalFailed": "El pago falló. Contactá a soporte."
+            }
+        },
         "iosCopy": {
             "invite": {
                 "offer": "Pagá con la tarjeta o con QR y ganá puntos con tus pagos.",

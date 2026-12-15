@@ -8,6 +8,7 @@ import { LoadFailed, VerificationOutage } from '@/features/paperwork-verificatio
 import { ResidenceNotSupportedScreen } from '@/features/paperwork-verification/components/ResidenceNotSupportedScreen'
 import { FeatureReverificationFlow } from '@/features/paperwork-verification/FeatureReverificationFlow'
 import { useSafeBack } from '@/hooks/useSafeBack'
+import { useKycGateScreen } from '@/components/Setup/redesign/KycGate/useKycGateScreen'
 import { AddFeatureFlow } from '@/features/paperwork-verification/AddFeatureFlow'
 import { IdentityRestartFlow } from '@/features/paperwork-verification/IdentityRestartFlow'
 import { PaperworkVerificationFlow } from '@/features/paperwork-verification/PaperworkVerificationFlow'
@@ -50,7 +51,10 @@ function VerifyPage() {
     const openRestart = !leavingRestart && (latchedRestart || shouldEnterOpenRestart)
     const exit = useSafeBack('/home')
     const degraded = useKycDegraded()
+    // the gate before the account is unlocked: every start of the ID check lands on it while it applies
+    const gateScreen = useKycGateScreen(exit)
     if (reason === 'residence_not_supported') return <ResidenceNotSupportedScreen onBack={exit} />
+    if (gateScreen) return gateScreen
     if (degraded) {
         // The flow the user was opening, as the flow itself would report it.
         const tracking: PaperworkVerificationTrackingContext =

@@ -28,6 +28,8 @@ interface UserCardBaseProps {
     tokenAmount?: string
     /** request_fulfilment: one line under the amount, e.g. that wallet fees come on top */
     amountNote?: string
+    /** Overrides the default action-prefixed title (e.g. "Peanut" instead of "Sending Peanut"). */
+    titleOverride?: string
     amountCollected?: number
     isRequestPot?: boolean
     /** A request sent with no amount: the person paying chooses it. */
@@ -55,6 +57,7 @@ const UserCard = ({
     amount,
     tokenAmount,
     amountNote,
+    titleOverride,
     amountCollected,
     isRequestPot,
     isOpenAmount,
@@ -72,18 +75,20 @@ const UserCard = ({
 
     const getTitle = useCallback(() => {
         const icon = getIcon()
-        let title = ''
-        if (type === 'send') title = t('userCard.sendingMoneyTo')
-        if (type === 'request') title = t('userCard.requestingMoneyFrom')
-        if (type === 'received_link') title = t('userCard.youReceived')
-        if (type === 'request_pay') title = t('userCard.isRequesting', { name: fullName ?? username })
-        if (type === 'request_fulfilment') title = t('userCard.sendingTo', { name: fullName ?? username })
+        let title = titleOverride ?? ''
+        if (!titleOverride) {
+            if (type === 'send') title = t('userCard.sendingMoneyTo')
+            if (type === 'request') title = t('userCard.requestingMoneyFrom')
+            if (type === 'received_link') title = t('userCard.youReceived')
+            if (type === 'request_pay') title = t('userCard.isRequesting', { name: fullName ?? username })
+            if (type === 'request_fulfilment') title = t('userCard.sendingTo', { name: fullName ?? username })
+        }
         return (
             <div className="flex items-center gap-2 text-body-xs text-foreground-secondary">
                 {icon && <Icon name={icon} size={16} />} {title}
             </div>
         )
-    }, [type, fullName, username, t])
+    }, [type, fullName, username, titleOverride, t])
 
     const getAddressLinkTitle = () => {
         if (isOpenAmount) return t('userCard.yourChoice')

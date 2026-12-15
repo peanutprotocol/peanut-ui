@@ -1,0 +1,925 @@
+/** @jest-environment jsdom */
+import React from 'react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { NextIntlClientProvider } from 'next-intl'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
+import posthog from 'posthog-js'
+import enMessages from '@/i18n/app/messages/en.json'
+import { AppLocaleContext } from '@/i18n/app/locale-context'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import { SetupShell } from '@/components/Setup/redesign/shell/SetupShell'
+import {
+    formatGateUsd,
+    gatePaymentLeft,
+    gateUsdLeft,
+    kycGateMode,
+    type KycGate,
+} from '@/features/paperwork-verification/kycGate'
+import { identityStartRefusalPath } from '@/features/paperwork-verification/paperworkVerificationEntry'
+import { KycGateScreen } from '../KycGateScreen'
+import { KycGateUnlockedScreen } from '../KycGateUnlockedScreen'
+import { KycGateCheckout } from '../KycGateCheckout'
+import { KycGateIntro } from '../KycGateIntro'
+import { useKycGateScreen } from '../useKycGateScreen'
+
+jest.mock('posthog-js', () => ({
+    __esModule: true,
+    default: { capture: jest.fn() },
+}))
+
+jest.mock('framer-motion', () => require('../../Accounts/__tests__/framerMock').framerMotionForShell())
+
+jest.mock('../KycGateArt', () => ({
+    KycGateArt: ({ scene }: { scene: string }) => <div data-testid={`kyc-gate-art-${scene}`} />,
+}))
+
+const mockSendMoney = jest.fn()
+const mockRecordPayment = jest.fn()
+const mockGetCharge = jest.fn()
+const mockCreateFulfilmentAddress = jest.fn()
+const mockFetchUser = jest.fn()
+let mockGate: KycGate | undefined
+
+jest.mock('@/context/authContext', () => ({
+    useAuth: () => ({
+        fetchUser: mockFetchUser,
+        user: mockGate ? { user: { userId: 'user-1' }, kycDepositGate: mockGate } : { user: { userId: 'user-1' } },
+    }),
+    useOptionalAuth: () =>
+        mockGate
+            ? { user: { user: { userId: 'user-1' }, kycDepositGate: mockGate } }
+            : { user: { user: { userId: 'user-1' } } },
+}))
+
+jest.mock('@/hooks/wallet/useWallet', () => ({
+    useWallet: () => ({
+        address: '0x2222222222222222222222222222222222222222',
+        sendMoney: mockSendMoney,
+        availableSpendableBalance: 0n,
+        isSpendableBalanceReady: true,
+        isSpendableBalanceSettled: true,
+    }),
+}))
+
+jest.mock('@/features/payments/shared/hooks/usePaymentRecorder', () => ({
+    usePaymentRecorder: () => ({
+        recordPayment: mockRecordPayment,
+        isRecording: false,
+        error: null,
+        payment: null,
+        reset: jest.fn(),
+    }),
+}))
+
+jest.mock('@/services/charges', () => ({
+    chargesApi: {
+        get: (...args: unknown[]) => mockGetCharge(...args),
+    },
+}))
+
+jest.mock('@/services/rhino', () => ({
+    rhinoApi: {
+        createRequestFulfilmentAddress: (...args: unknown[]) => mockCreateFulfilmentAddress(...args),
+    },
+}))
+
+jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
+    __esModule: true,
+    default: (props: {
+        headerTitle: string
+        payeeTitle?: string
+        depositAddressData?: unknown
+        isConfirming?: boolean
+        readStatusNow?: boolean
+        shortDeposit?: { received: string; asked: string }
+        onStatusChange?: (status: string, isStatusRead?: boolean) => void
+        onAddressEngaged?: () => void
+        onSuccess: (amount: number) => void
+    }) => (
+        <div
+            data-testid="rhino-deposit-mock"
+            data-has-address={String(Boolean(props.depositAddressData))}
+            data-read-now={String(Boolean(props.readStatusNow))}
+        >
+            <span>{props.headerTitle}</span>
+            <span data-testid="rhino-payee-title">{props.payeeTitle}</span>
+            {props.isConfirming && <span data-testid="rhino-confirming">confirming</span>}
+            {props.shortDeposit && (
+                <span data-testid="rhino-short-deposit">
+                    {props.shortDeposit.received}/{props.shortDeposit.asked}
+                </span>
+            )}
+            <button type="button" onClick={() => props.onAddressEngaged?.()}>
+                Simulate address engaged
+            </button>
+            <button type="button" onClick={() => props.onStatusChange?.('not_started')}>
+                Simulate Rhino not_started
+            </button>
+            <button type="button" onClick={() => props.onStatusChange?.('not_started', true)}>
+                Simulate Rhino not_started read
+            </button>
+            <button type="button" onClick={() => props.onStatusChange?.('loading')}>
+                Simulate Rhino loading
+            </button>
+            <button type="button" onClick={() => props.onStatusChange?.('completed')}>
+                Simulate Rhino completed
+            </button>
+            <button type="button" onClick={() => props.onStatusChange?.('failed')}>
+                Simulate Rhino failed
+            </button>
+            <button type="button" onClick={() => props.onSuccess(10)}>
+                Simulate external payment
+            </button>
+        </div>
+    ),
+}))
+
+jest.mock('@/components/Setup/redesign/VerifyStart/useRemindLater', () => ({
+    useRemindLater: () => jest.fn(),
+}))
+
+function Providers({ children, withShell = false }: { children: React.ReactNode; withShell?: boolean }) {
+    const [queryClient] = React.useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }))
+    const content = withShell ? <SetupShell screenId="advantage-control">{children}</SetupShell> : children
+    return (
+        <QueryClientProvider client={queryClient}>
+            <AppLocaleContext.Provider value={{ locale: 'en', setLocale: jest.fn() }}>
+                <NextIntlClientProvider locale="en" messages={enMessages}>
+                    <NuqsTestingAdapter>{content}</NuqsTestingAdapter>
+                </NextIntlClientProvider>
+            </AppLocaleContext.Provider>
+        </QueryClientProvider>
+    )
+}
+
+function wrap(ui: React.ReactElement, withShell = false) {
+    return render(<Providers withShell={withShell}>{ui}</Providers>)
+}
+
+function UseKycGateScreenHarness({ onExit }: { onExit: () => void }) {
+    const node = useKycGateScreen(onExit)
+    return <div data-testid="harness">{node ?? <span data-testid="normal-verify">normal-verify</span>}</div>
+}
+
+describe('kycGate helpers', () => {
+    test('defaults mode to deposit and calculates remaining USD', () => {
+        expect(kycGateMode({ required: true, requiredUsd: 10, depositedUsd: 0 })).toBe('deposit')
+        expect(kycGateMode({ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0 })).toBe('payment')
+        expect(formatGateUsd(10)).toBe('$10')
+        expect(gateUsdLeft({ required: true, requiredUsd: 10, depositedUsd: 6 })).toBe(4)
+        expect(gateUsdLeft({ required: true, requiredUsd: 10, depositedUsd: 12 })).toBe(0)
+        expect(
+            gatePaymentLeft({ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, paidUsd: 9.5 })
+        ).toBe(0.5)
+    })
+
+    test('maps DEPOSIT_REQUIRED refusal code to /verify', () => {
+        expect(identityStartRefusalPath('DEPOSIT_REQUIRED')).toBe('/verify')
+    })
+})
+
+describe('KycGateScreen', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+    })
+
+    test('deposit arm: renders copy, hides Not now by default, and fires analytics', () => {
+        const onContinue = jest.fn()
+        wrap(
+            <KycGateScreen
+                gate={{ required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0 }}
+                onContinue={onContinue}
+                onLater={jest.fn()}
+            />,
+            true
+        )
+
+        expect(screen.getByRole('heading', { name: 'Add $10 first' })).toBeInTheDocument()
+        expect(screen.getByText('It’s your money. It stays in your balance.')).toBeInTheDocument()
+        expect(screen.queryByTestId('kyc-gate-not-now')).not.toBeInTheDocument()
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_SHOWN, {
+            arm: 'deposit',
+            required_usd: 10,
+            partly: false,
+        })
+
+        fireEvent.click(screen.getByTestId('kyc-gate-continue'))
+        expect(onContinue).toHaveBeenCalledTimes(1)
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_CTA_TAPPED, {
+            arm: 'deposit',
+            required_usd: 10,
+        })
+    })
+
+    test('deposit arm partly funded: asks for remaining amount', () => {
+        wrap(
+            <KycGateScreen
+                gate={{ required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 6 }}
+                onContinue={jest.fn()}
+            />,
+            true
+        )
+        expect(screen.getByRole('heading', { name: 'Add $4 more' })).toBeInTheDocument()
+    })
+
+    test('payment arm: renders copy and respects allowSkip flag', () => {
+        const onLater = jest.fn()
+        const { rerender } = wrap(
+            <KycGateScreen
+                gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: 'chg-1' }}
+                onContinue={jest.fn()}
+                onLater={onLater}
+            />,
+            true
+        )
+        expect(screen.getByRole('heading', { name: 'Pay $10 first' })).toBeInTheDocument()
+        expect(screen.getByText('A one-time $10 payment.')).toBeInTheDocument()
+        expect(screen.queryByTestId('kyc-gate-not-now')).not.toBeInTheDocument()
+
+        rerender(
+            <Providers withShell>
+                <KycGateScreen
+                    gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: 'chg-1' }}
+                    allowSkip
+                    onContinue={jest.fn()}
+                    onLater={onLater}
+                />
+            </Providers>
+        )
+        const notNow = screen.getByTestId('kyc-gate-not-now')
+        fireEvent.click(notNow)
+        expect(onLater).toHaveBeenCalledTimes(1)
+    })
+
+    test('KycGateIntro renders top-bar close button back to Home without bypassing gate', () => {
+        const onClose = jest.fn()
+        wrap(
+            <KycGateIntro onClose={onClose}>
+                <KycGateScreen
+                    gate={{ required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0 }}
+                    onContinue={jest.fn()}
+                />
+            </KycGateIntro>
+        )
+        fireEvent.click(screen.getByTestId('kyc-gate-close'))
+        expect(onClose).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('KycGateCheckout', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        window.sessionStorage.clear()
+        window.localStorage.clear()
+        mockCreateFulfilmentAddress.mockResolvedValue({ depositAddress: '0xabc' })
+        mockGetCharge.mockResolvedValue({
+            uuid: 'chg-1',
+            status: 'PENDING',
+            tokenAmount: '10',
+            settledAmount: null,
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        mockSendMoney.mockResolvedValue({
+            receipt: { transactionHash: `0x${'1'.repeat(64)}` },
+        })
+        mockRecordPayment.mockResolvedValue({ uuid: 'pay-1' })
+    })
+
+    test('renders Peanut payee wording and hides balance bar when spendable balance is below $10', () => {
+        wrap(
+            <KycGateCheckout
+                gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: 'chg-1' }}
+                chargeId="chg-1"
+                spendableUsd={3}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        expect(screen.getByText('Pay $10 to Peanut')).toBeInTheDocument()
+        expect(screen.getByTestId('rhino-payee-title')).toHaveTextContent('Peanut')
+        expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
+    })
+
+    test('executes Peanut balance payment, stays confirming until /me unlocks, and calls onPaid', async () => {
+        const onPaid = jest.fn()
+        wrap(
+            <KycGateCheckout
+                gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: 'chg-1' }}
+                chargeId="chg-1"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={onPaid}
+            />
+        )
+
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+        fireEvent.click(payBtn)
+
+        await waitFor(() => expect(onPaid).toHaveBeenCalled())
+        expect(mockSendMoney).toHaveBeenCalledWith(
+            '0x1111111111111111111111111111111111111111',
+            '10',
+            expect.objectContaining({
+                kind: 'REQUEST_PAY',
+                chargeId: 'chg-1',
+            })
+        )
+        expect(mockRecordPayment).toHaveBeenCalledWith(
+            expect.objectContaining({
+                chargeId: 'chg-1',
+                txHash: `0x${'1'.repeat(64)}`,
+            })
+        )
+        // Pay button stays locked in confirming state until /users/me confirms settlement.
+        expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument()
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+    })
+
+    test('regression: after mined sendMoney and timed-out recordPayment, Pay stays locked and never sends twice', async () => {
+        mockRecordPayment.mockRejectedValue(new Error('Request timed out'))
+        wrap(
+            <KycGateCheckout
+                gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: 'chg-timeout' }}
+                chargeId="chg-timeout"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+        fireEvent.click(payBtn)
+
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+        const disabledBtn = screen.getByTestId('kyc-gate-pay-balance')
+        expect(disabledBtn).toBeDisabled()
+        fireEvent.click(disabledBtn)
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+    })
+
+    test('short-settled payment shows shortDeposit card, offers remaining $0.50 top-up, and holds until paidUsd rises', async () => {
+        const onPaid = jest.fn()
+        mockGetCharge.mockResolvedValue({
+            uuid: 'chg-short',
+            status: 'COMPLETED',
+            tokenAmount: '10',
+            settledAmount: '9.5',
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        wrap(
+            <KycGateCheckout
+                gate={{
+                    required: true,
+                    mode: 'payment',
+                    requiredUsd: 10,
+                    depositedUsd: 0,
+                    paidUsd: 9.5,
+                    paymentStatus: 'COMPLETED',
+                    chargeId: 'chg-short',
+                }}
+                chargeId="chg-short"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={onPaid}
+            />
+        )
+        await waitFor(() => expect(screen.getByTestId('rhino-short-deposit')).toHaveTextContent('9.5/10'))
+        const payBtn = screen.getByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+        expect(payBtn).toHaveTextContent('Pay $0.50 from balance')
+        fireEvent.click(payBtn)
+
+        // Top-up sends remaining 0.5 and stays held in confirming state while settledAmount is still 9.5.
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+        expect(mockSendMoney).toHaveBeenCalledWith(
+            '0x1111111111111111111111111111111111111111',
+            '0.5',
+            expect.objectContaining({ kind: 'REQUEST_PAY', chargeId: 'chg-short' })
+        )
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+    })
+
+    test('stale /me COMPLETED-short vs fresh charge fully paid disables Pay and skips Rhino address', async () => {
+        mockGetCharge.mockResolvedValue({
+            uuid: 'chg-full-fresh',
+            status: 'COMPLETED',
+            tokenAmount: '10',
+            settledAmount: '10',
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        wrap(
+            <KycGateCheckout
+                gate={{
+                    required: true,
+                    mode: 'payment',
+                    requiredUsd: 10,
+                    depositedUsd: 0,
+                    paidUsd: 9.5,
+                    paymentStatus: 'COMPLETED',
+                    chargeId: 'chg-full-fresh',
+                }}
+                chargeId="chg-full-fresh"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        expect(mockSendMoney).not.toHaveBeenCalled()
+        expect(mockCreateFulfilmentAddress).not.toHaveBeenCalled()
+    })
+
+    test('PROCESSING charge polling to COMPLETED-short unlocks $0.50 remainder without reopening', async () => {
+        jest.useFakeTimers()
+        try {
+            mockGetCharge
+                .mockResolvedValueOnce({
+                    uuid: 'chg-proc-to-short',
+                    status: 'PROCESSING',
+                    tokenAmount: '10',
+                    settledAmount: null,
+                    requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+                })
+                .mockResolvedValue({
+                    uuid: 'chg-proc-to-short',
+                    status: 'COMPLETED',
+                    tokenAmount: '10',
+                    settledAmount: '9.5',
+                    requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+                })
+            wrap(
+                <KycGateCheckout
+                    gate={{
+                        required: true,
+                        mode: 'payment',
+                        requiredUsd: 10,
+                        depositedUsd: 0,
+                        paymentStatus: 'PROCESSING',
+                        chargeId: 'chg-proc-to-short',
+                    }}
+                    chargeId="chg-proc-to-short"
+                    spendableUsd={25}
+                    onBack={jest.fn()}
+                    onPaid={jest.fn()}
+                />
+            )
+            await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+            jest.advanceTimersByTime(3_100)
+            await waitFor(() => expect(screen.getByTestId('rhino-short-deposit')).toHaveTextContent('9.5/10'))
+            const payBtn = screen.getByTestId('kyc-gate-pay-balance')
+            expect(payBtn).not.toBeDisabled()
+            expect(payBtn).toHaveTextContent('Pay $0.50 from balance')
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    test('FAILED/CANCELLED charge hides both payment methods and shows support message', () => {
+        wrap(
+            <KycGateCheckout
+                gate={{
+                    required: true,
+                    mode: 'payment',
+                    requiredUsd: 10,
+                    depositedUsd: 0,
+                    paymentStatus: 'CANCELLED',
+                    chargeId: 'chg-cancelled',
+                }}
+                chargeId="chg-cancelled"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        expect(screen.getByTestId('kyc-gate-terminal-error')).toHaveTextContent('Contact support')
+        expect(screen.queryByTestId('rhino-deposit-mock')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
+    })
+
+    test('regression: fresh COMPLETED charge while /me lags as PENDING locks Pay and never sends', async () => {
+        mockGetCharge.mockResolvedValue({
+            uuid: 'chg-lag',
+            status: 'COMPLETED',
+            tokenAmount: '10',
+            settledAmount: '10',
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        wrap(
+            <KycGateCheckout
+                gate={{
+                    required: true,
+                    mode: 'payment',
+                    requiredUsd: 10,
+                    depositedUsd: 0,
+                    paymentStatus: 'PENDING',
+                    chargeId: 'chg-lag',
+                }}
+                chargeId="chg-lag"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    test('regression: Rhino loading status keeps deposit address alive for polling, locks balance Pay, and clears on failed', async () => {
+        wrap(
+            <KycGateCheckout
+                gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: 'chg-rhino' }}
+                chargeId="chg-rhino"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+        await waitFor(() =>
+            expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-has-address', 'true')
+        )
+
+        fireEvent.click(screen.getByText('Simulate Rhino loading'))
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        // Deposit address stays mounted so useCryptoDepositPolling keeps polling while Rhino is loading.
+        expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-has-address', 'true')
+        expect(mockSendMoney).not.toHaveBeenCalled()
+
+        // When Rhino reports failed, the hold clears and Pay becomes usable again.
+        fireEvent.click(screen.getByText('Simulate Rhino failed'))
+        await waitFor(() => expect(screen.queryByTestId('kyc-gate-confirming')).not.toBeInTheDocument())
+        expect(screen.getByTestId('kyc-gate-pay-balance')).not.toBeDisabled()
+    })
+
+    test('charge fetch failure renders top-level error with Retry and recovers on refetch', async () => {
+        mockGetCharge.mockRejectedValueOnce(new Error('network down')).mockResolvedValue({
+            uuid: 'chg-err',
+            status: 'PENDING',
+            tokenAmount: '10',
+            settledAmount: null,
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        wrap(
+            <KycGateCheckout
+                gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: 'chg-err' }}
+                chargeId="chg-err"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        const errBox = await screen.findByTestId('kyc-gate-charge-error')
+        expect(errBox).toBeInTheDocument()
+        expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+    })
+
+    test('short-settled top-up whose recordPayment times out keeps pending marker and books txHash via recovery', async () => {
+        const onPaid = jest.fn()
+        mockGetCharge.mockResolvedValue({
+            uuid: 'chg-short-recover',
+            status: 'COMPLETED',
+            tokenAmount: '10',
+            settledAmount: '9.5',
+            payments: [],
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        mockRecordPayment.mockRejectedValueOnce(new Error('Request timed out')).mockResolvedValueOnce({ uuid: 'pay-2' })
+
+        const gate: KycGate = {
+            required: true,
+            mode: 'payment',
+            requiredUsd: 10,
+            depositedUsd: 0,
+            paidUsd: 9.5,
+            paymentStatus: 'COMPLETED',
+            chargeId: 'chg-short-recover',
+        }
+        wrap(
+            <KycGateCheckout
+                gate={gate}
+                chargeId="chg-short-recover"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={onPaid}
+            />
+        )
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+        fireEvent.click(payBtn)
+
+        // Recovery must see COMPLETED-short without the new hash as 'unbooked' and call recordPayment again.
+        await waitFor(() => expect(mockRecordPayment).toHaveBeenCalledTimes(2))
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+        expect(onPaid).toHaveBeenCalled()
+    })
+
+    test('Rhino not_started never clears a persisted Rhino hold; only failed clears it', async () => {
+        window.sessionStorage.setItem(
+            'kyc-gate-paid:chg-rhino-persist',
+            JSON.stringify({ source: 'rhino', paidUsdAtSend: 0 })
+        )
+        wrap(
+            <KycGateCheckout
+                gate={{
+                    required: true,
+                    mode: 'payment',
+                    requiredUsd: 10,
+                    depositedUsd: 0,
+                    chargeId: 'chg-rhino-persist',
+                }}
+                chargeId="chg-rhino-persist"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+        fireEvent.click(screen.getByText('Simulate Rhino not_started'))
+        expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument()
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        expect(screen.getByTestId('rhino-confirming')).toBeInTheDocument()
+
+        fireEvent.click(screen.getByText('Simulate Rhino failed'))
+        await waitFor(() => expect(screen.queryByTestId('kyc-gate-confirming')).not.toBeInTheDocument())
+        expect(screen.getByTestId('kyc-gate-pay-balance')).not.toBeDisabled()
+    })
+
+    test('Rhino completed clears rhinoInFlight and keeps rhinoConfirming true so DepositProcessingScreen stays', async () => {
+        wrap(
+            <KycGateCheckout
+                gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: 'chg-rhino-done' }}
+                chargeId="chg-rhino-done"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+
+        fireEvent.click(screen.getByText('Simulate Rhino loading'))
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+        expect(screen.queryByTestId('rhino-confirming')).not.toBeInTheDocument()
+
+        fireEvent.click(screen.getByText('Simulate Rhino completed'))
+        await waitFor(() => expect(screen.getByTestId('rhino-confirming')).toBeInTheDocument())
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+    })
+
+    test('gate.paymentStatus PROCESSING from /me locks Pay on a COMPLETED-short charge when settledUsd <= gate.paidUsd', async () => {
+        mockGetCharge.mockResolvedValue({
+            uuid: 'chg-topup-proc',
+            status: 'COMPLETED',
+            tokenAmount: '10',
+            settledAmount: '9.5',
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        wrap(
+            <KycGateCheckout
+                gate={{
+                    required: true,
+                    mode: 'payment',
+                    requiredUsd: 10,
+                    depositedUsd: 0,
+                    paidUsd: 9.5,
+                    paymentStatus: 'PROCESSING',
+                    chargeId: 'chg-topup-proc',
+                }}
+                chargeId="chg-topup-proc"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+    })
+
+    test('readOrder treats a SUCCESSFUL partial top-up payment as completed and clears the pending marker', async () => {
+        const txHash = `0x${'1'.repeat(64)}`
+        mockGetCharge
+            .mockResolvedValueOnce({
+                uuid: 'chg-short-done',
+                status: 'COMPLETED',
+                tokenAmount: '10',
+                settledAmount: '9.5',
+                payments: [],
+                requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+            })
+            .mockResolvedValueOnce({
+                uuid: 'chg-short-done',
+                status: 'COMPLETED',
+                tokenAmount: '10',
+                settledAmount: '9.5',
+                payments: [],
+                requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+            })
+            .mockResolvedValue({
+                uuid: 'chg-short-done',
+                status: 'COMPLETED',
+                tokenAmount: '10',
+                settledAmount: '9.6',
+                payments: [{ payerTransactionHash: txHash, status: 'SUCCESSFUL' }],
+                requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+            })
+        mockRecordPayment.mockRejectedValueOnce(new Error('Request timed out'))
+
+        wrap(
+            <KycGateCheckout
+                gate={{
+                    required: true,
+                    mode: 'payment',
+                    requiredUsd: 10,
+                    depositedUsd: 0,
+                    paidUsd: 9.5,
+                    paymentStatus: 'COMPLETED',
+                    chargeId: 'chg-short-done',
+                }}
+                chargeId="chg-short-done"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+        fireEvent.click(payBtn)
+
+        // Recovery reads the SUCCESSFUL payment, completes without calling recordPayment a second time, and clears storage.
+        await waitFor(() => expect(window.localStorage.length).toBe(0))
+        expect(mockRecordPayment).toHaveBeenCalledTimes(1)
+    })
+
+    test('handleExternalPaid ignores stale completed callback on short-settled charge without prior open Rhino status', async () => {
+        const onPaid = jest.fn()
+        mockGetCharge.mockResolvedValue({
+            uuid: 'chg-stale-ext',
+            status: 'COMPLETED',
+            tokenAmount: '10',
+            settledAmount: '9.5',
+            requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+        })
+        wrap(
+            <KycGateCheckout
+                gate={{
+                    required: true,
+                    mode: 'payment',
+                    requiredUsd: 10,
+                    depositedUsd: 0,
+                    paidUsd: 9.5,
+                    paymentStatus: 'COMPLETED',
+                    chargeId: 'chg-stale-ext',
+                }}
+                chargeId="chg-stale-ext"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={onPaid}
+            />
+        )
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+
+        fireEvent.click(screen.getByText('Simulate external payment'))
+        expect(onPaid).not.toHaveBeenCalled()
+        expect(screen.queryByTestId('kyc-gate-confirming')).not.toBeInTheDocument()
+        expect(screen.getByTestId('kyc-gate-pay-balance')).not.toBeDisabled()
+    })
+
+    test('regression: Rhino loading -> completed -> charge COMPLETED-short resets open marker so $0.50 remainder unlocks', async () => {
+        jest.useFakeTimers()
+        try {
+            mockGetCharge
+                .mockResolvedValueOnce({
+                    uuid: 'chg-rhino-short-unlock',
+                    status: 'PENDING',
+                    tokenAmount: '10',
+                    settledAmount: null,
+                    requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+                })
+                .mockResolvedValue({
+                    uuid: 'chg-rhino-short-unlock',
+                    status: 'COMPLETED',
+                    tokenAmount: '10',
+                    settledAmount: '9.5',
+                    requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+                })
+            wrap(
+                <KycGateCheckout
+                    gate={{
+                        required: true,
+                        mode: 'payment',
+                        requiredUsd: 10,
+                        depositedUsd: 0,
+                        chargeId: 'chg-rhino-short-unlock',
+                    }}
+                    chargeId="chg-rhino-short-unlock"
+                    spendableUsd={25}
+                    onBack={jest.fn()}
+                    onPaid={jest.fn()}
+                />
+            )
+            const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+            await waitFor(() => expect(payBtn).not.toBeDisabled())
+
+            fireEvent.click(screen.getByText('Simulate Rhino loading'))
+            await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+            fireEvent.click(screen.getByText('Simulate Rhino completed'))
+            await waitFor(() => expect(screen.getByTestId('rhino-confirming')).toBeInTheDocument())
+
+            // Charge settles short ($9.50): hold clears and a re-emitted stale 'completed' must NOT write a new hold at 9.5.
+            jest.advanceTimersByTime(3_100)
+            await waitFor(() => expect(screen.getByTestId('rhino-short-deposit')).toHaveTextContent('9.5/10'))
+            fireEvent.click(screen.getByText('Simulate Rhino completed'))
+            fireEvent.click(screen.getByText('Simulate external payment'))
+
+            expect(screen.queryByTestId('kyc-gate-confirming')).not.toBeInTheDocument()
+            const topUpBtn = screen.getByTestId('kyc-gate-pay-balance')
+            expect(topUpBtn).not.toBeDisabled()
+            expect(topUpBtn).toHaveTextContent('Pay $0.50 from balance')
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    test('passes readStatusNow and locks balance Pay when address/QR engaged until not_started read or failed', async () => {
+        wrap(
+            <KycGateCheckout
+                gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: 'chg-engage' }}
+                chargeId="chg-engage"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+        expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-read-now', 'true')
+
+        // Copying address / interacting with QR locks balance Pay while keeping QR/address visible.
+        fireEvent.click(screen.getByText('Simulate address engaged'))
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        expect(screen.queryByTestId('kyc-gate-confirming')).not.toBeInTheDocument()
+
+        // Unread 'not_started' keeps balance Pay locked; real read 'not_started' unlocks it.
+        fireEvent.click(screen.getByText('Simulate Rhino not_started'))
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        fireEvent.click(screen.getByText('Simulate Rhino not_started read'))
+        expect(screen.getByTestId('kyc-gate-pay-balance')).not.toBeDisabled()
+
+        // Engaging again and receiving 'failed' also unlocks balance Pay.
+        fireEvent.click(screen.getByText('Simulate address engaged'))
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        fireEvent.click(screen.getByText('Simulate Rhino failed'))
+        expect(screen.getByTestId('kyc-gate-pay-balance')).not.toBeDisabled()
+    })
+})
+
+describe('KycGateUnlockedScreen', () => {
+    test('renders unlocked copy and fires verify analytics', () => {
+        const onVerify = jest.fn()
+        wrap(
+            <KycGateUnlockedScreen
+                gate={{ required: false, passed: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0 }}
+                onVerify={onVerify}
+                onLater={jest.fn()}
+            />,
+            true
+        )
+        expect(screen.getByRole('heading', { name: 'Account unlocked' })).toBeInTheDocument()
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_UNLOCKED_SHOWN, {
+            arm: 'payment',
+            required_usd: 10,
+        })
+        fireEvent.click(screen.getByTestId('kyc-gate-verify'))
+        expect(onVerify).toHaveBeenCalledTimes(1)
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_VERIFY_STARTED, {
+            arm: 'payment',
+            required_usd: 10,
+        })
+    })
+})
+
+describe('useKycGateScreen', () => {
+    test('returns null for non-gated users (non-HK/PH untouched)', () => {
+        mockGate = { required: false, requiredUsd: 10, depositedUsd: 0 }
+        wrap(<UseKycGateScreenHarness onExit={jest.fn()} />)
+        expect(screen.getByTestId('normal-verify')).toBeInTheDocument()
+    })
+
+    test('returns gate screen while required', () => {
+        mockGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0 }
+        wrap(<UseKycGateScreenHarness onExit={jest.fn()} />)
+        expect(screen.getByRole('heading', { name: 'Add $10 first' })).toBeInTheDocument()
+    })
+})

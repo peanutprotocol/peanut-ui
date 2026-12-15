@@ -37,6 +37,8 @@ interface RhinoDepositViewProps {
     /** the exact amount in the token the charge settles in, e.g. "58.51 USDC"; shown on the user card */
     tokenAmount?: string
     identifier?: string
+    /** Overrides the UserCard title line (e.g. "Peanut" instead of "Sending Peanut"). */
+    payeeTitle?: string
     /**
      * The requester behind a handle `identifier`, from the flow that already
      * resolved them (the charge or the request). The card never waits on a
@@ -57,6 +59,12 @@ interface RhinoDepositViewProps {
     onDone?: () => void
     /** The charge a request-payment address was opened for; the API needs it to clear the status. */
     chargeId?: string
+    /** Notifies parent when Rhino deposit status changes (e.g. accepted/processing) so sibling pay buttons lock. */
+    onStatusChange?: (status: string, isStatusRead?: boolean) => void
+    /** Start polling Rhino deposit status immediately instead of waiting 15s (e.g. dual-method checkout). */
+    readStatusNow?: boolean
+    /** Notifies parent when the user copies the deposit address or interacts with the QR code. */
+    onAddressEngaged?: () => void
 }
 
 const RhinoDepositView = ({
@@ -71,11 +79,15 @@ const RhinoDepositView = ({
     amount,
     tokenAmount,
     identifier,
+    payeeTitle,
     person,
     isConfirming = false,
     shortDeposit,
     onDone,
     chargeId,
+    onStatusChange,
+    readStatusNow = false,
+    onAddressEngaged,
 }: RhinoDepositViewProps) => {
     const t = useTranslations('addMoney.crypto')
     const tCommon = useTranslations('common')
@@ -84,7 +96,18 @@ const RhinoDepositView = ({
         status: depositAddressStatus,
         resetStatus,
         isResetting,
-    } = useCryptoDepositPolling(depositAddressData?.depositAddress, onSuccess, chargeId)
+        isStatusRead,
+        statusUpdatedAt,
+    } = useCryptoDepositPolling(
+        depositAddressData?.depositAddress,
+        onSuccess,
+        chargeId,
+        readStatusNow ? { readNow: true } : undefined
+    )
+
+    useEffect(() => {
+        onStatusChange?.(depositAddressStatus, isStatusRead)
+    }, [depositAddressStatus, isStatusRead, statusUpdatedAt, onStatusChange])
 
     // The requester is a Peanut handle unless the identifier is a wallet address.
     const isAddressIdentifier = isCryptoAddress(identifier ?? '')
@@ -210,6 +233,7 @@ const RhinoDepositView = ({
                         <UserCard
                             type="request_fulfilment"
                             username={identifier ?? ''}
+                            titleOverride={payeeTitle}
                             amount={amount}
                             tokenAmount={tokenAmount}
                             amountNote={t('sendExtraForFees')}
@@ -250,11 +274,11 @@ const RhinoDepositView = ({
 
                 {depositAddressData && !isDepositAddressDataLoading && !isBelowMinDeposit && (
                     <>
-                        <div className="flex items-center justify-center">
+                        <div className="flex items-center justify-center" onClick={onAddressEngaged}>
                             <QRCodeWrapper url={depositAddressData?.depositAddress} />
                         </div>
 
-                        <CopyField text={depositAddressData.depositAddress} />
+                        <CopyField text={depositAddressData.depositAddress} onCopy={onAddressEngaged} />
 
                         <Callout priority="attention">
                             <div className="flex flex-col gap-2">

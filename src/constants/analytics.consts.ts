@@ -470,6 +470,20 @@ export const ANALYTICS_EVENTS = {
     CARD_DECLINE_ADD_MONEY_VERIFY_TAPPED: 'card_decline_add_money_verify_tapped',
     CARD_DECLINE_ADD_MONEY_CAME_BACK_FUNDED: 'card_decline_add_money_came_back_funded',
     CARD_DECLINE_ADD_MONEY_METHOD_PICKED: 'card_decline_add_money_method_picked',
+    // the same on the gate before the account is unlocked: its splash opens the drawer on crypto
+    KYC_GATE_ADD_MONEY_DRAWER_OPENED: 'kyc_gate_add_money_drawer_opened',
+    KYC_GATE_ADD_MONEY_DRAWER_CLOSED: 'kyc_gate_add_money_drawer_closed',
+    KYC_GATE_ADD_MONEY_NETWORK_PICKED: 'kyc_gate_add_money_network_picked',
+    KYC_GATE_ADD_MONEY_RAIL_PICKED: 'kyc_gate_add_money_rail_picked',
+    KYC_GATE_ADD_MONEY_VERIFY_TAPPED: 'kyc_gate_add_money_verify_tapped',
+    KYC_GATE_ADD_MONEY_CAME_BACK_FUNDED: 'kyc_gate_add_money_came_back_funded',
+    KYC_GATE_ADD_MONEY_METHOD_PICKED: 'kyc_gate_add_money_method_picked',
+    // A/B comparison funnel for the HK/PH ID-check gate (deposit vs payment arm)
+    KYC_GATE_SHOWN: 'kyc_gate_shown',
+    KYC_GATE_CTA_TAPPED: 'kyc_gate_cta_tapped',
+    KYC_GATE_MONEY_COMPLETED: 'kyc_gate_money_completed',
+    KYC_GATE_UNLOCKED_SHOWN: 'kyc_gate_unlocked_shown',
+    KYC_GATE_VERIFY_STARTED: 'kyc_gate_verify_started',
     // POST /rain/cards lifecycle. `outcome` ∈
     // pending|terms-required|incomplete|main-kyc-required|enabled|error|already-applied.
     CARD_APPLY_ATTEMPTED: 'card_apply_attempted',
