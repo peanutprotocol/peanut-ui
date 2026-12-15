@@ -4445,6 +4445,12 @@
                     "status": "我们的 Pix 合作伙伴发现此 CPF 状态异常或缺失。请在 gov.br 上查询，然后重新输入。"
                 },
                 "retryLater": "此 CPF 在不到一天前刚被查询过。请先在 Receita Federal 处理状态问题，明天再试。"
+            },
+            "intermediaryConfirm": {
+                "title": "你会代他人收付款吗？",
+                "meaning": "只有在代他人处理资金时（例如担任代理人），才选“是，代他人收付款”。用自己的钱给家人转账，请选“只为自己转账”。",
+                "onlyMyself": "只为自己转账",
+                "confirm": "是，代他人收付款"
             }
         },
         "bridgeTerms": {
