@@ -21,7 +21,13 @@ import { KycGateScreen } from '../KycGateScreen'
 import { KycGateUnlockedScreen } from '../KycGateUnlockedScreen'
 import { KycGateCheckout } from '../KycGateCheckout'
 import { KycGateIntro } from '../KycGateIntro'
+import { KycGateOnVerify } from '../KycGateOnVerify'
 import { useKycGateScreen } from '../useKycGateScreen'
+
+const mockClearConfetti = jest.fn()
+jest.mock('@/utils/confetti', () => ({
+    clearConfetti: () => mockClearConfetti(),
+}))
 
 jest.mock('posthog-js', () => ({
     __esModule: true,
@@ -89,6 +95,8 @@ jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
     default: (props: {
         headerTitle: string
         payeeTitle?: string
+        amountWarning?: string
+        amountNote?: string | null
         depositAddressData?: unknown
         isConfirming?: boolean
         readStatusNow?: boolean
@@ -96,14 +104,22 @@ jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
         onStatusChange?: (status: string, isStatusRead?: boolean) => void
         onAddressEngaged?: () => void
         onSuccess: (amount: number) => void
+        onBack?: () => void
     }) => (
         <div
             data-testid="rhino-deposit-mock"
             data-has-address={String(Boolean(props.depositAddressData))}
             data-read-now={String(Boolean(props.readStatusNow))}
+            data-amount-warning={props.amountWarning ?? ''}
+            data-amount-note={props.amountNote === null ? 'omitted' : (props.amountNote ?? 'default')}
         >
             <span>{props.headerTitle}</span>
             <span data-testid="rhino-payee-title">{props.payeeTitle}</span>
+            {props.onBack && (
+                <button type="button" onClick={props.onBack}>
+                    Rhino back
+                </button>
+            )}
             {props.isConfirming && <span data-testid="rhino-confirming">confirming</span>}
             {props.shortDeposit && (
                 <span data-testid="rhino-short-deposit">
@@ -139,22 +155,34 @@ jest.mock('@/components/Setup/redesign/VerifyStart/useRemindLater', () => ({
     useRemindLater: () => jest.fn(),
 }))
 
-function Providers({ children, withShell = false }: { children: React.ReactNode; withShell?: boolean }) {
+function Providers({
+    children,
+    withShell = false,
+    searchParams = '',
+}: {
+    children: React.ReactNode
+    withShell?: boolean
+    searchParams?: string
+}) {
     const [queryClient] = React.useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }))
     const content = withShell ? <SetupShell screenId="advantage-control">{children}</SetupShell> : children
     return (
         <QueryClientProvider client={queryClient}>
             <AppLocaleContext.Provider value={{ locale: 'en', setLocale: jest.fn() }}>
                 <NextIntlClientProvider locale="en" messages={enMessages}>
-                    <NuqsTestingAdapter>{content}</NuqsTestingAdapter>
+                    <NuqsTestingAdapter searchParams={searchParams}>{content}</NuqsTestingAdapter>
                 </NextIntlClientProvider>
             </AppLocaleContext.Provider>
         </QueryClientProvider>
     )
 }
 
-function wrap(ui: React.ReactElement, withShell = false) {
-    return render(<Providers withShell={withShell}>{ui}</Providers>)
+function wrap(ui: React.ReactElement, withShell = false, searchParams = '') {
+    return render(
+        <Providers withShell={withShell} searchParams={searchParams}>
+            {ui}
+        </Providers>
+    )
 }
 
 function UseKycGateScreenHarness({ onExit }: { onExit: () => void }) {
@@ -298,6 +326,12 @@ describe('KycGateCheckout', () => {
         )
         expect(screen.getByText('Pay $10 to Peanut')).toBeInTheDocument()
         expect(screen.getByTestId('rhino-payee-title')).toHaveTextContent('Peanut')
+        expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute(
+            'data-amount-warning',
+            'Send at least $10; a little more is fine.'
+        )
+        expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-amount-note', 'omitted')
+        expect(mockClearConfetti).toHaveBeenCalled()
         expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
     })
 
@@ -921,5 +955,24 @@ describe('useKycGateScreen', () => {
         mockGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0 }
         wrap(<UseKycGateScreenHarness onExit={jest.fn()} />)
         expect(screen.getByRole('heading', { name: 'Add $10 first' })).toBeInTheDocument()
+    })
+
+    test('KycGateOnVerify clears confetti, syncs ?gate=checkout in URL, and returns to splash on back', async () => {
+        mockClearConfetti.mockClear()
+        const paymentGate: KycGate = {
+            required: true,
+            mode: 'payment',
+            requiredUsd: 10,
+            depositedUsd: 0,
+            chargeId: 'chg-url',
+        }
+        const first = wrap(<KycGateOnVerify gate={paymentGate} onExit={jest.fn()} />, false, '?gate=checkout')
+        expect(mockClearConfetti).toHaveBeenCalled()
+        expect(screen.getByTestId('kyc-gate-checkout')).toBeInTheDocument()
+
+        // Back from checkout returns to the gate splash instead of exiting to Home.
+        fireEvent.click(screen.getByText('Rhino back'))
+        expect(await screen.findByRole('heading', { name: 'Pay $10 first' })).toBeInTheDocument()
+        first.unmount()
     })
 })

@@ -26,6 +26,8 @@ interface UserCardBaseProps {
     amount?: number
     /** request_fulfilment: the exact amount in the token the charge settles in, e.g. "58.51 USDC" */
     tokenAmount?: string
+    /** request_fulfilment: overrides the default "Send the exact amount!" warning line */
+    amountWarning?: string
     /** request_fulfilment: one line under the amount, e.g. that wallet fees come on top */
     amountNote?: string
     /** Overrides the default action-prefixed title (e.g. "Peanut" instead of "Sending Peanut"). */
@@ -56,6 +58,7 @@ const UserCard = ({
     haveSentMoneyToUser,
     amount,
     tokenAmount,
+    amountWarning,
     amountNote,
     titleOverride,
     amountCollected,
@@ -128,7 +131,7 @@ const UserCard = ({
                                     <div className="flex items-center gap-2">
                                         <Icon name="alert-filled" size={16} className="text-foreground-attention" />
                                         <p className="text-body-s text-foreground-attention">
-                                            {t('userCard.sendExactAmount')}
+                                            {amountWarning ?? t('userCard.sendExactAmount')}
                                         </p>
                                     </div>
                                     {/* the figure to type into the wallet, and the deposit

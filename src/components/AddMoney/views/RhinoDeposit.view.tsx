@@ -39,6 +39,10 @@ interface RhinoDepositViewProps {
     identifier?: string
     /** Overrides the UserCard title line (e.g. "Peanut" instead of "Sending Peanut"). */
     payeeTitle?: string
+    /** Overrides the default "Send the exact amount!" warning on the UserCard. */
+    amountWarning?: string
+    /** Overrides the fee note under the amount (pass null to omit when amountWarning already covers it). */
+    amountNote?: string | null
     /**
      * The requester behind a handle `identifier`, from the flow that already
      * resolved them (the charge or the request). The card never waits on a
@@ -80,6 +84,8 @@ const RhinoDepositView = ({
     tokenAmount,
     identifier,
     payeeTitle,
+    amountWarning,
+    amountNote,
     person,
     isConfirming = false,
     shortDeposit,
@@ -213,8 +219,9 @@ const RhinoDepositView = ({
                             username={printableAddress(identifier ?? '')}
                             amount={amount}
                             tokenAmount={tokenAmount}
+                            amountWarning={amountWarning}
                             // a wallet or network fee taken from the deposit leaves the charge partly paid
-                            amountNote={t('sendExtraForFees')}
+                            amountNote={amountNote === undefined ? t('sendExtraForFees') : (amountNote ?? undefined)}
                         />
                     ) : person ? (
                         <UserCard
@@ -224,8 +231,9 @@ const RhinoDepositView = ({
                             username={identifier ?? ''}
                             amount={amount}
                             tokenAmount={tokenAmount}
+                            amountWarning={amountWarning}
                             // a wallet or network fee taken from the deposit leaves the charge partly paid
-                            amountNote={t('sendExtraForFees')}
+                            amountNote={amountNote === undefined ? t('sendExtraForFees') : (amountNote ?? undefined)}
                         />
                     ) : (
                         // no person known for the handle: the amount is the payment and stays on
@@ -236,7 +244,8 @@ const RhinoDepositView = ({
                             titleOverride={payeeTitle}
                             amount={amount}
                             tokenAmount={tokenAmount}
-                            amountNote={t('sendExtraForFees')}
+                            amountWarning={amountWarning}
+                            amountNote={amountNote === undefined ? t('sendExtraForFees') : (amountNote ?? undefined)}
                         />
                     ))}
                 <Tabs

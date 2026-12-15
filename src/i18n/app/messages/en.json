@@ -1342,8 +1342,9 @@
                 "confirming": "Confirming payment…",
                 "loadFailed": "Couldn’t load payment details.",
                 "retry": "Try again",
-                "payFailed": "Payment couldn’t be completed. Try again or send from another wallet.",
-                "terminalFailed": "Payment failed. Contact support."
+                "payFailed": "Payment failed. Try again.",
+                "terminalFailed": "Payment failed. Contact support.",
+                "sendAtLeast": "Send at least {amount}; a little more is fine."
             },
             "notNow": "Not now"
         },
@@ -2261,6 +2262,7 @@
         },
         "addMoney": {
             "pickNetwork": "Pick the network you send from. From an exchange, pick the network you withdraw on there.",
+            "pickNetworkForTarget": "Pick a network to add {amount}.",
             "networkOnlyTitle": "Send on {network} only",
             "sendAsk": "Send {amount}",
             "raisedToMinimum": "The minimum per transfer on {network} is {minimum}. The extra {extra} is added to your balance.",
@@ -4360,6 +4362,8 @@
                 "photo": "Take a photo of your ID",
                 "selfie": "Take a quick selfie",
                 "review": "Get a secure review",
+                "addGateDeposit": "Add {amount} to your balance",
+                "payGateFee": "Pay {amount} to unlock",
                 "done": "Done",
                 "verifiedNote": "Now choose how you want to pay and get paid.",
                 "followUp": {
