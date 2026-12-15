@@ -130,7 +130,7 @@ describe('a row closed by a final ID rejection', () => {
             reason: { code: 'duplicate_account', userMessage: 'On another account.' },
         })
         expect(dialog).toHaveTextContent(
-            'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+            'This ID is on another Peanut account, and each person can have one. Log in there. If you deleted that account or lost access, message support.'
         )
         expect(screen.getByTestId('closed-row-title')).toHaveTextContent('Duplicate account')
         expect(dialog).not.toHaveTextContent(/can’t verify you/)

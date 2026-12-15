@@ -302,7 +302,7 @@ describe('VerificationIdCheck', () => {
         mockTerminal = true
         render()
         expect(screen.getByTestId('verification-id-notice')).toHaveTextContent(
-            'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+            'This ID is on another Peanut account, and each person can have one. Log in there. If you deleted that account or lost access, message support.'
         )
         expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('Duplicate account')
         expect(screen.queryByText(/regulatory|not accepted/i)).toBeNull()
