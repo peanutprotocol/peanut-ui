@@ -284,7 +284,7 @@ describe('KycGateCheckout', () => {
             />
         )
 
-        const payBtn = screen.getByTestId('kyc-gate-pay-balance')
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
         await waitFor(() => expect(payBtn).not.toBeDisabled())
         fireEvent.click(payBtn)
 
@@ -320,7 +320,7 @@ describe('KycGateCheckout', () => {
             />
         )
 
-        const payBtn = screen.getByTestId('kyc-gate-pay-balance')
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
         await waitFor(() => expect(payBtn).not.toBeDisabled())
         fireEvent.click(payBtn)
 
@@ -510,7 +510,7 @@ describe('KycGateCheckout', () => {
                 onPaid={jest.fn()}
             />
         )
-        const payBtn = screen.getByTestId('kyc-gate-pay-balance')
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
         await waitFor(() => expect(payBtn).not.toBeDisabled())
         fireEvent.click(screen.getByText('Simulate Rhino loading'))
         await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
