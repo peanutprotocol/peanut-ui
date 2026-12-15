@@ -362,7 +362,7 @@
                 "description": "在支持的地方，可用 Apple Pay 或 Google Pay 在线支付和店内支付。",
                 "cta": "查看卡片"
             },
-            "notNow": "暂时不用"
+            "notNow": "稍后再说"
         },
         "attention": {
             "label": "后续步骤"
@@ -471,9 +471,9 @@
                 "supportWhy": "你需要新国家签发的官方身份证件，例如居留许可或护照。",
                 "supportWhyLabel": "更改所需材料",
                 "supportOnlyError": "如需更改居住国家，请联系客服。",
-                "moveWaiting": "你搬到{country}的申请正在等待你上传证件。",
-                "moveInReview": "你搬到{country}的申请正在审核中。",
-                "moveRefused": "你搬到{country}的申请未获批准。"
+                "moveWaiting": "你申请将居住地改为{country}，请上传所需证件。",
+                "moveInReview": "你将居住地改为{country}的申请正在审核中。",
+                "moveRefused": "你将居住地改为{country}的申请未获批准。"
             },
             "rows": {
                 "brl": "BRL · Pix",
@@ -604,7 +604,7 @@
             "title": "有可用更新",
             "description": "点击“更新”安装新版本。如果 Peanut 关闭，请重新打开。",
             "update": "更新",
-            "notNow": "暂时不用",
+            "notNow": "稍后再说",
             "manualRestart": "从应用切换器中关闭 Peanut，再重新打开以完成更新。",
             "applyFailed": "更新未安装。请检查网络连接后重试。Peanut 仍停留在当前版本。"
         },
@@ -683,8 +683,8 @@
                 "sex": "性别",
                 "maritalStatus": "婚姻状况",
                 "isPep": "公职",
-                "isFatca": "美国公民或税务居民",
-                "isFep": "UIF报告义务",
+                "isFatca": "美国公民或美国税务居民",
+                "isFep": "向 UIF 申报的义务",
                 "idNationality": "身份证件上的国籍"
             }
         }
@@ -1082,7 +1082,7 @@
         "common": {
             "continue": "继续",
             "skip": "跳过",
-            "notNow": "暂时不用",
+            "notNow": "稍后再说",
             "retry": "重试",
             "support": "仍有问题？<link>联系客服</link>"
         },
@@ -1182,7 +1182,7 @@
             "title": "有好友邀请你吗？",
             "titleInvited": "@{name} 邀请了你",
             "desc": "输入好友的用户名，你和好友都能获得奖励。",
-            "offer": "消费满 {spend} 美元，可获得 {reward} 美元奖励。",
+            "offer": "累计消费满 {spend} 美元，可获得 {reward} 美元奖励。",
             "placeholder": "用户名",
             "fieldLabel": "邀请人的用户名",
             "found": "已找到 @{name}。",
@@ -1319,14 +1319,14 @@
                 "title": "先充值 {amount}",
                 "titleMore": "再充值 {left}",
                 "body": "近期注册人数较多，暂时需要先充值才能解锁账户。",
-                "line": "这笔钱会留在余额里，仍归你所有。",
+                "line": "充值金额以美元计。这笔钱会留在余额里，仍归你所有。",
                 "cta": "充值 {amount}",
                 "ctaMore": "再充值 {left}"
             },
             "payment": {
                 "title": "先支付 {amount}",
-                "body": "近期注册人数较多，暂时需要先一次性付款才能解锁账户。",
-                "line": "只需支付一次，金额为 {amount}。",
+                "body": "近期注册人数较多，目前需要先付款才能解锁账户。",
+                "line": "这是一次性付款，当前应付 {amount}（美元）。",
                 "cta": "支付 {amount}"
             },
             "unlocked": {
@@ -1336,7 +1336,7 @@
                 "next": "下一步：完成一次身份验证。"
             },
             "checkout": {
-                "title": "向 Peanut 支付 {amount}",
+                "title": "向 Peanut 支付 {amount}（美元）",
                 "payee": "Peanut",
                 "fromBalance": "用余额支付 {amount}",
                 "balance": "Peanut 余额：{balance}",
@@ -1349,7 +1349,7 @@
                 "processingTitle": "正在处理付款",
                 "processingBody": "正在确认付款。"
             },
-            "notNow": "暂时不用"
+            "notNow": "稍后再说"
         },
         "iosCopy": {
             "invite": {
@@ -1798,7 +1798,7 @@
             "unlockCta": "验证身份",
             "inProgressTitle": "就快好了",
             "inProgressDescription": "我们正在确认你的身份证件。从上次中断的地方继续，很快就能付款。",
-            "notNow": "暂时不用",
+            "notNow": "稍后再说",
             "fixableTitle": "我们需要更新后的证件",
             "restartTitle": "使用其他证件验证身份",
             "blockedTitle": "二维码支付不可用",
@@ -2009,7 +2009,7 @@
             "rejectedTitle": "未能发卡",
             "rejectedBody": "你仍然可以自由使用Peanut进行充值、提现和用加密货币支付。",
             "geoBlockedTitle": "该地区暂不支持卡片",
-            "geoBlockedBody": "卡片是否可用取决于你所在的位置。你可以继续使用Peanut中对你开放的其他功能。",
+            "geoBlockedBody": "能否使用 Peanut Card 取决于你的居住地。你仍可使用 Peanut 为你提供的其他功能。",
             "geoBlockedPolicyLink": "查看受限制的地区",
             "pendingIdentityBody": "身份验证完成后，我们会为你设置卡片。",
             "setupHoldTitle": "卡片已暂停",
@@ -2072,7 +2072,7 @@
             "noCandidatesTitle": "我们需要核对详情",
             "noCandidatesBody": "我们未能通过身份验证确认你的居住国家或地区。请联系客服，我们会协助处理。",
             "title": "确认居住国家或地区",
-            "description": "你的验证信息显示两个不同的国家。请选择你当前居住的国家。你的卡片申请将按该国规则处理。"
+            "description": "你的验证信息显示两个不同的国家或地区。请选择你目前居住的国家或地区。我们会按当地规则处理你的申请。"
         },
         "face": {
             "valid": "有效",
@@ -2517,7 +2517,7 @@
             "networkFeeInfo": "通过此网络转账免费，由 Peanut 承担。部分网络（如 Ethereum、Tron 和 Solana）会收取手续费，从到账金额中扣除。",
             "networkFeeChargedInfo": "不同网络的转账费用不同。此网络会收费，并从到账金额中扣除。其他网络（如 Arbitrum）免费。",
             "youPay": "总计",
-            "highFeeWarning": "注意：网络手续费占本次提现的比例较大。提现更大金额或选择更便宜的网络可降低手续费。"
+            "highFeeWarning": "本次提现的网络手续费占比较高。提高提现金额或选择手续费更低的网络，可降低手续费占比。"
         },
         "compatibilityModal": {
             "title": "这个地址兼容吗？",
@@ -2988,25 +2988,25 @@
             "pendingNote": "已授权，等待结算或撤销",
             "dispute": "争议",
             "evidenceRequested": "已要求提供证据",
-            "flagAlt": "{country} 国旗",
+            "flagAlt": "{country}旗帜",
             "initialHold": "初始冻结",
             "adjustment": "调整",
             "settlementAdjustedNotice": "最终金额比初始冻结高出 {amount}。小费和更新总额时常会出现这种情况。不认识这笔交易？请联系商户。"
         },
         "dispute": {
-            "pending": "争议中：等待审核",
-            "inReview": "争议中：审核中",
-            "accepted": "争议中：已接受（已退款）",
-            "rejected": "争议中：已拒绝",
-            "canceled": "争议中：已取消",
-            "resolvedByMerchant": "争议中：商户已退款解决"
+            "pending": "等待审核",
+            "inReview": "审核中",
+            "accepted": "已通过（已退款）",
+            "rejected": "已拒绝",
+            "canceled": "已取消",
+            "resolvedByMerchant": "商户已退款，争议已解决"
         },
         "decline": {
             "limitTooLow": "已达到卡片限额。请提高限额",
             "insufficientBalance": "余额不足",
             "spendingLimitReached": "已达到消费限额",
             "blockedMerchant": "不支持该商户",
-            "cashLikeMerchant": "此卡无法用于转账、钱包充值或类似现金的消费。",
+            "cashLikeMerchant": "此卡不能用于转账、钱包充值或其他类现金交易。",
             "cardLocked": "卡片已锁定",
             "invalidPin": "PIN 码错误",
             "generic": "交易被拒绝"
@@ -3114,7 +3114,7 @@
         "shareInviteLink": "分享邀请链接",
         "loadInvitesFailed": "邀请加载失败！",
         "contactSupport": "请联系客服。",
-        "friendsEarnedYou": "好友获得的奖励",
+        "friendsEarnedYou": "好友带给你的奖励",
         "starAlt": "星星",
         "invitesTitle": "奖励",
         "iosCopy": {
@@ -3138,7 +3138,7 @@
         "inviterCta": "创建钱包",
         "alreadyHaveAccount": "已有账户？登录！",
         "logIn": "登录",
-        "offerLine": "消费满 {spend} 美元，可获得 {reward} 美元奖励。",
+        "offerLine": "累计消费满 {spend} 美元，可获得 {reward} 美元奖励。",
         "badgeRowTitle": "{username} 获得了 {badge}"
     },
     "badges": {
@@ -3412,7 +3412,7 @@
         "migrationSetupDescription": "资金到账或有人向你发起付款请求时，我们会立即通知你。",
         "enable": "开启通知",
         "requesting": "正在请求…",
-        "notNow": "暂时不用",
+        "notNow": "稍后再说",
         "depositIntentTitle": "了解资金何时到账",
         "depositIntentDescription": "存款到账时我们会通知你。",
         "requestCreatedTitle": "了解请求何时完成付款",
@@ -3554,7 +3554,7 @@
             "emailPlaceholder": "you@example.com",
             "save": "保存邮箱",
             "saving": "正在保存……",
-            "notNow": "暂时不用",
+            "notNow": "稍后再说",
             "invalidEmail": "请输入有效的邮箱地址。",
             "stillLoading": "仍在加载你的账户。请稍后再试。",
             "saveFailed": "保存你的邮箱时出错。请重试。"
@@ -3587,7 +3587,7 @@
             "genericError": "出了点问题。你可以稍后从动态中接受条款。",
             "confirmError": "确认条款时出错。请重试。",
             "notAcceptedYet": "条款似乎尚未被接受。请重试。",
-            "notNow": "暂时不用"
+            "notNow": "稍后再说"
         },
         "reverificationPending": {
             "title": "我们正在审核详细信息",
@@ -3840,7 +3840,7 @@
             },
             "DUPLICATE_EMAIL": {
                 "title": "邮箱已被使用",
-                "description": "该邮箱已关联另一个 Peanut 账户。如果是你的账户，请登录。如果你已注销该账户、无法登录或不认识该账户，请联系客服。"
+                "description": "该邮箱已关联另一个 Peanut 账户。若该账户属于你，请登录。若你已注销该账户、无法登录或对该账户没有印象，请联系客服。"
             },
             "FALLBACK": {
                 "title": "身份验证问题",
@@ -3906,7 +3906,7 @@
                 }
             },
             "howLong": {
-                "hosted": "如果你手头有所有文件，身份验证通常只需几分钟。如果需要人工审核，则需1到3个工作日。"
+                "hosted": "备齐材料后，身份验证通常只需几分钟。如需人工审核，则需 1 至 3 个工作日。"
             },
             "startCta": "我都有，开始",
             "singleSession": {
@@ -3947,7 +3947,7 @@
         },
         "correction": {
             "title": "更正银行验证信息",
-            "taxId": "你的身份已验证，但我们无法验证你在此国家的税号。请检查并更正，以启用银行转账。",
+            "taxId": "你的身份已通过验证，但我们未能核实你在该国家或地区的税号。请核对并更正税号，以启用银行转账。",
             "details": "部分信息需要更新后才能启用银行转账。你的身份验证信息已保存。",
             "correct": "更正信息"
         },
@@ -3967,7 +3967,7 @@
             "proofOfAddressTitle": "添加地址证明",
             "proofOfAddressDescription": "你的身份证件已验证。要开设银行账户，我们的支付合作伙伴还需要一份地址证明，例如近期的银行对账单或水电费账单。",
             "proofOfAddressCta": "添加地址证明",
-            "later": "暂时不用",
+            "later": "稍后再说",
             "uncollectable": "{feature}：我们无法在应用内完成此设置。请联系客服，我们会为你完成。",
             "identityDocumentInsufficient": "{feature}：此功能需要与你验证时不同的身份证件。",
             "unavailable": "{feature}：此功能在当前验证状态下不可用。",
@@ -4166,25 +4166,25 @@
                     "us_state_unsupported": "纽约州地址无法使用银行账户。",
                     "uk_resident_blocked": "英国居民无法使用银行账户。",
                     "default": "无法使用银行账户。",
-                    "residence": "你所在地区无法使用银行账户。",
+                    "residence": "你居住的地区不提供银行账户服务。",
                     "nationality": "你的国籍不支持使用银行账户。",
                     "taxId": "银行账户需要受支持的税号。"
                 },
                 "card": {
                     "default": "无法使用 Peanut Card。",
-                    "residence": "你所在地区无法使用 Peanut Card。",
+                    "residence": "你居住的地区不提供 Peanut Card。",
                     "nationality": "你的国籍不支持使用 Peanut Card。",
                     "taxId": "Peanut Card 需要受支持的税号。"
                 },
                 "local": {
                     "default": "无法使用本地银行转账。",
-                    "residence": "你所在地区不支持本地银行转账。",
+                    "residence": "你居住的地区不支持本地银行转账。",
                     "nationality": "你的国籍不支持本地银行转账。",
                     "taxId": "本地银行转账需要受支持的税号。"
                 },
                 "qr": {
                     "default": "二维码支付不可用。",
-                    "residence": "你所在地区不支持二维码支付。",
+                    "residence": "你居住的地区不支持扫码付款。",
                     "nationality": "你的国籍不支持二维码支付。",
                     "taxId": "二维码支付需要受支持的税号。"
                 },
@@ -4209,8 +4209,8 @@
                 "changeResidence": "更改你的居住国家",
                 "phone": "电话号码",
                 "isPep": "我担任公职",
-                "isFatca": "我是美国公民或税务居民",
-                "isFep": "我必须向UIF申报",
+                "isFatca": "我是美国公民或美国税务居民",
+                "isFep": "我有义务向 UIF 申报",
                 "cityOfBirth": "出生城市",
                 "fullName": "全名",
                 "dateOfBirth": "出生日期",
@@ -4261,7 +4261,7 @@
             "errors": {
                 "required": "请回答此问题以继续。",
                 "invalidOption": "请选择其中一个选项。",
-                "invalidTaxId": "请检查号码，看起来不太对。",
+                "invalidTaxId": "号码似乎有误，请核对。",
                 "itinNotAccepted": "这是 ITIN。请输入你的社会安全号码。",
                 "invalidPhone": "请输入带国家代码的完整号码，例如 +1。",
                 "invalidCountry": "请从列表中选择一个国家/地区。",
@@ -4274,7 +4274,7 @@
                 "featureNotSelected": "你的账户已变更，正在加载正确的问题。",
                 "identitySubmitted": "你的身份证件已提交，这些答案现在无法更改。",
                 "unavailable": "此检查当前不可用。",
-                "usCitizenNotSupported": "美国公民或税务居民无法使用本地转账。你仍可通过美元账户收款或扫码支付。",
+                "usCitizenNotSupported": "美国公民或美国税务居民无法使用本地转账。你仍可通过美元账户收款或扫码付款。",
                 "tooShort": "请填写街道名称和门牌号。",
                 "streetNumberMissing": "请填写门牌号。",
                 "poBoxNotAccepted": "邮政信箱不能用作家庭住址。",
@@ -4312,7 +4312,7 @@
                 },
                 "recent": "最近3个月内",
                 "upload": "上传文件",
-                "skip": "暂时不用"
+                "skip": "稍后再说"
             },
             "addLater": {
                 "title": {
@@ -4344,10 +4344,10 @@
             "toggleNotes": {
                 "isPep": "或我的近亲或伴侣担任公职。",
                 "isFatca": "即使我还持有其他国籍或绿卡。",
-                "isFep": "某些职业需要，如公证员。"
+                "isFep": "公证员等从业者有这项义务。"
             },
             "whenYes": {
-                "isFatca": "美国公民或税务居民无法使用本地转账。你仍可通过美元账户收款或扫码支付。"
+                "isFatca": "美国公民或美国税务居民无法使用本地转账。你仍可通过美元账户收款或扫码付款。"
             },
             "place": {
                 "placeholder": "开始输入城市",
@@ -4493,7 +4493,7 @@
             }
         },
         "reasons": {
-            "tax_identification_number": "我们需要你的税务识别号才能继续。",
+            "tax_identification_number": "请提供你的纳税人识别号，以便继续。",
             "address_of_residence": "请填写居住地址以继续。",
             "residence_unresolved": "开通银行转账还需要你的居住地址。填写后我们会自动重试。",
             "bridge_answers_rejected": "我们的支付合作伙伴无法接受你的一个回答。请重新回答问题。",
@@ -4509,7 +4509,7 @@
             "eea_uplift_with_tin": "我们需要一些额外信息以遵守欧洲经济区法规。",
             "eea_tin_reupload": "请重新上传载有税务识别号的文件。",
             "pep_documentation": "由于你或你的亲近人士担任公职，我们需要你提供资产和收入的宣誓声明，或一份显示资金来源的文件。",
-            "fep_documentation": "由于你的职业活动，我们需要你提供UIF申报状态的证明。",
+            "fep_documentation": "由于你的职业性质，请提供能证明你向 UIF 申报情况的材料。",
             "email_required": "我们需要一个邮箱地址来完成此账户的设置。请在你的个人资料中添加一个，我们会自动重试。",
             "submission_failed": "我们在完成你的验证时遇到了问题。我们会帮你解决。点击下方联系客服。",
             "proof_of_address_review": "我们已将你的地址证明发送给我们的卡合作伙伴。正在审核中。",
@@ -4527,8 +4527,8 @@
             "invalid_bank_postal_code": "我们无法使用你已验证地址上的邮政编码。",
             "terminal_rejection": "验证问题。请联系客服获取帮助。",
             "bridge_terminal_rejection": "我们的支付合作伙伴未批准此账户的银行转账，Peanut 无法更改该决定。你在 Peanut 上的资金不受影响。如果你认为这是误判，请联系客服。",
-            "duplicate_customer_detected": "你的信息已关联另一个 Peanut 账户。请登录并使用该账户。如果你已注销该账户或无法登录，请联系客服。",
-            "duplicate_account": "你的邮箱或身份证件已关联另一个 Peanut 账户，因此无法完成当前账户的设置。如果另一个账户是你的，请登录。如果你已注销该账户、无法登录或不认识该账户，请联系客服。",
+            "duplicate_customer_detected": "你的信息已关联另一个 Peanut 账户。如果可以，请登录并使用该账户。如果你已注销该账户或无法登录，请联系客服。",
+            "duplicate_account": "你的邮箱或身份证件已关联另一个 Peanut 账户，因此无法完成当前账户的设置。若另一个账户属于你，请登录。若你已注销该账户、无法登录或对该账户没有印象，请联系客服。",
             "imported_identity_rejected": "支付合作方未能核实你上次提交的身份证件。请准备好政府签发的有效身份证件，可能还需要地址证明。请联系客服，我们会协助你处理。",
             "region_block": "你所在的地区暂不提供 Peanut Card。",
             "compliance_block": "经过合规审查后，我们无法批准你的卡片申请。",
@@ -4540,7 +4540,7 @@
             "manteca_action_incomplete": "你的银行设置尚未完成。请完成简短的验证，以便通过银行转账充值和提现比索。",
             "manteca_action_expired": "你的银行账户设置已超时。请完成简短的验证，以解锁本地充值和提现。",
             "manteca_action_correction_required": "请更正你的银行账户验证信息。",
-            "tax_id_unresolved": "我们无法读取本地充值和提现所需的税号。你可以重新验证以提供该信息。二维码支付不受影响。",
+            "tax_id_unresolved": "我们未能读取本地充值和提现所需的税号。你可以重新进行身份验证并提交税号。扫码付款不受影响。",
             "uk_resident_blocked": "根据英国法规，英国居民无法使用银行转账。你的资金安全无虞，随时可以加密货币形式提现。",
             "residence_bank_restricted": "暂不向你所居住国家的居民提供银行转账服务。你的资金是安全的，随时可以以加密货币形式提现。",
             "identity_region_restricted": "身份验证合作方不接受你所在国家或地区签发的证件。重新上传也无法通过验证。",
@@ -4687,7 +4687,7 @@
             "shareCta": "分享邀请链接",
             "descriptionNoRewards": "分享你的链接，让好友加入 Peanut。",
             "descriptionOffer": "邀请一位好友。好友消费满 ${spend}，你就能获得 ${inviterReward}。",
-            "shareTextOffer": "和我一起用 Peanut。在符合条件的国家或地区，首次使用 Peanut Card 或扫码消费满 {spend} 美元，可获得 {reward} 美元奖励。"
+            "shareTextOffer": "和我一起用 Peanut。在符合条件的国家或地区，用 Peanut Card 或扫码付款，累计消费满 {spend} 美元，可获得 {reward} 美元奖励。"
         },
         "confirmInviteModal": {
             "title": "{username} 邀请你加入 Peanut",
@@ -4707,7 +4707,7 @@
             "titleDeposit": "充值成功",
             "titleThirdPayment": "第三笔付款已完成",
             "titleFriendStep": "一位好友正在使用 Peanut",
-            "notNow": "暂时不用"
+            "notNow": "稍后再说"
         },
         "noMoreJailModal": {
             "title": "不再有 Peanut 小黑屋！",
@@ -4802,7 +4802,7 @@
             "unexpectedError": "我们无法重新启用你的卡。请重试。",
             "reEnableCta": "重新启用卡",
             "workingCta": "处理中…",
-            "notNowCta": "暂时不用",
+            "notNowCta": "稍后再说",
             "doneCta": "完成"
         },
         "securityVerificationOverlay": {
@@ -4937,7 +4937,7 @@
             "noResultsTitle": "未找到结果",
             "noResultsDescription": "试试用其他关键词搜索。",
             "receiveTitle": "收款",
-            "flagAlt": "{country} 国旗",
+            "flagAlt": "{country}旗帜",
             "cryptoDepositTitle": "加密货币充值",
             "cryptoWithdrawTitle": "加密货币",
             "cryptoDepositDescription": "使用交易所或钱包",
@@ -4947,8 +4947,8 @@
             "title": "常用账户",
             "bankSectionTitle": "银行账户",
             "selectNewMethod": "选择新方式",
-            "flagAlt": "{country} 国旗",
-            "flagAltGeneric": "国家国旗"
+            "flagAlt": "{country}旗帜",
+            "flagAltGeneric": "国家或地区旗帜"
         },
         "savedAddresses": {
             "title": "加密货币地址簿",
@@ -4989,7 +4989,7 @@
             "acceptLabel": "我接受更新后的文档",
             "acceptCta": "接受并继续",
             "saving": "正在保存…",
-            "notNow": "暂时不用",
+            "notNow": "稍后再说",
             "saveError": "无法保存你的确认。请重试。"
         },
         "maintenanceBanner": "维护模式。部分功能暂时不可用。你的资金是安全的。",
@@ -5604,7 +5604,7 @@
         },
         "fees": {
             "noFee": "Peanut 不收取手续费。",
-            "converted": "已按汇率兑换为美元。会产生一笔兑换手续费。",
+            "converted": "入账时将按汇率兑换为美元，并收取兑换手续费。",
             "seeRates": "查看汇率"
         }
     },
@@ -5760,13 +5760,13 @@
         "stateExpiringSoon": "即将到期",
         "statePartlyExpired": "部分已过期",
         "stateSpentAndExpired": "已使用并已过期",
-        "stateNotMovedYet": "尚未转出",
+        "stateNotMovedYet": "尚未转入奖励",
         "amountLeft": "剩余 {amount}",
         "expiresOn": "{day} 到期",
         "amountExpired": "{amount} 已过期",
-        "amountMovesSoon": "{amount} 即将转出",
-        "lastSeasonPaidOutBefore": "转出前已支付",
-        "lastSeasonSpentSince": "转出后已使用",
+        "amountMovesSoon": "{amount} 即将转入奖励",
+        "lastSeasonPaidOutBefore": "转入前已发放",
+        "lastSeasonSpentSince": "转入后已使用",
         "lastSeasonLeft": "剩余可消费",
         "lastSeasonLastDay": "最后一天",
         "lastSeasonLastDayOn": "最后一天 {day}",
@@ -5797,8 +5797,8 @@
         "notApprovedBody": "这笔奖励未通过审核。客服可以说明原因。",
         "paidBackFromRewards": "奖励",
         "paidBackAmount": "+{amount}",
-        "paybackPaid": "已通过{kind, select, QR_PAY {扫码付款} other {用卡付款}}返现",
-        "paybackPending": "正在通过{kind, select, QR_PAY {扫码付款} other {用卡付款}}返现",
+        "paybackPaid": "{kind, select, QR_PAY {扫码付款} other {用卡付款}} · 已用奖励返还",
+        "paybackPending": "{kind, select, QR_PAY {扫码付款} other {用卡付款}} · 正在用奖励返还",
         "iosCopy": {
             "underReviewBody": "Peanut 正在审核。暂时无需操作。",
             "loadFailed": "此页面未能加载。",
@@ -5827,7 +5827,7 @@
         "seasonStepsTitle": "好友消费时",
         "stepSpent": "已消费 {spend}",
         "stepRewardMore": "+{reward}",
-        "seasonFriendGets": "好友首次消费满 {spend} 可获得 {reward} 奖励。",
+        "seasonFriendGets": "好友累计有效消费满 {spend}，可获 {reward} 奖励。",
         "seasonSpendUntil": "其消费在 {day} 前均计入。",
         "seasonRewardLife": "奖励在 {days, plural, one {# 天} other {# 天}}后解锁，并在 {months, plural, one {# 个月} other {# 个月}}后过期。",
         "nextSeasonTitle": "下一季",
@@ -5837,8 +5837,8 @@
         "friendNextLabel": "下一步：消费 {spend}",
         "friendNextProgress": "距下一步的进度为 {percent}%",
         "emptyTitle": "和朋友一起更好",
-        "emptyOffer": "回赠 {reward}，这个{season}获得 {inviterReward}。",
-        "emptyInvitedOffer": "{inviter} 邀请了你。回赠 {reward}，这个{season}获得 {inviterReward}。",
+        "emptyOffer": "{season} 活动期间，邀请好友达成消费目标，好友可获 {reward}，你可获 {inviterReward}。",
+        "emptyInvitedOffer": "{inviter} 邀请了你。{season} 活动期间，邀请好友达成消费目标，好友可获 {reward}，你可获 {inviterReward}。",
         "chainYou": "你",
         "chainYourFriend": "你的朋友"
     },
@@ -5874,7 +5874,7 @@
             "providersAndLimits": "服务商与限额",
             "otherWays": "其他充值方式",
             "limits": "限额",
-            "notNow": "暂时不用",
+            "notNow": "稍后再说",
             "limitBody": "每人可开通两个账户。如需更多账户，请联系客服。",
             "providerAccounts": "账户",
             "providerTransfers": "转账",

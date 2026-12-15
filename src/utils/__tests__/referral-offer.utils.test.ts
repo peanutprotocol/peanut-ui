@@ -104,9 +104,9 @@ describe('referralOfferValues', () => {
                 'Sumate a Peanut conmigo. En países elegibles, recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR.',
         },
         'zh-Hans': {
-            offerLine: '消费满 100 美元，可获得 10 美元奖励。',
+            offerLine: '累计消费满 100 美元，可获得 10 美元奖励。',
             shareTextOffer:
-                '和我一起用 Peanut。在符合条件的国家或地区，首次使用 Peanut Card 或扫码消费满 100 美元，可获得 10 美元奖励。',
+                '和我一起用 Peanut。在符合条件的国家或地区，用 Peanut Card 或扫码付款，累计消费满 100 美元，可获得 10 美元奖励。',
         },
         'pt-BR': {
             offerLine: 'Receba USD 10 de volta quando gastar USD 100.',
