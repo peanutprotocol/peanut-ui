@@ -24,6 +24,7 @@ import esAR from '../../src/i18n/app/messages/es-AR.json'
 import ptBR from '../../src/i18n/app/messages/pt-BR.json'
 import zhHans from '../../src/i18n/app/messages/zh-Hans.json'
 import { findOverflows } from './overflow-check'
+import { SUPPORTED_LOCALES } from '../../src/i18n/types'
 import { EXTRA_APP_ROUTES, LANDING_TARGETS, MARKETING_TARGETS, OVERLAY_TARGETS } from './sweep-targets'
 import { KEEP_WEB_COOKIE, KEEP_WEB_TOKEN } from '../../src/constants/migration.consts'
 
@@ -314,7 +315,7 @@ for (const locale of APP_LOCALES_SWEEP) {
 // ---- marketing: locale in the URL; full slug list at 320, reps everywhere ----
 
 for (const target of MARKETING_TARGETS) {
-    for (const locale of target.locales ?? ['en', 'es-419', 'es-ar', 'pt-br', 'zh-hans']) {
+    for (const locale of target.locales ?? SUPPORTED_LOCALES) {
         const path = target.path.replace('{locale}', locale)
         test(`marketing:${path}`, async ({ page }, testInfo) => {
             test.skip(!target.allWidths && width(testInfo) !== 320, 'full slug list runs at 320 only')

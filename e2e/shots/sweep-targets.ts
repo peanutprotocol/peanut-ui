@@ -9,8 +9,6 @@
 
 import { HOME_ADD_DRAWER_CHECKPOINT } from '../../src/dev/screens/pages'
 
-export const MARKETING_LOCALES = ['en', 'es-419', 'es-ar', 'pt-br', 'zh-hans'] as const
-
 const COUNTRIES = [
     'argentina',
     'australia',
