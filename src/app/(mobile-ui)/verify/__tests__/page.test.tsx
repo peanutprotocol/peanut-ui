@@ -5,6 +5,9 @@ import { IntlWrapper } from '@/test-utils/intl'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import VerifyRoute from '../page'
 
+jest.mock('next/navigation', () => ({
+    useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
+}))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn(), setPersonProperties: jest.fn() } }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
 let mockDegraded = false

@@ -1345,7 +1345,7 @@
                 "payFailed": "El pago falló. Intenta de nuevo.",
                 "terminalFailed": "El pago falló. Contacta a soporte.",
                 "sendAtLeast": "Envía al menos {amount}; un poco más está bien.",
-                "processingTitle": "Procesando pago",
+                "processingTitle": "Procesando el pago",
                 "processingBody": "Confirmando tu pago."
             },
             "notNow": "Ahora no"
