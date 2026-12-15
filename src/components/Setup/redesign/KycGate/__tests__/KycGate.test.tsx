@@ -97,8 +97,8 @@ jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
                     {props.shortDeposit.received}/{props.shortDeposit.asked}
                 </span>
             )}
-            <button type="button" onClick={() => props.onStatusChange?.('accepted')}>
-                Simulate Rhino accepted
+            <button type="button" onClick={() => props.onStatusChange?.('loading')}>
+                Simulate Rhino loading
             </button>
             <button type="button" onClick={() => props.onSuccess(10)}>
                 Simulate external payment
@@ -378,7 +378,7 @@ describe('KycGateCheckout', () => {
         expect(mockSendMoney).not.toHaveBeenCalled()
     })
 
-    test('regression: Rhino accepted status locks balance Pay immediately', async () => {
+    test('regression: Rhino loading status (mapped from accepted/pending) locks balance Pay immediately', async () => {
         wrap(
             <KycGateCheckout
                 gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: 'chg-rhino' }}
@@ -390,7 +390,7 @@ describe('KycGateCheckout', () => {
         )
         const payBtn = screen.getByTestId('kyc-gate-pay-balance')
         await waitFor(() => expect(payBtn).not.toBeDisabled())
-        fireEvent.click(screen.getByText('Simulate Rhino accepted'))
+        fireEvent.click(screen.getByText('Simulate Rhino loading'))
         await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
         expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
         expect(mockSendMoney).not.toHaveBeenCalled()

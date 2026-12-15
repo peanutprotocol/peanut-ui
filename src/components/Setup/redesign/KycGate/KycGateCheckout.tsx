@@ -245,8 +245,13 @@ export function KycGateCheckout({
 
     const handleRhinoStatusChange = useCallback(
         (status: string) => {
+            // useCryptoDepositPolling maps Rhino `accepted` / `pending` to `loading` before settlement.
             const active =
-                status === 'accepted' || status === 'pending' || status === 'processing' || status === 'completed'
+                status === 'loading' ||
+                status === 'accepted' ||
+                status === 'pending' ||
+                status === 'processing' ||
+                status === 'completed'
             setRhinoInFlight(active)
             if (active) writeHold(chargeId, true)
         },
