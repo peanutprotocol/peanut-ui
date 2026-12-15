@@ -30,12 +30,10 @@ export async function loadSetupDocuments(): Promise<SetupDocuments> {
         recoveryEs,
         recoveryAr,
         recoveryPt,
-        recoveryZh,
         passkeysEn,
         passkeysEs,
         passkeysAr,
         passkeysPt,
-        passkeysZh,
     ] = await Promise.all([
         setupDocument('terms', 'en'),
         setupDocument('privacy', 'en'),
@@ -43,29 +41,15 @@ export async function loadSetupDocuments(): Promise<SetupDocuments> {
         setupDocument('account-recovery', 'es-419'),
         setupDocument('account-recovery', 'es-ar'),
         setupDocument('account-recovery', 'pt-br'),
-        setupDocument('account-recovery', 'zh-hans'),
         setupDocument('passkeys', 'en'),
         setupDocument('passkeys', 'es-419'),
         setupDocument('passkeys', 'es-ar'),
         setupDocument('passkeys', 'pt-br'),
-        setupDocument('passkeys', 'zh-hans'),
     ])
     return {
         terms,
         privacy,
-        'account-recovery': {
-            en: recoveryEn,
-            'es-419': recoveryEs,
-            'es-ar': recoveryAr,
-            'pt-br': recoveryPt,
-            'zh-hans': recoveryZh,
-        },
-        passkeys: {
-            en: passkeysEn,
-            'es-419': passkeysEs,
-            'es-ar': passkeysAr,
-            'pt-br': passkeysPt,
-            'zh-hans': passkeysZh,
-        },
+        'account-recovery': { en: recoveryEn, 'es-419': recoveryEs, 'es-ar': recoveryAr, 'pt-br': recoveryPt },
+        passkeys: { en: passkeysEn, 'es-419': passkeysEs, 'es-ar': passkeysAr, 'pt-br': passkeysPt },
     }
 }

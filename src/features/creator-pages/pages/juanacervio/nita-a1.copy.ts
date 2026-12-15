@@ -284,50 +284,6 @@ export const NITA_A1_COPY: Record<Locale, NitaA1Copy> = {
         closeLegal:
             'Quoted word for word, in Spanish, from Nita’s post on X (Nov 2026). […] or … marks a cut. Peanut added the colors and numbers.',
     }),
-    'zh-hans': a1Copy({
-        logoAlt: 'Peanut',
-        chip: 'Nita 的邀请',
-        headline: 'Nita 的帖子，现在可以直接点进来了。',
-        benefit: '接收美国和欧洲的付款，在阿根廷消费。',
-        postMeta: '发布于 X · 2026 年 11 月',
-        postAdded: '颜色和编号由 Peanut 添加。',
-        cta: { ios: '在 App Store 中打开', android: '在 Google Play 中打开', other: '下载 Peanut' },
-        inviteLead: '使用',
-        inviteName: 'Nita 的邀请',
-        more: '↓ 逐条了解原帖内容',
-        notABank: 'Peanut 不是银行。',
-        proof: {
-            kicker: '逐句看原帖',
-            title: 'Nita 提到的功能，在应用里怎么用？',
-            source: 'Nita 在 X 上的帖子',
-            items: [
-                { title: '美元和欧元收款信息', body: '把美元和欧元收款信息分享给客户。' },
-                {
-                    title: '接收美国和欧洲的付款',
-                    body: '客户通过普通银行转账付款，款项会计入 Peanut 余额。不同币种对付款人有不同要求，详见应用内各账户的说明。',
-                },
-                { title: '在阿根廷用余额消费', body: '扫 Mercado Pago 二维码，用 Peanut 付款。' },
-            ],
-        },
-        sample: {
-            usd: '美元',
-            eur: '欧元',
-            received: '已收款',
-            receivedNote: '示例',
-            qr: 'Mercado Pago 二维码',
-            qrNote: '已用余额支付',
-        },
-        steps: {
-            title: '点击后怎么做',
-            items: [
-                { lead: '下载应用', rest: '，可在手机应用商店中找到。' },
-                { lead: '设置用户名', rest: '，使用 Nita 的邀请加入。' },
-                { lead: '验证身份', rest: '，即可使用银行收款信息或扫码付款。' },
-            ],
-        },
-        closeLegal:
-            '引文摘自 Nita 于 2026 年 11 月在 X 发布的西班牙语原帖。[…] 或 … 表示省略，颜色和编号由 Peanut 添加。',
-    }),
     'pt-br': a1Copy({
         logoAlt: 'Peanut',
         chip: 'Convite da Nita',

@@ -8,14 +8,15 @@ export const LANGUAGE_OPTIONS: SelectOption<AppLocale>[] = APP_LOCALES.map((loca
     value: locale,
     label: LOCALE_LABELS[locale],
     lang: locale,
-    leading: (
-        <Image
-            // one flag per language, the one the Help Center switcher flies (es-419: Spain, TASK-25341)
-            src={LOCALE_META[MARKETING_SEGMENT[locale]].flag}
-            alt=""
-            width={80}
-            height={80}
-            className="size-6 rounded-full object-cover"
-        />
-    ),
+    leading:
+        locale === 'zh-Hans' ? undefined : (
+            <Image
+                // Public locales share the Help Center flag. App-only Chinese has no country flag.
+                src={LOCALE_META[MARKETING_SEGMENT[locale]].flag}
+                alt=""
+                width={80}
+                height={80}
+                className="size-6 rounded-full object-cover"
+            />
+        ),
 }))

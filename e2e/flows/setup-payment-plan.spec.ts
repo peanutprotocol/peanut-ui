@@ -1,7 +1,7 @@
 /** The real signup plan, DS drawers and mobile scroll behavior; no provider writes. */
 import { expect, test } from '@playwright/test'
 
-const locales = ['en', 'es-419', 'es-AR', 'pt-BR'] as const
+const locales = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'] as const
 // Below 800px tall the compact plan sizes each picker to its label; at board size choosing never changes its width.
 const viewports = [320, 375, 393, 430].flatMap((width) => [
     { width, height: 667, fixedWidth: false },

@@ -38,8 +38,8 @@ describe('toMarketingLocale', () => {
         expect(toMarketingLocale('es')).toBe('es-419')
         expect(toMarketingLocale('pt-PT')).toBe('pt-br')
         expect(toMarketingLocale('pt')).toBe('pt-br')
-        expect(toMarketingLocale('zh-Hans-CN')).toBe('zh-hans')
-        expect(toMarketingLocale('zh_SG')).toBe('zh-hans')
+        expect(toMarketingLocale('zh-Hans-CN')).toBe('en')
+        expect(toMarketingLocale('zh_SG')).toBe('en')
     })
 
     it('defaults to en for unsupported, empty, or missing tags', () => {

@@ -1,5 +1,8 @@
 import fs from 'fs'
 import path from 'path'
+import { loadMarketingMessages, marketingBase } from '../messages.marketing'
+import { localizeMarketingPath } from '../config'
+import { SUPPORTED_LOCALES } from '../../types'
 import namespaces from '../marketing-namespaces.json'
 
 /*
@@ -10,11 +13,17 @@ import namespaces from '../marketing-namespaces.json'
  * over rather than discovering visually.
  */
 const MESSAGES_DIR = path.join(__dirname, '..', 'messages')
-const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'] as const
+const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR'] as const
 
 const read = (file: string) => JSON.parse(fs.readFileSync(path.join(MESSAGES_DIR, file), 'utf8'))
 
 describe('marketing message catalogs', () => {
+    it('keeps Simplified Chinese in the app and uses English on public pages', async () => {
+        expect(SUPPORTED_LOCALES).not.toContain('zh-hans')
+        expect(localizeMarketingPath('/en/help', 'zh-Hans')).toBe('/en/help')
+        expect(await loadMarketingMessages('zh-Hans')).toBe(marketingBase)
+    })
+
     it.each(LOCALES)('%s subset matches the source catalog', (locale) => {
         const source = read(`${locale}.json`)
         const subset = read(`${locale}.marketing.json`)

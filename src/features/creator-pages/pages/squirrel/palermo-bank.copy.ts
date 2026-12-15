@@ -44,13 +44,6 @@ export const PALERMO_BANK_COPY: Record<Locale, PalermoBankCopy> = {
         line: 'It’s your money, in dollars.',
         cta: { ios: 'Open in the App Store', android: 'Open in Google Play', other: 'Download Peanut' },
     },
-    'zh-hans': {
-        notABank: 'Peanut 不是银行。',
-        headline: { lead: '不是', word: '银行' },
-        logoAlt: 'Peanut',
-        line: '这是你的钱，以美元计价。',
-        cta: { ios: '在 App Store 中打开', android: '在 Google Play 中打开', other: '下载 Peanut' },
-    },
     'pt-br': {
         notABank: 'O Peanut não é um banco.',
         headline: { lead: 'Não é um', word: 'banco' },

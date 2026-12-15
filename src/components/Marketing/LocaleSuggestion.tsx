@@ -22,7 +22,6 @@ const STRINGS: Record<Locale, { text: string; cta: string }> = {
     en: { text: 'If you prefer to see this page in English,', cta: 'click here!' },
     'es-419': { text: 'Si prefieres ver esta página en español,', cta: '¡haz clic aquí!' },
     'es-ar': { text: 'Si preferís ver esta página en español,', cta: '¡hacé clic acá!' },
-    'zh-hans': { text: '如需查看简体中文版，', cta: '请点这里' },
     'pt-br': { text: 'Se você prefere ver esta página em português,', cta: 'clique aqui!' },
 }
 

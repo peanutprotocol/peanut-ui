@@ -108,7 +108,7 @@ describe('useAppTranslations', () => {
         })
 
         it('never says cashback in any locale', () => {
-            for (const locale of ['en', 'es-419', 'es-AR', 'pt-BR'] as const) {
+            for (const locale of ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'] as const) {
                 expect(JSON.stringify(CATALOGS[locale]).toLowerCase()).not.toContain('cashback')
             }
         })

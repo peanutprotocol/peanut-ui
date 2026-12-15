@@ -102,7 +102,6 @@ export const DEDICATED_ROUTES = [
     'es-419',
     'es-ar',
     'pt-br',
-    'zh-hans',
 
     // Retired locales — still 301'd in redirects.json, kept reserved so a stale
     // URL can never be read as a recipient username by the catch-all route.

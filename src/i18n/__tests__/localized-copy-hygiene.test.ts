@@ -3,7 +3,6 @@ import en from '../en.json'
 import es419 from '../es-419.json'
 import esAr from '../es-ar.json'
 import ptBr from '../pt-br.json'
-import zhHans from '../zh-hans.json'
 import { APP_LOCALES } from '../app/config'
 import { loadMessages } from '../app/messages'
 import { leafEntries } from '../app/__tests__/catalog-helpers'
@@ -50,7 +49,6 @@ const marketing: Record<string, FlatCatalog> = {
     'es-419': flat(es419),
     'es-ar': flat(esAr),
     'pt-br': flat(ptBr),
-    'zh-hans': flat(zhHans),
 }
 const marketingLocales = SUPPORTED_LOCALES.filter((locale) => locale !== DEFAULT_LOCALE)
 

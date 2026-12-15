@@ -16,7 +16,8 @@ export const MARKETING_SEGMENT: Record<AppLocale, MarketingLocale> = {
     // hreflang es-AR); its content falls back through es-419 to en.
     'es-AR': 'es-ar',
     'pt-BR': 'pt-br',
-    'zh-Hans': 'zh-hans',
+    // Simplified Chinese is app-only. Public help and landing links stay in English.
+    'zh-Hans': 'en',
 }
 
 /**

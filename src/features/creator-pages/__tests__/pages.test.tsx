@@ -23,7 +23,6 @@ const BROWSER_LANGUAGE: Record<Locale, typeof mockLanguage> = {
     'es-ar': { 'accept-language': 'es-419,es;q=0.9', 'x-vercel-ip-country': 'AR' },
     'es-419': { 'accept-language': 'es-MX,es;q=0.9', 'x-vercel-ip-country': 'MX' },
     en: { 'accept-language': 'en-US,en;q=0.9', 'x-vercel-ip-country': 'AR' },
-    'zh-hans': { 'accept-language': 'zh-Hans-SG', 'x-vercel-ip-country': 'SG' },
     'pt-br': { 'accept-language': 'pt-BR,pt;q=0.9', 'x-vercel-ip-country': 'BR' },
 }
 
@@ -46,12 +45,6 @@ const EXPECTED: Record<Locale, { notABank: string; ios: string; android: string;
         ios: 'Open in the App Store',
         android: 'Open in Google Play',
         other: 'Download Peanut',
-    },
-    'zh-hans': {
-        notABank: 'Peanut 不是银行。',
-        ios: '在 App Store 中打开',
-        android: '在 Google Play 中打开',
-        other: '下载 Peanut',
     },
     'pt-br': {
         notABank: 'O Peanut não é um banco.',

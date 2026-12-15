@@ -30,7 +30,6 @@ const STRINGS: Record<Locale, { title: string; body: string; tryAgain: string; g
         tryAgain: 'Intentar de nuevo',
         goHome: 'Ir al inicio',
     },
-    'zh-hans': { title: '出了点问题', body: '页面加载失败，请重试或返回首页。', tryAgain: '重试', goHome: '返回首页' },
     'pt-br': {
         title: 'Algo deu errado',
         body: 'Tivemos um problema para carregar esta página. Tente novamente ou volte para a página inicial.',

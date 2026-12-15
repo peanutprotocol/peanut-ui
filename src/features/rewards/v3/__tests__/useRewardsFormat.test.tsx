@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from 'next-intl'
 import type { ReactNode } from 'react'
 import { useRewardsFormat } from '../useRewardsFormat'
 
-const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR'] as const
+const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'] as const
 
 const inLocale = (locale: (typeof LOCALES)[number]) =>
     function Wrapper({ children }: { children: ReactNode }) {
@@ -32,6 +32,7 @@ describe('useRewardsFormat calendarDay', () => {
         ['es-419', '7 ene'],
         ['es-AR', '7 ene'],
         ['pt-BR', '7 jan'],
+        ['zh-Hans', '1月7日'],
     ] as const)('%s prints "%s"', (locale, day) => {
         const { result } = renderHook(() => useRewardsFormat(), { wrapper: inLocale(locale) })
         expect(result.current.calendarDay('2027-01-07T00:00:00.000Z')).toBe(day)
@@ -39,12 +40,13 @@ describe('useRewardsFormat calendarDay', () => {
 })
 
 describe('useRewardsFormat lastUsableDay', () => {
-    // day before month in every locale, with no "de" in pt (Kush, 11 dec 2026); es-AR falls back to es-419
+    // day before month in Latin scripts, with no "de" in pt (Kush, 11 dec 2026); es-AR falls back to es-419
     it.each([
         ['en', '30 Dec'],
         ['es-419', '30 dic'],
         ['es-AR', '30 dic'],
         ['pt-BR', '30 dez'],
+        ['zh-Hans', '12月30日'],
     ] as const)('%s prints "%s"', (locale, day) => {
         const { result } = renderHook(() => useRewardsFormat(), { wrapper: inLocale(locale) })
         expect(result.current.lastUsableDay('2026-12-31T12:00:00.000Z')).toBe(day)

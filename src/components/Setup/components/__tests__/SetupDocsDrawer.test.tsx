@@ -17,14 +17,12 @@ const documents: SetupDocuments = {
         en: localized('Account recovery', 'Keep your working session.'),
         'es-419': localized('Recuperar cuenta', 'Conserva tu sesión.'),
         'es-ar': localized('Recuperar cuenta', 'Conservá tu sesión.'),
-        'zh-hans': localized('找回账户', '请保持登录状态。'),
         'pt-br': localized('Recuperar conta', 'Mantenha sua sessão.'),
     },
     passkeys: {
         en: localized('Passkeys', 'Check your password manager.'),
         'es-419': localized('Passkeys', 'Revisa tu gestor.'),
         'es-ar': localized('Passkeys', 'Revisá tu gestor.'),
-        'zh-hans': localized('通行密钥', '检查密码管理器。'),
         'pt-br': localized('Passkeys', 'Confira seu gerenciador.'),
     },
 }
@@ -64,7 +62,7 @@ describe('setup document drawers', () => {
                 [kind]:
                     kind === 'terms' || kind === 'privacy'
                         ? article
-                        : { en: article, 'es-419': article, 'es-ar': article, 'pt-br': article, 'zh-hans': article },
+                        : { en: article, 'es-419': article, 'es-ar': article, 'pt-br': article },
             }
             renderWithIntl(
                 <SetupDocsProvider documents={withLinks}>
@@ -149,7 +147,6 @@ describe('setup document drawers', () => {
     it.each([
         ['es-419', 'Conserva tu sesión.'],
         ['es-AR', 'Conservá tu sesión.'],
-        ['zh-Hans', '请保持登录状态。'],
         ['pt-BR', 'Mantenha sua sessão.'],
     ] as const)('uses the %s help article', (locale, expected) => {
         render(

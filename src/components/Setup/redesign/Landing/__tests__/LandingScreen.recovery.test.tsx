@@ -211,7 +211,6 @@ describe('01 Landing — the recovery link rule (ruling 1, K7, K8)', () => {
             'es-419': doc(title),
             'es-ar': doc(title),
             'pt-br': doc(title),
-            'zh-hans': doc(title),
         })
         const documents: SetupDocuments = {
             terms: doc('Terms'),
