@@ -12,6 +12,7 @@ import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import ActionModal, { type ActionModalButtonProps, type ActionModalTertiaryCta } from '@/components/Global/ActionModal'
 import { useAuth } from '@/context/authContext'
 import { useWallet } from '@/hooks/wallet/useWallet'
+import { useVerification } from '@/hooks/useVerification'
 import { AccountHasBalanceError, usersApi } from '@/services/users'
 import { wireErrorCode } from '@/services/api-error'
 import { DELETION_BALANCE_DUST_UNITS } from '@/utils/balance.utils'
@@ -30,6 +31,7 @@ type Step = {
 const DeleteAccountButton: FC = () => {
     const t = useTranslations('settings.deleteAccount')
     const { logoutUser } = useAuth()
+    const { identityVerified } = useVerification()
     const { spendableBalance, formattedSpendableBalance } = useWallet()
     const router = useRouter()
     const toast = useToast()
@@ -126,7 +128,9 @@ const DeleteAccountButton: FC = () => {
             mascotPose: 'sad',
             mascotAlt: t('sadPeanutAlt'),
             title: t('confirmTitle'),
-            description: t('confirmDescription'),
+            // A verified ID stays with the partners after deletion, and users who delete to start over
+            // often hit a duplicate refusal (China wave, Dec 2026: 116 stranded by duplicates).
+            description: t(identityVerified ? 'confirmDescriptionVerified' : 'confirmDescription'),
             ctas: [
                 {
                     text: t('confirmCta'),

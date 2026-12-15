@@ -696,7 +696,7 @@
         "deleteAccount": {
             "button": "Delete account",
             "confirmTitle": "Leaving already?",
-            "confirmDescription": "Deleting your account is permanent. We'll switch it off right away and wipe your data within 30 days. This little guy would really rather you stayed.",
+            "confirmDescription": "Deleting your account is permanent. We'll switch it off right away. This little guy would really rather you stayed.",
             "confirmCta": "Yes, delete it",
             "cancelCta": "Never mind, I'll stay",
             "blockedTitle": "Move money first",
@@ -704,14 +704,15 @@
             "blockedCta": "Move money",
             "blockedCancelCta": "Never mind",
             "doneTitle": "We'll miss you",
-            "doneDescription": "Your account is off and your data will be gone within 30 days. Thanks for cracking open Peanut with us. Take care out there!",
+            "doneDescription": "Your account is off. Thanks for cracking open Peanut with us. Take care out there!",
             "doneCta": "Goodbye",
             "error": "Could not delete your account. Please try again.",
             "sadPeanutAlt": "Sad peanut",
             "pointingPeanutAlt": "Peanut pointing",
             "cryingPeanutAlt": "Crying peanut",
             "depositInFlight": "A deposit is still arriving. Wait for it to arrive, then withdraw your balance before deleting your account.",
-            "depositAccountsUnavailable": "We couldn’t close your bank accounts. Your Peanut account is still active. Please try again later."
+            "depositAccountsUnavailable": "We couldn’t close your bank accounts. Your Peanut account is still active. Please try again later.",
+            "confirmDescriptionVerified": "Deleting your account is permanent, and we switch it off right away. Your ID check stays with our partners, so a new account with the same ID may be refused. To change your address or ID, message support instead."
         },
         "notifications": {
             "title": "Notifications",

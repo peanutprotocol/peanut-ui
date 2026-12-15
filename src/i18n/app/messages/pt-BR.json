@@ -696,7 +696,7 @@
         "deleteAccount": {
             "button": "Excluir conta",
             "confirmTitle": "Já vai embora?",
-            "confirmDescription": "Excluir sua conta é permanente. Vamos desativá-la imediatamente e apagar seus dados em até 30 dias. Este carinha preferia que você ficasse.",
+            "confirmDescription": "Excluir sua conta é permanente. Vamos desativá-la imediatamente. Este carinha preferia que você ficasse.",
             "confirmCta": "Sim, excluir",
             "cancelCta": "Deixa pra lá, vou ficar",
             "blockedTitle": "Primeiro tire o dinheiro",
@@ -704,14 +704,15 @@
             "blockedCta": "Mover dinheiro",
             "blockedCancelCta": "Deixa pra lá",
             "doneTitle": "Vamos sentir sua falta",
-            "doneDescription": "Sua conta foi desativada e seus dados serão apagados em até 30 dias. Obrigado por abrir o Peanut com a gente. Se cuida!",
+            "doneDescription": "Sua conta foi desativada. Obrigado por abrir o Peanut com a gente. Se cuida!",
             "doneCta": "Tchau",
             "error": "Não foi possível excluir sua conta. Tente de novo.",
             "sadPeanutAlt": "Peanut triste",
             "pointingPeanutAlt": "Peanut apontando",
             "cryingPeanutAlt": "Peanut chorando",
             "depositInFlight": "Há um depósito a caminho. Espere ele chegar e saque seu saldo antes de excluir sua conta.",
-            "depositAccountsUnavailable": "Não conseguimos encerrar suas contas bancárias. Sua conta Peanut continua ativa. Tente novamente mais tarde."
+            "depositAccountsUnavailable": "Não conseguimos encerrar suas contas bancárias. Sua conta Peanut continua ativa. Tente novamente mais tarde.",
+            "confirmDescriptionVerified": "Excluir sua conta é permanente, e nós a desativamos na hora. Sua verificação de identidade fica com nossos parceiros, então uma conta nova com o mesmo documento pode ser recusada. Para mudar seu endereço ou documento, fale com o suporte."
         },
         "notifications": {
             "title": "Notificações",
