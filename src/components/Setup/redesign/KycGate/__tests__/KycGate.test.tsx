@@ -91,11 +91,17 @@ jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
         payeeTitle?: string
         depositAddressData?: unknown
         isConfirming?: boolean
+        readStatusNow?: boolean
         shortDeposit?: { received: string; asked: string }
-        onStatusChange?: (status: string) => void
+        onStatusChange?: (status: string, isStatusRead?: boolean) => void
+        onAddressEngaged?: () => void
         onSuccess: (amount: number) => void
     }) => (
-        <div data-testid="rhino-deposit-mock" data-has-address={String(Boolean(props.depositAddressData))}>
+        <div
+            data-testid="rhino-deposit-mock"
+            data-has-address={String(Boolean(props.depositAddressData))}
+            data-read-now={String(Boolean(props.readStatusNow))}
+        >
             <span>{props.headerTitle}</span>
             <span data-testid="rhino-payee-title">{props.payeeTitle}</span>
             {props.isConfirming && <span data-testid="rhino-confirming">confirming</span>}
@@ -104,8 +110,14 @@ jest.mock('@/components/AddMoney/views/RhinoDeposit.view', () => ({
                     {props.shortDeposit.received}/{props.shortDeposit.asked}
                 </span>
             )}
+            <button type="button" onClick={() => props.onAddressEngaged?.()}>
+                Simulate address engaged
+            </button>
             <button type="button" onClick={() => props.onStatusChange?.('not_started')}>
                 Simulate Rhino not_started
+            </button>
+            <button type="button" onClick={() => props.onStatusChange?.('not_started', true)}>
+                Simulate Rhino not_started read
             </button>
             <button type="button" onClick={() => props.onStatusChange?.('loading')}>
                 Simulate Rhino loading
@@ -781,6 +793,94 @@ describe('KycGateCheckout', () => {
         fireEvent.click(screen.getByText('Simulate external payment'))
         expect(onPaid).not.toHaveBeenCalled()
         expect(screen.queryByTestId('kyc-gate-confirming')).not.toBeInTheDocument()
+        expect(screen.getByTestId('kyc-gate-pay-balance')).not.toBeDisabled()
+    })
+
+    test('regression: Rhino loading -> completed -> charge COMPLETED-short resets open marker so $0.50 remainder unlocks', async () => {
+        jest.useFakeTimers()
+        try {
+            mockGetCharge
+                .mockResolvedValueOnce({
+                    uuid: 'chg-rhino-short-unlock',
+                    status: 'PENDING',
+                    tokenAmount: '10',
+                    settledAmount: null,
+                    requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+                })
+                .mockResolvedValue({
+                    uuid: 'chg-rhino-short-unlock',
+                    status: 'COMPLETED',
+                    tokenAmount: '10',
+                    settledAmount: '9.5',
+                    requestLink: { recipientAddress: '0x1111111111111111111111111111111111111111' },
+                })
+            wrap(
+                <KycGateCheckout
+                    gate={{
+                        required: true,
+                        mode: 'payment',
+                        requiredUsd: 10,
+                        depositedUsd: 0,
+                        chargeId: 'chg-rhino-short-unlock',
+                    }}
+                    chargeId="chg-rhino-short-unlock"
+                    spendableUsd={25}
+                    onBack={jest.fn()}
+                    onPaid={jest.fn()}
+                />
+            )
+            const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+            await waitFor(() => expect(payBtn).not.toBeDisabled())
+
+            fireEvent.click(screen.getByText('Simulate Rhino loading'))
+            await waitFor(() => expect(screen.getByTestId('kyc-gate-confirming')).toBeInTheDocument())
+            fireEvent.click(screen.getByText('Simulate Rhino completed'))
+            await waitFor(() => expect(screen.getByTestId('rhino-confirming')).toBeInTheDocument())
+
+            // Charge settles short ($9.50): hold clears and a re-emitted stale 'completed' must NOT write a new hold at 9.5.
+            jest.advanceTimersByTime(3_100)
+            await waitFor(() => expect(screen.getByTestId('rhino-short-deposit')).toHaveTextContent('9.5/10'))
+            fireEvent.click(screen.getByText('Simulate Rhino completed'))
+            fireEvent.click(screen.getByText('Simulate external payment'))
+
+            expect(screen.queryByTestId('kyc-gate-confirming')).not.toBeInTheDocument()
+            const topUpBtn = screen.getByTestId('kyc-gate-pay-balance')
+            expect(topUpBtn).not.toBeDisabled()
+            expect(topUpBtn).toHaveTextContent('Pay $0.50 from balance')
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    test('passes readStatusNow and locks balance Pay when address/QR engaged until not_started read or failed', async () => {
+        wrap(
+            <KycGateCheckout
+                gate={{ required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, chargeId: 'chg-engage' }}
+                chargeId="chg-engage"
+                spendableUsd={25}
+                onBack={jest.fn()}
+                onPaid={jest.fn()}
+            />
+        )
+        const payBtn = await screen.findByTestId('kyc-gate-pay-balance')
+        await waitFor(() => expect(payBtn).not.toBeDisabled())
+        expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-read-now', 'true')
+
+        // Copying address / interacting with QR locks balance Pay while keeping QR/address visible.
+        fireEvent.click(screen.getByText('Simulate address engaged'))
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        expect(screen.queryByTestId('kyc-gate-confirming')).not.toBeInTheDocument()
+
+        // Unread 'not_started' keeps balance Pay locked; real read 'not_started' unlocks it.
+        fireEvent.click(screen.getByText('Simulate Rhino not_started'))
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        fireEvent.click(screen.getByText('Simulate Rhino not_started read'))
+        expect(screen.getByTestId('kyc-gate-pay-balance')).not.toBeDisabled()
+
+        // Engaging again and receiving 'failed' also unlocks balance Pay.
+        fireEvent.click(screen.getByText('Simulate address engaged'))
+        expect(screen.getByTestId('kyc-gate-pay-balance')).toBeDisabled()
+        fireEvent.click(screen.getByText('Simulate Rhino failed'))
         expect(screen.getByTestId('kyc-gate-pay-balance')).not.toBeDisabled()
     })
 })

@@ -109,6 +109,7 @@ export function KycGateCheckout({
     const [isPayingBalance, setIsPayingBalance] = useState(false)
     const [hold, setHold] = useState<GatePaymentHold | null>(() => readHold(chargeId))
     const [rhinoInFlight, setRhinoInFlight] = useState(false)
+    const [addressEngaged, setAddressEngaged] = useState(false)
     const sawRhinoOpenRef = useRef(false)
     const [payError, setPayError] = useState<string | null>(null)
     const { address, sendMoney } = useWallet()
@@ -148,7 +149,10 @@ export function KycGateCheckout({
     const holdSupersededByNewShort =
         hold !== null && hasFreshCharge && progress.isShortSettled && progress.settledUsd > hold.paidUsdAtSend
     useEffect(() => {
-        if (holdSupersededByNewShort) persistHold(null)
+        if (holdSupersededByNewShort) {
+            sawRhinoOpenRef.current = false
+            persistHold(null)
+        }
     }, [holdSupersededByNewShort, persistHold])
 
     const activeHold = hold !== null && !holdSupersededByNewShort
@@ -268,7 +272,8 @@ export function KycGateCheckout({
     }, [isSettling, refetchCharge, onPaid])
 
     const handlePayFromBalance = async () => {
-        if (isSettling || isChargeFetching || !eligibleForPayment || !address || !isAddress(address)) return
+        if (isSettling || addressEngaged || isChargeFetching || !eligibleForPayment || !address || !isAddress(address))
+            return
         if (!pendingSend.claim()) return
         setIsPayingBalance(true)
         setPayError(null)
@@ -335,29 +340,41 @@ export function KycGateCheckout({
         }
     }
 
+    const handleAddressEngaged = useCallback(() => {
+        setAddressEngaged(true)
+    }, [])
+
     const handleExternalPaid = () => {
         if (progress.isShortSettled && !sawRhinoOpenRef.current) return
+        sawRhinoOpenRef.current = false
         setRhinoInFlight(false)
+        setAddressEngaged(false)
         persistHold({ source: 'rhino', paidUsdAtSend: progress.settledUsd })
         onPaid()
     }
 
     const handleRhinoStatusChange = useCallback(
-        (status: string) => {
+        (status: string, isStatusRead?: boolean) => {
             if (status === 'failed') {
+                sawRhinoOpenRef.current = false
                 setRhinoInFlight(false)
+                setAddressEngaged(false)
                 if (hold?.source === 'rhino') persistHold(null)
                 return
             }
             if (status === 'not_started') {
                 setRhinoInFlight(false)
+                if (isStatusRead) setAddressEngaged(false)
                 return
             }
             if (status === 'completed') {
                 // Ignore stale 'completed' while shortDeposit is active unless a fresh open Rhino status was seen this mount.
                 if (progress.isShortSettled && !sawRhinoOpenRef.current) return
+                sawRhinoOpenRef.current = false
                 setRhinoInFlight(false)
+                setAddressEngaged(false)
                 persistHold({ source: 'rhino', paidUsdAtSend: progress.settledUsd })
+                onPaid()
                 return
             }
             // Track only pre-completion states in rhinoInFlight; useCryptoDepositPolling maps `accepted`/`pending` to `loading`.
@@ -366,10 +383,11 @@ export function KycGateCheckout({
             if (preCompletion) {
                 sawRhinoOpenRef.current = true
                 setRhinoInFlight(true)
+                setAddressEngaged(false)
                 persistHold({ source: 'rhino', paidUsdAtSend: progress.settledUsd })
             }
         },
-        [hold?.source, progress.isShortSettled, progress.settledUsd, persistHold]
+        [hold?.source, progress.isShortSettled, progress.settledUsd, persistHold, onPaid]
     )
 
     if (isTerminalUnpayable) {
@@ -440,6 +458,8 @@ export function KycGateCheckout({
                 onDone={hasFreshCharge && progress.isShortSettled ? onBack : undefined}
                 onSuccess={handleExternalPaid}
                 onStatusChange={handleRhinoStatusChange}
+                readStatusNow
+                onAddressEngaged={handleAddressEngaged}
                 onBack={onBack}
                 showUserCard
                 amount={remainingUsd > 0 ? remainingUsd : progress.obligationUsd}
@@ -470,7 +490,13 @@ export function KycGateCheckout({
                                 variant="primary"
                                 className="w-full"
                                 loading={isPayingBalance || isChargeFetching}
-                                disabled={isSettling || isChargeFetching || !eligibleForPayment || !recipientAddress}
+                                disabled={
+                                    isSettling ||
+                                    addressEngaged ||
+                                    isChargeFetching ||
+                                    !eligibleForPayment ||
+                                    !recipientAddress
+                                }
                                 onClick={handlePayFromBalance}
                                 data-testid="kyc-gate-pay-balance"
                             >

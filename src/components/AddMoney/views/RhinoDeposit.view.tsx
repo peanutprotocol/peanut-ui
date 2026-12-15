@@ -60,7 +60,11 @@ interface RhinoDepositViewProps {
     /** The charge a request-payment address was opened for; the API needs it to clear the status. */
     chargeId?: string
     /** Notifies parent when Rhino deposit status changes (e.g. accepted/processing) so sibling pay buttons lock. */
-    onStatusChange?: (status: string) => void
+    onStatusChange?: (status: string, isStatusRead?: boolean) => void
+    /** Start polling Rhino deposit status immediately instead of waiting 15s (e.g. dual-method checkout). */
+    readStatusNow?: boolean
+    /** Notifies parent when the user copies the deposit address or interacts with the QR code. */
+    onAddressEngaged?: () => void
 }
 
 const RhinoDepositView = ({
@@ -82,6 +86,8 @@ const RhinoDepositView = ({
     onDone,
     chargeId,
     onStatusChange,
+    readStatusNow = false,
+    onAddressEngaged,
 }: RhinoDepositViewProps) => {
     const t = useTranslations('addMoney.crypto')
     const tCommon = useTranslations('common')
@@ -90,11 +96,18 @@ const RhinoDepositView = ({
         status: depositAddressStatus,
         resetStatus,
         isResetting,
-    } = useCryptoDepositPolling(depositAddressData?.depositAddress, onSuccess, chargeId)
+        isStatusRead,
+        statusUpdatedAt,
+    } = useCryptoDepositPolling(
+        depositAddressData?.depositAddress,
+        onSuccess,
+        chargeId,
+        readStatusNow ? { readNow: true } : undefined
+    )
 
     useEffect(() => {
-        onStatusChange?.(depositAddressStatus)
-    }, [depositAddressStatus, onStatusChange])
+        onStatusChange?.(depositAddressStatus, isStatusRead)
+    }, [depositAddressStatus, isStatusRead, statusUpdatedAt, onStatusChange])
 
     // The requester is a Peanut handle unless the identifier is a wallet address.
     const isAddressIdentifier = isCryptoAddress(identifier ?? '')
@@ -261,11 +274,11 @@ const RhinoDepositView = ({
 
                 {depositAddressData && !isDepositAddressDataLoading && !isBelowMinDeposit && (
                     <>
-                        <div className="flex items-center justify-center">
+                        <div className="flex items-center justify-center" onClick={onAddressEngaged}>
                             <QRCodeWrapper url={depositAddressData?.depositAddress} />
                         </div>
 
-                        <CopyField text={depositAddressData.depositAddress} />
+                        <CopyField text={depositAddressData.depositAddress} onCopy={onAddressEngaged} />
 
                         <Callout priority="attention">
                             <div className="flex flex-col gap-2">
