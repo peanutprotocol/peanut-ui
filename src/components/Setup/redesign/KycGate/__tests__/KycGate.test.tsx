@@ -381,7 +381,7 @@ describe('KycGateCheckout', () => {
                 onPaid={jest.fn()}
             />
         )
-        expect(screen.getByTestId('kyc-gate-terminal-error')).toHaveTextContent('Please contact support')
+        expect(screen.getByTestId('kyc-gate-terminal-error')).toHaveTextContent('Contact support')
         expect(screen.queryByTestId('rhino-deposit-mock')).not.toBeInTheDocument()
         expect(screen.queryByTestId('kyc-gate-pay-balance')).not.toBeInTheDocument()
     })

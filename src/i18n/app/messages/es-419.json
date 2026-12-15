@@ -1343,7 +1343,7 @@
                 "loadFailed": "No se pudieron cargar los datos de pago.",
                 "retry": "Intentar de nuevo",
                 "payFailed": "No se pudo completar el pago. Intenta de nuevo o envía desde otra wallet.",
-                "terminalFailed": "No se pudo completar el pago para desbloquear tu cuenta. Por favor contacta a soporte."
+                "terminalFailed": "El pago falló. Contacta a soporte."
             },
             "notNow": "Ahora no"
         },

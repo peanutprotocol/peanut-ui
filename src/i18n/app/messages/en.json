@@ -1343,7 +1343,7 @@
                 "loadFailed": "Couldn’t load payment details.",
                 "retry": "Try again",
                 "payFailed": "Payment couldn’t be completed. Try again or send from another wallet.",
-                "terminalFailed": "Your account unlock payment could not be completed. Please contact support."
+                "terminalFailed": "Payment failed. Contact support."
             },
             "notNow": "Not now"
         },

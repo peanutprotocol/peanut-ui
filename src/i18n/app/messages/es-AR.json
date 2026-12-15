@@ -845,7 +845,8 @@
                 "title": "Pagá {amount} primero"
             },
             "checkout": {
-                "payFailed": "No se pudo completar el pago. Intentá de nuevo o enviá desde otra wallet."
+                "payFailed": "No se pudo completar el pago. Intentá de nuevo o enviá desde otra wallet.",
+                "terminalFailed": "El pago falló. Contactá a soporte."
             }
         },
         "iosCopy": {
