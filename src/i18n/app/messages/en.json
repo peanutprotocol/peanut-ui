@@ -4445,6 +4445,12 @@
                     "status": "Our Pix partner found this CPF irregular or missing. Check it at gov.br, then type it again."
                 },
                 "retryLater": "This CPF was checked less than a day ago. Regularize the status with Receita Federal and try again tomorrow."
+            },
+            "intermediaryConfirm": {
+                "title": "Moving money for others?",
+                "meaning": "Choose this only if you move other people’s money, for example as an agent. Sending your own money to family counts as “Only for myself”.",
+                "onlyMyself": "Only for myself",
+                "confirm": "Yes, for others"
             }
         },
         "bridgeTerms": {

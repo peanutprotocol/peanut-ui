@@ -4445,6 +4445,12 @@
                     "status": "Nuestro socio de Pix encontró este CPF irregular o inexistente. Revísalo en gov.br y vuelve a escribirlo."
                 },
                 "retryLater": "Este CPF se verificó hace menos de un día. Regulariza la situación en la Receita Federal y vuelve a intentarlo mañana."
+            },
+            "intermediaryConfirm": {
+                "title": "¿Mueves dinero de otras personas?",
+                "meaning": "Elige esto solo si mueves dinero de otras personas, por ejemplo como agente. Enviar tu propio dinero a tu familia es “Solo para mí”.",
+                "onlyMyself": "Solo para mí",
+                "confirm": "Sí, para otras personas"
             }
         },
         "bridgeTerms": {

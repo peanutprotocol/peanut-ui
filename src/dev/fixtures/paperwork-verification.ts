@@ -1167,6 +1167,22 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
     },
 }
 
+PAPERWORK_VERIFICATION_FIXTURES['paperwork-verification-intermediary-confirm'] = {
+    ...PAPERWORK_VERIFICATION_FIXTURES['paperwork-verification-add-bank-money'],
+    about: 'Picking "On behalf of others" asks again before it counts: Bridge declines an intermediary for good.',
+    responses: {
+        ...PAPERWORK_VERIFICATION_FIXTURES['paperwork-verification-add-bank-money'].responses,
+        'GET /users/kyc/questions': questions('PH', [ADD_BANK_MONEY], 'money'),
+    },
+    capture: {
+        actions: [
+            { clickSelector: '[data-testid="verify-pick-actingAsIntermediary"]' },
+            { clickSelector: '[role="dialog"] [aria-label="On behalf of others"]' },
+        ],
+        expectSelector: '[data-testid="verify-intermediary-confirm"]',
+    },
+}
+
 const postalSupport = PAPERWORK_VERIFICATION_FIXTURES['paperwork-verification-py-bank-postal-support']
 const postalCorrection: (typeof PAPERWORK_VERIFICATION_FIXTURES)[string] = {
     ...postalSupport,
