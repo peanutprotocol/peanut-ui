@@ -121,6 +121,11 @@
             "addMoneyRoutesNoBank": "从任意钱包转入加密货币",
             "verifyIdentity": "验证身份",
             "verifyIdentityNote": "一次性身份验证",
+            "verifyIdentityDepositFirst": "充值 {amount} 后",
+            "verifyIdentityDepositMore": "再充值 {left} 后",
+            "verifyIdentityPaymentFirst": "一次性支付 {amount} 后",
+            "addMoneyGateNote": "充值 {amount} 即可解锁账户",
+            "addMoneyGateMore": "再充值 {left} 即可解锁账户",
             "firstPaymentCardNote": "获取卡片或扫码支付",
             "firstPaymentQrNote": "扫描二维码支付",
             "firstPaymentCardOnlyNote": "获取 Peanut Card",
@@ -1309,6 +1314,43 @@
             "remindSet": "我们会在明天 {at, time, short} 提醒你。",
             "remindFailed": "未能设置提醒。你随时可以在首页验证身份。"
         },
+        "kycGate": {
+            "deposit": {
+                "title": "先充值 {amount}",
+                "titleMore": "再充值 {left}",
+                "body": "近期注册人数较多，暂时需要先充值才能解锁账户。",
+                "line": "这笔钱会留在余额里，仍归你所有。",
+                "cta": "充值 {amount}",
+                "ctaMore": "再充值 {left}"
+            },
+            "payment": {
+                "title": "先支付 {amount}",
+                "body": "近期注册人数较多，暂时需要先一次性付款才能解锁账户。",
+                "line": "只需支付一次，金额为 {amount}。",
+                "cta": "支付 {amount}"
+            },
+            "unlocked": {
+                "title": "账户已解锁",
+                "depositBody": "{amount} 已计入余额，这笔钱仍归你所有。",
+                "paymentBody": "已收到你的一次性付款 {amount}，谢谢。",
+                "next": "下一步：完成一次身份验证。"
+            },
+            "checkout": {
+                "title": "向 Peanut 支付 {amount}",
+                "payee": "Peanut",
+                "fromBalance": "用余额支付 {amount}",
+                "balance": "Peanut 余额：{balance}",
+                "confirming": "正在确认付款…",
+                "loadFailed": "无法加载付款信息。",
+                "retry": "重试",
+                "payFailed": "付款失败，请重试。",
+                "terminalFailed": "付款失败，请联系客服。",
+                "sendAtLeast": "请至少转入 {amount}，多转一点也可以。",
+                "processingTitle": "正在处理付款",
+                "processingBody": "正在确认付款。"
+            },
+            "notNow": "暂时不用"
+        },
         "iosCopy": {
             "invite": {
                 "offer": "用卡或扫码付款可赚取积分。",
@@ -2223,6 +2265,7 @@
         },
         "addMoney": {
             "pickNetwork": "选择你转出所用的网络。如果从交易所转出，请选择你在该交易所提现所用的网络。",
+            "pickNetworkForTarget": "选择充值 {amount} 使用的网络。",
             "networkOnlyTitle": "仅通过 {network} 网络发送",
             "sendAsk": "发送 {amount}",
             "raisedToMinimum": "{network} 网络每笔转账的最低金额为 {minimum}。多出的 {extra} 会计入你的余额。",
@@ -4322,6 +4365,8 @@
                 "photo": "拍摄你的身份证件照片",
                 "selfie": "快速自拍一张",
                 "review": "进行安全审核",
+                "addGateDeposit": "向余额充值 {amount}",
+                "payGateFee": "一次性支付 {amount} 解锁账户",
                 "done": "完成",
                 "verifiedNote": "现在选择你希望如何付款和收款。",
                 "followUp": {
