@@ -14,12 +14,13 @@ const start = jest.fn()
 const openPage = jest.fn()
 beforeEach(() => jest.clearAllMocks())
 
-it('starts the set-up once on mount, and shows nothing while no terms are owed', () => {
+it('starts the set-up once on mount, forwards onDone, and shows nothing while no terms are owed', () => {
+    const onDone = jest.fn()
     jest.mocked(useBankSetup).mockReturnValue({ start, drawer: null })
-    const { rerender } = render(<BankSetupLauncher openPage={openPage} />)
-    rerender(<BankSetupLauncher openPage={openPage} />)
+    const { rerender } = render(<BankSetupLauncher openPage={openPage} onDone={onDone} />)
+    rerender(<BankSetupLauncher openPage={openPage} onDone={onDone} />)
     expect(start).toHaveBeenCalledTimes(1)
-    expect(useBankSetup).toHaveBeenCalledWith(openPage)
+    expect(useBankSetup).toHaveBeenCalledWith(openPage, onDone)
     expect(screen.queryByTestId('bank-setup-drawer')).toBeNull()
 })
 

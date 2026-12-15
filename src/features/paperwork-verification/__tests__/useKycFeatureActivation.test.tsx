@@ -429,6 +429,92 @@ it.each([
     expect(findKycDocumentPlan).not.toHaveBeenCalled()
 })
 
+// TASK-25729: hold allowed=false while the mount plan probe is in flight so the claim screen never flashes
+describe('legacy verified mount plan probe', () => {
+    const legacyVerifiedAuth = () =>
+        jest.mocked(useAuth).mockReturnValue({
+            user: {
+                user: { userId: 'legacy-verified' },
+                identityVerification: { oneShot: false, status: 'verified' },
+            },
+            isFetchingUser: false,
+        } as unknown as ReturnType<typeof useAuth>)
+
+    it('holds allowed=false and planProbing=true while in flight, then switches to reverification without flashing', async () => {
+        let resolvePlan!: (value: Awaited<ReturnType<typeof findKycDocumentPlan>>) => void
+        jest.mocked(findKycDocumentPlan).mockReturnValueOnce(
+            new Promise((resolve) => {
+                resolvePlan = resolve
+            })
+        )
+        legacyVerifiedAuth()
+
+        const { result } = renderHook(() => useKycFeatureActivation('bank'))
+        expect(result.current.allowed).toBe(false)
+        expect(result.current.planProbing).toBe(true)
+        expect(result.current.isLoading).toBe(true)
+
+        const entry = {
+            kind: 'reverify_for_feature' as const,
+            feature: 'bank' as const,
+            targetProvider: 'BRIDGE' as const,
+            attemptId: null,
+        }
+        await act(async () => {
+            resolvePlan({ entry } as Awaited<ReturnType<typeof findKycDocumentPlan>>)
+        })
+
+        expect(result.current.planProbing).toBe(false)
+        expect(result.current.isLoading).toBe(false)
+        expect(result.current.reverification).toEqual(entry)
+        expect(result.current.allowed).toBe(false)
+    })
+
+    it('resolves to allowed=true once the plan probe finds no reverification entry', async () => {
+        let resolvePlan!: (value: Awaited<ReturnType<typeof findKycDocumentPlan>>) => void
+        jest.mocked(findKycDocumentPlan).mockReturnValueOnce(
+            new Promise((resolve) => {
+                resolvePlan = resolve
+            })
+        )
+        legacyVerifiedAuth()
+
+        const { result } = renderHook(() => useKycFeatureActivation('bank'))
+        expect(result.current.allowed).toBe(false)
+        expect(result.current.planProbing).toBe(true)
+
+        await act(async () => {
+            resolvePlan(null)
+        })
+
+        expect(result.current.planProbing).toBe(false)
+        expect(result.current.reverification).toBeNull()
+        expect(result.current.allowed).toBe(true)
+    })
+
+    it('falls back to allowed=true instead of infinite loading when the plan probe rejects', async () => {
+        let rejectPlan!: (error: Error) => void
+        jest.mocked(findKycDocumentPlan).mockReturnValueOnce(
+            new Promise((_, reject) => {
+                rejectPlan = reject
+            })
+        )
+        legacyVerifiedAuth()
+
+        const { result } = renderHook(() => useKycFeatureActivation('bank'))
+        expect(result.current.allowed).toBe(false)
+        expect(result.current.planProbing).toBe(true)
+
+        await act(async () => {
+            rejectPlan(new Error('network error'))
+        })
+
+        expect(result.current.planProbing).toBe(false)
+        expect(result.current.isLoading).toBe(false)
+        expect(result.current.allowed).toBe(true)
+    })
+})
+
 it('does not poll on timer or focus when activation is waiting on an unsubmitted identity restart', async () => {
     jest.mocked(activateKycFeature).mockResolvedValue({
         kind: 'report',

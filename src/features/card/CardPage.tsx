@@ -265,6 +265,7 @@ export const CardPage: FC = () => {
                     <KycFeatureActivationStatus
                         feature="card"
                         reverification={activation!.reverification}
+                        onReverificationResolved={activation!.clearReverification}
                         result={activation!.result}
                         isLoading={activation!.isLoading}
                         onRetry={() => void activation!.activate()}

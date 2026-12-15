@@ -387,6 +387,7 @@ export function useBridgeBankFlow() {
     return {
         // url + entry state
         urlState,
+        capabilities,
         nextActions,
         setUrlState,
         user,

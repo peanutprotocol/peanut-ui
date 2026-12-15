@@ -122,6 +122,13 @@ it("the activation's answer shows as before (setting up)", () => {
     expect(screen.getByTestId('verify-feature-done')).toBeInTheDocument()
 })
 
+it('holds loading instead of flashing children or terms drawer while planProbing is true', () => {
+    gate('bank', EEA, { planProbing: true, isLoading: true })
+    expect(screen.getByText('loading')).toBeInTheDocument()
+    expect(screen.queryByText('claim')).toBeNull()
+    expect(screen.queryByTestId('bank-setup-drawer')).toBeNull()
+})
+
 it('card keeps its set-up page', () => {
     gate('card', EEA)
     expect(jest.mocked(useKycFeatureActivation).mock.calls[0][1]).toMatchObject({ startOnArrival: false })

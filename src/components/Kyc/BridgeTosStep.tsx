@@ -8,7 +8,10 @@ import ActionModal from '@/components/Global/ActionModal'
 import IframeWrapper, { type IframeCloseSource } from '@/components/Global/IframeWrapper'
 import { type IconName } from '@/components/Global/Icons/Icon'
 import { getBridgeTosLink } from '@/app/actions/users'
+import { USER } from '@/constants/query.consts'
 import { useAuth } from '@/context/authContext'
+import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
+import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient'
 import { resolveBridgeTosClose } from '@/hooks/useMultiPhaseKycFlow'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { markBridgeTosAccepted } from '@/hooks/useBridgeTosAccepted'
@@ -38,6 +41,7 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
     const t = useTranslations('kyc')
     const tCommon = useTranslations('common')
     const { fetchUser, user } = useAuth()
+    const queryClient = useOptionalQueryClient()
     const providerId = useBridgeProviderId()
     const [showIframe, setShowIframe] = useState(false)
     const [tosLink, setTosLink] = useState<string | null>(null)
@@ -89,6 +93,8 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
                 // (TASK-24909). Another terms page cannot change it, so the step ends as accepted.
                 if (outcome === 'accepted' || outcome === 'unconfirmed') {
                     markBridgeTosAccepted(user?.user?.userId, attemptActionKey)
+                    void queryClient?.invalidateQueries({ queryKey: [USER] })
+                    void queryClient?.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
                     onAccepted?.()
                     onComplete()
                     return
@@ -108,7 +114,7 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
                 }
             }
         },
-        [fetchUser, country, onAccepted, onComplete, t, user?.user?.userId]
+        [fetchUser, country, onAccepted, onComplete, queryClient, t, user?.user?.userId]
     )
 
     const handleContinue = useCallback(async () => {
