@@ -18,8 +18,6 @@ export type VerifyStartScreenProps = {
     verifyTestId?: string
     /** under the steps: the provider row Brazil's Resolution 520 wants on every ID screen (TASK-23295) */
     aside?: ReactNode
-    /** a step already behind the person (the gate's "$10 added"): ticked, above the steps left */
-    done?: string
 }
 
 /**
@@ -37,7 +35,6 @@ export function VerifyStartScreen({
     onLater,
     verifyTestId = 'setup-redesign-verify-now',
     aside,
-    done,
 }: VerifyStartScreenProps) {
     const t = useTranslations('setupRedesign.verifyStart')
     const tSteps = useTranslations('kyc.paperworkVerification.steps')
@@ -81,14 +78,7 @@ export function VerifyStartScreen({
             }}
         >
             <StepTimeline
-                rows={[
-                    ...(done ? [{ key: 'done', label: done, state: 'done' as const }] : []),
-                    ...labels.map(([key, label], index) => ({
-                        key,
-                        label,
-                        state: index ? ('next' as const) : ('current' as const),
-                    })),
-                ]}
+                rows={labels.map(([key, label], index) => ({ key, label, state: index ? 'next' : 'current' }))}
                 doneLabel={tSteps('done')}
                 testId="setup-redesign-verify-steps"
             />

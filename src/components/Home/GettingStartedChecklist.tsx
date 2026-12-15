@@ -216,8 +216,8 @@ const GettingStartedChecklist = ({
                 bubble: idNeedsAction ? { ...CONCEPT_ICONS.verification, color: 'yellow' } : CONCEPT_ICONS.verification,
                 label: t('verifyIdentity'),
                 sub: gated
-                    ? gateMode === 'fee'
-                        ? t('verifyIdentityFeeFirst', { amount: gateAmount })
+                    ? gateMode === 'payment'
+                        ? t('verifyIdentityPaymentFirst', { amount: gateAmount })
                         : gatePartly
                           ? t('verifyIdentityDepositMore', { left: gateLeft })
                           : t('verifyIdentityDepositFirst', { amount: gateAmount })

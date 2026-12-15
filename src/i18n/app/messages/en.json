@@ -121,11 +121,11 @@
             "addMoneyRoutesNoBank": "Crypto from any wallet",
             "verifyIdentity": "Verify identity",
             "verifyIdentityNote": "One-time ID check",
-            "verifyIdentityDepositFirst": "Add {amount} first",
-            "verifyIdentityDepositMore": "Add {left} more first",
-            "verifyIdentityFeeFirst": "One-time {amount} fee first",
-            "addMoneyGateNote": "{amount} opens the ID check",
-            "addMoneyGateMore": "{left} more opens the ID check",
+            "verifyIdentityDepositFirst": "After the {amount} deposit",
+            "verifyIdentityDepositMore": "After {left} more",
+            "verifyIdentityPaymentFirst": "After a one-time {amount} payment",
+            "addMoneyGateNote": "{amount} unlocks the account",
+            "addMoneyGateMore": "{left} more unlocks the account",
             "firstPaymentCardNote": "Get the card or pay a QR",
             "firstPaymentQrNote": "Pay a QR code",
             "firstPaymentCardOnlyNote": "Get the Peanut Card",
@@ -1315,38 +1315,32 @@
         },
         "kycGate": {
             "deposit": {
-                "title": "Add {amount} before the ID check",
-                "titleMore": "Add {left} more before the ID check",
-                "sub": "The money stays yours. It is not a fee.",
-                "stepMoney": "Add {amount} to the balance",
-                "cardNote": "Spend, send or withdraw it anytime. Peanut fee: $0.",
+                "title": "Add {amount} first",
+                "titleMore": "Add {left} more",
+                "body": "Because so many people joined recently, we’re temporarily asking for a deposit before you can unlock your account.",
+                "line": "It’s your money. It stays in your balance.",
                 "cta": "Add {amount}",
-                "ctaMore": "Add {left} more",
-                "doneRow": "{amount} added",
-                "whyMoney": "A first {amount} shows the account will be used. It stays in your balance, and Peanut charges nothing for it."
+                "ctaMore": "Add {left} more"
             },
-            "fee": {
-                "title": "One-time {amount} fee",
-                "sub": "Opening accounts now costs {amount}, because so many people joined recently.",
-                "stepMoney": "Pay the one-time {amount} fee",
-                "coversLabel": "Covers",
-                "coversValue": "ID check and accounts",
-                "againLabel": "Charged again",
-                "againValue": "Never",
-                "cta": "Pay {amount}",
-                "doneRow": "{amount} fee paid",
-                "whyMoney": "The one-time {amount} fee covers that cost. Peanut charges it once, before the ID check."
+            "payment": {
+                "title": "Pay {amount} first",
+                "body": "Because so many people joined recently, we’re temporarily asking for a one-time payment before you can unlock your account.",
+                "line": "A one-time {amount} payment.",
+                "cta": "Pay {amount}"
             },
-            "progress": "{added} of {required} added",
-            "toGo": "{left} to go",
-            "stepIdCheck": "One-time ID check",
-            "stepOpen": "Bank details and card",
-            "stepBank": "Bank details",
-            "stepCard": "Peanut Card",
-            "stepDone": "done",
-            "notNow": "Not now",
-            "why": "Why {amount}?",
-            "whyCost": "Many people joined Peanut recently. Every ID check and every bank account costs us money."
+            "unlocked": {
+                "title": "Account unlocked",
+                "depositBody": "The {amount} is in your balance, and it is still yours.",
+                "paymentBody": "The one-time {amount} payment went through. Thank you.",
+                "next": "Next: the one-time ID check."
+            },
+            "checkout": {
+                "title": "Pay {amount} to Peanut",
+                "payee": "Peanut",
+                "fromBalance": "Pay {amount} from balance",
+                "balance": "Peanut balance: {balance}"
+            },
+            "notNow": "Not now"
         },
         "iosCopy": {
             "invite": {
