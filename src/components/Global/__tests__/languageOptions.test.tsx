@@ -21,10 +21,14 @@ describe('language flags', () => {
         expect(flagOf(leading)).toBe(LOCALE_META[MARKETING_SEGMENT[locale]].flag)
     })
 
-    it('labels Simplified Chinese without implying country availability', () => {
+    it('aligns Simplified Chinese with the flag rows using a decorative globe', () => {
         const option = LANGUAGE_OPTIONS.find(({ value }) => value === 'zh-Hans')
         expect(option?.label).toBe('简体中文')
-        expect(option?.leading).toBeUndefined()
+        const { container } = render(<>{option?.leading}</>)
+        expect(container.querySelector('img')).toBeNull()
+        const slot = container.querySelector('[aria-hidden="true"]')
+        expect(slot).toHaveClass('size-6')
+        expect(slot?.querySelector('svg')).toHaveAttribute('width', '24')
     })
 
     // TASK-25341: Kush chose Spain over Mexico for Español
