@@ -33,7 +33,10 @@ describe('KycActionRequired — real reject-label copy', () => {
         )
 
         expect(screen.getByText(/already linked to another Peanut account/i)).toBeInTheDocument()
-        expect(screen.getByText(/sign in to that account/i)).toBeInTheDocument()
+        expect(screen.getByText(/If it's yours, sign in to it/i)).toBeInTheDocument()
+        expect(
+            screen.getByText(/If you deleted it, can't sign in or don't recognize it, contact support/i)
+        ).toBeInTheDocument()
         expect(screen.queryByText(/resubmit your documents/i)).not.toBeInTheDocument()
     })
 })

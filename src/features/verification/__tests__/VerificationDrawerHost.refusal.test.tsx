@@ -62,7 +62,7 @@ it('a duplicate ID: the duplicate message and support prefilled for it', () => {
     renderWithIntl(<VerificationDrawerHost />)
     expect(
         screen.getByText(
-            'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+            'This ID is on another Peanut account, and each person can have one. Log in there. If you deleted that account or lost access, message support.'
         )
     ).toBeInTheDocument()
     expect(screen.getByTestId('verification-after-id-drawer')).toHaveTextContent('Duplicate account')

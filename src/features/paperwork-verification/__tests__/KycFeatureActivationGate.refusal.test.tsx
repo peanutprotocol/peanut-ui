@@ -53,7 +53,7 @@ it('bank with no currency: names the duplicate and offers support', () => {
     expect(screen.getByText('Already have an account?')).toBeInTheDocument()
     expect(
         screen.getByText(
-            'Your details are already linked to another Peanut account. If you can, log in and use that account, otherwise contact support.'
+            "Your details are already linked to another Peanut account. If you can, log in and use that account. If you deleted it, or can't log in, contact support."
         )
     ).toBeInTheDocument()
     expect(screen.queryByText('bank flow')).toBeNull()

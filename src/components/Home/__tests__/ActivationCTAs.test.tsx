@@ -320,7 +320,7 @@ describe('ActivationCTAs — an ID check that ended on a final decision', () => 
         expect(screen.queryByText('The documents were not accepted')).toBeNull()
         expect(
             screen.getByText(
-                'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+                'This ID is on another Peanut account, and each person can have one. Log in there. If you deleted that account or lost access, message support.'
             )
         ).toBeInTheDocument()
         expect(screen.queryByText('If you think this is a mistake, message support.')).toBeNull()

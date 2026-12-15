@@ -1820,7 +1820,7 @@
                 "description": "La base de datos de verificación no está disponible en este momento. Intentalo de nuevo más tarde."
             },
             "DUPLICATE_EMAIL": {
-                "description": "Este correo ya está vinculado a otra cuenta de Peanut. Si es tuya, iniciá sesión en esa cuenta para continuar; si no, contactá a soporte."
+                "description": "Este correo ya está vinculado a otra cuenta de Peanut. Si es tuya, iniciá sesión en ella. Si la eliminaste, no podés entrar o no la reconocés, contactá a soporte."
             },
             "FALLBACK": {
                 "description": "Hubo un problema con tu verificación. Intentalo de nuevo o contactá a soporte."
@@ -1840,7 +1840,7 @@
                 "description": "No pudimos terminar la verificación ahora. Intentalo de nuevo en un rato."
             },
             "other_account": {
-                "description": "Este documento ya está en otra cuenta de Peanut, y cada persona puede tener solo una. Iniciá sesión en ella. Si perdiste el acceso, escribile a soporte."
+                "description": "Este documento ya está en otra cuenta de Peanut, y cada persona puede tener solo una. Iniciá sesión en ella. Si eliminaste esa cuenta o perdiste el acceso, escribile a soporte."
             },
             "contact_support": {
                 "description": "No pudimos terminar tu verificación en la app. Escribile a soporte y lo revisamos.",
@@ -2094,8 +2094,8 @@
             "invalid_bank_postal_code": "No pudimos usar el código postal de tu domicilio verificado.",
             "terminal_rejection": "Problema de verificación: contactá a soporte para recibir ayuda.",
             "bridge_terminal_rejection": "Nuestro socio de pagos no aprobó las transferencias bancarias para esta cuenta, y Peanut no puede cambiar esa decisión. Tus fondos en Peanut no se ven afectados. Si creés que es un error, escribile a soporte.",
-            "duplicate_customer_detected": "Tus datos ya están vinculados a otra cuenta de Peanut. Si podés, iniciá sesión y usá esa cuenta. Si no, contactá a soporte.",
-            "duplicate_account": "Tu correo o tu documento ya está vinculado a otra cuenta de Peanut, así que no podemos terminar de configurar esta. Si la otra cuenta es tuya, iniciá sesión en ella. Si no, contactá a soporte y lo resolvemos.",
+            "duplicate_customer_detected": "Tus datos ya están vinculados a otra cuenta de Peanut. Si podés, iniciá sesión y usá esa cuenta. Si la eliminaste o no podés entrar, contactá a soporte.",
+            "duplicate_account": "Tu correo o tu documento ya está vinculado a otra cuenta de Peanut, así que no podemos terminar de configurar esta. Si es tuya, iniciá sesión en ella. Si la eliminaste, no podés entrar o no la reconocés, contactá a soporte.",
             "imported_identity_rejected": "Nuestro socio de pagos no pudo verificar el documento de tu verificación anterior. Necesita un documento de identidad oficial vigente y puede pedirte también un comprobante de domicilio. Escribile a soporte y nos encargamos del resto.",
             "card_rejected": "No se pudo aprobar tu solicitud de tarjeta. Escribile a soporte si creés que es un error.",
             "country_not_supported": "Este método necesita un documento de un país compatible. Podés verificarte con otro documento.",
