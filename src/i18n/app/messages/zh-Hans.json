@@ -696,15 +696,15 @@
         "deleteAccount": {
             "button": "注销账户",
             "confirmTitle": "这就要走了吗？",
-            "confirmDescription": "注销后无法恢复。我们会立即停用你的账户，并在 30 天内清除你的数据。这位小伙伴舍不得你走。",
-            "confirmCta": "确认注销账户",
+            "confirmDescription": "注销后无法恢复。我们会立即停用你的账户。这个小家伙真舍不得你走。",
+            "confirmCta": "确认注销",
             "cancelCta": "先不注销了",
             "blockedTitle": "请先转移资金",
             "blockedDescription": "账户里还有 ${amount}。注销后将无法再登录，也无法取回这笔钱。请先转给他人或提现。",
             "blockedCta": "转账",
             "blockedCancelCta": "取消",
             "doneTitle": "我们会想念你",
-            "doneDescription": "你的账户已停用，数据将在 30 天内删除。感谢你打开 Peanut 与我们同行。保重！",
+            "doneDescription": "你的账户已停用。感谢你使用 Peanut，祝你一切顺利！",
             "doneCta": "再见",
             "error": "未能注销账户，请重试。",
             "sadPeanutAlt": "难过的 Peanut",
@@ -3796,7 +3796,7 @@
             },
             "DUPLICATE_EMAIL": {
                 "title": "邮箱已被使用",
-                "description": "该邮箱已关联另一个 Peanut 账户。如果是你的，请登录该账户继续。否则请联系客服。"
+                "description": "该邮箱已关联另一个 Peanut 账户。如果是你的账户，请登录。如果你已注销该账户、无法登录或不认识该账户，请联系客服。"
             },
             "FALLBACK": {
                 "title": "身份验证问题",
@@ -3819,7 +3819,7 @@
                 "description": "暂时无法完成验证，请稍后再试。"
             },
             "other_account": {
-                "description": "该身份证件已绑定另一个 Peanut 账户，每人只能有一个账户。请登录那个账户。如果已无法访问，请联系客服。",
+                "description": "该身份证件已关联另一个 Peanut 账户。每人只能有一个账户，请登录原账户。如果你已注销该账户或无法登录，请联系客服。",
                 "cta": "登录其他账户",
                 "supportMessage": "你好！我的身份验证提示证件已在另一个 Peanut 账户上，能帮我处理一下吗？"
             },
@@ -4475,8 +4475,8 @@
             "invalid_bank_postal_code": "我们无法使用你已验证地址上的邮政编码。",
             "terminal_rejection": "验证问题。请联系客服获取帮助。",
             "bridge_terminal_rejection": "我们的支付合作伙伴未批准此账户的银行转账，Peanut 无法更改该决定。你在 Peanut 上的资金不受影响。如果你认为这是误判，请联系客服。",
-            "duplicate_customer_detected": "你的信息已关联到另一个 Peanut 账户。如果可以，请登录并使用该账户，否则请联系客服。",
-            "duplicate_account": "你的邮箱或身份证件已关联到另一个 Peanut 账户，因此我们无法完成此账户的设置。如果另一个账户是你的，请登录该账户。否则，请联系客服，我们会帮你解决。",
+            "duplicate_customer_detected": "你的信息已关联另一个 Peanut 账户。请登录并使用该账户。如果你已注销该账户或无法登录，请联系客服。",
+            "duplicate_account": "你的邮箱或身份证件已关联另一个 Peanut 账户，因此无法完成当前账户的设置。如果另一个账户是你的，请登录。如果你已注销该账户、无法登录或不认识该账户，请联系客服。",
             "imported_identity_rejected": "支付合作方未能核实你上次提交的身份证件。请准备好政府签发的有效身份证件，可能还需要地址证明。请联系客服，我们会协助你处理。",
             "region_block": "你所在的地区暂不提供 Peanut Card。",
             "compliance_block": "经过合规审查后，我们无法批准你的卡片申请。",
