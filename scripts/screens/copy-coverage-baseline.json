@@ -1007,7 +1007,6 @@
         "identity.reasons.card_unavailable_for_verification": "No capture state shows this copy yet",
         "identity.reasons.compliance_block": "No capture state shows this copy yet",
         "identity.reasons.country_not_supported": "No capture state shows this copy yet",
-        "identity.reasons.document_country_unsupported": "No capture state shows this copy yet",
         "identity.reasons.duplicate_account": "No capture state shows this copy yet",
         "identity.reasons.eea_tin_reupload": "No capture state shows this copy yet",
         "identity.reasons.eea_uplift": "No capture state shows this copy yet",

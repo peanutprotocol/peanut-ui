@@ -51,7 +51,7 @@ export function DepositAddressCard({
                         </Tooltip>
                     </div>
                     <div className="flex items-start justify-between gap-2">
-                        <p className="text-body-s break-all" data-testid="deposit-address">
+                        <p className="font-mono text-body-s break-all" data-testid="deposit-address">
                             <span className="font-semibold">{address.slice(0, 6)}</span>
                             {address.slice(6, -6)}
                             <span className="font-semibold">{address.slice(-6)}</span>

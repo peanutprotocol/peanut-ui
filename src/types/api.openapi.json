@@ -10815,6 +10815,207 @@
 				}
 			}
 		},
+		"/fx/card-rate": {
+			"get": {
+				"description": "Public, indicative simultaneous Peanut USD→ARS rate and foreign-card tourist settlement rate (Visa CITE) for live card-rate calculator comparisons.",
+				"parameters": [
+					{
+						"description": "ISO-style currency code or supported four-letter internal ticker",
+						"in": "query",
+						"name": "currency",
+						"required": true,
+						"schema": {
+							"pattern": "^[A-Za-z]{3,4}$",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"base": "USD",
+									"cardEffectiveAt": "2026-01-01T00:00:00.000Z",
+									"cardRate": "1545.120055",
+									"cardSource": "visa_cite",
+									"currency": "ARS",
+									"generatedAt": "2026-01-01T00:00:00.000Z",
+									"indicative": true,
+									"issuerFeePctDefault": "0",
+									"peanutEffectiveAt": "2026-01-01T00:00:00.000Z",
+									"peanutRate": "1725.12"
+								},
+								"schema": {
+									"additionalProperties": false,
+									"properties": {
+										"base": {
+											"enum": [
+												"USD"
+											],
+											"type": "string"
+										},
+										"cardEffectiveAt": {
+											"format": "date-time",
+											"type": "string"
+										},
+										"cardRate": {
+											"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+											"type": "string"
+										},
+										"cardSource": {
+											"enum": [
+												"visa_cite"
+											],
+											"type": "string"
+										},
+										"currency": {
+											"enum": [
+												"ARS"
+											],
+											"type": "string"
+										},
+										"generatedAt": {
+											"format": "date-time",
+											"type": "string"
+										},
+										"indicative": {
+											"enum": [
+												true
+											],
+											"type": "boolean"
+										},
+										"issuerFeePctDefault": {
+											"enum": [
+												"0"
+											],
+											"type": "string"
+										},
+										"peanutEffectiveAt": {
+											"anyOf": [
+												{
+													"format": "date-time",
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"peanutRate": {
+											"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
+											"type": "string"
+										}
+									},
+									"required": [
+										"currency",
+										"base",
+										"indicative",
+										"peanutRate",
+										"peanutEffectiveAt",
+										"cardRate",
+										"cardSource",
+										"cardEffectiveAt",
+										"issuerFeePctDefault",
+										"generatedAt"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": false,
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": false,
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": false,
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"503": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"additionalProperties": false,
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
 		"/fx/fees": {
 			"get": {
 				"description": "Public per-transfer fee schedule for bank rails, Peanut Card, and crypto deposits/withdrawals. Separate from live FX conversion spreads.",
@@ -17180,6 +17381,12 @@
 										"description": "The review’s withdrawUsd: the init refuses a fresh spend more than 1% above it (409 PIX_QUOTE_CHANGED)",
 										"pattern": "^\\d{1,9}(\\.\\d{1,6})?$",
 										"type": "string"
+									},
+									"prepared": {
+										"description": "The review’s prepared.token, sent once. The open claims that commitment and its numbers, or opens nothing and answers 409 PIX_QUOTE_CHANGED: review again, and the next open sends no token.",
+										"maxLength": 4096,
+										"minLength": 1,
+										"type": "string"
 									}
 								},
 								"required": [
@@ -17829,6 +18036,10 @@
 										"maxLength": 512,
 										"minLength": 1,
 										"type": "string"
+									},
+									"prepare": {
+										"description": "Ask the provider to prepare the signature’s commitment while the user reads the review. The answer then may carry prepared; without it, the review is today’s.",
+										"type": "boolean"
 									}
 								},
 								"required": [
@@ -17911,6 +18122,64 @@
 												}
 											],
 											"description": "The merchant’s tax id as the provider sends it: a CNPJ in full, a CPF masked"
+										},
+										"prepared": {
+											"description": "Sent only when the provider prepared the signature’s commitment: withdrawUsd is then sign.payAmount. Broadcast nothing before the open with this token answered a sign with the same commitment.",
+											"properties": {
+												"sign": {
+													"description": "What the wallet signs: the open’s sign without the ticket’s expiry",
+													"properties": {
+														"commitmentId": {
+															"type": "string"
+														},
+														"contractAddress": {
+															"type": "string"
+														},
+														"kind": {
+															"enum": [
+																"deposit-with-id"
+															],
+															"type": "string"
+														},
+														"payAmount": {
+															"type": "string"
+														},
+														"payAmountUnits": {
+															"type": "string"
+														},
+														"quoteExpiresAt": {
+															"type": "string"
+														},
+														"tokenAddress": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"kind",
+														"contractAddress",
+														"tokenAddress",
+														"payAmount",
+														"payAmountUnits",
+														"commitmentId",
+														"quoteExpiresAt"
+													],
+													"type": "object"
+												},
+												"signWithinMs": {
+													"description": "How long after this answer, by the app’s own clock, the Pay tap may still start a signature on it",
+													"type": "number"
+												},
+												"token": {
+													"description": "Opaque. Send it back once, as the open’s prepared.",
+													"type": "string"
+												}
+											},
+											"required": [
+												"token",
+												"signWithinMs",
+												"sign"
+											],
+											"type": "object"
 										},
 										"provider": {
 											"description": "The payments partner’s name, for the review’s \"processed by\" line",
@@ -19786,6 +20055,12 @@
 										"minLength": 1,
 										"type": "string"
 									},
+									"prepared": {
+										"description": "The review’s prepared.token, sent once. The open claims that commitment and its numbers, or opens nothing and answers 409 PIX_QUOTE_CHANGED: review again, and the next open sends no token.",
+										"maxLength": 4096,
+										"minLength": 1,
+										"type": "string"
+									},
 									"spendUsd": {
 										"description": "USDC to leave the wallet, every fee included (\"Use balance\"). Send one of the three amounts.",
 										"pattern": "^\\d{1,9}(\\.\\d{1,6})?$",
@@ -20447,6 +20722,10 @@
 										"minLength": 1,
 										"type": "string"
 									},
+									"prepare": {
+										"description": "Ask the provider to prepare the signature’s commitment while the user reads the review. The answer then may carry prepared; without it, the review is today’s.",
+										"type": "boolean"
+									},
 									"spendUsd": {
 										"description": "USDC to leave the wallet, every fee included (\"Use balance\"). Send one of the three amounts.",
 										"pattern": "^\\d{1,9}(\\.\\d{1,6})?$",
@@ -20544,6 +20823,64 @@
 										},
 										"pixKey": {
 											"type": "string"
+										},
+										"prepared": {
+											"description": "Sent only when the provider prepared the signature’s commitment: withdrawUsd is then sign.payAmount. Broadcast nothing before the open with this token answered a sign with the same commitment.",
+											"properties": {
+												"sign": {
+													"description": "What the wallet signs: the open’s sign without the ticket’s expiry",
+													"properties": {
+														"commitmentId": {
+															"type": "string"
+														},
+														"contractAddress": {
+															"type": "string"
+														},
+														"kind": {
+															"enum": [
+																"deposit-with-id"
+															],
+															"type": "string"
+														},
+														"payAmount": {
+															"type": "string"
+														},
+														"payAmountUnits": {
+															"type": "string"
+														},
+														"quoteExpiresAt": {
+															"type": "string"
+														},
+														"tokenAddress": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"kind",
+														"contractAddress",
+														"tokenAddress",
+														"payAmount",
+														"payAmountUnits",
+														"commitmentId",
+														"quoteExpiresAt"
+													],
+													"type": "object"
+												},
+												"signWithinMs": {
+													"description": "How long after this answer, by the app’s own clock, the Pay tap may still start a signature on it",
+													"type": "number"
+												},
+												"token": {
+													"description": "Opaque. Send it back once, as the open’s prepared.",
+													"type": "string"
+												}
+											},
+											"required": [
+												"token",
+												"signWithinMs",
+												"sign"
+											],
+											"type": "object"
 										},
 										"provider": {
 											"description": "The payments partner’s name, for the review’s \"processed by\" line",
@@ -43329,6 +43666,12 @@
 														"provider_setup_failed"
 													],
 													"type": "string"
+												},
+												{
+													"enum": [
+														"identity_restart_pending"
+													],
+													"type": "string"
 												}
 											]
 										},
@@ -46228,6 +46571,9 @@
 																	"type": "null"
 																}
 															]
+														},
+														"restartPending": {
+															"type": "boolean"
 														},
 														"reviewPending": {
 															"type": "boolean"
@@ -49944,6 +50290,9 @@
 															"type": "null"
 														}
 													]
+												},
+												"restartPending": {
+													"type": "boolean"
 												},
 												"reviewPending": {
 													"type": "boolean"

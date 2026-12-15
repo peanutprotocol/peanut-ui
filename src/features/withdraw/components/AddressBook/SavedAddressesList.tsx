@@ -71,7 +71,10 @@ export default function SavedAddressesList({ savedAddresses, onSelect, onEdit }:
                                 // heights, and one cut line hid the last-used date
                                 body={
                                     <>
-                                        <span className="block truncate">{`${shortAddress} · ${chainName}`}</span>
+                                        <span className="block truncate">
+                                            <span className="font-mono">{shortAddress}</span>
+                                            {` · ${chainName}`}
+                                        </span>
                                         <span className="block truncate">
                                             {t('savedAddresses.lastUsed', { days: daysSince(saved.lastUsedAt) })}
                                         </span>

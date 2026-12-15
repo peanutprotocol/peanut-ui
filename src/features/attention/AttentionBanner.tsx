@@ -22,7 +22,7 @@ export function AttentionBanner({ variant = 'global', className = 'mx-4 mt-2' }:
     const attention = useAttentionOptional()
     const pathname = usePathname()
     const demoMode = useHydrationSnapshot(isDemoMode, () => false)
-    const maintenanceConfig = useKillSwitches()
+    const killSwitches = useKillSwitches()
     const id = attention?.decision.banner
     const Surface = id ? BANNER_SURFACES[id] : undefined
     const openedSurface = attention?.openedSurface
@@ -35,7 +35,7 @@ export function AttentionBanner({ variant = 'global', className = 'mx-4 mt-2' }:
     if (!attention) {
         return (
             <MaintenanceCallout
-                maintenance={selectMaintenance({ pathname, config: maintenanceConfig, demo: demoMode })}
+                maintenance={selectMaintenance({ pathname, config: killSwitches, demo: demoMode })}
                 variant={variant}
                 className={className}
             />

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { decodeFunctionData, erc20Abi, parseAbi } from 'viem'
 import { ApiError } from '@/services/api-error'
 import { markSpendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
+import { PreparedPaymentRefusedError, WalletChangedError, type PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
 import { BALANCE_DECREASE, SEND_MONEY } from '@/constants/query.consts'
 
 const USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
@@ -36,6 +37,9 @@ const mockSendTransactions = jest.fn()
 jest.mock('@/hooks/wallet/useWallet', () => ({
     useWallet: () => ({ sendTransactions: (...args: unknown[]) => mockSendTransactions(...args) }),
 }))
+// the wallet reads taken at the Confirm tap, beside the open (TASK-25863)
+const mockWarmSpend = jest.fn((): object => ({ tap: 1 }))
+jest.mock('@/hooks/wallet/useSpendWarmup', () => ({ useSpendWarmup: () => ({ warmSpend: () => mockWarmSpend() }) }))
 const mockInit = jest.fn()
 const mockReportFunding = jest.fn()
 const mockSubmitTransfer = jest.fn()
@@ -59,6 +63,7 @@ jest.mock('@/hooks/useRainCardOverview', () => ({
     useRainCardOverview: () => ({ overview: { balance: { spendingPower: 1250 } } }),
 }))
 
+import posthog from 'posthog-js'
 import { usePixWithdrawSubmit } from '../usePixWithdrawSubmit'
 
 const DEPOSIT_ABI = parseAbi(['function depositWithId(address tokenAddress, uint256 amount, uint256 commitmentId)'])
@@ -799,6 +804,679 @@ describe('usePixWithdrawSubmit', () => {
             expect(onOpened).toHaveBeenCalledWith(null)
             // unnamed: the mark stays until the history row shows it
             expect(pendingMark()).not.toBeNull()
+        })
+    })
+
+    // TASK-25863: the wallet reads that do not need the open run beside it, and the prompt is timed
+    describe('the Confirm tap’s warm-up and pix_withdraw_stage', () => {
+        const stages = () =>
+            (posthog.capture as jest.Mock).mock.calls
+                .filter(([name]) => name === 'pix_withdraw_stage')
+                .map(([, props]) => props)
+        const stageNames = () => stages().map((props) => props.stage)
+        const MINED_RECEIPT = { receipt: { status: 'success', transactionHash: MINED, logs: [] } }
+        type SendOptions = {
+            warm?: unknown
+            onStrategyDecided?: (strategy: string) => void
+            onPrepared?: () => void
+            onBroadcast?: (broadcast: unknown) => void
+        }
+        /** The wallet's side of a smart-only spend: routing, the prompt, the signature, then the send. */
+        const walletSpend =
+            (after: (seenAtSignature: string[]) => Promise<unknown>) =>
+            async (_calls: unknown, options: SendOptions) => {
+                options.onStrategyDecided?.('smart-only')
+                options.onPrepared?.()
+                options.onBroadcast?.({ via: 'wallet', userOp: null })
+                return after(stageNames())
+            }
+        const render = () => renderHook(() => usePixWithdrawSubmit({ provider: 'avenia' }), { wrapper })
+
+        it('starts the warm-up at the Confirm tap, before the open answers, and hands it to the deposit send', async () => {
+            let answer!: (value: unknown) => void
+            mockInit.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+            mockSendTransactions.mockResolvedValue(MINED_RECEIPT)
+            const { result } = render()
+
+            let confirm!: Promise<void>
+            act(() => {
+                confirm = result.current.submit(REQUEST, display)
+            })
+            expect(mockInit).toHaveBeenCalledTimes(1)
+            expect(mockWarmSpend).toHaveBeenCalledTimes(1)
+
+            await act(async () => {
+                answer(initResponse())
+                await confirm
+            })
+            expect(mockSendTransactions.mock.calls[0][1].warm).toEqual({ tap: 1 })
+        })
+
+        it('a tap on moved figures takes a warm-up of its own', async () => {
+            mockInit.mockResolvedValue(initResponse({}, { withdrawUsd: '93.100000' }))
+            mockSendTransactions.mockResolvedValue(MINED_RECEIPT)
+            mockWarmSpend.mockReturnValueOnce({ tap: 1 }).mockReturnValueOnce({ tap: 2 })
+            const { result } = render()
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            expect(mockSendTransactions).not.toHaveBeenCalled()
+            await act(async () => {
+                await result.current.confirmOpened()
+            })
+
+            expect(mockWarmSpend).toHaveBeenCalledTimes(2)
+            expect(mockSendTransactions.mock.calls[0][1].warm).toEqual({ tap: 2 })
+            // each tap is an attempt of its own
+            const ids = stages().map((props) => props.client_payment_attempt_id)
+            expect(new Set(ids).size).toBe(2)
+        })
+
+        // C4 (review 2026-12-13): the second tap continues the opened withdrawal, and the first attempt ends
+        it('a moved quote ends its attempt; the second tap is a continuation with no lock time of its own', async () => {
+            mockInit.mockResolvedValue(initResponse({}, { withdrawUsd: '93.100000' }))
+            mockSendTransactions.mockImplementation(walletSpend(async () => MINED_RECEIPT))
+            const { result } = render()
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            await act(async () => {
+                await result.current.confirmOpened()
+            })
+
+            const [first, second] = [...new Set(stages().map((props) => props.client_payment_attempt_id))]
+            const of = (id: string) =>
+                stages()
+                    .filter((props) => props.client_payment_attempt_id === id)
+                    .map((props) => [props.stage, props.outcome ?? props.prepared, props.continuation])
+            expect(of(first)).toEqual([
+                ['pay_clicked', 'none', undefined],
+                ['lock_ready', 'success', undefined],
+                ['attempt_finished', 'cancelled', undefined],
+            ])
+            expect(of(second)).toEqual([
+                ['pay_clicked', 'none', true],
+                ['strategy_ready', undefined, true],
+                ['signing_preparation_ready', 'none', true],
+                ['signature_ready', 'success', true],
+                ['request_sent', undefined, true],
+                ['attempt_finished', 'success', true],
+            ])
+        })
+
+        it('reports the tap, the open, the strategy, the prompt and the signature as each happens, then the mined send', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            let seenAtSignature: string[] = []
+            mockSendTransactions.mockImplementation(
+                walletSpend(async (seen) => {
+                    seenAtSignature = seen
+                    return MINED_RECEIPT
+                })
+            )
+            const { result } = render()
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+
+            // the signature is reported when it returns, before the send and its receipt
+            expect(seenAtSignature).toEqual([
+                'pay_clicked',
+                'lock_ready',
+                'strategy_ready',
+                'signing_preparation_ready',
+                'signature_ready',
+            ])
+            expect(stages().map((props) => [props.stage, props.outcome, props.strategy])).toEqual([
+                ['pay_clicked', undefined, undefined],
+                ['lock_ready', 'success', undefined],
+                ['strategy_ready', undefined, 'smart-only'],
+                ['signing_preparation_ready', undefined, 'smart-only'],
+                ['signature_ready', 'success', 'smart-only'],
+                ['request_sent', undefined, 'smart-only'],
+                ['attempt_finished', 'success', 'smart-only'],
+            ])
+            expect(stages().every((props) => props.provider === 'avenia' && props.source === 'client')).toBe(true)
+            // nothing that names the user or the money: the Pix key, the amount, the withdrawal's id
+            const allowed = [
+                'schema_version',
+                'client_payment_attempt_id',
+                'source',
+                'stage',
+                'elapsed_ms',
+                'provider',
+                'strategy',
+                'outcome',
+                'failure_code',
+                // TASK-25863: a closed set, op | commitment | none
+                'prepared',
+                // a second tap on a withdrawal an earlier tap opened
+                'continuation',
+            ]
+            expect(
+                stages()
+                    .flatMap((props) => Object.keys(props))
+                    .every((key) => allowed.includes(key))
+            ).toBe(true)
+        })
+
+        it('a refused open names its code, and the attempt ends failed', async () => {
+            mockInit.mockRejectedValue(new ApiError('refused', { status: 422, code: 'PIX_LIMIT_EXCEEDED' }))
+            const { result } = render()
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+
+            expect(stages().map((props) => [props.stage, props.outcome, props.failure_code])).toEqual([
+                ['pay_clicked', undefined, undefined],
+                ['lock_ready', 'failed', 'PIX_LIMIT_EXCEEDED'],
+                ['attempt_finished', 'failed', undefined],
+            ])
+            expect(mockSendTransactions).not.toHaveBeenCalled()
+        })
+
+        it('a dismissed passkey reports its signature as cancelled, once', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            mockSendTransactions.mockImplementation(async (_calls: unknown, options: SendOptions) => {
+                options.onStrategyDecided?.('smart-only')
+                options.onPrepared?.()
+                throw Object.assign(new Error('The operation was not allowed.'), { name: 'NotAllowedError' })
+            })
+            const { result } = render()
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+
+            expect(stageNames()).toEqual([
+                'pay_clicked',
+                'lock_ready',
+                'strategy_ready',
+                'signing_preparation_ready',
+                'signature_ready',
+                'attempt_finished',
+            ])
+            expect(stages().slice(-2)).toEqual([
+                expect.objectContaining({ stage: 'signature_ready', outcome: 'cancelled' }),
+                expect.objectContaining({ stage: 'attempt_finished', outcome: 'cancelled' }),
+            ])
+        })
+
+        it('a send that fails after the signature reports no second signature and no mined send', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            mockSendTransactions.mockImplementation(
+                walletSpend(async () => {
+                    throw new Error('bundler did not answer')
+                })
+            )
+            const { result } = render()
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+
+            // it may have gone out: never signed again
+            expect(result.current.canSignOpened).toBe(false)
+            expect(stages().filter((props) => props.stage === 'signature_ready')).toEqual([
+                expect.objectContaining({ outcome: 'success' }),
+            ])
+            expect(stageNames()).not.toContain('request_sent')
+            expect(stages().at(-1)).toMatchObject({ stage: 'attempt_finished', outcome: 'unknown' })
+        })
+
+        it('a transfer-then-submit withdrawal reports the tap, the open and the end', async () => {
+            window.localStorage.clear()
+            mockInit.mockResolvedValue({
+                provider: 'manteca',
+                intentId: null,
+                display: { ...display, fixedFeeBrl: '0', provider: 'Manteca' },
+                sign: {
+                    kind: 'transfer-then-submit',
+                    depositAddress: '0x00000000000000000000000000000000000000d3',
+                    tokenAddress: USDC,
+                    payAmount: display.withdrawUsd,
+                    payAmountUnits: units(display.withdrawUsd),
+                    priceLockCode: 'lock-1',
+                    quoteExpiresAt: inAMinute(),
+                },
+            })
+            mockSignSpend.mockResolvedValue({
+                strategy: 'smart-only',
+                signedUserOp: { signedUserOp: {}, chainId: '42161', entryPointAddress: '0xe' },
+            })
+            mockSubmitTransfer.mockResolvedValue({ provider: 'manteca', intentId: 'm1', status: 'PROCESSING' })
+            const { result } = render()
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+
+            expect(result.current.phase).toBe('funded')
+            expect(stageNames()).toEqual(['pay_clicked', 'lock_ready', 'attempt_finished'])
+            expect(stages().at(-1)).toMatchObject({ outcome: 'success' })
+        })
+    })
+
+    // TASK-25863: the review prepared Rhino's commitment and the wallet its op, so the passkey is asked at Confirm
+    describe('a withdrawal whose commitment the review prepared', () => {
+        const TOKEN = 'prep.token-w1'
+        const HANDLE = {
+            client: {},
+            callData: '0xcd',
+            op: { nonce: 7n },
+            preparedAt: Date.now(),
+        } as unknown as PreparedUserOp
+        const RECEIPT = { receipt: { status: 'success', transactionHash: MINED, logs: [] } }
+        const preparedSign = () => ({
+            kind: 'deposit-with-id' as const,
+            contractAddress: BRIDGE,
+            tokenAddress: USDC,
+            payAmount: display.withdrawUsd,
+            payAmountUnits: units(display.withdrawUsd),
+            commitmentId: '6aeb17ea29f84d1e9b0c3a5d7e2f1c08',
+            quoteExpiresAt: new Date(Date.now() + 180_000).toISOString(),
+        })
+        const taken = (op: PreparedUserOp | null = HANDLE) => ({ token: TOKEN, sign: preparedSign(), op })
+        type SendOptions = {
+            prepared?: unknown
+            gate?: () => Promise<void>
+            onPrepared?: () => void
+            onBroadcast?: (broadcast: unknown) => void
+        }
+        const deferred = <T,>() => {
+            let resolve!: (value: T) => void
+            const promise = new Promise<T>((res) => (resolve = res))
+            return { promise, resolve }
+        }
+        // the wallet's own send: what leaves the device, never a callback of the flow
+        const mockBroadcast = jest.fn()
+        const order: string[] = []
+        /** A smart-only spend as the wallet runs it: the prompt, the signature, the gate, then the send. */
+        const wallet = async (calls: unknown, options: SendOptions) => {
+            order.push('prompt')
+            options.onPrepared?.()
+            await options.gate?.()
+            options.onBroadcast?.({ via: 'wallet', userOp: null })
+            order.push('send')
+            mockBroadcast(calls)
+            return RECEIPT
+        }
+        const dismissed = () => Object.assign(new Error('The operation was not allowed.'), { name: 'NotAllowedError' })
+        const sentMark = () => window.localStorage.getItem('pix-withdraw-sent:w1')
+        const flush = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+        const stages = () =>
+            (posthog.capture as jest.Mock).mock.calls
+                .filter(([name]) => name === 'pix_withdraw_stage')
+                .map(([, props]) => props)
+
+        beforeEach(() => {
+            window.localStorage.clear()
+            order.length = 0
+            mockSendTransactions.mockImplementation(wallet)
+        })
+        afterEach(() => {
+            mockSendTransactions.mockReset()
+            mockInit.mockReset()
+        })
+
+        describe('never sends before the open’s ok for the same commitment', () => {
+            it('with the passkey signed and the open pending, nothing leaves; the open’s ok lets exactly one send go', async () => {
+                const answer = deferred<unknown>()
+                mockInit.mockImplementation(() => {
+                    order.push('open')
+                    return answer.promise.then((value) => {
+                        order.push('open answered')
+                        return value
+                    })
+                })
+                const onOpened = jest.fn()
+                const { result } = renderHook(() => usePixWithdrawSubmit({ onOpened }), { wrapper })
+
+                let submitted!: Promise<void>
+                act(() => {
+                    submitted = result.current.submit(REQUEST, display, taken())
+                })
+                await flush()
+
+                expect(mockSendTransactions.mock.calls[0][1]).toMatchObject({ prepared: HANDLE })
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(sentMark()).toBeNull()
+                expect(onOpened).not.toHaveBeenCalled()
+
+                await act(async () => {
+                    answer.resolve(initResponse())
+                    await submitted
+                })
+                // the passkey was asked before the open answered, and the op left after it
+                expect(order).toEqual(['open', 'prompt', 'open answered', 'send'])
+                expect(mockBroadcast).toHaveBeenCalledTimes(1)
+                expect(onOpened).toHaveBeenCalledWith('w1')
+                expect(sentMark()).toBe('1')
+                expect(result.current.phase).toBe('funded')
+                expect(mockReportFunding).toHaveBeenCalledWith('w1', MINED)
+            })
+
+            it('an open that refused sends nothing, ever, and reads the review again', async () => {
+                mockInit.mockRejectedValue(new ApiError('changed', { status: 409, code: 'PIX_QUOTE_CHANGED' }))
+                const invalidate = jest.spyOn(queryClient, 'invalidateQueries')
+                const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+                await act(async () => {
+                    await result.current.submit(REQUEST, display, taken())
+                })
+                await flush()
+
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(sentMark()).toBeNull()
+                expect(result.current.phase).toBe('idle')
+                expect(result.current.error).toBe('withdraw.errors.quoteChanged')
+                expect(invalidate).toHaveBeenCalledWith({ queryKey: ['pix-withdraw-preview'] })
+            })
+
+            it('an open that answered another commitment sends nothing; the user confirms it and it is signed today’s way', async () => {
+                mockInit.mockResolvedValue(initResponse({ commitmentId: 'ffeb17ea29f84d1e9b0c3a5d7e2f1c08' }))
+                const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+                await act(async () => {
+                    await result.current.submit(REQUEST, display, taken())
+                })
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(result.current.phase).toBe('reconfirm')
+
+                await act(async () => {
+                    await result.current.confirmOpened()
+                })
+                expect(mockInit).toHaveBeenCalledTimes(1)
+                expect(mockSendTransactions.mock.calls[1][1].prepared).toBeUndefined()
+                expect(mockSendTransactions.mock.calls[1][1].gate).toBeUndefined()
+                expect(
+                    decodeFunctionData({ abi: DEPOSIT_ABI, data: mockSendTransactions.mock.calls[1][0][1].data })
+                        .args[2]
+                ).toBe(BigInt('0xffeb17ea29f84d1e9b0c3a5d7e2f1c08'))
+                expect(mockBroadcast).toHaveBeenCalledTimes(1)
+            })
+
+            it('an open whose Rhino quote has under 15 s left sends nothing; the withdrawal stays open for the next Confirm', async () => {
+                mockInit.mockResolvedValue(
+                    initResponse({ quoteExpiresAt: new Date(Date.now() + 10_000).toISOString() })
+                )
+                let refusal: unknown
+                mockSendTransactions.mockImplementationOnce(async (calls: unknown, options: SendOptions) =>
+                    wallet(calls, {
+                        ...options,
+                        gate: () =>
+                            options.gate!().catch((caught: unknown) => {
+                                refusal = caught
+                                throw caught
+                            }),
+                    })
+                )
+                const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+                await act(async () => {
+                    await result.current.submit(REQUEST, display, taken())
+                })
+
+                expect(refusal).toBeInstanceOf(PreparedPaymentRefusedError)
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(sentMark()).toBeNull()
+                expect(result.current.phase).toBe('opened')
+                expect(result.current.canSignOpened).toBe(true)
+                // the next Confirm signs it: not the contact-support line
+                expect(result.current.error).toBe('withdraw.errors.notConfirmed')
+            })
+
+            // its own refusal line, as today
+            it('an open refused for its own reason sends nothing and shows that refusal', async () => {
+                mockInit.mockRejectedValue(new ApiError('limit', { status: 422, code: 'PIX_LIMIT_EXCEEDED' }))
+                const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+                await act(async () => {
+                    await result.current.submit(REQUEST, display, taken())
+                })
+
+                expect(mockBroadcast).not.toHaveBeenCalled()
+                expect(result.current.phase).toBe('idle')
+                expect(result.current.error).toBe('withdraw.errors.limitExceeded')
+            })
+        })
+
+        it('a passkey dismissed before the open answered ends in the opened withdrawal, which the next Confirm signs, never opening a second', async () => {
+            const answer = deferred<unknown>()
+            mockInit.mockReturnValue(answer.promise)
+            mockSendTransactions.mockImplementationOnce(async (_calls: unknown, options: SendOptions) => {
+                options.onPrepared?.()
+                throw dismissed()
+            })
+            const onOpened = jest.fn()
+            const { result } = renderHook(() => usePixWithdrawSubmit({ onOpened }), { wrapper })
+
+            let submitted!: Promise<void>
+            act(() => {
+                submitted = result.current.submit(REQUEST, display, taken())
+            })
+            await flush()
+            // still on the attempt: Confirm opens nothing now
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            expect(mockInit).toHaveBeenCalledTimes(1)
+
+            await act(async () => {
+                answer.resolve(initResponse())
+                await submitted
+            })
+            expect(onOpened).toHaveBeenCalledWith('w1')
+            expect(result.current.phase).toBe('opened')
+            expect(result.current.canSignOpened).toBe(true)
+            expect(result.current.error).toBe('friendly: The operation was not allowed.')
+            expect(sentMark()).toBeNull()
+
+            await act(async () => {
+                await result.current.confirmOpened()
+            })
+            expect(mockInit).toHaveBeenCalledTimes(1)
+            expect(mockSendTransactions.mock.calls[1][1].prepared).toBeUndefined()
+            expect(mockBroadcast).toHaveBeenCalledTimes(1)
+            expect(result.current.phase).toBe('funded')
+        })
+
+        it('the wallet changed since the op was prepared: nothing is sent, and the next Confirm signs the opened withdrawal', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            mockSendTransactions.mockImplementationOnce(async (_calls: unknown, options: SendOptions) => {
+                options.onPrepared?.()
+                throw new WalletChangedError()
+            })
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display, taken())
+            })
+            expect(mockBroadcast).not.toHaveBeenCalled()
+            expect(result.current.phase).toBe('opened')
+            expect(result.current.canSignOpened).toBe(true)
+            expect(result.current.error).toBe('withdraw.errors.notConfirmed')
+
+            await act(async () => {
+                await result.current.confirmOpened()
+            })
+            expect(mockInit).toHaveBeenCalledTimes(1)
+            expect(mockBroadcast).toHaveBeenCalledTimes(1)
+        })
+
+        // C8 (review 2026-12-13): a refusal the user did not cause is not a sign failure
+        describe('a refusal after the passkey that is not the user’s doing', () => {
+            const failures = () =>
+                (posthog.capture as jest.Mock).mock.calls
+                    .filter(([name]) => name === 'withdraw_failed')
+                    .map(([, props]) => props)
+            const REFUSALS: Array<[string, (calls: unknown, options: SendOptions) => Promise<unknown>]> = [
+                [
+                    'the wallet changed after the signature',
+                    async (_calls, options) => {
+                        options.onPrepared?.()
+                        throw new WalletChangedError()
+                    },
+                ],
+                ['the gate refused the open (under 15 s left)', async (calls, options) => wallet(calls, options)],
+                // a card strategy refuses at the tap, before any prompt
+                [
+                    'a card strategy at the tap',
+                    async () => {
+                        throw new WalletChangedError()
+                    },
+                ],
+            ]
+
+            it.each(REFUSALS)(
+                '%s: its own line with a next step, its own stage, no sign failure and nothing in Sentry',
+                async (label, send) => {
+                    mockInit.mockResolvedValue(
+                        label.startsWith('the gate')
+                            ? initResponse({ quoteExpiresAt: new Date(Date.now() + 10_000).toISOString() })
+                            : initResponse()
+                    )
+                    mockSendTransactions.mockImplementationOnce(send)
+                    const { result } = renderHook(() => usePixWithdrawSubmit({ provider: 'avenia' }), { wrapper })
+
+                    await act(async () => {
+                        await result.current.submit(REQUEST, display, taken())
+                    })
+
+                    expect(failures()).toEqual([{ method_type: 'avenia', stage: 'prepared_refused' }])
+                    expect(mockCaptureTriaged).not.toHaveBeenCalled()
+                    expect(result.current.error).toBe('withdraw.errors.notConfirmed')
+                    expect(mockBroadcast).not.toHaveBeenCalled()
+                    expect(result.current.phase).toBe('opened')
+                    expect(result.current.canSignOpened).toBe(true)
+                }
+            )
+
+            it('a passkey that failed on its own is still a sign failure', async () => {
+                mockInit.mockResolvedValue(initResponse())
+                mockSendTransactions.mockImplementationOnce(async (_calls: unknown, options: SendOptions) => {
+                    options.onPrepared?.()
+                    throw new Error('The authenticator failed')
+                })
+                const { result } = renderHook(() => usePixWithdrawSubmit({ provider: 'avenia' }), { wrapper })
+
+                await act(async () => {
+                    await result.current.submit(REQUEST, display, taken())
+                })
+
+                expect(failures()).toEqual([{ method_type: 'avenia', stage: 'sign' }])
+                expect(result.current.error).toBe('friendly: The authenticator failed')
+            })
+        })
+
+        // C4 (review 2026-12-13): the stages the op group is compared on
+        describe('pix_withdraw_stage of a prepared op', () => {
+            const order = () => stages().map((props) => [props.stage, props.outcome ?? props.prepared])
+
+            it('a normal prepared payment: tap, prompt, open, signature, send, end', async () => {
+                const answer = deferred<unknown>()
+                mockInit.mockReturnValue(answer.promise)
+                const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+                let submitted!: Promise<void>
+                act(() => {
+                    submitted = result.current.submit(REQUEST, display, taken())
+                })
+                await flush()
+                await act(async () => {
+                    answer.resolve(initResponse())
+                    await submitted
+                })
+
+                expect(order()).toEqual([
+                    ['pay_clicked', 'op'],
+                    ['signing_preparation_ready', 'op'],
+                    ['lock_ready', 'success'],
+                    ['signature_ready', 'success'],
+                    ['request_sent', undefined],
+                    ['attempt_finished', 'success'],
+                ])
+            })
+
+            it('a passkey dismissed while the open is slow is reported at the dismissal, then the attempt ends', async () => {
+                const answer = deferred<unknown>()
+                mockInit.mockReturnValue(answer.promise)
+                mockSendTransactions.mockImplementationOnce(async (_calls: unknown, options: SendOptions) => {
+                    options.onPrepared?.()
+                    throw dismissed()
+                })
+                const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+                let submitted!: Promise<void>
+                act(() => {
+                    submitted = result.current.submit(REQUEST, display, taken())
+                })
+                await flush()
+                // the open has not answered: the dismissal is already reported
+                expect(order()).toEqual([
+                    ['pay_clicked', 'op'],
+                    ['signing_preparation_ready', 'op'],
+                    ['signature_ready', 'cancelled'],
+                ])
+
+                await act(async () => {
+                    answer.resolve(initResponse())
+                    await submitted
+                })
+                expect(order().slice(3)).toEqual([
+                    ['lock_ready', 'success'],
+                    ['attempt_finished', 'cancelled'],
+                ])
+            })
+        })
+
+        it('with the op not ready, opens first with the token, then signs the opened withdrawal today’s way', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display, taken(null))
+            })
+
+            expect(mockInit).toHaveBeenCalledWith({ ...REQUEST, prepared: TOKEN })
+            const [, options] = mockSendTransactions.mock.calls[0]
+            expect(options.prepared).toBeUndefined()
+            expect(options.gate).toBeUndefined()
+            expect(mockBroadcast).toHaveBeenCalledTimes(1)
+            expect(stages()[0]).toMatchObject({ stage: 'pay_clicked', prepared: 'commitment' })
+        })
+
+        it('sends the token in the open’s body only; the events say what was prepared and carry no key or token', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display, taken())
+            })
+
+            expect(mockInit).toHaveBeenCalledWith({ ...REQUEST, prepared: TOKEN })
+            expect(stages()[0]).toMatchObject({ stage: 'pay_clicked', prepared: 'op' })
+            expect(stages().find((props) => props.stage === 'signing_preparation_ready')).toMatchObject({
+                prepared: 'op',
+            })
+            const events = JSON.stringify((posthog.capture as jest.Mock).mock.calls)
+            for (const secret of [TOKEN, REQUEST.pixKey]) expect(events).not.toContain(secret)
+        })
+
+        it('a review without a preparation follows today’s order and says it prepared nothing', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display, null)
+            })
+
+            expect(mockInit).toHaveBeenCalledWith(REQUEST)
+            expect(mockSendTransactions.mock.calls[0][1].prepared).toBeUndefined()
+            expect(stages()[0]).toMatchObject({ stage: 'pay_clicked', prepared: 'none' })
         })
     })
 })

@@ -68,9 +68,26 @@ jest.mock('@/hooks/useContacts', () => ({
     useContacts: (...args: any[]) => mockUseContacts(...args),
 }))
 
-const mockUseGeoFilteredPaymentOptions = jest.fn()
-jest.mock('@/hooks/useGeoFilteredPaymentOptions', () => ({
-    useGeoFilteredPaymentOptions: (...args: any[]) => mockUseGeoFilteredPaymentOptions(...args),
+let mockAuthUser: {
+    user?: { userId?: string }
+    capabilities?: {
+        routes?: Array<{
+            operation: string
+            method: string
+            provider: string | null
+            state: string
+            action?: string
+            reason?: { code: string; userMessage: string }
+        }>
+        rails?: Array<{
+            id: string
+            status: string
+            operations?: Record<string, string>
+        }>
+    }
+} | null = null
+jest.mock('@/context/authContext', () => ({
+    useOptionalAuth: () => (mockAuthUser ? { user: mockAuthUser } : null),
 }))
 
 jest.mock('@/utils/general.utils', () => ({
@@ -220,18 +237,11 @@ function applyDefaults() {
         error: null,
     })
 
-    mockUseGeoFilteredPaymentOptions.mockReturnValue({
-        filteredMethods: [
-            { id: 'bank', title: 'Bank transfer', description: 'EUR, USD, MXN, ARS and more', icons: [], soon: false },
-            {
-                id: 'exchange-or-wallet',
-                title: 'Crypto',
-                description: 'Binance, MetaMask and more',
-                icons: [],
-                soon: false,
-            },
-        ],
-    })
+    // Default to a logged-in non-BR user without Pix capabilities.
+    mockAuthUser = {
+        user: { userId: 'user-1' },
+        capabilities: { routes: [], rails: [] },
+    }
 
     // Set window.location.pathname for link generation
     Object.defineProperty(window, 'location', {
@@ -242,19 +252,9 @@ function applyDefaults() {
 
 // ---------- test suites ----------
 
-let mockPixBlock: 'paused' | 'residence' | null = null
-jest.mock('@/features/pix/usePixPayBlock', () => ({ usePixPayBlock: () => mockPixBlock }))
-// the user's Pix routes: none unless a test sets the withdraw route (TASK-24947, a send on Avenia)
-let mockRoutes: Array<{ operation: string; method: string; provider: string; state: string }> = []
-jest.mock('@/hooks/useCapabilities', () => ({ useCapabilities: () => ({ capabilities: { routes: mockRoutes } }) }))
-let mockResidenceIso2s: string[] = []
-jest.mock('@/features/deposit-accounts/useResidenceIso2s', () => ({ useResidenceIso2s: () => mockResidenceIso2s }))
-
 beforeEach(() => {
     jest.clearAllMocks()
-    mockPixBlock = null
-    mockRoutes = []
-    mockResidenceIso2s = []
+    mockAuthUser = null
     closeBrazilPausedDrawer()
     mockSearchParams.clear()
     safeBackTesting.reset()
@@ -278,10 +278,17 @@ describe('GROUP 1: Initial State', () => {
 
     // Send → Bank cannot pay an Argentine account (Argentina shows Soon), and
     // Brazil's Pix row pays any key, not only a QR (2026-09-23).
-    test('Bank row names the currencies Send can pay, and the Pix row says it pays any key', () => {
-        mockUseGeoFilteredPaymentOptions.mockImplementation(({ methods }: { methods: unknown[] }) => ({
-            filteredMethods: methods,
-        }))
+    test('Bank row names the currencies Send can pay, and the Pix row says it pays any key when eligible', () => {
+        mockAuthUser = {
+            user: { userId: 'br-user' },
+            capabilities: {
+                routes: [
+                    { operation: 'deposit', method: 'PIX_BR', provider: 'avenia', state: 'ready' },
+                    { operation: 'withdraw', method: 'PIX_BR', provider: 'avenia', state: 'ready' },
+                ],
+                rails: [],
+            },
+        }
         renderSend()
 
         expect(screen.getByText('EUR, USD, MXN, BRL & more')).toBeInTheDocument()
@@ -296,21 +303,112 @@ describe('GROUP 1: Initial State', () => {
         expect(contactsCard).toBeInTheDocument()
     })
 
-    test('Shows geo-filtered payment methods', () => {
+    test('Shows bank and crypto methods without Pix for ineligible users', () => {
         renderSend()
 
         expect(screen.getByTestId('action-card-Bank transfer')).toBeInTheDocument()
         expect(screen.getByTestId('action-card-Crypto')).toBeInTheDocument()
+        expect(screen.queryByTestId('action-card-Pix')).not.toBeInTheDocument()
     })
 
     test('Excludes Mercado Pago from the send list (withdraw-to-own-account rail — PR #2813 review)', () => {
         renderSend()
 
-        // the mocked catalog above contains mercadopago; SendRouterView must
-        // drop it before geo-filtering, so the hook never sees it
-        const methodsPassedToGeoFilter = mockUseGeoFilteredPaymentOptions.mock.calls[0][0].methods
-        expect(methodsPassedToGeoFilter.map((m: { id: string }) => m.id)).not.toContain('mercadopago')
         expect(screen.queryByTestId('action-card-Mercado Pago')).not.toBeInTheDocument()
+    })
+
+    test('Shows Pix for declared-BR unverified users on Avenia', () => {
+        mockAuthUser = {
+            user: { userId: 'br-unverified' },
+            capabilities: {
+                routes: [
+                    {
+                        operation: 'deposit',
+                        method: 'PIX_BR',
+                        provider: 'avenia',
+                        state: 'action_required',
+                        action: 'verify',
+                    },
+                    {
+                        operation: 'withdraw',
+                        method: 'PIX_BR',
+                        provider: 'avenia',
+                        state: 'action_required',
+                        action: 'verify',
+                    },
+                ],
+                rails: [],
+            },
+        }
+        renderSend()
+
+        expect(screen.getByTestId('action-card-Pix')).toBeInTheDocument()
+        fireEvent.click(screen.getByTestId('action-card-Pix'))
+        expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/pix?sendMethod=bank')
+    })
+
+    test('Shows Pix for active full Manteca BR users', () => {
+        mockAuthUser = {
+            user: { userId: 'br-manteca-full' },
+            capabilities: {
+                routes: [
+                    { operation: 'deposit', method: 'PIX_BR', provider: 'manteca', state: 'ready' },
+                    { operation: 'withdraw', method: 'PIX_BR', provider: 'manteca', state: 'ready' },
+                ],
+                rails: [
+                    {
+                        id: 'manteca.pix_br',
+                        status: 'enabled',
+                        operations: { deposit: 'enabled', withdraw: 'enabled', pay: 'enabled' },
+                    },
+                ],
+            },
+        }
+        renderSend()
+
+        expect(screen.getByTestId('action-card-Pix')).toBeInTheDocument()
+    })
+
+    test('Excludes Pix for pay-only non-residents (Avenia payout-only and Manteca QR pool-only)', () => {
+        mockAuthUser = {
+            user: { userId: 'non-br-avenia-payout' },
+            capabilities: {
+                routes: [
+                    {
+                        operation: 'deposit',
+                        method: 'PIX_BR',
+                        provider: null,
+                        state: 'refused',
+                        reason: { code: 'residence_not_served', userMessage: '' },
+                    },
+                    { operation: 'withdraw', method: 'PIX_BR', provider: 'avenia', state: 'ready' },
+                ],
+                rails: [],
+            },
+        }
+        const first = renderSend()
+        expect(screen.queryByTestId('action-card-Pix')).not.toBeInTheDocument()
+        first.unmount()
+
+        mockAuthUser = {
+            user: { userId: 'non-br-manteca-pool' },
+            capabilities: {
+                routes: [
+                    { operation: 'deposit', method: 'PIX_BR', provider: 'manteca', state: 'ready' },
+                    { operation: 'withdraw', method: 'PIX_BR', provider: 'manteca', state: 'ready' },
+                    { operation: 'pay', method: 'PIX_BR', provider: 'manteca', state: 'ready' },
+                ],
+                rails: [
+                    {
+                        id: 'manteca.pix_br',
+                        status: 'blocked',
+                        operations: { pay: 'enabled', deposit: 'blocked', withdraw: 'blocked' },
+                    },
+                ],
+            },
+        }
+        renderSend()
+        expect(screen.queryByTestId('action-card-Pix')).not.toBeInTheDocument()
     })
 
     test('No contacts shows fallback avatar initials', () => {
@@ -431,10 +529,20 @@ describe('GROUP 4: Method Selection', () => {
         expect(mockRouterPush).toHaveBeenCalledWith('/withdraw/crypto?method=crypto')
     })
 
-    test('Pix navigates into the manteca PIX flow', () => {
-        mockUseGeoFilteredPaymentOptions.mockReturnValue({
-            filteredMethods: [{ id: 'pix', title: 'Pix', description: '', icons: [], soon: false }],
-        })
+    test('Pix navigates into the manteca PIX flow for an active full Manteca BR user', () => {
+        mockAuthUser = {
+            user: { userId: 'br-manteca-full' },
+            capabilities: {
+                routes: [{ operation: 'withdraw', method: 'PIX_BR', provider: 'manteca', state: 'ready' }],
+                rails: [
+                    {
+                        id: 'manteca.pix_br',
+                        status: 'enabled',
+                        operations: { deposit: 'enabled', withdraw: 'enabled' },
+                    },
+                ],
+            },
+        }
         renderSend()
 
         fireEvent.click(screen.getByTestId('action-card-Pix'))
@@ -442,10 +550,28 @@ describe('GROUP 4: Method Selection', () => {
     })
 
     test('Pix opens the drawer with the Brazil pause words while the pay route is paused', () => {
-        mockPixBlock = 'paused'
-        mockUseGeoFilteredPaymentOptions.mockReturnValue({
-            filteredMethods: [{ id: 'pix', title: 'Pix', description: '', icons: [], soon: false }],
-        })
+        mockAuthUser = {
+            user: { userId: 'br-manteca-paused' },
+            capabilities: {
+                routes: [
+                    { operation: 'withdraw', method: 'PIX_BR', provider: 'manteca', state: 'ready' },
+                    {
+                        operation: 'pay',
+                        method: 'PIX_BR',
+                        provider: 'manteca',
+                        state: 'paused',
+                        reason: { code: 'residence_paused', userMessage: '' },
+                    },
+                ],
+                rails: [
+                    {
+                        id: 'manteca.pix_br',
+                        status: 'enabled',
+                        operations: { deposit: 'enabled', withdraw: 'enabled' },
+                    },
+                ],
+            },
+        }
         renderSend()
 
         fireEvent.click(screen.getByTestId('action-card-Pix'))
@@ -455,10 +581,28 @@ describe('GROUP 4: Method Selection', () => {
 
     // the pay:PIX_BR route, not the app, refuses the residence
     test('Pix opens the drawer with the residence words when the pay route refuses the residence', () => {
-        mockPixBlock = 'residence'
-        mockUseGeoFilteredPaymentOptions.mockReturnValue({
-            filteredMethods: [{ id: 'pix', title: 'Pix', description: '', icons: [], soon: false }],
-        })
+        mockAuthUser = {
+            user: { userId: 'br-manteca-residence' },
+            capabilities: {
+                routes: [
+                    { operation: 'withdraw', method: 'PIX_BR', provider: 'manteca', state: 'ready' },
+                    {
+                        operation: 'pay',
+                        method: 'PIX_BR',
+                        provider: null,
+                        state: 'refused',
+                        reason: { code: 'residence_not_served', userMessage: '' },
+                    },
+                ],
+                rails: [
+                    {
+                        id: 'manteca.pix_br',
+                        status: 'enabled',
+                        operations: { deposit: 'enabled', withdraw: 'enabled' },
+                    },
+                ],
+            },
+        }
         renderSend()
 
         fireEvent.click(screen.getByTestId('action-card-Pix'))
@@ -466,16 +610,34 @@ describe('GROUP 4: Method Selection', () => {
         expect(mockRouterPush).not.toHaveBeenCalled()
     })
 
-    // TASK-24947: Avenia pays another person's key on the withdraw route, resident of Brazil or not
+    // TASK-24947 + TASK-25988: active Avenia users pay any key on the withdraw route even if pay refuses residence
     test.each([
-        ['a resident, whose pay route refuses the residence', 'residence' as const],
-        ['a non-resident, whose pay route is open', null],
-    ])('Pix opens the Pix-key form as a send for %s on Avenia', (_who, block) => {
-        mockPixBlock = block
-        mockRoutes = [{ operation: 'withdraw', method: 'PIX_BR', provider: 'avenia', state: 'ready' }]
-        mockUseGeoFilteredPaymentOptions.mockReturnValue({
-            filteredMethods: [{ id: 'pix', title: 'Pix', description: '', icons: [], soon: false }],
-        })
+        [
+            'a resident whose pay route refuses the residence',
+            {
+                operation: 'pay',
+                method: 'PIX_BR',
+                provider: null,
+                state: 'refused',
+                reason: { code: 'residence_not_served', userMessage: '' },
+            },
+        ],
+        [
+            'an active Avenia user whose pay route is open',
+            { operation: 'pay', method: 'PIX_BR', provider: 'avenia', state: 'ready' },
+        ],
+    ])('Pix opens the Pix-key form as a send for %s on Avenia', (_who, payRoute) => {
+        mockAuthUser = {
+            user: { userId: 'br-avenia' },
+            capabilities: {
+                routes: [
+                    { operation: 'deposit', method: 'PIX_BR', provider: 'avenia', state: 'ready' },
+                    { operation: 'withdraw', method: 'PIX_BR', provider: 'avenia', state: 'ready' },
+                    payRoute,
+                ],
+                rails: [],
+            },
+        }
         renderSend()
 
         fireEvent.click(screen.getByTestId('action-card-Pix'))

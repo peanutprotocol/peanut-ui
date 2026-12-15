@@ -137,7 +137,7 @@ function extractPixKey(text: string): string | null {
 export function createSmartPasteHandler(
     kind: PasteFieldKind,
     applyValue: (value: string) => void
-): React.ClipboardEventHandler<HTMLInputElement> {
+): React.ClipboardEventHandler<HTMLInputElement | HTMLTextAreaElement> {
     return (e) => {
         const text = e.clipboardData?.getData('text') ?? ''
         if (!text) return

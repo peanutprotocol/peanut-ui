@@ -183,6 +183,15 @@ jest.mock('@/hooks/wallet/useSmartSpendPreparation', () => ({
     useSmartSpendPreparation: () => ({ takePreparedSmartSpend: () => null }),
 }))
 
+// The Pix payment's Pay-tap reads need the same provider; covered in usePixPayment.test.
+jest.mock('@/hooks/wallet/useSpendWarmup', () => ({
+    useSpendWarmup: () => ({ warmSpend: () => null }),
+}))
+// So does the op prepared at a Pix review (TASK-25863); covered in usePixPayment.test.
+jest.mock('@/hooks/wallet/usePreparedSpend', () => ({
+    usePreparedSpend: () => ({ prepare: async () => null, isCurrent: () => false }),
+}))
+
 jest.mock('@/hooks/wallet/useSpendBundle', () => ({
     InsufficientSpendableError: class extends Error {
         constructor() {
@@ -1433,8 +1442,8 @@ describe('GROUP 2: Payment Form States', () => {
     })
 
     test('Provider maintenance shows maintenance banner and never calls /init', async () => {
-        const maintenanceConfig = require('@/features/kill-switches/kill-switches-store').getKillSwitches()
-        maintenanceConfig.disabledPaymentProviders = ['MANTECA']
+        const killSwitches = require('@/features/kill-switches/kill-switches-store').getKillSwitches()
+        killSwitches.disabledPaymentProviders = ['MANTECA']
 
         setupMantecaPayment()
 
@@ -1452,7 +1461,7 @@ describe('GROUP 2: Payment Form States', () => {
         } finally {
             // finally, not a trailing statement: a failed assertion above would otherwise
             // leak MANTECA into every later test through this module singleton.
-            maintenanceConfig.disabledPaymentProviders = []
+            killSwitches.disabledPaymentProviders = []
         }
     })
 

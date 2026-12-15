@@ -383,8 +383,9 @@ export const EASTER_EGG_RULE =
     'Hidden easter eggs: the eight no-banking territories get an illustration in EasterEggDrawer. Explicit exception to the design-system asset rules — approved as they are, not restyled to the doodle or glove rules, never reused outside that drawer.'
 
 /**
- * Residence stickers: three per country for 20 countries, straight from the
- * hero's own map. Approved by Konrad, 2026-11-15 (TASK-24899).
+ * Residence stickers: three per country for 26 countries, straight from the
+ * hero's own map. The first 20 approved by Konrad, 2026-11-15 (TASK-24899);
+ * CN, HK, TW, JP, SG and MY added 2026-12-14 (TASK-25995).
  */
 export const RESIDENCE_STICKER_ENTRIES: PublicArtEntry[] = Object.entries(RESIDENCE_STICKERS).flatMap(([code, files]) =>
     files.map((file) => ({
@@ -395,7 +396,7 @@ export const RESIDENCE_STICKER_ENTRIES: PublicArtEntry[] = Object.entries(RESIDE
 )
 
 export const RESIDENCE_STICKER_RULE =
-    'Sign-up Residence easter egg: a resident of one of 20 countries gets three local stickers slapped around the cheering mascot, with the landing star and sparkle. Generated art in the sticker style; used only on that screen. Approved by Konrad, 2026-11-15.'
+    'Sign-up Residence easter egg: a resident of one of 26 countries gets three local stickers slapped around the cheering mascot, with the landing star and sparkle. Generated art in the sticker style; used only on that screen. First 20 approved by Konrad, 2026-11-15; CN, HK, TW, JP, SG and MY added 2026-12-14.'
 
 /**
  * Avatars. Basics and badge avatars mirror the API manifest

@@ -29,13 +29,40 @@ const DISPLAY = {
 beforeEach(() => jest.clearAllMocks())
 
 describe('pixApi pay routes', () => {
-    it('reviews a code: POST /pix/pay/preview with the code alone', async () => {
+    // TASK-25863: the review asks the API to prepare the signature beside it, unless told not to
+    it('reviews a code: POST /pix/pay/preview with the code, asking for a preparation', async () => {
         mockApiFetch.mockResolvedValue(reply(200, DISPLAY))
         await expect(pixApi.previewPayment({ brCode: '000201' })).resolves.toEqual(DISPLAY)
         expect(mockApiFetch).toHaveBeenCalledWith('/pix/pay/preview', {
             method: 'POST',
-            body: JSON.stringify({ brCode: '000201' }),
+            body: JSON.stringify({ prepare: true, brCode: '000201' }),
         })
+    })
+
+    it('a review told not to prepare says so', async () => {
+        mockApiFetch.mockResolvedValue(reply(200, DISPLAY))
+        await pixApi.previewPayment({ brCode: '000201', prepare: false })
+        expect(JSON.parse(mockApiFetch.mock.calls[0][1]!.body as string)).toEqual({ brCode: '000201', prepare: false })
+    })
+
+    it('opens a payment with the preparation’s token in its body', async () => {
+        mockApiFetch.mockResolvedValue(reply(200, { provider: 'avenia', intentId: 'pay-1', display: DISPLAY }))
+        const request = { brCode: '000201', maxSpendUsd: '8.062211', idempotencyKey: 'key-1', prepared: 'token-1' }
+        await pixApi.openPayment(request)
+        expect(mockApiFetch).toHaveBeenCalledWith('/pix/pay', { method: 'POST', body: JSON.stringify(request) })
+    })
+
+    it('a withdrawal’s review asks for a preparation, and its open carries the token', async () => {
+        mockApiFetch.mockImplementation(async () => reply(200, {}))
+        await pixApi.previewWithdrawal({ pixKey: 'key', amountBrl: '50' })
+        await pixApi.previewWithdrawal({ pixKey: 'key', amountBrl: '50', prepare: false })
+        await pixApi.openWithdrawal({ pixKey: 'key', amountBrl: '50', prepared: 'token-1' })
+        const bodies = mockApiFetch.mock.calls.map(([path, init]) => [path, JSON.parse(init!.body as string)])
+        expect(bodies).toEqual([
+            ['/pix/withdraw/preview', { prepare: true, pixKey: 'key', amountBrl: '50' }],
+            ['/pix/withdraw/preview', { prepare: false, pixKey: 'key', amountBrl: '50' }],
+            ['/pix/withdraw', { pixKey: 'key', amountBrl: '50', prepared: 'token-1' }],
+        ])
     })
 
     it('opens a payment with its spend ceiling and idempotency key', async () => {

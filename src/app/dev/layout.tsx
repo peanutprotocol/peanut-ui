@@ -15,5 +15,6 @@ export default function DevLayout({ children }: { children: React.ReactNode }) {
         notFound()
     }
 
-    return <>{children}</>
+    // select-text overrides body's global select-none so /dev/ds-marketing-preview iframes and dev tools stay copyable
+    return <div className="select-text">{children}</div>
 }

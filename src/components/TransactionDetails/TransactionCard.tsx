@@ -296,7 +296,8 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
 
     // txn avatar handles icon/initials/colors — the row's leading slot
     const leading = isTest ? (
-        <div className={'relative flex size-7 items-center justify-center rounded-full p-0.5'}>
+        // the 32 px slot of every other row, so its title lines up with theirs
+        <div className={'relative flex size-8 items-center justify-center rounded-full'}>
             <Image src={LOGO} alt="Peanut Logo" className="size-8 object-contain" width={30} height={30} />
         </div>
     ) : isPerkRewardEntry ? (
@@ -324,7 +325,7 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
                 title={
                     <div className="flex min-w-0 flex-row items-center gap-2">
                         {isPending && <IndicatorDot className="h-2 w-2 animate-pulsate" />}
-                        <div className="min-w-0 flex-1 truncate">
+                        <div className="min-w-0 flex-1">
                             <VerifiedUserLabel
                                 username={transaction.userName}
                                 name={displayName}

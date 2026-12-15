@@ -254,7 +254,16 @@ export function AddMoneyMethodList({
                 })}
             </ListGroup>
             {bankSetup && (
-                <BankSetupLauncher key={bankSetup.tap} nested={inDrawer} openPage={() => go(bankSetup.href)} />
+                <BankSetupLauncher
+                    key={bankSetup.tap}
+                    nested={inDrawer}
+                    openPage={() => {
+                        const href = bankSetup.href
+                        setBankSetup(null)
+                        go(href)
+                    }}
+                    onDone={() => setBankSetup(null)}
+                />
             )}
         </>
     )

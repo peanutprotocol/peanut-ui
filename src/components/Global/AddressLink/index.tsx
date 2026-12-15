@@ -48,22 +48,25 @@ const AddressLink = ({ address, className = '', isLink = true, inline = false }:
     // is a dead tap in the WebView).
     const url = recipientPayUrl(urlAddress, native.isCapacitor)
 
+    const isShowingCryptoAddress = isCryptoAddress(address) && urlAddress === address
+    const textClassName = twMerge(isShowingCryptoAddress && 'font-mono', className)
+
     if (!isLink) {
-        return <span className={className}>{displayAddress}</span>
+        return <span className={textClassName}>{displayAddress}</span>
     }
     if (inline) {
         return (
             <Link
                 href={url}
                 {...(!native.isCapacitor && { target: '_blank', rel: 'noopener noreferrer' })}
-                className={twMerge('cursor-pointer underline', className)}
+                className={twMerge('cursor-pointer underline', textClassName)}
             >
                 {displayAddress}
             </Link>
         )
     }
     return (
-        <LinkButton href={url} external={!native.isCapacitor} className={className}>
+        <LinkButton href={url} external={!native.isCapacitor} className={textClassName}>
             {displayAddress}
         </LinkButton>
     )

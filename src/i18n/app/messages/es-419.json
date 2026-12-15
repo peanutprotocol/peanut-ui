@@ -302,10 +302,10 @@
             "verifyDescriptionCorridorAdvisory": "Termina la verificación para mantener disponibles {corridor}.",
             "tosTitle": "Aceptar los términos de servicio",
             "tosDescription": "Acepta los términos de nuestro proveedor para habilitar las transferencias bancarias.",
-            "tosDescriptionAdvisory": "Acepta los términos de nuestro socio de pagos para mantener disponibles las transferencias bancarias.",
-            "tosSepaTitle": "Aceptar los términos actualizados del proveedor de transferencias bancarias",
-            "tosSepaDescription": "Acepta los Términos del servicio actualizados de nuestro proveedor de transferencias bancarias para habilitar las transferencias en euros y libras esterlinas.",
-            "tosSepaDescriptionAdvisory": "Acepta los Términos del servicio actualizados de nuestro proveedor de transferencias bancarias para mantener disponibles las transferencias en euros y libras esterlinas.",
+            "tosDescriptionAdvisory": "Acepta los términos de nuestro proveedor para mantener disponibles las transferencias bancarias.",
+            "tosSepaTitle": "Aceptar los términos actualizados del proveedor",
+            "tosSepaDescription": "Acepta los términos de servicio actualizados de nuestro proveedor para habilitar las transferencias en euros y libras esterlinas.",
+            "tosSepaDescriptionAdvisory": "Acepta los términos de servicio actualizados de nuestro proveedor para mantener disponibles las transferencias en euros y libras esterlinas.",
             "corridors": {
                 "USD": "transferencias bancarias en dólares estadounidenses",
                 "EUR": "transferencias bancarias en euros",
@@ -2709,7 +2709,8 @@
                 "quoteExpired": "La cotización tardó demasiado. Intenta de nuevo.",
                 "afterInit": "Revisa el Historial antes de intentar de nuevo.",
                 "quoteChanged": "El monto cambió durante la cotización. Intenta de nuevo.",
-                "noRecord": "Este navegador no puede guardar el registro de este retiro, así que no se envió. Intenta con otro navegador."
+                "noRecord": "Este navegador no puede guardar el registro de este retiro, así que no se envió. Intenta con otro navegador.",
+                "notConfirmed": "No pudimos confirmar este retiro. No se envió nada. Toca Confirmar para intentar de nuevo."
             },
             "changeKey": "Cambiar clave",
             "withdrawing": "Retirando"
@@ -3534,7 +3535,7 @@
             "questionsNeeded": "Falta una respuesta"
         },
         "bridgeTos": {
-            "description": "Acepta los términos del proveedor para activar las transferencias bancarias.",
+            "description": "Acepta los términos de nuestro proveedor para activar las transferencias bancarias.",
             "lastStepDescription": "Último paso: acepta los términos de servicio para activar las transferencias bancarias en Estados Unidos, Europa y México.",
             "errorTitle": "No se pudieron cargar los términos",
             "loadFailed": "No se pudieron cargar los términos. Puedes aceptarlos más tarde desde tu historial de actividad.",
@@ -4239,7 +4240,7 @@
             },
             "midpoint": {
                 "restartTitle": "Verifícate con otro documento",
-                "restartDescription": "Elige el documento que usarás ahora. Luego toma fotos de él y una selfie rápida.",
+                "restartDescription": "Elige el documento para subir con una selfie. Los pagos con QR pueden pausarse hasta revisarlo.",
                 "privacy": "Sumsub maneja tus documentos de forma segura.",
                 "failed": "No pudimos iniciar la verificación. Inténtalo de nuevo.",
                 "unavailable": "No podemos mostrar los documentos ahora. Inténtalo más tarde.",
@@ -4446,7 +4447,7 @@
             "bridge_answers_rejected": "Nuestro socio de pagos no pudo aceptar una de tus respuestas. Responde las preguntas de nuevo.",
             "requirements_missing": "Para abrir tus cuentas bancarias, nuestro socio de pagos necesita un comprobante de domicilio, como un estado de cuenta bancario o una factura de servicios reciente. Agrégalo y terminaremos de configurarlas automáticamente.",
             "requirements_in_review": "Estamos revisando tu comprobante de domicilio. Tus cuentas bancarias se abrirán cuando esté aprobado.",
-            "identity_document_insufficient": "El documento con el que te verificaste no se puede usar para esta cuenta. Verifícate de nuevo con otro documento de identidad.",
+            "identity_document_insufficient": "Este documento no se acepta aquí. Verifícate de nuevo con un documento emitido donde vives, como un documento nacional o permiso de residencia. Los pagos con QR pueden pausarse durante la revisión.",
             "requirements_uncollectable": "Nuestro socio de pagos necesita algo que no podemos recopilar en la app. Escríbele a soporte y terminaremos la configuración contigo.",
             "proof_of_address": "Necesitamos un comprobante de domicilio válido.",
             "source_of_funds": "Necesitamos información sobre el origen de tus fondos.",
@@ -4468,7 +4469,7 @@
             "identity_verification_review": "Enviamos tu selfie y tu documento de identidad a nuestro socio de tarjetas; están en revisión.",
             "identity_verification_received": "Recibimos tu selfie y tu documento de identidad y los estamos enviando a nuestro socio de tarjetas.",
             "bridge_tos_required": "Acepta los términos de nuestro socio de pagos para continuar.",
-            "bridge_tos_v2_required": "Acepta los Términos de Servicio actualizados del proveedor de transferencias bancarias para habilitar transferencias en euros y libras esterlinas.",
+            "bridge_tos_v2_required": "Acepta los términos de servicio actualizados de nuestro proveedor para habilitar las transferencias en euros y libras esterlinas.",
             "bridge_processing": "Nuestro socio de pagos está finalizando tu verificación. Esto suele tomar unos minutos, pero en algunos casos puede tardar más.",
             "verification_blocked": "Problema de verificación: contacta a soporte para recibir ayuda.",
             "invalid_bank_postal_code": "No pudimos usar el código postal de tu domicilio verificado.",
@@ -4492,7 +4493,7 @@
             "residence_bank_restricted": "Las transferencias bancarias no están disponibles para residentes de tu país. Tus fondos están seguros: puedes retirarlos como cripto en cualquier momento.",
             "identity_region_restricted": "Nuestro proveedor de verificación no acepta documentos emitidos en tu país. Volver a subirlos no cambiará el resultado.",
             "identity_document_missing": "Necesitamos un documento de identidad y una selfie para completar tu verificación.",
-            "document_country_unsupported": "El documento con el que te verificaste no se puede usar para esta cuenta. Verifícate de nuevo con otro documento de identidad.",
+            "document_country_unsupported": "Este documento no se acepta aquí. Verifícate de nuevo con un documento emitido donde vives, como un documento nacional o permiso de residencia. Los pagos con QR pueden pausarse durante la revisión.",
             "card_unavailable_for_verification": "No disponible con la verificación actual",
             "local_tax_id_missing": "Necesita un número fiscal: CPF en Brasil, CUIT, CUIL o DNI en Argentina",
             "under_minimum_age": "Solo a partir de los 18 años",
@@ -5571,7 +5572,6 @@
             "regulator": "Regulador y licencia",
             "terms": "Términos",
             "privacy": "Privacidad",
-            "view": "Ver",
             "taxId": "ID fiscal",
             "role": "Rol",
             "programManager": "Administrador del programa",
@@ -5798,7 +5798,8 @@
             "start": "Empezar",
             "inReview": "Documentos en revisión. Por ahora no hay nada que hacer.",
             "retake": "Hay que tomar otra selfie.",
-            "notAccepted": "No se aceptaron los documentos."
+            "notAccepted": "No se aceptaron los documentos.",
+            "restartPending": "Termina tu nueva verificación de identidad."
         },
         "status": {
             "gettingReady": "En preparación",

@@ -2,6 +2,8 @@ import type { Address, Hex } from 'viem'
 import { encodeFunctionData, erc20Abi } from 'viem'
 import type { SignUserOperationReturnType } from '@zerodev/sdk/actions'
 import { PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
+import type { useKernelClient } from '@/context/kernelClient.context'
+import type { PAYMASTER_PREVIEW_CONTEXT } from './paymasterSponsorship'
 
 /**
  * The unsigned half of a smart-only spend, built ahead of Pay.
@@ -60,6 +62,33 @@ export interface PreparedSmartSpend {
 }
 
 export type PreparedSmartSpendStaleness = 'client' | 'chain' | 'calls' | 'expired'
+
+type KernelClient = ReturnType<ReturnType<typeof useKernelClient>['getClientForChain']>
+type KernelCalls = Parameters<NonNullable<KernelClient['account']>['encodeCalls']>[0]
+
+/**
+ * The op `client` would sign for `calls`, unsigned: the calls encoded, then nonce, gas and sponsorship
+ * filled by viem. A given nonce skips viem's own read; a paymaster context reaches the sponsorship call.
+ * Shared by the sign-only spend's pre-Pay candidate and the broadcasting spend's prepared op.
+ */
+export async function prepareCallsOperation(
+    client: KernelClient,
+    calls: KernelCalls,
+    options: { nonce?: bigint; paymasterContext?: typeof PAYMASTER_PREVIEW_CONTEXT } = {}
+): Promise<{ callData: Hex; userOperation: UnsignedUserOperation }> {
+    const account = client.account
+    if (!account) {
+        throw new Error('Smart account not initialized')
+    }
+    const callData = await account.encodeCalls(calls)
+    const userOperation = (await client.prepareUserOperation({
+        account,
+        callData,
+        ...(options.nonce !== undefined ? { nonce: options.nonce } : {}),
+        ...(options.paymasterContext ? { paymasterContext: options.paymasterContext } : {}),
+    })) as UnsignedUserOperation
+    return { callData, userOperation }
+}
 
 export function buildUsdcTransferCall(recipient: Address, amount: bigint): SmartSpendCall {
     return {
