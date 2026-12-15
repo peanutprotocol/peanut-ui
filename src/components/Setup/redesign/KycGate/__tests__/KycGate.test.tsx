@@ -614,7 +614,7 @@ describe('KycGateCheckout', () => {
 
     test('Rhino not_started never clears a persisted Rhino hold; only failed clears it', async () => {
         window.sessionStorage.setItem(
-            'kyc-gate:hold:chg-rhino-persist',
+            'kyc-gate-paid:chg-rhino-persist',
             JSON.stringify({ source: 'rhino', paidUsdAtSend: 0 })
         )
         wrap(
