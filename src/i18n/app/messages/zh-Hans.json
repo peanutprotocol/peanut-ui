@@ -233,8 +233,8 @@
                     "description": "享受最优汇率，像<b>本地人</b>一样付款，还能赚取<b>积分</b>。"
                 },
                 "rewards": {
-                    "title": "你有待领取的积分",
-                    "description": "打开奖励中心，看看你赚到了什么。"
+                    "title": "你有积分了",
+                    "description": "打开奖励中心，查看已获得的奖励。"
                 }
             },
             "card": {
@@ -247,9 +247,9 @@
             },
             "nextPayment": {
                 "title": "再次使用 Peanut 付款",
-                "descriptionQrOrCard": "你的余额已就绪。可使用二维码或 Peanut 卡付款。",
+                "descriptionQrOrCard": "余额已到账。现在可以扫码或用 Peanut Card 付款。",
                 "descriptionQr": "你的余额已准备好。扫描二维码即可付款。",
-                "descriptionCard": "你的余额已准备好。使用 Peanut 卡付款。"
+                "descriptionCard": "余额已到账。现在可以用 Peanut Card 付款。"
             },
             "shareBankDetails": {
                 "title": "分享银行账户信息",
@@ -273,10 +273,10 @@
                 "description": "通过邮箱接收收据和账户提醒。"
             },
             "rewards": {
-                "title": "你有待领取的奖励",
+                "title": "你有可用的奖励",
                 "titleAmount": "你有 {amount} 奖励",
                 "descriptionSpend": "可在下次刷卡或扫码支付时使用",
-                "description": "打开奖励中心，看看你赚到了什么。"
+                "description": "打开奖励中心，查看已获得的奖励。"
             },
             "completeProfile": {
                 "title": "完善你的个人资料",
@@ -1176,7 +1176,7 @@
             "title": "有好友邀请你吗？",
             "titleInvited": "@{name} 邀请了你",
             "desc": "输入好友的用户名，你和好友都能获得奖励。",
-            "offer": "消费满 ${spend}，可获 ${reward} 返现。",
+            "offer": "消费满 {spend} 美元，可获得 {reward} 美元奖励。",
             "placeholder": "用户名",
             "fieldLabel": "邀请人的用户名",
             "found": "已找到 @{name}。",
@@ -2209,7 +2209,7 @@
             "balanceUnavailable": "暂时无法获取余额，正在重试。",
             "fundedBody": "你的余额足够。继续申请卡片。",
             "addFunds": "充值",
-            "issuedTitle": "认识你的 Peanut 卡。",
+            "issuedTitle": "认识你的 Peanut Card。",
             "issuedBody": "支持线上支付和感应支付。",
             "viewCard": "查看卡片",
             "fundingBodyGap": "使用这张卡需要余额达到 {minimum}。你目前有 {balance}，还需充值 {gap}。这笔钱仍归你所有。"
@@ -3055,7 +3055,7 @@
     "rewards": {
         "youHave": "你有",
         "pendingCallout": "等待领取。开始消费即可领取。",
-        "noPendingRewards": "当前没有待领取的奖励。",
+        "noPendingRewards": "目前没有待处理的奖励。",
         "lifetimeRewards": "累计奖励：{amount}。邀请好友可赚取更多。",
         "inviteNow": "立即邀请",
         "pointsLabel": "{count, plural, one {积分} other {积分}}",
@@ -3094,7 +3094,7 @@
         "inviterCta": "创建钱包",
         "alreadyHaveAccount": "已有账户？登录！",
         "logIn": "登录",
-        "offerLine": "消费满 ${spend}，可获 ${reward} 返现。",
+        "offerLine": "消费满 {spend} 美元，可获得 {reward} 美元奖励。",
         "badgeRowTitle": "{username} 获得了 {badge}"
     },
     "badges": {
@@ -4635,7 +4635,7 @@
             "shareCta": "分享邀请链接",
             "descriptionNoRewards": "分享你的链接，让好友加入 Peanut。",
             "descriptionOffer": "邀请一位好友。好友消费满 ${spend}，你就能获得 ${inviterReward}。",
-            "shareTextOffer": "和我一起用 Peanut。在符合条件的国家或地区，首次使用 Peanut Card 或扫码消费满 ${spend}，可获 ${reward} 返现。"
+            "shareTextOffer": "和我一起用 Peanut。在符合条件的国家或地区，首次使用 Peanut Card 或扫码消费满 {spend} 美元，可获得 {reward} 美元奖励。"
         },
         "confirmInviteModal": {
             "title": "{username} 邀请你加入 Peanut",
@@ -5775,7 +5775,7 @@
         "seasonStepsTitle": "好友消费时",
         "stepSpent": "已消费 {spend}",
         "stepRewardMore": "+{reward}",
-        "seasonFriendGets": "你的好友首次消费 {spend} 可获得 {reward} 返现。",
+        "seasonFriendGets": "好友首次消费满 {spend} 可获得 {reward} 奖励。",
         "seasonSpendUntil": "其消费在 {day} 前均计入。",
         "seasonRewardLife": "奖励在 {days, plural, one {# 天} other {# 天}}后解锁，并在 {months, plural, one {# 个月} other {# 个月}}后过期。",
         "nextSeasonTitle": "下一季",
