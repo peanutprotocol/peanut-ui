@@ -13,11 +13,12 @@ interface CopyFieldProps {
     shadowSize?: ShadowSize
     disabled?: boolean
     onDisabledClick?: () => void
+    onCopy?: () => void
 }
 
 const timeoutDuration = 3000
 
-const CopyField = ({ text, variant, shadowSize, disabled, onDisabledClick }: CopyFieldProps) => {
+const CopyField = ({ text, variant, shadowSize, disabled, onDisabledClick, onCopy }: CopyFieldProps) => {
     const t = useTranslations('global')
     const toast = useToast()
     const [isCopied, setIsCopied] = useState(false)
@@ -33,8 +34,9 @@ const CopyField = ({ text, variant, shadowSize, disabled, onDisabledClick }: Cop
             return
         }
         setIsCopied(true)
+        onCopy?.()
         setTimeout(() => setIsCopied(false), timeoutDuration)
-    }, [disabled, onDisabledClick, text, toast, t])
+    }, [disabled, onDisabledClick, onCopy, text, toast, t])
 
     return (
         <div className="flex w-full flex-row items-stretch justify-between gap-2">

@@ -42,7 +42,8 @@ export function useLandingLogin() {
     const blockSignup = !nativePlatform.isCapacitor && !hasKeepWebBypass
     const { handleNext } = useSetupFlow()
     const flow = useOptionalSetupFlow()
-    const { handleLoginClick, isLoggingIn } = useLogin()
+    // setup/page.tsx owns the post-login redirect and hard-nav fallback on /setup
+    const { handleLoginClick, isLoggingIn } = useLogin({ redirect: false })
     const toast = useToast()
     const { track, trackError } = useSignupControl()
     const [loginFailed, setLoginFailed] = useState(false)

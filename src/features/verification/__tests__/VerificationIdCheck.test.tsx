@@ -14,6 +14,10 @@ import { idCheckStage, nextIdCheckStep } from '../idCheckStage'
 
 let mockIdentity: IdentityVerification = { status: 'not_started' }
 let mockTerminal = false
+let mockKycGate:
+    | { required: boolean; mode?: 'deposit' | 'payment'; requiredUsd: number; depositedUsd: number; paidUsd?: number }
+    | undefined
+let mockResidence: { declared?: { country?: string } } | undefined
 // the server's plan and questions; no plan is a user on today's flow
 let mockPlan: KycDocumentPlan | null = null
 let mockQuestions: PaperworkVerificationQuestions
@@ -30,8 +34,12 @@ const mockPush = jest.fn()
 const mockRestartIdentity = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('@/context/authContext', () => ({
-    useOptionalAuth: () => ({ user: { user: { userId: 'user-a' } } }),
-    useAuth: () => ({ user: { user: { userId: 'user-a' } } }),
+    useOptionalAuth: () => ({
+        user: { user: { userId: 'user-a' }, kycDepositGate: mockKycGate, residence: mockResidence },
+    }),
+    useAuth: () => ({
+        user: { user: { userId: 'user-a' }, kycDepositGate: mockKycGate, residence: mockResidence },
+    }),
 }))
 jest.mock('@/app/actions/kyc-workflow', () => ({
     findKycDocumentPlan: () => mockPlanRead(),
@@ -302,7 +310,7 @@ describe('VerificationIdCheck', () => {
         mockTerminal = true
         render()
         expect(screen.getByTestId('verification-id-notice')).toHaveTextContent(
-            'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+            'This ID is on another Peanut account, and each person can have one. Log in there. If you deleted that account or lost access, message support.'
         )
         expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('Duplicate account')
         expect(screen.queryByText(/regulatory|not accepted/i)).toBeNull()
@@ -332,5 +340,24 @@ describe('VerificationIdCheck', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
         expect(mockRestartIdentity).toHaveBeenCalledTimes(1)
         expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    it('gated user sees the $10 step first and declared residence marked done in the ID check step list', async () => {
+        mockIdentity = { status: 'not_started' }
+        mockKycGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0 }
+        mockResidence = { declared: { country: 'HK' } }
+        try {
+            const first = render()
+            expect(await screen.findByText('Add $10 to your balance')).toBeInTheDocument()
+            expect(screen.getByText('Done')).toBeInTheDocument()
+            first.unmount()
+
+            mockKycGate = { required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, paidUsd: 0 }
+            render()
+            expect(await screen.findByText('Pay $10 to unlock')).toBeInTheDocument()
+        } finally {
+            mockKycGate = undefined
+            mockResidence = undefined
+        }
     })
 })

@@ -1,6 +1,7 @@
 'use client'
 
 import { Suspense, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { parseAsStringEnum, useQueryState } from 'nuqs'
 import { useOptionalAuth } from '@/context/authContext'
 import { useKycDegraded } from '@/hooks/useKycDegraded'
@@ -8,6 +9,7 @@ import { LoadFailed, VerificationOutage } from '@/features/paperwork-verificatio
 import { ResidenceNotSupportedScreen } from '@/features/paperwork-verification/components/ResidenceNotSupportedScreen'
 import { FeatureReverificationFlow } from '@/features/paperwork-verification/FeatureReverificationFlow'
 import { useSafeBack } from '@/hooks/useSafeBack'
+import { useKycGateScreen } from '@/components/Setup/redesign/KycGate/useKycGateScreen'
 import { AddFeatureFlow } from '@/features/paperwork-verification/AddFeatureFlow'
 import { IdentityRestartFlow } from '@/features/paperwork-verification/IdentityRestartFlow'
 import { PaperworkVerificationFlow } from '@/features/paperwork-verification/PaperworkVerificationFlow'
@@ -48,9 +50,14 @@ function VerifyPage() {
         auth?.user?.identityVerification?.restartPending === true
     if (shouldEnterOpenRestart && !latchedRestart) setLatchedRestart(true)
     const openRestart = !leavingRestart && (latchedRestart || shouldEnterOpenRestart)
+    const router = useRouter()
     const exit = useSafeBack('/home')
     const degraded = useKycDegraded()
+    // the gate before the account is unlocked: every start of the ID check lands on it while it applies;
+    // closing the gate splash always goes Home (never back to Settings or another sub-screen)
+    const gateScreen = useKycGateScreen(() => router.push('/home'))
     if (reason === 'residence_not_supported') return <ResidenceNotSupportedScreen onBack={exit} />
+    if (gateScreen) return gateScreen
     if (degraded) {
         // The flow the user was opening, as the flow itself would report it.
         const tracking: PaperworkVerificationTrackingContext =

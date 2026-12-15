@@ -194,12 +194,19 @@ describe('a question screen', () => {
     })
 
     test('keeps the answers when the save fails', async () => {
+        jest.useFakeTimers()
         save.mockResolvedValue({ kind: 'retry' })
         const { result } = renderHook(() => useAnswerForm([PHONE]))
         act(() => result.current.change('phone', '+351 912 345 678'))
-        await act(async () => {
-            await result.current.save()
+        let pending!: ReturnType<typeof result.current.save>
+        act(() => {
+            pending = result.current.save()
         })
+        await act(async () => {
+            await jest.advanceTimersByTimeAsync(5_000)
+            await pending
+        })
+        expect(save).toHaveBeenCalledTimes(3)
         expect(readAnswerDraft('user-1')).toEqual({ phone: '+351 912 345 678' })
     })
 

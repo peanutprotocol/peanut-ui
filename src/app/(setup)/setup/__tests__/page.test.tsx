@@ -165,6 +165,9 @@ jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ setIsSu
 jest.mock('next/navigation', () => ({ useSearchParams: () => mockSearchParams, useRouter: () => mockRouter }))
 jest.mock('@/utils/capacitor', () => ({ isCapacitor: () => mockNative, isNativeBridge: () => false }))
 jest.mock('@/utils/general.utils', () => ({
+    clearRedirectUrl: jest.fn(() => {
+        mockStoredRedirect = null
+    }),
     getFromCookie: jest.fn(),
     getStoredRedirect: () => mockStoredRedirect,
     getValidRedirectUrl: (redirectUrl: string, fallbackRoute: string) =>
@@ -881,6 +884,47 @@ describe('a completed session leaving the setup page', () => {
         view.unmount()
         await advance(3000)
         expect(hardReplace).not.toHaveBeenCalled()
+    })
+
+    // TASK-25891 (PostHog 01a26c77): a logged-out visitor bounced from a protected push/deep link
+    // (/rewards/) to /setup must return to /rewards/ after logging in, not get sent to /home.
+    it.each([
+        { destination: '/rewards/', expected: '/rewards/' },
+        { destination: '/rewards?msg=rewards.reward_notice', expected: '/rewards?msg=rewards.reward_notice' },
+        { destination: '/setup/', expected: '/home' },
+    ])(
+        'consumes stored redirect $destination after login and routes to $expected',
+        async ({ destination, expected }) => {
+            mockStoredRedirect = { destination, origin: 'deep-link', generationId: 'g-rewards' }
+            await logIn()
+            await advance(100)
+
+            expect(mockRouter.replace).toHaveBeenCalledWith(expected)
+            expect(mockStoredRedirect).toBeNull()
+            expect(posthog.capture).not.toHaveBeenCalledWith(
+                ANALYTICS_EVENTS.SIGNUP_EXISTING_SESSION_CONTINUED,
+                expect.anything()
+            )
+            await advance(2900)
+            expect(hardReplace).toHaveBeenCalledWith(expected)
+        }
+    )
+
+    it('never stashes ?code= when an already-signed-in user loads /setup (including while hydrating)', async () => {
+        mockAuth.isFetchingUser = true
+        mockSearchParams = new URLSearchParams('step=signup&code=alice')
+        const view = renderWithIntl(<SetupPage />)
+        await advance(100)
+        expect(stashInvite).not.toHaveBeenCalled()
+
+        mockAuth.isFetchingUser = false
+        mockAuth.user = { user: { userId: 'u1', username: 'alice' }, accounts: WALLET }
+        await act(async () => {
+            view.rerender(<SetupPage />)
+        })
+
+        expect(stashInvite).not.toHaveBeenCalled()
+        expect(mockRouter.replace).toHaveBeenCalledWith('/home')
     })
 })
 

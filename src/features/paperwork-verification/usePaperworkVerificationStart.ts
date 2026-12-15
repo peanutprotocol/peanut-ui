@@ -10,6 +10,7 @@ import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useKycDegraded } from '@/hooks/useKycDegraded'
 import { useOptionalAuth } from '@/context/authContext'
 import { identityStartRefusalPath } from './paperworkVerificationEntry'
+import { useKycGate } from './useKycGate'
 
 export const PAPERWORK_VERIFICATION_PLAN_QUERY_KEY = ['kyc-plan', 'paperwork-verification'] as const
 export const PAPERWORK_VERIFICATION_QUESTIONS_QUERY_KEY = ['kyc-questions', 'paperwork-verification'] as const
@@ -59,6 +60,7 @@ export function prefetchPaperworkVerification(queryClient: QueryClient, userId?:
  */
 export function usePaperworkVerificationStart(): () => Promise<string | null> {
     const userId = useOptionalAuth()?.user?.user.userId
+    const gate = useKycGate()
     const degraded = useKycDegraded()
     const { isRegionRestricted } = useIdentityVerification()
     const queryClient = useQueryClient()
@@ -72,6 +74,7 @@ export function usePaperworkVerificationStart(): () => Promise<string | null> {
         router.prefetch('/verify')
     }, [flowAhead, queryClient, router, userId])
     return useCallback(async () => {
+        if (gate) return '/verify'
         if (degraded || isRegionRestricted) return null
         if (!userId) return '/verify'
         const key = [...PAPERWORK_VERIFICATION_PLAN_QUERY_KEY, userId]
@@ -97,5 +100,5 @@ export function usePaperworkVerificationStart(): () => Promise<string | null> {
         } catch (error) {
             return identityStartRefusalPath((error as { code?: string } | null)?.code) ?? '/verify'
         }
-    }, [degraded, isRegionRestricted, queryClient, userId])
+    }, [degraded, gate, isRegionRestricted, queryClient, userId])
 }
