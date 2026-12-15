@@ -686,6 +686,14 @@ export const ANALYTICS_EVENTS = {
     IOS_ATT_PREPROMPT_SHOWN: 'ios_att_preprompt_shown',
     IOS_ATT_PREPROMPT_ACTION: 'ios_att_preprompt_action',
     IOS_ATT_OS_RESULT: 'ios_att_os_result',
+
+    // ── KYC deposit/payment gate ──
+    KYC_GATE_CHECKOUT_OPENED: 'kyc_gate_checkout_opened',
+    KYC_GATE_NETWORK_SELECTED: 'kyc_gate_network_selected',
+    KYC_GATE_ADDRESS_COPIED: 'kyc_gate_address_copied',
+    KYC_GATE_QR_SHOWN: 'kyc_gate_qr_shown',
+    KYC_GATE_PAY_FROM_BALANCE_TAPPED: 'kyc_gate_pay_from_balance_tapped',
+    KYC_GATE_PAYMENT_SUBMITTED: 'kyc_gate_payment_submitted',
 } as const
 
 /**

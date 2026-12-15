@@ -1,5 +1,6 @@
 'use client'
 
+import posthog from 'posthog-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
@@ -9,6 +10,7 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import Card from '@/components/Global/Card'
 import NavHeader from '@/components/Global/NavHeader'
 import RhinoDepositView from '@/components/AddMoney/views/RhinoDeposit.view'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
 import { formatGateUsd, type KycGate } from '@/features/paperwork-verification/kycGate'
@@ -113,6 +115,9 @@ export function KycGateCheckout({
     const [rhinoInFlight, setRhinoInFlight] = useState(false)
     const [addressEngaged, setAddressEngaged] = useState(false)
     const sawRhinoOpenRef = useRef(false)
+    const openedTrackedRef = useRef(false)
+    const qrShownKeyRef = useRef<string | null>(null)
+    const externalSubmittedTrackedRef = useRef(false)
     const [payError, setPayError] = useState<string | null>(null)
     const { address, sendMoney } = useWallet()
     const { recordPayment } = usePaymentRecorder()
@@ -266,6 +271,39 @@ export function KycGateCheckout({
     const recipientAddress: Address | undefined = rawRecipient && isAddress(rawRecipient) ? rawRecipient : undefined
     const covered = eligibleForPayment && spendableUsd !== undefined && spendableUsd >= remainingUsd
 
+    // Track checkout open once per mount as soon as the fresh charge + balance eligibility are known.
+    useEffect(() => {
+        if (openedTrackedRef.current || !hasFreshCharge) return
+        if (spendableUsd === undefined && !isTerminalUnpayable) return
+        openedTrackedRef.current = true
+        posthog.capture(ANALYTICS_EVENTS.KYC_GATE_CHECKOUT_OPENED, {
+            arm: gate.mode ?? 'payment',
+            method_available: spendableUsd !== undefined && spendableUsd >= remainingUsd ? 'balance' : 'external',
+        })
+    }, [hasFreshCharge, spendableUsd, isTerminalUnpayable, gate.mode, remainingUsd])
+
+    // Track each distinct QR shown (initial network + any subsequent network switch).
+    useEffect(() => {
+        const depositAddr = depositAddressData?.depositAddress
+        if (!canShowRhinoAddress || !depositAddr || isDepositAddressLoading || isSettling) return
+        const key = `${chainType}:${depositAddr}`
+        if (qrShownKeyRef.current === key) return
+        qrShownKeyRef.current = key
+        posthog.capture(ANALYTICS_EVENTS.KYC_GATE_QR_SHOWN)
+    }, [canShowRhinoAddress, depositAddressData?.depositAddress, isDepositAddressLoading, isSettling, chainType])
+
+    const handleChainTypeChange = useCallback((next: RhinoChainType) => {
+        setChainType(next)
+        posthog.capture(ANALYTICS_EVENTS.KYC_GATE_NETWORK_SELECTED, { network: next })
+    }, [])
+
+    const handleAddressCopy = useCallback(() => {
+        posthog.capture(ANALYTICS_EVENTS.KYC_GATE_ADDRESS_COPIED, {
+            network: chainType,
+            arm: gate.mode ?? 'payment',
+        })
+    }, [chainType, gate.mode])
+
     // While held/settling, poll BOTH the fresh charge and /users/me so PROCESSING -> COMPLETED-short becomes
     // payable without reopening and full settlement transitions to "Account unlocked".
     useEffect(() => {
@@ -281,6 +319,7 @@ export function KycGateCheckout({
         if (isSettling || addressEngaged || isChargeFetching || !eligibleForPayment || !address || !isAddress(address))
             return
         if (!pendingSend.claim()) return
+        posthog.capture(ANALYTICS_EVENTS.KYC_GATE_PAY_FROM_BALANCE_TAPPED)
         setIsPayingBalance(true)
         setPayError(null)
         let paidAtStart = progress.settledUsd
@@ -311,6 +350,7 @@ export function KycGateCheckout({
                 onBroadcast: pendingSend.onBroadcast,
             })
             const { hash, source } = resolveSettledTxHash(txResult, 'kyc-gate-payment')
+            posthog.capture(ANALYTICS_EVENTS.KYC_GATE_PAYMENT_SUBMITTED)
             persistHold({ source: 'balance', paidUsdAtSend: paidAtStart, txHash: hash })
             if (source !== 'userOpHash') pendingSend.markSent(hash)
             else pendingSend.markPostSend()
@@ -352,6 +392,10 @@ export function KycGateCheckout({
 
     const handleExternalPaid = () => {
         if (progress.isShortSettled && !sawRhinoOpenRef.current) return
+        if (!externalSubmittedTrackedRef.current) {
+            externalSubmittedTrackedRef.current = true
+            posthog.capture(ANALYTICS_EVENTS.KYC_GATE_PAYMENT_SUBMITTED)
+        }
         sawRhinoOpenRef.current = false
         setRhinoInFlight(false)
         setAddressEngaged(false)
@@ -387,6 +431,10 @@ export function KycGateCheckout({
             const preCompletion =
                 status === 'loading' || status === 'accepted' || status === 'pending' || status === 'processing'
             if (preCompletion) {
+                if (!externalSubmittedTrackedRef.current) {
+                    externalSubmittedTrackedRef.current = true
+                    posthog.capture(ANALYTICS_EVENTS.KYC_GATE_PAYMENT_SUBMITTED)
+                }
                 sawRhinoOpenRef.current = true
                 setRhinoInFlight(true)
                 setAddressEngaged(false)
@@ -481,7 +529,7 @@ export function KycGateCheckout({
                 chargeId={chargeId}
                 headerTitle={t('title', { amount })}
                 chainType={chainType}
-                setChainType={setChainType}
+                setChainType={handleChainTypeChange}
                 depositAddressData={canShowRhinoAddress ? depositAddressData : undefined}
                 isDepositAddressDataLoading={isDepositAddressLoading || !hasFreshCharge}
                 isConfirming={rhinoConfirming}
@@ -495,6 +543,7 @@ export function KycGateCheckout({
                 onStatusChange={handleRhinoStatusChange}
                 readStatusNow
                 onAddressEngaged={handleAddressEngaged}
+                onAddressCopy={handleAddressCopy}
                 onBack={onBack}
                 showUserCard
                 amount={remainingUsd > 0 ? remainingUsd : progress.obligationUsd}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
+import posthog from 'posthog-js'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Address } from 'viem'
@@ -17,6 +18,7 @@ import { useAuth } from '@/context/authContext'
 import { useModalsContext } from '@/context/ModalsContext'
 import { captureCryptoDepositCompleted } from '@/features/add-money/captureCryptoDepositCompleted'
 import { useRhinoDepositAddress } from '@/features/add-money/useRhinoDepositAddress'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import type { DepositAddressStatusResponse, RhinoChainType } from '@/services/services.types'
 import { formatBankAmount } from '@/utils/currency'
@@ -613,7 +615,15 @@ export function DrawerCryptoDepositView({
                     )}
                 </div>
             )}
-            <DepositAddressCard address={data.depositAddress} network={network} />
+            <DepositAddressCard
+                address={data.depositAddress}
+                network={network}
+                onCopy={
+                    place === 'kyc_gate'
+                        ? () => posthog.capture(ANALYTICS_EVENTS.KYC_GATE_ADDRESS_COPIED, { network, arm: 'deposit' })
+                        : undefined
+                }
+            />
             <Callout priority="attention" title={t('networkOnlyTitle', { network: networkLabel })}>
                 <div className="flex flex-col gap-2">
                     <p>{tCrypto('warningDescription')}</p>
