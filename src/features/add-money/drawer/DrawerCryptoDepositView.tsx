@@ -419,7 +419,7 @@ export function DrawerCryptoDepositView({
                                 ? baseline !== undefined && targetUsd - Math.max(0, value - baseline) <= 0.25
                                 : startedShort
                                   ? (addMoneyGapUsd(targetUsd, value) ?? 1) <= 0
-                                  : roseAbove(baseline, value)
+                                  : baseline !== undefined && roseAbove(baseline, value)
                         if (satisfied) setDone(true)
                     },
                     () => undefined

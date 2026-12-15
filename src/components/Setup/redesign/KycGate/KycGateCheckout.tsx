@@ -163,7 +163,7 @@ export function KycGateCheckout({
             if (found.status === 'COMPLETED' && p.isShortSettled) {
                 const txHash = send.txHash?.toLowerCase()
                 const recorded = txHash
-                    ? (found.payments ?? []).some((pay) => pay.hash?.toLowerCase() === txHash)
+                    ? (found.payments ?? []).some((pay) => pay.payerTransactionHash?.toLowerCase() === txHash)
                     : false
                 return { state: recorded ? ('settling' as const) : ('unbooked' as const), show: () => {} }
             }

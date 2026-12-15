@@ -209,7 +209,7 @@ const backendOrFallback = (
     if (status === 428 && (responseCode ?? responseError) === 'DEPOSIT_REQUIRED')
         return {
             code: 'DEPOSIT_REQUIRED',
-            error: responseUserMessage || fallback,
+            error: responseUserMessage || stringOrUndefined(responseJson.message) || fallback,
         }
     const terminal = terminalCodeOf(responseJson)
     // `userMessage` is written for users. On a 4xx, `error` is a code or an

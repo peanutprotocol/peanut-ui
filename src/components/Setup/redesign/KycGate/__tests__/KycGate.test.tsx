@@ -42,8 +42,14 @@ const mockFetchUser = jest.fn()
 let mockGate: KycGate | undefined
 
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ fetchUser: mockFetchUser, user: mockGate ? { kycDepositGate: mockGate } : {} }),
-    useOptionalAuth: () => (mockGate ? { user: { kycDepositGate: mockGate } } : { user: {} }),
+    useAuth: () => ({
+        fetchUser: mockFetchUser,
+        user: mockGate ? { user: { userId: 'user-1' }, kycDepositGate: mockGate } : { user: { userId: 'user-1' } },
+    }),
+    useOptionalAuth: () =>
+        mockGate
+            ? { user: { user: { userId: 'user-1' }, kycDepositGate: mockGate } }
+            : { user: { user: { userId: 'user-1' } } },
 }))
 
 jest.mock('@/hooks/wallet/useWallet', () => ({
@@ -560,7 +566,7 @@ describe('KycGateCheckout', () => {
         await waitFor(() => expect(payBtn).not.toBeDisabled())
     })
 
-    test('short-settled top-up whose recordPayment times out keeps pending marker and books txHash on remount', async () => {
+    test('short-settled top-up whose recordPayment times out keeps pending marker and books txHash via recovery', async () => {
         const onPaid = jest.fn()
         mockGetCharge.mockResolvedValue({
             uuid: 'chg-short-recover',
@@ -581,7 +587,7 @@ describe('KycGateCheckout', () => {
             paymentStatus: 'COMPLETED',
             chargeId: 'chg-short-recover',
         }
-        const first = wrap(
+        wrap(
             <KycGateCheckout
                 gate={gate}
                 chargeId="chg-short-recover"
@@ -594,19 +600,7 @@ describe('KycGateCheckout', () => {
         await waitFor(() => expect(payBtn).not.toBeDisabled())
         fireEvent.click(payBtn)
 
-        await waitFor(() => expect(mockRecordPayment).toHaveBeenCalledTimes(1))
-        first.unmount()
-
-        // Remount: readOrder must treat COMPLETED-short without the new hash as 'unbooked' and call recordPayment again.
-        wrap(
-            <KycGateCheckout
-                gate={gate}
-                chargeId="chg-short-recover"
-                spendableUsd={25}
-                onBack={jest.fn()}
-                onPaid={onPaid}
-            />
-        )
+        // Recovery must see COMPLETED-short without the new hash as 'unbooked' and call recordPayment again.
         await waitFor(() => expect(mockRecordPayment).toHaveBeenCalledTimes(2))
         expect(mockSendMoney).toHaveBeenCalledTimes(1)
         expect(onPaid).toHaveBeenCalled()
