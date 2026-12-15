@@ -100,15 +100,19 @@ describe('DeleteAccountButton', () => {
         expect(screen.queryByText(/same ID/)).not.toBeInTheDocument()
     })
 
-    it('confirm -> success -> done -> logout', async () => {
+    it.each([true, false])('confirms closure without promising erasure (verified: %s)', async (verified) => {
+        mockIdentityVerified = verified
         mockRequestDeletion.mockResolvedValueOnce(undefined)
         render(<DeleteAccountButton />)
 
         fireEvent.click(screen.getByRole('button', { name: 'Delete account' }))
+        expect(screen.queryByText(/30 days/i)).not.toBeInTheDocument()
         fireEvent.click(screen.getByText('Yes, delete it'))
 
         expect(mockCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.DELETE_ACCOUNT_CONFIRMED)
         await waitFor(() => expect(screen.getByText("We'll miss you")).toBeInTheDocument())
+        expect(screen.getByText(/Your account is off/)).toBeInTheDocument()
+        expect(screen.queryByText(/30 days/i)).not.toBeInTheDocument()
         expect(mockRequestDeletion).toHaveBeenCalledTimes(1)
 
         fireEvent.click(screen.getByText('Goodbye'))
