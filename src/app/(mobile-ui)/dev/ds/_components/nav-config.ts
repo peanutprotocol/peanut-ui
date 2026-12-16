@@ -36,6 +36,7 @@ import {
     List,
     ListOrdered,
     LoaderCircle,
+    Mail,
     Megaphone,
     MessageSquare,
     Minus,
@@ -534,6 +535,13 @@ export const SIDEBAR_CONFIG: Record<string, NavItem[]> = {
             href: '/dev/ds/patterns/celebrations',
             description:
                 'The star confetti for success moments and its tunings, plus three permitted celebrations not yet in use',
+            status: 'production',
+        },
+        {
+            label: 'Emails',
+            icon: Mail,
+            href: '/dev/ds/patterns/emails',
+            description: 'One layout and 8 email types: which header art to use, in light and dark mode',
             status: 'production',
         },
     ],
