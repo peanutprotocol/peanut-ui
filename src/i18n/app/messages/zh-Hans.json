@@ -5323,6 +5323,8 @@
             "countriesPitch": "选择一个国家/地区",
             "badgeSetUp": "设置",
             "badgeNotOffered": "不可用",
+            "partnerHeld": "以合作方名义开立",
+            "oneTimeTransfer": "一次性转账",
             "accountCounter": "已使用 {used}/{cap}",
             "accountCounterOverCap": "已使用 {used} 个账户",
             "accountLimitWhy": "维持每个账户会产生成本，但我们不会向你收取费用。",

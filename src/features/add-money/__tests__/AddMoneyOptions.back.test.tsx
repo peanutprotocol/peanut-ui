@@ -26,6 +26,7 @@ jest.mock('../useAddMoneyReadiness', () => ({
         topUpGates: loading,
     }),
 }))
+let mockAccounts: Record<string, unknown>
 jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({
     useDepositAccounts: () => ({
         isLoading: false,
@@ -35,6 +36,7 @@ jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({
         claimable: {},
         gates: loading,
         unavailable: {},
+        ...mockAccounts,
     }),
 }))
 
@@ -48,6 +50,7 @@ const renderAt = (search: string) => {
 }
 
 beforeEach(() => {
+    mockAccounts = {}
     mockReturnTo.mockClear()
     mockReplace.mockClear()
 })
@@ -73,3 +76,25 @@ it.each(['?method=transfer', '?method=transfer&ready=1'])('sends a stale %s link
     expect(mockReplace).toHaveBeenCalledWith('/add-money')
     expect(screen.queryByTestId('add-money-options-list')).not.toBeInTheDocument()
 })
+
+it('shows the known limit and partner name for an opening choice', () => {
+    mockAccounts = {
+        slotsHeld: 0,
+        accountLimit: 4,
+        corridors: ['FASTER_PAYMENTS_GB'],
+        gates: new Proxy({}, { get: () => ({ kind: 'ready' }) }),
+    }
+    renderAt('?method=account')
+    expect(screen.getByTestId('account-counter')).toHaveTextContent('0 of 4 used')
+    expect(screen.getByTestId('deposit-account-FASTER_PAYMENTS_GB')).toHaveTextContent('Held in our partner’s name')
+    expect(screen.queryByText('One-time transfer')).toBeNull()
+})
+
+it.each([{}, { isLoading: true, accountLimit: 4 }, { isError: true, accountLimit: 4 }])(
+    'omits the counter without a loaded cap (%j)',
+    (state) => {
+        mockAccounts = state
+        renderAt('?method=account')
+        expect(screen.queryByTestId('account-counter')).toBeNull()
+    }
+)

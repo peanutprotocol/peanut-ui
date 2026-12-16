@@ -5323,6 +5323,8 @@
             "countriesPitch": "Pick a country",
             "badgeSetUp": "Set up",
             "badgeNotOffered": "Not available",
+            "partnerHeld": "Held in our partner’s name",
+            "oneTimeTransfer": "One-time transfer",
             "accountCounter": "{used} of {cap} used",
             "accountCounterOverCap": "{used} accounts",
             "accountLimitWhy": "Keeping each account open costs us money, and we don’t charge you for it.",
