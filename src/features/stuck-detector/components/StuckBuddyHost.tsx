@@ -81,7 +81,6 @@ import { twMerge } from '@/utils/tw'
 
 const IDLE_POLL_MS = 5_000
 const MIN_UNFUNDED_EXIT_DWELL_MS = 10_000
-const CHECKPOINT_SECONDS = [0, 15, 30, 60] as const
 const IS_PROD_DOMAIN = BASE_URL === 'https://peanut.me'
 const DIRECT_SUPPORT_SURFACES = new Set<StuckSurface>(['verify_loop', 'setup_passkey'])
 const RELEASE = process.env.NEXT_PUBLIC_GIT_COMMIT_HASH || 'unknown'
@@ -428,22 +427,9 @@ function StuckBuddyCore({ variant, balanceUsd, hasSpent, firstPaymentRoute, card
         []
     )
 
-    // Time rows at 0, 15, 30 and 60 s of visible dwell, once per step visit: the amount step and the bank
-    // details on one route are two steps, and a second visit to a step gets its own rows.
-    const loggedCheckpointsRef = useRef<Set<string>>(new Set())
-    useEffect(() => {
-        if (!surface || !runtime.stepKey) return
-        const dwellSeconds = runtime.activeDwellMs / 1000
-        for (const cp of CHECKPOINT_SECONDS) {
-            if (dwellSeconds < cp) continue
-            const key = `${runtime.stepKey}#${runtime.visitOrdinal}:${cp}`
-            if (loggedCheckpointsRef.current.has(key)) continue
-            loggedCheckpointsRef.current.add(key)
-            emitCheckpoint('time', cp, null)
-        }
-    }, [surface, runtime.stepKey, runtime.visitOrdinal, runtime.activeDwellMs, emitCheckpoint])
-
     // Signal rows: three of the six rules fire on an event, so a row holds the state at that moment.
+    // Dwell-time checkpoints (`trigger: 'time'` at 0/15/30/60s) were dropped to cut ~123k events/day
+    // with 0 PostHog readers (TASK-26079); `signal` and `eligible` rows stay intact.
     useEffect(
         () => subscribeCheckpointSignals((signal, snapshot) => emitCheckpoint('signal', null, signal, snapshot)),
         [emitCheckpoint]
