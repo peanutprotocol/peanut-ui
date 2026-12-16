@@ -1320,7 +1320,8 @@
                 "titleMore": "Add {left} more",
                 "body": "It goes into your balance and stays yours.",
                 "line": "Spend or send it any time.",
-                "cta": "Add money"
+                "cta": "Add money",
+                "sendAtLeast": "Send at least {amount} to your balance."
             },
             "payment": {
                 "title": "Pay {amount} to unlock",

@@ -1320,7 +1320,8 @@
                 "titleMore": "再充值 {left}（美元）",
                 "body": "这笔钱会存入你的余额，仍归你所有。",
                 "line": "随时可以消费或转账。",
-                "cta": "充值"
+                "cta": "充值",
+                "sendAtLeast": "请至少转入 {amount}（美元）到你的余额。"
             },
             "payment": {
                 "title": "支付 {amount}（美元）解锁身份验证",

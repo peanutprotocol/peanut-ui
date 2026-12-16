@@ -86,7 +86,7 @@ export function DrawerCryptoDepositView({
     const t = useTranslations('card.addMoney')
     const tCrypto = useTranslations('addMoney.crypto')
     const tAdd = useTranslations('addMoney')
-    const tGate = useTranslations('setupRedesign.kycGate.checkout')
+    const tGate = useTranslations('setupRedesign.kycGate.deposit')
     const tCommon = useTranslations('common')
     const queryClient = useQueryClient()
     const { openSupportWithMessage } = useModalsContext()
