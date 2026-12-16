@@ -283,8 +283,12 @@ describe('KycGateScreen', () => {
             />,
             true
         )
-        expect(screen.getByRole('heading', { name: 'Pay $10 first' })).toBeInTheDocument()
-        expect(screen.getByText('A one-time $10 payment.')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Pay $10 to unlock' })).toBeInTheDocument()
+        expect(
+            screen.getByText(/one-time payment to Peanut.*not a deposit.*won’t be added to your balance/)
+        ).toBeInTheDocument()
+        expect(screen.getByText('You can request a refund if you close your account.')).toBeInTheDocument()
+        expect(screen.getByTestId('kyc-gate-continue')).toHaveTextContent('Pay $10 to Peanut')
         expect(screen.queryByTestId('kyc-gate-not-now')).not.toBeInTheDocument()
 
         rerender(
@@ -300,6 +304,18 @@ describe('KycGateScreen', () => {
         const notNow = screen.getByTestId('kyc-gate-not-now')
         fireEvent.click(notNow)
         expect(onLater).toHaveBeenCalledTimes(1)
+    })
+
+    test('payment arm shows only the amount still due to Peanut after a partial payment', () => {
+        wrap(
+            <KycGateScreen
+                gate={{ required: true, mode: 'payment', requiredUsd: 10, paidUsd: 9.5, depositedUsd: 0 }}
+                onContinue={jest.fn()}
+            />,
+            true
+        )
+        expect(screen.getByRole('heading', { name: 'Pay $0.50 to unlock' })).toBeInTheDocument()
+        expect(screen.getByTestId('kyc-gate-continue')).toHaveTextContent('Pay $0.50 to Peanut')
     })
 
     test('KycGateIntro renders top-bar close button back to Home without bypassing gate', () => {
@@ -350,7 +366,7 @@ describe('KycGateCheckout', () => {
         expect(screen.getByTestId('rhino-payee-title')).toHaveTextContent('Peanut')
         expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute(
             'data-amount-warning',
-            'Send at least $10; a little more is fine.'
+            'Send at least $10 to Peanut.'
         )
         expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-amount-note', 'omitted')
         expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-processing-title', 'Processing payment')
@@ -1009,7 +1025,7 @@ describe('useKycGateScreen', () => {
 
         // Back from checkout returns to the gate splash instead of exiting to Home.
         fireEvent.click(screen.getByText('Rhino back'))
-        expect(await screen.findByRole('heading', { name: 'Pay $10 first' })).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: 'Pay $10 to unlock' })).toBeInTheDocument()
         first.unmount()
     })
 })

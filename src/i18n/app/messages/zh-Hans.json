@@ -123,7 +123,7 @@
             "verifyIdentityNote": "一次性身份验证",
             "verifyIdentityDepositFirst": "充值 {amount} 后",
             "verifyIdentityDepositMore": "再充值 {left} 后",
-            "verifyIdentityPaymentFirst": "一次性支付 {amount} 后",
+            "verifyIdentityPaymentFirst": "向 Peanut 支付 {amount} 后",
             "addMoneyGateNote": "充值 {amount} 即可解锁账户",
             "addMoneyGateMore": "再充值 {left} 即可解锁账户",
             "firstPaymentCardNote": "获取卡片或扫码支付",
@@ -1324,15 +1324,15 @@
                 "ctaMore": "再充值 {left}"
             },
             "payment": {
-                "title": "先支付 {amount}",
-                "body": "近期注册人数较多，目前需要先付款才能解锁账户。",
-                "line": "这是一次性付款，当前应付 {amount}（美元）。",
-                "cta": "支付 {amount}"
+                "title": "支付 {amount} 解锁账户",
+                "body": "这笔钱一次性支付给 Peanut，不是充值，不会计入余额。",
+                "line": "注销账户时可申请退款。",
+                "cta": "向 Peanut 支付 {amount}（美元）"
             },
             "unlocked": {
                 "title": "账户已解锁",
                 "depositBody": "{amount} 已计入余额，这笔钱仍归你所有。",
-                "paymentBody": "已收到你的一次性付款 {amount}，谢谢。",
+                "paymentBody": "已向 Peanut 支付 {amount}。",
                 "next": "下一步：完成一次身份验证。"
             },
             "checkout": {
@@ -1345,7 +1345,7 @@
                 "retry": "重试",
                 "payFailed": "付款失败，请重试。",
                 "terminalFailed": "付款失败，请联系客服。",
-                "sendAtLeast": "请至少转入 {amount}，多转一点也可以。",
+                "sendAtLeast": "请向 Peanut 支付至少 {amount}。",
                 "processingTitle": "正在处理付款",
                 "processingBody": "正在确认付款。"
             },
@@ -4366,7 +4366,7 @@
                 "selfie": "快速自拍一张",
                 "review": "进行安全审核",
                 "addGateDeposit": "向余额充值 {amount}",
-                "payGateFee": "一次性支付 {amount} 解锁账户",
+                "payGateFee": "向 Peanut 支付 {amount}（美元）",
                 "done": "完成",
                 "verifiedNote": "现在选择你希望如何付款和收款。",
                 "followUp": {

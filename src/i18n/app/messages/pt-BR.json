@@ -123,7 +123,7 @@
             "verifyIdentityNote": "Verificação única",
             "verifyIdentityDepositFirst": "Após o depósito de {amount}",
             "verifyIdentityDepositMore": "Após mais {left}",
-            "verifyIdentityPaymentFirst": "Após um pagamento único de {amount}",
+            "verifyIdentityPaymentFirst": "Após pagar {amount} ao Peanut",
             "addMoneyGateNote": "{amount} desbloqueiam a conta",
             "addMoneyGateMore": "Mais {left} desbloqueiam a conta",
             "firstPaymentCardNote": "Peça o cartão ou use QR",
@@ -1324,15 +1324,15 @@
                 "ctaMore": "Adicionar mais {left}"
             },
             "payment": {
-                "title": "Pague {amount} primeiro",
-                "body": "Como muita gente entrou recentemente, estamos pedindo temporariamente um pagamento único antes de desbloquear sua conta.",
-                "line": "Um pagamento único de {amount}.",
-                "cta": "Pagar {amount}"
+                "title": "Pague {amount} para desbloquear",
+                "body": "É um pagamento único ao Peanut. Não é um depósito e não será adicionado ao saldo.",
+                "line": "Você pode pedir um reembolso se encerrar a conta.",
+                "cta": "Pagar {amount} ao Peanut"
             },
             "unlocked": {
                 "title": "Conta desbloqueada",
                 "depositBody": "Os {amount} estão no seu saldo e continuam sendo seus.",
-                "paymentBody": "O pagamento único de {amount} foi concluído. Obrigado.",
+                "paymentBody": "Pagamento de {amount} ao Peanut concluído.",
                 "next": "Próximo passo: verificação única de identidade."
             },
             "checkout": {
@@ -1345,7 +1345,7 @@
                 "retry": "Tentar de novo",
                 "payFailed": "O pagamento falhou. Tente novamente.",
                 "terminalFailed": "O pagamento falhou. Fale com o suporte.",
-                "sendAtLeast": "Envie pelo menos {amount}; um pouco mais tudo bem.",
+                "sendAtLeast": "Envie pelo menos {amount} ao Peanut.",
                 "processingTitle": "Processando o pagamento",
                 "processingBody": "Confirmando seu pagamento."
             },
@@ -4366,7 +4366,7 @@
                 "selfie": "Tire uma selfie rápida",
                 "review": "Passe por uma revisão segura",
                 "addGateDeposit": "Adicione {amount} ao seu saldo",
-                "payGateFee": "Pague {amount} para desbloquear",
+                "payGateFee": "Pagar {amount} ao Peanut",
                 "done": "Concluído",
                 "verifiedNote": "Agora escolha como você quer pagar e receber.",
                 "followUp": {

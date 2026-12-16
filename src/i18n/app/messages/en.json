@@ -123,7 +123,7 @@
             "verifyIdentityNote": "One-time ID check",
             "verifyIdentityDepositFirst": "After the {amount} deposit",
             "verifyIdentityDepositMore": "After {left} more",
-            "verifyIdentityPaymentFirst": "After a one-time {amount} payment",
+            "verifyIdentityPaymentFirst": "After paying {amount} to Peanut",
             "addMoneyGateNote": "{amount} unlocks the account",
             "addMoneyGateMore": "{left} more unlocks the account",
             "firstPaymentCardNote": "Get the card or pay a QR",
@@ -1324,15 +1324,15 @@
                 "ctaMore": "Add {left} more"
             },
             "payment": {
-                "title": "Pay {amount} first",
-                "body": "Because so many people joined recently, we’re temporarily asking for a one-time payment before you can unlock your account.",
-                "line": "A one-time {amount} payment.",
-                "cta": "Pay {amount}"
+                "title": "Pay {amount} to unlock",
+                "body": "This is a one-time payment to Peanut. It’s not a deposit and won’t be added to your balance.",
+                "line": "You can request a refund if you close your account.",
+                "cta": "Pay {amount} to Peanut"
             },
             "unlocked": {
                 "title": "Account unlocked",
                 "depositBody": "The {amount} is in your balance, and it is still yours.",
-                "paymentBody": "The one-time {amount} payment went through. Thank you.",
+                "paymentBody": "Your {amount} payment to Peanut is complete.",
                 "next": "Next: the one-time ID check."
             },
             "checkout": {
@@ -1345,7 +1345,7 @@
                 "retry": "Try again",
                 "payFailed": "Payment failed. Try again.",
                 "terminalFailed": "Payment failed. Contact support.",
-                "sendAtLeast": "Send at least {amount}; a little more is fine.",
+                "sendAtLeast": "Send at least {amount} to Peanut.",
                 "processingTitle": "Processing payment",
                 "processingBody": "Confirming your payment."
             },
@@ -4366,7 +4366,7 @@
                 "selfie": "Take a quick selfie",
                 "review": "Get a secure review",
                 "addGateDeposit": "Add {amount} to your balance",
-                "payGateFee": "Pay {amount} to unlock",
+                "payGateFee": "Pay {amount} to Peanut",
                 "done": "Done",
                 "verifiedNote": "Now choose how you want to pay and get paid.",
                 "followUp": {

@@ -843,12 +843,13 @@
                 "title": "Agregá {amount} primero"
             },
             "payment": {
-                "title": "Pagá {amount} primero"
+                "title": "Pagá {amount} para desbloquear",
+                "line": "Podés pedir un reembolso si cerrás tu cuenta."
             },
             "checkout": {
                 "payFailed": "El pago falló. Intentá de nuevo.",
                 "terminalFailed": "El pago falló. Contactá a soporte.",
-                "sendAtLeast": "Enviá al menos {amount}; un poco más está bien.",
+                "sendAtLeast": "Enviá al menos {amount} a Peanut.",
                 "processingTitle": "Procesando el pago",
                 "processingBody": "Confirmando tu pago."
             }
@@ -2003,7 +2004,6 @@
                 "selfie": "Sacate una selfie rápida",
                 "review": "Recibí una revisión segura",
                 "addGateDeposit": "Agregá {amount} a tu saldo",
-                "payGateFee": "Pagá {amount} para desbloquear",
                 "followUp": {
                     "cardAddress": "Agregá un comprobante de domicilio",
                     "cardIdentity": "Enviá el documento otra vez",
