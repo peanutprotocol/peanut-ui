@@ -6,7 +6,7 @@ import { StepsScreen } from '../components/StepsScreen'
 import { ReviewScreen, FeatureReadyScreen, ProofOfAddressScreen } from '../components/StatusScreens'
 import { identityRejection } from '@/utils/identity-rejection.utils'
 import { LoadFailed, VerificationOutage, VerifyLoading } from '../components/LoadScreens'
-import { IdentityCheckIntroScreen } from '../components/IdentityCheckIntroScreen'
+import { VerifyStartModal } from '../components/VerifyStartModal'
 import { VerifyHeroLayout, VerifyQuestionLayout } from '../components/VerifyLayout'
 import { KycFeatureActivationStatus } from '../KycFeatureActivationStatus'
 import { FeatureAction } from '../FeatureAction'
@@ -220,7 +220,7 @@ it('tracks outage chrome and notify beside its existing outcome event', () => {
 
 it('tracks the legacy identity handoff and its provider sheet, not the hardware Back', () => {
     renderWithIntl(
-        <IdentityCheckIntroScreen visible hasQuestions providerId="bridge" onBack={jest.fn()} onContinue={jest.fn()} />
+        <VerifyStartModal visible hasQuestions providerId="bridge" onBack={jest.fn()} onContinue={jest.fn()} />
     )
     fireEvent.click(screen.getByRole('button', { name: 'Remind me later' }))
     fireEvent.click(screen.getByTestId('verify-steps-continue'))

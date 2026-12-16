@@ -6,6 +6,7 @@
  */
 import { startVerifySource } from '@/features/paperwork-verification/verifySource'
 import { StrictMode } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, screen } from '@testing-library/react'
 import posthog from 'posthog-js'
 import { confettiPresets } from '@/utils/confetti'
@@ -45,8 +46,15 @@ jest.mock('@/hooks/useIdentityVerification', () => ({
 let mockRestrictions = { banking: false, card: false }
 jest.mock('@/hooks/useResidenceRestrictions', () => ({ useResidenceRestrictions: () => mockRestrictions }))
 let mockOpensVerify = true
+const mockPrefetchPaperworkVerification = jest.fn()
+const mockPlanQueryFn = jest.fn(async () => null)
 jest.mock('@/features/paperwork-verification/usePaperworkVerificationStart', () => ({
     usePaperworkVerificationStart: () => async () => (mockOpensVerify ? '/verify' : null),
+    paperworkVerificationPlanQuery: (userId: string | undefined) => ({
+        queryKey: ['kyc-plan', 'paperwork-verification', userId],
+        queryFn: mockPlanQueryFn,
+    }),
+    prefetchPaperworkVerification: (...args: unknown[]) => mockPrefetchPaperworkVerification(...args),
 }))
 let mockKycOptions: { onKycSuccess?: () => void } = {}
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
@@ -410,5 +418,39 @@ describe('12 Celebration and the one verify screen (a default sign-up)', () => {
         expect(screen.queryByRole('button')).toBeNull()
         act(() => jest.advanceTimersByTime(4500))
         expect(mockReplace).toHaveBeenCalledWith('/home')
+    })
+
+    it('prefetches KYC plan and verification queries when the Verify CTA is eligible and swallows errors', () => {
+        const queryClient = new QueryClient()
+        const prefetchSpy = jest.spyOn(queryClient, 'prefetchQuery').mockRejectedValueOnce(new Error('network'))
+        renderRedesign(
+            <QueryClientProvider client={queryClient}>
+                <CelebrationScreen />
+            </QueryClientProvider>,
+            {
+                screenId: 'advantage-control',
+                seed: { signupCompleted: true, username: 'kim' },
+            }
+        )
+        expect(prefetchSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ queryKey: ['kyc-plan', 'paperwork-verification', 'user-1'] })
+        )
+        expect(mockPrefetchPaperworkVerification).toHaveBeenCalledWith(queryClient, 'user-1')
+    })
+
+    it('skips KYC prefetch when quiet or ineligible', () => {
+        const queryClient = new QueryClient()
+        const prefetchSpy = jest.spyOn(queryClient, 'prefetchQuery')
+        renderRedesign(
+            <QueryClientProvider client={queryClient}>
+                <CelebrationScreen quiet />
+            </QueryClientProvider>,
+            {
+                screenId: 'advantage-control',
+                seed: { signupCompleted: true, username: 'kim' },
+            }
+        )
+        expect(prefetchSpy).not.toHaveBeenCalled()
+        expect(mockPrefetchPaperworkVerification).not.toHaveBeenCalled()
     })
 })

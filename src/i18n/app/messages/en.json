@@ -1258,6 +1258,9 @@
             "logIn": "Log in to that account",
             "recover": "Recover my account",
             "sameAccount": "That’s the account you just made. Pick the other passkey.",
+            "deletedAccount": "This email’s account was deleted. Try another email or contact support.",
+            "contactSupport": "Contact support",
+            "enterDifferentEmail": "Enter a different email to continue.",
             "clearAria": "Clear"
         },
         "notif": {
@@ -3872,6 +3875,8 @@
         },
         "hostedPrep": {
             "title": "What to expect",
+            "prepTitle": "Additional verification",
+            "selfieTitle": "Take a quick selfie",
             "description": "Our provider needs a few more things before your bank transfers work.",
             "descriptionAdvisory": "Our provider needs a few more things to keep your bank transfers working.",
             "descriptionSelfie": "Our provider accepts a selfie on its page in place of the proof of address.",
@@ -4238,7 +4243,7 @@
                 "unknownStep": "This step is no longer available. Reopen this check to continue.",
                 "rateLimited": "Too many tries. Wait a minute and try again."
             },
-            "midpoint": {
+            "idPicker": {
                 "restartTitle": "Verify with a different document",
                 "restartDescription": "Pick the ID to upload with a selfie. QR payments may pause until it’s checked.",
                 "privacy": "Your documents are handled securely by Sumsub.",
@@ -5641,6 +5646,7 @@
             "loginRecovery": "Passkey login recovery",
             "passkeyError": "Passkey help ({errorName})",
             "usernameCheck": "Username check failed",
+            "deletedAccountEmail": "I’m trying to sign up with an email from a deleted account.",
             "homeFunded": "First payment help",
             "activeIssue": "Issue in Peanut app",
             "bugReport": "Bug report ({category}) on {route}",

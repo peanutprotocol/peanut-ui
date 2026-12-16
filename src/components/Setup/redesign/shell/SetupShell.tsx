@@ -47,6 +47,8 @@ export type SetupShellProps = {
     progress?: { index: number; total: number } | null
     /** The top bar's close, right of the language switch: /verify's setup prelude leaves the ID check with it. */
     close?: ReactNode
+    /** emit signup control_used events for shell chrome (back, language); disable when hosted outside signup */
+    trackControls?: boolean
 }
 
 /**
@@ -62,6 +64,7 @@ export function SetupShell({
     onBack,
     progress,
     close,
+    trackControls = true,
 }: SetupShellProps) {
     const reducedMotion = !!useReducedMotion()
     const [store] = useState(createShellStore)
@@ -113,7 +116,7 @@ export function SetupShell({
     const chrome = screen?.chrome ?? {}
     return (
         <SetupShellContext.Provider value={context}>
-            <SignupScreenContext.Provider value={screenId}>
+            <SignupScreenContext.Provider value={trackControls ? screenId : null}>
                 {/* phones, tablets and phone landscape show the shell full width; from lg (1024 px) it is the phone
                     column centred on the page, as the rest of the app does on desktop (design.md: no per-page desktop
                     layouts). w-full: a flex parent (the surfaces gallery) must not shrink it to nothing.
@@ -158,7 +161,7 @@ export function SetupShell({
                         showBack={!!showBackButton && chrome.back !== false}
                         onBack={back}
                         progress={chrome.dots === false ? null : (progress ?? null)}
-                        showLanguage={chrome.lang !== false}
+                        showLanguage={screen !== null && chrome.lang !== false}
                         close={close}
                         reduced={reducedMotion}
                     />

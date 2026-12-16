@@ -77,7 +77,7 @@ describe('entryStep', () => {
         expect(entryStep({ questions: questions(), plan, status: 'NOT_STARTED' })).toBe('money')
     })
 
-    it('goes to the midpoint once every question is answered', () => {
+    it('goes to the ID picker once every question is answered', () => {
         const all = questions({ firstUnanswered: null })
         all.steps = all.steps.map((s) => ({ ...s, answered: true }))
         expect(entryStep({ questions: all, plan, status: undefined })).toBe('id')

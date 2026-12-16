@@ -10,6 +10,7 @@ export type SetupSupportTopic =
     | { key: 'setupPasskey' }
     | { key: 'loginRecovery' }
     | { key: 'usernameCheck' }
+    | { key: 'deletedAccountEmail' }
     | { key: 'passkeyError'; errorName: string }
 
 /**

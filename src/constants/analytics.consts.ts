@@ -328,7 +328,7 @@ export const ANALYTICS_EVENTS = {
     KYC_PV_PLAN_FAILED: 'kyc_paperwork_plan_failed',
     KYC_PV_STEPS_VIEWED: 'kyc_paperwork_steps_viewed',
     KYC_PV_STEPS_CONTINUED: 'kyc_paperwork_steps_continued',
-    // every question answered, as the ID type picker opens (the midpoint screen's view until it was dropped)
+    // every question answered, as the ID type picker opens (the former intermediate screen's view until it was dropped)
     KYC_PV_SAVED_VIEWED: 'kyc_paperwork_saved_viewed',
     KYC_PV_STEP_VIEWED: 'kyc_paperwork_step_viewed',
     KYC_PV_STEP_SUBMITTED: 'kyc_paperwork_step_submitted',

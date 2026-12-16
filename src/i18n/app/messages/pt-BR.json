@@ -1258,6 +1258,9 @@
             "logIn": "Entrar nessa conta",
             "recover": "Recuperar minha conta",
             "sameAccount": "Essa é a conta que você acabou de criar. Escolha a outra passkey.",
+            "deletedAccount": "A conta deste e-mail foi excluída. Tente outro e-mail ou fale com o suporte.",
+            "contactSupport": "Falar com o suporte",
+            "enterDifferentEmail": "Digite outro e-mail para continuar.",
             "clearAria": "Limpar"
         },
         "notif": {
@@ -3872,6 +3875,8 @@
         },
         "hostedPrep": {
             "title": "O que esperar",
+            "prepTitle": "Verificação adicional",
+            "selfieTitle": "Tire uma selfie rápida",
             "description": "Nosso provedor precisa de mais algumas coisas antes que suas transferências bancárias funcionem.",
             "descriptionAdvisory": "Nosso provedor precisa de mais algumas coisas para que suas transferências bancárias continuem funcionando.",
             "descriptionSelfie": "Nosso provedor aceita uma selfie na página dele em vez do comprovante de endereço.",
@@ -4238,7 +4243,7 @@
                 "unknownStep": "Esta etapa não está mais disponível. Abra a verificação novamente para continuar.",
                 "rateLimited": "Muitas tentativas. Espere um minuto e tente de novo."
             },
-            "midpoint": {
+            "idPicker": {
                 "restartTitle": "Verifique com outro documento",
                 "restartDescription": "Escolha o documento para enviar com uma selfie. Os pagamentos com QR podem ficar pausados até a análise terminar.",
                 "privacy": "A Sumsub cuida dos seus documentos com segurança.",
@@ -5641,6 +5646,7 @@
             "loginRecovery": "Recuperação de acesso com passkey",
             "passkeyError": "Ajuda com passkey ({errorName})",
             "usernameCheck": "Falha ao verificar o nome de usuário",
+            "deletedAccountEmail": "Estou tentando criar uma conta com um e-mail de uma conta excluída.",
             "homeFunded": "Ajuda com o primeiro pagamento",
             "activeIssue": "Problema no app do Peanut",
             "bugReport": "Relato de problema ({category}) em {route}",

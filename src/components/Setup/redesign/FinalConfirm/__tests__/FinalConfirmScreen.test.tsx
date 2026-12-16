@@ -56,8 +56,8 @@ jest.mock('@/services/pending-invite-attribution', () => ({
     acceptedInviteCode: (userId: string) => (userId === 'user-1' ? mockAcceptedInviteCode : ''),
 }))
 // 12's verify start has its own suite (CelebrationScreen.test); here 12 is the plain celebration
-jest.mock('@/components/Setup/redesign/Celebration/useVerifyStartEligible', () => ({
-    useVerifyStartEligible: () => false,
+jest.mock('@/components/Setup/redesign/Celebration/useCelebrationVerifyCta', () => ({
+    useCelebrationVerifyCta: () => false,
 }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 

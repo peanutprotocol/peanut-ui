@@ -1,10 +1,18 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { twMerge } from '@/utils/tw'
 
 export type StepTimelineState = 'done' | 'current' | 'next'
-export type StepTimelineRow = { key: string; label: string; state: StepTimelineState }
+export type StepTimelineRow = {
+    key: string
+    label: string
+    /** optional supporting copy rendered below the row label */
+    description?: ReactNode
+    descriptionTestId?: string
+    state: StepTimelineState
+}
 
 /**
  * The ID check's numbered timeline: a green check when done, yellow when current, grey after. /verify's steps
@@ -59,10 +67,22 @@ export function StepTimeline({
                     </span>
                     {/* min-h, not h: a follow-up's label can take two lines on a narrow phone;
                         self-start keeps a one-line label on its circle instead of stretching to the row */}
-                    <span className="flex min-h-8 items-center self-start text-left text-body-m-semibold text-foreground-primary">
-                        {row.label}
-                        {row.state === 'done' && <span className="sr-only"> {doneLabel}</span>}
-                    </span>
+                    {row.description ? (
+                        <div className="flex flex-col gap-1 self-start text-left">
+                            <span className="flex min-h-8 items-center text-body-m-semibold text-foreground-primary">
+                                {row.label}
+                                {row.state === 'done' && <span className="sr-only"> {doneLabel}</span>}
+                            </span>
+                            <p className="text-body-s text-foreground-secondary" data-testid={row.descriptionTestId}>
+                                {row.description}
+                            </p>
+                        </div>
+                    ) : (
+                        <span className="flex min-h-8 items-center self-start text-left text-body-m-semibold text-foreground-primary">
+                            {row.label}
+                            {row.state === 'done' && <span className="sr-only"> {doneLabel}</span>}
+                        </span>
+                    )}
                 </li>
             ))}
         </ol>

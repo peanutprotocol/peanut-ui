@@ -41,12 +41,14 @@ export const paperworkVerificationQuestionsQuery = (userId: string | undefined) 
 /** Loads what /verify opens on, so it shows its first screen without a wait. */
 export function prefetchPaperworkVerification(queryClient: QueryClient, userId?: string) {
     if (!userId) return
-    void queryClient.prefetchQuery(paperworkVerificationQuestionsQuery(userId))
-    void queryClient.prefetchQuery({
-        queryKey: [...PAPERWORK_VERIFICATION_STATUS_QUERY_KEY, userId],
-        queryFn: () => getKycDocumentStatus(),
-        staleTime: PLAN_STALE_MS,
-    })
+    void queryClient.prefetchQuery(paperworkVerificationQuestionsQuery(userId)).catch(() => {})
+    void queryClient
+        .prefetchQuery({
+            queryKey: [...PAPERWORK_VERIFICATION_STATUS_QUERY_KEY, userId],
+            queryFn: () => getKycDocumentStatus(),
+            staleTime: PLAN_STALE_MS,
+        })
+        .catch(() => {})
 }
 
 /**

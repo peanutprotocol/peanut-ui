@@ -4,8 +4,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { LINK_BUTTON_CLASSES } from '@/components/0_Bruddle/LinkButton'
 import { SetupDocLink } from '@/components/Setup/components/SetupDocsDrawer'
+import { useSetupSupportClick } from '@/components/Setup/useSetupSupportClick'
 import type { StepComponentProps } from '@/components/Setup/Setup.types'
 import { SetupScreen } from '@/components/Setup/redesign/shell/SetupScreen'
+import { useSignupControl } from '@/features/setup/useSignupControl'
 import { EmailArt } from './EmailArt'
 import { EmailField } from './EmailField'
 import { EmailSuggestion } from './EmailSuggestion'
@@ -21,6 +23,8 @@ import { SETUP_LEAD_CLASS } from '@/components/Setup/redesign/shell/shell.consts
 export function EmailScreen(_props: StepComponentProps) {
     const t = useTranslations('setupRedesign')
     const tSetup = useTranslations('setup')
+    const { track } = useSignupControl()
+    const supportLink = useSetupSupportClick({ key: 'deletedAccountEmail' }, () => track('contact_support', 'tap'))
     const step = useEmailStep()
     const inputRef = useRef<HTMLInputElement>(null)
     const [beat, setBeat] = useState(0)
@@ -35,16 +39,19 @@ export function EmailScreen(_props: StepComponentProps) {
     const message =
         step.mode === 'invalid'
             ? t('email.invalid')
-            : step.mode === 'taken'
-              ? t(step.sameAccount ? 'email.sameAccount' : 'email.taken')
-              : step.mode === 'failed'
-                ? t('email.saveFailed')
-                : step.mode === 'not-ready'
-                  ? tSetup('email.notReady')
-                  : undefined
+            : step.mode === 'deleted'
+              ? t('email.deletedAccount')
+              : step.mode === 'taken'
+                ? t(step.sameAccount ? 'email.sameAccount' : 'email.taken')
+                : step.mode === 'failed'
+                  ? t('email.saveFailed')
+                  : step.mode === 'not-ready'
+                    ? tSetup('email.notReady')
+                    : undefined
 
     const note = <p className="mt-2 w-full border-t border-border-subtle pt-3">{t('email.note')}</p>
     const taken = step.mode === 'taken' && !step.saving
+    const deleted = step.mode === 'deleted' && !step.saving
 
     return (
         <SetupScreen
@@ -56,45 +63,63 @@ export function EmailScreen(_props: StepComponentProps) {
             art={<EmailArt beat={beat} />}
             state={step.state}
             footer={
-                taken
+                deleted
                     ? {
-                          // v7 etaken: an established account holds it, so log in to it first, then recover it
                           primary: {
-                              label: t('email.logIn'),
+                              label: t('email.contactSupport'),
                               testId: 'setup-redesign-primary',
-                              loading: step.isLoggingIn,
-                              disabled: step.isLoggingIn,
-                              onClick: () => void step.logIn(),
+                              onClick: () => {
+                                  supportLink.onClick()
+                                  if (supportLink.href) window.open(supportLink.href, '_blank', 'noopener,noreferrer')
+                              },
                           },
-                          // the recovery page ends with Contact support, so a failed log-in needs no line of its own
                           slot: (
                               <span className="self-start pt-6" data-testid="setup-redesign-slot">
-                                  <SetupDocLink
-                                      kind="account-recovery"
-                                      href="/en/help/account-recovery"
-                                      className={LINK_BUTTON_CLASSES}
-                                  >
-                                      {t('email.recover')}
-                                  </SetupDocLink>
+                                  {t('email.enterDifferentEmail')}
                               </span>
                           ),
-                          // the button keeps the height it has under the note in the other states
+                          // keep the primary button at the same vertical baseline as the other states
                           reserve: note,
                       }
-                    : {
-                          primary: {
-                              label: t('common.continue'),
-                              testId: 'setup-redesign-primary',
-                              loading: step.saving,
-                              disabled: step.saving || !step.canContinue,
-                              onClick: () => void step.save(),
-                          },
-                          slot: (
-                              <span className="w-full" data-testid="setup-redesign-slot">
-                                  {note}
-                              </span>
-                          ),
-                      }
+                    : taken
+                      ? {
+                            // v7 etaken: an established account holds it, so log in to it first, then recover it
+                            primary: {
+                                label: t('email.logIn'),
+                                testId: 'setup-redesign-primary',
+                                loading: step.isLoggingIn,
+                                disabled: step.isLoggingIn,
+                                onClick: () => void step.logIn(),
+                            },
+                            // the recovery page ends with Contact support, so a failed log-in needs no line of its own
+                            slot: (
+                                <span className="self-start pt-6" data-testid="setup-redesign-slot">
+                                    <SetupDocLink
+                                        kind="account-recovery"
+                                        href="/en/help/account-recovery"
+                                        className={LINK_BUTTON_CLASSES}
+                                    >
+                                        {t('email.recover')}
+                                    </SetupDocLink>
+                                </span>
+                            ),
+                            // the button keeps the height it has under the note in the other states
+                            reserve: note,
+                        }
+                      : {
+                            primary: {
+                                label: t('common.continue'),
+                                testId: 'setup-redesign-primary',
+                                loading: step.saving,
+                                disabled: step.saving || !step.canContinue,
+                                onClick: () => void step.save(),
+                            },
+                            slot: (
+                                <span className="w-full" data-testid="setup-redesign-slot">
+                                    {note}
+                                </span>
+                            ),
+                        }
             }
         >
             <form
@@ -104,7 +129,7 @@ export function EmailScreen(_props: StepComponentProps) {
                 data-setup-state={step.state}
                 onSubmit={(event) => {
                     event.preventDefault()
-                    if (taken) return
+                    if (taken || deleted) return
                     void step.save()
                 }}
             >

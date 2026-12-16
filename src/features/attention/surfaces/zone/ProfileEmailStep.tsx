@@ -9,19 +9,23 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } f
 import ProfileEditField from '@/components/Profile/components/ProfileEditField'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { FieldError } from '@/components/0_Bruddle/FieldError'
+import { useSetupSupportClick } from '@/components/Setup/useSetupSupportClick'
 import { useAuth } from '@/context/authContext'
 import { updateUserById } from '@/app/actions/users'
 import { isValidEmail } from '@/utils/format.utils'
 
 export default function ProfileEmailStep({ onComplete, onSkip }: { onComplete: () => void; onSkip: () => void }) {
     const t = useTranslations('home.carousel.addEmail')
+    const tEmail = useTranslations('setupRedesign.email')
     const common = useTranslations('kyc.provideEmail')
+    const supportLink = useSetupSupportClick({ key: 'deletedAccountEmail' })
     const { user, fetchUser } = useAuth()
     const [email, setEmail] = useState('')
     const [saving, setSaving] = useState(false)
     const [error, setError] = useState<string | null>(null)
     // another account that is not established holds it: KYC moves it there once the inbox is verified
     const [deferred, setDeferred] = useState(false)
+    const [deletedAccount, setDeletedAccount] = useState(false)
     const [fieldError, setFieldError] = useState<string | null>(null)
     const pending = useRef(false)
     const save = async () => {
@@ -29,6 +33,7 @@ export default function ProfileEmailStep({ onComplete, onSkip }: { onComplete: (
         setError(null)
         setFieldError(null)
         setDeferred(false)
+        setDeletedAccount(false)
         const trimmed = email.trim()
         if (!isValidEmail(trimmed)) {
             setFieldError(common('invalidEmail'))
@@ -43,6 +48,10 @@ export default function ProfileEmailStep({ onComplete, onSkip }: { onComplete: (
         setSaving(true)
         try {
             const response = await updateUserById({ userId, email: trimmed })
+            if ('code' in response && response.code === 'EMAIL_ON_DELETED_ACCOUNT') {
+                setDeletedAccount(true)
+                return
+            }
             if ('code' in response && response.code === 'EMAIL_ON_DORMANT_ACCOUNT') {
                 setDeferred(true)
                 return
@@ -86,11 +95,32 @@ export default function ProfileEmailStep({ onComplete, onSkip }: { onComplete: (
                             label={common('emailLabel')}
                             placeholder={common('emailPlaceholder')}
                             value={email}
-                            onChange={setEmail}
+                            onChange={(value) => {
+                                setEmail(value)
+                                setDeletedAccount(false)
+                            }}
                             type="email"
                         />
                         {fieldError && <FieldError>{fieldError}</FieldError>}
                         {error && <Callout priority="error">{error}</Callout>}
+                        {deletedAccount && (
+                            <Callout
+                                priority="error"
+                                className="mt-2"
+                                ctas={[
+                                    {
+                                        label: tEmail('contactSupport'),
+                                        onClick: () => {
+                                            supportLink.onClick()
+                                            if (supportLink.href)
+                                                window.open(supportLink.href, '_blank', 'noopener,noreferrer')
+                                        },
+                                    },
+                                ]}
+                            >
+                                {tEmail('deletedAccount')}
+                            </Callout>
+                        )}
                         {deferred && (
                             <Callout priority="info" className="mt-2">
                                 {t('deferred')}

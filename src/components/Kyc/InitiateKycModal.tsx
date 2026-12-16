@@ -31,7 +31,7 @@ import type { ProviderId } from '@/types/provider.types'
 import Loading from '@/components/Global/Loading'
 import type { PaperworkVerificationEntry } from '@/features/paperwork-verification/paperworkVerificationEntry'
 import { usePaperworkVerificationRedirect } from '@/features/paperwork-verification/usePaperworkVerificationRedirect'
-import { IdentityCheckIntroScreen } from '@/features/paperwork-verification/components/IdentityCheckIntroScreen'
+import { VerifyStartModal } from '@/features/paperwork-verification/components/VerifyStartModal'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
 import type { VerifySource } from '@/features/paperwork-verification/verifySource'
 import { useWorkingAddMoneyRoute } from '@/features/add-money/useWorkingAddMoneyRoute'
@@ -416,7 +416,7 @@ export const InitiateKycModal = ({
         const introProviderId =
             prepPath === 'extended' ? (taxIdCountry === 'AR' ? 'manteca-ar' : undefined) : providerId
         return (
-            <IdentityCheckIntroScreen
+            <VerifyStartModal
                 visible={visible}
                 hasQuestions={prepPath === 'extended'}
                 providerId={introProviderId}

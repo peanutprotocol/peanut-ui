@@ -27,13 +27,14 @@ import {
  * What the field shows besides the value: a wrong address, one another account holds (`taken`), a failed save,
  * an account still loading.
  */
-export type EmailMode = 'edit' | 'invalid' | 'taken' | 'failed' | 'not-ready'
+export type EmailMode = 'edit' | 'invalid' | 'taken' | 'deleted' | 'failed' | 'not-ready'
 
 export type EmailState =
     | 'default'
     | 'filled'
     | 'invalid'
     | 'already-registered'
+    | 'deleted-account'
     | 'save-failed'
     | 'saving'
     | 'not-ready'
@@ -62,7 +63,7 @@ export function useEmailStep() {
     const tSetup = useTranslations('setup')
 
     const valid = isValidEmail(email.trim())
-    const canContinue = keepCurrentEmail || (valid && mode !== 'invalid' && mode !== 'taken')
+    const canContinue = keepCurrentEmail || (valid && mode !== 'invalid' && mode !== 'taken' && mode !== 'deleted')
     // A hint, not a gate: Continue keeps the address as typed.
     const suggestion = valid && mode === 'edit' && !keepCurrentEmail && !saving ? suggestEmailFix(email) : null
 
@@ -70,17 +71,19 @@ export function useEmailStep() {
         ? 'saving'
         : keepCurrentEmail
           ? 'kept-current'
-          : mode === 'taken'
-            ? 'already-registered'
-            : mode === 'failed'
-              ? 'save-failed'
-              : mode === 'invalid'
-                ? 'invalid'
-                : mode === 'not-ready'
-                  ? 'not-ready'
-                  : valid
-                    ? 'filled'
-                    : 'default'
+          : mode === 'deleted'
+            ? 'deleted-account'
+            : mode === 'taken'
+              ? 'already-registered'
+              : mode === 'failed'
+                ? 'save-failed'
+                : mode === 'invalid'
+                  ? 'invalid'
+                  : mode === 'not-ready'
+                    ? 'not-ready'
+                    : valid
+                      ? 'filled'
+                      : 'default'
 
     const change = (value: string) => {
         trackOnce('email', 'change')
@@ -161,6 +164,18 @@ export function useEmailStep() {
                 }))
                 if (result.error) {
                     const code = 'code' in result ? result.code : undefined
+                    // check deleted account before matching the legacy error text, since the api keeps
+                    // the same error string for safe deploy ordering
+                    if (code === 'EMAIL_ON_DELETED_ACCOUNT') {
+                        addBreadcrumb({
+                            category: 'signup',
+                            level: 'info',
+                            message: 'Sign-up email belongs to a deleted account',
+                        })
+                        setMode('deleted')
+                        trackError('email', 'deleted_account')
+                        return
+                    }
                     // Every holder is the taken state, a dormant one too: sign-up never finishes without a saved
                     // email (TASK-25379). EMAIL_IN_USE, or the text alone, is an older API that cannot tell holders apart.
                     const duplicate =
