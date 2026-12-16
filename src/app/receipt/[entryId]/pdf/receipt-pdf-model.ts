@@ -119,7 +119,7 @@ export function buildReceiptPdfModel(
 ): ReceiptPdfModel {
     const rows: ReceiptPdfRow[] = []
     // A shared Chinese receipt can be read in a market with its own dollar.
-    const usd = (display: string) => (locale === 'zh-Hans' ? display.replace('$', 'US$') : display)
+    const usd = (display: string) => (locale === 'zh-Hans' ? display.replaceAll('$', 'US$') : display)
     const push = (label: string, value: string | undefined | null, note?: string) => {
         if (value) rows.push(note ? { label, value, note } : { label, value })
     }
