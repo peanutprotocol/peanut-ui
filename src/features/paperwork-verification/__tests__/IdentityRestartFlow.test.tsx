@@ -237,6 +237,10 @@ describe('IdentityRestartFlow', () => {
             'bridge_id_photo_replica',
             'Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID.',
         ],
+        [
+            'bridge_id_type_unsupported',
+            "Our provider doesn't accept this ID type for bank accounts. Verify again with your passport.",
+        ],
         ['identity_verification_required', 'Our card partner needs a new photo of your ID and a selfie.'],
         [
             'card_id_not_accepted',

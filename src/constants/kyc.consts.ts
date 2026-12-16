@@ -25,6 +25,9 @@ export const IDENTITY_DOCUMENT_MISSING_CODE = 'identity_document_missing'
  */
 export const PROVIDER_ID_REQUEST_REASONS = [
     'id_expired',
+    // Bridge refused the ID type for bank accounts (e.g. CN national ID or residence permit): verify again with a passport.
+    // Listed ahead of generic id_verification_failed so the passport instruction wins when a shared restart carries both.
+    'bridge_id_type_unsupported',
     'id_verification_failed',
     // Bridge took the ID photo for a picture of a screen or a copy (no "final" wording): a new photo of the physical ID
     'bridge_id_photo_replica',
