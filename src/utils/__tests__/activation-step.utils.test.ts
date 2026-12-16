@@ -7,13 +7,13 @@
  * on the API activation (card spend or QR pay), and exists only for a user who
  * can make one; a user with neither card nor QR has three rows.
  */
+import { selectFirstPaymentRoute } from '@/features/attention/onboarding.generated'
 import {
     type OnboardingInput,
     type VerifyRowInput,
     canAlreadyTransact,
     holdsMoney,
     resolveOnboarding,
-    selectFirstPaymentRoute,
     verifyRowStatus,
 } from '@/utils/activation-step.utils'
 import type { RailCapability } from '@/types/capabilities'
