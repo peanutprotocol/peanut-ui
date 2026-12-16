@@ -1,3 +1,5 @@
+'use client'
+
 import Image from 'next/image'
 import { BulletList } from '@/components/0_Bruddle/BulletList'
 import { CodeBlock } from '../../_components/CodeBlock'
