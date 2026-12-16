@@ -6,7 +6,6 @@ import { PEANUT_WALLET_CHAIN } from '@/constants/zerodev.consts'
 import { useAuth } from '@/context/authContext'
 import { useKernelClient, ZERODEV_MIGRATION_DATE } from '@/context/kernelClient.context'
 import { ensureActiveFixture } from '@/dev/fixtures/active'
-import { useZeroDevFlow } from '@/hooks/useZeroDevFlow'
 import { AccountType } from '@/interfaces/interfaces'
 import { isDemoMode } from '@/utils/demo'
 import { isExpectedCancellation } from '@/utils/expected-exception'
@@ -36,16 +35,13 @@ function transition(state: State, event: Event): State {
 
 export function useLegacyValidatorUpgrade() {
     const { user } = useAuth()
-    const { isKernelClientReady } = useZeroDevFlow()
-    const { getClientForChain, rebuildClientForChain } = useKernelClient()
+    const { ensureClientForChain, rebuildClientForChain } = useKernelClient()
     const wallet = user?.accounts
         .find((account) => account.type === AccountType.PEANUT_WALLET)
         ?.identifier.toLowerCase()
     const eligible = user?.user.userId && user.user.createdAt && new Date(user.user.createdAt) <= ZERODEV_MIGRATION_DATE
     const address =
-        eligible && isKernelClientReady && wallet && isAddress(wallet) && !isDemoMode() && !ensureActiveFixture()
-            ? wallet
-            : undefined
+        eligible && wallet && isAddress(wallet) && !isDemoMode() && !ensureActiveFixture() ? wallet : undefined
     const key = address ? `${user?.user.userId}:${address}` : ''
     const [state, dispatch] = useReducer(transition, { key, status: 'checking', deployed: false })
     const status = !address ? 'safe' : state.key === key ? state.status : 'checking'
@@ -76,7 +72,8 @@ export function useLegacyValidatorUpgrade() {
         current.busy = true
         dispatch({ key, status: 'updating' })
         try {
-            let client = getClientForChain(chainId)
+            let client = await ensureClientForChain(chainId)
+            if (session.current !== current) return
             // The SDK can retain the old signer if its own root read failed or another device migrated.
             async function alignClient(needsMigration: boolean) {
                 if (isMigrationWrapperAccount(client.account) !== needsMigration) {

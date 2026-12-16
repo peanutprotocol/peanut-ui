@@ -17,12 +17,11 @@ const mockGetCode = jest.fn()
 const mockRead = jest.fn()
 const send = jest.fn()
 const wait = jest.fn()
-const mockGetClient = jest.fn()
+const mockEnsureClient = jest.fn()
 const mockRebuild = jest.fn()
 const mockSession = {
     userId: 'test',
     createdAt: '',
-    ready: true,
     demo: false,
     fixture: false,
 }
@@ -37,9 +36,8 @@ jest.mock('@/context/authContext', () => ({
 }))
 jest.mock('@/context/kernelClient.context', () => ({
     ...jest.requireActual('@/context/kernelClient.context'),
-    useKernelClient: () => ({ getClientForChain: mockGetClient, rebuildClientForChain: mockRebuild }),
+    useKernelClient: () => ({ ensureClientForChain: mockEnsureClient, rebuildClientForChain: mockRebuild }),
 }))
-jest.mock('@/hooks/useZeroDevFlow', () => ({ useZeroDevFlow: () => ({ isKernelClientReady: mockSession.ready }) }))
 jest.mock('@/dev/fixtures/active', () => ({ ensureActiveFixture: () => mockSession.fixture }))
 jest.mock('@/utils/demo', () => ({ isDemoMode: () => mockSession.demo }))
 jest.mock('@/utils/retry.utils', () => ({ retryAsync: (read: () => Promise<unknown>) => read() }))
@@ -61,12 +59,11 @@ beforeEach(() => {
     Object.assign(mockSession, {
         userId: 'test',
         createdAt: '2025-09-18T13:17:00Z',
-        ready: true,
         demo: false,
         fixture: false,
     })
     mockGetCode.mockResolvedValue('0x1234')
-    mockGetClient.mockReturnValue(client)
+    mockEnsureClient.mockResolvedValue(client)
     mockRebuild.mockResolvedValue(client)
     send.mockResolvedValue('0xab')
     wait.mockResolvedValue({ success: true, receipt: { status: 'success' } })
@@ -82,19 +79,39 @@ function Gate() {
 
 const update = () => screen.findByRole('button', { name: 'Update wallet security' })
 
-it.each([
-    { createdAt: '2025-09-18T14:00:00.001Z' },
-    { userId: '' },
-    { ready: false },
-    { demo: true },
-    { fixture: true },
-])('skips the gate and makes no calls for %j', (session) => {
-    Object.assign(mockSession, session)
+it.each([{ createdAt: '2025-09-18T14:00:00.001Z' }, { userId: '' }, { demo: true }, { fixture: true }])(
+    'skips the gate and makes no calls for %j',
+    (session) => {
+        Object.assign(mockSession, session)
+        renderWithIntl(<Gate />)
+        expect(screen.getByText('Wallet open')).toBeInTheDocument()
+        expect(mockGetCode).not.toHaveBeenCalled()
+        expect(mockRead).not.toHaveBeenCalled()
+        expect(mockEnsureClient).not.toHaveBeenCalled()
+    }
+)
+
+it('stays gated in checking immediately before the on-chain read resolves (even if client init is pending)', async () => {
+    chain(v3, zeroAddress)
+    let resolveCode!: (value: string) => void
+    mockGetCode.mockImplementationOnce(
+        () =>
+            new Promise((resolve) => {
+                resolveCode = resolve
+            })
+    )
     renderWithIntl(<Gate />)
-    expect(screen.getByText('Wallet open')).toBeInTheDocument()
-    expect(mockGetCode).not.toHaveBeenCalled()
-    expect(mockRead).not.toHaveBeenCalled()
-    expect(mockGetClient).not.toHaveBeenCalled()
+    expect(screen.queryByText('Wallet open')).toBeNull()
+    expect(mockEnsureClient).not.toHaveBeenCalled()
+    resolveCode('0x1234')
+    await screen.findByText('Wallet open')
+})
+
+it('allows a future root validator when the legacy hook is cleared', async () => {
+    chain('0x019999999999999999999999999999999999999999', zeroAddress)
+    renderWithIntl(<Gate />)
+    await screen.findByText('Wallet open')
+    expect(send).not.toHaveBeenCalled()
 })
 
 it.each([undefined, '0x'])('allows an undeployed wallet despite reverted getters (%s)', async (code) => {
@@ -140,7 +157,7 @@ it('blocks a 13:17Z wallet until uninstall confirms and both getters are re-read
     await waitFor(() => expect(wait).toHaveBeenCalledWith(expect.objectContaining({ hash: '0xab' })))
     expect(screen.getByRole('button', { name: /Updating security/ })).toBeDisabled()
     expect(mockRead).toHaveBeenCalledTimes(2)
-    expect(mockGetClient).toHaveBeenCalledWith('42161')
+    expect(mockEnsureClient).toHaveBeenCalledWith('42161')
     const [call] = send.mock.calls[0][0].calls
     expect(call).toMatchObject({ to: wallet, value: 0n })
     expect(decodeFunctionData({ abi, data: call.data })).toEqual({
@@ -157,7 +174,7 @@ it('blocks a 13:17Z wallet until uninstall confirms and both getters are re-read
 it.each([zeroAddress, wallet])(
     'migrates through execute with an empty self-call, rebuilds and checks the remaining hook %s',
     async (hook) => {
-        mockGetClient.mockReturnValueOnce(migrationClient)
+        mockEnsureClient.mockResolvedValueOnce(migrationClient)
         chain(v2, wallet)
         const { result } = renderHook(useLegacyValidatorUpgrade)
         await waitFor(() => expect(result.current.status).toBe('needs_migration'))
@@ -209,14 +226,13 @@ it('shows Retry and support on a failed check, without signing or exposing the R
     expect(send).not.toHaveBeenCalled()
 })
 
-it.each(['unchanged', 'missing code', 'read failure', 'failed operation', 'unknown root'])(
+it.each(['unchanged', 'missing code', 'read failure', 'failed operation'])(
     'never unlocks after an inconclusive update (%s)',
     async (reason) => {
         renderWithIntl(<Gate />)
         const button = await update()
         if (reason === 'missing code') mockGetCode.mockResolvedValue(undefined)
         if (reason === 'read failure') mockRead.mockRejectedValue(new Error('RPC'))
-        if (reason === 'unknown root') chain('0x00', zeroAddress)
         if (reason === 'failed operation') wait.mockResolvedValue({ success: false, receipt: { status: 'success' } })
         fireEvent.click(button)
         const retry = await screen.findByRole('button', { name: 'Retry' })
@@ -230,7 +246,7 @@ it.each(['unchanged', 'missing code', 'read failure', 'failed operation', 'unkno
 )
 
 it('replaces a stale migration signer before uninstall and ignores duplicate taps', async () => {
-    mockGetClient.mockReturnValue(migrationClient)
+    mockEnsureClient.mockResolvedValue(migrationClient)
     const { result } = renderHook(useLegacyValidatorUpgrade)
     await waitFor(() => expect(result.current.status).toBe('needs_uninstall'))
     chain(v3, zeroAddress)
@@ -244,7 +260,7 @@ it('replaces a stale migration signer before uninstall and ignores duplicate tap
 })
 
 it('does not rebuild or unlock the next session when an earlier receipt arrives', async () => {
-    mockGetClient.mockReturnValue(migrationClient)
+    mockEnsureClient.mockResolvedValue(migrationClient)
     chain(v2, wallet)
     let finish!: () => void
     wait.mockImplementation(

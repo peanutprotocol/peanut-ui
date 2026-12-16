@@ -4,7 +4,6 @@ import { peanutPublicClient } from '@/app/actions/clients'
 
 const legacyValidator = '0xbA45a2BFb8De3D24cA9D7F1B551E14dFF5d690Fd'
 const legacyId = concatHex(['0x01', legacyValidator])
-const patchedId = concatHex(['0x01', '0x7ab16Ff354AcB328452F1D445b3Ddee9a91e9e69'])
 
 export type LegacyValidatorAction = 'needs_migration' | 'needs_uninstall'
 
@@ -19,7 +18,6 @@ export async function readLegacyValidator(address: Address): Promise<LegacyValid
     if (code.value === undefined || code.value === '0x') return 'undeployed'
     if (root.status === 'rejected') throw root.reason
     if (root.value.toLowerCase() === legacyId.toLowerCase()) return 'needs_migration'
-    if (root.value.toLowerCase() !== patchedId.toLowerCase()) throw new Error('Unknown wallet validator')
     if (config.status === 'rejected') throw config.reason
     return config.value.hook === zeroAddress ? 'safe' : 'needs_uninstall'
 }
