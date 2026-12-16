@@ -5,15 +5,16 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import type { AccountRestoreNotice } from '@/features/setup/account-restore'
 
 /**
- * What a log-in screen says about a deleted account it found (TASK-26084): until when it can be restored, why the
- * restore did not go through, or that it is deleted for good. The deadline shows as a local date, without a time.
+ * What a log-in screen says about a deleted account that can be restored (TASK-26084): until when, or why the restore
+ * did not go through. The deadline shows as a local date, without a time. An account that cannot return keeps each
+ * screen's own copy.
  */
 export function AccountRestoreCallout({
     notice,
     deadline,
     className,
 }: {
-    notice: AccountRestoreNotice
+    notice: Exclude<AccountRestoreNotice, 'deleted'>
     deadline: string | null
     className?: string
 }) {
@@ -30,9 +31,7 @@ export function AccountRestoreCallout({
                 ? t('accountRestorable', { deadline: date })
                 : notice === 'restore-failed'
                   ? t('restoreFailed')
-                  : notice === 'expired'
-                    ? t('restoreExpired')
-                    : t('accountDeleted')}
+                  : t('restoreExpired')}
         </Callout>
     )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
+import { Callout } from '@/components/0_Bruddle/Callout'
 import { LINK_BUTTON_CLASSES } from '@/components/0_Bruddle/LinkButton'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { AccountRestoreCallout } from '@/components/Setup/components/AccountRestoreCallout'
@@ -36,9 +37,14 @@ export function LandingScreen(_props: StepComponentProps) {
         </SetupDocLink>
     )
     const restore = landing.accountRestore
-    const accountDeletedCallout = restore.notice && (
-        <AccountRestoreCallout notice={restore.notice} deadline={restore.deadline} />
-    )
+    const accountDeletedCallout =
+        restore.notice === 'deleted' ? (
+            <Callout priority="error" data-testid="account-deleted">
+                {tSetup('passkey.accountDeleted')}
+            </Callout>
+        ) : (
+            restore.notice && <AccountRestoreCallout notice={restore.notice} deadline={restore.deadline} />
+        )
     const restoreAction = {
         label: tSetup('passkey.restoreAccount'),
         onClick: () => void restore.restore(),
