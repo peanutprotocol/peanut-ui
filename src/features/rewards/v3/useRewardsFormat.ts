@@ -6,7 +6,9 @@ import { formatFiniteDisplay } from '@/utils/currency'
 import { withoutTrailingPeriod } from '@/utils/referral-offer.utils'
 
 // pt-BR's short month ends in its own period ("5 de mar."), which a line without one must not show
-function dayBeforeMonth(formatter: Intl.DateTimeFormat, date: Date) {
+function shortDate(formatter: Intl.DateTimeFormat, date: Date) {
+    // Chinese needs the month first and both date units, e.g. 1月7日.
+    if (formatter.resolvedOptions().locale.startsWith('zh')) return formatter.format(date)
     const parts = formatter.formatToParts(date)
     const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value
     return withoutTrailingPeriod(`${part('day')} ${part('month')}`)
@@ -23,7 +25,7 @@ export function useRewardsFormat() {
             `$${formatFiniteDisplay(usd, 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2, roundingMode: 'halfExpand' })}`,
         []
     )
-    // day before month in every locale ("9 Jan", "9 ene", "9 jan"): en-US would print "Jan 9" and pt-BR
+    // day before month in Latin scripts ("9 Jan", "9 ene", "9 jan"): en-US would print "Jan 9" and pt-BR
     // "9 de jan", which the history's last row has no room for (Kush, 11 dec 2026). the season row and
     // sheet print the same way (TASK-25867). one formatter per time zone, made once per locale
     const formatters = useMemo(() => {
@@ -32,13 +34,12 @@ export function useRewardsFormat() {
         return { utc: dayMonth('UTC'), argentina: dayMonth('America/Argentina/Buenos_Aires') }
     }, [locale])
     // a calendar date (season end, season start) is the same day everywhere, so it is read in utc
-    const calendarDay = useCallback((date: string) => dayBeforeMonth(formatters.utc, new Date(date)), [formatters])
+    const calendarDay = useCallback((date: string) => shortDate(formatters.utc, new Date(date)), [formatters])
     // a reward dies at 03:00 in argentina on its expiry day, so that morning is not a day to use it. the card
     // prints the day the pushes name: the argentina calendar day 12 hours before the expiry
     // (peanut-api-ts src/rewards/reward-notices.ts lastUsableDay), whatever the viewer's time zone
     const lastUsableDay = useCallback(
-        (expiresAt: string) =>
-            dayBeforeMonth(formatters.argentina, new Date(Date.parse(expiresAt) - 12 * 60 * 60 * 1000)),
+        (expiresAt: string) => shortDate(formatters.argentina, new Date(Date.parse(expiresAt) - 12 * 60 * 60 * 1000)),
         [formatters]
     )
     return { money, calendarDay, lastUsableDay }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR']
+const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
 const COPY_PATHS = new Map([
     ['Continue', 'common.continue'],
     ['What if I lose my phone?', 'profile.backup.faq.losePhone'],

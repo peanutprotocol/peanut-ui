@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { evaluateZeroDifferenceGate, reviewableComparison } from './zero-difference-gate.mjs'
 
-const locales = ['en', 'es-419', 'es-AR', 'pt-BR']
+const locales = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
 let seed = 0x36853692
 const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 0x100000000
 

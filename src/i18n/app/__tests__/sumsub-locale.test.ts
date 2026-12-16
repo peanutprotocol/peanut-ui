@@ -7,6 +7,7 @@ describe('toSumsubLocale', () => {
         ['es-419', 'es'],
         ['es-AR', 'es'],
         ['pt-BR', 'pt-br'],
+        ['zh-Hans', 'zh'],
     ] as const)('%s → %s', (appLocale, sumsubLocale) => {
         expect(toSumsubLocale(appLocale)).toBe(sumsubLocale)
     })

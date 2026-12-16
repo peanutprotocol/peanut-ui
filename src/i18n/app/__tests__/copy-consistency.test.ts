@@ -4,6 +4,7 @@ import en from '../messages/en.json'
 import es419 from '../messages/es-419.json'
 import esAR from '../messages/es-AR.json'
 import ptBR from '../messages/pt-BR.json'
+import zhHans from '../messages/zh-Hans.json'
 import { leafValue } from './catalog-helpers'
 
 /**
@@ -29,6 +30,7 @@ const CATALOGS: Record<AppLocale, Record<string, unknown>> = {
         esAR as DeepPartial<typeof en>
     ) as unknown as Record<string, unknown>,
     'pt-BR': deepMerge(en, ptBR as DeepPartial<typeof en>) as unknown as Record<string, unknown>,
+    'zh-Hans': deepMerge(en, zhHans as DeepPartial<typeof en>) as unknown as Record<string, unknown>,
 }
 
 const read = (locale: AppLocale, path: string) => leafValue(CATALOGS[locale], path)
@@ -38,10 +40,11 @@ const read = (locale: AppLocale, path: string) => leafValue(CATALOGS[locale], pa
 const SEND_ROWS = ['home.drawers.sendToFriendsDescription', 'home.drawers.withdrawToOwnAccountsDescription'] as const
 
 // the drawer names METHODS, so no row may name a currency instead
-const CURRENCY = /(?<!\p{L})(EUR|USD|ARS|BRL|MXN|GBP|euros?|d[oó]llars?|d[oó]lares?|reais|real)(?!\p{L})/iu
+const CURRENCY =
+    /欧元|美元|英镑|雷亚尔|比索|(?<!\p{L})(EUR|USD|ARS|BRL|MXN|GBP|euros?|d[oó]llars?|d[oó]lares?|reais|real)(?!\p{L})/iu
 // the method vocabulary both rows must share
-const CRYPTO = /(?<!\p{L})cripto|crypto(?!\p{L})/iu
-const AND_MORE = /(and more|y m[aá]s|e mais)\s*$/i
+const CRYPTO = /加密货币|(?<!\p{L})cripto|crypto(?!\p{L})/iu
+const AND_MORE = /(等|更多|and more|y m[aá]s|e mais)\s*$/i
 
 describe.each(APP_LOCALES)('home Send drawer subtitles (%s)', (locale) => {
     const rows = SEND_ROWS.map((path) => read(locale, path))
@@ -61,7 +64,8 @@ describe.each(APP_LOCALES)('home Send drawer subtitles (%s)', (locale) => {
         const offenders: string[] = []
         for (const row of rows) {
             const words = row.split(/[\s,.]+/).filter(Boolean)
-            if (!/^\p{Lu}/u.test(words[0])) offenders.push(`${row} — first word is not capitalized`)
+            if (!(locale === 'zh-Hans' ? /^\p{Script=Han}/u : /^\p{Lu}/u).test(words[0]))
+                offenders.push(`${row} — first word is not capitalized`)
             for (const word of words.slice(1)) {
                 if (/^\p{Lu}/u.test(word) && !PROPER.has(word)) offenders.push(`${row} — "${word}"`)
             }
@@ -258,6 +262,7 @@ describe.each([
 describe.each(APP_LOCALES)('Home refusal card line (%s)', (locale) => {
     it('is the last sentence of the final ID check screen', () => {
         const finalScreen = read(locale, 'kyc.rejectActions.not_available.description')
-        expect(finalScreen.endsWith(` ${read(locale, 'home.verification.documentsRefusedBody')}`)).toBe(true)
+        const separator = locale === 'zh-Hans' ? '。' : ' '
+        expect(finalScreen.endsWith(`${separator}${read(locale, 'home.verification.documentsRefusedBody')}`)).toBe(true)
     })
 })

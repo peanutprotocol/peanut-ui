@@ -1,15 +1,15 @@
 import { knownNonvisual } from './capture-plan.mjs'
 
-export const CAPTURE_LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR']
+export const CAPTURE_LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
 export const ALL_LOCALES_LABEL = 'screens:all-locales'
 
-const localeBySlug = { 'es-419': 'es-419', 'es-ar': 'es-AR', 'pt-br': 'pt-BR' }
+const localeBySlug = { 'es-419': 'es-419', 'es-ar': 'es-AR', 'pt-br': 'pt-BR', 'zh-hans': 'zh-Hans' }
 // es-AR stores only its differences from es-419, so es-419 copy also renders in es-AR.
 const inheritedBy = { 'es-419': ['es-AR'] }
 // App catalogues only; the marketing catalogues are nonvisual (capture-plan.mjs marketingOnly).
-const translationCatalogue = /^src\/i18n\/app\/messages\/(en|es-419|es-AR|pt-BR)\.json$/
+const translationCatalogue = /^src\/i18n\/app\/messages\/(en|es-419|es-AR|pt-BR|zh-Hans)\.json$/
 const sharedLocalization = /^src\/i18n\//
-const namedLocale = /(?:^|\/)(es-419|es-ar|pt-br)(?=[./]|$)/i
+const namedLocale = /(?:^|\/)(es-419|es-ar|pt-br|zh-hans)(?=[./]|$)/i
 
 /**
  * Every release, manual and unknown capture keeps all locales. PRs and dev pushes capture English plus

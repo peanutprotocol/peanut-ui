@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { evaluateZeroDifferenceGate } from './zero-difference-gate.mjs'
 
-const locales = ['en', 'es-419', 'es-AR', 'pt-BR']
+const locales = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
 const reports = (changedScreens = 0) => locales.map((locale) => ({ locale, complete: true, changedScreens }))
 
 const evaluate = (overrides = {}) =>
@@ -57,8 +57,8 @@ test('blank and malformed exception text cannot bypass the gate', () => {
 test('missing, partial, duplicate, or unsuccessful locale reports fail closed', () => {
     const incompleteSets = [
         [],
-        reports(0).slice(0, 3),
-        [...reports(0).slice(0, 3), reports(0)[0]],
+        reports(0).slice(0, -1),
+        [...reports(0).slice(0, -1), reports(0)[0]],
         reports(0).map((report, index) => (index === 2 ? { ...report, complete: false } : report)),
     ]
 

@@ -18,6 +18,8 @@ async function loadOccupationLabels(locale: string): Promise<OccupationLabels> {
         }
         case 'pt-BR':
             return { ...en, ...(await import('./pt-BR.json')).default }
+        case 'zh-Hans':
+            return { ...en, ...(await import('./zh-Hans.json')).default }
         default:
             return en
     }

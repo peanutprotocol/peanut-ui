@@ -345,8 +345,8 @@
 
     /* fonts (v3 fontFamily port; next/font vars injected in layout) */
     --font-sans:
-        var(--font-roboto), ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+        var(--font-roboto), ui-sans-serif, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC',
+        'Noto Sans SC', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 
     /* v3 fontSize overrides + the text-h* scale */
     --text-0: 0px;
@@ -519,8 +519,8 @@
 
 @utility font-roboto {
     font-family:
-        var(--font-roboto), ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+        var(--font-roboto), ui-sans-serif, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC',
+        'Noto Sans SC', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
 }
 @utility font-knerd-outline {
     font-family:
@@ -874,6 +874,20 @@
         --sr-step: 500ms;
         --sr-seam: 300ms;
         --sr-ease-step: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    /* Full-stage copy grows upward from the footer. Keep the illustration clear of enlarged text. */
+    [data-setup-splash] {
+        container: setup-splash / size;
+    }
+    @container setup-splash (height < 38rem) {
+        [data-setup-art-box] {
+            translate: 0 -3rem;
+        }
+    }
+    @container setup-splash (height < 26rem) or (width < 18rem) {
+        [data-setup-art-box] {
+            display: none;
+        }
     }
     /* the 320x568 check phone (and any phone that short or that narrow) */
     @media (max-height: 600px), (max-width: 340px) {

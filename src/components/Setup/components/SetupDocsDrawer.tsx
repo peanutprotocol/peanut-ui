@@ -1,6 +1,7 @@
 'use client'
 
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
+import { type HelpLocale, toHelpLocale } from '@/components/Global/appHelpTypes'
 import DocsLink from '@/components/Global/DocsLink'
 import { createContext, useContext, useRef, useState, type ReactNode } from 'react'
 import { useLocale } from 'next-intl'
@@ -8,7 +9,6 @@ import { useSignupControl } from '@/features/setup/useSignupControl'
 
 export type SetupDocKind = 'terms' | 'privacy' | 'account-recovery' | 'passkeys'
 type SetupDoc = { title: string; content: ReactNode }
-type HelpLocale = 'en' | 'es-419' | 'es-ar' | 'pt-br'
 
 export interface SetupDocuments {
     terms: SetupDoc
@@ -21,18 +21,13 @@ const SetupDocsContext = createContext<
     ((kind: SetupDocKind, onClose?: () => void, onLink?: () => void) => void) | null
 >(null)
 
-const helpLocale = (locale: string): HelpLocale => {
-    const normalized = locale.toLowerCase()
-    return normalized === 'es-ar' || normalized === 'es-419' || normalized === 'pt-br' ? normalized : 'en'
-}
-
 /** The content is compiled from the public MDX source at build time, so the
  * native static export can open it without leaving setup or needing a network. */
 export function SetupDocsProvider({ children, documents }: { children: ReactNode; documents: SetupDocuments }) {
     const [active, setActive] = useState<SetupDocKind | null>(null)
     const onCloseRef = useRef<(() => void) | undefined>(undefined)
     const onLinkRef = useRef<(() => void) | undefined>(undefined)
-    const locale = helpLocale(useLocale())
+    const locale = toHelpLocale(useLocale())
     const document = active
         ? active === 'terms' || active === 'privacy'
             ? documents[active]

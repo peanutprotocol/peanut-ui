@@ -107,7 +107,7 @@ describe('statement downloads', () => {
     })
 
     // the API accepts exactly these four values, so each one must reach it unchanged
-    it.each(['en', 'es-419', 'es-AR', 'pt-BR'] as const)(
+    it.each(['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'] as const)(
         'asks for the file in %s on the web and on native',
         async (locale) => {
             fetchMock.mockResolvedValue(pdfResponse())

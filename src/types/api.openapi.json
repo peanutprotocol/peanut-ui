@@ -38116,6 +38116,12 @@
 										"pt-BR"
 									],
 									"type": "string"
+								},
+								{
+									"enum": [
+										"zh-Hans"
+									],
+									"type": "string"
 								}
 							]
 						}

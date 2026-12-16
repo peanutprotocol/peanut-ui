@@ -17,6 +17,7 @@ export const CRISP_LOCALE_BY_APP_LOCALE: Record<AppLocale, string> = {
     'es-419': 'es',
     'es-AR': 'es',
     'pt-BR': 'pt-br',
+    'zh-Hans': 'zh',
 }
 
 /* Handshake message types between SupportDrawer and the crisp-proxy iframe.

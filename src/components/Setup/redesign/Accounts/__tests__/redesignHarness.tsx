@@ -21,6 +21,7 @@ import en from '@/i18n/app/messages/en.json'
 import es419 from '@/i18n/app/messages/es-419.json'
 import esAR from '@/i18n/app/messages/es-AR.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
+import zhHans from '@/i18n/app/messages/zh-Hans.json'
 
 type Messages = typeof en
 
@@ -33,6 +34,8 @@ export function messagesFor(locale: AppLocale): Messages {
             return deepMerge(en, es419 as DeepPartial<Messages>)
         case 'es-AR':
             return deepMerge(deepMerge(en, es419 as DeepPartial<Messages>), esAR as DeepPartial<Messages>)
+        case 'zh-Hans':
+            return deepMerge(en, zhHans as DeepPartial<Messages>)
         case 'pt-BR':
             return deepMerge(en, ptBR as DeepPartial<Messages>)
     }

@@ -25,6 +25,7 @@ const SCREENS: Record<string, string> = {
     'home-send-drawer': '[role="dialog"]',
     'home-request-drawer': '[role="dialog"]',
     send: 'body',
+    'paperwork-verification-add-bank-money': '[data-testid="verify-pick-actingAsIntermediary"]',
 }
 
 test.describe.configure({ mode: 'parallel' })

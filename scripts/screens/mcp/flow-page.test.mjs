@@ -9,7 +9,7 @@ const input = { title: 'Registration', flows: [{ title: 'Start', items: [{ id: '
 
 test('frozen Flow Page contract through collection Worker and actual v2 MCP HTTP handler', async () => {
     const f = fixture()
-    // The generic contract uses fixture aliases. Peanut supports en/es-419/es-AR/pt-BR.
+    // The generic contract uses fixture aliases for Spanish and Portuguese.
     const toProductLocale = (locale) => ({ fr: 'es-419', pt: 'pt-BR' })[locale] ?? locale
     const toContractLocale = (locale) => ({ 'es-419': 'fr', 'pt-BR': 'pt' })[locale] ?? locale
     const argumentsFor = (value) => ({ ...value, locales: value.locales?.map(toProductLocale) })
@@ -219,17 +219,52 @@ test('Access-authenticated creation rejects cross-origin and non-JSON requests',
     assert.equal(sameOrigin.status, 201)
 })
 
+test('create_collection accepts all supported locales together', async () => {
+    const f = fixture()
+    for (const locale of COLLECTION_LOCALES) f.seed({ screenId: 'screen-a', locale })
+    const { envelope } = await f.call('tools/call', {
+        params: {
+            name: 'create_collection',
+            arguments: { title: 'Registration', locales: COLLECTION_LOCALES, items: [{ id: 'screen-a' }] },
+        },
+    })
+    assert.ok(!envelope.error && !envelope.result.isError, JSON.stringify(envelope))
+    const { collection } = JSON.parse(envelope.result.content[0].text)
+    assert.deepEqual((await f.read(collection.id)).locales, COLLECTION_LOCALES)
+})
+
 test('the four-locale 100-screen matrix checks all 800 assets with no more than six concurrent heads', async () => {
+    const f = fixture()
+    const items = Array.from({ length: 100 }, (_, index) => ({ id: 'screen-' + index }))
+    // Exactly 800 assets exercises the upper bound for individual HEAD requests.
+    const locales = COLLECTION_LOCALES.slice(0, 4)
+    for (const locale of locales) {
+        for (const { id } of items) f.seed({ screenId: id, locale, separateThumbnail: true })
+    }
+    const response = await f.request('/v1/flow-pages', {
+        body: { ...input, locales, flows: [{ title: 'All screens', items }] },
+    })
+    assert.equal(response.status, 201)
+    assert.deepEqual(f.assetChecks(), { headCount: 800, peakHeads: 6 })
+    assert.equal(f.manifestCount(), 1)
+})
+
+test('the full locale matrix lists assets and rejects a missing Chinese thumbnail', async () => {
     const f = fixture()
     const items = Array.from({ length: 100 }, (_, index) => ({ id: 'screen-' + index }))
     for (const locale of COLLECTION_LOCALES) {
         for (const { id } of items) f.seed({ screenId: id, locale, separateThumbnail: true })
     }
-    const response = await f.request('/v1/flow-pages', {
-        body: { ...input, locales: COLLECTION_LOCALES, flows: [{ title: 'All screens', items }] },
-    })
+    const body = { ...input, locales: COLLECTION_LOCALES, flows: [{ title: 'All screens', items }] }
+    const response = await f.request('/v1/flow-pages', { body })
     assert.equal(response.status, 201)
-    assert.deepEqual(f.assetChecks(), { headCount: 800, peakHeads: 6 })
+    assert.ok(f.assetListings() > 0)
+    assert.equal(f.assetChecks().headCount, 0)
+    const page = await f.read((await response.json()).id)
+    f.objects.delete('assets/' + page.items.at(-1).variants['zh-Hans'].thumbnail)
+    const rejected = await f.request('/v1/flow-pages', { body })
+    assert.equal(rejected.status, 400)
+    assert.match((await rejected.json()).error, /screen-99.*not published in zh-Hans/)
     assert.equal(f.manifestCount(), 1)
 })
 

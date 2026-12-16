@@ -11,7 +11,9 @@ describe('hosted KYC preparation copy', () => {
         // no number of minutes (ui#3465), but the reviewer caveat stays: a
         // hosted check a person reviews takes days, not minutes
         expect(prep.howLong.hosted).not.toMatch(/\d+\s*(minutes|minutos)/)
-        expect(prep.howLong.hosted).toMatch(/1 (to|a) 3 (business days|días hábiles|dias úteis)/)
+        expect(prep.howLong.hosted).toMatch(
+            locale === 'zh-Hans' ? /1到3个工作日/ : /1 (to|a) 3 (business days|días hábiles|dias úteis)/
+        )
         expect(prep.howLong.hosted.length).toBeGreaterThan(40)
     })
 

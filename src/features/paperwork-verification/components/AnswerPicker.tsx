@@ -128,14 +128,21 @@ export const SentencePill = forwardRef<
             data-testid={`verify-pick-${field.key}`}
             className={twMerge(
                 'inline-flex w-fit max-w-[calc(100vw_-_8.5rem)] min-w-0 align-middle',
-                field.key === 'actingAsIntermediary' && 'ms-0',
+                // This standalone answer can use the full line. Truncation can hide who the user represents.
+                field.key === 'actingAsIntermediary' && 'mx-0 h-auto min-h-9 max-w-full py-1',
                 (field.kind === 'place' || field.kind === 'text') && 'ph-mask ph-sensitive',
                 props.className
             )}
             icon={<Leading field={field} value={value} size="xs" />}
             iconContainerClassName="size-6"
         >
-            <span className="block min-w-0 truncate" title={shown}>
+            <span
+                className={twMerge(
+                    'block min-w-0',
+                    field.key === 'actingAsIntermediary' ? 'wrap-anywhere whitespace-normal' : 'truncate'
+                )}
+                title={shown}
+            >
                 {shown}
             </span>
             <Icon name="chevron-down" size={20} className="shrink-0" />

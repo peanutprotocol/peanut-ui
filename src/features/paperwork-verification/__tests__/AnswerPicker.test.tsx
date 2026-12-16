@@ -9,6 +9,8 @@ import { AnswerPicker, SentencePill } from '../components/AnswerPicker'
 it.each([
     ['yes', 'On behalf of others'],
     ['no', 'Only for myself'],
+    ['no', '不代他人转账'],
+    ['yes', '会代他人转账'],
 ])('removes the starting inset for the standalone intermediary pill (%s)', (value, shown) => {
     const field: PaperworkVerificationField = {
         key: 'actingAsIntermediary',
@@ -27,7 +29,8 @@ it.each([
             />
         </>
     )
-    expect(screen.getByRole('button', { name: `Who you send money for: ${shown}` })).toHaveClass('ms-0')
+    expect(screen.getByRole('button', { name: `Who you send money for: ${shown}` })).toHaveClass('mx-0', 'max-w-full')
+    expect(screen.getAllByTitle(shown)[0]).not.toHaveClass('truncate')
     expect(screen.getByRole('button', { name: 'Income: $25,000–$49,999' })).not.toHaveClass('ms-0')
 })
 
