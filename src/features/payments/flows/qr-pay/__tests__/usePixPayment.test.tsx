@@ -43,12 +43,16 @@ jest.mock('@/hooks/wallet/usePreparedSpend', () => ({ usePreparedSpend: () => mo
 const mockPreview = jest.fn()
 const mockOpen = jest.fn()
 const mockReport = jest.fn()
+const mockCancelPayment = jest.fn((_intentId: string, _init?: unknown) =>
+    Promise.resolve({ status: 'CANCELLED', cancelled: true })
+)
 const mockRead = jest.fn()
 jest.mock('@/services/pix', () => ({
     pixApi: {
         previewPayment: (request: unknown) => mockPreview(request),
         openPayment: (request: unknown) => mockOpen(request),
         reportPaymentFunding: (intentId: string, hash: string) => mockReport(intentId, hash),
+        cancelPayment: (intentId: string, init?: unknown) => mockCancelPayment(intentId, init),
         readPayment: (intentId: string) => mockRead(intentId),
     },
 }))
@@ -1541,4 +1545,134 @@ describe('usePixPayment', () => {
             expect(mockRead).toHaveBeenCalledTimes(1)
         }
     )
+})
+
+describe('usePixPayment: cancelling an unsigned QR payment on leave or amount change (TASK-26007)', () => {
+    const cancelError = () => Object.assign(new Error('User cancelled'), { name: 'NotAllowedError' })
+    let qc: QueryClient
+    const wrap = ({ children }: { children: ReactNode }) => (
+        <NuqsTestingAdapter>
+            <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+        </NuqsTestingAdapter>
+    )
+
+    beforeEach(() => {
+        jest.clearAllMocks()
+        localStorage.clear()
+        qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        mockPreview.mockResolvedValue(FIXED)
+        mockOpen.mockResolvedValue(opened())
+    })
+
+    it('keeps the open payment while staying on screen to retry, and cancels on unmount after passkey dismissal', async () => {
+        mockSendTransactions.mockRejectedValueOnce(cancelError())
+        const { result, unmount } = renderHook(
+            () =>
+                usePixPayment({
+                    brCode: FIXED_CODE,
+                    timestamp: '1',
+                    enabled: true,
+                    canStart: true,
+                    amountBrl: undefined,
+                    minimumBrl: '5',
+                }),
+            { wrapper: wrap }
+        )
+        await waitFor(() => expect(result.current.reviewed).toEqual(FIXED))
+
+        await act(async () => {
+            await result.current.pay()
+        })
+        expect(result.current.phase).toBe('idle')
+        expect(mockCancelPayment).not.toHaveBeenCalled()
+
+        unmount()
+        expect(mockCancelPayment).toHaveBeenCalledTimes(1)
+        expect(mockCancelPayment).toHaveBeenCalledWith('pay-1', { keepalive: true })
+    })
+
+    it('never cancels when a second tap signs and sends', async () => {
+        mockSendTransactions
+            .mockRejectedValueOnce(cancelError())
+            .mockResolvedValueOnce({ receipt: { transactionHash: MINED, status: 'success', logs: [] } })
+        const { result, unmount } = renderHook(
+            () =>
+                usePixPayment({
+                    brCode: FIXED_CODE,
+                    timestamp: '1',
+                    enabled: true,
+                    canStart: true,
+                    amountBrl: undefined,
+                    minimumBrl: '5',
+                }),
+            { wrapper: wrap }
+        )
+        await waitFor(() => expect(result.current.reviewed).toEqual(FIXED))
+
+        await act(async () => {
+            await result.current.pay()
+        })
+        await act(async () => {
+            await result.current.pay()
+        })
+        expect(result.current.phase).toBe('sent')
+        unmount()
+        expect(mockCancelPayment).not.toHaveBeenCalled()
+    })
+
+    it('never cancels on unmount after an ambiguous MAYBE_SENT send error', async () => {
+        mockSendTransactions.mockRejectedValueOnce(new Error('network timeout after sign'))
+        const { result, unmount } = renderHook(
+            () =>
+                usePixPayment({
+                    brCode: FIXED_CODE,
+                    timestamp: '1',
+                    enabled: true,
+                    canStart: true,
+                    amountBrl: undefined,
+                    minimumBrl: '5',
+                }),
+            { wrapper: wrap }
+        )
+        await waitFor(() => expect(result.current.reviewed).toEqual(FIXED))
+
+        await act(async () => {
+            await result.current.pay()
+        })
+        unmount()
+        expect(mockCancelPayment).not.toHaveBeenCalled()
+    })
+
+    it('cancels the unsigned open payment when the user edits the amount on an open-amount QR', async () => {
+        const openDisplay = display('25.00', '5.000000', false)
+        mockPreview.mockImplementation((req: { amountBrl?: string }) =>
+            req.amountBrl
+                ? Promise.resolve(openDisplay)
+                : Promise.reject(refusal(400, { code: 'PAYMENT_DESTINATION_MISSING_AMOUNT' }))
+        )
+        mockOpen.mockResolvedValue(opened(openDisplay, 'pay-open-1'))
+        mockSendTransactions.mockRejectedValueOnce(cancelError())
+
+        const { result, rerender } = renderHook(
+            ({ amountBrl }: { amountBrl: string }) =>
+                usePixPayment({
+                    brCode: OPEN_CODE,
+                    timestamp: '1',
+                    enabled: true,
+                    canStart: true,
+                    amountBrl,
+                    minimumBrl: '5',
+                }),
+            { initialProps: { amountBrl: '25' }, wrapper: wrap }
+        )
+        await waitFor(() => expect(result.current.reviewed).toEqual(openDisplay), { timeout: 3000 })
+
+        await act(async () => {
+            await result.current.pay()
+        })
+        expect(mockCancelPayment).not.toHaveBeenCalled()
+
+        rerender({ amountBrl: '40' })
+        await waitFor(() => expect(mockCancelPayment).toHaveBeenCalledWith('pay-open-1', { keepalive: true }))
+    })
 })

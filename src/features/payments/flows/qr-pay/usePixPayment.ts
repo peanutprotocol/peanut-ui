@@ -307,15 +307,38 @@ export function usePixPayment({
     // a lapsed quote needs a payment of its own: a new key (API-CONTRACT-M4 §2.2)
     const [keyGeneration, setKeyGeneration] = useState(0)
     const latestPhase = useRef<PayPhase>('idle')
+    const unmountedRef = useRef(false)
+    const unsignedIntentIdRef = useRef<string | null>(null)
+    const cancelledIntentIdsRef = useRef<Set<string>>(new Set())
     const moveTo = useCallback((next: PayPhase) => {
         latestPhase.current = next
         setPhase(next)
     }, [])
+
+    /** Fire-and-forget, deduped cancel for an open QR payment that surely sent nothing (TASK-26007). */
+    const cancelUnsignedPayment = useCallback((explicitId?: string | null) => {
+        const target = explicitId ?? unsignedIntentIdRef.current
+        if (!target) return
+        if (unsignedIntentIdRef.current === target) unsignedIntentIdRef.current = null
+        if (cancelledIntentIdsRef.current.has(target)) return
+        cancelledIntentIdsRef.current.add(target)
+        void pixApi.cancelPayment(target, { keepalive: true }).catch(() => undefined)
+    }, [])
+
     useEffect(() => {
+        unmountedRef.current = false
+        return () => {
+            unmountedRef.current = true
+            cancelUnsignedPayment()
+        }
+    }, [cancelUnsignedPayment])
+
+    useEffect(() => {
+        cancelUnsignedPayment()
         setError(null)
         setNotice(null)
         setHeld(null)
-    }, [typedBrl])
+    }, [typedBrl, brCode, cancelUnsignedPayment])
 
     const { mutateAsync: sendDeposit } = useMutation({
         // the pay routes' key for one balance-decreasing payment, so no second one starts while it is pending
@@ -343,10 +366,11 @@ export function usePixPayment({
     type SendOutcome = { result: Awaited<ReturnType<typeof sendDeposit>> } | { caught: unknown }
 
     const restartQuote = useCallback(() => {
+        cancelUnsignedPayment()
         setKeyGeneration((generation) => generation + 1)
         setHeld(null)
         void queryClient.invalidateQueries({ queryKey: ['pix-pay-preview', brCode] })
-    }, [queryClient, brCode])
+    }, [cancelUnsignedPayment, queryClient, brCode])
 
     // The review's preparation (TASK-25863): the tap of a prepared review asks the passkey at once.
     const preparation = usePixPreparation({
@@ -479,6 +503,7 @@ export function usePixPayment({
                     tags: flowTags('sign-request'),
                     extra: { intentId: opened.intentId, kind: opened.sign.kind },
                 })
+                cancelUnsignedPayment(opened.intentId)
                 finish('failed')
                 moveTo('idle')
                 setError(tPix('unavailable'))
@@ -489,6 +514,11 @@ export function usePixPayment({
 
         // nothing is signed until the user taps Pay on the new figures
         const hold = (opened: PixPayOpened) => {
+            if (unmountedRef.current) {
+                cancelUnsignedPayment(opened.intentId)
+                return
+            }
+            unsignedIntentIdRef.current = opened.intentId
             finish('cancelled')
             setHeld(opened)
             setNotice(t('reviewUpdatedQuote'))
@@ -498,6 +528,7 @@ export function usePixPayment({
         // From here a deposit may leave the wallet. The URL names the payment, so a reload reads it
         // instead of offering Pay again, and the device mark says it may have been sent.
         const markMaybeSent = (opened: SignableOpened) => {
+            if (unsignedIntentIdRef.current === opened.intentId) unsignedIntentIdRef.current = null
             moveTo('signing')
             markDepositMaybeSent(opened.intentId)
             void setIntentId(opened.intentId)
@@ -533,6 +564,11 @@ export function usePixPayment({
                     reportSignature(cancelled ? 'cancelled' : 'failed')
                     finish(cancelled ? 'cancelled' : 'failed')
                     clearDepositMaybeSent(opened.intentId)
+                    if (unmountedRef.current) {
+                        cancelUnsignedPayment(opened.intentId)
+                    } else {
+                        unsignedIntentIdRef.current = opened.intentId
+                    }
                     void setIntentId(null)
                     setSignedUsd(null)
                     setOpenedProvider(null)
@@ -577,6 +613,7 @@ export function usePixPayment({
             let released = null as SignableOpened | null
             const gate = async () => {
                 const reply = await answer
+                if (unmountedRef.current) throw new PreparedPaymentRefusedError()
                 if ('caught' in reply) throw reply.caught
                 const { opened } = reply
                 if (
@@ -611,11 +648,16 @@ export function usePixPayment({
             const reply = await answer
             if ('caught' in reply) return refused(reply.caught)
             const { opened } = reply
+            if (unmountedRef.current) {
+                cancelUnsignedPayment(opened.intentId)
+                return
+            }
             if (!signable(opened)) return
             // a retried key's earlier payment, or figures that moved: the next tap signs it in today's order
             if (!fundsPreparedCommitment(taken.sign, opened.sign) || quoteMovedAgainstUser(display, opened.display))
                 return hold(opened)
             // the open made this payment: the next tap opens it again under the same key and signs it
+            unsignedIntentIdRef.current = opened.intentId
             const cancelled = 'caught' in sent && isUserCancellation(sent.caught)
             reportSignature(cancelled ? 'cancelled' : 'failed')
             finish(cancelled ? 'cancelled' : 'failed')
@@ -629,11 +671,16 @@ export function usePixPayment({
         if (!holding) reportLock(answer)
         if ('caught' in answer) return refused(answer.caught)
         const { opened } = answer
+        if (unmountedRef.current) {
+            cancelUnsignedPayment(opened.intentId)
+            return
+        }
         if (!signable(opened)) return
         if (!holding && quoteMovedAgainstUser(display, opened.display)) return hold(opened)
         const { sign } = opened
         // the bridge quote lives minutes; a deposit on an expired commitment is not bridged
         if (!(Date.parse(sign.quoteExpiresAt) > Date.now())) {
+            cancelUnsignedPayment(opened.intentId)
             finish('failed')
             restartQuote()
             moveTo('idle')
@@ -668,6 +715,7 @@ export function usePixPayment({
         sendDeposit,
         toFriendlyError,
         warmSpend,
+        cancelUnsignedPayment,
     ])
 
     // ---- the outcome ---------------------------------------------------------------------------
