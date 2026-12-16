@@ -598,6 +598,12 @@ export const ANALYTICS_EVENTS = {
     // Deletion refused because the account still holds funds — the user was sent
     // to move the money out first.
     DELETE_ACCOUNT_BLOCKED_BALANCE: 'delete_account_blocked_balance',
+    // A log-in found a self-deleted account inside its 30-day window (TASK-26084). Each carries
+    // `surface` (landing | signup); FAILED also carries `reason` (invalid_token | not_restorable | network).
+    ACCOUNT_RESTORE_OFFERED: 'account_restore_offered',
+    ACCOUNT_RESTORE_STARTED: 'account_restore_started',
+    ACCOUNT_RESTORE_SUCCEEDED: 'account_restore_succeeded',
+    ACCOUNT_RESTORE_FAILED: 'account_restore_failed',
 
     // ── Web-to-native app migration ──
     // Funnel: modal_shown(migration_download) → store_cta_clicked / qr_shown
