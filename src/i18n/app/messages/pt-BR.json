@@ -121,9 +121,9 @@
             "addMoneyRoutesNoBank": "Cripto de qualquer carteira",
             "verifyIdentity": "Verificar identidade",
             "verifyIdentityNote": "Verificação única",
-            "verifyIdentityDepositFirst": "Após o depósito de {amount}",
+            "verifyIdentityDepositFirst": "Após adicionar {amount}",
             "verifyIdentityDepositMore": "Após mais {left}",
-            "verifyIdentityPaymentFirst": "Após um pagamento único de {amount}",
+            "verifyIdentityPaymentFirst": "Após pagar {amount} ao Peanut",
             "addMoneyGateNote": "{amount} desbloqueiam a conta",
             "addMoneyGateMore": "Mais {left} desbloqueiam a conta",
             "firstPaymentCardNote": "Peça o cartão ou use QR",
@@ -1320,23 +1320,23 @@
         },
         "kycGate": {
             "deposit": {
-                "title": "Adicione {amount} primeiro",
+                "title": "Adicione {amount} para desbloquear",
                 "titleMore": "Adicionar mais {left}",
-                "body": "Como muita gente entrou recentemente, estamos pedindo temporariamente um depósito antes de desbloquear sua conta.",
-                "line": "O dinheiro é seu. Ele fica no seu saldo.",
-                "cta": "Adicionar {amount}",
-                "ctaMore": "Adicionar mais {left}"
+                "body": "O dinheiro entra no seu saldo e continua sendo seu.",
+                "line": "Gaste ou envie quando quiser.",
+                "cta": "Adicionar dinheiro",
+                "sendAtLeast": "Após as taxas, pelo menos {amount} devem entrar no seu saldo."
             },
             "payment": {
-                "title": "Pague {amount} primeiro",
-                "body": "Como muita gente entrou recentemente, estamos pedindo temporariamente um pagamento único antes de desbloquear sua conta.",
-                "line": "Um pagamento único de {amount}.",
-                "cta": "Pagar {amount}"
+                "title": "Pague {amount} para desbloquear",
+                "body": "Pagamento único ao Peanut. Não é depósito e não entra no saldo.",
+                "line": "Peça reembolso se a verificação for recusada ou se encerrar a conta.",
+                "cta": "Pagar ao Peanut"
             },
             "unlocked": {
                 "title": "Conta desbloqueada",
                 "depositBody": "Os {amount} estão no seu saldo e continuam sendo seus.",
-                "paymentBody": "O pagamento único de {amount} foi concluído. Obrigado.",
+                "paymentBody": "Pagamento de {amount} ao Peanut concluído.",
                 "next": "Próximo passo: verificação única de identidade."
             },
             "checkout": {
@@ -1349,7 +1349,7 @@
                 "retry": "Tentar de novo",
                 "payFailed": "O pagamento falhou. Tente novamente.",
                 "terminalFailed": "O pagamento falhou. Fale com o suporte.",
-                "sendAtLeast": "Envie pelo menos {amount}; um pouco mais tudo bem.",
+                "sendAtLeast": "O Peanut deve receber pelo menos {amount} após as taxas.",
                 "processingTitle": "Processando o pagamento",
                 "processingBody": "Confirmando seu pagamento."
             },
@@ -2366,15 +2366,16 @@
             "supportedTokensInline": "Tokens compatíveis:",
             "tokenOnlyOnNetwork": "Somente na rede {network}",
             "euroTokenOnlyOnNetwork": "Somente na rede {network}. Convertido pela taxa de mercado.",
-            "sendExtraForFees": "Envie um pouco a mais se sua carteira ou a rede cobrar uma taxa.",
+            "sendAsk": "Confira se {amount} vão entrar no seu saldo após as taxas.",
+            "sendExtraForFees": "Leve em conta a taxa que a carteira pode descontar.",
             "supportedEvmNetworks": "Redes EVM compatíveis",
             "evmNetworks": "redes EVM",
             "selectNetworkType": "Selecione o tipo de rede",
             "warningTitle": "Envie somente para redes compatíveis",
             "warningDescription": "O token ou a rede errados podem causar perda permanente.",
-            "minDepositFor": "Depósito mínimo para {network}:",
+            "minDepositFor": "Mínimo recebido em {network}:",
             "maxDepositFor": "Depósito máximo para {network}:",
-            "minDepositForLabel": "Depósito mínimo para {network}",
+            "minDepositForLabel": "Mínimo recebido em {network}",
             "maxDepositForLabel": "Depósito máximo para {network}",
             "bridgingVarianceNote": "Os depósitos passam por ponte até a Arbitrum e podem variar um pouco (±0,1%).",
             "bridgingVarianceNoteEvm": "Depósitos de USDC na Arbitrum são creditados pelo valor total. Depósitos de outras redes ou tokens passam por ponte e podem variar um pouco (±0,1%).",
@@ -4370,7 +4371,7 @@
                 "selfie": "Tire uma selfie rápida",
                 "review": "Passe por uma revisão segura",
                 "addGateDeposit": "Adicione {amount} ao seu saldo",
-                "payGateFee": "Pague {amount} para desbloquear",
+                "payGateFee": "Pagar {amount} ao Peanut",
                 "done": "Concluído",
                 "verifiedNote": "Agora escolha como você quer pagar e receber.",
                 "followUp": {
@@ -4556,7 +4557,8 @@
             "bridge_processing_slow": "Está demorando mais que o normal. Nosso parceiro de pagamentos ainda está analisando seus dados. Fale com o suporte e a gente confere.",
             "questions_missing": "Responda mais uma pergunta para terminar de configurar.",
             "bridge_region_unavailable": "Nosso parceiro de pagamentos não oferece esta conta onde você mora. Suas outras contas e seus fundos no Peanut não são afetados.",
-            "bridge_id_photo_replica": "A foto do seu documento parecia uma foto de uma tela ou uma cópia. Tire uma nova foto do seu documento físico."
+            "bridge_id_photo_replica": "A foto do seu documento parecia uma foto de uma tela ou uma cópia. Tire uma nova foto do seu documento físico.",
+            "bridge_id_type_unsupported": "Nosso provedor não aceita este tipo de documento para contas bancárias. Verifique de novo com seu passaporte."
         }
     },
     "recoverFunds": {
@@ -5325,6 +5327,8 @@
             "countriesPitch": "Escolha um país",
             "badgeSetUp": "Configurar",
             "badgeNotOffered": "Não disponível",
+            "partnerHeld": "Em nome do nosso parceiro",
+            "oneTimeTransfer": "Transferência única",
             "accountCounter": "{used} de {cap} usadas",
             "accountCounterOverCap": "{used} contas",
             "accountLimitWhy": "Manter cada conta aberta custa dinheiro pra gente, e não cobramos nada por isso.",

@@ -86,7 +86,7 @@ export function DrawerCryptoDepositView({
     const t = useTranslations('card.addMoney')
     const tCrypto = useTranslations('addMoney.crypto')
     const tAdd = useTranslations('addMoney')
-    const tGate = useTranslations('setupRedesign.kycGate.checkout')
+    const tGate = useTranslations('setupRedesign.kycGate.deposit')
     const tCommon = useTranslations('common')
     const queryClient = useQueryClient()
     const { openSupportWithMessage } = useModalsContext()
@@ -592,26 +592,19 @@ export function DrawerCryptoDepositView({
             {/* the amount first: at 375px the QR and the warning push anything below out of sight */}
             {ask && gapUsd && (
                 <div className="flex w-full flex-col gap-1" data-testid="card-add-money-ask">
-                    {place === 'kyc_gate' && !ask.raisedToMinimum ? (
-                        <p className="text-body-m-semibold text-foreground-primary">
-                            {tGate('sendAtLeast', { amount: usd(ask.askUsd) })}
+                    <p className="text-body-m-semibold text-foreground-primary">
+                        {place === 'kyc_gate' && ask.askUsd === gapUsd && ask.askUsd !== data.maxDepositLimitUsd
+                            ? tGate('sendAtLeast', { amount: usd(ask.askUsd) })
+                            : tCrypto('sendAsk', { amount: usd(ask.askUsd) })}
+                    </p>
+                    {ask.raisedToMinimum && (
+                        <p className="text-body-s text-foreground-secondary">
+                            {t('raisedToMinimum', {
+                                network: familyLabel,
+                                minimum: usd(ask.askUsd),
+                                extra: usd(cents(ask.askUsd - gapUsd)),
+                            })}
                         </p>
-                    ) : (
-                        <>
-                            <p className="text-body-m-semibold text-foreground-primary">
-                                {t('sendAsk', { amount: usd(ask.askUsd) })}
-                            </p>
-                            {ask.raisedToMinimum && (
-                                <p className="text-body-s text-foreground-secondary">
-                                    {t('raisedToMinimum', {
-                                        network: familyLabel,
-                                        minimum: usd(ask.askUsd),
-                                        extra: usd(cents(ask.askUsd - gapUsd)),
-                                    })}
-                                </p>
-                            )}
-                            <p className="text-body-s text-foreground-secondary">{tCrypto('sendExtraForFees')}</p>
-                        </>
                     )}
                 </div>
             )}
@@ -626,6 +619,13 @@ export function DrawerCryptoDepositView({
             />
             <Callout priority="attention" title={t('networkOnlyTitle', { network: networkLabel })}>
                 <div className="flex flex-col gap-2">
+                    {!ask && data.minDepositLimitUsd > 0 && (
+                        <div>
+                            {tCrypto('minDepositFor', { network: familyLabel })}{' '}
+                            {usd(cryptoAskUsd(0, data.minDepositLimitUsd).askUsd)}
+                            <p>{tCrypto('sendExtraForFees')}</p>
+                        </div>
+                    )}
                     <p>{tCrypto('warningDescription')}</p>
                     <SupportedTokensRow network={network} stacked />
                 </div>

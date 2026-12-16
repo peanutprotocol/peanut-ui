@@ -1,3 +1,4 @@
+import { accountHolder } from '@/features/deposit-accounts/accountHolder'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import { actionSummaryKey, type ActionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
@@ -53,16 +54,6 @@ export interface AccountRow {
     /** specific imperative label key for the step (`verification.actionSummary.*`) */
     actionSummary?: ActionSummaryKey | null
 }
-
-/**
- * The currencies whose account the provider holds for the user, in its own name; the accounts of every
- * other currency carry their owner's name. A fact about the provider's product (mono design/design.md,
- * the Accounts drawer, records how it was checked). The API states the name only once an account exists
- * (`matching.nameOnAccount`), so the "?" uses this list for an account not opened yet and the account's
- * own answer wherever the API gives one. Change it when the provider changes how it names a currency's
- * accounts.
- */
-const PROVIDER_NAMED_CURRENCIES: readonly string[] = ['GBP']
 
 export interface AccountHolders {
     user: string[]
@@ -239,12 +230,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     const livesInArgentina = input.residenceIso2s.some((iso2) => iso2.toUpperCase() === 'AR')
     const arsPay = livesInArgentina ? null : offeredStatusWord(report.qr)
 
-    // the account's own answer first; the provider's usual naming where the API has none yet
-    const nameOn = (row: AccountRow): 'user' | 'provider' => {
-        const known = accounts[row.corridor]?.matching?.nameOnAccount
-        if (known === 'user' || known === 'provider') return known
-        return PROVIDER_NAMED_CURRENCIES.includes(row.currency) ? 'provider' : 'user'
-    }
+    const nameOn = (row: AccountRow) => accountHolder(row.currency, accounts[row.corridor]?.matching?.nameOnAccount)
     const words = mine.map((row) => row.word)
     // the wait's `since` is the currency's entry, as the one-account drawer reads it
     const late = (row: Pick<AccountRow, 'currency' | 'word'>) =>

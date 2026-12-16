@@ -844,15 +844,16 @@
         },
         "kycGate": {
             "deposit": {
-                "title": "Agregá {amount} primero"
+                "title": "Agregá {amount} para desbloquear",
+                "line": "Podés gastarlo o enviarlo cuando quieras."
             },
             "payment": {
-                "title": "Pagá {amount} primero"
+                "title": "Pagá {amount} para desbloquear",
+                "line": "Podés pedir un reembolso si rechazan tu verificación o cerrás tu cuenta."
             },
             "checkout": {
                 "payFailed": "El pago falló. Intentá de nuevo.",
                 "terminalFailed": "El pago falló. Contactá a soporte.",
-                "sendAtLeast": "Enviá al menos {amount}; un poco más está bien.",
                 "processingTitle": "Procesando el pago",
                 "processingBody": "Confirmando tu pago."
             }
@@ -1335,7 +1336,8 @@
             "bridgingVarianceNote": "Los depósitos se puentean a Arbitrum y pueden variar un poco (±0.1%).",
             "bridgingVarianceNoteEvm": "Los depósitos de USDC en Arbitrum se acreditan por el monto total. Los depósitos desde otras redes o tokens se puentean y pueden variar un poco (±0.1%).",
             "addressErrorDescription": "No se envió nada. Intentalo de nuevo: si el problema sigue, contactá a soporte.",
-            "sendExtraForFees": "Enviá un poco más si tu billetera o la red cobra una comisión."
+            "sendAsk": "Asegurate de que lleguen {amount} a tu saldo después de las comisiones.",
+            "sendExtraForFees": "Tené en cuenta la comisión que pueda descontar tu billetera."
         },
         "manteca": {
             "sendOnlyOwnAccountTitle": "Enviá solo desde una cuenta a tu nombre",
@@ -2007,7 +2009,6 @@
                 "selfie": "Sacate una selfie rápida",
                 "review": "Recibí una revisión segura",
                 "addGateDeposit": "Agregá {amount} a tu saldo",
-                "payGateFee": "Pagá {amount} para desbloquear",
                 "followUp": {
                     "cardAddress": "Agregá un comprobante de domicilio",
                     "cardIdentity": "Enviá el documento otra vez",
@@ -2113,7 +2114,8 @@
             "pep_documentation": "Como vos o alguien cercano a vos ocupa un cargo público, necesitamos una declaración jurada de tus bienes e ingresos, o un documento que muestre el origen de tu dinero.",
             "questions_missing": "Respondé una pregunta más para terminar de configurarlo.",
             "bridge_region_unavailable": "Nuestro socio de pagos no ofrece esta cuenta donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
-            "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Sacá una foto nueva de tu documento físico."
+            "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Sacá una foto nueva de tu documento físico.",
+            "bridge_id_type_unsupported": "Nuestro proveedor no acepta este tipo de documento para cuentas bancarias. Volvé a verificarte con tu pasaporte."
         }
     },
     "recoverFunds": {

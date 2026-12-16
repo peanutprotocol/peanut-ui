@@ -123,7 +123,7 @@
             "verifyIdentityNote": "一次性身份验证",
             "verifyIdentityDepositFirst": "充值 {amount} 后",
             "verifyIdentityDepositMore": "再充值 {left} 后",
-            "verifyIdentityPaymentFirst": "一次性支付 {amount} 后",
+            "verifyIdentityPaymentFirst": "向 Peanut 支付 {amount} 后",
             "addMoneyGateNote": "充值 {amount} 即可解锁账户",
             "addMoneyGateMore": "再充值 {left} 即可解锁账户",
             "firstPaymentCardNote": "获取卡片或扫码支付",
@@ -1320,23 +1320,23 @@
         },
         "kycGate": {
             "deposit": {
-                "title": "先充值 {amount}",
-                "titleMore": "再充值 {left}",
-                "body": "近期注册人数较多，暂时需要先充值才能解锁账户。",
-                "line": "充值金额以美元计。这笔钱会留在余额里，仍归你所有。",
-                "cta": "充值 {amount}",
-                "ctaMore": "再充值 {left}"
+                "title": "充值 {amount}（美元）解锁身份验证",
+                "titleMore": "再充值 {left}（美元）",
+                "body": "这笔钱会存入你的余额，仍归你所有。",
+                "line": "随时可以消费或转账。",
+                "cta": "充值",
+                "sendAtLeast": "扣除手续费后，你的余额至少要增加 {amount}。"
             },
             "payment": {
-                "title": "先支付 {amount}",
-                "body": "近期注册人数较多，目前需要先付款才能解锁账户。",
-                "line": "这是一次性付款，当前应付 {amount}（美元）。",
-                "cta": "支付 {amount}"
+                "title": "支付 {amount}（美元）解锁身份验证",
+                "body": "这是向 Peanut 支付的一次性付款，不是充值，不会计入你的余额。",
+                "line": "身份验证被拒或注销账户后，可申请退款。",
+                "cta": "向 Peanut 付款"
             },
             "unlocked": {
                 "title": "账户已解锁",
                 "depositBody": "{amount} 已计入余额，这笔钱仍归你所有。",
-                "paymentBody": "已收到你的一次性付款 {amount}，谢谢。",
+                "paymentBody": "已向 Peanut 支付 {amount}。",
                 "next": "下一步：完成一次身份验证。"
             },
             "checkout": {
@@ -1349,7 +1349,7 @@
                 "retry": "重试",
                 "payFailed": "付款失败，请重试。",
                 "terminalFailed": "付款失败，请联系客服。",
-                "sendAtLeast": "请至少转入 {amount}，多转一点也可以。",
+                "sendAtLeast": "扣除手续费后，Peanut 至少要收到 {amount}。",
                 "processingTitle": "正在处理付款",
                 "processingBody": "正在确认付款。"
             },
@@ -2366,15 +2366,16 @@
             "supportedTokensInline": "支持的代币：",
             "tokenOnlyOnNetwork": "仅限{network}",
             "euroTokenOnlyOnNetwork": "仅限{network}。按市场汇率兑换。",
-            "sendExtraForFees": "如果你的钱包或网络收取手续费，请多发送一点。",
+            "sendAsk": "扣除手续费后，请确保有 {amount} 存入你的余额。",
+            "sendExtraForFees": "请预留钱包可能扣除的手续费。",
             "supportedEvmNetworks": "支持的EVM网络",
             "evmNetworks": "EVM网络",
             "selectNetworkType": "选择网络类型",
             "warningTitle": "仅发送到支持的网络",
             "warningDescription": "代币或网络错误可能导致永久损失。",
-            "minDepositFor": "{network}最低充值额：",
+            "minDepositFor": "{network} 最低到账金额：",
             "maxDepositFor": "{network}最高充值额：",
-            "minDepositForLabel": "{network}最低充值额",
+            "minDepositForLabel": "{network} 最低到账金额",
             "maxDepositForLabel": "{network}最高充值额",
             "bridgingVarianceNote": "充值会跨链到Arbitrum，金额可能略有差异（±0.1%）。",
             "bridgingVarianceNoteEvm": "通过 Arbitrum 网络转入的 USDC 将全额到账。从其他网络转入或使用其他代币时，跨链兑换可能导致到账金额略有差异（±0.1%）。",
@@ -4370,7 +4371,7 @@
                 "selfie": "快速自拍一张",
                 "review": "进行安全审核",
                 "addGateDeposit": "向余额充值 {amount}",
-                "payGateFee": "一次性支付 {amount} 解锁账户",
+                "payGateFee": "向 Peanut 支付 {amount}（美元）",
                 "done": "完成",
                 "verifiedNote": "现在选择你希望如何付款和收款。",
                 "followUp": {
@@ -4556,7 +4557,8 @@
             "bridge_processing_slow": "这次比平时要久。我们的支付合作方仍在审核你的资料。请联系客服，我们会帮你跟进。",
             "questions_missing": "再回答一个问题即可完成设置。",
             "bridge_region_unavailable": "付款合作方在你的居住地不提供这类账户。你在 Peanut 的其他账户和资金不受影响。",
-            "bridge_id_photo_replica": "你的身份证件照片看起来像是屏幕翻拍或复印件。请重新拍摄实体身份证件的照片。"
+            "bridge_id_photo_replica": "你的身份证件照片看起来像是屏幕翻拍或复印件。请重新拍摄实体身份证件的照片。",
+            "bridge_id_type_unsupported": "我们的服务商不接受将此类身份证件用于银行账户。请使用护照重新验证。"
         }
     },
     "recoverFunds": {
@@ -5325,6 +5327,8 @@
             "countriesPitch": "选择一个国家/地区",
             "badgeSetUp": "设置",
             "badgeNotOffered": "不可用",
+            "partnerHeld": "以合作方名义开立",
+            "oneTimeTransfer": "一次性转账",
             "accountCounter": "已使用 {used}/{cap}",
             "accountCounterOverCap": "已使用 {used} 个账户",
             "accountLimitWhy": "维持每个账户会产生成本，但我们不会向你收取费用。",

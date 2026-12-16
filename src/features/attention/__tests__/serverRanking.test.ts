@@ -5,7 +5,7 @@
  */
 import { decide } from '../decide'
 import { ASKS } from '../registry'
-import { applyServerRanking, asServerAttention } from '../serverAttention'
+import { applyServerFacts, applyServerRanking, asServerAttention } from '../serverAttention'
 import type { AttentionAsk, JourneyState, Ledger, Session } from '../types'
 
 type Server = NonNullable<Parameters<typeof applyServerRanking>[1]>
@@ -269,4 +269,53 @@ describe('a server show for an ask the app is still loading', () => {
         expect(decide(state, ASKS, {}, baseSession).interrupt).toBeNull()
         expect(decide(state, serverTerms(), {}, baseSession).interrupt).toBeNull()
     })
+})
+
+test.each([
+    ['qr', 'first_payment', 'none', 'completed', 'done', 'show'],
+    ['none', 'completed', 'qr', 'first_payment', 'show', 'done'],
+])(
+    'Home keeps its %s route when the server only knows residence',
+    (route, step, remoteRoute, remoteStep, verdict, expected) => {
+        const onboarding = {
+            verify: 'done',
+            addMoneyDone: true,
+            firstPaymentDone: false,
+            firstPaymentRoute: route,
+            step,
+        }
+        const server = serverOf({
+            verdicts: { checklist: verdict },
+            facts: { onboarding: { ...onboarding, firstPaymentRoute: remoteRoute, step: remoteStep } },
+        })
+        const state = applyServerFacts(stateOf({ onboarding, activated: false }), server)
+        expect(state.onboarding).toEqual(onboarding)
+        expect(byId(applyServerRanking(ASKS, server), 'checklist')?.eligible(state)).toBe(expected)
+    }
+)
+
+test.each(['qr-payment', 'verify-for-qr', 'next-payment'] as const)(
+    'a server offer cannot force %s without a Home path',
+    (id) => {
+        const ranked = applyServerRanking(ASKS, serverOf({ verdicts: { [id]: 'show' } }))
+        expect(byId(ranked, id)?.eligible(stateOf())).toBe('ineligible')
+    }
+)
+
+test('a card-only next payment still has a destination outside QR countries', () => {
+    const state = stateOf({
+        cardOffer: { canSpendViaCard: true },
+        balance: { loaded: true, usd: 50 },
+        spendHistoryAvailable: true,
+    })
+    expect(byId(ASKS, 'next-payment')?.eligible(state)).toBe('show')
+})
+
+test('a stale card offer waits for the device and respects a current refusal', () => {
+    const ranked = applyServerRanking(ASKS, serverOf({ verdicts: { 'card-offer': 'show' } }))
+    const offer = byId(ranked, 'card-offer')!
+    const cardOffer = { loaded: true, geoProhibited: false, hasCardRelationship: false, promotionDisabled: false }
+    expect(offer.eligible(stateOf({ cardOffer }))).toBe('show')
+    expect(offer.eligible(stateOf({ cardOffer: { ...cardOffer, loaded: false } }))).toBe('unknown')
+    expect(offer.eligible(stateOf({ cardOffer: { ...cardOffer, geoProhibited: true } }))).toBe('ineligible')
 })

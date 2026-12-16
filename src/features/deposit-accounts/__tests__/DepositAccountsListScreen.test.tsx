@@ -1467,6 +1467,22 @@ describe('the account counter', () => {
         LIST.accountCounter.replace('{used}', String(used)).replace('{cap}', String(cap))
     const holding = { ...NONE, SEPA_EU: heldAccount('SEPA_EU') }
 
+    it('shows the actual cap and account holder before the first choice', () => {
+        list(false, { accountLimit: 5, claimable: { FASTER_PAYMENTS_GB: offered('FASTER_PAYMENTS_GB') } })
+        const open = within(screen.getByTestId('open-virtual-accounts'))
+        expect(open.getByTestId('account-counter')).toHaveTextContent(counter(0, 5))
+        expect(open.getByTestId('deposit-account-FASTER_PAYMENTS_GB')).toHaveTextContent(LIST.partnerHeld)
+        expect(open.queryByText(LIST.oneTimeTransfer)).toBeNull()
+    })
+
+    it('keeps one count when search hides the held section', () => {
+        list(false, { accounts: holding, accountLimit: 4 })
+        search('gbp')
+        expect(screen.getByTestId('account-counter')).toHaveTextContent(counter(1, 4))
+        search('')
+        expect(screen.getByTestId('account-counter')).toHaveTextContent(counter(1, 4))
+    })
+
     it('sits beside the held heading, not inside it, with the reason one tap away', () => {
         list(false, { accounts: holding })
 
@@ -1811,6 +1827,7 @@ describe('Add money at the account limit', () => {
         const { container } = atLimit(onOpen)
         unfoldOpenAccounts()
 
+        expect(rowOf(container, 'ACH_US')).toHaveTextContent(LIST.oneTimeTransfer)
         fireEvent.click(rowOf(container, 'ACH_US') as HTMLElement)
         expect(mockPush).toHaveBeenCalledWith(withReturnTo('/add-money/usa/bank', HUB_RETURN))
         expect(onOpen).not.toHaveBeenCalled()
@@ -1821,6 +1838,8 @@ describe('Add money at the account limit', () => {
         const { container } = atLimit()
         unfoldOpenAccounts()
 
+        expect(rowOf(container, 'FASTER_PAYMENTS_GB')).toHaveTextContent(LIST.oneTimeTransfer)
+        expect(rowOf(container, 'FASTER_PAYMENTS_GB')).not.toHaveTextContent(LIST.partnerHeld)
         fireEvent.click(rowOf(container, 'FASTER_PAYMENTS_GB') as HTMLElement)
         expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/add-money\/[a-z-]+\/bank\?returnTo=/))
     })
@@ -1843,6 +1862,7 @@ describe('Add money at the account limit', () => {
         })
         unfoldOpenAccounts()
 
+        expect(rowOf(container, 'ACH_US')).not.toHaveTextContent(LIST.oneTimeTransfer)
         fireEvent.click(rowOf(container, 'ACH_US') as HTMLElement)
         expect(mockPush).not.toHaveBeenCalled()
     })

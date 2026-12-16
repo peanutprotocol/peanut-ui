@@ -85,7 +85,7 @@ export const IN_APP_SURFACES: InAppSurface[] = [
             dest: `${VERIFICATION_ACCOUNTS_HREF} | Add drawer | first-payment chooser, /card or QR scanner`,
         },
         condition:
-            'Home until the first payment (resolveOnboarding, utils/activation-step.utils.ts). Verify: identity verified; "In review" on the subtitle while processing. Add money: any money received (milestone funded) or any wallet/collateral balance. First payment: API isActivated (card spend or QR pay); the row exists when the card or QR pay is open (selectFirstPaymentRoute). QR pay is open to every user in any country once verified, unless the capabilities block it, so only a user with no card AND blocked QR pay has three rows and completes at Add money. While card eligibility is unknown the row holds its place. Replaced only by the region-restricted card or a provider rejection.',
+            'Home shows the first payment row for card access or for a QR path in Argentina or Brazil by residence or current location. While eligibility loads the row holds its place. Without either path, bank customers finish at verification and funding. If banking is also unavailable, Home skips the checklist. This changes neither activation nor scanner access.',
         sourceFile: 'src/components/Home/GettingStartedChecklist.tsx',
         states: ['no-access', 'access-pre-kyc', 'kycd-no-card', 'card-active-unfunded', 'funded-no-spend'],
         isNewInThisPr: true,

@@ -168,7 +168,10 @@ export function applyServerFacts(state: JourneyState, server: ServerAttention | 
         firstDepositReceived: facts ? facts.firstDepositReceived : null,
         ...(facts
             ? {
-                  onboarding: facts.onboarding ?? state.onboarding,
+                  // Home also knows current location, live balances and the card offer.
+                  onboarding: facts.onboarding?.firstPaymentDone
+                      ? facts.onboarding
+                      : (state.onboarding ?? facts.onboarding),
                   firstPeerPaymentAt: facts.firstPeerPaymentAt,
                   lastSpendAt: facts.spendHistoryAvailable ? facts.lastSpendAt : null,
                   hasReceivedRequestPayment: facts.hasReceivedRequestPayment ?? undefined,
@@ -253,8 +256,9 @@ export function applyServerRanking(
                       eligible: (state: JourneyState): Verdict => {
                           const device = ask.deviceGate?.(state)
                           if (device && device !== 'ready') return device
-                          // The server cannot always know a client-only activation path.
-                          if (ask.id === 'checklist' && verdict === 'unknown') return ask.eligible(state)
+                          // Use the same resolved rows for the Home anchor and its contents.
+                          if (ask.id === 'checklist' && (state.onboarding || verdict === 'unknown'))
+                              return ask.eligible(state)
                           if (verdict !== 'show' || ask.renderable?.(state) !== false) return verdict
                           // the app's own input is still loading: hold lower asks as the local verdict would
                           return ask.eligible(state) === 'unknown' ? 'unknown' : 'pending'

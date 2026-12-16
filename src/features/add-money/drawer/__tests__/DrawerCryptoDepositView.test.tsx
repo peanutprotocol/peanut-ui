@@ -13,8 +13,10 @@ jest.mock('posthog-js', () => ({
 }))
 // key passthrough; values follow in brackets so the amounts a line carries are asserted
 jest.mock('next-intl', () => ({
-    useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-        values ? `${key}(${Object.values(values).join('|')})` : key,
+    useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) => {
+        if (key === 'sendAtLeast') return `${namespace}.${key}(${values?.amount})`
+        return values ? `${key}(${Object.values(values).join('|')})` : key
+    },
 }))
 jest.mock('@/components/Global/QRCodeWrapper', () => ({
     __esModule: true,
@@ -721,22 +723,48 @@ describe('the address view', () => {
         expect(mockCopy).toHaveBeenCalledWith(ADDRESS)
     })
 
+    it('shows the rounded-up minimum and fee note alongside the network warning without a target gap', async () => {
+        live = 10
+        mockCreateDepositAddress.mockResolvedValue({ depositAddress: ADDRESS, minDepositLimitUsd: 4.004 })
+        renderView()
+        const address = await screen.findByTestId('card-add-money-address')
+        expect(address).toHaveTextContent('minDepositFor(Tron) $4.01')
+        expect(address).toHaveTextContent('sendExtraForFees')
+        expect(address).toHaveTextContent('warningDescription')
+    })
+
+    it('omits a zero minimum', async () => {
+        live = 10
+        mockCreateDepositAddress.mockResolvedValue({ depositAddress: ADDRESS, minDepositLimitUsd: 0 })
+        renderView()
+        expect(await screen.findByTestId('card-add-money-address')).not.toHaveTextContent('minDepositFor')
+    })
+
+    it('uses the balance instruction for the deposit gate regardless of existing balance', async () => {
+        renderView('TRON', 'kyc_gate')
+        const ask = await screen.findByTestId('card-add-money-ask')
+        expect(ask).toHaveTextContent('setupRedesign.kycGate.deposit.sendAtLeast($10)')
+    })
+
     it('names the EVM family, not "EVM", in the minimum note', async () => {
         live = 8
         renderView('EVM')
         expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('raisedToMinimum(evmNetworks|$5|$3)')
     })
 
-    it('asks for one deposit no larger than the network maximum', async () => {
-        mockCreateDepositAddress.mockResolvedValue({
-            depositAddress: ADDRESS,
-            minDepositLimitUsd: 1,
-            maxDepositLimitUsd: 5,
-        })
-        renderView('EVM')
-        // the gap is $7.50: one deposit is asked up to the $5 maximum, the rest after it lands
-        expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('sendAsk($5)')
-    })
+    it.each(['card', 'kyc_gate'] as const)(
+        'asks for one deposit no larger than the network maximum for %s',
+        async (place) => {
+            mockCreateDepositAddress.mockResolvedValue({
+                depositAddress: ADDRESS,
+                minDepositLimitUsd: 1,
+                maxDepositLimitUsd: 5,
+            })
+            renderView('EVM', place)
+            // The exact amount avoids asking for at least the network maximum.
+            expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('sendAsk($5)')
+        }
+    )
 
     it('names a state in body text, not a second heading', async () => {
         jest.useFakeTimers()

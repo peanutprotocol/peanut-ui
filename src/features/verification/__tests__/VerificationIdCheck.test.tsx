@@ -354,7 +354,7 @@ describe('VerificationIdCheck', () => {
 
             mockKycGate = { required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, paidUsd: 0 }
             render()
-            expect(await screen.findByText('Pay $10 to unlock')).toBeInTheDocument()
+            expect(await screen.findByText('Pay $10 to Peanut')).toBeInTheDocument()
         } finally {
             mockKycGate = undefined
             mockResidence = undefined

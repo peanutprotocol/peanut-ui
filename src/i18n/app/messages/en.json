@@ -121,9 +121,9 @@
             "addMoneyRoutesNoBank": "Crypto from any wallet",
             "verifyIdentity": "Verify identity",
             "verifyIdentityNote": "One-time ID check",
-            "verifyIdentityDepositFirst": "After the {amount} deposit",
+            "verifyIdentityDepositFirst": "After adding {amount}",
             "verifyIdentityDepositMore": "After {left} more",
-            "verifyIdentityPaymentFirst": "After a one-time {amount} payment",
+            "verifyIdentityPaymentFirst": "After paying {amount} to Peanut",
             "addMoneyGateNote": "{amount} unlocks the account",
             "addMoneyGateMore": "{left} more unlocks the account",
             "firstPaymentCardNote": "Get the card or pay a QR",
@@ -1320,23 +1320,23 @@
         },
         "kycGate": {
             "deposit": {
-                "title": "Add {amount} first",
+                "title": "Add {amount} to unlock",
                 "titleMore": "Add {left} more",
-                "body": "Because so many people joined recently, we’re temporarily asking for a deposit before you can unlock your account.",
-                "line": "It’s your money. It stays in your balance.",
-                "cta": "Add {amount}",
-                "ctaMore": "Add {left} more"
+                "body": "It goes into your balance and stays yours.",
+                "line": "Spend or send it any time.",
+                "cta": "Add money",
+                "sendAtLeast": "At least {amount} must reach your balance after fees."
             },
             "payment": {
-                "title": "Pay {amount} first",
-                "body": "Because so many people joined recently, we’re temporarily asking for a one-time payment before you can unlock your account.",
-                "line": "A one-time {amount} payment.",
-                "cta": "Pay {amount}"
+                "title": "Pay {amount} to unlock",
+                "body": "This is a one-time payment to Peanut. It’s not a deposit and won’t be added to your balance.",
+                "line": "Request a refund if your ID check is rejected or you close your account.",
+                "cta": "Pay Peanut"
             },
             "unlocked": {
                 "title": "Account unlocked",
                 "depositBody": "The {amount} is in your balance, and it is still yours.",
-                "paymentBody": "The one-time {amount} payment went through. Thank you.",
+                "paymentBody": "Your {amount} payment to Peanut is complete.",
                 "next": "Next: the one-time ID check."
             },
             "checkout": {
@@ -1349,7 +1349,7 @@
                 "retry": "Try again",
                 "payFailed": "Payment failed. Try again.",
                 "terminalFailed": "Payment failed. Contact support.",
-                "sendAtLeast": "Send at least {amount}; a little more is fine.",
+                "sendAtLeast": "Peanut must receive at least {amount} after fees.",
                 "processingTitle": "Processing payment",
                 "processingBody": "Confirming your payment."
             },
@@ -2366,15 +2366,16 @@
             "supportedTokensInline": "Supported tokens:",
             "tokenOnlyOnNetwork": "Only on {network}",
             "euroTokenOnlyOnNetwork": "Only on {network}. Converted at the market rate.",
-            "sendExtraForFees": "Send a little more if your wallet or network charges a fee.",
+            "sendAsk": "Make sure {amount} reaches your balance after fees.",
+            "sendExtraForFees": "Allow for any fee your wallet deducts.",
             "supportedEvmNetworks": "Supported EVM networks",
             "evmNetworks": "EVM networks",
             "selectNetworkType": "Select network type",
             "warningTitle": "Send to supported networks only",
             "warningDescription": "Wrong token or network may cause permanent loss.",
-            "minDepositFor": "Min deposit for {network}:",
+            "minDepositFor": "Minimum received on {network}:",
             "maxDepositFor": "Max deposit for {network}:",
-            "minDepositForLabel": "Min deposit for {network}",
+            "minDepositForLabel": "Minimum received on {network}",
             "maxDepositForLabel": "Max deposit for {network}",
             "bridgingVarianceNote": "Deposits are bridged to Arbitrum and can vary slightly (±0.1%).",
             "bridgingVarianceNoteEvm": "USDC on Arbitrum arrives at the full amount. Deposits from other chains or tokens are bridged and can vary slightly (±0.1%).",
@@ -4370,7 +4371,7 @@
                 "selfie": "Take a quick selfie",
                 "review": "Get a secure review",
                 "addGateDeposit": "Add {amount} to your balance",
-                "payGateFee": "Pay {amount} to unlock",
+                "payGateFee": "Pay {amount} to Peanut",
                 "done": "Done",
                 "verifiedNote": "Now choose how you want to pay and get paid.",
                 "followUp": {
@@ -4556,7 +4557,8 @@
             "bridge_processing_slow": "This is taking longer than usual. Our payment partner is still reviewing your details. Contact support and we'll check on it.",
             "questions_missing": "Answer one more question to finish setting this up.",
             "bridge_region_unavailable": "Our payment partner doesn't offer this account where you live. Your other accounts and your funds on Peanut are not affected.",
-            "bridge_id_photo_replica": "Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID."
+            "bridge_id_photo_replica": "Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID.",
+            "bridge_id_type_unsupported": "Our provider doesn't accept this ID type for bank accounts. Verify again with your passport."
         }
     },
     "recoverFunds": {
@@ -5325,6 +5327,8 @@
             "countriesPitch": "Pick a country",
             "badgeSetUp": "Set up",
             "badgeNotOffered": "Not available",
+            "partnerHeld": "Held in our partner’s name",
+            "oneTimeTransfer": "One-time transfer",
             "accountCounter": "{used} of {cap} used",
             "accountCounterOverCap": "{used} accounts",
             "accountLimitWhy": "Keeping each account open costs us money, and we don’t charge you for it.",
