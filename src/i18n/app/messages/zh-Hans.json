@@ -4983,6 +4983,13 @@
         "demoBanner": "演示模式。你正在使用模拟钱包预览 Peanut。余额和交易并非真实。",
         "rainCooldownPill": "卡片冷却期",
         "easterEggImageAlt": "彩蛋插画",
+        "walletSecurity": {
+            "title": "需要更新安全设置",
+            "body": "请先更新钱包的安全设置，再继续使用。请用通行密钥确认。整个过程只需几秒钟，且完全免费。",
+            "update": "更新钱包安全设置",
+            "updating": "正在更新安全设置…",
+            "error": "无法确认更新。请检查网络连接后重试。"
+        },
         "reConsent": {
             "whatChanged": "我们已将 Avenia 添加为我们在巴西的 Pix 合作伙伴。请阅读下方文档了解更多。",
             "title": "条款的小幅更新",

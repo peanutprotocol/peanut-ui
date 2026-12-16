@@ -2297,6 +2297,10 @@
         "savedDestinations": {
             "editFailed": "No pudimos guardar el nombre. Intentá de nuevo."
         },
+        "walletSecurity": {
+            "body": "Tenemos que actualizar la seguridad de tu billetera antes de seguir. Confirmá con tu passkey. Solo lleva unos segundos y es gratis.",
+            "error": "No pudimos confirmar la actualización. Revisá tu conexión y volvé a intentarlo."
+        },
         "reConsent": {
             "whatChanged": "Agregamos a Avenia como nuestro socio de Pix en Brasil. Leé más en los documentos de abajo.",
             "saveError": "No pudimos guardar tu aceptación. Intentá de nuevo."
