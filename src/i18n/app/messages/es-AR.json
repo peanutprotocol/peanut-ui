@@ -414,13 +414,14 @@
         },
         "deleteAccount": {
             "blockedTitle": "Primero mové la plata",
-            "blockedDescription": "Todavía tenés ${amount} en tu cuenta. Eliminarla es permanente: después no vas a poder volver a entrar y esa plata quedaría fuera de tu alcance. Mandásela a alguien o retirala primero.",
+            "blockedDescription": "Todavía tenés ${amount}. Después de 30 días, una cuenta eliminada ya no se puede restaurar, así que mandale la plata a alguien o retirala primero.",
+            "confirmDescription": "Vamos a desactivar tu cuenta de inmediato. Para restaurarla, iniciá sesión con esta passkey dentro de 30 días. Este amiguito preferiría que te quedaras.",
             "blockedCta": "Mover plata",
             "doneDescription": "Tu cuenta está desactivada. Gracias por abrir Peanut con nosotros. ¡Cuidate mucho!",
             "error": "No pudimos eliminar tu cuenta. Intentá de nuevo.",
             "depositInFlight": "Hay un depósito en camino. Esperá a que llegue y retirá tu saldo antes de eliminar tu cuenta.",
             "depositAccountsUnavailable": "No pudimos cerrar tus cuentas bancarias. Tu cuenta de Peanut sigue activa. Probá más tarde.",
-            "confirmDescriptionVerified": "Eliminar tu cuenta es permanente y la desactivamos enseguida. Tu verificación de identidad queda con nuestros socios, así que una cuenta nueva con el mismo documento puede ser rechazada. Para cambiar tu dirección o tu documento, escribile a soporte."
+            "confirmDescriptionVerified": "Vamos a desactivar tu cuenta de inmediato. Para restaurarla, iniciá sesión con esta passkey dentro de 30 días. Tu verificación de identidad queda con nuestros socios, así que una cuenta nueva con el mismo documento puede requerir ayuda de soporte. Para cambiar tu dirección o tu documento, escribile a soporte."
         },
         "notifications": {
             "loadFailed": "No pudimos cargar tu configuración. Probá de nuevo.",

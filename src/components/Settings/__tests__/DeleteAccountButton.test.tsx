@@ -85,12 +85,13 @@ describe('DeleteAccountButton', () => {
         expect(mockCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.DELETE_ACCOUNT_INITIATED)
     })
 
-    it('tells a verified user that the ID stays with the partners and a new account may be refused', () => {
+    it('tells a verified user that the ID stays with the partners and a new account may need support', () => {
         mockIdentityVerified = true
         render(<DeleteAccountButton />)
         fireEvent.click(screen.getByRole('button', { name: 'Delete account' }))
 
-        expect(screen.getByText(/new account with the same ID may be refused/)).toBeInTheDocument()
+        expect(screen.getByText(/new account with the same ID may need support/)).toBeInTheDocument()
+        expect(screen.getByText(/To restore it, log in with this passkey within 30 days/)).toBeInTheDocument()
     })
 
     it('keeps the plain confirm text for a user who never verified an ID', () => {
@@ -98,26 +99,31 @@ describe('DeleteAccountButton', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Delete account' }))
 
         expect(screen.queryByText(/same ID/)).not.toBeInTheDocument()
+        expect(screen.getByText(/To restore it, log in with this passkey within 30 days/)).toBeInTheDocument()
     })
 
-    it.each([true, false])('confirms closure without promising erasure (verified: %s)', async (verified) => {
-        mockIdentityVerified = verified
-        mockRequestDeletion.mockResolvedValueOnce(undefined)
-        render(<DeleteAccountButton />)
+    // TASK-26084: a self-deleted account can be restored for 30 days, so no step calls deletion permanent.
+    it.each([true, false])(
+        'confirms closure without promising erasure or permanence (verified: %s)',
+        async (verified) => {
+            mockIdentityVerified = verified
+            mockRequestDeletion.mockResolvedValueOnce(undefined)
+            render(<DeleteAccountButton />)
 
-        fireEvent.click(screen.getByRole('button', { name: 'Delete account' }))
-        expect(screen.queryByText(/30 days/i)).not.toBeInTheDocument()
-        fireEvent.click(screen.getByText('Yes, delete it'))
+            fireEvent.click(screen.getByRole('button', { name: 'Delete account' }))
+            expect(screen.queryByText(/wipe|erase|data will be gone|permanent|irreversible/i)).not.toBeInTheDocument()
+            fireEvent.click(screen.getByText('Yes, delete it'))
 
-        expect(mockCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.DELETE_ACCOUNT_CONFIRMED)
-        await waitFor(() => expect(screen.getByText("We'll miss you")).toBeInTheDocument())
-        expect(screen.getByText(/Your account is off/)).toBeInTheDocument()
-        expect(screen.queryByText(/30 days/i)).not.toBeInTheDocument()
-        expect(mockRequestDeletion).toHaveBeenCalledTimes(1)
+            expect(mockCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.DELETE_ACCOUNT_CONFIRMED)
+            await waitFor(() => expect(screen.getByText("We'll miss you")).toBeInTheDocument())
+            expect(screen.getByText(/Your account is off/)).toBeInTheDocument()
+            expect(screen.queryByText(/wipe|erase|data will be gone|permanent|irreversible/i)).not.toBeInTheDocument()
+            expect(mockRequestDeletion).toHaveBeenCalledTimes(1)
 
-        fireEvent.click(screen.getByText('Goodbye'))
-        expect(mockLogout).toHaveBeenCalledWith({ skipBackendCall: true })
-    })
+            fireEvent.click(screen.getByText('Goodbye'))
+            expect(mockLogout).toHaveBeenCalledWith({ skipBackendCall: true })
+        }
+    )
 
     it('shows an error toast and stays on confirm when deletion fails', async () => {
         mockRequestDeletion.mockRejectedValueOnce(new Error('boom'))
@@ -193,6 +199,9 @@ describe('DeleteAccountButton', () => {
 
             expect(screen.getByText('Move money first')).toBeInTheDocument()
             expect(screen.getByText(/You still have \$500\.00/)).toBeInTheDocument()
+            // the money stays reachable for the 30-day restore window only, and no line calls deletion permanent
+            expect(screen.getByText(/After 30 days a deleted account can’t be restored/)).toBeInTheDocument()
+            expect(screen.queryByText(/permanent/i)).not.toBeInTheDocument()
             expect(screen.queryByText('Leaving already?')).not.toBeInTheDocument()
             expect(mockRequestDeletion).not.toHaveBeenCalled()
             expect(mockCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.DELETE_ACCOUNT_BLOCKED_BALANCE)

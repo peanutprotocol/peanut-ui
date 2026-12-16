@@ -701,11 +701,11 @@
         "deleteAccount": {
             "button": "Delete account",
             "confirmTitle": "Leaving already?",
-            "confirmDescription": "Deleting your account is permanent. We'll switch it off right away. This little guy would really rather you stayed.",
+            "confirmDescription": "We’ll switch your account off right away. To restore it, log in with this passkey within 30 days. This little guy would really rather you stayed.",
             "confirmCta": "Yes, delete it",
             "cancelCta": "Never mind, I'll stay",
             "blockedTitle": "Move money first",
-            "blockedDescription": "You still have ${amount} in your account. Deleting it is permanent. You can't get back in afterwards, and that money would stay out of reach. Send it to someone or withdraw it first.",
+            "blockedDescription": "You still have ${amount}. After 30 days a deleted account can’t be restored, so send the money to someone or withdraw it first.",
             "blockedCta": "Move money",
             "blockedCancelCta": "Never mind",
             "doneTitle": "We'll miss you",
@@ -717,7 +717,7 @@
             "cryingPeanutAlt": "Crying peanut",
             "depositInFlight": "A deposit is still arriving. Wait for it to arrive, then withdraw your balance before deleting your account.",
             "depositAccountsUnavailable": "We couldn’t close your bank accounts. Your Peanut account is still active. Please try again later.",
-            "confirmDescriptionVerified": "Deleting your account is permanent, and we switch it off right away. Your ID check stays with our partners, so a new account with the same ID may be refused. To change your address or ID, message support instead."
+            "confirmDescriptionVerified": "We’ll switch your account off right away. To restore it, log in with this passkey within 30 days. Your ID check stays with our partners, so a new account with the same ID may need support. To change your address or ID, message support instead."
         },
         "notifications": {
             "title": "Notifications",

@@ -39,8 +39,8 @@ export const isValidSendAmount = (amountUsd: string | number | null | undefined)
 
 /**
  * Balance at or above which self-service account deletion is refused (see
- * `DeleteAccountButton`). Deletion is irreversible — login is blocked forever
- * and there is no reactivation path — so anything left behind is unreachable.
+ * `DeleteAccountButton`). A deleted account can be restored for 30 days only
+ * (TASK-26084); after that, anything left behind is unreachable.
  * Sub-cent dust is exempt: it is neither displayable nor withdrawable, and
  * trapping a user in an account they asked to delete over rounding beats losing
  * it. Mirrors `DELETION_BALANCE_DUST_UNITS` in peanut-api-ts, which is the

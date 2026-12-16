@@ -43,8 +43,8 @@ const DeleteAccountButton: FC = () => {
     // number is the one that actually blocked the deletion.
     const [blockedAmount, setBlockedAmount] = useState<string | null>(null)
 
-    // Deletion is irreversible — login is blocked forever and there is no
-    // reactivation path — so funds left behind can never be reached again.
+    // A deleted account can be restored for 30 days only (TASK-26084); after
+    // that, funds left behind can never be reached again.
     // On a failed read behind a cached balance, formattedSpendableBalance is ''
     // so we fall through to the server's live balance gate instead of printing
     // an empty amount string.
@@ -102,8 +102,8 @@ const DeleteAccountButton: FC = () => {
         }
     }
 
-    // After the user reads the notice, clear local session and redirect — they
-    // can no longer log back in (login is blocked server-side).
+    // After the user reads the notice, clear local session and redirect. A log-in
+    // now finds a deleted account; within 30 days it offers the restore.
     const finish = () => {
         logoutUser({ skipBackendCall: true })
     }
