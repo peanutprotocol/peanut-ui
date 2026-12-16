@@ -3920,7 +3920,7 @@
         "hostedPrep": {
             "title": "需要了解的事项",
             "prepTitle": "补充身份验证",
-            "selfieTitle": "快速自拍验证",
+            "selfieTitle": "快速自拍一张",
             "description": "我们的服务提供方需要你再提供一些信息，银行转账才能正常使用。",
             "descriptionAdvisory": "我们的服务提供方需要你再提供一些信息，以保持银行转账正常使用。",
             "descriptionSelfie": "我们的服务提供方接受在其页面上用自拍代替地址证明。",

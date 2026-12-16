@@ -124,6 +124,19 @@ it('tracks the loading overview Back and keeps its disabled continue silent', ()
     expectControls('steps-overview', [['back', 'tap']])
 })
 
+it('renders the pink start skeleton on first-time loads and tracks its Not now exit', () => {
+    const onBack = jest.fn()
+    renderWithIntl(inFlow(<VerifyLoading variant="start" onBack={onBack} />))
+    expect(screen.getByTestId('setup-redesign-verify-start')).toHaveAttribute(
+        'data-setup-state',
+        'verify-start-loading'
+    )
+    fireEvent.click(screen.getByTestId('verify-back'))
+    fireEvent.click(screen.getByTestId('verify-steps-continue'))
+    expect(onBack).toHaveBeenCalledTimes(1)
+    expectControls('steps-overview', [['back', 'tap']])
+})
+
 it.each(['hero', 'question'] as const)('tracks the %s layout chrome with its screen id', (layout) => {
     renderWithIntl(
         layout === 'hero' ? (

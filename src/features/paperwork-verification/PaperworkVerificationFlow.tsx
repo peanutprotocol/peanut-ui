@@ -477,7 +477,7 @@ function PaperworkVerificationAccount({
                 }}
             >
                 {state.kind === 'loading' ? (
-                    <VerifyLoading onBack={exit} />
+                    <VerifyLoading onBack={exit} variant={candidate ? 'steps' : 'start'} />
                 ) : (
                     <LoadFailed
                         updating={state.updating}

@@ -39,7 +39,6 @@ export function HostedVerificationPrepScreen({
     const tPrep = useTranslations('kyc.prep')
     const tKyc = useTranslations('kyc')
     const tSteps = useTranslations('kyc.paperworkVerification.steps')
-    const tCommon = useTranslations('common')
 
     useVerifyShellHold()
     // the shell paints the native status bar pink; layout cleanup restores it before the next screen paints
@@ -85,27 +84,12 @@ export function HostedVerificationPrepScreen({
                 state={isSelfie ? 'hosted-prep-selfie' : 'hosted-prep'}
                 testId="hosted-prep-screen"
                 panelClassName="pb-4"
-                stageCopy={
-                    <div className="absolute inset-x-[var(--sr-gutter)] bottom-[calc(100%-var(--sr-stage-compact)+0.75rem)]">
-                        <h1 className="text-heading-m text-balance signup-sm:text-heading-s">
-                            {isSelfie ? t('selfieTitle') : t('prepTitle')}
-                        </h1>
-                        <p className="mt-1.5 text-body-s text-foreground-primary signup-sm:mt-1">
-                            {isSelfie
-                                ? t('descriptionSelfie')
-                                : isAdvisory
-                                  ? t('descriptionAdvisory')
-                                  : t('description')}
-                        </p>
-                    </div>
-                }
+                title={isSelfie ? t('selfieTitle') : t('prepTitle')}
+                subtitle={isSelfie ? t('descriptionSelfie') : isAdvisory ? t('descriptionAdvisory') : t('description')}
                 footer={{
                     primary: {
-                        label: isStarting
-                            ? tCommon('loading')
-                            : isSelfie
-                              ? tKyc('continueVerification')
-                              : tPrep('startCta'),
+                        label: isSelfie ? tKyc('continueVerification') : tPrep('startCta'),
+                        loading: isStarting,
                         disabled: isStarting || isSettling,
                         onClick: onStart,
                     },

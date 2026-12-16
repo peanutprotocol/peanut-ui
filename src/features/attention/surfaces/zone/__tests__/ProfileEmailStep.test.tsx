@@ -41,7 +41,8 @@ describe('ProfileEmailStep', () => {
             error: 'This email is already associated with another account',
         })
         const onComplete = jest.fn()
-        renderWithIntl(<ProfileEmailStep onComplete={onComplete} onSkip={jest.fn()} />)
+        const onSkip = jest.fn()
+        renderWithIntl(<ProfileEmailStep onComplete={onComplete} onSkip={onSkip} />)
 
         const input = screen.getByPlaceholderText(en.kyc.provideEmail.emailPlaceholder)
         fireEvent.change(input, { target: { value: 'deleted@mail.com' } })
@@ -56,6 +57,7 @@ describe('ProfileEmailStep', () => {
         fireEvent.click(supportButton)
         expect(mockOpenSupport).toHaveBeenCalledTimes(1)
         expect(mockOpenSupport).toHaveBeenCalledWith(en.stuckBuddy.supportTopics.deletedAccountEmail)
+        expect(onSkip).toHaveBeenCalledTimes(1)
 
         // editing the email clears the deleted-account callout
         fireEvent.change(input, { target: { value: 'other@mail.com' } })

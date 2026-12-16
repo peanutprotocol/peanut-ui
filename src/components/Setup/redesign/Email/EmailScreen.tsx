@@ -68,10 +68,7 @@ export function EmailScreen(_props: StepComponentProps) {
                           primary: {
                               label: t('email.contactSupport'),
                               testId: 'setup-redesign-primary',
-                              onClick: () => {
-                                  supportLink.onClick()
-                                  if (supportLink.href) window.open(supportLink.href, '_blank', 'noopener,noreferrer')
-                              },
+                              onClick: () => supportLink.open(),
                           },
                           slot: (
                               <span className="self-start pt-6" data-testid="setup-redesign-slot">

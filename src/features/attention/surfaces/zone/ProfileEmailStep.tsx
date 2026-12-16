@@ -111,9 +111,9 @@ export default function ProfileEmailStep({ onComplete, onSkip }: { onComplete: (
                                     {
                                         label: tEmail('contactSupport'),
                                         onClick: () => {
-                                            supportLink.onClick()
-                                            if (supportLink.href)
-                                                window.open(supportLink.href, '_blank', 'noopener,noreferrer')
+                                            supportLink.open()
+                                            // close this drawer so its modal focus trap does not stack under SupportDrawer
+                                            if (!supportLink.href) skip()
                                         },
                                     },
                                 ]}

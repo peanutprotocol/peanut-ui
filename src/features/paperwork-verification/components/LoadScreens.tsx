@@ -11,15 +11,24 @@ import { SetupShell } from '@/components/Setup/redesign/shell/SetupShell'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
 import { twMerge } from '@/utils/tw'
 import { restoreNativeStatusBar } from '../useInsetColor'
+import { StepsScreen } from './StepsScreen'
 import { VerifyFooter, VerifyHeroLayout } from './VerifyLayout'
 import { useKycControl } from '../analytics'
 
 const SKELETON_ROWS = 2
-const skeleton = 'animate-pulse bg-foreground-primary/10 motion-reduce:animate-none'
+const skeleton = 'animate-pulse bg-background-skeleton motion-reduce:animate-none'
 
-/** pink-stage verify-start skeleton so cold /verify never flashes beige before VerifyStartScreen mounts */
-export function VerifyLoading({ onBack }: { onBack: () => void }) {
+/** pink-stage verify-start skeleton for first-time /verify loads; non-start flows keep the neutral steps skeleton */
+export function VerifyLoading({ onBack, variant = 'steps' }: { onBack: () => void; variant?: 'start' | 'steps' }) {
+    if (variant !== 'start') {
+        return <StepsScreen phase="loading" onBack={onBack} />
+    }
+    return <VerifyStartLoading onBack={onBack} />
+}
+
+function VerifyStartLoading({ onBack }: { onBack: () => void }) {
     const tStart = useTranslations('setupRedesign.verifyStart')
+    const tCommon = useTranslations('setupRedesign.common')
     const restrictions = useResidenceRestrictions()
     const control = useKycControl('steps-overview')
     const cardOnly = restrictions.banking && !restrictions.card
@@ -58,7 +67,7 @@ export function VerifyLoading({ onBack }: { onBack: () => void }) {
                             }}
                             data-testid="verify-back"
                         >
-                            {tStart('remindLater')}
+                            {tCommon('notNow')}
                         </LinkButton>
                     ),
                 }}
