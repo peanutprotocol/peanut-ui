@@ -71,3 +71,12 @@ describe('stayIfUserId: the passkey picked opens the account the person is alrea
         expect(mockPush).toHaveBeenCalledWith('/home')
     })
 })
+
+it('does not redirect or consume storage when redirect is delegated to /setup', async () => {
+    mockLogin.mockResolvedValueOnce({ user: { userId: 'older' } })
+    const { result } = renderHook(() => useLogin({ redirect: false }))
+    await act(async () => {
+        await result.current.handleLoginClick()
+    })
+    expect(mockPush).not.toHaveBeenCalled()
+})

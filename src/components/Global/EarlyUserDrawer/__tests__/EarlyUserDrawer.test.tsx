@@ -317,7 +317,7 @@ describe('referral v3 copy (B-11, B-12)', () => {
     it.each(APP_LOCALES)('ties the reward to a card or QR payment, not to sign-up, in %s', async (locale) => {
         const { description } = (await loadMessages(locale)).global.earlyUserModal
         expect(description).toMatch(/Peanut Card/)
-        expect(description).toMatch(/QR/)
+        expect(description).toMatch(locale === 'zh-Hans' ? /二维码付款/ : /QR/)
         expect(description).not.toMatch(/sign up|se registran|se cadastrarem/)
     })
 

@@ -29,6 +29,7 @@ import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_HUB_FIXTURES, VERIFICATION_S
 import { ADD_MONEY_VERIFICATION_FIXTURES } from './add-money-verification'
 import { VERIFICATION_ACCOUNTS_HREF, VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 import { HOME_VERIFICATION_FIXTURES } from './home-verification'
+import { KYC_GATE_FIXTURES } from './kyc-gate'
 import { INFORMATION_REQUEST_FIXTURES } from './information-requests'
 import { PARTNERS_FIXTURES } from './partners'
 import { ADDITIONAL_VERIFICATION_ROUTE, BRIDGE_HOSTED_SELFIE_PURPOSE } from '@/constants/kyc.consts'
@@ -8778,6 +8779,7 @@ export const FIXTURES: Record<string, Fixture> = {
     ...VERIFICATION_HUB_FIXTURES,
     ...ADD_MONEY_VERIFICATION_FIXTURES,
     ...HOME_VERIFICATION_FIXTURES,
+    ...KYC_GATE_FIXTURES,
     ...INFORMATION_REQUEST_FIXTURES,
     ...PARTNERS_FIXTURES,
     ...KYC_FEATURE_ACTIVATION_FIXTURES,

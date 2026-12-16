@@ -28,10 +28,13 @@ export function useAddMoneyAction({
     step,
     urlState,
     nested = false,
+    method,
 }: {
     place: AddMoneyPlace
     /** true when rendered inside another Drawer (vaul NestedRoot contract) */
     nested?: boolean
+    /** the method the place picked (the gate opens on crypto); without one the drawer opens on the choice */
+    method?: DrawerMethod
     /**
      * The place's URL state as its form holds it now (Send: `{ amount }`). Where a bank page or /verify
      * sends the user back to is the URL as that route opens, with these values on top: nuqs may not have
@@ -160,6 +163,7 @@ export function useAddMoneyAction({
                 key={n}
                 nested={nested}
                 open={open}
+                method={method}
                 targetUsd={targetUsd}
                 funded={funded}
                 gapUsd={gapUsd}

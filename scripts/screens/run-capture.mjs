@@ -14,7 +14,7 @@ const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice('--onl
 const scoped = process.argv.includes('--scope=targeted')
 const executable = process.argv.find((arg) => arg.startsWith('--executable='))?.slice('--executable='.length) ?? ''
 const profile = captureProfile(process.argv.find((arg) => arg.startsWith('--profile='))?.slice('--profile='.length))
-if (!['en', 'es-419', 'es-AR', 'pt-BR'].includes(locale)) throw new Error('Unsupported capture locale')
+if (!['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'].includes(locale)) throw new Error('Unsupported capture locale')
 if (!/^[a-f0-9]{40}$/.test(sha ?? '')) throw new Error('Expected immutable target SHA')
 const source = resolve(sourceArg),
     out = resolve(outArg),

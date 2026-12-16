@@ -1,4 +1,4 @@
-const supportedLocales = new Set(['en', 'es-419', 'es-AR', 'pt-BR'])
+const supportedLocales = new Set(['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'])
 const reviewableStatuses = new Set(['unchanged', 'changed', 'added', 'new', 'removed', 'excluded', 'absent'])
 const settledCaptureStatuses = new Set(['captured', 'excluded', 'absent'])
 const visualSource = /^(?:src\/|public\/|(?:tailwind|postcss)\.config\.)/

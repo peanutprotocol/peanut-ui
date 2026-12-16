@@ -70,7 +70,7 @@ for (const name of Object.keys(FIXTURES)) {
 
 // ---- landing / marketing: the locale comes from the ROUTE, not the browser,
 // so the key below only says which project runs the route. The English pages
-// ride in the es-419 project rather than paying for a whole extra English run
+// run in the es-419 and zh-Hans projects to avoid an extra English run
 // of every fixture and setup test. /careers lives outside [locale] and is
 // English-only. (the table-heavy marketing templates render through the same
 // mdx components — one representative slug each) ----
@@ -82,11 +82,12 @@ const LANDING_ROUTES: Record<string, string[]> = {
         '/es-419/compare/wise',
         '/en/press',
         '/en/content',
-        '/en/help',
         '/en/status',
         '/en/stories',
         '/careers',
     ],
+    // The app uses the English Help Center for Simplified Chinese.
+    'zh-Hans': ['/en/help'],
     'pt-BR': [
         '/pt-br',
         '/pt-br/argentina',

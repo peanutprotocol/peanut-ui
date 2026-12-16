@@ -121,6 +121,11 @@
             "addMoneyRoutesNoBank": "Crypto from any wallet",
             "verifyIdentity": "Verify identity",
             "verifyIdentityNote": "One-time ID check",
+            "verifyIdentityDepositFirst": "After the {amount} deposit",
+            "verifyIdentityDepositMore": "After {left} more",
+            "verifyIdentityPaymentFirst": "After a one-time {amount} payment",
+            "addMoneyGateNote": "{amount} unlocks the account",
+            "addMoneyGateMore": "{left} more unlocks the account",
             "firstPaymentCardNote": "Get the card or pay a QR",
             "firstPaymentQrNote": "Pay a QR code",
             "firstPaymentCardOnlyNote": "Get the Peanut Card",
@@ -696,7 +701,7 @@
         "deleteAccount": {
             "button": "Delete account",
             "confirmTitle": "Leaving already?",
-            "confirmDescription": "Deleting your account is permanent. We'll switch it off right away and wipe your data within 30 days. This little guy would really rather you stayed.",
+            "confirmDescription": "Deleting your account is permanent. We'll switch it off right away. This little guy would really rather you stayed.",
             "confirmCta": "Yes, delete it",
             "cancelCta": "Never mind, I'll stay",
             "blockedTitle": "Move money first",
@@ -704,14 +709,15 @@
             "blockedCta": "Move money",
             "blockedCancelCta": "Never mind",
             "doneTitle": "We'll miss you",
-            "doneDescription": "Your account is off and your data will be gone within 30 days. Thanks for cracking open Peanut with us. Take care out there!",
+            "doneDescription": "Your account is off. Thanks for cracking open Peanut with us. Take care out there!",
             "doneCta": "Goodbye",
             "error": "Could not delete your account. Please try again.",
             "sadPeanutAlt": "Sad peanut",
             "pointingPeanutAlt": "Peanut pointing",
             "cryingPeanutAlt": "Crying peanut",
             "depositInFlight": "A deposit is still arriving. Wait for it to arrive, then withdraw your balance before deleting your account.",
-            "depositAccountsUnavailable": "We couldn’t close your bank accounts. Your Peanut account is still active. Please try again later."
+            "depositAccountsUnavailable": "We couldn’t close your bank accounts. Your Peanut account is still active. Please try again later.",
+            "confirmDescriptionVerified": "Deleting your account is permanent, and we switch it off right away. Your ID check stays with our partners, so a new account with the same ID may be refused. To change your address or ID, message support instead."
         },
         "notifications": {
             "title": "Notifications",
@@ -1310,6 +1316,43 @@
             "remindLater": "Remind me later",
             "remindSet": "We'll remind you tomorrow at {at, time, short}.",
             "remindFailed": "We couldn’t set the reminder. You can verify from Home any time."
+        },
+        "kycGate": {
+            "deposit": {
+                "title": "Add {amount} first",
+                "titleMore": "Add {left} more",
+                "body": "Because so many people joined recently, we’re temporarily asking for a deposit before you can unlock your account.",
+                "line": "It’s your money. It stays in your balance.",
+                "cta": "Add {amount}",
+                "ctaMore": "Add {left} more"
+            },
+            "payment": {
+                "title": "Pay {amount} first",
+                "body": "Because so many people joined recently, we’re temporarily asking for a one-time payment before you can unlock your account.",
+                "line": "A one-time {amount} payment.",
+                "cta": "Pay {amount}"
+            },
+            "unlocked": {
+                "title": "Account unlocked",
+                "depositBody": "The {amount} is in your balance, and it is still yours.",
+                "paymentBody": "The one-time {amount} payment went through. Thank you.",
+                "next": "Next: the one-time ID check."
+            },
+            "checkout": {
+                "title": "Pay {amount} to Peanut",
+                "payee": "Peanut",
+                "fromBalance": "Pay {amount} from balance",
+                "balance": "Peanut balance: {balance}",
+                "confirming": "Confirming payment…",
+                "loadFailed": "Couldn’t load payment.",
+                "retry": "Try again",
+                "payFailed": "Payment failed. Try again.",
+                "terminalFailed": "Payment failed. Contact support.",
+                "sendAtLeast": "Send at least {amount}; a little more is fine.",
+                "processingTitle": "Processing payment",
+                "processingBody": "Confirming your payment."
+            },
+            "notNow": "Not now"
         },
         "iosCopy": {
             "invite": {
@@ -2225,6 +2268,7 @@
         },
         "addMoney": {
             "pickNetwork": "Pick the network you send from. From an exchange, pick the network you withdraw on there.",
+            "pickNetworkForTarget": "Pick a network to add {amount}.",
             "networkOnlyTitle": "Send on {network} only",
             "sendAsk": "Send {amount}",
             "raisedToMinimum": "The minimum per transfer on {network} is {minimum}. The extra {extra} is added to your balance.",
@@ -3799,7 +3843,7 @@
             },
             "DUPLICATE_EMAIL": {
                 "title": "Email already in use",
-                "description": "This email is already linked to another Peanut account. If it's yours, sign in to that account to continue. Otherwise, contact support."
+                "description": "This email is already linked to another Peanut account. If it's yours, sign in to it. If you deleted it, can't sign in or don't recognize it, contact support."
             },
             "FALLBACK": {
                 "title": "Verification issue",
@@ -3822,7 +3866,7 @@
                 "description": "We couldn’t finish the check just now. Try again in a little while."
             },
             "other_account": {
-                "description": "This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.",
+                "description": "This ID is on another Peanut account, and each person can have one. Log in there. If you deleted that account or lost access, message support.",
                 "cta": "Log in to another account",
                 "supportMessage": "Hi! My ID check says my documents are already on another Peanut account. Can you help me sort it out?"
             },
@@ -4326,6 +4370,8 @@
                 "photo": "Take a photo of your ID",
                 "selfie": "Take a quick selfie",
                 "review": "Get a secure review",
+                "addGateDeposit": "Add {amount} to your balance",
+                "payGateFee": "Pay {amount} to unlock",
                 "done": "Done",
                 "verifiedNote": "Now choose how you want to pay and get paid.",
                 "followUp": {
@@ -4404,6 +4450,12 @@
                     "status": "Our Pix partner found this CPF irregular or missing. Check it at gov.br, then type it again."
                 },
                 "retryLater": "This CPF was checked less than a day ago. Regularize the status with Receita Federal and try again tomorrow."
+            },
+            "intermediaryConfirm": {
+                "title": "Moving money for others?",
+                "meaning": "Choose this only if you move other people’s money, for example as an agent. Sending your own money to family counts as “Only for myself”.",
+                "onlyMyself": "Only for myself",
+                "confirm": "Yes, for others"
             }
         },
         "bridgeTerms": {
@@ -4480,8 +4532,8 @@
             "invalid_bank_postal_code": "We couldn’t use the postal code on your verified address.",
             "terminal_rejection": "Verification issue. Contact support for help.",
             "bridge_terminal_rejection": "Our payment partner didn't approve bank transfers for this account, and Peanut can't change that decision. Your funds on Peanut are not affected. If you think this is a mistake, message support.",
-            "duplicate_customer_detected": "Your details are already linked to another Peanut account. If you can, log in and use that account, otherwise contact support.",
-            "duplicate_account": "Your email or ID is already linked to another Peanut account, so we can't finish setting up this one. If the other account is yours, sign in to it. Otherwise, contact support and we'll sort it out.",
+            "duplicate_customer_detected": "Your details are already linked to another Peanut account. If you can, log in and use that account. If you deleted it, or can't log in, contact support.",
+            "duplicate_account": "Your email or ID is already linked to another Peanut account, so we can't finish setting up this one. If it's yours, sign in to it. If you deleted it, can't sign in or don't recognize it, contact support.",
             "imported_identity_rejected": "Our payment partner couldn't verify the ID from your earlier verification. They need a current government ID, and may also ask for a proof of address. Message support and we'll take it from here.",
             "region_block": "Peanut cards aren't available in your region yet.",
             "compliance_block": "We couldn't approve your card application after a compliance review.",

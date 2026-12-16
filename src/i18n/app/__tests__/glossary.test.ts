@@ -4,6 +4,7 @@ import en from '../messages/en.json'
 import es419 from '../messages/es-419.json'
 import esAR from '../messages/es-AR.json'
 import ptBR from '../messages/pt-BR.json'
+import zhHans from '../messages/zh-Hans.json'
 import marketingEs419 from '../../es-419.json'
 import marketingEsAr from '../../es-ar.json'
 import marketingPtBr from '../../pt-br.json'
@@ -70,6 +71,10 @@ const RULES: Record<Exclude<(typeof APP_LOCALES)[number], 'en'>, Rule[]> = {
         { name: 'tú-forms sound foreign in es-AR (use voseo)', pattern: word('tú|puedes|tienes|env[ií]as|sáltate') },
         { name: '"dólar cripto", never "cripto dólar"', pattern: word('cripto\\s*d[oó]lar') },
     ],
+    'zh-Hans': [
+        { name: 'use identity verification in customer copy', pattern: /KYC/i },
+        { name: 'keep Peanut Card as a product name', pattern: /花生卡|借记卡|预付卡/, exceptions: APPLE_WALLET_QUOTE },
+    ],
     'pt-BR': [
         { name: '"celular", never "telemóvel" (Portugal)', pattern: word('telem[oó]ve(?:l|is)') },
         { name: '"dinheiro", never "grana" (too slangy)', pattern: word('grana') },
@@ -111,6 +116,7 @@ const CATALOGS: Record<keyof typeof RULES, Record<string, unknown>> = {
     'es-419': es419,
     'es-AR': deepMerge(deepMerge(en, es419 as DeepPartial<typeof en>), esAR as DeepPartial<typeof en>),
     'pt-BR': ptBR,
+    'zh-Hans': zhHans,
 }
 
 // The marketing catalogs (src/i18n/*.json) hold the landing copy, which is
@@ -118,7 +124,7 @@ const CATALOGS: Record<keyof typeof RULES, Record<string, unknown>> = {
 // They were outside this suite until 18 Aug 2026, which is how "Pix sem CPF"
 // shipped to peanut.me/pt-br and stayed green. These are full catalogs, not
 // deltas, so they are checked raw.
-const MARKETING_CATALOGS: Record<keyof typeof RULES, Record<string, unknown>> = {
+const MARKETING_CATALOGS: Record<Exclude<keyof typeof RULES, 'zh-Hans'>, Record<string, unknown>> = {
     'es-419': marketingEs419,
     'es-AR': marketingEsAr,
     'pt-BR': marketingPtBr,
@@ -142,14 +148,17 @@ describe.each(Object.keys(RULES) as Array<keyof typeof RULES>)('%s glossary comp
     })
 })
 
-describe.each(Object.keys(RULES) as Array<keyof typeof RULES>)('%s marketing glossary compliance', (locale) => {
-    const entries = leafEntries(MARKETING_CATALOGS[locale])
+describe.each(Object.keys(MARKETING_CATALOGS) as Array<keyof typeof MARKETING_CATALOGS>)(
+    '%s marketing glossary compliance',
+    (locale) => {
+        const entries = leafEntries(MARKETING_CATALOGS[locale])
 
-    it.each(RULES[locale].map((rule) => [rule.name, rule] as const))('%s', (_name, rule) => {
-        const violations = entries
-            .filter(([path]) => !rule.exceptions?.includes(path))
-            .filter(([, value]) => rule.pattern.test(value))
-            .map(([path]) => path)
-        expect(violations).toEqual([])
-    })
-})
+        it.each(RULES[locale].map((rule) => [rule.name, rule] as const))('%s', (_name, rule) => {
+            const violations = entries
+                .filter(([path]) => !rule.exceptions?.includes(path))
+                .filter(([, value]) => rule.pattern.test(value))
+                .map(([path]) => path)
+            expect(violations).toEqual([])
+        })
+    }
+)

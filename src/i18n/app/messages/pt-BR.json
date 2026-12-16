@@ -121,6 +121,11 @@
             "addMoneyRoutesNoBank": "Cripto de qualquer carteira",
             "verifyIdentity": "Verificar identidade",
             "verifyIdentityNote": "Verificação única",
+            "verifyIdentityDepositFirst": "Após o depósito de {amount}",
+            "verifyIdentityDepositMore": "Após mais {left}",
+            "verifyIdentityPaymentFirst": "Após um pagamento único de {amount}",
+            "addMoneyGateNote": "{amount} desbloqueiam a conta",
+            "addMoneyGateMore": "Mais {left} desbloqueiam a conta",
             "firstPaymentCardNote": "Peça o cartão ou use QR",
             "firstPaymentQrNote": "Pague com código QR",
             "firstPaymentCardOnlyNote": "Peça o Peanut Card",
@@ -696,7 +701,7 @@
         "deleteAccount": {
             "button": "Excluir conta",
             "confirmTitle": "Já vai embora?",
-            "confirmDescription": "Excluir sua conta é permanente. Vamos desativá-la imediatamente e apagar seus dados em até 30 dias. Este carinha preferia que você ficasse.",
+            "confirmDescription": "Excluir sua conta é permanente. Vamos desativá-la imediatamente. Este carinha preferia que você ficasse.",
             "confirmCta": "Sim, excluir",
             "cancelCta": "Deixa pra lá, vou ficar",
             "blockedTitle": "Primeiro tire o dinheiro",
@@ -704,14 +709,15 @@
             "blockedCta": "Mover dinheiro",
             "blockedCancelCta": "Deixa pra lá",
             "doneTitle": "Vamos sentir sua falta",
-            "doneDescription": "Sua conta foi desativada e seus dados serão apagados em até 30 dias. Obrigado por abrir o Peanut com a gente. Se cuida!",
+            "doneDescription": "Sua conta foi desativada. Obrigado por abrir o Peanut com a gente. Se cuida!",
             "doneCta": "Tchau",
             "error": "Não foi possível excluir sua conta. Tente de novo.",
             "sadPeanutAlt": "Peanut triste",
             "pointingPeanutAlt": "Peanut apontando",
             "cryingPeanutAlt": "Peanut chorando",
             "depositInFlight": "Há um depósito a caminho. Espere ele chegar e saque seu saldo antes de excluir sua conta.",
-            "depositAccountsUnavailable": "Não conseguimos encerrar suas contas bancárias. Sua conta Peanut continua ativa. Tente novamente mais tarde."
+            "depositAccountsUnavailable": "Não conseguimos encerrar suas contas bancárias. Sua conta Peanut continua ativa. Tente novamente mais tarde.",
+            "confirmDescriptionVerified": "Excluir sua conta é permanente, e nós a desativamos na hora. Sua verificação de identidade fica com nossos parceiros, então uma conta nova com o mesmo documento pode ser recusada. Para mudar seu endereço ou documento, fale com o suporte."
         },
         "notifications": {
             "title": "Notificações",
@@ -1310,6 +1316,43 @@
             "remindLater": "Lembrar mais tarde",
             "remindSet": "Vamos te lembrar amanhã às {at, time, short}.",
             "remindFailed": "Não conseguimos agendar o lembrete. Você pode verificar quando quiser pelo Início."
+        },
+        "kycGate": {
+            "deposit": {
+                "title": "Adicione {amount} primeiro",
+                "titleMore": "Adicionar mais {left}",
+                "body": "Como muita gente entrou recentemente, estamos pedindo temporariamente um depósito antes de desbloquear sua conta.",
+                "line": "O dinheiro é seu. Ele fica no seu saldo.",
+                "cta": "Adicionar {amount}",
+                "ctaMore": "Adicionar mais {left}"
+            },
+            "payment": {
+                "title": "Pague {amount} primeiro",
+                "body": "Como muita gente entrou recentemente, estamos pedindo temporariamente um pagamento único antes de desbloquear sua conta.",
+                "line": "Um pagamento único de {amount}.",
+                "cta": "Pagar {amount}"
+            },
+            "unlocked": {
+                "title": "Conta desbloqueada",
+                "depositBody": "Os {amount} estão no seu saldo e continuam sendo seus.",
+                "paymentBody": "O pagamento único de {amount} foi concluído. Obrigado.",
+                "next": "Próximo passo: verificação única de identidade."
+            },
+            "checkout": {
+                "title": "Pagar {amount} ao Peanut",
+                "payee": "Peanut",
+                "fromBalance": "Pagar {amount} com o saldo",
+                "balance": "Saldo Peanut: {balance}",
+                "confirming": "Confirmando pagamento…",
+                "loadFailed": "Não foi possível carregar o pagamento.",
+                "retry": "Tentar de novo",
+                "payFailed": "O pagamento falhou. Tente novamente.",
+                "terminalFailed": "O pagamento falhou. Fale com o suporte.",
+                "sendAtLeast": "Envie pelo menos {amount}; um pouco mais tudo bem.",
+                "processingTitle": "Processando o pagamento",
+                "processingBody": "Confirmando seu pagamento."
+            },
+            "notNow": "Agora não"
         },
         "iosCopy": {
             "invite": {
@@ -2225,6 +2268,7 @@
         },
         "addMoney": {
             "pickNetwork": "Escolha a rede de onde você envia. Se enviar de uma corretora, escolha a rede em que você saca lá.",
+            "pickNetworkForTarget": "Escolha uma rede para adicionar {amount}.",
             "networkOnlyTitle": "Enviar só em {network}",
             "sendAsk": "Envie {amount}",
             "raisedToMinimum": "O mínimo por transferência em {network} é {minimum}. Os {extra} a mais são somados ao seu saldo.",
@@ -3799,7 +3843,7 @@
             },
             "DUPLICATE_EMAIL": {
                 "title": "E-mail já em uso",
-                "description": "Este e-mail já está vinculado a outra conta Peanut. Se for sua, entre nessa conta para continuar. Caso contrário, fale com o suporte."
+                "description": "Este e-mail já está vinculado a outra conta Peanut. Se for sua, entre nessa conta. Se você a excluiu, não consegue entrar ou não a reconhece, fale com o suporte."
             },
             "FALLBACK": {
                 "title": "Problema na verificação",
@@ -3822,7 +3866,7 @@
                 "description": "Não conseguimos terminar a verificação agora. Tente de novo daqui a pouco."
             },
             "other_account": {
-                "description": "Este documento já está em outra conta do Peanut, e cada pessoa só pode ter uma. Entre nessa conta. Se perdeu o acesso, fale com o suporte.",
+                "description": "Este documento já está em outra conta do Peanut, e cada pessoa só pode ter uma. Entre nessa conta. Se você excluiu essa conta ou perdeu o acesso, fale com o suporte.",
                 "cta": "Entrar em outra conta",
                 "supportMessage": "Oi! Minha verificação diz que meus documentos já estão em outra conta do Peanut. Vocês podem me ajudar a resolver?"
             },
@@ -4326,6 +4370,8 @@
                 "photo": "Tire uma foto do seu documento",
                 "selfie": "Tire uma selfie rápida",
                 "review": "Passe por uma revisão segura",
+                "addGateDeposit": "Adicione {amount} ao seu saldo",
+                "payGateFee": "Pague {amount} para desbloquear",
                 "done": "Concluído",
                 "verifiedNote": "Agora escolha como você quer pagar e receber.",
                 "followUp": {
@@ -4404,6 +4450,12 @@
                     "status": "Nosso parceiro de Pix encontrou este CPF irregular ou inexistente. Confira no gov.br e digite o CPF de novo."
                 },
                 "retryLater": "Este CPF foi verificado há menos de um dia. Regularize a situação na Receita Federal e tente de novo amanhã."
+            },
+            "intermediaryConfirm": {
+                "title": "Você movimenta dinheiro de outras pessoas?",
+                "meaning": "Escolha isto só se você movimenta dinheiro de outras pessoas, por exemplo como agente. Enviar seu próprio dinheiro para a família é “Só para mim”.",
+                "onlyMyself": "Só para mim",
+                "confirm": "Sim, para outras pessoas"
             }
         },
         "bridgeTerms": {
@@ -4481,8 +4533,8 @@
             "invalid_bank_postal_code": "Não conseguimos usar o CEP do seu endereço verificado.",
             "terminal_rejection": "Problema na verificação: fale com o suporte para receber ajuda.",
             "bridge_terminal_rejection": "Nosso parceiro de pagamentos não aprovou as transferências bancárias para esta conta, e o Peanut não pode mudar essa decisão. Seus fundos no Peanut não são afetados. Se você acha que houve um engano, fale com o suporte.",
-            "duplicate_customer_detected": "Seus dados já estão vinculados a outra conta Peanut. Se puder, entre e use essa conta. Se não, fale com o suporte.",
-            "duplicate_account": "Seu e-mail ou documento já está vinculado a outra conta Peanut, então não conseguimos terminar de configurar esta. Se a outra conta for sua, entre nela. Se não for, fale com o suporte e a gente resolve.",
+            "duplicate_customer_detected": "Seus dados já estão vinculados a outra conta Peanut. Se puder, entre e use essa conta. Se você a excluiu ou não consegue entrar, fale com o suporte.",
+            "duplicate_account": "Seu e-mail ou documento já está vinculado a outra conta Peanut, então não conseguimos terminar de configurar esta. Se for sua, entre nessa conta. Se você a excluiu, não consegue entrar ou não a reconhece, fale com o suporte.",
             "imported_identity_rejected": "Nosso parceiro de pagamentos não conseguiu verificar o documento da sua verificação anterior. Ele precisa de um documento de identidade oficial válido e pode pedir também um comprovante de endereço. Fale com o suporte e a gente cuida do resto.",
             "region_block": "O Peanut Card ainda não está disponível na sua região.",
             "compliance_block": "Não conseguimos aprovar sua solicitação de cartão após uma análise de conformidade.",

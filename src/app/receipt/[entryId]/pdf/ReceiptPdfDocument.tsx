@@ -14,6 +14,11 @@ Font.register({
         { src: path.join(fontDir, 'montserrat-semibold.ttf'), fontWeight: 600 },
     ],
 })
+Font.register({
+    family: 'Noto Sans SC',
+    src: path.join(fontDir, 'noto-sans-sc-medium.ttf'),
+    fontWeight: 500,
+})
 // Prose must never hyphenate, and an identifier must never gain a hyphen.
 // Keep standard EVM addresses and hashes intact in the widened value column;
 // only longer identifiers receive explicit, character-preserving line breaks
@@ -115,8 +120,17 @@ const styles = StyleSheet.create({
 
 export function ReceiptPdfDocument({ model }: { model: ReceiptPdfModel }) {
     return (
-        <Document title={model.title} author={model.companyName} creator="Peanut" producer="peanut.me">
-            <Page size="A4" style={styles.page}>
+        <Document
+            language={model.locale}
+            title={model.title}
+            author={model.companyName}
+            creator="Peanut"
+            producer="peanut.me"
+        >
+            <Page
+                size="A4"
+                style={model.locale === 'zh-Hans' ? [styles.page, { fontFamily: 'Noto Sans SC' }] : styles.page}
+            >
                 {/* one issuer block, top only (TASK-22452): wordmark left,
                     issued-by (carries the company name) + address + site
                     right. the old bottom company footer is gone — the facts

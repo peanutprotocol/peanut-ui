@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from 'next-intl'
 import type { ReactNode } from 'react'
 import { useRewardsFormat } from '../useRewardsFormat'
 
-const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR'] as const
+const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'] as const
 
 const inLocale = (locale: (typeof LOCALES)[number]) =>
     function Wrapper({ children }: { children: ReactNode }) {
@@ -25,19 +25,34 @@ describe('useRewardsFormat money', () => {
     })
 })
 
+describe('useRewardsFormat calendarDay', () => {
+    // the season row and sheet print day before month, like lastUsableDay (TASK-25867)
+    it.each([
+        ['en', '7 Jan'],
+        ['es-419', '7 ene'],
+        ['es-AR', '7 ene'],
+        ['pt-BR', '7 jan'],
+        ['zh-Hans', '1月7日'],
+    ] as const)('%s prints "%s"', (locale, day) => {
+        const { result } = renderHook(() => useRewardsFormat(), { wrapper: inLocale(locale) })
+        expect(result.current.calendarDay('2027-01-07T00:00:00.000Z')).toBe(day)
+    })
+})
+
 describe('useRewardsFormat lastUsableDay', () => {
-    // day before month in every locale, with no "de" in pt (Kush, 11 dec 2026); es-AR falls back to es-419
+    // day before month in Latin scripts, with no "de" in pt (Kush, 11 dec 2026); es-AR falls back to es-419
     it.each([
         ['en', '30 Dec'],
         ['es-419', '30 dic'],
         ['es-AR', '30 dic'],
         ['pt-BR', '30 dez'],
+        ['zh-Hans', '12月30日'],
     ] as const)('%s prints "%s"', (locale, day) => {
         const { result } = renderHook(() => useRewardsFormat(), { wrapper: inLocale(locale) })
         expect(result.current.lastUsableDay('2026-12-31T12:00:00.000Z')).toBe(day)
     })
 
-    it('reuses one Intl.DateTimeFormat instance across calls for the same locale', () => {
+    it('reuses its Intl.DateTimeFormat instances across calls for the same locale', () => {
         const dtfSpy = jest.spyOn(Intl, 'DateTimeFormat')
         try {
             const { result, rerender } = renderHook(() => useRewardsFormat(), { wrapper: inLocale('en') })
@@ -46,6 +61,8 @@ describe('useRewardsFormat lastUsableDay', () => {
             expect(result.current.lastUsableDay('2027-01-21T12:00:00.000Z')).toBe('20 Jan')
             rerender()
             expect(result.current.lastUsableDay('2027-02-15T12:00:00.000Z')).toBe('14 Feb')
+            expect(result.current.calendarDay('2027-01-07T00:00:00.000Z')).toBe('7 Jan')
+            expect(result.current.calendarDay('2027-03-05T00:00:00.000Z')).toBe('5 Mar')
             expect(dtfSpy.mock.calls.length).toBe(countAfterMount)
         } finally {
             dtfSpy.mockRestore()

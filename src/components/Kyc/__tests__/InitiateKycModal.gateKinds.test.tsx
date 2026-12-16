@@ -83,6 +83,9 @@ describe('InitiateKycModal — gate kinds', () => {
         const onVerify = jest.fn()
         renderModal({ variant: 'blocked', reasonCode: 'duplicate_account', onContactSupport, onVerify })
 
+        expect(
+            screen.getByText(/If you deleted it, can't sign in or don't recognize it, contact support/i)
+        ).toBeInTheDocument()
         expect(screen.getByText(/already linked to another Peanut account/)).toBeInTheDocument()
         expect(screen.queryByText(/couldn't confirm your ID/)).not.toBeInTheDocument()
 

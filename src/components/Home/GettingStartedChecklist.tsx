@@ -10,11 +10,14 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { CONCEPT_ICONS, type ConceptIcon } from '@/components/0_Bruddle/conceptIcons'
 import Badge from '@/components/Global/Badges/Badge'
 import FirstPaymentChooser from '@/components/Home/FirstPaymentChooser'
+import { KycGateDepositDrawer } from '@/components/Home/KycGateDepositDrawer'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH, bankAccountDetailsHref } from '@/features/add-money/addMoneyMethods'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
+import { formatGateUsd, gateUsdLeft, kycGateMode } from '@/features/paperwork-verification/kycGate'
+import { useKycGate } from '@/features/paperwork-verification/useKycGate'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { checklistProgress, type OnboardingState } from '@/utils/activation-step.utils'
 import { KycStatusDrawer } from '@/components/Kyc/KycStatusDrawer'
@@ -138,6 +141,8 @@ const GettingStartedChecklist = ({
     const router = useRouter()
     const { setIsQRScannerOpen } = useModalsContext()
     const restrictions = useResidenceRestrictions()
+    // the gate before the first ID check: the rows say what opens it, and the ID row opens its screen on /verify
+    const gate = useKycGate()
     const depositAccountsEnabled = useDepositAccountsEnabled()
     const { spendableBalance, isSpendableBalanceSettled } = useWallet()
     // a settled live zero only: a balance loading or refreshing (a deposit landing) keeps the payment row as it is
@@ -147,6 +152,8 @@ const GettingStartedChecklist = ({
     const [isStatusDrawerOpen, setIsStatusDrawerOpen] = useState(false)
     // keeps the drawer mounted while the verification it started runs
     const [keepStatusDrawerMounted, setKeepStatusDrawerMounted] = useState(false)
+    // opens the gate's $10 crypto drawer (place='kyc_gate') for deposit-arm users instead of generic /add-money
+    const [isGateDepositOpen, setIsGateDepositOpen] = useState(false)
 
     const { verify, addMoneyDone, firstPaymentDone, firstPaymentRoute } = onboarding
     const { idRow, addMoney, cardWord } = verification
@@ -161,8 +168,16 @@ const GettingStartedChecklist = ({
         const accountNeedsAction = !addMoneyDone && addMoney.kind === 'account' && addMoney.word === 'action_needed'
         const accountName = (currency: string, transfer: boolean) =>
             transfer ? currency : tDrawers('accountName', { currency })
+        const gated = gate !== null && idRow === 'start'
+        const gateMode = gate ? kycGateMode(gate) : null
+        const gateAmount = gate ? formatGateUsd(gate.requiredUsd) : ''
+        const gateLeft = gate ? formatGateUsd(gateUsdLeft(gate)) : ''
+        const gatePartly = gated && gateMode === 'deposit' && gate.depositedUsd > 0
+        const addMoneyRowDone = addMoneyDone && !(gated && gateMode === 'deposit')
         const openIdCheck = () => {
-            if (verify !== 'todo') {
+            if (gated) {
+                router.push('/verify')
+            } else if (verify !== 'todo') {
                 // the check's own status: its fix (resubmit, or
                 // the email collision's way out), "in review", or
                 // verified with what a feature still asks for (/verify)
@@ -174,7 +189,9 @@ const GettingStartedChecklist = ({
         }
         // a request opens its step; an already-opened bank account at $0 goes straight to its details
         const openAddMoney = () => {
-            if (addMoney.kind === 'account' && accountNeedsAction) {
+            if (gated && gateMode === 'deposit') {
+                setIsGateDepositOpen(true)
+            } else if (addMoney.kind === 'account' && accountNeedsAction) {
                 onAccountStep(addMoney.account.currency)
             } else if (addMoney.kind === 'open_account') {
                 router.push(bankAccountDetailsHref(addMoney.account.corridor))
@@ -204,12 +221,17 @@ const GettingStartedChecklist = ({
                 id: 'verify-identity',
                 bubble: idNeedsAction ? { ...CONCEPT_ICONS.verification, color: 'yellow' } : CONCEPT_ICONS.verification,
                 label: t('verifyIdentity'),
-                sub:
-                    idRow === 'action_needed'
-                        ? tKyc('actionNeeded')
-                        : idRow === 'failed'
-                          ? tRoot((refusalTitleKey ?? 'home.verification.documentsRefusedTitle') as never)
-                          : t(ID_ROW_KEY[idRow]),
+                sub: gated
+                    ? gateMode === 'payment'
+                        ? t('verifyIdentityPaymentFirst', { amount: gateAmount })
+                        : gatePartly
+                          ? t('verifyIdentityDepositMore', { left: gateLeft })
+                          : t('verifyIdentityDepositFirst', { amount: gateAmount })
+                    : idRow === 'action_needed'
+                      ? tKyc('actionNeeded')
+                      : idRow === 'failed'
+                        ? tRoot((refusalTitleKey ?? 'home.verification.documentsRefusedTitle') as never)
+                        : t(ID_ROW_KEY[idRow]),
                 done: idRow === 'done',
                 inReview: idRow === 'in_review',
                 opensWhenDone: true,
@@ -223,26 +245,32 @@ const GettingStartedChecklist = ({
                 label: t('addMoney'),
                 // A residence no bank provider onboards drops the bank half
                 // rather than offering a route that cannot deliver.
-                sub: addMoneyDone
+                sub: addMoneyRowDone
                     ? t('addMoneyDone')
-                    : addMoney.kind === 'open_account'
-                      ? t('addMoneyOpenAccount', { currency: addMoney.account.currency })
-                      : addMoney.kind === 'open_accounts'
-                        ? t('addMoneyOpenAccounts')
-                        : addMoney.kind === 'account'
-                          ? t('rowStatus', {
-                                name: accountName(addMoney.account.currency, addMoney.account.transfer),
-                                status: tRoot(STATUS_WORD_KEYS[addMoney.word]),
-                            })
-                          : restrictions.banking
-                            ? t('addMoneyRoutesNoBank')
-                            : depositAccountsEnabled
-                              ? t('addMoneyStandingAccounts')
-                              : t('addMoneyRoutes'),
-                done: addMoneyDone,
+                    : gated && gateMode === 'deposit'
+                      ? gatePartly
+                          ? t('addMoneyGateMore', { left: gateLeft })
+                          : t('addMoneyGateNote', { amount: gateAmount })
+                      : addMoney.kind === 'open_account'
+                        ? t('addMoneyOpenAccount', { currency: addMoney.account.currency })
+                        : addMoney.kind === 'open_accounts'
+                          ? t('addMoneyOpenAccounts')
+                          : addMoney.kind === 'account'
+                            ? t('rowStatus', {
+                                  name: accountName(addMoney.account.currency, addMoney.account.transfer),
+                                  status: tRoot(STATUS_WORD_KEYS[addMoney.word]),
+                              })
+                            : restrictions.banking
+                              ? t('addMoneyRoutesNoBank')
+                              : depositAccountsEnabled
+                                ? t('addMoneyStandingAccounts')
+                                : t('addMoneyRoutes'),
+                done: addMoneyRowDone,
                 onTap: tap('add-money', openAddMoney),
             },
         ]
+        // the deposit opens the ID check, so Add money is the next step: order is how the list says "next"
+        if (gated && gateMode === 'deposit') rows.splice(1, 2, rows[2], rows[1])
         if (firstPaymentRoute === 'pending') {
             rows.push({
                 id: 'first-payment',
@@ -276,6 +304,7 @@ const GettingStartedChecklist = ({
         onboarding.cardHeld,
         addMoney,
         cardWord,
+        gate,
         idRow,
         onAccountStep,
         refusalTitleKey,
@@ -383,6 +412,9 @@ const GettingStartedChecklist = ({
             )}
             {firstPaymentRoute === 'card_qr' && (
                 <FirstPaymentChooser open={isChooserOpen} onClose={() => setIsChooserOpen(false)} onScanQr={payByQr} />
+            )}
+            {isGateDepositOpen && gate && (
+                <KycGateDepositDrawer targetUsd={gateUsdLeft(gate)} onClose={() => setIsGateDepositOpen(false)} />
             )}
         </Section>
     )

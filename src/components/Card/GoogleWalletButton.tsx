@@ -18,7 +18,7 @@ type Artwork = {
     fits: { pill: string; oneLine: string; twoLine: string }
 }
 
-const ARTWORK: Record<AppLocale, Artwork> = {
+const ARTWORK: Record<Exclude<AppLocale, 'zh-Hans'>, Artwork> = {
     en: {
         file: 'en',
         oneLineWidth: 283,
@@ -95,7 +95,9 @@ function startRipple(event: PointerEvent<HTMLButtonElement>, host: HTMLSpanEleme
 
 export default function GoogleWalletButton({ isAdding, onClick }: { isAdding: boolean; onClick: () => void }) {
     const t = useTranslations('card.yourCard')
-    const artwork = ARTWORK[resolveLocale(useLocale())]
+    const locale = resolveLocale(useLocale())
+    // Use the official English artwork until the localized pair is available.
+    const artwork = ARTWORK[locale === 'zh-Hans' ? 'en' : locale]
     const { triggerHaptic } = useAppHaptic()
     const reducedMotion = useReducedMotion()
     const rippleHost = useRef<HTMLSpanElement>(null)

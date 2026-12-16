@@ -19,7 +19,7 @@ export const EXEMPT: string[] = [
 export type Overflow = {
     selector: string
     text: string
-    kind: 'clip-x' | 'clip-y' | 'placeholder' | 'document-horizontal-scroll' | 'truncated'
+    kind: 'clip-x' | 'clip-y' | 'placeholder' | 'document-horizontal-scroll' | 'truncated' | 'art-overlap'
     detail: string
 }
 
@@ -92,6 +92,22 @@ export function findOverflows(exempt: string[]): Overflow[] {
 
     const hasOwnText = (el: Element): boolean =>
         Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim().length > 0)
+
+    // Full-stage signup copy grows upwards. The mascot can cover text even when neither element clips.
+    for (const splash of document.querySelectorAll('[data-setup-splash]')) {
+        const mascot = splash.querySelector('[data-mascot-lot]')
+        if (!mascot || !visible(mascot)) continue
+        const art = mascot.getBoundingClientRect()
+        for (const copy of splash.querySelectorAll('h1, p')) {
+            if (!visible(copy)) continue
+            const range = document.createRange()
+            range.selectNodeContents(copy)
+            const hits = Array.from(range.getClientRects()).some(
+                (box) => box.top < art.bottom && box.bottom > art.top && box.left < art.right && box.right > art.left
+            )
+            if (hits) flag(copy, 'art-overlap', 'signup mascot intersects text')
+        }
+    }
 
     // an unclipped positioned child widens the whole document without any
     // element reporting a clip, so the per-element scan below cannot see it —

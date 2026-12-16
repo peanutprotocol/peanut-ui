@@ -18609,7 +18609,7 @@ export interface paths {
                     to?: string;
                     timeZone?: string;
                     /** @description Language of the PDF and XLSX labels, dates and amounts. CSV is always English. */
-                    locale?: "en" | "es-419" | "es-AR" | "pt-BR";
+                    locale?: "en" | "es-419" | "es-AR" | "pt-BR" | "zh-Hans";
                 };
                 header?: never;
                 path?: never;

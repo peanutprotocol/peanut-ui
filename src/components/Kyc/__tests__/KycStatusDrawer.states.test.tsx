@@ -69,6 +69,9 @@ describe('KycStatusDrawer — action_required', () => {
             identity: { status: 'action_required', rejectLabels: ['DUPLICATE_EMAIL'] },
             isEmailCollision: true,
         })
+        expect(
+            screen.getByText(/If you deleted it, can't sign in or don't recognize it, contact support/i)
+        ).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Contact support' })).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: /re-submit/i })).not.toBeInTheDocument()
     })
@@ -148,7 +151,7 @@ describe('KycStatusDrawer — a final rejection', () => {
         })
         expect(
             screen.getByText(
-                'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+                'This ID is on another Peanut account, and each person can have one. Log in there. If you deleted that account or lost access, message support.'
             )
         ).toBeInTheDocument()
         expect(screen.getByTestId('status-failed')).toHaveTextContent('Duplicate account')

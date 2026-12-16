@@ -10,7 +10,7 @@ import {
 
 const repository = 'peanutprotocol/peanut-ui'
 const sha = 'a'.repeat(40)
-const locales = ['en', 'es-419', 'es-AR', 'pt-BR']
+const locales = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
 const integrationRun = {
     path: '.github/workflows/screen-library.yml',
     event: 'push',
@@ -66,7 +66,7 @@ test('resolver and publisher use the same external baseline verifier', () => {
 
 test('requires a complete retained locale artifact matrix', () => {
     const artifacts = locales.map((locale) => ({ name: `screen-library-after-${locale}-1`, expired: false }))
-    assert.equal(completeBaselineArtifacts(artifacts, 'integration', sha).length, 4)
+    assert.equal(completeBaselineArtifacts(artifacts, 'integration', sha).length, locales.length)
     assert.deepEqual(completeBaselineArtifacts(artifacts.slice(1), 'integration', sha), [])
 })
 

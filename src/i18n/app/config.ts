@@ -2,7 +2,7 @@ import { type Locale as MarketingLocale } from '../types'
 
 // App (product UI) locales — separate from the marketing site's i18n
 // (src/i18n/*.json), which keeps its own locale set for SEO routing.
-export const APP_LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR'] as const
+export const APP_LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'] as const
 
 export type AppLocale = (typeof APP_LOCALES)[number]
 
@@ -16,6 +16,8 @@ export const MARKETING_SEGMENT: Record<AppLocale, MarketingLocale> = {
     // hreflang es-AR); its content falls back through es-419 to en.
     'es-AR': 'es-ar',
     'pt-BR': 'pt-br',
+    // Simplified Chinese is app-only. Public help and landing links stay in English.
+    'zh-Hans': 'en',
 }
 
 /**
@@ -34,6 +36,7 @@ export const LOCALE_LABELS: Record<AppLocale, string> = {
     'es-419': 'Español',
     'es-AR': 'Español (Argentina)',
     'pt-BR': 'Português (Brasil)',
+    'zh-Hans': '简体中文',
 }
 
 /**
@@ -42,10 +45,18 @@ export const LOCALE_LABELS: Record<AppLocale, string> = {
  * callers where garbage must not override the device language (deferred links).
  */
 export function resolveLocaleOrNull(raw: string | null | undefined): AppLocale | null {
-    const tag = raw?.trim().toLowerCase()
+    const tag = raw?.trim().toLowerCase().replaceAll('_', '-')
     if (!tag) return null
     const exact = APP_LOCALES.find((locale) => locale.toLowerCase() === tag)
     if (exact) return exact
+    // A script tag wins over region. CLDR infers Hant for zh-HK, zh-MO and zh-TW.
+    if (tag === 'zh' || tag.startsWith('zh-')) {
+        try {
+            return new Intl.Locale(tag).maximize().script === 'Hans' ? 'zh-Hans' : null
+        } catch {
+            return null
+        }
+    }
     const language = tag.split('-')[0]
     if (language === 'en') return 'en'
     if (language === 'es') return 'es-419'

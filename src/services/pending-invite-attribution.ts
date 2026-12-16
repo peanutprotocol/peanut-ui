@@ -14,6 +14,20 @@ import {
 import { settleAcceptedInviteAcquisition } from './invite-acquisition'
 import { invitesApi, type AcceptInviteResult } from './invites'
 import type { EInviteType } from './services.types'
+import { toInviteCode } from '@/utils/general.utils'
+
+export type SettlePendingInviteOptions = {
+    username?: string | null
+}
+
+// matches bare usernames and legacy <username>invitesyou[digits] invite codes
+function isSelfInviteCode(inviteCode: string, username?: string | null): boolean {
+    const normalizedUser = username ? toInviteCode(username) : ''
+    if (!normalizedUser) return false
+    const normalizedCode = toInviteCode(inviteCode)
+    if (!normalizedCode) return false
+    return normalizedCode === normalizedUser || normalizedCode.replace(/invitesyou\d*$/, '') === normalizedUser
+}
 
 export type PendingInviteAttributionOutcome = {
     status: 'none' | 'attributed' | 'campaign_only' | 'retryable' | 'terminal' | 'account_mismatch'
@@ -52,9 +66,10 @@ export type InviteAttributionTrigger = 'registration' | 'session' | 'setup_invit
  */
 export async function settlePendingInviteAttribution(
     userId: string,
-    trigger: InviteAttributionTrigger = 'session'
+    trigger: InviteAttributionTrigger = 'session',
+    options?: SettlePendingInviteOptions
 ): Promise<PendingInviteAttributionOutcome> {
-    const shared = await settleShared(userId, trigger)
+    const shared = await settleShared(userId, trigger, options)
     const outcome =
         trigger === 'registration' && shared.status === 'none' ? (consumedOutcomes.get(userId) ?? shared) : shared
     if (trigger === 'registration' || outcome.status !== 'none') {
@@ -79,7 +94,11 @@ export function acceptedInviteCode(userId: string): string {
     return outcome?.status === 'attributed' ? (outcome.inviteCode ?? '') : ''
 }
 
-function settleShared(userId: string, trigger: InviteAttributionTrigger): Promise<PendingInviteAttributionOutcome> {
+function settleShared(
+    userId: string,
+    trigger: InviteAttributionTrigger,
+    options?: SettlePendingInviteOptions
+): Promise<PendingInviteAttributionOutcome> {
     const inviteCode = readInviteCode().trim()
     if (!inviteCode) return Promise.resolve({ status: 'none' })
     // Auth hydration can race registration. It must not accept an unbound
@@ -88,6 +107,12 @@ function settleShared(userId: string, trigger: InviteAttributionTrigger): Promis
         return Promise.resolve({ status: 'none' })
     }
     if (!bindInviteToUser(userId)) return Promise.resolve({ status: 'account_mismatch', inviteCode })
+    // a user who tapped their own shared invite link cannot refer themselves;
+    // drop it quietly instead of hitting /invites/accept and logging a 400 failure
+    if (isSelfInviteCode(inviteCode, options?.username)) {
+        clearInviteIfOwnedBy(inviteCode, userId)
+        return Promise.resolve({ status: 'none' })
+    }
 
     const attemptKey = `${userId}:${inviteCode}`
     const existing = inFlight.get(attemptKey)

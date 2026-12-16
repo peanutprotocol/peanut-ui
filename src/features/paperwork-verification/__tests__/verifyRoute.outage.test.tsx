@@ -6,6 +6,9 @@ import VerifyRoute from '@/app/(mobile-ui)/verify/page'
 import { loadMessages } from '@/i18n/app/messages'
 
 let mockDown = true
+jest.mock('next/navigation', () => ({
+    useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
+}))
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => mockDown }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
 jest.mock('../PaperworkVerificationFlow', () => ({ PaperworkVerificationFlow: () => <div>ordinary verification</div> }))

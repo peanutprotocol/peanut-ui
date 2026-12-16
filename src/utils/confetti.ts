@@ -184,6 +184,16 @@ const fireStars = (options: ConfettiOptions, scalars: readonly number[]) => {
         })
 }
 
+/** Stop any in-flight celebration confetti and clear its canvas immediately. */
+export const clearConfetti = () => {
+    if (typeof window === 'undefined' || !instancePromise) return
+    void instancePromise
+        .then((fire) => {
+            fire.reset()
+        })
+        .catch(() => undefined)
+}
+
 /** A burst of stars in one size. */
 export const shootStarConfetti = (options: ConfettiOptions = {}) => {
     if (typeof window === 'undefined') return

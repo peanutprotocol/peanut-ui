@@ -20,10 +20,12 @@ import type { RhinoChainType } from '@/services/services.types'
 export function DepositAddressCard({
     address,
     network,
+    onCopy,
     children,
 }: {
     address: string
     network: RhinoChainType
+    onCopy?: () => void
     children?: ReactNode
 }) {
     const t = useTranslations('addMoney.crypto')
@@ -56,7 +58,7 @@ export function DepositAddressCard({
                             {address.slice(6, -6)}
                             <span className="font-semibold">{address.slice(-6)}</span>
                         </p>
-                        <CopyToClipboard textToCopy={address} iconSize="4" className="flex-shrink-0" />
+                        <CopyToClipboard textToCopy={address} iconSize="4" className="flex-shrink-0" onCopy={onCopy} />
                     </div>
                     <NativeCoinWarning network={network} className="text-body-s text-foreground-secondary" />
                 </div>
