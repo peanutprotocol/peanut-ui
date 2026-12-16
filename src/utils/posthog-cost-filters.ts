@@ -63,7 +63,7 @@ function sessionDedupKey(event: CaptureResult): string | null {
         case ANALYTICS_EVENTS.ACTIVATION_STEP_VIEWED:
             return `${ANALYTICS_EVENTS.ACTIVATION_STEP_VIEWED}:${stringProp(props, 'step')}`
         case ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN:
-            return `${ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN}:${stringProp(props, 'source')}:${stringProp(props, 'channel')}`
+            return `${ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN}:${stringProp(props, 'source')}:${stringProp(props, 'channel')}:${stringProp(props, 'badge_code')}`
         default:
             return null
     }

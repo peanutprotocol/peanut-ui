@@ -93,7 +93,7 @@ describe('suppressDuplicateSessionViewEvent (TASK-26079)', () => {
         ).toBeNull()
     })
 
-    it('deduplicates referral_cta_shown per (session, source, channel)', () => {
+    it('deduplicates referral_cta_shown per (session, source, channel, badge_code)', () => {
         const profilePill = makeEvent(ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN, {
             $session_id: 's1',
             source: 'profile_header',
@@ -102,6 +102,16 @@ describe('suppressDuplicateSessionViewEvent (TASK-26079)', () => {
             $session_id: 's1',
             source: 'invite_modal',
             channel: 'qr_shown',
+        })
+        const badgeA = makeEvent(ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN, {
+            $session_id: 's1',
+            source: 'badge_detail',
+            badge_code: 'FIRST_SPEND',
+        })
+        const badgeB = makeEvent(ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN, {
+            $session_id: 's1',
+            source: 'badge_detail',
+            badge_code: 'EARLY_BIRD',
         })
         expect(suppressDuplicateSessionViewEvent(profilePill)).toBe(profilePill)
         expect(
@@ -116,6 +126,17 @@ describe('suppressDuplicateSessionViewEvent (TASK-26079)', () => {
                     $session_id: 's1',
                     source: 'invite_modal',
                     channel: 'qr_shown',
+                })
+            )
+        ).toBeNull()
+        expect(suppressDuplicateSessionViewEvent(badgeA)).toBe(badgeA)
+        expect(suppressDuplicateSessionViewEvent(badgeB)).toBe(badgeB)
+        expect(
+            suppressDuplicateSessionViewEvent(
+                makeEvent(ANALYTICS_EVENTS.REFERRAL_CTA_SHOWN, {
+                    $session_id: 's1',
+                    source: 'badge_detail',
+                    badge_code: 'FIRST_SPEND',
                 })
             )
         ).toBeNull()
