@@ -59,8 +59,10 @@ export function resolveOnboarding(input: OnboardingInput): OnboardingState | nul
 
 const QR_PROMOTED_COUNTRIES: ReadonlySet<string> = new Set(['AR', 'BR'])
 
-export function qrRelevant(residence?: string | null, geoCountry?: string | null): boolean {
-    return QR_PROMOTED_COUNTRIES.has(residence ?? '') || QR_PROMOTED_COUNTRIES.has(geoCountry ?? '')
+export function qrRelevant(residence?: string | null, geoCountry?: string | null, explicitQrChoice?: boolean): boolean {
+    return (
+        !!explicitQrChoice || QR_PROMOTED_COUNTRIES.has(residence ?? '') || QR_PROMOTED_COUNTRIES.has(geoCountry ?? '')
+    )
 }
 
 export function bankingUnavailable(
@@ -87,14 +89,14 @@ export function selectFirstPaymentRoute({
 }
 
 export interface PathCapabilities {
-    features: { card: { state: string }; qr: { state: string; action?: string; reason?: string } }
+    features: { card: { state: string; offered?: boolean }; qr: { state: string; action?: string; reason?: string } }
     rails: Array<{ channel: string; status: string; operations?: { pay?: string } }>
     nextActions: Array<{ key: string; kind: string }>
 }
 export function routeFromCapabilities(
     capabilities: PathCapabilities | null,
     cardPromotionDisabled?: boolean,
-    home?: { residence: string | null; cardRestricted: boolean }
+    home?: { residence: string | null; cardRestricted: boolean; explicitQrChoice?: boolean }
 ): {
     route: FirstPaymentRoute
     cardHeld: boolean
@@ -124,7 +126,7 @@ export function routeFromCapabilities(
     else if (['on', 'ready', 'setting_up', 'pending'].includes(qr.state)) canPayQr = true
     const route = selectFirstPaymentRoute({
         canSpendViaCard,
-        canPayQr: home && !qrRelevant(home.residence) ? false : canPayQr,
+        canPayQr: home && !qrRelevant(home.residence, undefined, home.explicitQrChoice) ? false : canPayQr,
     })
     return { route, cardHeld, canTransact, canSpendViaCard, canPayQr }
 }

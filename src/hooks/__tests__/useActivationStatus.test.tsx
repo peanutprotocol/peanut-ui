@@ -13,12 +13,14 @@ import { useActivationStatus } from '@/hooks/useActivationStatus'
 let mockPathname = '/home'
 let mockCountry: string | null = 'BR'
 let mockBankingRestricted = false
+let mockCardRestricted = false
 let mockRefused = false
+let mockCardOffered: boolean | undefined = undefined
 const mockGeo = jest.fn((_options: { enabled: boolean }) => ({ countryCode: mockCountry }))
 jest.mock('next/navigation', () => ({ usePathname: () => mockPathname }))
 jest.mock('@/hooks/useGeoLocation', () => ({ useGeoLocation: (options: { enabled: boolean }) => mockGeo(options) }))
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
-    useResidenceRestrictions: () => ({ banking: mockBankingRestricted, card: false }),
+    useResidenceRestrictions: () => ({ banking: mockBankingRestricted, card: mockCardRestricted }),
 }))
 const mockUseAuth = jest.fn()
 jest.mock('@/context/authContext', () => ({
@@ -47,7 +49,15 @@ const mockCapabilities = () => {
         { rails: mockRails as RailCapability[], nextActions: [] },
         { identity: { status: mockIdentityStatus } }
     )
-    return mockRefused ? { ...caps, features: { ...caps.features, card: { state: 'refused' } } } : caps
+    return mockRefused
+        ? {
+              ...caps,
+              features: {
+                  ...caps.features,
+                  card: { state: 'refused', ...(mockCardOffered !== undefined ? { offered: mockCardOffered } : {}) },
+              },
+          }
+        : caps
 }
 jest.mock('@/hooks/useCapabilities', () => ({
     // canDo mirrors the real hook: per-op status, falling back to the rail status
@@ -302,6 +312,48 @@ describe('useActivationStatus', () => {
         mockCanSpendViaCard = true
         mockHoldsCard = true
         expect(setup().result.current.onboarding.cardHeld).toBe(true)
+    })
+
+    it('keeps QR onboarding when a user in a card-offered residence deliberately picked QR at signup', () => {
+        mockCountry = 'HK'
+        mockRefused = true
+        mockCardOffered = true
+        mockCardRestricted = true
+        mockIdentityStatus = 'verified'
+        mockUseAuth.mockReturnValue({
+            user: {
+                user: { userId: 'u1', activationMilestone: 'funded' },
+                residence: normalizeResidence({ declared: 'HK', verified: 'HK' }),
+                signupPreferences: { fundingChannel: 'bank', paymentChannel: 'qr' },
+            },
+        })
+        expect(renderHook(() => useActivationStatus()).result.current.onboarding).toMatchObject({
+            step: 'first_payment',
+            firstPaymentRoute: 'qr',
+        })
+        mockCardOffered = undefined
+        mockCardRestricted = false
+    })
+
+    it('ignores a forced-choice QR preference when the card is not offered for the residence', () => {
+        mockCountry = 'CN'
+        mockBankingRestricted = true
+        mockCardRestricted = true
+        mockRefused = true
+        mockCardOffered = false
+        mockUseAuth.mockReturnValue({
+            user: {
+                user: { userId: 'u1' },
+                residence: normalizeResidence({ declared: 'CN', verified: null }),
+                signupPreferences: { fundingChannel: 'crypto', paymentChannel: 'qr' },
+            },
+        })
+        expect(renderHook(() => useActivationStatus()).result.current.onboarding).toMatchObject({
+            step: 'completed',
+            firstPaymentRoute: 'none',
+        })
+        mockCardOffered = undefined
+        mockCardRestricted = false
     })
 
     it('before the user loads, nothing is complete', () => {

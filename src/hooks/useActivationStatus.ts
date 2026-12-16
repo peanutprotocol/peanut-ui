@@ -48,10 +48,12 @@ export function useActivationStatus(): ActivationStatus {
     const isHomeRoute = isSameRoute(usePathname(), '/home')
     const { countryCode: geoCountry } = useGeoLocation({ enabled: isHomeRoute })
     const residence = user?.residence?.verified?.country ?? user?.residence?.declared?.country
-    const promoteQr = qrRelevant(residence, geoCountry)
     const restrictions = useResidenceRestrictions()
     const { balance, isFetchingBalance } = useWallet()
     const { capabilities, rails, nextActions, isLoading: isLoadingCapabilities } = useCapabilities()
+    const cardOfferedByResidence = capabilities.features?.card?.offered ?? !restrictions.card
+    const explicitQrChoice = user?.signupPreferences?.paymentChannel === 'qr' && cardOfferedByResidence
+    const promoteQr = qrRelevant(residence, geoCountry, explicitQrChoice)
     const { overview } = useRainCardOverview()
     const { canSpendPathViaCard, holdsCardOrApplication, hasIssuedCard } = useCardSurfaceAccess()
     const cardRefused =
