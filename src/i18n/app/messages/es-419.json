@@ -4553,7 +4553,7 @@
             "questions_missing": "Responde una pregunta más para terminar de configurarlo.",
             "bridge_region_unavailable": "Nuestro socio de pagos no ofrece esta cuenta donde vives. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
             "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Toma una foto nueva de tu documento físico.",
-            "bridge_id_type_unsupported": "Nuestro socio no acepta este tipo de documento para cuentas bancarias. Vuelve a verificarte con tu pasaporte."
+            "bridge_id_type_unsupported": "Nuestro proveedor no acepta este tipo de documento para cuentas bancarias. Vuelve a verificarte con tu pasaporte."
         }
     },
     "recoverFunds": {

@@ -854,7 +854,7 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
                             reason: {
                                 code: 'bridge_id_type_unsupported',
                                 userMessage:
-                                    "Our partner doesn't accept this ID type for bank accounts. Verify again with your passport.",
+                                    "Our provider doesn't accept this ID type for bank accounts. Verify again with your passport.",
                             },
                         },
                     ],
