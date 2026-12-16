@@ -1165,6 +1165,84 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'paperwork-verification-verified-card-info-follow-up': {
+        route: '/verify',
+        landsOn: '/verified',
+        about: 'Approved, and the card application asks for additional details via rain-hosted.',
+        responses: {
+            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
+            'GET /users/kyc/plan': approvedPlan(),
+            'GET /users/kyc/profile': profile('APPROVED'),
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'additional_information',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'additional_information', action: 'rain-hosted' },
+                    },
+                },
+            },
+        },
+    },
+    'paperwork-verification-verified-card-tos-follow-up': {
+        route: '/verify',
+        landsOn: '/verified',
+        about: 'Approved, and the card application asks to accept card terms via rain-hosted.',
+        responses: {
+            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
+            'GET /users/kyc/plan': approvedPlan(),
+            'GET /users/kyc/profile': profile('APPROVED'),
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'tos_not_accepted',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'tos_not_accepted', action: 'rain-hosted' },
+                    },
+                },
+            },
+        },
+    },
     'paperwork-verification-proof-of-address': {
         route: '/verify',
         about: 'Rule 1: approved with an ID from another country than the residence and a bank account picked.',

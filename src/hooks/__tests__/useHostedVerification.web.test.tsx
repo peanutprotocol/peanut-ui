@@ -129,4 +129,26 @@ describe('useHostedVerification (web)', () => {
         expect(mockFetchUser).toHaveBeenCalled()
         jest.useRealTimers()
     })
+
+    it('opens the settle window and calls onRefresh when rain-hosted answers nothingOwed', async () => {
+        jest.useFakeTimers()
+        const onRefresh = jest.fn()
+        const tab = { opener: {} as unknown, closed: false, close: jest.fn(), location: { href: '' } }
+        jest.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+        jest.mocked(startHostedVerification).mockResolvedValueOnce({ nothingOwed: true })
+        const hook = renderHook(() => useHostedVerification('rain-hosted', { taskPending: true, onRefresh }))
+
+        await act(async () => {
+            await hook.result.current.start()
+        })
+
+        expect(tab.close).toHaveBeenCalled()
+        expect(assign).not.toHaveBeenCalled()
+        expect(hook.result.current.error).toBeNull()
+        expect(hook.result.current.isSettling).toBe(true)
+        expect(refreshKycState).toHaveBeenCalledTimes(1)
+        expect(mockFetchUser).toHaveBeenCalledTimes(1)
+        expect(onRefresh).toHaveBeenCalledTimes(1)
+        jest.useRealTimers()
+    })
 })

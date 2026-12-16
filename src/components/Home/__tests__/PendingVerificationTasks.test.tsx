@@ -600,6 +600,23 @@ describe('PendingVerificationTasks — a card application waiting on a document'
         expect(mockRouterPush).toHaveBeenCalledWith('/card')
     })
 
+    it.each([
+        ['proof_of_address', en.home.pendingTasks.cardDocumentTitle, en.home.pendingTasks.cardAddressDescription],
+        ['additional_information', en.card.status.requiresInfoTitle, en.home.pendingTasks.cardInfoDescription],
+        ['tos_not_accepted', en.home.pendingTasks.tosTitle, en.home.pendingTasks.cardTosDescription],
+        ['document_rejected', en.home.pendingTasks.cardDocumentTitle, en.home.pendingTasks.cardIdentityDescription],
+    ] as const)('classifies rain-hosted with requirementKey=%s on Home', (requirementKey, title, description) => {
+        const task: NextAction = { ...rainHosted, requirementKey }
+        mockNextActions = [task]
+        mockRails = [cardRail([task.key])]
+        render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
+
+        expect(screen.getByText(title)).toBeInTheDocument()
+        expect(screen.getByText(description)).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: en.home.pendingTasks.cardDocumentCta }))
+        expect(mockRouterPush).toHaveBeenCalledWith('/card')
+    })
+
     it('a Bridge task and the card ask both stay reachable', () => {
         mockNextActions = [sepaTosAction, rainPoa]
         mockRails = [cardRail([rainPoa.key])]

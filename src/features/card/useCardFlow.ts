@@ -24,6 +24,7 @@ import { fundingSetupPath, isCollateralReady, sameIdentity, type RainFundingCons
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { refusalOf } from '@/features/kyc-features/report'
 import { useHostedVerification } from '@/hooks/useHostedVerification'
+import { rainHostedRemediationKind } from '@/utils/bridge-tasks.utils'
 import { useModalsContext } from '@/context/ModalsContext'
 import { offerPushPrompt } from '@/hooks/useNotifications'
 import { useSafeBack } from '@/hooks/useSafeBack'
@@ -322,10 +323,9 @@ export function useCardFlow() {
     // rail reason to its own review-wait state (may lag the SDK by seconds).
     const [poaSubmitted, setPoaSubmitted] = useState(false)
 
-    // The rain rail's self-serve proof-of-address action, when the backend
-    // classified the application as PoA-fixable (kind 'sumsub' + levelKey
-    // 'proof_of_address' — emitted for WRONG_ADDRESS-class denials). Absent →
-    // the status screens keep their contact-support-only shape.
+    // Legacy Sumsub proof-of-address self-heal (kept for backwards compat with
+    // older APIs that emit sumsub:proof_of_address). When the newer rain-hosted
+    // PoA action is present, rainHosted takes precedence.
     const poaAction = cardRail
         ? nextActionsForRail(cardRail.id).find(
               (action) => action.kind === 'sumsub' && action.levelKey === 'proof_of_address'
@@ -358,26 +358,44 @@ export function useCardFlow() {
             poaStartingRef.current = false
         }
     }, [restartIdentity])
-    const onUploadProofOfAddress = poaAction && !poaSubmitted ? () => void startProofOfAddressUpload() : undefined
 
-    // The rain rail's identity-document re-upload action, emitted when Rain
-    // rejected the card application on a proof-of-identity document. Rather than
-    // a Sumsub token we own, this hands off to Rain's card-member portal (which
-    // runs and re-adjudicates its own Sumsub flow) via the shared hosted-
-    // verification handoff — same gesture-bound tab reservation as bridge-hosted.
-    const identityAction = cardRail
+    // Rain's hosted card-member portal action (proof of address, identity
+    // re-upload, additional information, or card terms). Hands off via the
+    // shared gesture-bound tab reservation and runs the 60s return settle
+    // window while refreshing both /users/me and the Rain card overview.
+    const rainHostedAction = cardRail
         ? nextActionsForRail(cardRail.id).find((action) => action.kind === 'rain-hosted')
         : undefined
-    const { start: startIdentityUpload, error: identityUploadError } = useHostedVerification('rain-hosted')
+    const rainHostedKind = rainHostedAction ? rainHostedRemediationKind(rainHostedAction, reasonCode) : undefined
+    const {
+        start: startRainHosted,
+        isStarting: rainHostedStarting = false,
+        error: rainHostedError,
+        isSettling: rainHostedSettling = false,
+        stillPendingAfterReturn: rainHostedStillPending = false,
+    } = useHostedVerification('rain-hosted', {
+        taskPending: Boolean(rainHostedAction),
+        onRefresh: invalidateOverview,
+    })
+    const onUploadProofOfAddress =
+        poaAction && !poaSubmitted && rainHostedKind !== 'proofOfAddress'
+            ? () => void startProofOfAddressUpload()
+            : undefined
+    const rainHosted =
+        rainHostedAction && rainHostedKind
+            ? {
+                  kind: rainHostedKind,
+                  onStart: () => void startRainHosted(),
+                  isStarting: rainHostedStarting,
+                  isSettling: rainHostedSettling,
+                  stillPendingAfterReturn: rainHostedStillPending,
+              }
+            : undefined
     // needsVerification: Rain's selfie and ID come from a new identity check, which the API then sends to Rain.
     const identityRestartAction = cardRail
         ? nextActionsForRail(cardRail.id).find((action) => action.kind === 'restart-identity')
         : undefined
-    const onUploadIdentity = identityAction
-        ? () => void startIdentityUpload()
-        : identityRestartAction
-          ? () => void restartIdentity()
-          : undefined
+    const onUploadIdentity = identityRestartAction ? () => void restartIdentity() : undefined
 
     const informationActions = cardRail
         ? nextActionsForRail(cardRail.id).filter(
@@ -1260,9 +1278,11 @@ export function useCardFlow() {
         poaSubmitted,
         setPoaSubmitted,
         onUploadProofOfAddress,
-        // identity: Rain's portal, or the identity restart for Rain's selfie and ID
+        // Rain hosted portal remediation (PoA, identity, additional info, ToS)
+        rainHosted,
+        // identity restart for Rain's selfie and ID
         onUploadIdentity,
-        identityUploadError: identityUploadError ?? (identityRestartAction ? kycFlow.error : null),
+        identityUploadError: rainHostedError ?? (identityRestartAction ? kycFlow.error : null),
         informationActions,
         informationSession,
         setInformationSession,

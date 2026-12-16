@@ -24,6 +24,8 @@ interface DocumentRequestStateProps {
     ctaTestId?: string
     reasonTestId?: string
     error?: string | null
+    /** Optional status notice rendered above the CTA (e.g. settle-window progress or return hint). */
+    notice?: { priority: 'info' | 'attention'; text: string; testId?: string }
     onContactSupport?: () => void
     /** Optional tertiary link override (for example, "Got it" under a working-route primary CTA). */
     secondaryAction?: { label: string; onClick: () => void; control?: string }
@@ -46,6 +48,7 @@ export function DocumentRequestState({
     ctaTestId,
     reasonTestId,
     error,
+    notice,
     onContactSupport,
     secondaryAction,
 }: DocumentRequestStateProps) {
@@ -64,6 +67,11 @@ export function DocumentRequestState({
                 )}
                 {body && <p className="text-foreground-secondary">{body}</p>}
             </div>
+            {notice && (
+                <Callout priority={notice.priority} className="w-full text-left" data-testid={notice.testId}>
+                    {notice.text}
+                </Callout>
+            )}
             <Button
                 variant="primary"
                 shadowSize="4"

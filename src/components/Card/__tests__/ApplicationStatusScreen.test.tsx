@@ -467,3 +467,100 @@ describe('ApplicationStatusScreen — a collected proof of address', () => {
         expect(screen.getByText(REASSURANCE)).toBeInTheDocument()
     })
 })
+
+describe('ApplicationStatusScreen — rainHosted remediation kinds and settle window (TASK-26087)', () => {
+    it.each([
+        [
+            'proofOfAddress',
+            'proof_of_address',
+            en.kyc.documentRequest.title,
+            en.identity.reasons.proof_of_address,
+            en.card.status.requiresInfoProofOfAddressBody,
+            en.card.uploadProofOfAddress,
+        ],
+        [
+            'identity',
+            undefined,
+            en.kyc.documentRequest.title,
+            undefined,
+            en.card.status.requiresInfoIdentityBody,
+            en.card.uploadIdentityDocuments,
+        ],
+        [
+            'additionalInfo',
+            'additional_information',
+            en.card.status.requiresInfoTitle,
+            en.identity.reasons.additional_information,
+            en.card.status.requiresInfoAdditionalInfoBody,
+            en.kyc.continueVerification,
+        ],
+        [
+            'tos',
+            'tos_not_accepted',
+            en.home.pendingTasks.tosTitle,
+            en.identity.reasons.tos_not_accepted,
+            en.card.status.requiresInfoTosBody,
+            en.card.acceptCardTerms,
+        ],
+    ] as const)('renders %s with its title, reason, body, and CTA', (kind, reasonCode, title, reason, body, cta) => {
+        const onStart = jest.fn()
+        render(
+            <ApplicationStatusScreen
+                variant="requires-info"
+                reasonCode={reasonCode}
+                rainHosted={{ kind, onStart }}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByRole('heading', { name: title })).toBeInTheDocument()
+        if (reason) expect(screen.getByText(reason)).toBeInTheDocument()
+        expect(screen.getByText(body)).toBeInTheDocument()
+        const button = screen.getByRole('button', { name: cta })
+        expect(button).toBeEnabled()
+        fireEvent.click(button)
+        expect(onStart).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows the checking notice and disables the CTA while settling after return', () => {
+        render(
+            <ApplicationStatusScreen
+                variant="requires-info"
+                reasonCode="proof_of_address"
+                rainHosted={{ kind: 'proofOfAddress', onStart: jest.fn(), isSettling: true }}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByTestId('hosted-settling')).toHaveTextContent(en.kyc.hostedPrep.checking)
+        expect(screen.queryByTestId('hosted-still-pending')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: new RegExp(en.card.uploadProofOfAddress) })).toBeDisabled()
+    })
+
+    it('shows the still-pending notice and keeps the CTA enabled after the settle window ends', () => {
+        const onStart = jest.fn()
+        render(
+            <ApplicationStatusScreen
+                variant="requires-info"
+                reasonCode="additional_information"
+                rainHosted={{ kind: 'additionalInfo', onStart, stillPendingAfterReturn: true }}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByTestId('hosted-still-pending')).toHaveTextContent(en.card.status.hostedStillPending)
+        expect(screen.queryByTestId('hosted-settling')).not.toBeInTheDocument()
+        const button = screen.getByRole('button', { name: en.kyc.continueVerification })
+        expect(button).toBeEnabled()
+        fireEvent.click(button)
+        expect(onStart).toHaveBeenCalledTimes(1)
+    })
+
+    it('disables the CTA while starting the hosted handoff', () => {
+        render(
+            <ApplicationStatusScreen
+                variant="requires-info"
+                rainHosted={{ kind: 'tos', onStart: jest.fn(), isStarting: true }}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(screen.getByRole('button', { name: new RegExp(en.card.acceptCardTerms) })).toBeDisabled()
+    })
+})

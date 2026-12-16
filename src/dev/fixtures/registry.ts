@@ -4065,6 +4065,59 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'home-card-rain-poa': {
+        route: '/home',
+        balance: '120',
+        about: 'Home: Rain card application asks for a proof of address via rain-hosted.',
+        responses: {
+            'GET /users/me': {
+                user: ACTIVATED_CELEBRATED_USER,
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                            reason: {
+                                code: 'proof_of_address',
+                                userMessage: 'We need a valid proof of address document.',
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'proof_of_address',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: {
+                            state: 'action_required',
+                            reason: 'proof_of_address',
+                            action: 'rain-hosted',
+                        },
+                    },
+                },
+            },
+            'GET /users/me/attention': {
+                catalogueVersion: ATTENTION_POLICY.catalogueVersion,
+                settings: ATTENTION_POLICY.settings,
+                catalogue: ATTENTION_POLICY.catalogue.map((row) => ({
+                    ...row,
+                    policy: { ...row.policy, interrupt: 'never' },
+                })),
+            },
+        },
+    },
     // TASK-25642: Bridge takes a selfie on its own page in place of the proof of address it asks for.
     'home-proof-of-address-or-selfie': {
         route: '/home',
@@ -6394,6 +6447,159 @@ export const FIXTURES: Record<string, Fixture> = {
             },
             'GET /card': { isEligible: false, geoProhibited: false },
             'GET /rain/cards': { status: { hasApplication: false }, cards: [], balance: null },
+        },
+    },
+    'card-requires-info-rain-poa': {
+        route: '/card',
+        capture: { expectSelector: '[data-testid="document-request"]' },
+        about: 'Card requires-info: Rain hosted proof of address upload.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                            reason: {
+                                code: 'proof_of_address',
+                                userMessage: 'We need a valid proof of address document.',
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'proof_of_address',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'proof_of_address', action: 'rain-hosted' },
+                    },
+                },
+            },
+            'GET /card': { isEligible: true, geoProhibited: false },
+            'GET /rain/cards': {
+                cardState: 'requires-info',
+                status: {
+                    hasApplication: true,
+                    railStatus: 'REQUIRES_INFORMATION',
+                    applicationStatus: 'needsInformation',
+                },
+                cards: [],
+                balance: null,
+            },
+        },
+    },
+    'card-requires-info-rain-additional-info': {
+        route: '/card',
+        capture: { expectSelector: '[data-testid="document-request"]' },
+        about: 'Card requires-info: Rain hosted additional information.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                            reason: {
+                                code: 'additional_information',
+                                userMessage: 'Our card partner needs a few more details.',
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'additional_information',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'additional_information', action: 'rain-hosted' },
+                    },
+                },
+            },
+            'GET /card': { isEligible: true, geoProhibited: false },
+            'GET /rain/cards': {
+                cardState: 'requires-info',
+                status: {
+                    hasApplication: true,
+                    railStatus: 'REQUIRES_INFORMATION',
+                    applicationStatus: 'needsInformation',
+                },
+                cards: [],
+                balance: null,
+            },
+        },
+    },
+    'card-requires-info-rain-tos': {
+        route: '/card',
+        capture: { expectSelector: '[data-testid="document-request"]' },
+        about: 'Card requires-info: Rain hosted card terms acceptance.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                            reason: {
+                                code: 'tos_not_accepted',
+                                userMessage: "Accept our card partner's terms to continue.",
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'tos_not_accepted',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'tos_not_accepted', action: 'rain-hosted' },
+                    },
+                },
+            },
+            'GET /card': { isEligible: true, geoProhibited: false },
+            'GET /rain/cards': {
+                cardState: 'requires-info',
+                status: {
+                    hasApplication: true,
+                    railStatus: 'REQUIRES_INFORMATION',
+                    applicationStatus: 'needsInformation',
+                },
+                cards: [],
+                balance: null,
+            },
         },
     },
     'card-application': {

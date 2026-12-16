@@ -23,6 +23,13 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 
 const mockSetSupportOpen = jest.fn()
 const mockHostedStart = jest.fn()
+let mockHostedState = {
+    isStarting: false,
+    isSettling: false,
+    stillPendingAfterReturn: false,
+    error: null as string | null,
+}
+const mockUseHostedVerification = jest.fn()
 let mockUser: Record<string, unknown>
 const mockSumsubInstances = new Map<string, Record<string, unknown>>()
 const mockPush = jest.fn()
@@ -75,10 +82,14 @@ jest.mock('@/hooks/wallet/useRainFunding', () => ({ useRainFunding: () => ({ gra
 jest.mock('@/hooks/wallet/useGrantSessionKey', () => ({ useGrantSessionKey: () => ({ serializeGrant: jest.fn() }) }))
 jest.mock('@/hooks/useZeroDev', () => ({ useZeroDev: () => ({ address: '0xA' }) }))
 jest.mock('@/hooks/useHostedVerification', () => ({
-    useHostedVerification: () => ({ start: mockHostedStart, error: null, isStarting: false }),
+    useHostedVerification: (...args: unknown[]) => {
+        mockUseHostedVerification(...args)
+        return { start: mockHostedStart, ...mockHostedState }
+    },
 }))
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ setIsSupportModalOpen: mockSetSupportOpen }),
+    useModalsContextOptional: () => ({ setIsSupportModalOpen: mockSetSupportOpen }),
 }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
 jest.mock('@/hooks/useSumsubReloadResume', () => ({ useSumsubReloadResume: jest.fn() }))
@@ -249,6 +260,7 @@ async function settle(): Promise<void> {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockHostedState = { isStarting: false, isSettling: false, stillPendingAfterReturn: false, error: null }
     mockFetch.mockReset()
     mockSelfHeal.mockReset()
     mockReplacementPlan.mockReset()
@@ -546,5 +558,87 @@ describe("Rain's selfie-and-ID ask (needsVerification) on the card", () => {
         await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/verify?step=id&restart=1'))
         expect(openSdkTokens()).toEqual([])
         expect(screen.queryByText('Take a selfie and a photo of your ID.')).not.toBeInTheDocument()
+    })
+})
+
+describe('Rain hosted remediation kinds and settle window on /card (TASK-26087)', () => {
+    it('wires taskPending and onRefresh into useHostedVerification for rain-hosted', () => {
+        const rainPoa: NextAction = {
+            key: 'rain-hosted',
+            kind: 'rain-hosted',
+            purpose: 'rain-card',
+            requirementKey: 'proof_of_address',
+        }
+        mockCardReason = { code: 'proof_of_address', userMessage: 'We need a valid proof of address document.' }
+        setCapabilities({ cardActions: [rainPoa] })
+        render()
+        expect(mockUseHostedVerification).toHaveBeenCalledWith(
+            'rain-hosted',
+            expect.objectContaining({ taskPending: true, onRefresh: expect.any(Function) })
+        )
+    })
+
+    it('renders Rain hosted PoA ahead of legacy Sumsub PoA and opens Rain hosted flow', () => {
+        const rainPoa: NextAction = {
+            key: 'rain-hosted',
+            kind: 'rain-hosted',
+            purpose: 'rain-card',
+            requirementKey: 'proof_of_address',
+        }
+        mockCardReason = { code: 'proof_of_address', userMessage: 'We need a valid proof of address document.' }
+        setCapabilities({ cardActions: [proofOfAddress, rainPoa] })
+        render()
+        fireEvent.click(screen.getByRole('button', { name: 'Upload proof of address' }))
+        expect(mockHostedStart).toHaveBeenCalledTimes(1)
+        expect(mockSelfHeal).not.toHaveBeenCalled()
+    })
+
+    it('renders additional_information and tos_not_accepted Rain hosted remediations with distinct copy', () => {
+        const additionalInfo: NextAction = {
+            key: 'rain-hosted',
+            kind: 'rain-hosted',
+            purpose: 'rain-card',
+            requirementKey: 'additional_information',
+        }
+        mockCardReason = { code: 'additional_information', userMessage: 'Additional information needed.' }
+        setCapabilities({ cardActions: [additionalInfo] })
+        const { rerender } = render()
+        expect(screen.getByText('Our card partner needs a few more details.')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Continue verification' }))
+        expect(mockHostedStart).toHaveBeenCalledTimes(1)
+
+        const tosAction: NextAction = {
+            key: 'rain-hosted',
+            kind: 'rain-hosted',
+            purpose: 'rain-card',
+            requirementKey: 'tos_not_accepted',
+        }
+        mockCardReason = { code: 'tos_not_accepted', userMessage: 'Terms not accepted.' }
+        setCapabilities({ cardActions: [tosAction] })
+        rerender(<CardPage />)
+        expect(screen.getByText("Accept our card partner's terms to continue.")).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Accept card terms' }))
+        expect(mockHostedStart).toHaveBeenCalledTimes(2)
+    })
+
+    it('surfaces settling and still-pending states returned by useHostedVerification', () => {
+        const rainPoa: NextAction = {
+            key: 'rain-hosted',
+            kind: 'rain-hosted',
+            purpose: 'rain-card',
+            requirementKey: 'proof_of_address',
+        }
+        mockCardReason = { code: 'proof_of_address', userMessage: 'We need a valid proof of address document.' }
+        setCapabilities({ cardActions: [rainPoa] })
+        mockHostedState.isSettling = true
+        const { rerender } = render()
+        expect(screen.getByTestId('hosted-settling')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /Upload proof of address/ })).toBeDisabled()
+
+        mockHostedState.isSettling = false
+        mockHostedState.stillPendingAfterReturn = true
+        rerender(<CardPage />)
+        expect(screen.getByTestId('hosted-still-pending')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Upload proof of address' })).toBeEnabled()
     })
 })

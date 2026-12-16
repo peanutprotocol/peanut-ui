@@ -91,13 +91,50 @@ describe('useHostedVerification (native)', () => {
         expect(mockRefreshKyc).toHaveBeenCalledTimes(1)
     })
 
-    it('a rain-hosted return is one refetch, no window, no Bridge expedite', async () => {
-        const hook = await startAndArm('rain-hosted')
-        await act(async () => listeners.browserFinished())
-        expect(mockFetchUser).toHaveBeenCalledTimes(1)
-        expect(mockRefreshKyc).not.toHaveBeenCalled()
-        expect(mockMarkSubmitted).not.toHaveBeenCalled()
-        expect(hook.result.current.isSettling).toBe(false)
+    it('a rain-hosted return opens the settle window, calls refreshKycState and onRefresh, and closes when taskPending clears', async () => {
+        jest.useFakeTimers()
+        try {
+            const onRefresh = jest.fn()
+            let taskPending = true
+            const hook = renderHook(() => useHostedVerification('rain-hosted', { taskPending, onRefresh }))
+            await act(async () => {
+                await hook.result.current.start()
+            })
+            await waitFor(() => expect(mockAddListener).toHaveBeenCalledWith('browserFinished', expect.any(Function)))
+
+            await act(async () => listeners.browserFinished())
+            expect(mockMarkSubmitted).toHaveBeenCalledTimes(1)
+            expect(mockRefreshKyc).toHaveBeenCalledTimes(1)
+            expect(mockFetchUser).toHaveBeenCalledTimes(1)
+            expect(onRefresh).toHaveBeenCalledTimes(1)
+            expect(hook.result.current.isSettling).toBe(true)
+
+            // A second return inside the open window refreshes user + onRefresh without opening a second window
+            await act(async () => listeners.browserFinished())
+            expect(mockRefreshKyc).toHaveBeenCalledTimes(1)
+            expect(mockFetchUser).toHaveBeenCalledTimes(2)
+            expect(onRefresh).toHaveBeenCalledTimes(2)
+
+            await act(async () => {
+                jest.advanceTimersByTime(20_000)
+            })
+            expect(mockRefreshKyc).toHaveBeenCalledTimes(2)
+            expect(mockMarkSubmitted).toHaveBeenCalledTimes(2)
+            expect(onRefresh).toHaveBeenCalledTimes(3)
+
+            taskPending = false
+            hook.rerender()
+            expect(hook.result.current.isSettling).toBe(false)
+            expect(hook.result.current.stillPendingAfterReturn).toBe(false)
+
+            await act(async () => {
+                jest.advanceTimersByTime(30_000)
+            })
+            expect(mockRefreshKyc).toHaveBeenCalledTimes(2)
+            expect(onRefresh).toHaveBeenCalledTimes(3)
+        } finally {
+            jest.useRealTimers()
+        }
     })
 
     it('a BFCache restore before any launch only refetches', () => {

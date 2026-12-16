@@ -150,11 +150,11 @@ export interface ResolvedRail {
  *                           catch-all for requirements with no native Sumsub
  *                           mapping); exchange the key for a URL via
  *                           startHostedVerification().
- *   - `rain-hosted`       — open Rain's card-member portal to re-upload an
- *                           identity document a card application was rejected
- *                           on; exchange the key for a URL via
- *                           startHostedVerification(), same handoff as
- *                           bridge-hosted.
+ *   - `rain-hosted`       — open Rain's card-member portal to complete a card
+ *                           remediation (proof of address, identity re-upload,
+ *                           additional information, or card terms); exchange
+ *                           the key for a URL via startHostedVerification(),
+ *                           same handoff and settle window as bridge-hosted.
  *   - `questions`         — a provider waits on an answer the app asks: open
  *                           the add-later questions of `feature`.
  */
