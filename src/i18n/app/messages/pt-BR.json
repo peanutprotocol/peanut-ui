@@ -1326,7 +1326,7 @@
             "payment": {
                 "title": "Pague {amount} para desbloquear",
                 "body": "É um pagamento único ao Peanut. Não é um depósito e não será adicionado ao saldo.",
-                "line": "Você pode pedir um reembolso se encerrar a conta.",
+                "line": "Você pode pedir reembolso se a verificação for recusada ou se encerrar a conta.",
                 "cta": "Pagar {amount} ao Peanut"
             },
             "unlocked": {

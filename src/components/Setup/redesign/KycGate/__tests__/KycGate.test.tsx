@@ -287,7 +287,9 @@ describe('KycGateScreen', () => {
         expect(
             screen.getByText(/one-time payment to Peanut.*not a deposit.*won’t be added to your balance/)
         ).toBeInTheDocument()
-        expect(screen.getByText('You can request a refund if you close your account.')).toBeInTheDocument()
+        expect(
+            screen.getByText('Request a refund if your ID check is rejected or you close your account.')
+        ).toBeInTheDocument()
         expect(screen.getByTestId('kyc-gate-continue')).toHaveTextContent('Pay $10 to Peanut')
         expect(screen.queryByTestId('kyc-gate-not-now')).not.toBeInTheDocument()
 

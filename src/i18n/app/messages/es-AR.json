@@ -844,7 +844,7 @@
             },
             "payment": {
                 "title": "Pagá {amount} para desbloquear",
-                "line": "Podés pedir un reembolso si cerrás tu cuenta."
+                "line": "Podés pedir un reembolso si rechazan tu verificación o cerrás tu cuenta."
             },
             "checkout": {
                 "payFailed": "El pago falló. Intentá de nuevo.",

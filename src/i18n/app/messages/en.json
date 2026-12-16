@@ -1326,7 +1326,7 @@
             "payment": {
                 "title": "Pay {amount} to unlock",
                 "body": "This is a one-time payment to Peanut. It’s not a deposit and won’t be added to your balance.",
-                "line": "You can request a refund if you close your account.",
+                "line": "Request a refund if your ID check is rejected or you close your account.",
                 "cta": "Pay {amount} to Peanut"
             },
             "unlocked": {

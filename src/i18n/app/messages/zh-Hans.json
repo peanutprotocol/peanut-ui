@@ -1326,7 +1326,7 @@
             "payment": {
                 "title": "支付 {amount} 解锁账户",
                 "body": "这笔钱一次性支付给 Peanut，不是充值，不会计入余额。",
-                "line": "注销账户时可申请退款。",
+                "line": "身份验证被拒或注销账户时，可申请退款。",
                 "cta": "向 Peanut 支付 {amount}（美元）"
             },
             "unlocked": {
