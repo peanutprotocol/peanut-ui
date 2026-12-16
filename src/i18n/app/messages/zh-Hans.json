@@ -4552,7 +4552,8 @@
             "bridge_processing_slow": "这次比平时要久。我们的支付合作方仍在审核你的资料。请联系客服，我们会帮你跟进。",
             "questions_missing": "再回答一个问题即可完成设置。",
             "bridge_region_unavailable": "付款合作方在你的居住地不提供这类账户。你在 Peanut 的其他账户和资金不受影响。",
-            "bridge_id_photo_replica": "你的身份证件照片看起来像是屏幕翻拍或复印件。请重新拍摄实体身份证件的照片。"
+            "bridge_id_photo_replica": "你的身份证件照片看起来像是屏幕翻拍或复印件。请重新拍摄实体身份证件的照片。",
+            "bridge_id_type_unsupported": "我们的合作伙伴不接受将此类身份证件用于银行账户。请使用护照重新验证。"
         }
     },
     "recoverFunds": {

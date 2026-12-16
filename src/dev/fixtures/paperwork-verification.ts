@@ -828,6 +828,86 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'paperwork-verification-restart-id-type-unsupported': {
+        capture: { expectSelector: '[data-testid="verify-restart-reason"]' },
+        route: '/verify?step=id&restart=1',
+        about: 'Bridge refused the ID type for bank accounts (e.g. CN national ID or residence permit): the restart tells the user to verify again with a passport and greys out the refused ID types.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'action_required' },
+                residence: {
+                    verified: { country: 'CN', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'bridge.ach_us',
+                            provider: 'bridge',
+                            method: 'ACH_US',
+                            channel: 'bank',
+                            country: 'US',
+                            currency: 'USD',
+                            status: 'blocked',
+                            blockingActions: ['restart-identity'],
+                            reason: {
+                                code: 'bridge_id_type_unsupported',
+                                userMessage:
+                                    "Our partner doesn't accept this ID type for bank accounts. Verify again with your passport.",
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'restart-identity',
+                            kind: 'restart-identity',
+                            purpose: 'bridge_id_type_unsupported',
+                        },
+                    ],
+                    restrictions: [],
+                },
+            },
+            'GET /users/kyc/details': {
+                name: { first: null, last: null },
+                nationality: null,
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            },
+            'GET /users/kyc/plan': {
+                ...approvedPlan(null, { qr: false, bank: true, local: false, card: false }),
+                residence: 'CN',
+                openFeatures: { qr: false, bank: true, local: false, card: false },
+                documentTypeRefusals: { CN: { ID_CARD: ['bank'], RESIDENCE_PERMIT: ['bank'] } },
+                routes: [
+                    {
+                        id: 'base',
+                        documents: [
+                            {
+                                key: 'identity',
+                                code: 'IDENTITY',
+                                requiredBy: ['SUMSUB'],
+                                types: ['PASSPORT', 'ID_CARD', 'RESIDENCE_PERMIT'],
+                                countries: ['CN'],
+                            },
+                        ],
+                    },
+                ],
+            },
+            'GET /users/kyc/profile': {
+                ...profile('ACTION_REQUIRED'),
+                attempts: [
+                    {
+                        id: 'fixture-replacement',
+                        kind: 'IDENTITY',
+                        verificationId: 'vo-identity',
+                        status: 'ACTION_REQUIRED',
+                    },
+                ],
+            },
+        },
+    },
     'paperwork-verification-needs-signup': {
         views: [
             {

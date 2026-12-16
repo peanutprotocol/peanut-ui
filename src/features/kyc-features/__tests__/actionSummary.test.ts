@@ -103,6 +103,12 @@ describe('actionSummaryKey', () => {
             'retakeIdPhoto',
         ],
         [
+            'bridge_id_type_unsupported',
+            { state: 'action_required', reason: 'bridge_id_type_unsupported' },
+            [],
+            'verifyDifferentId',
+        ],
+        [
             'identity_document_insufficient',
             { state: 'action_required', reason: 'identity_document_insufficient' },
             [],

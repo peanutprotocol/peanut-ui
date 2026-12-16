@@ -2109,7 +2109,8 @@
             "pep_documentation": "Como vos o alguien cercano a vos ocupa un cargo público, necesitamos una declaración jurada de tus bienes e ingresos, o un documento que muestre el origen de tu dinero.",
             "questions_missing": "Respondé una pregunta más para terminar de configurarlo.",
             "bridge_region_unavailable": "Nuestro socio de pagos no ofrece esta cuenta donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
-            "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Sacá una foto nueva de tu documento físico."
+            "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Sacá una foto nueva de tu documento físico.",
+            "bridge_id_type_unsupported": "Nuestro socio no acepta este tipo de documento para cuentas bancarias. Volvé a verificarte con tu pasaporte."
         }
     },
     "recoverFunds": {

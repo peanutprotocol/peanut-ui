@@ -480,7 +480,7 @@ describe('a provider asking for a new ID', () => {
         }) as RailCapability
 
     // Manteca's failed onboarding ID task parks the rail as a step; the API's verdict for it is the restart.
-    it.each(['id_expired', 'id_verification_failed', 'bridge_id_photo_replica'])(
+    it.each(['id_expired', 'id_verification_failed', 'bridge_id_photo_replica', 'bridge_id_type_unsupported'])(
         'a Manteca step carrying the restart (%s) reads as restart-identity, not as a resubmit',
         (code) => {
             const info = deriveProviderRejection([idRequestRail('manteca', code, 'requires-info')], 'MANTECA', [
@@ -490,7 +490,7 @@ describe('a provider asking for a new ID', () => {
         }
     )
 
-    it.each(['id_expired', 'id_verification_failed'])(
+    it.each(['id_expired', 'id_verification_failed', 'bridge_id_type_unsupported'])(
         'a blocked Bridge rail (%s) reads as restart-identity',
         (code) => {
             const info = deriveProviderRejection([idRequestRail('bridge', code, 'blocked')], 'BRIDGE', [restart(code)])
@@ -507,9 +507,19 @@ describe('a provider asking for a new ID', () => {
         ).toBe('identity_verification_required')
     })
 
+    it('prefers bridge_id_type_unsupported over generic id_verification_failed on a shared restart', () => {
+        expect(
+            providerIdRequestReason(
+                [idRequestRail('bridge', 'bridge_id_type_unsupported', 'blocked')],
+                [restart('id_verification_failed')]
+            )
+        ).toBe('bridge_id_type_unsupported')
+    })
+
     it('names the reason from the action purpose', () => {
         expect(providerIdRequestReason([], [restart('id_expired')])).toBe('id_expired')
         expect(providerIdRequestReason([], [restart('bridge_id_photo_replica')])).toBe('bridge_id_photo_replica')
+        expect(providerIdRequestReason([], [restart('bridge_id_type_unsupported')])).toBe('bridge_id_type_unsupported')
     })
 
     it('ignores a rail reason the restart does not block', () => {
