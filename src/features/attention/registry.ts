@@ -217,13 +217,19 @@ export const verifyForQr: AttentionAsk = defineAsk('verify-for-qr', {
     },
 })
 
+function cardOfferGate(s: JourneyState) {
+    const gate = loggedIn(s)
+    if (gate !== 'ready') return gate
+    if (!s.activated || s.cardOffer.promotionDisabled) return 'ineligible'
+    if (!s.cardOffer.loaded) return 'unknown'
+    return s.cardOffer.geoProhibited || s.cardOffer.hasCardRelationship ? 'ineligible' : 'ready'
+}
+
 export const cardOffer: AttentionAsk = defineAsk('card-offer', {
+    deviceGate: cardOfferGate,
     eligible: (s) => {
-        const gate = loggedIn(s)
-        if (gate !== 'ready') return gate
-        if (!s.activated || s.cardOffer.promotionDisabled) return 'ineligible'
-        if (!s.cardOffer.loaded) return 'unknown'
-        return s.cardOffer.geoProhibited || s.cardOffer.hasCardRelationship ? 'ineligible' : 'show'
+        const gate = cardOfferGate(s)
+        return gate === 'ready' ? 'show' : gate
     },
 })
 

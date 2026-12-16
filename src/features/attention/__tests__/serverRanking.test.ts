@@ -310,3 +310,12 @@ test('a card-only next payment still has a destination outside QR countries', ()
     })
     expect(byId(ASKS, 'next-payment')?.eligible(state)).toBe('show')
 })
+
+test('a stale card offer waits for the device and respects a current refusal', () => {
+    const ranked = applyServerRanking(ASKS, serverOf({ verdicts: { 'card-offer': 'show' } }))
+    const offer = byId(ranked, 'card-offer')!
+    const cardOffer = { loaded: true, geoProhibited: false, hasCardRelationship: false, promotionDisabled: false }
+    expect(offer.eligible(stateOf({ cardOffer }))).toBe('show')
+    expect(offer.eligible(stateOf({ cardOffer: { ...cardOffer, loaded: false } }))).toBe('unknown')
+    expect(offer.eligible(stateOf({ cardOffer: { ...cardOffer, geoProhibited: true } }))).toBe('ineligible')
+})
