@@ -121,7 +121,7 @@
             "addMoneyRoutesNoBank": "Crypto from any wallet",
             "verifyIdentity": "Verify identity",
             "verifyIdentityNote": "One-time ID check",
-            "verifyIdentityDepositFirst": "After the {amount} deposit",
+            "verifyIdentityDepositFirst": "After adding {amount}",
             "verifyIdentityDepositMore": "After {left} more",
             "verifyIdentityPaymentFirst": "After paying {amount} to Peanut",
             "addMoneyGateNote": "{amount} unlocks the account",
@@ -1316,18 +1316,17 @@
         },
         "kycGate": {
             "deposit": {
-                "title": "Add {amount} first",
+                "title": "Add {amount} to unlock",
                 "titleMore": "Add {left} more",
-                "body": "Because so many people joined recently, we’re temporarily asking for a deposit before you can unlock your account.",
-                "line": "It’s your money. It stays in your balance.",
-                "cta": "Add {amount}",
-                "ctaMore": "Add {left} more"
+                "body": "It goes into your balance and stays yours.",
+                "line": "Spend or send it any time.",
+                "cta": "Add money"
             },
             "payment": {
                 "title": "Pay {amount} to unlock",
                 "body": "This is a one-time payment to Peanut. It’s not a deposit and won’t be added to your balance.",
                 "line": "Request a refund if your ID check is rejected or you close your account.",
-                "cta": "Pay {amount} to Peanut"
+                "cta": "Pay Peanut"
             },
             "unlocked": {
                 "title": "Account unlocked",

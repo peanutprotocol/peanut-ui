@@ -245,8 +245,10 @@ describe('KycGateScreen', () => {
             true
         )
 
-        expect(screen.getByRole('heading', { name: 'Add $10 first' })).toBeInTheDocument()
-        expect(screen.getByText('It’s your money. It stays in your balance.')).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Add $10 to unlock' })).toBeInTheDocument()
+        expect(screen.getByText('It goes into your balance and stays yours.')).toBeInTheDocument()
+        expect(screen.getByText('Spend or send it any time.')).toBeInTheDocument()
+        expect(screen.getByTestId('kyc-gate-continue')).toHaveTextContent(/^Add money$/)
         expect(screen.queryByTestId('kyc-gate-not-now')).not.toBeInTheDocument()
         expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_SHOWN, {
             arm: 'deposit',
@@ -290,7 +292,7 @@ describe('KycGateScreen', () => {
         expect(
             screen.getByText('Request a refund if your ID check is rejected or you close your account.')
         ).toBeInTheDocument()
-        expect(screen.getByTestId('kyc-gate-continue')).toHaveTextContent('Pay $10 to Peanut')
+        expect(screen.getByTestId('kyc-gate-continue')).toHaveTextContent(/^Pay Peanut$/)
         expect(screen.queryByTestId('kyc-gate-not-now')).not.toBeInTheDocument()
 
         rerender(
@@ -317,7 +319,7 @@ describe('KycGateScreen', () => {
             true
         )
         expect(screen.getByRole('heading', { name: 'Pay $0.50 to unlock' })).toBeInTheDocument()
-        expect(screen.getByTestId('kyc-gate-continue')).toHaveTextContent('Pay $0.50 to Peanut')
+        expect(screen.getByTestId('kyc-gate-continue')).toHaveTextContent(/^Pay Peanut$/)
     })
 
     test('KycGateIntro renders top-bar close button back to Home without bypassing gate', () => {
@@ -1009,7 +1011,7 @@ describe('useKycGateScreen', () => {
     test('returns gate screen while required', () => {
         mockGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0 }
         wrap(<UseKycGateScreenHarness onExit={jest.fn()} />)
-        expect(screen.getByRole('heading', { name: 'Add $10 first' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Add $10 to unlock' })).toBeInTheDocument()
     })
 
     test('KycGateOnVerify clears confetti, syncs ?gate=checkout in URL, and returns to splash on back', async () => {

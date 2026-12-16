@@ -121,7 +121,7 @@
             "addMoneyRoutesNoBank": "Cripto desde una wallet",
             "verifyIdentity": "Verificar identidad",
             "verifyIdentityNote": "Verificación única",
-            "verifyIdentityDepositFirst": "Después del depósito de {amount}",
+            "verifyIdentityDepositFirst": "Después de agregar {amount}",
             "verifyIdentityDepositMore": "Después de {left} más",
             "verifyIdentityPaymentFirst": "Después de pagar {amount} a Peanut",
             "addMoneyGateNote": "{amount} desbloquean la cuenta",
@@ -1316,18 +1316,17 @@
         },
         "kycGate": {
             "deposit": {
-                "title": "Agrega {amount} primero",
+                "title": "Agrega {amount} para desbloquear",
                 "titleMore": "Agregar {left} más",
-                "body": "Como se unió mucha gente últimamente, estamos pidiendo temporalmente un depósito antes de desbloquear tu cuenta.",
-                "line": "Es tu dinero. Queda en tu saldo.",
-                "cta": "Agregar {amount}",
-                "ctaMore": "Agregar {left} más"
+                "body": "El dinero se suma a tu saldo y sigue siendo tuyo.",
+                "line": "Puedes gastarlo o enviarlo cuando quieras.",
+                "cta": "Agregar dinero"
             },
             "payment": {
                 "title": "Paga {amount} para desbloquear",
                 "body": "Es un pago único a Peanut. No es un depósito y no se sumará a tu saldo.",
                 "line": "Puedes pedir un reembolso si rechazan tu verificación o cierras tu cuenta.",
-                "cta": "Pagar {amount} a Peanut"
+                "cta": "Pagar a Peanut"
             },
             "unlocked": {
                 "title": "Cuenta desbloqueada",

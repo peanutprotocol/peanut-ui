@@ -1316,18 +1316,17 @@
         },
         "kycGate": {
             "deposit": {
-                "title": "先充值 {amount}",
-                "titleMore": "再充值 {left}",
-                "body": "近期注册人数较多，暂时需要先充值才能解锁账户。",
-                "line": "充值金额以美元计。这笔钱会留在余额里，仍归你所有。",
-                "cta": "充值 {amount}",
-                "ctaMore": "再充值 {left}"
+                "title": "充值 {amount}（美元）解锁身份验证",
+                "titleMore": "再充值 {left}（美元）",
+                "body": "这笔钱会存入你的余额，仍归你所有。",
+                "line": "随时可以消费或转账。",
+                "cta": "充值"
             },
             "payment": {
-                "title": "支付 {amount} 解锁账户",
-                "body": "这笔钱一次性支付给 Peanut，不是充值，不会计入余额。",
-                "line": "身份验证被拒或注销账户时，可申请退款。",
-                "cta": "向 Peanut 支付 {amount}（美元）"
+                "title": "支付 {amount}（美元）解锁身份验证",
+                "body": "这是向 Peanut 支付的一次性付款，不是充值，不会计入你的余额。",
+                "line": "身份验证被拒或注销账户后，可申请退款。",
+                "cta": "向 Peanut 付款"
             },
             "unlocked": {
                 "title": "账户已解锁",

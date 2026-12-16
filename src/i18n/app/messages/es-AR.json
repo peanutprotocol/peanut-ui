@@ -840,7 +840,8 @@
         },
         "kycGate": {
             "deposit": {
-                "title": "Agregá {amount} primero"
+                "title": "Agregá {amount} para desbloquear",
+                "line": "Podés gastarlo o enviarlo cuando quieras."
             },
             "payment": {
                 "title": "Pagá {amount} para desbloquear",
