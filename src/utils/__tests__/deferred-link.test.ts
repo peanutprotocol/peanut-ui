@@ -721,6 +721,17 @@ describe('buildDeferredPayload / parseDeferredPayload round-trip', () => {
         }
     })
 
+    it('carries an explicit English pick through the store on a Simplified Chinese browser', () => {
+        const language = jest.spyOn(navigator, 'language', 'get').mockReturnValue('zh-CN')
+        try {
+            localStorage.setItem('app-locale-pick-pending', 'en')
+            window.history.replaceState({}, '', '/en/claim/ABC')
+            expect(parseDeferredPayload(buildDeferredPayload())).toEqual({ lang: 'en', dest: '/claim/ABC' })
+        } finally {
+            language.mockRestore()
+        }
+    })
+
     it('omits the default dest when the page url carries a claim secret (#p=)', () => {
         window.history.replaceState({}, '', '/claim?c=42161&i=99')
         window.location.hash = '#p=s3cr3t'

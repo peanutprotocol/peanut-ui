@@ -10,6 +10,7 @@ import { ANALYTICS_EVENTS, DEFERRED_LINK_OUTCOMES, type DeferredLinkOutcome } fr
 import { PLAY_STORE_URL } from '@/constants/general.consts'
 import { isValidLocale } from '@/i18n/config'
 import { type AppLocale, resolveLocaleOrNull } from '@/i18n/app/config'
+import { pendingLocalePick } from '@/i18n/app/locale-store'
 import { hasNativeSession } from './auth-token'
 import { isAndroidNative, isIOSNative } from './capacitor'
 import { installReferrerCapability as InstallReferrer } from './install-referrer-capability'
@@ -333,7 +334,8 @@ export function buildDeferredPayload(
     const firstSegment = window.location.pathname.split('/').filter(Boolean)[0]
     // The public site serves English to Simplified Chinese readers. Carrying that
     // fallback through the store would save it as an explicit in-app choice.
-    const englishFallback = firstSegment === 'en' && resolveLocaleOrNull(navigator.language) === 'zh-Hans'
+    const englishFallback =
+        firstSegment === 'en' && resolveLocaleOrNull(navigator.language) === 'zh-Hans' && pendingLocalePick() !== 'en'
     if (firstSegment && isValidLocale(firstSegment) && !englishFallback) params.set('lang', firstSegment)
 
     if (options.includeInviteAndBadgeContext !== false) {
