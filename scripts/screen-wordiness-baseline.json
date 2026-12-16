@@ -66,7 +66,7 @@
         "components/Setup/redesign/Landing/LandingScreen.tsx": 88,
         "components/Setup/redesign/Notifications/NotificationsScreen.tsx": 70,
         "components/Setup/redesign/Passkey/PasskeyScreenView.tsx": 121,
-        "components/Setup/redesign/Residence/ResidenceScreen.tsx": 97,
+        "components/Setup/redesign/Residence/ResidenceScreen.tsx": 109,
         "components/Setup/redesign/Username/UsernameScreen.tsx": 72,
         "components/Setup/Views/PasskeySetupHelpDrawer.tsx": 121,
         "components/TransactionDetails/TransactionDetailsDrawer.tsx": 849,

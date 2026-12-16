@@ -914,6 +914,30 @@ describe('07 Residence: v7', () => {
     const KYC = 'kyc.paperworkVerification'
     const whyLink = (container: HTMLElement) => within(footer(container)!).queryByTestId('setup-residence-why')
 
+    const restrictionNote = () => copy('profile.unlockPayments.bankNotAvailableNote')
+
+    it.each(['CN', 'GB'])(
+        'shows the restriction instead of the help link for a single %s choice',
+        (residenceCountry) => {
+            const view = render({ residenceCountry, nationalityCountry: residenceCountry })
+            expect(footer(view.container)).toHaveTextContent(restrictionNote())
+            expect(whyLink(view.container)).toBeNull()
+            expect(screen.getByTestId('setup-residence-continue')).toBeEnabled()
+        }
+    )
+
+    it.each([
+        ['AR', '', true],
+        ['GB', 'AR', true],
+        ['CN', '', false],
+    ] as const)('keeps help for %s / %s when settled is %s', (residenceCountry, nationalityCountry, settled) => {
+        mockSetsSettled = settled
+        const view = render({ residenceCountry, nationalityCountry })
+        expect(footer(view.container)).not.toHaveTextContent(restrictionNote())
+        expect(whyLink(view.container)).toBeInTheDocument()
+        expect(screen.getByTestId('setup-residence-continue')).toBeEnabled()
+    })
+
     it('"Why do we ask?" under Continue opens the nationality reason; Got it closes it; both are tracked', async () => {
         const view = render({ residenceCountry: 'AR' })
         fireEvent.click(whyLink(view.container)!)
