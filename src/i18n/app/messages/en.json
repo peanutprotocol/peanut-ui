@@ -1321,7 +1321,7 @@
                 "body": "It goes into your balance and stays yours.",
                 "line": "Spend or send it any time.",
                 "cta": "Add money",
-                "sendAtLeast": "Send at least {amount} to your balance."
+                "sendAtLeast": "At least {amount} must reach your balance after fees."
             },
             "payment": {
                 "title": "Pay {amount} to unlock",
@@ -1345,7 +1345,7 @@
                 "retry": "Try again",
                 "payFailed": "Payment failed. Try again.",
                 "terminalFailed": "Payment failed. Contact support.",
-                "sendAtLeast": "Send at least {amount} to Peanut.",
+                "sendAtLeast": "Peanut must receive at least {amount} after fees.",
                 "processingTitle": "Processing payment",
                 "processingBody": "Confirming your payment."
             },
@@ -2362,15 +2362,16 @@
             "supportedTokensInline": "Supported tokens:",
             "tokenOnlyOnNetwork": "Only on {network}",
             "euroTokenOnlyOnNetwork": "Only on {network}. Converted at the market rate.",
-            "sendExtraForFees": "Send a little more if your wallet or network charges a fee.",
+            "sendAsk": "Make sure {amount} reaches your balance after fees.",
+            "sendExtraForFees": "Allow for any fee your wallet deducts.",
             "supportedEvmNetworks": "Supported EVM networks",
             "evmNetworks": "EVM networks",
             "selectNetworkType": "Select network type",
             "warningTitle": "Send to supported networks only",
             "warningDescription": "Wrong token or network may cause permanent loss.",
-            "minDepositFor": "Min deposit for {network}:",
+            "minDepositFor": "Minimum received on {network}:",
             "maxDepositFor": "Max deposit for {network}:",
-            "minDepositForLabel": "Min deposit for {network}",
+            "minDepositForLabel": "Minimum received on {network}",
             "maxDepositForLabel": "Max deposit for {network}",
             "bridgingVarianceNote": "Deposits are bridged to Arbitrum and can vary slightly (±0.1%).",
             "bridgingVarianceNoteEvm": "USDC on Arbitrum arrives at the full amount. Deposits from other chains or tokens are bridged and can vary slightly (±0.1%).",

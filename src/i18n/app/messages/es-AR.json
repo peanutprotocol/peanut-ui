@@ -850,7 +850,6 @@
             "checkout": {
                 "payFailed": "El pago falló. Intentá de nuevo.",
                 "terminalFailed": "El pago falló. Contactá a soporte.",
-                "sendAtLeast": "Enviá al menos {amount} a Peanut.",
                 "processingTitle": "Procesando el pago",
                 "processingBody": "Confirmando tu pago."
             }
@@ -1333,7 +1332,8 @@
             "bridgingVarianceNote": "Los depósitos se puentean a Arbitrum y pueden variar un poco (±0.1%).",
             "bridgingVarianceNoteEvm": "Los depósitos de USDC en Arbitrum se acreditan por el monto total. Los depósitos desde otras redes o tokens se puentean y pueden variar un poco (±0.1%).",
             "addressErrorDescription": "No se envió nada. Intentalo de nuevo: si el problema sigue, contactá a soporte.",
-            "sendExtraForFees": "Enviá un poco más si tu billetera o la red cobra una comisión."
+            "sendAsk": "Asegurate de que lleguen {amount} a tu saldo después de las comisiones.",
+            "sendExtraForFees": "Tené en cuenta la comisión que pueda descontar tu billetera."
         },
         "manteca": {
             "sendOnlyOwnAccountTitle": "Enviá solo desde una cuenta a tu nombre",

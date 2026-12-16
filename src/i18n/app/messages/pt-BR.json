@@ -1321,7 +1321,7 @@
                 "body": "O dinheiro entra no seu saldo e continua sendo seu.",
                 "line": "Gaste ou envie quando quiser.",
                 "cta": "Adicionar dinheiro",
-                "sendAtLeast": "Envie pelo menos {amount} para o seu saldo."
+                "sendAtLeast": "Após as taxas, pelo menos {amount} devem entrar no seu saldo."
             },
             "payment": {
                 "title": "Pague {amount} para desbloquear",
@@ -1345,7 +1345,7 @@
                 "retry": "Tentar de novo",
                 "payFailed": "O pagamento falhou. Tente novamente.",
                 "terminalFailed": "O pagamento falhou. Fale com o suporte.",
-                "sendAtLeast": "Envie pelo menos {amount} ao Peanut.",
+                "sendAtLeast": "O Peanut deve receber pelo menos {amount} após as taxas.",
                 "processingTitle": "Processando o pagamento",
                 "processingBody": "Confirmando seu pagamento."
             },
@@ -2362,15 +2362,16 @@
             "supportedTokensInline": "Tokens compatíveis:",
             "tokenOnlyOnNetwork": "Somente na rede {network}",
             "euroTokenOnlyOnNetwork": "Somente na rede {network}. Convertido pela taxa de mercado.",
-            "sendExtraForFees": "Envie um pouco a mais se sua carteira ou a rede cobrar uma taxa.",
+            "sendAsk": "Confira se {amount} vão entrar no seu saldo após as taxas.",
+            "sendExtraForFees": "Leve em conta a taxa que a carteira pode descontar.",
             "supportedEvmNetworks": "Redes EVM compatíveis",
             "evmNetworks": "redes EVM",
             "selectNetworkType": "Selecione o tipo de rede",
             "warningTitle": "Envie somente para redes compatíveis",
             "warningDescription": "O token ou a rede errados podem causar perda permanente.",
-            "minDepositFor": "Depósito mínimo para {network}:",
+            "minDepositFor": "Mínimo recebido em {network}:",
             "maxDepositFor": "Depósito máximo para {network}:",
-            "minDepositForLabel": "Depósito mínimo para {network}",
+            "minDepositForLabel": "Mínimo recebido em {network}",
             "maxDepositForLabel": "Depósito máximo para {network}",
             "bridgingVarianceNote": "Os depósitos passam por ponte até a Arbitrum e podem variar um pouco (±0,1%).",
             "bridgingVarianceNoteEvm": "Depósitos de USDC na Arbitrum são creditados pelo valor total. Depósitos de outras redes ou tokens passam por ponte e podem variar um pouco (±0,1%).",
