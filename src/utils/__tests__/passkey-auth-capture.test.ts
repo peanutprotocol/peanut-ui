@@ -10,6 +10,7 @@ import {
 } from '../passkey-auth-capture'
 import { stashCeremonyStepUpToken, stashCeremonyVerifyToken } from '@/utils/passkeyCeremony.utils'
 import { isCapacitor } from '@/utils/capacitor'
+import * as Sentry from '@/utils/sentry-lazy'
 
 jest.mock('@/utils/capacitor', () => ({ isCapacitor: jest.fn(() => false) }))
 jest.mock('@/utils/sentry-lazy', () => ({ withScope: jest.fn(), captureMessage: jest.fn(), addBreadcrumb: jest.fn() }))
@@ -134,8 +135,37 @@ describe('installPasskeyVerifyCapture', () => {
 
         await expect(pending).rejects.toBeInstanceOf(PasskeyAccountDeletedError)
         await expect(pending).rejects.not.toBeInstanceOf(PasskeyVerifyRejectedError)
+        await expect(pending).rejects.toMatchObject({ restore: null })
         expect(stashCeremonyVerifyToken).not.toHaveBeenCalled()
         expect(stashCeremonyStepUpToken).not.toHaveBeenCalled()
+    })
+
+    it('carries the restore offer of a restorable deleted account and keeps its token out of the breadcrumb', async () => {
+        const restore = { token: 'restore-secret', deadline: '2027-01-15T10:00:00.000Z' }
+        mockUnderlyingFetch.mockResolvedValueOnce(jsonResponse({ error: 'ACCOUNT_DELETED', restore }, 403))
+
+        await expect(window.fetch('/passkeys/login/verify', { method: 'POST' })).rejects.toMatchObject({
+            name: 'PasskeyAccountDeletedError',
+            restore,
+        })
+        const breadcrumb = jest.mocked(Sentry.addBreadcrumb).mock.calls.at(-1)?.[0]
+        expect(JSON.stringify(breadcrumb)).not.toContain('restore-secret')
+        expect(breadcrumb?.data?.body).toContain('"deadline":"2027-01-15T10:00:00.000Z"')
+    })
+
+    it.each([
+        ['no token', { deadline: '2027-01-15T10:00:00.000Z' }],
+        ['an empty token', { token: '', deadline: '2027-01-15T10:00:00.000Z' }],
+        ['no deadline', { token: 'restore-secret' }],
+        ['a deadline that is not a date', { token: 'restore-secret', deadline: 'soon' }],
+        ['a string', 'restore-secret'],
+    ])('reads a restore offer with %s as not restorable', async (_, restore) => {
+        mockUnderlyingFetch.mockResolvedValueOnce(jsonResponse({ error: 'ACCOUNT_DELETED', restore }, 403))
+
+        await expect(window.fetch('/passkeys/login/verify', { method: 'POST' })).rejects.toMatchObject({
+            name: 'PasskeyAccountDeletedError',
+            restore: null,
+        })
     })
 
     it('leaves any other 403 from /login/verify to the existing classification', async () => {
