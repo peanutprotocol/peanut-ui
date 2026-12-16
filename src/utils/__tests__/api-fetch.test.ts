@@ -233,7 +233,7 @@ describe('apiFetch', () => {
 
     describe('performance telemetry', () => {
         it('captures a sampled route template with server duration', async () => {
-            jest.spyOn(Math, 'random').mockReturnValueOnce(0.01)
+            jest.spyOn(Math, 'random').mockReturnValueOnce(0.004)
             mockFetchWithSentry.mockResolvedValueOnce({
                 ok: true,
                 status: 200,
@@ -250,15 +250,15 @@ describe('apiFetch', () => {
                     status_code: 200,
                     server_duration_ms: 12.4,
                     outcome: 'success',
-                    sample_rate: 0.02,
+                    sample_rate: 0.005,
                 })
             )
             expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('alice')
             expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('secret')
         })
 
-        it('drops api_request_completed when outside the 2% sample', async () => {
-            jest.spyOn(Math, 'random').mockReturnValue(0.05)
+        it('drops api_request_completed when outside the 0.5% sample', async () => {
+            jest.spyOn(Math, 'random').mockReturnValue(0.01)
             mockFetchWithSentry.mockResolvedValueOnce({
                 ok: true,
                 status: 200,
@@ -270,7 +270,7 @@ describe('apiFetch', () => {
             expect(mockCapture).not.toHaveBeenCalled()
         })
 
-        it('samples slow api_request_problem at 10% while keeping 5xx at 100%', async () => {
+        it('samples slow api_request_problem at 2% while keeping 5xx at 100%', async () => {
             let tick = 0
             jest.spyOn(performance, 'now').mockImplementation(() => {
                 // First two calls (startedAt, authWaitMs) at 0ms; finishedAt at 2500ms.
@@ -278,20 +278,20 @@ describe('apiFetch', () => {
                 return step === 2 ? 2_500 : 0
             })
 
-            // Slow 200 sampled OUT (random = 0.5 >= 0.1) -> no problem event
-            jest.spyOn(Math, 'random').mockReturnValue(0.5)
+            // Slow 200 sampled OUT (random = 0.05 >= 0.02) -> no problem event
+            jest.spyOn(Math, 'random').mockReturnValue(0.05)
             mockFetchWithSentry.mockResolvedValueOnce({ ok: true, status: 200, headers: new Headers() } as Response)
             await apiFetch('/users/me')
             expect(mockCapture).not.toHaveBeenCalled()
 
-            // Slow 200 sampled IN (first random = 0.5 drops completed, second = 0.05 keeps slow problem)
-            jest.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0.05)
+            // Slow 200 sampled IN (first random = 0.5 drops completed, second = 0.01 keeps slow problem)
+            jest.spyOn(Math, 'random').mockReturnValueOnce(0.5).mockReturnValueOnce(0.01)
             mockFetchWithSentry.mockResolvedValueOnce({ ok: true, status: 200, headers: new Headers() } as Response)
             await apiFetch('/users/me')
             expect(mockCapture).toHaveBeenCalledTimes(1)
             expect(mockCapture).toHaveBeenCalledWith(
                 'api_request_problem',
-                expect.objectContaining({ route: '/users/me', problem: 'slow', sample_rate: 0.1 })
+                expect.objectContaining({ route: '/users/me', problem: 'slow', sample_rate: 0.02 })
             )
 
             // Slow 500 ALWAYS emits even when random = 0.99 (no sample_rate property)
@@ -305,8 +305,9 @@ describe('apiFetch', () => {
             expect(props).not.toHaveProperty('sample_rate')
         })
 
-        it('captures every network failure outside the uniform sample', async () => {
-            jest.spyOn(Math, 'random').mockReturnValueOnce(0.9)
+        it('samples network_error api_request_problem at 10% and tags sample_rate', async () => {
+            // Sampled IN: first random = 0.9 drops completed, second = 0.05 keeps network_error
+            jest.spyOn(Math, 'random').mockReturnValueOnce(0.9).mockReturnValueOnce(0.05)
             mockFetchWithSentry.mockRejectedValueOnce(new Error('private network detail'))
 
             await expect(apiFetch('/points/cash-status')).rejects.toThrow('private network detail')
@@ -318,13 +319,21 @@ describe('apiFetch', () => {
                     route: '/points/cash-status',
                     outcome: 'network_error',
                     problem: 'network_error',
+                    sample_rate: 0.1,
                 })
             )
             expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('private network detail')
+
+            // Sampled OUT: random = 0.9 drops both completed and network_error
+            mockCapture.mockClear()
+            jest.spyOn(Math, 'random').mockReturnValue(0.9)
+            mockFetchWithSentry.mockRejectedValueOnce(new Error('offline'))
+            await expect(apiFetch('/points/cash-status')).rejects.toThrow('offline')
+            expect(mockCapture).not.toHaveBeenCalled()
         })
 
-        it('classifies fetchWithSentry timeout errors as timeouts', async () => {
-            jest.spyOn(Math, 'random').mockReturnValueOnce(0.9)
+        it('classifies fetchWithSentry timeout errors as timeouts (100% captured)', async () => {
+            jest.spyOn(Math, 'random').mockReturnValue(0.9)
             const timeout = Object.assign(new Error('private timeout detail'), { name: 'ConnectionTimeoutError' })
             mockFetchWithSentry.mockRejectedValueOnce(timeout)
 
@@ -334,10 +343,11 @@ describe('apiFetch', () => {
                 'api_request_problem',
                 expect.objectContaining({ outcome: 'timeout', problem: 'timeout' })
             )
+            expect(mockCapture.mock.calls[0][1]).not.toHaveProperty('sample_rate')
         })
 
-        it('preserves a mutation response timeout and reports its unknown outcome and status', async () => {
-            jest.spyOn(Math, 'random').mockReturnValueOnce(0.9)
+        it('preserves a mutation response timeout and reports its unknown outcome and status (100% captured)', async () => {
+            jest.spyOn(Math, 'random').mockReturnValue(0.9)
             const unknown = Object.assign(new Error('response body stalled'), {
                 name: 'MutationResponseTimeoutError',
                 responseReceived: true,
@@ -355,9 +365,10 @@ describe('apiFetch', () => {
                     status_code: 200,
                 })
             )
+            expect(mockCapture.mock.calls[0][1]).not.toHaveProperty('sample_rate')
         })
 
-        it('separates a request interrupted by an app suspension from a timeout', async () => {
+        it('drops app-suspension interrupted requests from api_request_problem while preserving completed outcome', async () => {
             jest.spyOn(Math, 'random').mockReturnValueOnce(0.9)
             const interrupted = Object.assign(new Error('Peanut is taking too long'), {
                 name: 'ConnectionTimeoutError',
@@ -366,10 +377,16 @@ describe('apiFetch', () => {
             mockFetchWithSentry.mockRejectedValueOnce(interrupted)
 
             await expect(apiFetch('/users/me')).rejects.toBe(interrupted)
+            expect(mockCapture).not.toHaveBeenCalled()
 
+            // Still carries outcome: 'interrupted' if sampled into api_request_completed
+            jest.spyOn(Math, 'random').mockReturnValueOnce(0.001)
+            mockFetchWithSentry.mockRejectedValueOnce(interrupted)
+            await expect(apiFetch('/users/me')).rejects.toBe(interrupted)
+            expect(mockCapture).toHaveBeenCalledTimes(1)
             expect(mockCapture).toHaveBeenCalledWith(
-                'api_request_problem',
-                expect.objectContaining({ outcome: 'interrupted', problem: 'interrupted' })
+                'api_request_completed',
+                expect.objectContaining({ outcome: 'interrupted', sample_rate: 0.005 })
             )
         })
 
@@ -382,8 +399,9 @@ describe('apiFetch', () => {
                 const { fetchWithSentry: freshFetch } = await import('@/utils/sentry.utils')
 
                 for (let i = 0; i < 25; i++) {
-                    ;(freshFetch as jest.Mock).mockRejectedValueOnce(new Error('offline'))
-                    await expect(freshApiFetch('/points/cash-status')).rejects.toThrow('offline')
+                    const timeout = Object.assign(new Error('timed out'), { name: 'ConnectionTimeoutError' })
+                    ;(freshFetch as jest.Mock).mockRejectedValueOnce(timeout)
+                    await expect(freshApiFetch('/points/cash-status')).rejects.toBe(timeout)
                 }
 
                 const problems = (freshPosthog.capture as jest.Mock).mock.calls.filter(

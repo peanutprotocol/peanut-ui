@@ -8,6 +8,7 @@ import { markDeviceHadAccount } from '@/utils/returning-device'
 // must not read them. Cleared on logout.
 const SENT_PERSON_PROPERTIES_KEY = 'posthog-person-properties-sent'
 const SENT_DEVICE_IDENTITY_KEY = 'posthog-device-identity-sent'
+const SENT_BROWSER_OVERRIDE_KEY = 'posthog-browser-override-sent'
 
 /** FNV-1a: a comparison fingerprint, not a security boundary. */
 function fingerprint(value: string): string {
@@ -56,18 +57,32 @@ export function identifyAnalyticsUser(userId: string, properties: Record<string,
     writeSent(SENT_PERSON_PROPERTIES_KEY, sent)
 }
 
+function setDedupedPersonProperties(storageKey: string, properties: Record<string, unknown>): void {
+    if (typeof posthog._isIdentified !== 'function' || !posthog._isIdentified()) return
+    const distinctId = typeof posthog.get_distinct_id === 'function' ? posthog.get_distinct_id() : ''
+    const sent = fingerprint(`${distinctId}:${JSON.stringify(properties)}`)
+    if (readSent(storageKey) === sent) return
+    posthog.setPersonProperties(properties)
+    writeSent(storageKey, sent)
+}
+
 /**
  * Sends device identity as person properties (`$set`) only when the user is
  * identified and the payload changed since the last send for this distinct id.
  * Avoids emitting a redundant `$set` on every cold open.
  */
 export function setDeviceIdentityPersonProperties(identity: Record<string, unknown>): void {
-    if (!posthog._isIdentified()) return
-    const distinctId = typeof posthog.get_distinct_id === 'function' ? posthog.get_distinct_id() : ''
-    const sent = fingerprint(`${distinctId}:${JSON.stringify(identity)}`)
-    if (readSent(SENT_DEVICE_IDENTITY_KEY) === sent) return
-    posthog.setPersonProperties(identity)
-    writeSent(SENT_DEVICE_IDENTITY_KEY, sent)
+    setDedupedPersonProperties(SENT_DEVICE_IDENTITY_KEY, identity)
+}
+
+/**
+ * Sends a browser override person property (e.g. Brave) only when the user is
+ * already identified and the value has not been sent for this distinct id.
+ * Prevents anonymous Brave visitors from being promoted to identified profiles
+ * and avoids firing `$set` on every page load (TASK-26079).
+ */
+export function setBrowserOverridePersonProperty(browserOverride: string): void {
+    setDedupedPersonProperties(SENT_BROWSER_OVERRIDE_KEY, { browser_override: browserOverride })
 }
 
 /** Forget what was sent for the signed-in user. Call on logout, next to posthog.reset(). */
@@ -75,5 +90,6 @@ export function clearAnalyticsIdentity(): void {
     try {
         localStorage.removeItem(SENT_PERSON_PROPERTIES_KEY)
         localStorage.removeItem(SENT_DEVICE_IDENTITY_KEY)
+        localStorage.removeItem(SENT_BROWSER_OVERRIDE_KEY)
     } catch {}
 }

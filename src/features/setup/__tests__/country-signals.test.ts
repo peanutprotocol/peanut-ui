@@ -70,8 +70,39 @@ it('captures independent country, language and timezone signals without app_loca
     )
     expect(properties).not.toHaveProperty('app_locale')
     expect(mockRegister).toHaveBeenLastCalledWith(properties)
+    expect(mockSetPersonProperties).toHaveBeenCalledTimes(1)
     expect(mockSetPersonProperties).toHaveBeenLastCalledWith(properties)
+    expect(mockCapture).toHaveBeenCalledTimes(1)
     expect(mockCapture).toHaveBeenLastCalledWith('signup_country_signals_captured', properties)
+})
+
+it('emits signup_country_signals_captured once after collection settles and only re-emits on a later change (TASK-26079)', async () => {
+    mockGetStoreCountry.mockResolvedValueOnce({ countryCode: 'AR', source: 'app-store' })
+    const listener = jest.fn()
+    const off = store.subscribeSetupCountrySignals(listener)
+
+    await store.startSetupCountrySignals()
+    // UI listeners and posthog.register saw every intermediate patch immediately
+    expect(listener.mock.calls.length).toBeGreaterThanOrEqual(3)
+    expect(mockRegister.mock.calls.length).toBeGreaterThanOrEqual(3)
+    // Analytics capture + $set fired exactly once after Promise.all settled
+    expect(mockCapture).toHaveBeenCalledTimes(1)
+    expect(mockSetPersonProperties).toHaveBeenCalledTimes(1)
+
+    // Unchanged late patch is a no-op
+    store.recordSetupIpCountry(null)
+    expect(mockCapture).toHaveBeenCalledTimes(1)
+
+    // A later IP country change emits once, and repeating the same value is a no-op
+    store.recordSetupIpCountry('BR')
+    store.recordSetupIpCountry('BR')
+    expect(mockCapture).toHaveBeenCalledTimes(2)
+    expect(mockSetPersonProperties).toHaveBeenCalledTimes(2)
+    expect(mockCapture).toHaveBeenLastCalledWith(
+        'signup_country_signals_captured',
+        expect.objectContaining({ signup_ip_country: 'BR' })
+    )
+    off()
 })
 
 it('deduplicates the edge and device lookup across setup screens', async () => {

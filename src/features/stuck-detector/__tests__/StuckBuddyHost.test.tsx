@@ -184,8 +184,14 @@ describe('StuckBuddyHost invariants', () => {
         )
         expect(posthog.capture).toHaveBeenCalledWith(
             ANALYTICS_EVENTS.STUCK_SIGNAL_CHECKPOINT,
-            expect.objectContaining({ checkpoint_s: 0, surface: 'verify_loop' })
+            expect.objectContaining({ trigger: 'eligible', checkpoint_s: null, surface: 'verify_loop' })
         )
+        const timeCheckpoints = (posthog.capture as jest.Mock).mock.calls.filter(
+            ([event, props]) =>
+                event === ANALYTICS_EVENTS.STUCK_SIGNAL_CHECKPOINT &&
+                (props as { trigger?: string })?.trigger === 'time'
+        )
+        expect(timeCheckpoints).toHaveLength(0)
         // Control arm enforces the same once-per-session virtual cap as treatment.
         expect(getStuckRuntimeSnapshot().sessionNudgeShown).toBe(true)
     })
@@ -567,15 +573,18 @@ describe('StuckBuddyHost invariants', () => {
                 ([event]) => event === ANALYTICS_EVENTS.STUCK_BUDDY_ELIGIBLE
             )
 
-        it('logs no eligibility before the flags load, then logs it once they do (P7)', () => {
+        it('logs no eligibility before the flags load, then logs it once they do (P7)', async () => {
             mockFlagsLoaded = false
             renderHost()
-            act(() => {
+            await act(async () => {
                 noteLocalVerifyFieldError(3)
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.KYC_PV_IDENTITY_CLOSED)
             })
             expect(eligibleEvents()).toHaveLength(0)
             expect(getStuckRuntimeSnapshot().sessionNudgeShown).toBe(false)
-            expect(checkpoints()[0]).toEqual(expect.objectContaining({ flags_loaded: false, arm: 'control' }))
+            expect(checkpoints().find((row) => row.trigger === 'signal')).toEqual(
+                expect.objectContaining({ flags_loaded: false, arm: 'control' })
+            )
 
             act(() => {
                 mockFlagListener?.()
@@ -669,11 +678,14 @@ describe('StuckBuddyHost invariants', () => {
             helper.remove()
         })
 
-        it('keys time rows by step and visit: bank details get their own 0 s row, and a return is visit 2 (P8)', () => {
+        it('drops dwell-time checkpoints across 0/15/30/60 s while tracking step and visit ordinals on signal rows (TASK-26079)', async () => {
             mockPathname = '/add-money/germany/bank'
             renderHost()
             act(() => {
                 setDepositDetailsStepActive(true)
+            })
+            act(() => {
+                evaluateIdleTick(getStuckRuntimeSnapshot().lastTickAt + 60_000)
             })
             act(() => {
                 setDepositDetailsStepActive(false)
@@ -681,13 +693,20 @@ describe('StuckBuddyHost invariants', () => {
             act(() => {
                 setDepositDetailsStepActive(true)
             })
-            const rows = checkpoints().filter((row) => row.trigger === 'time' && row.checkpoint_s === 0)
-            expect(rows.map((row) => [row.step, row.visit_ordinal])).toEqual([
-                ['screen', 1],
-                ['deposit_details', 1],
-                ['screen', 2],
-                ['deposit_details', 2],
-            ])
+            expect(checkpoints().filter((row) => row.trigger === 'time')).toHaveLength(0)
+
+            await act(async () => {
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.DEPOSIT_FAILED)
+            })
+            const signalRow = checkpoints().find((row) => row.trigger === 'signal')
+            expect(signalRow).toEqual(
+                expect.objectContaining({
+                    trigger: 'signal',
+                    checkpoint_s: null,
+                    step: 'deposit_details',
+                    visit_ordinal: 2,
+                })
+            )
         })
 
         it('treatment spends the session cap at eligibility, as control does, and keeps its buddy on screen (P8)', () => {
@@ -704,7 +723,7 @@ describe('StuckBuddyHost invariants', () => {
             )
         })
 
-        it('copy taps, key presses, the gate and a refused rail move their fields (S1-S3, C6)', () => {
+        it('copy taps, key presses, the gate and a refused rail move their fields on signal rows (S1-S3, C6)', async () => {
             mockPathname = '/add-money/germany/bank'
             renderHost()
             act(() => {
@@ -718,10 +737,10 @@ describe('StuckBuddyHost invariants', () => {
                 noteStuckAnalyticsEvent(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_GATE_BLOCKED)
                 noteRailUnavailableShown()
             })
-            act(() => {
-                evaluateIdleTick(getStuckRuntimeSnapshot().lastTickAt + 15_000)
+            await act(async () => {
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.DEPOSIT_FAILED)
             })
-            const row = checkpoints().find((r) => r.trigger === 'time' && r.checkpoint_s === 15)
+            const row = checkpoints().find((r) => r.trigger === 'signal' && r.trigger_signal === 'money_failed')
             expect(row).toEqual(
                 expect.objectContaining({
                     step: 'deposit_details',
@@ -732,6 +751,7 @@ describe('StuckBuddyHost invariants', () => {
                     balance_bucket: '0',
                 })
             )
+            expect(checkpoints().filter((r) => r.trigger === 'time')).toHaveLength(0)
         })
 
         it('2 ID capture closes make the Verify rule eligible, with a signal row each; a submit clears the count (R1)', async () => {
@@ -761,7 +781,7 @@ describe('StuckBuddyHost invariants', () => {
             expect(signalRows[2]).toEqual(expect.objectContaining({ step: 'verify_id' }))
         })
 
-        it('keys Verify time rows by the flow step and restarts the marks on each step (R2)', () => {
+        it('tracks Verify step transitions in runtime state without emitting time rows (R2)', async () => {
             renderHost()
             act(() => {
                 setStuckVerifyStep('purpose')
@@ -769,21 +789,20 @@ describe('StuckBuddyHost invariants', () => {
             act(() => {
                 evaluateIdleTick(getStuckRuntimeSnapshot().lastTickAt + 15_000)
             })
+            expect(getStuckRuntimeSnapshot().verifyStep).toBe('verify_purpose')
             act(() => {
                 setStuckVerifyStep('tax')
             })
-            const rows = checkpoints()
-                .filter((row) => row.trigger === 'time')
-                .map((row) => [row.step, row.checkpoint_s])
-            expect(rows).toEqual([
-                ['screen', 0],
-                ['verify_purpose', 0],
-                ['verify_purpose', 15],
-                ['verify_tax', 0],
-            ])
+            await act(async () => {
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.KYC_PV_IDENTITY_CLOSED)
+            })
+            expect(checkpoints().filter((row) => row.trigger === 'time')).toHaveLength(0)
+            expect(checkpoints().find((row) => row.trigger === 'signal')).toEqual(
+                expect.objectContaining({ step: 'verify_tax', trigger_signal: 'id_capture_closed' })
+            )
         })
 
-        it('labels the held-account details rows account_details and bank, and fires no add_money rule there (R8)', () => {
+        it('labels the held-account details rows account_details and bank, and fires no add_money rule there (R8)', async () => {
             mockPathname = '/add-money'
             renderHost()
             act(() => {
@@ -793,14 +812,17 @@ describe('StuckBuddyHost invariants', () => {
                 evaluateIdleTick(getStuckRuntimeSnapshot().lastTickAt + 30_000)
                 evaluateIdleTick(getStuckRuntimeSnapshot().lastTickAt + 30_000)
             })
-            const row = checkpoints().find((r) => r.checkpoint_s === 60)
-            expect(row).toEqual(
-                expect.objectContaining({ step: 'account_details', rail_class: 'bank', rule_match: null })
-            )
             expect(eligibleEvents()).toHaveLength(0)
+            expect(checkpoints().filter((r) => r.trigger === 'time')).toHaveLength(0)
+
+            await act(async () => {
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.DEPOSIT_FAILED)
+            })
+            const row = checkpoints().find((r) => r.trigger === 'signal')
+            expect(row).toEqual(expect.objectContaining({ step: 'account_details', rail_class: 'bank' }))
         })
 
-        it('logs picker rows with the back-tap count for a user who has not paid, and no rule fires (R3)', () => {
+        it('tracks add_money_back_tapped count on picker without emitting time rows, and no rule fires (R3)', async () => {
             mockPathname = '/add-money'
             renderHost()
             act(() => {
@@ -810,16 +832,21 @@ describe('StuckBuddyHost invariants', () => {
             act(() => {
                 evaluateIdleTick(getStuckRuntimeSnapshot().lastTickAt + 30_000)
             })
-            const row = checkpoints().find((r) => r.checkpoint_s === 30)
+            expect(eligibleEvents()).toHaveLength(0)
+            expect(checkpoints().filter((r) => r.trigger === 'time')).toHaveLength(0)
+            expect(getStuckRuntimeSnapshot().addMoneyBackCount).toBe(2)
+
+            await act(async () => {
+                noteStuckAnalyticsEvent(ANALYTICS_EVENTS.DEPOSIT_FAILED)
+            })
+            const row = checkpoints().find((r) => r.trigger === 'signal')
             expect(row).toEqual(
                 expect.objectContaining({
                     surface: 'add_money',
                     step: 'picker',
                     add_money_back_count: 2,
-                    rule_match: null,
                 })
             )
-            expect(eligibleEvents()).toHaveLength(0)
         })
 
         it('does not double-log stuck_buddy_eligible when active_issue reason upgrades mid-impression', () => {
