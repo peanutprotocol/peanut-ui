@@ -1320,7 +1320,8 @@
                 "titleMore": "Agregar {left} más",
                 "body": "El dinero se suma a tu saldo y sigue siendo tuyo.",
                 "line": "Puedes gastarlo o enviarlo cuando quieras.",
-                "cta": "Agregar dinero"
+                "cta": "Agregar dinero",
+                "sendAtLeast": "Envía al menos {amount} a tu saldo."
             },
             "payment": {
                 "title": "Paga {amount} para desbloquear",
