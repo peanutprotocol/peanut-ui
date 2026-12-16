@@ -20,6 +20,16 @@ export const previewPasskey = (
     usernameTaken: false,
     logIn: noopAsync,
     isLoggingIn: false,
+    accountRestore: {
+        notice: null,
+        deadline: null,
+        offered: false,
+        busy: false,
+        loginStarted: noop,
+        accountDeleted: () => false,
+        restore: async () => null,
+    },
+    restoreAccount: noopAsync,
     recoveryDrawer: {
         visible: false,
         platform: DeviceType.ANDROID,
