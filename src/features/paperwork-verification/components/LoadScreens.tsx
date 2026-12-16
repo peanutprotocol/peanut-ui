@@ -8,7 +8,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { SetupScreen } from '@/components/Setup/redesign/shell/SetupScreen'
 import { SetupShell } from '@/components/Setup/redesign/shell/SetupShell'
-import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
+import { useOptionalAuth } from '@/context/authContext'
 import { twMerge } from '@/utils/tw'
 import { restoreNativeStatusBar } from '../useInsetColor'
 import { StepsScreen } from './StepsScreen'
@@ -29,9 +29,9 @@ export function VerifyLoading({ onBack, variant = 'steps' }: { onBack: () => voi
 function VerifyStartLoading({ onBack }: { onBack: () => void }) {
     const tStart = useTranslations('setupRedesign.verifyStart')
     const tCommon = useTranslations('setupRedesign.common')
-    const restrictions = useResidenceRestrictions()
+    const restrictions = useOptionalAuth()?.user?.residenceRestrictions
     const control = useKycControl('steps-overview')
-    const cardOnly = restrictions.banking && !restrictions.card
+    const cardOnly = Boolean(restrictions?.banking && !restrictions?.card)
 
     // the shell paints the native status bar pink; layout cleanup restores it before the next screen paints
     useLayoutEffect(() => restoreNativeStatusBar, [])
