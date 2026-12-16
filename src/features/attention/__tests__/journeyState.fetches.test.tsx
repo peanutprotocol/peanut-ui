@@ -24,8 +24,9 @@ jest.mock('@tanstack/react-query', () => ({
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({ user: { user: { userId: 'user-a' } }, isFetchingUser: false }),
 }))
+let mockPromoteQr = true
 jest.mock('@/hooks/useActivationStatus', () => ({
-    useActivationStatus: () => ({ onboarding: null, isActivated: true, isLoading: false }),
+    useActivationStatus: () => ({ onboarding: null, promoteQr: mockPromoteQr, isActivated: true, isLoading: false }),
 }))
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({
@@ -65,8 +66,6 @@ jest.mock('@/hooks/useCardSurfaceAccess', () => ({
     useCardSurfaceAccess: () => ({ showCardSurface: false, canSpendPathViaCard: false }),
 }))
 jest.mock('@/hooks/useFeatureFlag', () => ({ useFeatureFlags: () => () => false }))
-const mockGeo = jest.fn((_?: { enabled?: boolean }) => ({ countryCode: null }))
-jest.mock('@/hooks/useGeoLocation', () => ({ useGeoLocation: (options?: { enabled?: boolean }) => mockGeo(options) }))
 const mockArrival = jest.fn((_: boolean) => ({ arrival: null, checked: true }))
 jest.mock('@/features/home/useArrivalPrompt', () => ({ useArrivalPrompt: (enabled: boolean) => mockArrival(enabled) }))
 jest.mock('@/features/kill-switches/useKillSwitches', () => ({
@@ -98,6 +97,7 @@ import { CONSENT_STATUS_QUERY_KEY, useJourneyState } from '../journeyState'
 const enabledFor = (key: unknown) => mockQueryOptions.findLast((options) => options.queryKey[0] === key)?.enabled
 
 beforeEach(() => {
+    mockPromoteQr = true
     mockFeatures = undefined
     mockQueryOptions.length = 0
     jest.clearAllMocks()
@@ -116,6 +116,11 @@ test.each([
     }
     const { result } = renderHook(() => useJourneyState())
     expect(result.current.qr.canPayNow).toBe(expected)
+    mockPromoteQr = false
+    expect(renderHook(() => useJourneyState()).result.current.qr).toMatchObject({
+        canPayNow: false,
+        verifyOpensQr: false,
+    })
 })
 
 test.each([
@@ -128,7 +133,6 @@ test.each([
 
     expect(mockFundingAccess).toHaveBeenLastCalledWith({ enabled: onHome })
     expect(mockHistory).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: onHome }))
-    expect(mockGeo).toHaveBeenLastCalledWith({ enabled: onHome })
     expect(mockArrival).toHaveBeenLastCalledWith(onHome)
     expect(enabledFor('cashStatus')).toBe(onHome)
     // GET /rewards says which rewards screen this user has, so Home reads it for every user, and only Home
@@ -144,6 +148,5 @@ test('the diagnostics page loads Home facts without raising a travel arrival', (
     expect(mockFundingAccess).toHaveBeenLastCalledWith({ enabled: true })
     expect(mockHistory).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: true }))
     expect(enabledFor(DEPOSIT_ACCOUNTS_QUERY_KEY[0])).toBe(true)
-    expect(mockGeo).toHaveBeenLastCalledWith({ enabled: false })
     expect(mockArrival).toHaveBeenLastCalledWith(false)
 })

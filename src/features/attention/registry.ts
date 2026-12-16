@@ -196,7 +196,9 @@ export const verificationAdvisory: AttentionAsk = defineAsk('verification-adviso
     version: (s) => s.documentSlideKey ?? undefined,
 })
 
+// A residence-only server verdict cannot open a QR promotion on this device.
 export const qrPayment: AttentionAsk = defineAsk('qr-payment', {
+    deviceGate: (s) => (s.qr.canPayNow ? 'ready' : 'ineligible'),
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate
@@ -207,6 +209,7 @@ export const qrPayment: AttentionAsk = defineAsk('qr-payment', {
 })
 
 export const verifyForQr: AttentionAsk = defineAsk('verify-for-qr', {
+    deviceGate: (s) => (s.qr.verifyOpensQr ? 'ready' : 'ineligible'),
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate
@@ -214,13 +217,19 @@ export const verifyForQr: AttentionAsk = defineAsk('verify-for-qr', {
     },
 })
 
+function cardOfferGate(s: JourneyState) {
+    const gate = loggedIn(s)
+    if (gate !== 'ready') return gate
+    if (!s.activated || s.cardOffer.promotionDisabled) return 'ineligible'
+    if (!s.cardOffer.loaded) return 'unknown'
+    return s.cardOffer.geoProhibited || s.cardOffer.hasCardRelationship ? 'ineligible' : 'ready'
+}
+
 export const cardOffer: AttentionAsk = defineAsk('card-offer', {
+    deviceGate: cardOfferGate,
     eligible: (s) => {
-        const gate = loggedIn(s)
-        if (gate !== 'ready') return gate
-        if (!s.activated || s.cardOffer.promotionDisabled) return 'ineligible'
-        if (!s.cardOffer.loaded) return 'unknown'
-        return s.cardOffer.geoProhibited || s.cardOffer.hasCardRelationship ? 'ineligible' : 'show'
+        const gate = cardOfferGate(s)
+        return gate === 'ready' ? 'show' : gate
     },
 })
 
@@ -269,12 +278,15 @@ export const virtualAccount = defineAsk('virtual-account', {
     },
 }) // N8
 
+const hasPaymentPath = (s: JourneyState) => s.qr.canPayNow || s.cardOffer.canSpendViaCard === true
+
 export const nextPayment = defineAsk('next-payment', {
+    deviceGate: (s) => (hasPaymentPath(s) ? 'ready' : 'ineligible'),
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate
         if (!s.activated || !s.balance.loaded || s.balance.usd <= 0) return 'ineligible'
-        if (!s.qr.canPayNow && s.cardOffer.canSpendViaCard !== true) return 'ineligible'
+        if (!hasPaymentPath(s)) return 'ineligible'
         if (s.spendHistoryAvailable === false) return 'unknown'
         if (s.qr.hasMadeQrPayment === undefined) return 'unknown'
         const last = s.lastSpendAt ? Date.parse(s.lastSpendAt) : NaN
