@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
@@ -21,7 +21,7 @@ import { depositMaybeSent } from '@/features/pix/pixWithdrawSent'
 import { useModalsContext } from '@/context/ModalsContext'
 import { useHistoryEntry } from '@/hooks/useHistoryEntry'
 import { useReturnTo } from '@/hooks/useSafeBack'
-import type { PixWithdrawDisplay } from '@/services/pix'
+import { pixApi, type PixWithdrawDisplay } from '@/services/pix'
 import type { ProviderId } from '@/types/provider.types'
 import { formatBankAmount } from '@/utils/currency'
 import { formatPixKey } from '@/utils/pix-key-format.utils'
@@ -91,6 +91,23 @@ export function PixWithdrawOutcome({
     // (a gate or route change), and it decides only a new withdrawal. Null shows no provider row.
     const openedBy = pixProviderId(entry.data?.extraData?.provider) ?? (sent ? providerId : null)
     const outcome = pixWithdrawOutcome(phase, entry.data)
+    const cancelledRef = useRef<string | null>(null)
+    const cancelIfUnsigned = useCallback(() => {
+        if (outcome !== 'not-sent' || !intentId || cancelledRef.current === intentId) return
+        cancelledRef.current = intentId
+        void pixApi.cancelWithdrawal(intentId, { keepalive: true }).catch(() => undefined)
+    }, [intentId, outcome])
+    const cancelIfUnsignedRef = useRef(cancelIfUnsigned)
+    cancelIfUnsignedRef.current = cancelIfUnsigned
+    useEffect(() => () => cancelIfUnsignedRef.current(), [])
+    const handleStartAgain = () => {
+        cancelIfUnsigned()
+        onStartAgain()
+    }
+    const handleLeaveToHome = () => {
+        cancelIfUnsigned()
+        leaveToHome()
+    }
 
     const pastArrival = arrivalPassedFor === outcome
     useEffect(() => {
@@ -207,10 +224,10 @@ export function PixWithdrawOutcome({
                     </>
                 ) : outcome === 'not-sent' ? (
                     <>
-                        <Button variant="primary" className="w-full" onClick={onStartAgain}>
+                        <Button variant="primary" className="w-full" onClick={handleStartAgain}>
                             {tCommon('tryAgain')}
                         </Button>
-                        <LinkButton onClick={leaveToHome}>{tCommon('done')}</LinkButton>
+                        <LinkButton onClick={handleLeaveToHome}>{tCommon('done')}</LinkButton>
                     </>
                 ) : (
                     <Button variant="primary" className="w-full" onClick={leaveToHome}>

@@ -19171,6 +19171,424 @@
 				]
 			}
 		},
+		"/pix/pay/{intentId}/cancel": {
+			"post": {
+				"description": "The user left or changed the amount before signing. Cancels an unsigned float payment so its advance returns immediately; no-op when already signed, ended, or not on the float. Idempotent.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "intentId",
+						"required": true,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"cancelled": true,
+									"status": "CANCELLED"
+								},
+								"schema": {
+									"properties": {
+										"cancelled": {
+											"description": "True when the unsigned payout is cancelled (now or already); false when it was already signed, ended, or not on a cancellable path",
+											"type": "boolean"
+										},
+										"status": {
+											"description": "The intent’s own status, as stored",
+											"type": "string"
+										}
+									},
+									"required": [
+										"status",
+										"cancelled"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"422": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"502": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"503": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				},
+				"summary": "Cancel an unsigned Pix QR payment",
+				"tags": [
+					"pix"
+				]
+			}
+		},
 		"/pix/pay/{intentId}/funded": {
 			"post": {
 				"description": "The wallet broadcast the deposit. The API checks the receipt funds exactly this payment; the provider’s events move it after that. Idempotent, and optional for the money.",
@@ -22490,6 +22908,424 @@
 					}
 				},
 				"summary": "Read a Pix withdrawal or send",
+				"tags": [
+					"pix"
+				]
+			}
+		},
+		"/pix/withdraw/{intentId}/cancel": {
+			"post": {
+				"description": "For sign.kind deposit-with-id: the user left before signing. Cancels an unsigned float withdrawal so its advance returns immediately; no-op when already signed, ended, or not on the float. Idempotent.",
+				"parameters": [
+					{
+						"in": "path",
+						"name": "intentId",
+						"required": true,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"cancelled": true,
+									"status": "CANCELLED"
+								},
+								"schema": {
+									"properties": {
+										"cancelled": {
+											"description": "True when the unsigned payout is cancelled (now or already); false when it was already signed, ended, or not on a cancellable path",
+											"type": "boolean"
+										},
+										"status": {
+											"description": "The intent’s own status, as stored",
+											"type": "string"
+										}
+									},
+									"required": [
+										"status",
+										"cancelled"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"422": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"502": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"503": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				},
+				"summary": "Cancel an unsigned deposit-with-id withdrawal",
 				"tags": [
 					"pix"
 				]

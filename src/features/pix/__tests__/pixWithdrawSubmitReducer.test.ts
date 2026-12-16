@@ -2,6 +2,7 @@ import {
     canSignOpened,
     INITIAL_WITHDRAW_SUBMIT,
     openedWithdrawal,
+    unsignedWithdrawIntentId,
     withdrawSubmitReducer,
     type OpenedWithdrawal,
     type WithdrawSubmitEvent,
@@ -9,10 +10,14 @@ import {
 } from '../pixWithdrawSubmitReducer'
 
 // open at the provider (deposit-with-id), and not open yet (transfer-then-submit: it opens at its submit)
-const withdrawal = { intentId: 'w1' } as OpenedWithdrawal
-const other = { intentId: 'w2' } as OpenedWithdrawal
-const unopened = { intentId: null } as OpenedWithdrawal
-const otherUnopened = { intentId: null, display: { pixKey: 'k' } } as OpenedWithdrawal
+const withdrawal = { intentId: 'w1', sign: { kind: 'deposit-with-id' } } as OpenedWithdrawal
+const other = { intentId: 'w2', sign: { kind: 'deposit-with-id' } } as OpenedWithdrawal
+const unopened = { intentId: null, sign: { kind: 'transfer-then-submit' } } as OpenedWithdrawal
+const otherUnopened = {
+    intentId: null,
+    display: { pixKey: 'k' },
+    sign: { kind: 'transfer-then-submit' },
+} as OpenedWithdrawal
 
 const STATES: Record<string, WithdrawSubmitState> = {
     idle: INITIAL_WITHDRAW_SUBMIT,
@@ -20,15 +25,37 @@ const STATES: Record<string, WithdrawSubmitState> = {
     starting: { phase: 'starting' },
     reconfirm: { phase: 'reconfirm', withdrawal },
     'reconfirm, not open yet': { phase: 'reconfirm', withdrawal: unopened },
-    'opened, re-sign free': { phase: 'opened', withdrawal, error: 'dismissed', resignable: true, resigned: false },
-    'opened, no re-sign': { phase: 'opened', withdrawal, error: 'maybe sent', resignable: false, resigned: false },
-    'opened, re-sign used': { phase: 'opened', withdrawal, error: 'dismissed', resignable: false, resigned: true },
+    'opened, re-sign free': {
+        phase: 'opened',
+        withdrawal,
+        error: 'dismissed',
+        resignable: true,
+        resigned: false,
+        unsigned: true,
+    },
+    'opened, no re-sign': {
+        phase: 'opened',
+        withdrawal,
+        error: 'maybe sent',
+        resignable: false,
+        resigned: false,
+        unsigned: false,
+    },
+    'opened, re-sign used': {
+        phase: 'opened',
+        withdrawal,
+        error: 'dismissed',
+        resignable: false,
+        resigned: true,
+        unsigned: true,
+    },
     'maybe sent, not open': {
         phase: 'opened',
         withdrawal: unopened,
         error: 'lost',
         resignable: false,
         resigned: false,
+        unsigned: false,
     },
     signing: { phase: 'signing', withdrawal, resigned: false },
     're-signing': { phase: 'signing', withdrawal, resigned: true },
@@ -58,14 +85,35 @@ const TRANSITIONS: Partial<Record<string, Partial<Record<WithdrawSubmitEvent['ty
     'idle after a refusal': { SUBMIT: { phase: 'starting' } },
     starting: {
         INIT_REFUSED: { phase: 'idle', error: 'limit' },
-        OFF_CONTRACT: { phase: 'opened', withdrawal: other, error: 'off contract', resignable: false, resigned: false },
+        OFF_CONTRACT: {
+            phase: 'opened',
+            withdrawal: other,
+            error: 'off contract',
+            resignable: false,
+            resigned: false,
+            unsigned: true,
+        },
         QUOTE_MOVED: { phase: 'reconfirm', withdrawal: other },
         SIGN_START: { phase: 'signing', withdrawal: other, resigned: false },
-        QUOTE_EXPIRED: { phase: 'opened', withdrawal: other, error: 'expired', resignable: false, resigned: false },
+        QUOTE_EXPIRED: {
+            phase: 'opened',
+            withdrawal: other,
+            error: 'expired',
+            resignable: false,
+            resigned: false,
+            unsigned: true,
+        },
     },
     reconfirm: {
         SIGN_START: { phase: 'signing', withdrawal, resigned: false },
-        QUOTE_EXPIRED: { phase: 'opened', withdrawal, error: 'expired', resignable: false, resigned: false },
+        QUOTE_EXPIRED: {
+            phase: 'opened',
+            withdrawal,
+            error: 'expired',
+            resignable: false,
+            resigned: false,
+            unsigned: true,
+        },
     },
     // nothing is open at the provider: an expired lock leaves nothing to hold, and Confirm starts anew
     'reconfirm, not open yet': {
@@ -74,11 +122,32 @@ const TRANSITIONS: Partial<Record<string, Partial<Record<WithdrawSubmitEvent['ty
     },
     'opened, re-sign free': {
         SIGN_START: { phase: 'signing', withdrawal, resigned: true },
-        QUOTE_EXPIRED: { phase: 'opened', withdrawal, error: 'expired', resignable: false, resigned: false },
+        QUOTE_EXPIRED: {
+            phase: 'opened',
+            withdrawal,
+            error: 'expired',
+            resignable: false,
+            resigned: false,
+            unsigned: true,
+        },
     },
     signing: {
-        SENT_NOTHING: { phase: 'opened', withdrawal, error: 'dismissed again', resignable: true, resigned: false },
-        MAYBE_SENT: { phase: 'opened', withdrawal, error: 'network', resignable: false, resigned: false },
+        SENT_NOTHING: {
+            phase: 'opened',
+            withdrawal,
+            error: 'dismissed again',
+            resignable: true,
+            resigned: false,
+            unsigned: true,
+        },
+        MAYBE_SENT: {
+            phase: 'opened',
+            withdrawal,
+            error: 'network',
+            resignable: false,
+            resigned: false,
+            unsigned: false,
+        },
         MINED: { phase: 'funded', withdrawal },
         // a submit that names its withdrawal keeps the open one's id for a deposit-with-id withdrawal
         SUBMITTED: { phase: 'funded', withdrawal: { ...withdrawal, intentId: 'w9' } },
@@ -86,8 +155,22 @@ const TRANSITIONS: Partial<Record<string, Partial<Record<WithdrawSubmitEvent['ty
     },
     're-signing': {
         // the one re-sign is spent: a second dismissal cannot open a third signature
-        SENT_NOTHING: { phase: 'opened', withdrawal, error: 'dismissed again', resignable: false, resigned: true },
-        MAYBE_SENT: { phase: 'opened', withdrawal, error: 'network', resignable: false, resigned: true },
+        SENT_NOTHING: {
+            phase: 'opened',
+            withdrawal,
+            error: 'dismissed again',
+            resignable: false,
+            resigned: true,
+            unsigned: true,
+        },
+        MAYBE_SENT: {
+            phase: 'opened',
+            withdrawal,
+            error: 'network',
+            resignable: false,
+            resigned: true,
+            unsigned: false,
+        },
         MINED: { phase: 'funded', withdrawal },
         SUBMITTED: { phase: 'funded', withdrawal: { ...withdrawal, intentId: 'w9' } },
         NO_RECEIPT: { phase: 'unconfirmed', withdrawal },
@@ -96,7 +179,14 @@ const TRANSITIONS: Partial<Record<string, Partial<Record<WithdrawSubmitEvent['ty
         // nothing open and nothing sent: Confirm opens a new withdrawal, with a new lock
         SENT_NOTHING: { phase: 'idle', error: 'dismissed again' },
         // it may have gone out: held, never signed again
-        MAYBE_SENT: { phase: 'opened', withdrawal: unopened, error: 'network', resignable: false, resigned: false },
+        MAYBE_SENT: {
+            phase: 'opened',
+            withdrawal: unopened,
+            error: 'network',
+            resignable: false,
+            resigned: false,
+            unsigned: false,
+        },
         MINED: { phase: 'funded', withdrawal: unopened },
         SUBMITTED: { phase: 'funded', withdrawal: { ...unopened, intentId: 'w9' } },
         NO_RECEIPT: { phase: 'unconfirmed', withdrawal: unopened },
@@ -140,5 +230,12 @@ describe('withdrawSubmitReducer', () => {
             .filter(([, state]) => canSignOpened(state))
             .map(([name]) => name)
         expect(signable).toEqual(['reconfirm', 'reconfirm, not open yet', 'opened, re-sign free'])
+    })
+
+    it('identifies an unsigned deposit-with-id withdrawal only for reconfirm and surely-unsigned opened states (TASK-26007)', () => {
+        const cancellable = Object.entries(STATES)
+            .filter(([, state]) => unsignedWithdrawIntentId(state) !== null)
+            .map(([name]) => name)
+        expect(cancellable).toEqual(['reconfirm', 'opened, re-sign free', 'opened, re-sign used'])
     })
 })

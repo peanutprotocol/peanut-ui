@@ -80,7 +80,15 @@ jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic:
 jest.mock('@/utils/demo', () => ({ isDemoMode: () => false }))
 // a send's own read (its QR reward) and the QR lane's points estimate (ruling of 15 Nov)
 const mockReadWithdrawal = jest.fn()
-jest.mock('@/services/pix', () => ({ pixApi: { readWithdrawal: (id: string) => mockReadWithdrawal(id) } }))
+const mockCancelWithdrawal = jest.fn((_id: string, _init?: unknown) =>
+    Promise.resolve({ status: 'CANCELLED', cancelled: true })
+)
+jest.mock('@/services/pix', () => ({
+    pixApi: {
+        readWithdrawal: (id: string) => mockReadWithdrawal(id),
+        cancelWithdrawal: (id: string, init?: unknown) => mockCancelWithdrawal(id, init),
+    },
+}))
 const mockCalculatePoints = jest.fn()
 jest.mock('@/services/points', () => ({ pointsApi: { calculatePoints: (r: unknown) => mockCalculatePoints(r) } }))
 jest.mock('@/components/Common/PointsCard', () => ({
@@ -560,5 +568,33 @@ describe("PixWithdrawOutcome: a send's QR reward", () => {
         await waitFor(() => expect(mockReadWithdrawal).not.toHaveBeenCalled())
         expect(mockCalculatePoints).not.toHaveBeenCalled()
         expect(screen.queryByText(en.qrPay.success.earnedRewardTitle)).toBeNull()
+    })
+})
+
+describe('PixWithdrawOutcome cancels unsigned withdrawal when leaving not-sent (TASK-26007)', () => {
+    beforeEach(() => jest.clearAllMocks())
+
+    it('cancels once with keepalive on Try again and unmount when outcome is not-sent', () => {
+        mockEntry.mockReturnValue(entry('PENDING', 'AWAITING_USER_ACTION'))
+        const view = renderOutcome(null)
+
+        expect(screen.getByText(en.pix.withdraw.notSent)).toBeInTheDocument()
+        expect(mockCancelWithdrawal).not.toHaveBeenCalled()
+
+        act(() => {
+            screen.getByRole('button', { name: en.common.tryAgain }).click()
+        })
+        expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+        expect(mockCancelWithdrawal).toHaveBeenCalledWith('w1', { keepalive: true })
+
+        view.unmount()
+        expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+    })
+
+    it('never cancels when outcome is on-its-way', () => {
+        mockEntry.mockReturnValue(entry('PENDING', 'PROCESSING'))
+        const view = renderOutcome(funded)
+        view.unmount()
+        expect(mockCancelWithdrawal).not.toHaveBeenCalled()
     })
 })

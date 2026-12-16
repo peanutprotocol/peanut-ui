@@ -107,4 +107,20 @@ describe('pixApi pay routes', () => {
         await expect(pixApi.readPayment('pay-1')).resolves.toEqual(read)
         expect(mockApiFetch).toHaveBeenLastCalledWith('/pix/pay/pay-1', { method: 'GET' })
     })
+
+    it('cancels an unsigned withdrawal or QR payment, forwarding keepalive (TASK-26007)', async () => {
+        mockApiFetch.mockResolvedValueOnce(reply(200, { status: 'CANCELLED', cancelled: true }))
+        await expect(pixApi.cancelWithdrawal('w/1', { keepalive: true })).resolves.toEqual({
+            status: 'CANCELLED',
+            cancelled: true,
+        })
+        expect(mockApiFetch).toHaveBeenCalledWith('/pix/withdraw/w%2F1/cancel', { method: 'POST', keepalive: true })
+
+        mockApiFetch.mockResolvedValueOnce(reply(200, { status: 'CANCELLED', cancelled: true }))
+        await expect(pixApi.cancelPayment('pay/1', { keepalive: true })).resolves.toEqual({
+            status: 'CANCELLED',
+            cancelled: true,
+        })
+        expect(mockApiFetch).toHaveBeenCalledWith('/pix/pay/pay%2F1/cancel', { method: 'POST', keepalive: true })
+    })
 })
