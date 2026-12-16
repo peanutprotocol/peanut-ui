@@ -1,9 +1,9 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
-import { Callout } from '@/components/0_Bruddle/Callout'
 import { LINK_BUTTON_CLASSES } from '@/components/0_Bruddle/LinkButton'
 import { Icon } from '@/components/Global/Icons/Icon'
+import { AccountRestoreCallout } from '@/components/Setup/components/AccountRestoreCallout'
 import { SetupDocLink } from '@/components/Setup/components/SetupDocsDrawer'
 import type { StepComponentProps } from '@/components/Setup/Setup.types'
 import { SetupScreen } from '@/components/Setup/redesign/shell/SetupScreen'
@@ -20,7 +20,8 @@ import { SETUP_LEAD_CLASS } from '@/components/Setup/redesign/shell/shell.consts
  * recovery link follows dev's rule (after one real log-in error, or the second cancel in a row on iPhone and the web).
  * Contract: mono _temp/signup-redesign/r2/r9/build/contract/P1.md. A person who arrives through an invite (a deferred
  * link or an invite link) reads who invited them in the headline (v7), once the API confirms the code and names the
- * inviter; until then, and with no source, the default headline and the trust line under it (addendum 1).
+ * inviter; until then, and with no source, the default headline and the trust line under it (addendum 1). A log-in
+ * that finds a deleted account says so; while the account can still come back, Restore account leads (TASK-26084).
  */
 export function LandingScreen(_props: StepComponentProps) {
     const t = useTranslations('setupRedesign.landing')
@@ -34,11 +35,17 @@ export function LandingScreen(_props: StepComponentProps) {
             {t('recover')}
         </SetupDocLink>
     )
-    const accountDeletedCallout = landing.isAccountDeleted && (
-        <Callout priority="error" data-testid="account-deleted">
-            {tSetup('passkey.accountDeleted')}
-        </Callout>
+    const restore = landing.accountRestore
+    const accountDeletedCallout = restore.notice && (
+        <AccountRestoreCallout notice={restore.notice} deadline={restore.deadline} />
     )
+    const restoreAction = {
+        label: tSetup('passkey.restoreAccount'),
+        onClick: () => void restore.restore(),
+        loading: restore.busy,
+        disabled: restore.busy,
+        testId: 'account-restore',
+    }
     const sub = <p className={`${SETUP_LEAD_CLASS} text-pretty`}>{t('sub')}</p>
 
     return (
@@ -59,19 +66,29 @@ export function LandingScreen(_props: StepComponentProps) {
             footer={
                 landing.blockSignup
                     ? null
-                    : {
-                          primary: {
-                              label: t('cta'),
-                              onClick: landing.onSignUpClick,
-                              disabled: landing.signUpDisabled,
-                          },
-                          secondary: {
-                              label: t('loginBtn'),
-                              onClick: landing.onLoginClick,
-                              loading: landing.isLoggingIn,
-                              disabled: landing.isLoggingIn,
-                          },
-                      }
+                    : restore.offered
+                      ? {
+                            // Log in again would only find the same deleted account; Sign up stays for a new one
+                            primary: restoreAction,
+                            secondary: {
+                                label: t('cta'),
+                                onClick: landing.onSignUpClick,
+                                disabled: restore.busy,
+                            },
+                        }
+                      : {
+                            primary: {
+                                label: t('cta'),
+                                onClick: landing.onSignUpClick,
+                                disabled: landing.signUpDisabled,
+                            },
+                            secondary: {
+                                label: t('loginBtn'),
+                                onClick: landing.onLoginClick,
+                                loading: landing.isLoggingIn,
+                                disabled: landing.isLoggingIn,
+                            },
+                        }
             }
             panelClassName={landing.blockSignup ? 'overflow-y-auto pb-6' : undefined}
         >
@@ -80,11 +97,12 @@ export function LandingScreen(_props: StepComponentProps) {
                     {sub}
                     <LandingWebBlock
                         deviceType={landing.deviceType}
-                        isLoggingIn={landing.isLoggingIn}
+                        isLoggingIn={landing.isLoggingIn || restore.busy}
                         onLoginClick={landing.onLoginClick}
                         onSignUpClick={landing.onSignUpClick}
                         onStoreClick={(store) => landing.track('store_button', 'tap', store)}
                         accountDeletedCallout={accountDeletedCallout}
+                        restoreAction={restore.offered ? restoreAction : null}
                         recoveryLink={recoveryLink}
                     />
                 </div>

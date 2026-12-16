@@ -988,6 +988,10 @@
             "rateLimited": "Too many attempts. Wait a bit and try again.",
             "accountDeleted": "This account was deleted. Sign up to create a new one.",
             "accountDeletedChooseUsername": "This account was deleted. Choose a different username to create a new one.",
+            "accountRestorable": "This account was deleted. You can restore it until {deadline}.",
+            "restoreAccount": "Restore account",
+            "restoreExpired": "That took too long. Log in again to restore the account.",
+            "restoreFailed": "Couldn’t restore the account. Check your connection and try again.",
             "usernameTaken": "This username isn’t available right now. If you already signed up with it on this device, your passkey is ready: just log in.",
             "learnMore": "Learn more about Passkeys",
             "help": {

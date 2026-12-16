@@ -533,6 +533,9 @@
             "rateLimited": "Demasiados intentos. Esperá un momento y volvé a intentarlo.",
             "accountDeleted": "Esta cuenta fue eliminada. Registrate para crear una nueva.",
             "accountDeletedChooseUsername": "Esta cuenta fue eliminada. Elegí otro nombre de usuario para crear una nueva.",
+            "accountRestorable": "Esta cuenta fue eliminada. Podés restaurarla hasta el {deadline}.",
+            "restoreExpired": "Pasó demasiado tiempo. Iniciá sesión de nuevo para restaurar la cuenta.",
+            "restoreFailed": "No pudimos restaurar la cuenta. Revisá tu conexión e intentalo de nuevo.",
             "usernameTaken": "Este nombre de usuario no está disponible ahora. Si ya te registraste con él en este dispositivo, tu passkey está lista: solo iniciá sesión.",
             "learnMore": "Aprendé más sobre las passkeys",
             "help": {

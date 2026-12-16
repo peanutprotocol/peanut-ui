@@ -2,15 +2,18 @@
 
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
+import { Button } from '@/components/0_Bruddle/Button'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import Badge from '@/components/Global/Badges/Badge'
 import StoreButtons from '@/components/Migration/StoreButtons'
 import { MIGRATION_SURFACES, TEST_WEB_SIGNUP } from '@/constants/migration.consts'
 import { DeviceType } from '@/hooks/useGetDeviceType'
+import type { SetupFooterButton } from '@/components/Setup/redesign/shell/shell.types'
 
 /**
  * The web download-only landing's panel block, as dev: on the web new sign-ups are app-only, so the store buttons lead
- * and Log in drops to a text link for existing accounts (contract P1 S6, K13).
+ * and Log in drops to a text link for existing accounts (contract P1 S6, K13). A deleted account that can still
+ * come back gets Restore account under its callout (TASK-26084).
  */
 export function LandingWebBlock({
     deviceType,
@@ -19,6 +22,7 @@ export function LandingWebBlock({
     onSignUpClick,
     onStoreClick,
     accountDeletedCallout,
+    restoreAction,
     recoveryLink,
 }: {
     deviceType: DeviceType
@@ -27,6 +31,7 @@ export function LandingWebBlock({
     onSignUpClick: () => void
     onStoreClick: (store: string) => void
     accountDeletedCallout: ReactNode
+    restoreAction: SetupFooterButton | null
     recoveryLink: ReactNode
 }) {
     const t = useTranslations('setup')
@@ -34,6 +39,17 @@ export function LandingWebBlock({
     return (
         <div className="flex flex-col gap-6">
             {accountDeletedCallout}
+            {restoreAction && (
+                <Button
+                    shadowSize="4"
+                    onClick={restoreAction.onClick}
+                    loading={restoreAction.loading}
+                    disabled={restoreAction.disabled}
+                    data-testid={restoreAction.testId}
+                >
+                    {restoreAction.label}
+                </Button>
+            )}
             <div className="space-y-2 pb-2">
                 {/* heading only above the desktop QR: a lone store button explains itself */}
                 {deviceType === DeviceType.WEB && (

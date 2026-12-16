@@ -988,6 +988,10 @@
             "rateLimited": "Muitas tentativas. Espere um pouco e tente de novo.",
             "accountDeleted": "Esta conta foi excluída. Crie uma conta nova para continuar.",
             "accountDeletedChooseUsername": "Esta conta foi excluída. Escolha outro nome de usuário para criar uma conta nova.",
+            "accountRestorable": "Esta conta foi excluída. Você pode restaurá-la até {deadline}.",
+            "restoreAccount": "Restaurar conta",
+            "restoreExpired": "Isso demorou demais. Entre de novo para restaurar a conta.",
+            "restoreFailed": "Não foi possível restaurar a conta. Verifique sua conexão e tente de novo.",
             "usernameTaken": "Este nome de usuário não está disponível agora. Se você já se cadastrou com ele neste dispositivo, sua passkey está pronta: é só fazer login.",
             "learnMore": "Saiba mais sobre as passkeys",
             "help": {

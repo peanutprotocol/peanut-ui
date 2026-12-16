@@ -988,6 +988,10 @@
             "rateLimited": "尝试次数过多，请稍候再试。",
             "accountDeleted": "此账户已删除。注册即可创建新账户。",
             "accountDeletedChooseUsername": "此账户已删除。请选择其他用户名来创建新账户。",
+            "accountRestorable": "此账户已删除，可在 {deadline}前恢复。",
+            "restoreAccount": "恢复账户",
+            "restoreExpired": "等待时间过长。请重新登录以恢复账户。",
+            "restoreFailed": "无法恢复账户。请检查网络后重试。",
             "usernameTaken": "此用户名目前不可用。如果你已在此设备上用它注册过，你的通行密钥已就绪：直接登录即可。",
             "learnMore": "进一步了解通行密钥",
             "help": {
