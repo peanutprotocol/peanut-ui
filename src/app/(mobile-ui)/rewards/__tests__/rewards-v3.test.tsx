@@ -186,7 +186,7 @@ describe('rewards-v3-example', () => {
         expect(within(balance).getByText('$30.00')).toBeInTheDocument()
         expect(within(balance).getByText('$20.00 expires 4 Mar')).toBeInTheDocument()
         expect(within(balance).getByText('To spend on card or QR')).toBeInTheDocument()
-        expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until Jan 7')
+        expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until 7 Jan')
 
         expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Next: $250.00 spent → +$10.00')
         expect(screen.getByTestId('rewards-friend-mia')).toBeInTheDocument()
@@ -205,7 +205,7 @@ describe('rewards-v3-example', () => {
     it('keeps the season block amount-free: name, end date, no step amounts from config', async () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         const season = await screen.findByTestId('rewards-season')
-        expect(season.textContent).toContain('Invite until Jan 7')
+        expect(season.textContent).toContain('Invite until 7 Jan')
         expect(season.textContent).not.toMatch(/\$/)
     })
 
@@ -282,7 +282,7 @@ describe('rewards-v3-example', () => {
         mockIosShowsMoney = false
         renderRoute(REWARDS_EXAMPLE)
         await screen.findByTestId('rewards-balance')
-        expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until Jan 7')
+        expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until 7 Jan')
         expect(within(screen.getByTestId('rewards-friend-sam')).getByText('Active')).toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-friend-mia')).queryByText('Pending')).not.toBeInTheDocument()
         // the screen title is "Rewards" on ios too (Kush, 9 dec 2026); nothing under it names a reward or money
@@ -612,7 +612,7 @@ describe('dates', () => {
         )
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText(/^\$20.00 expires 4 Mar$/)).toBeInTheDocument()
-        expect(screen.getByTestId('rewards-season').textContent).toContain('Invite until Jan 7')
+        expect(screen.getByTestId('rewards-season').textContent).toContain('Invite until 7 Jan')
     })
 
     // pt-BR's short month ends in its own period, which must not double the sentence's
@@ -626,7 +626,7 @@ describe('dates', () => {
             </NextIntlClientProvider>
         )
         const season = await screen.findByTestId('rewards-season')
-        expect(season.textContent).toBe('Temporada NavidadConvide até 7 de jan')
+        expect(season.textContent).toBe('Temporada NavidadConvide até 7 jan')
     })
 })
 

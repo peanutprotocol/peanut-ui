@@ -139,3 +139,13 @@ test('the truncation check flags cut copy and stays quiet on copy that fits', as
         'una línea que no cabe en su caja',
     ])
 })
+
+test('detects full-stage copy covered by the mascot and ignores hidden art', async ({ page }) => {
+    const splash = (display: string) =>
+        `<div data-setup-splash>
+            <div data-mascot-lot style="position:absolute;inset:0;display:${display}"></div>
+            <p>一次性支付</p>
+        </div>`
+    expect(await detect(page, splash('block'))).toEqual([expect.objectContaining({ kind: 'art-overlap' })])
+    expect(await detect(page, splash('none'))).toEqual([])
+})

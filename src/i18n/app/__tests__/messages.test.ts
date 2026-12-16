@@ -5,9 +5,10 @@ import en from '../messages/en.json'
 import es419 from '../messages/es-419.json'
 import esAR from '../messages/es-AR.json'
 import ptBR from '../messages/pt-BR.json'
+import zhHans from '../messages/zh-Hans.json'
 import { leafPaths, leafValue } from './catalog-helpers'
 
-const CATALOGS = { en, 'es-419': es419, 'es-AR': esAR, 'pt-BR': ptBR } as const
+const CATALOGS = { en, 'es-419': es419, 'es-AR': esAR, 'pt-BR': ptBR, 'zh-Hans': zhHans } as const
 
 // es-AR is a deltas-only overlay on es-419 (see loadMessages), so its raw file
 // holds a subset of the en key set rather than all of it.
@@ -125,6 +126,7 @@ describe('navigation action labels', () => {
         en: { request: 'Request', add: 'Add' },
         'es-419': { request: 'Solicitar', add: 'Agregar' },
         'es-AR': { request: 'Solicitar', add: 'Agregar' },
+        'zh-Hans': { request: '发起收款', add: '充值' },
         'pt-BR': { request: 'Cobrar', add: 'Adicionar' },
     }
 
@@ -157,6 +159,13 @@ describe('deposit screen copy', () => {
             supportedTokens: 'Tokens compatibles',
             bridgingNote:
                 'Los depósitos de USDC en Arbitrum se acreditan por el monto total. Los depósitos desde otras redes o tokens se puentean y pueden variar un poco (±0.1%).',
+        },
+        'zh-Hans': {
+            howToDeposit: '如何充值',
+            supportedNetworks: '支持的网络',
+            supportedTokens: '支持的代币',
+            bridgingNote:
+                '通过 Arbitrum 网络转入的 USDC 将全额到账。从其他网络转入或使用其他代币时，跨链兑换可能导致到账金额略有差异（±0.1%）。',
         },
         'pt-BR': {
             howToDeposit: 'Como depositar',
@@ -251,6 +260,7 @@ describe('badge invite requirement agreement', () => {
         en: ['Invite 1 friend who joins Peanut.', 'Invite 2 friends who join Peanut.'],
         'es-419': ['Invita a 1 amigo que se una a Peanut.', 'Invita a 2 amigos que se unan a Peanut.'],
         'es-AR': ['Invita a 1 amigo que se una a Peanut.', 'Invita a 2 amigos que se unan a Peanut.'],
+        'zh-Hans': ['邀请 1 位好友加入 Peanut。', '邀请 2 位好友加入 Peanut。'],
         'pt-BR': ['Convide 1 amigo que entre no Peanut.', 'Convide 2 amigos que entrem no Peanut.'],
     } satisfies Record<AppLocale, [string, string]>
 
@@ -267,6 +277,7 @@ describe('badge avatar benefit agreement', () => {
         en: ['1 profile avatar', '3 profile avatars'],
         'es-419': ['1 avatar de perfil', '3 avatares de perfil'],
         'es-AR': ['1 avatar de perfil', '3 avatares de perfil'],
+        'zh-Hans': ['1 个头像', '3 个头像'],
         'pt-BR': ['1 avatar de perfil', '3 avatares de perfil'],
     } satisfies Record<AppLocale, [string, string]>
 

@@ -90,7 +90,7 @@ import {
     type VerifyStep,
     BRIDGE_TERMS_STEP,
 } from './paperworkVerification.utils'
-import { saveSteps, type AnswerFormError, type SaveOutcome } from './useAnswerForm'
+import { saveWithRetries, type AnswerFormError, type SaveOutcome } from './useAnswerForm'
 import type { UnsavedExit } from './exitForNow.types'
 import { paperworkVerificationFeaturePath, RESIDENCE_NOT_SUPPORTED_PATH } from './paperworkVerificationEntry'
 import { useVerificationOpening } from './useVerificationOpening'
@@ -98,7 +98,6 @@ import { setStuckVerifyStep } from '@/features/stuck-detector/signalStore'
 
 const STATUS_POLL_MS = 15_000
 const REFRESH_EVERY_POLLS = 4
-const SAVE_RETRY_DELAYS_MS = [1_000, 3_000]
 /** How long Exit waits for the queued saves: a working network saves well within it */
 const EXIT_SAVE_WAIT_MS = 5_000
 
@@ -197,8 +196,6 @@ const shapeOf = ({ questions, plan, status }: Loaded) =>
         status ?? null,
     ])
 
-const RETRY: SaveOutcome = { ok: false, error: 'retry', formError: 'retry' }
-
 /** A decision on the identity: no attempt can pass it, so /verify ends on why, whatever flow the server keeps. */
 const decidedRejection = (identity: IdentityVerification | undefined, status: SumsubKycStatus | undefined) => {
     if (status === 'REJECTED') return true
@@ -275,24 +272,6 @@ async function readIdentityStatus(): Promise<SumsubKycStatus | undefined> {
     const stored = await getKycDocumentStatus().catch(() => undefined)
     if (stored && stored !== 'NOT_STARTED') return stored
     return (await refreshKycIdentityStatus()) ?? stored
-}
-
-async function saveWithRetries(
-    steps: PaperworkVerificationStep[],
-    values: PaperworkVerificationAnswers,
-    userId: string | undefined,
-    current: () => boolean,
-    candidate?: Candidate
-): Promise<SaveOutcome> {
-    for (let attempt = 0; ; attempt++) {
-        if (!current()) return { ok: false, error: 'session_changed', formError: 'unavailable' } as const
-        const outcome = await saveSteps(steps, values, candidate?.feature, userId, current, candidate?.attemptId).catch(
-            () => RETRY
-        )
-        if (!current()) return { ok: false, error: 'session_changed', formError: 'unavailable' } as const
-        if (outcome.ok || outcome.error !== 'retry' || attempt >= SAVE_RETRY_DELAYS_MS.length) return outcome
-        await new Promise((resolve) => setTimeout(resolve, SAVE_RETRY_DELAYS_MS[attempt]))
-    }
 }
 
 /**
@@ -823,12 +802,15 @@ function PaperworkVerificationSteps({
         return { landed }
     }
     const queueGeneration = useRef(0)
-    useEffect(
-        () => () => {
+    const unmountController = useRef<AbortController | null>(null)
+    useEffect(() => {
+        const controller = new AbortController()
+        unmountController.current = controller
+        return () => {
             queueGeneration.current += 1
-        },
-        []
-    )
+            controller.abort()
+        }
+    }, [])
     const submissions = useRef(0)
     const saveRefused = useRef(false)
     const settled = useRef<Promise<void>>(Promise.resolve())
@@ -907,7 +889,15 @@ function PaperworkVerificationSteps({
         const stepTracking = { ...tracking, step: ids[0] }
         const persist = async () => {
             if (!current()) return false
-            const outcome = await saveWithRetries(changed, values, user?.user.userId, current, candidate)
+            const outcome = await saveWithRetries(
+                changed,
+                values,
+                candidate?.feature,
+                user?.user.userId,
+                current,
+                candidate?.attemptId,
+                unmountController.current?.signal
+            )
             if (!current()) return false
             trackSaveOutcome(
                 (event, properties) =>

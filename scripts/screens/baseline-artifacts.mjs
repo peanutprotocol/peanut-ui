@@ -1,5 +1,5 @@
-const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR']
-const localePattern = '(?:en|es-419|es-AR|pt-BR)'
+const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
+const localePattern = '(?:en|es-419|es-AR|pt-BR|zh-Hans)'
 
 function parseArtifact(name, kind, expectedCommit) {
     if (kind === 'baseline') {

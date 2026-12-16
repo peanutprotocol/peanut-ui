@@ -701,7 +701,7 @@
         "deleteAccount": {
             "button": "Eliminar cuenta",
             "confirmTitle": "Oh, ¿te vas?",
-            "confirmDescription": "Eliminar tu cuenta es permanente. La desactivaremos de inmediato y borraremos tus datos en un plazo de 30 días. Este amiguito preferiría que te quedaras.",
+            "confirmDescription": "Eliminar tu cuenta es permanente. La desactivaremos de inmediato. Este amiguito preferiría que te quedaras.",
             "confirmCta": "Sí, eliminarla",
             "cancelCta": "Mejor no, me quedo",
             "blockedTitle": "Primero mueve el dinero",
@@ -709,14 +709,15 @@
             "blockedCta": "Mover dinero",
             "blockedCancelCta": "Mejor no",
             "doneTitle": "Te vamos a extrañar",
-            "doneDescription": "Tu cuenta está desactivada y tus datos desaparecerán en un plazo de 30 días. Gracias por abrir Peanut con nosotros. ¡Cuídate mucho!",
+            "doneDescription": "Tu cuenta está desactivada. Gracias por abrir Peanut con nosotros. ¡Cuídate mucho!",
             "doneCta": "Adiós",
             "error": "No pudimos eliminar tu cuenta. Intenta de nuevo.",
             "sadPeanutAlt": "Peanut triste",
             "pointingPeanutAlt": "Peanut señalando",
             "cryingPeanutAlt": "Peanut llorando",
             "depositInFlight": "Hay un depósito en camino. Espera a que llegue y retira tu saldo antes de eliminar tu cuenta.",
-            "depositAccountsUnavailable": "No pudimos cerrar tus cuentas bancarias. Tu cuenta de Peanut sigue activa. Inténtalo más tarde."
+            "depositAccountsUnavailable": "No pudimos cerrar tus cuentas bancarias. Tu cuenta de Peanut sigue activa. Inténtalo más tarde.",
+            "confirmDescriptionVerified": "Eliminar tu cuenta es permanente y la desactivamos enseguida. Tu verificación de identidad queda con nuestros socios, así que una cuenta nueva con el mismo documento puede ser rechazada. Para cambiar tu dirección o tu documento, escribe a soporte."
         },
         "notifications": {
             "title": "Notificaciones",
@@ -3839,7 +3840,7 @@
             },
             "DUPLICATE_EMAIL": {
                 "title": "El correo ya está en uso",
-                "description": "Este correo ya está vinculado a otra cuenta de Peanut. Si es tuya, inicia sesión en esa cuenta para continuar; si no, contacta a soporte."
+                "description": "Este correo ya está vinculado a otra cuenta de Peanut. Si es tuya, inicia sesión en ella. Si la eliminaste, no puedes entrar o no la reconoces, contacta a soporte."
             },
             "FALLBACK": {
                 "title": "Problema de verificación",
@@ -3862,7 +3863,7 @@
                 "description": "No pudimos terminar la verificación ahora. Inténtalo de nuevo en un rato."
             },
             "other_account": {
-                "description": "Este documento ya está en otra cuenta de Peanut, y cada persona puede tener solo una. Inicia sesión en ella. Si perdiste el acceso, escríbele a soporte.",
+                "description": "Este documento ya está en otra cuenta de Peanut, y cada persona puede tener solo una. Inicia sesión en ella. Si eliminaste esa cuenta o perdiste el acceso, escríbele a soporte.",
                 "cta": "Iniciar sesión en otra cuenta",
                 "supportMessage": "¡Hola! Mi verificación dice que mis documentos ya están en otra cuenta de Peanut. ¿Me ayudan a resolverlo?"
             },
@@ -4444,6 +4445,12 @@
                     "status": "Nuestro socio de Pix encontró este CPF irregular o inexistente. Revísalo en gov.br y vuelve a escribirlo."
                 },
                 "retryLater": "Este CPF se verificó hace menos de un día. Regulariza la situación en la Receita Federal y vuelve a intentarlo mañana."
+            },
+            "intermediaryConfirm": {
+                "title": "¿Mueves dinero de otras personas?",
+                "meaning": "Elige esto solo si mueves dinero de otras personas, por ejemplo como agente. Enviar tu propio dinero a tu familia es “Solo para mí”.",
+                "onlyMyself": "Solo para mí",
+                "confirm": "Sí, para otras personas"
             }
         },
         "bridgeTerms": {
@@ -4520,8 +4527,8 @@
             "invalid_bank_postal_code": "No pudimos usar el código postal de tu domicilio verificado.",
             "terminal_rejection": "Problema de verificación: contacta a soporte para recibir ayuda.",
             "bridge_terminal_rejection": "Nuestro socio de pagos no aprobó las transferencias bancarias para esta cuenta, y Peanut no puede cambiar esa decisión. Tus fondos en Peanut no se ven afectados. Si crees que es un error, escribe a soporte.",
-            "duplicate_customer_detected": "Tus datos ya están vinculados a otra cuenta de Peanut. Si puedes, inicia sesión y usa esa cuenta. Si no, contacta a soporte.",
-            "duplicate_account": "Tu correo o tu documento ya está vinculado a otra cuenta de Peanut, así que no podemos terminar de configurar esta. Si la otra cuenta es tuya, inicia sesión en ella. Si no, contacta a soporte y lo resolvemos.",
+            "duplicate_customer_detected": "Tus datos ya están vinculados a otra cuenta de Peanut. Si puedes, inicia sesión y usa esa cuenta. Si la eliminaste o no puedes entrar, contacta a soporte.",
+            "duplicate_account": "Tu correo o tu documento ya está vinculado a otra cuenta de Peanut, así que no podemos terminar de configurar esta. Si es tuya, inicia sesión en ella. Si la eliminaste, no puedes entrar o no la reconoces, contacta a soporte.",
             "imported_identity_rejected": "Nuestro socio de pagos no pudo verificar el documento de tu verificación anterior. Necesita un documento de identidad oficial vigente y puede pedirte también un comprobante de domicilio. Escríbele a soporte y nos encargamos del resto.",
             "region_block": "La Peanut Card todavía no está disponible en tu región.",
             "compliance_block": "No pudimos aprobar tu solicitud de tarjeta después de una revisión de cumplimiento.",

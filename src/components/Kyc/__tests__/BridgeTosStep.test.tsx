@@ -11,6 +11,9 @@ import { normalizeResidence } from '@/utils/residence-profile'
  */
 import React from 'react'
 import { render, renderHook, screen, act } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { USER } from '@/constants/query.consts'
+import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
 import { IntlWrapper } from '@/test-utils/intl'
 import { BridgeTosStep } from '../BridgeTosStep'
 import { __resetBridgeTosAcceptedForTests, useAcceptedBridgeTosKeys } from '@/hooks/useBridgeTosAccepted'
@@ -375,4 +378,27 @@ describe('BridgeTosStep', () => {
         expect(result.current.has('accept-tos')).toBe(true)
         expect(result.current.has('accept-tos:sepa')).toBe(false)
     })
+
+    it.each(['accepted', 'unconfirmed'] as const)(
+        'invalidates USER and deposit accounts queries when Bridge terms resolve as %s',
+        async (outcome) => {
+            mockResolveClose.mockResolvedValue(outcome)
+            const queryClient = new QueryClient()
+            const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries')
+            render(
+                <QueryClientProvider client={queryClient}>
+                    <IntlWrapper>
+                        <BridgeTosStep visible actionKey="accept-tos:sepa" onComplete={jest.fn()} onSkip={jest.fn()} />
+                    </IntlWrapper>
+                </QueryClientProvider>
+            )
+            await openTos()
+            await act(async () => closeIframe?.('tos_accepted'))
+            expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [USER] })
+            expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
+            const { result } = renderHook(() => useAcceptedBridgeTosKeys('user-1'))
+            expect(result.current.has('accept-tos:sepa')).toBe(true)
+            queryClient.clear()
+        }
+    )
 })

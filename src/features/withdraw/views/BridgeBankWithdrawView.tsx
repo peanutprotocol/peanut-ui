@@ -12,6 +12,7 @@ import ProvideEmailStep from '@/components/Kyc/ProvideEmailStep'
 import { useGateActions } from '@/hooks/useGateActions'
 import { resolveKycModalVariant, getGateUserMessage, getGateReasonCode } from '@/utils/capability-gate'
 import { getCountryFromPath } from '@/utils/bridge.utils'
+import { resolveBridgeTosActionKey } from '@/utils/bridge-tos.utils'
 import { useBankRegionIntent } from '@/hooks/useBankRegionIntent'
 import { shortenStringLong } from '@/utils/general.utils'
 import { useTranslations } from 'next-intl'
@@ -54,6 +55,7 @@ export default function BridgeBankWithdrawView() {
         countryFromPath,
         fromSendFlow,
         gate,
+        capabilities,
         nextActions,
         sumsubFlow,
         pendingModal,
@@ -182,6 +184,12 @@ export default function BridgeBankWithdrawView() {
             <BridgeTosStep
                 visible={flow.showBridgeTos}
                 country={verifyEntry.targetCountry}
+                actionKey={resolveBridgeTosActionKey({
+                    capabilities,
+                    nextActions,
+                    currency: flow.payout.currency,
+                    country: verifyEntry.targetCountry,
+                })}
                 onComplete={() => {
                     flow.hideTos()
                     flow.handleCreateAndInitiateOfframp()

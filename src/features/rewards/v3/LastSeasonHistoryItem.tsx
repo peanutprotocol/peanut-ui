@@ -32,7 +32,7 @@ export function LastSeasonHistoryItem({ row, onOpen, position }: LastSeasonHisto
             data-testid="rewards-history-earned-last-season"
             position={position}
             // the left column keeps its width and never wraps; the trailing column takes what is left
-            className="[&>div:first-child]:shrink-0 [&>div:last-child]:min-w-0 [&>div:last-child]:shrink"
+            trailingWraps
             title={
                 badge ? (
                     title

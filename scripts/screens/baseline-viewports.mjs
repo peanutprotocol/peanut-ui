@@ -1,9 +1,9 @@
 import { captureProfile } from './capture-profiles.mjs'
 import { publicationCapture } from './core.mjs'
 
-export const BASELINE_LOCALES = Object.freeze(['en', 'es-419', 'es-AR', 'pt-BR'])
+export const BASELINE_LOCALES = Object.freeze(['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'])
 export const ADDITIONAL_PROFILES = Object.freeze(['440x956', '360x800', '320x712'])
-const localeSlugs = { en: 'en', 'es-419': 'es-419', 'es-AR': 'es-ar', 'pt-BR': 'pt-br' }
+const localeSlugs = { en: 'en', 'es-419': 'es-419', 'es-AR': 'es-ar', 'pt-BR': 'pt-br', 'zh-Hans': 'zh-hans' }
 
 export function baselineArtifactName(sha, locale, profile, attempt) {
     if (

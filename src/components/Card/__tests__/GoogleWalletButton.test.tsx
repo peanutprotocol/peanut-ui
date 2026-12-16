@@ -24,7 +24,7 @@ it.each(APP_LOCALES)('uses official artwork and a matching accessible label in %
         </NextIntlClientProvider>
     )
     const button = screen.getByRole('button', { name: messages.card.yourCard.addToGoogleWallet })
-    const file = locale === 'es-AR' ? 'es-419' : locale
+    const file = locale === 'zh-Hans' ? 'en' : locale === 'es-AR' ? 'es-419' : locale
     const images = Array.from(button.querySelectorAll('img'))
     expect(images.map((image) => image.getAttribute('src'))).toEqual([
         `/wallet/google/one-line/${file}.svg`,

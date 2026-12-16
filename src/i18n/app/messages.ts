@@ -21,5 +21,7 @@ export async function loadMessages(locale: AppLocale): Promise<AppMessages> {
         }
         case 'pt-BR':
             return deepMerge(en, (await import('./messages/pt-BR.json')).default as DeepPartial<AppMessages>)
+        case 'zh-Hans':
+            return deepMerge(en, (await import('./messages/zh-Hans.json')).default as DeepPartial<AppMessages>)
     }
 }

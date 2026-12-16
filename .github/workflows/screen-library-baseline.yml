@@ -37,7 +37,7 @@ jobs:
         strategy:
             fail-fast: false
             matrix:
-                locale: [en, es-419, es-AR, pt-BR]
+                locale: [en, es-419, es-AR, pt-BR, zh-Hans]
                 # Keep the original artifact names for the default profile: the
                 # PR publisher resolves those exact baseline artifacts.
                 profile:

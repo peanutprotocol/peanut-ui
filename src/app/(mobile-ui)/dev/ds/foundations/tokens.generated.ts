@@ -935,7 +935,7 @@ export const FONT_TOKENS: FontToken[] = [
         "name": "sans",
         "section": "parity",
         "previewClass": "font-sans",
-        "stack": "var(--font-roboto), ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'"
+        "stack": "var(--font-roboto), ui-sans-serif, system-ui, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'"
     }
 ]
 

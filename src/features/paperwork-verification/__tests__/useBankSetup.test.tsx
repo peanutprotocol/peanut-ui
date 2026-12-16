@@ -20,7 +20,13 @@ const US = {
     privacy: 'https://www.bridge.xyz/legal/us-privacy-policy/bridge-building-inc',
 }
 // the activation hook's state: `activate` sets the answer it is given, as the hook stores its result
-let state: { allowed: boolean; bridgeTerms: typeof US | null; result: KycFeatureActivationResult | null }
+let state: {
+    allowed: boolean
+    bridgeTerms: typeof US | null
+    result: KycFeatureActivationResult | null
+    planProbing?: boolean
+    reverification?: { kind: 'reverify_for_feature'; feature: 'bank'; targetProvider: 'BRIDGE'; attemptId: null } | null
+}
 let answer: KycFeatureActivationResult
 const openPage = jest.fn()
 const activate = jest.fn(async () => {
@@ -30,7 +36,7 @@ const activate = jest.fn(async () => {
 
 beforeEach(() => {
     jest.clearAllMocks()
-    state = { allowed: false, bridgeTerms: null, result: null }
+    state = { allowed: false, bridgeTerms: null, result: null, planProbing: false, reverification: null }
     answer = { kind: 'report', report: { state: 'setting_up' } } as KycFeatureActivationResult
     jest.mocked(useKycFeatureActivation).mockImplementation(
         () => ({ activate, isLoading: false, ...state }) as unknown as ReturnType<typeof useKycFeatureActivation>
@@ -144,22 +150,143 @@ it('an identity of the older flow (the activation allows it at once) opens the p
     expect(result.current.drawer?.open).toBe(false)
 })
 
+it('opens the page and calls onDone when Accept activates into an immediately ready bank account', async () => {
+    state.bridgeTerms = US
+    const onDone = jest.fn()
+    jest.mocked(acceptBridgeTerms).mockResolvedValue({ accepted: true })
+    activate.mockImplementationOnce(async () => {
+        state.result = { kind: 'report', report: { state: 'on' } } as KycFeatureActivationResult
+        return true
+    })
+    const { result } = renderHook(() => useBankSetup(openPage, onDone))
+    act(() => result.current.start())
+    await act(async () => {
+        result.current.drawer?.onAccept()
+        await Promise.resolve()
+    })
+    expect(openPage).toHaveBeenCalledTimes(1)
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(result.current.drawer?.open).toBe(false)
+})
+
+it('keeps busy true through acceptTerms + activate and calls onDone when setting_up settles', async () => {
+    state.bridgeTerms = US
+    const onDone = jest.fn()
+    let resolveActivate!: (ready: boolean) => void
+    jest.mocked(acceptBridgeTerms).mockResolvedValue({ accepted: true })
+    activate.mockImplementationOnce(
+        () =>
+            new Promise<boolean>((resolve) => {
+                resolveActivate = (ready) => {
+                    state.result = { kind: 'report', report: { state: 'setting_up' } } as KycFeatureActivationResult
+                    resolve(ready)
+                }
+            })
+    )
+    const { result, rerender } = renderHook(() => useBankSetup(openPage, onDone))
+    act(() => result.current.start())
+    await act(async () => {
+        result.current.drawer?.onAccept()
+        await Promise.resolve()
+    })
+    expect(result.current.drawer?.busy).toBe(true)
+    expect(onDone).not.toHaveBeenCalled()
+
+    await act(async () => {
+        resolveActivate(false)
+        await Promise.resolve()
+    })
+    rerender()
+    expect(result.current.drawer?.open).toBe(false)
+    expect(openPage).not.toHaveBeenCalled()
+    expect(onDone).toHaveBeenCalledTimes(1)
+})
+
+it('opens the page and calls onDone when start() without terms activates into an immediately ready account', async () => {
+    const onDone = jest.fn()
+    activate.mockImplementationOnce(async () => {
+        state.result = { kind: 'report', report: { state: 'ready' } } as KycFeatureActivationResult
+        return true
+    })
+    const { result } = renderHook(() => useBankSetup(openPage, onDone))
+    await act(async () => {
+        result.current.start()
+        await Promise.resolve()
+    })
+    expect(openPage).toHaveBeenCalledTimes(1)
+    expect(onDone).toHaveBeenCalledTimes(1)
+})
+
+it('calls onDone when the terms drawer is dismissed', () => {
+    state.bridgeTerms = US
+    const onDone = jest.fn()
+    const { result } = renderHook(() => useBankSetup(openPage, onDone))
+    act(() => result.current.start())
+    expect(result.current.drawer?.open).toBe(true)
+    act(() => result.current.drawer?.onOpenChange(false))
+    expect(result.current.drawer?.open).toBe(false)
+    expect(onDone).toHaveBeenCalledTimes(1)
+})
+
+it('waits while planProbing is true and resolves once the probe completes (allowed or reverification)', async () => {
+    const onDone = jest.fn()
+    state.planProbing = true
+    state.bridgeTerms = US
+    const { result, rerender } = renderHook(() => useBankSetup(openPage, onDone))
+    act(() => result.current.start())
+    expect(openPage).not.toHaveBeenCalled()
+    expect(activate).not.toHaveBeenCalled()
+    expect(result.current.drawer?.open).toBe(false)
+
+    state.planProbing = false
+    state.allowed = true
+    rerender()
+    expect(openPage).toHaveBeenCalledTimes(1)
+    expect(onDone).toHaveBeenCalledTimes(1)
+})
+
+it('redirects via activate() instead of opening page when plan probe resolves to reverification', async () => {
+    const onDone = jest.fn()
+    state.planProbing = true
+    const { result, rerender } = renderHook(() => useBankSetup(openPage, onDone))
+    act(() => result.current.start())
+    expect(activate).not.toHaveBeenCalled()
+
+    state.planProbing = false
+    state.reverification = {
+        kind: 'reverify_for_feature',
+        feature: 'bank',
+        targetProvider: 'BRIDGE',
+        attemptId: null,
+    }
+    await act(async () => {
+        rerender()
+        await Promise.resolve()
+    })
+    expect(activate).toHaveBeenCalledTimes(1)
+    expect(openPage).not.toHaveBeenCalled()
+    expect(onDone).toHaveBeenCalledTimes(1)
+})
+
 it('an open unsubmitted ID restart keeps the drawer up after Accept and Continue routes to the restart picker', async () => {
     state.bridgeTerms = US
+    const onDone = jest.fn()
     answer = {
         kind: 'report',
         report: { state: 'pending', reason: 'identity_restart_pending' },
     } as unknown as KycFeatureActivationResult
     jest.mocked(acceptBridgeTerms).mockResolvedValue({ accepted: true })
-    const { result } = renderHook(() => useBankSetup(openPage))
+    const { result } = renderHook(() => useBankSetup(openPage, onDone))
     act(() => result.current.start())
     await act(async () => {
         result.current.drawer?.onAccept()
         await Promise.resolve()
     })
     expect(result.current.drawer).toMatchObject({ open: true, outcome: 'restart_pending' })
+    expect(onDone).not.toHaveBeenCalled()
     act(() => result.current.drawer?.onContinueIdCheck())
     expect(result.current.drawer?.open).toBe(false)
+    expect(onDone).toHaveBeenCalledTimes(1)
     expect(mockPush).toHaveBeenCalledWith('/verify?step=id&restart=1&returnToFeature=1')
 })
 

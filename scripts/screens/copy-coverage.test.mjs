@@ -44,7 +44,7 @@ const captureOf = (screens, extra = {}) => ({
 })
 
 test('module constants', () => {
-    assert.deepEqual(COPY_LOCALES, ['en', 'es-419', 'es-AR', 'pt-BR'])
+    assert.deepEqual(COPY_LOCALES, ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'])
     assert.equal(COPY_EXCEPTION_PREFIX, 'Screen Library copy exception:')
     assert.equal(COPY_RECORDER_MARKER, '/* screen-capture-copy-v1 */')
 })
@@ -96,6 +96,10 @@ test('localeMessages layers the locale catalogues over English', () => {
             common: { continue: 'Continuar PT' },
             extra: { key: 'Extra' },
         },
+        'zh-Hans': {
+            common: { continue: '继续' },
+            home: { title: '首页' },
+        },
     }
     const snapshot = structuredClone(catalogues)
     const expected = {
@@ -115,12 +119,17 @@ test('localeMessages layers the locale catalogues over English', () => {
             home: { title: 'Home' },
             extra: { key: 'Extra' },
         },
+        'zh-Hans': {
+            common: { continue: '继续', cancel: 'Cancel', missing: 'Only English' },
+            home: { title: '首页' },
+        },
     }
     const allowedReads = {
         en: ['en'],
         'es-419': ['en', 'es-419'],
         'es-AR': ['en', 'es-419', 'es-AR'],
         'pt-BR': ['en', 'pt-BR'],
+        'zh-Hans': ['en', 'zh-Hans'],
     }
     for (const locale of COPY_LOCALES) {
         const reads = []

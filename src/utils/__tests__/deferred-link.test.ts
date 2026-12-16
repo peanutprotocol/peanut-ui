@@ -703,6 +703,35 @@ describe('buildDeferredPayload / parseDeferredPayload round-trip', () => {
         expect(parseDeferredPayload(buildDeferredPayload())).toEqual({ lang: 'es-419', dest: '/claim/ABC?x=2' })
     })
 
+    it.each([
+        ['zh-CN', 'en', undefined],
+        ['zh-Hans-HK', 'en', undefined],
+        ['zh-Hant-HK', 'en', 'en'],
+        ['en-US', 'en', 'en'],
+        ['zh-CN', 'es-419', 'es-419'],
+    ])('hands off %s visitors from /%s without mistaking a fallback for a language choice', (tag, segment, lang) => {
+        const language = jest.spyOn(navigator, 'language', 'get').mockReturnValue(tag!)
+        try {
+            window.history.replaceState({}, '', `/${segment}/claim/ABC?x=2`)
+            const payload = parseDeferredPayload(buildDeferredPayload())
+            expect(payload?.lang).toBe(lang)
+            expect(payload?.dest).toBe('/claim/ABC?x=2')
+        } finally {
+            language.mockRestore()
+        }
+    })
+
+    it('carries an explicit English pick through the store on a Simplified Chinese browser', () => {
+        const language = jest.spyOn(navigator, 'language', 'get').mockReturnValue('zh-CN')
+        try {
+            localStorage.setItem('app-locale-pick-pending', 'en')
+            window.history.replaceState({}, '', '/en/claim/ABC')
+            expect(parseDeferredPayload(buildDeferredPayload())).toEqual({ lang: 'en', dest: '/claim/ABC' })
+        } finally {
+            language.mockRestore()
+        }
+    })
+
     it('omits the default dest when the page url carries a claim secret (#p=)', () => {
         window.history.replaceState({}, '', '/claim?c=42161&i=99')
         window.location.hash = '#p=s3cr3t'

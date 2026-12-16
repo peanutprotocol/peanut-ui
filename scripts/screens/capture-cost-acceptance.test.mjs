@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 const load = async (file, name) => (await import(file))[name]
 const copy = (value) => structuredClone(value)
 const ids = (value) => [...value].sort()
-const locales = ['en', 'es-419', 'es-AR', 'pt-BR']
+const locales = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
 const screens = [
     { id: 'pay-review', flow: 'Payments', sources: ['src/features/payments/Review.tsx'] },
     { id: 'pay-success', flow: 'Payments', sources: ['src/features/payments/Success.tsx'] },

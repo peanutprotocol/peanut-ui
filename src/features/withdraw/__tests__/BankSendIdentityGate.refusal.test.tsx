@@ -47,7 +47,7 @@ it('a final duplicate: "Duplicate account", the duplicate message and support pr
     expect(screen.getByText('Duplicate account')).toBeInTheDocument()
     expect(
         screen.getByText(
-            'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+            'This ID is on another Peanut account, and each person can have one. Log in there. If you deleted that account or lost access, message support.'
         )
     ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))

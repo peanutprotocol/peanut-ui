@@ -16,7 +16,7 @@
 import { defineConfig } from '@playwright/test'
 import base from './playwright.shots.config'
 
-const LOCALES = ['es-419', 'pt-BR', 'es-AR'] as const
+const LOCALES = ['es-419', 'pt-BR', 'es-AR', 'zh-Hans'] as const
 
 // ubuntu-latest has 4 vCPUs; the shared base keeps 2 for the screenshot jobs.
 export default defineConfig({

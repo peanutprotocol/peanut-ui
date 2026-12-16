@@ -19,6 +19,7 @@ import en from '../messages/en.json'
 import es419 from '../messages/es-419.json'
 import esAR from '../messages/es-AR.json'
 import ptBR from '../messages/pt-BR.json'
+import zhHans from '../messages/zh-Hans.json'
 import { useAppTranslations } from '../useAppTranslations'
 
 const mockIsIOSNative = jest.fn()
@@ -31,6 +32,7 @@ const CATALOGS: Record<AppLocale, AppMessages> = {
     'es-419': deepMerge(en, es419 as DeepPartial<AppMessages>),
     'es-AR': deepMerge(deepMerge(en, es419 as DeepPartial<AppMessages>), esAR as DeepPartial<AppMessages>),
     'pt-BR': deepMerge(en, ptBR as DeepPartial<AppMessages>),
+    'zh-Hans': deepMerge(en, zhHans as DeepPartial<AppMessages>),
 }
 
 const wrapperFor = (locale: AppLocale) =>
@@ -106,7 +108,7 @@ describe('useAppTranslations', () => {
         })
 
         it('never says cashback in any locale', () => {
-            for (const locale of ['en', 'es-419', 'es-AR', 'pt-BR'] as const) {
+            for (const locale of ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'] as const) {
                 expect(JSON.stringify(CATALOGS[locale]).toLowerCase()).not.toContain('cashback')
             }
         })

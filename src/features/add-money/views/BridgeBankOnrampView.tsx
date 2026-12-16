@@ -31,6 +31,7 @@ import {
 } from '@/utils/capability-gate'
 import { useBridgeBankFlow } from '../useBridgeBankFlow'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
+import { resolveBridgeTosActionKey } from '@/utils/bridge-tos.utils'
 import { getBankRegionIntent, providerForRegionIntent } from '@/utils/regions.utils'
 
 // The Bridge SEPA bank deposit page. Only mounted for non-Manteca countries — the
@@ -39,6 +40,7 @@ import { getBankRegionIntent, providerForRegionIntent } from '@/utils/regions.ut
 export function BridgeBankOnrampView() {
     const {
         urlState,
+        capabilities,
         nextActions,
         user,
         selectedCountry,
@@ -330,6 +332,12 @@ export function BridgeBankOnrampView() {
                 <BridgeTosStep
                     visible={showBridgeTos}
                     country={selectedCountry?.id}
+                    actionKey={resolveBridgeTosActionKey({
+                        capabilities,
+                        nextActions,
+                        currency: localCurrency,
+                        country: selectedCountry?.id,
+                    })}
                     onComplete={() => {
                         hideTos()
                         handleWarningConfirm()
