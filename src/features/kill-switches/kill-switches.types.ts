@@ -3,6 +3,20 @@ export interface AppUpdateCutoffs {
     android?: string
 }
 
+export type EmergencyGateMode = 'freeze' | 'store_update' | 'ota_now'
+export type EmergencyGatePlatform = 'ios' | 'android' | 'web'
+
+/** Server-resolved per-user or fleet-wide emergency gate from GET /config/kill-switches. */
+export interface EmergencyGate {
+    active: true
+    mode: EmergencyGateMode
+    platforms?: EmergencyGatePlatform[]
+    title: string
+    body: string
+    ctaLabel?: string
+    ctaUrl?: string
+}
+
 export type PaymentProvider = 'MANTECA'
 
 // Manteca first-party bank/kyc rails currently exist only in Argentina (ARS) and Brazil (BRL).

@@ -1,12 +1,27 @@
 'use client'
 
 import type { BundleInfo } from '@capgo/capacitor-updater'
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from 'react'
 import { getStoreUpdatePrompt, type StoreUpdatePrompt } from '@/features/attention/store-update-prompt'
+import {
+    getEmergencyGate,
+    getServerEmergencyGate,
+    subscribeKillSwitches,
+} from '@/features/kill-switches/kill-switches-store'
+import { isEmergencyGateForPlatform } from '@/features/kill-switches/kill-switches.utils'
 import { completeOtaLaunchDecision, isSplashVisible } from '@/hooks/useSplashGate'
 import { useStoreUpdateOffer } from '@/hooks/useStoreUpdateOffer'
-import { isAndroidNativeBridge, isCapacitor } from '@/utils/capacitor'
-import type { OtaApplyOutcome } from '@/utils/capgo-updater'
+import { isAndroidNativeBridge, isCapacitor, isIOSNative } from '@/utils/capacitor'
+import type { OtaApplyOutcome, OtaCheckOutcome } from '@/utils/capgo-updater'
 import { importWithChunkRetry } from '@/utils/chunk-error-recovery'
 import { runningBundleOutranksBinary } from '@/utils/ota-native-gate'
 import { markNativeBootComplete } from '@/utils/native-app-ready'
@@ -18,6 +33,7 @@ import { markNativeBootComplete } from '@/utils/native-app-ready'
  * bundle it started with and the offer is retriable.
  */
 export type OtaApplyState = 'idle' | 'applying' | 'manual-restart' | 'failed'
+export type EmergencyOtaCheckState = 'idle' | 'checking' | OtaCheckOutcome
 
 export interface OtaUpdateContextValue {
     /** downloaded bundle waiting for a safe launch or explicit restart */
@@ -26,8 +42,12 @@ export interface OtaUpdateContextValue {
     storeUpdateRequired: boolean
     storeUpdatePrompt: StoreUpdatePrompt | null
     applyState: OtaApplyState
+    /** state of an immediate OTA check triggered by emergencyGate mode="ota_now" */
+    emergencyOtaState: EmergencyOtaCheckState
     /** restart onto `pendingBundle` now (native only) */
     applyNow: () => Promise<void>
+    /** manually re-run an immediate OTA check (native only) */
+    retryEmergencyOtaCheck: () => Promise<void>
 }
 
 // set() and reload() both tear the page down; still being here this long after
@@ -39,7 +59,9 @@ const OtaUpdateContext = createContext<OtaUpdateContextValue>({
     storeUpdateRequired: false,
     storeUpdatePrompt: null,
     applyState: 'idle',
+    emergencyOtaState: 'idle',
     applyNow: async () => {},
+    retryEmergencyOtaCheck: async () => {},
 })
 
 /**
@@ -55,10 +77,14 @@ export function OtaUpdateProvider({ children }: { children: React.ReactNode }) {
     const storeUpdateRequired = nativeUpdateRequired && offer !== null
     const storeUpdatePrompt = useMemo(() => getStoreUpdatePrompt(offer, cutoffs), [offer, cutoffs])
     const [applyState, setApplyState] = useState<OtaApplyState>('idle')
+    const [emergencyOtaState, setEmergencyOtaState] = useState<EmergencyOtaCheckState>('idle')
+    const emergencyGate = useSyncExternalStore(subscribeKillSwitches, getEmergencyGate, getServerEmergencyGate)
     const fallbackTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
     // Read and written synchronously: two taps landing in the same tick both see
     // `applyState === 'idle'` in their render's closure and would apply twice.
     const applyingRef = useRef(false)
+    const emergencyCheckingRef = useRef(false)
+    const lastEmergencyOtaKeyRef = useRef<string | null>(null)
 
     useEffect(() => {
         if (!isCapacitor()) return
@@ -205,9 +231,59 @@ export function OtaUpdateProvider({ children }: { children: React.ReactNode }) {
         armWatchdog()
     }, [pendingBundle, applyState])
 
+    const runEmergencyOtaCheck = useCallback(async () => {
+        if (!isCapacitor() || emergencyCheckingRef.current) return
+        emergencyCheckingRef.current = true
+        setEmergencyOtaState('checking')
+        try {
+            const updater = await importWithChunkRetry(() => import('@/utils/capgo-updater'))
+            const outcome = await updater.triggerImmediateOtaCheck({
+                onUpdateAvailable: (bundle) => setPendingBundle(bundle),
+                onStoreUpdateRequired: () => setNativeUpdateRequired(true),
+            })
+            setEmergencyOtaState(outcome)
+        } catch (err) {
+            console.warn('[capgo] emergency ota check failed:', err)
+            setEmergencyOtaState('failed')
+        } finally {
+            emergencyCheckingRef.current = false
+        }
+    }, [])
+
+    useEffect(() => {
+        if (!isCapacitor()) return
+        const platform = isIOSNative() ? 'ios' : 'android'
+        const shouldPull = emergencyGate?.mode === 'ota_now' && isEmergencyGateForPlatform(emergencyGate, platform)
+        if (!shouldPull) {
+            lastEmergencyOtaKeyRef.current = null
+            setEmergencyOtaState('idle')
+            return
+        }
+        const key = `${emergencyGate.title}\0${emergencyGate.body}`
+        if (lastEmergencyOtaKeyRef.current === key) return
+        lastEmergencyOtaKeyRef.current = key
+        void runEmergencyOtaCheck()
+    }, [emergencyGate, runEmergencyOtaCheck])
+
     const value = useMemo(
-        () => ({ pendingBundle, storeUpdateRequired, storeUpdatePrompt, applyState, applyNow }),
-        [pendingBundle, storeUpdateRequired, storeUpdatePrompt, applyState, applyNow]
+        () => ({
+            pendingBundle,
+            storeUpdateRequired,
+            storeUpdatePrompt,
+            applyState,
+            emergencyOtaState,
+            applyNow,
+            retryEmergencyOtaCheck: runEmergencyOtaCheck,
+        }),
+        [
+            pendingBundle,
+            storeUpdateRequired,
+            storeUpdatePrompt,
+            applyState,
+            emergencyOtaState,
+            applyNow,
+            runEmergencyOtaCheck,
+        ]
     )
 
     return <OtaUpdateContext.Provider value={value}>{children}</OtaUpdateContext.Provider>

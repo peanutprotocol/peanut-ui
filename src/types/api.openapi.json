@@ -4972,6 +4972,68 @@
 											},
 											"type": "array"
 										},
+										"emergencyGate": {
+											"properties": {
+												"active": {
+													"const": true,
+													"type": "boolean"
+												},
+												"body": {
+													"type": "string"
+												},
+												"ctaLabel": {
+													"type": "string"
+												},
+												"ctaUrl": {
+													"type": "string"
+												},
+												"mode": {
+													"anyOf": [
+														{
+															"const": "freeze",
+															"type": "string"
+														},
+														{
+															"const": "store_update",
+															"type": "string"
+														},
+														{
+															"const": "ota_now",
+															"type": "string"
+														}
+													]
+												},
+												"platforms": {
+													"items": {
+														"anyOf": [
+															{
+																"const": "ios",
+																"type": "string"
+															},
+															{
+																"const": "android",
+																"type": "string"
+															},
+															{
+																"const": "web",
+																"type": "string"
+															}
+														]
+													},
+													"type": "array"
+												},
+												"title": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"active",
+												"mode",
+												"title",
+												"body"
+											],
+											"type": "object"
+										},
 										"enableFullMaintenance": {
 											"type": "boolean"
 										},
