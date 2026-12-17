@@ -798,6 +798,8 @@
             "logIn": "Iniciar sesión en esa cuenta",
             "recover": "Recuperar mi cuenta",
             "sameAccount": "Esa es la cuenta que acabás de crear. Elegí la otra passkey.",
+            "deletedAccount": "La cuenta de este email fue eliminada. Probá con otro email o contactá a soporte.",
+            "enterDifferentEmail": "Ingresá otro email para continuar.",
             "clearAria": "Borrar"
         },
         "notif": {
@@ -1894,6 +1896,7 @@
             }
         },
         "hostedPrep": {
+            "selfieTitle": "Sacate una selfie rápida",
             "done": {
                 "title": "Acá ya no queda nada por hacer"
             },
@@ -1981,7 +1984,7 @@
                 "unknownStep": "Este paso ya no está disponible. Volvé a abrir la verificación para continuar.",
                 "rateLimited": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."
             },
-            "midpoint": {
+            "idPicker": {
                 "restartTitle": "Verificate con otro documento",
                 "restartDescription": "Elegí el documento para subir con una selfie. Los pagos con QR pueden pausarse hasta revisarlo.",
                 "failed": "No pudimos iniciar la verificación. Intentá de nuevo.",
@@ -2577,7 +2580,8 @@
             "setupPasskey": "Ayuda para configurar la passkey",
             "loginRecovery": "Recuperación de inicio de sesión con passkey",
             "passkeyError": "Ayuda con passkey ({errorName})",
-            "usernameCheck": "Error al verificar el nombre de usuario"
+            "usernameCheck": "Error al verificar el nombre de usuario",
+            "deletedAccountEmail": "Estoy intentando registrarme con un email de una cuenta eliminada."
         },
         "drawers": {
             "addMoney": {

@@ -37,7 +37,7 @@ const primary = (label: string, onClick: () => void, testId: string, loading = f
 
 /**
  * What the residence or an answer closed of the user's pick, said on the ID type picker before the ID check (it
- * sat on the answers-saved midpoint until Kush dropped it, 2026-11-18). Nothing when nothing closed.
+ * sat on the answers-saved intermediate screen until Kush dropped it, 2026-11-18). Nothing when nothing closed.
  */
 export function ClosedFeaturesNotice({ closed }: { closed: PaperworkVerificationClosedFeature[] }) {
     const t = useTranslations('kyc.paperworkVerification')

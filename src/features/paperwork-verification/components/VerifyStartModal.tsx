@@ -19,7 +19,7 @@ import type { VerifySource } from '../verifySource'
  * Over the page and under the drawers (z-30), so the provider's (?) sheet opens on top of it. The provider row
  * stays because Brazil's Resolution 520 wants every ID screen to name the provider (TASK-23295).
  */
-export function IdentityCheckIntroScreen({
+export function VerifyStartModal({
     visible,
     hasQuestions,
     providerId,

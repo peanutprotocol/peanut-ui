@@ -13,7 +13,7 @@ import { isDemoMode } from '@/utils/demo'
  * a region-restricted ID, or a residence with neither bank rails nor the card, keeps the redirect. Once shown, the
  * buttons stay, so a late residence answer never pulls them away under a finger.
  */
-export function useVerifyStartEligible(signupCompleted: boolean) {
+export function useCelebrationVerifyCta(signupCompleted: boolean) {
     const { signupEntryFlow } = useSetupFlowContext()
     const { isRegionRestricted } = useIdentityVerification()
     const restrictions = useResidenceRestrictions()

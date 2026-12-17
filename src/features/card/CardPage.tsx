@@ -27,7 +27,7 @@ import { resolveCardViewState, type CardViewState } from './cardViewState'
 import { KycFeatureActivationStatus } from '@/features/paperwork-verification/KycFeatureActivationStatus'
 import { IdentityRejectedScreen, isDecidedRejection } from '@/features/paperwork-verification/PaperworkVerificationFlow'
 import { AddFeatureQuestions } from '@/features/paperwork-verification/AddFeatureFlow'
-import { IdentityCheckIntroScreen } from '@/features/paperwork-verification/components/IdentityCheckIntroScreen'
+import { VerifyStartModal } from '@/features/paperwork-verification/components/VerifyStartModal'
 import { KycControlFlowProvider } from '@/features/paperwork-verification/analytics'
 import { useCardVerificationContinuation } from './useCardVerificationContinuation'
 
@@ -527,7 +527,7 @@ export const CardPage: FC = () => {
                     onRefreshToken={refreshInformationToken}
                 />
             </KycControlFlowProvider>
-            <IdentityCheckIntroScreen
+            <VerifyStartModal
                 visible={showCardIntro}
                 hasQuestions
                 providerId="third-national"

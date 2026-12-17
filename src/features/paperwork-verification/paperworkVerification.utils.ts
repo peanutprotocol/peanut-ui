@@ -374,7 +374,7 @@ export function reviewFailed(status: SumsubKycStatus | undefined, identity: Iden
     return status !== 'ACTION_REQUIRED' || !idCheckLeftPartWay(identity)
 }
 
-/** Where a visit starts: approval and review win over the questions, the first open question over the midpoint. */
+/** Where a visit starts: approval and review win over the questions, the first open question over the ID picker. */
 export function entryStep(
     {
         questions,

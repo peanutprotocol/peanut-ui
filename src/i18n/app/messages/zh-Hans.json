@@ -1270,6 +1270,9 @@
             "logIn": "登录该账户",
             "recover": "找回账户",
             "sameAccount": "这是刚创建的账户，请选择另一把通行密钥。",
+            "deletedAccount": "此邮箱对应的账户已注销。请尝试其他邮箱或联系客服。",
+            "contactSupport": "联系客服",
+            "enterDifferentEmail": "请输入其他邮箱以继续。",
             "clearAria": "清除"
         },
         "notif": {
@@ -3927,6 +3930,8 @@
         },
         "hostedPrep": {
             "title": "需要了解的事项",
+            "prepTitle": "补充身份验证",
+            "selfieTitle": "快速自拍一张",
             "description": "我们的服务提供方需要你再提供一些信息，银行转账才能正常使用。",
             "descriptionAdvisory": "我们的服务提供方需要你再提供一些信息，以保持银行转账正常使用。",
             "descriptionSelfie": "我们的服务提供方接受在其页面上用自拍代替地址证明。",
@@ -4293,7 +4298,7 @@
                 "unknownStep": "此步骤已不可用。请重新打开此检查以继续。",
                 "rateLimited": "尝试次数过多。请稍等一分钟后再试。"
             },
-            "midpoint": {
+            "idPicker": {
                 "restartTitle": "使用其他证件验证身份",
                 "restartDescription": "选择要和自拍照一起上传的身份证件。验证完成前，扫码付款可能会暂停。",
                 "privacy": "Sumsub 会安全处理你的证件。",
@@ -5711,6 +5716,7 @@
             "loginRecovery": "通行密钥登录恢复",
             "passkeyError": "通行密钥帮助（{errorName}）",
             "usernameCheck": "用户名检查失败",
+            "deletedAccountEmail": "我正在尝试使用已注销账户的邮箱注册。",
             "homeFunded": "首次支付帮助",
             "activeIssue": "Peanut 应用内问题",
             "bugReport": "{route} 上的错误报告（{category}）",

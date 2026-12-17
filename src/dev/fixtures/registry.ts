@@ -2960,6 +2960,21 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
             },
         }
     ),
+    'setup-redesign-email-deleted': setupRedesign(
+        'email-filled',
+        '09 Email: a deleted account has the address; offer contact support.',
+        {
+            rejects: {
+                'POST /update-user': {
+                    status: 409,
+                    body: {
+                        code: 'EMAIL_ON_DELETED_ACCOUNT',
+                        error: 'This email is already associated with another account',
+                    },
+                },
+            },
+        }
+    ),
     'setup-redesign-email-save-failed': setupRedesign('email-filled', '09 Email: the save failed, Continue retries.', {
         fails: ['POST /update-user'],
     }),

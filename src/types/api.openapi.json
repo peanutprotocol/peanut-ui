@@ -34155,6 +34155,12 @@
 																"EMAIL_ON_DORMANT_ACCOUNT"
 															],
 															"type": "string"
+														},
+														{
+															"enum": [
+																"EMAIL_ON_DELETED_ACCOUNT"
+															],
+															"type": "string"
 														}
 													]
 												},
