@@ -190,10 +190,6 @@
             }
         },
         "carousel": {
-            "invite": {
-                "title": "Invita amigos. Gana recompensas",
-                "description": "Invita amigos y gana recompensas cuando paguen con la Peanut Card o QR."
-            },
             "notifications": {
                 "title": "¡Mantente al tanto!",
                 "description": "Activa las notificaciones y recibe alertas de toda la actividad de tu billetera.",
@@ -203,10 +199,6 @@
             "qrPay": {
                 "title": "Paga con <b>códigos QR</b>",
                 "description": "Obtén el mejor tipo de cambio, paga como un <b>local</b> y gana <b>recompensas</b>."
-            },
-            "latamInvite": {
-                "title": "Gana <b>recompensas</b> en pagos QR",
-                "description": "Invita amigos para <b>ganar más recompensas</b>. ¡Cuanto más usan, más ganas!"
             },
             "bugBounty": {
                 "title": "Ayúdanos a mejorar y <b>¡gana $5!</b>",
@@ -226,14 +218,6 @@
             "closeVerificationPrompt": "Cerrar aviso de verificación",
             "closeNotificationPrompt": "Cerrar aviso de notificaciones",
             "iosCopy": {
-                "invite": {
-                    "title": "Invita amigos a Peanut",
-                    "description": "En Peanut se pagan entre ustedes solo con el nombre de usuario."
-                },
-                "latamInvite": {
-                    "title": "Invita amigos a Peanut",
-                    "description": "En Peanut se pagan entre ustedes solo con el nombre de usuario."
-                },
                 "qrPay": {
                     "description": "Obtén el mejor tipo de cambio, paga como un <b>local</b> y gana <b>puntos</b>."
                 },
@@ -2937,7 +2921,6 @@
         },
         "perk": {
             "title": "Recompensa Peanut",
-            "subtitle": "Invita amigos y gana recompensas cuando paguen con la Peanut Card o QR.",
             "statusCompleted": "Completado",
             "received": "Recibido"
         },
@@ -3059,8 +3042,7 @@
                 "generic": "¡Recibiste una sorpresa de Peanut!"
             },
             "perk": {
-                "title": "Recibido de Peanut",
-                "subtitle": "Sumas puntos por hacer cosas geniales en Peanut."
+                "title": "Recibido de Peanut"
             },
             "actions": {
                 "inviteFriends": "Invita amigos a Peanut"
@@ -3105,35 +3087,6 @@
             "busy": "Hay varias descargas en curso. Inténtalo de nuevo en un momento.",
             "saveUnavailable": "No se pueden guardar archivos en este dispositivo. Descárgalo desde la app web.",
             "failed": "La descarga falló. Intenta de nuevo."
-        }
-    },
-    "rewards": {
-        "youHave": "Tienes",
-        "pendingCallout": "esperándote. Empieza a gastar para reclamarlo.",
-        "noPendingRewards": "No tienes recompensas pendientes por ahora.",
-        "lifetimeRewards": "Recompensas totales: {amount}. Para ganar más, invita a tus amigos.",
-        "inviteNow": "Invitar ahora",
-        "pointsLabel": "{count, plural, one {punto} other {puntos}}",
-        "pointsAbbrev": "{count, plural, one {pt} other {pts}}",
-        "invitedYou": "te invitó.",
-        "earnWhenFriendsUse": "Ganas recompensas cuando tus amigos pagan con la Peanut Card o QR.",
-        "peopleYouInvited": "Personas invitadas",
-        "signupPending": "Registro pendiente",
-        "unnamedInvite": "Invitación sin nombre",
-        "noInvitesYet": "Aún no hay invitaciones",
-        "shareInviteLinkPrompt": "Envía tu enlace de invitación para empezar a ganar más recompensas",
-        "shareInviteLink": "Compartir enlace de invitación",
-        "loadInvitesFailed": "¡Error al cargar las invitaciones!",
-        "contactSupport": "Por favor contacta a Soporte.",
-        "friendsEarnedYou": "Ganado con amigos",
-        "starAlt": "estrella",
-        "invitesTitle": "Recompensas",
-        "iosCopy": {
-            "invitesTitle": "Red",
-            "lifetimeRewards": "Ganado hasta ahora: {amount}",
-            "earnWhenFriendsUse": "Sumas puntos por hacer cosas geniales en Peanut.",
-            "shareInviteLinkPrompt": "Envía tu enlace de invitación para que tus amigos se unan.",
-            "friendsEarnedYou": "Tu red"
         }
     },
     "invites": {
@@ -4500,7 +4453,6 @@
         },
         "inviteFriendsModal": {
             "title": "¡Invita a amigos!",
-            "description": "Comparte tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganas recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "shareCta": "Compartir enlace de invitación",
             "descriptionNoRewards": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
@@ -4815,7 +4767,6 @@
         "maintenanceBody": "Esta función no está disponible temporalmente mientras trabajamos en ella. Tus fondos están seguros y todo lo demás funciona con normalidad.",
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
                 "descriptionOffer": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
                 "shareTextOffer": "Únete a mí en Peanut."
             },

@@ -190,10 +190,6 @@
             }
         },
         "carousel": {
-            "invite": {
-                "title": "邀请好友，赚取奖励",
-                "description": "邀请好友加入 Peanut。好友使用 Peanut Card 或扫码付款时，你就能获得奖励。"
-            },
             "notifications": {
                 "title": "别错过最新动态！",
                 "description": "开启通知，及时获取钱包动态的提醒。",
@@ -203,10 +199,6 @@
             "qrPay": {
                 "title": "使用<b>二维码付款</b>",
                 "description": "享受最优汇率，像<b>本地人</b>一样付款，还能赚<b>奖励</b>。"
-            },
-            "latamInvite": {
-                "title": "二维码付款赚<b>奖励</b>",
-                "description": "邀请好友<b>赚更多奖励</b>。他们用得越多，你赚得越多！"
             },
             "bugBounty": {
                 "title": "帮我们改进，<b>得 $5！</b>",
@@ -226,14 +218,6 @@
             "closeVerificationPrompt": "关闭验证提示",
             "closeNotificationPrompt": "关闭通知提示",
             "iosCopy": {
-                "invite": {
-                    "title": "邀请好友加入 Peanut",
-                    "description": "在 Peanut 上只需一个用户名即可互相付款。"
-                },
-                "latamInvite": {
-                    "title": "邀请好友加入 Peanut",
-                    "description": "在 Peanut 上只需一个用户名即可互相付款。"
-                },
                 "qrPay": {
                     "description": "享受最优汇率，像<b>本地人</b>一样付款，还能赚取<b>积分</b>。"
                 },
@@ -2937,7 +2921,6 @@
         },
         "perk": {
             "title": "Peanut 奖励",
-            "subtitle": "邀请好友加入 Peanut。好友使用 Peanut Card 或扫码付款时，你就能获得奖励。",
             "statusCompleted": "已完成",
             "received": "已收到"
         },
@@ -3059,8 +3042,7 @@
                 "generic": "Peanut 给你送来了一份惊喜！"
             },
             "perk": {
-                "title": "来自 Peanut 的收款",
-                "subtitle": "在 Peanut 上做有趣的事情就能获得积分。"
+                "title": "来自 Peanut 的收款"
             },
             "actions": {
                 "inviteFriends": "邀请好友加入 Peanut"
@@ -3105,35 +3087,6 @@
             "busy": "下载繁忙。请稍后再试。",
             "saveUnavailable": "此设备无法保存文件。请从网页版下载。",
             "failed": "下载失败。请重试。"
-        }
-    },
-    "rewards": {
-        "youHave": "你有",
-        "pendingCallout": "等待领取。开始消费即可领取。",
-        "noPendingRewards": "目前没有待处理的奖励。",
-        "lifetimeRewards": "累计奖励：{amount}。邀请好友可赚取更多。",
-        "inviteNow": "立即邀请",
-        "pointsLabel": "{count, plural, one {积分} other {积分}}",
-        "pointsAbbrev": "{count, plural, one {分} other {分}}",
-        "invitedYou": "邀请了你。",
-        "earnWhenFriendsUse": "好友使用 Peanut Card 或二维码付款时，你就能获得奖励。",
-        "peopleYouInvited": "已邀请人数",
-        "signupPending": "注册待完成",
-        "unnamedInvite": "未命名邀请",
-        "noInvitesYet": "还没有邀请",
-        "shareInviteLinkPrompt": "发送你的邀请链接，开始赚取更多奖励",
-        "shareInviteLink": "分享邀请链接",
-        "loadInvitesFailed": "邀请加载失败！",
-        "contactSupport": "请联系客服。",
-        "friendsEarnedYou": "好友带给你的奖励",
-        "starAlt": "星星",
-        "invitesTitle": "奖励",
-        "iosCopy": {
-            "invitesTitle": "网络",
-            "lifetimeRewards": "目前已赚取：{amount}",
-            "earnWhenFriendsUse": "在 Peanut 上做有趣的事情就能获得积分。",
-            "shareInviteLinkPrompt": "发送你的邀请链接，让好友加入。",
-            "friendsEarnedYou": "你的人脉"
         }
     },
     "invites": {
@@ -4500,7 +4453,6 @@
         },
         "inviteFriendsModal": {
             "title": "邀请好友！",
-            "description": "分享你的链接。当你邀请的好友使用 Peanut Card 或二维码付款时，你就能获得奖励。",
             "shareSheetTitle": "分享邀请链接",
             "shareCta": "分享邀请链接",
             "descriptionNoRewards": "分享你的链接，让好友加入 Peanut。",
@@ -4815,7 +4767,6 @@
         "maintenanceBody": "此功能暂时不可用，我们正在处理中。你的资金是安全的，其他功能照常运行。",
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "分享你的链接，让好友加入 Peanut。",
                 "descriptionOffer": "分享你的链接，让好友加入 Peanut。",
                 "shareTextOffer": "来 Peanut 找我吧。"
             },

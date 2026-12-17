@@ -77,10 +77,6 @@
             }
         },
         "carousel": {
-            "invite": {
-                "title": "Invitá amigos. Ganá recompensas",
-                "description": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
-            },
             "notifications": {
                 "title": "¡Mantenete al tanto!",
                 "description": "Activá las notificaciones y recibí alertas de toda la actividad de tu billetera.",
@@ -90,10 +86,6 @@
             "qrPay": {
                 "title": "Pagá con <b>códigos QR</b>",
                 "description": "Obtené el mejor tipo de cambio, pagá como un <b>local</b> y ganá <b>recompensas</b>."
-            },
-            "latamInvite": {
-                "title": "Ganá <b>recompensas</b> en pagos QR",
-                "description": "Invitá amigos para <b>ganar más recompensas</b>. ¡Cuanto más usan, más ganás!"
             },
             "bugBounty": {
                 "title": "Ayudanos a mejorar y <b>¡ganá $5!</b>",
@@ -108,12 +100,6 @@
                 "description": "Confirmá tu identidad para pagar cualquier clave <b>Pix</b> y códigos QR de <b>Mercado Pago</b> y <b>Pix</b>"
             },
             "iosCopy": {
-                "invite": {
-                    "title": "Invitá amigos a Peanut"
-                },
-                "latamInvite": {
-                    "title": "Invitá amigos a Peanut"
-                },
                 "qrPay": {
                     "description": "Obtené el mejor tipo de cambio, pagá como un <b>local</b> y ganá <b>puntos</b>."
                 },
@@ -1509,9 +1495,6 @@
         "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar el siguiente y escribile a soporte si te vuelve a pasar.",
         "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Enviala de nuevo con el nombre exacto de los datos bancarios.",
         "awaitingTransferNote": "Enviá la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, tocá Más acciones y luego Cancelar depósito.",
-        "perk": {
-            "subtitle": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
-        },
         "actions": {
             "inviteFriends": "Invitá amigos y ganá más recompensas",
             "cancelDepositFailed": "No pudimos cancelar este depósito. Intentalo de nuevo o contactá a soporte.",
@@ -1539,9 +1522,6 @@
             "settlementAdjustedNotice": "El monto final fue {amount} mayor que la retención inicial. Es común con propinas y totales actualizados. ¿No lo reconocés? Contactá al comercio."
         },
         "iosCopy": {
-            "perk": {
-                "subtitle": "Sumás puntos por hacer cosas copadas en Peanut."
-            },
             "actions": {
                 "inviteFriends": "Invitá amigos a Peanut"
             }
@@ -1565,19 +1545,6 @@
             "busy": "Hay varias descargas en curso. Intentá de nuevo en un momento.",
             "saveUnavailable": "No se pueden guardar archivos en este dispositivo. Descargalo desde la app web.",
             "failed": "La descarga falló. Intentá de nuevo."
-        }
-    },
-    "rewards": {
-        "youHave": "Tenés",
-        "pendingCallout": "esperándote. Empezá a gastar para reclamarlo.",
-        "noPendingRewards": "No tenés recompensas pendientes por ahora.",
-        "lifetimeRewards": "Recompensas totales: {amount}. Para ganar más, invitá a tus amigos.",
-        "earnWhenFriendsUse": "Ganás recompensas cuando tus amigos pagan con la Peanut Card o QR.",
-        "shareInviteLinkPrompt": "Enviá tu enlace de invitación para empezar a ganar más recompensas",
-        "contactSupport": "Por favor contactá a Soporte.",
-        "iosCopy": {
-            "earnWhenFriendsUse": "Sumás puntos por hacer cosas copadas en Peanut.",
-            "shareInviteLinkPrompt": "Enviá tu enlace de invitación para que tus amigos se unan."
         }
     },
     "invites": {
@@ -2195,7 +2162,6 @@
         },
         "inviteFriendsModal": {
             "title": "¡Invitá a amigos!",
-            "description": "Compartí tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganás recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
             "descriptionOffer": "Invitá a un amigo. Cuando gaste USD {spend}, ganás USD {inviterReward}.",
@@ -2288,7 +2254,6 @@
         },
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
                 "shareTextOffer": "Sumate a Peanut conmigo.",
                 "descriptionOffer": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
             },

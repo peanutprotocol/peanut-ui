@@ -1113,13 +1113,6 @@ const POINTS_TIER_2 = {
     pointsToNextTier: null,
 }
 
-const CASH_STATUS_EARNED = {
-    hasCashbackLeft: true,
-    lifetimeEarned: 25.5,
-    lifetimeBreakdown: { cashback: 10, inviterRewards: 10, withdrawPerks: 3, depositPerks: 2, other: 0.5 },
-    rewards: { pendingUsd: 5, lifetimeEarnedUsd: 25.5 },
-}
-
 const INVITES_ONE = {
     invitees: [
         {
@@ -4305,13 +4298,11 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     rewards: {
         route: '/rewards',
-        about: 'Points total, tier badge and invite list.',
+        about: 'Rewards balance, active season, invited friends, and reward history.',
         responses: {
-            'GET /points/cash-status': CASH_STATUS_EARNED,
-            'GET /points/invites': INVITES_ONE,
-            // the page reads GET /rewards to choose the old or new screen: with no answer it shows "Rewards did not load"
-            'GET /rewards': { ...REWARDS_SCREEN_DEFAULT, rewardsV3Screen: false },
+            'GET /rewards': REWARDS_SCREEN_DEFAULT,
         },
+        completeResponses: ['GET /rewards'],
     },
     // referral v3: names starting rewards-v3- open the new Rewards screen whatever GET /rewards says
     'rewards-v3-example': {
@@ -7121,22 +7112,22 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'huge-rewards-cash': {
         route: '/rewards',
-        about: 'Points and cashback both at implausible totals.',
+        about: 'Rewards balance and earned total at implausible totals.',
         responses: {
-            'GET /points': RICH_POINTS,
-            'GET /points/cash-status': {
-                hasCashbackLeft: true,
-                lifetimeEarned: 1234567.89,
-                lifetimeBreakdown: {
-                    cashback: 1000000,
-                    inviterRewards: 200000,
-                    withdrawPerks: 30000,
-                    depositPerks: 4000,
-                    other: 567.89,
+            'GET /rewards': {
+                ...REWARDS_SCREEN_DEFAULT,
+                balance: {
+                    availableUsd: 98765.43,
+                    lockedUsd: 12345.67,
+                    inReviewUsd: 5432.1,
+                    nextExpiry: { amountUsd: 12345.67, expiresAt: '2027-03-05T12:00:00.000Z' },
                 },
-                rewards: { pendingUsd: 98765.43, lifetimeEarnedUsd: 1234567.89 },
+                earnedSoFarUsd: 1234567.89,
+                earnedBeforeUsd: 234567.89,
+                legacyEarnedUsd: 234567.89,
             },
         },
+        completeResponses: ['GET /rewards'],
     },
 
     // ---------------------------------------------------------------------
@@ -7370,18 +7361,11 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'empty-rewards': {
         route: '/rewards',
-        about: 'Zero points, tier 0, no invites.',
+        about: 'Zero rewards balance, nothing earned, no invites.',
         responses: {
-            'GET /points': {
-                totalPoints: 0,
-                directPoints: 0,
-                transitivePoints: 0,
-                currentTier: 0,
-                nextTierThreshold: 100,
-                pointsToNextTier: 100,
-            },
-            'GET /points/invites': { invitees: [], summary: { totalInvited: 0, totalPointsEarned: 0 } },
+            'GET /rewards': REWARDS_NEW_INVITER,
         },
+        completeResponses: ['GET /rewards'],
     },
 
     // ---------------------------------------------------------------------

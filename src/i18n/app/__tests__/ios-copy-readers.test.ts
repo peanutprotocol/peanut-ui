@@ -61,7 +61,7 @@ const missedTwins = (file: string): string[] => {
 
 describe('components render the ios twin', () => {
     it('finds the strings that have a twin', () => {
-        expect(TWINS).toEqual(expect.arrayContaining([['transaction.perk.subtitle', 'transaction']]))
+        expect(TWINS).toEqual(expect.arrayContaining([['transaction.perk.title', 'transaction']]))
         expect(TWINS.length).toBeGreaterThan(30)
     })
 

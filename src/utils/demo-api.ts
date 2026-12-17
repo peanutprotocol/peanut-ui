@@ -22,6 +22,7 @@ import { parseResidenceRestrictionSets } from '@/utils/residence-restriction-set
 import { deriveResidenceRestrictionsFrom, isQrResidenceRestricted } from '@/utils/residence-restrictions'
 import { DEMO_RESIDENCE_RESTRICTIONS, KYC_USER_READS } from '@/utils/demo-kyc'
 import { CLAIMABLE_USD_PREVIEW, DEPOSIT_RAIL_POLICY } from '@/features/deposit-accounts/__fixtures__/railPolicy'
+import { REWARDS_SCREEN_DEFAULT } from '@/features/rewards/v3/__fixtures__/rewards'
 import type { DepositAccount } from '@/features/deposit-accounts/types'
 import type { RainCardFunding, RainFundingAccess } from '@/services/rain'
 import type { NotificationPreferences } from '@/services/notifications'
@@ -1123,6 +1124,7 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
     },
 
     // points / perks / rewards
+    { method: 'GET', pattern: '/rewards', handler: () => REWARDS_SCREEN_DEFAULT },
     {
         method: 'GET',
         pattern: '/points',
