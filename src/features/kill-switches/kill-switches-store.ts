@@ -50,6 +50,7 @@ export const getServerNativeStoreUpdatePolicy = (): NativeStoreUpdatePolicy => i
 // Session-scoped only: never persisted to localStorage so a cleared gate or a
 // different account on the same device never inherits a previous user's gate.
 let currentEmergencyGate: EmergencyGate | null = null
+let sessionGeneration = 0
 
 export const getEmergencyGate = (): EmergencyGate | null => currentEmergencyGate
 export const getServerEmergencyGate = (): EmergencyGate | null => null
@@ -83,7 +84,7 @@ const killSwitchesPayloadDecoder = customDecoder<Record<string, unknown>>('GET /
     body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null
 )
 
-async function fetchKillSwitches(foreground: number | null, authenticated: boolean): Promise<void> {
+async function fetchKillSwitches(foreground: number | null, authenticated: boolean, generation: number): Promise<void> {
     let server: Record<string, unknown>
     try {
         // On web authReady() is instant; on native only attach auth once a token is
@@ -92,13 +93,13 @@ async function fetchKillSwitches(foreground: number | null, authenticated: boole
         const includeAuth = authenticated || !isCapacitor() || Boolean(getAuthToken())
         // a failure here is expected and handled (saved values stay), so it leaves only a breadcrumb
         const response = await apiFetch(KILL_SWITCHES_PATH, { includeAuth, callerReportsFailures: true })
-        if (!response.ok) return
+        if (!response.ok || generation !== sessionGeneration) return
         const decoded = await decodeApiResponse(response, killSwitchesPayloadDecoder, {
             route: KILL_SWITCHES_PATH,
             method: 'GET',
             fallbackMessage: 'Invalid kill-switches response',
         })
-        if (!decoded.ok) return
+        if (!decoded.ok || generation !== sessionGeneration) return
         server = decoded.data
     } catch {
         return
@@ -124,27 +125,56 @@ async function fetchKillSwitches(foreground: number | null, authenticated: boole
     listeners.forEach((listener) => listener())
 }
 
-let inFlight: { foreground: number | null; authenticated: boolean; request: Promise<void> } | null = null
+let inFlight: {
+    foreground: number | null
+    authenticated: boolean
+    generation: number
+    request: Promise<void>
+} | null = null
 
 /** Fetches the switches. Calls made while one is running share it unless an authenticated refresh is requested. */
 export function refreshKillSwitches(options?: { authenticated?: boolean }): Promise<void> {
     const authenticated = options?.authenticated === true
-    if (inFlight) {
+    if (inFlight && inFlight.generation === sessionGeneration) {
         if (authenticated && !inFlight.authenticated) {
-            return inFlight.request.then(() => refreshKillSwitches({ authenticated: true }))
+            const gen = sessionGeneration
+            return inFlight.request.then(() => {
+                if (gen === sessionGeneration) return refreshKillSwitches({ authenticated: true })
+            })
         }
         return inFlight.request
     }
     const { foreground, cutoffs } = nativeUpdatePolicy
-    const request = fetchKillSwitches(foreground, authenticated).finally(() => {
-        inFlight = null
+    const generation = sessionGeneration
+    const request = fetchKillSwitches(foreground, authenticated, generation).finally(() => {
+        if (inFlight?.request === request) inFlight = null
     })
-    inFlight = { foreground, authenticated, request }
+    inFlight = { foreground, authenticated, generation, request }
     if (cutoffs) {
         nativeUpdatePolicy = { foreground }
         listeners.forEach((listener) => listener())
     }
     return request
+}
+
+/**
+ * Invalidates any in-flight fetch on login, logout, or direct account switch so a
+ * delayed response for a previous account can never restore its gate or cutoffs.
+ */
+export function resetKillSwitchesSession(authenticated: boolean): Promise<void> {
+    sessionGeneration += 1
+    inFlight = null
+    let changed = false
+    if (currentEmergencyGate !== null) {
+        currentEmergencyGate = null
+        changed = true
+    }
+    if (nativeUpdatePolicy.cutoffs) {
+        nativeUpdatePolicy = { foreground: nativeUpdatePolicy.foreground }
+        changed = true
+    }
+    if (changed) listeners.forEach((listener) => listener())
+    return refreshKillSwitches({ authenticated })
 }
 
 function syncNativeForeground(isActive: boolean): void {

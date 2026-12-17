@@ -13,6 +13,7 @@ import { isSafeEmergencyGateUrl } from './kill-switches.utils'
 
 const SUPPORT_MAILTO = 'mailto:support@peanut.me'
 const MANUAL_RESTART_COPY = 'Close Peanut completely and reopen it to finish the update.'
+const UP_TO_DATE_WAITING_COPY = 'You are on the latest version. Re-check below or wait for access to resume.'
 const CHECKING_UPDATE_LABEL = 'Checking for update...'
 const CONTACT_SUPPORT_LABEL = 'Contact support'
 
@@ -98,14 +99,23 @@ export function EmergencyGateModal({ gate }: { gate: EmergencyGate }) {
                 )
             }
             return (
-                <Button
-                    shadowSize="4"
-                    size="medium"
-                    className="w-full max-w-xs"
-                    onClick={() => void retryEmergencyOtaCheck()}
-                >
-                    {emergencyOtaState === 'failed' ? 'Retry update check' : (gate.ctaLabel ?? 'Check for update')}
-                </Button>
+                <>
+                    {emergencyOtaState === 'up-to-date' && (
+                        <p className="text-grey-1 max-w-xs text-center text-body-s">{UP_TO_DATE_WAITING_COPY}</p>
+                    )}
+                    <Button
+                        shadowSize="4"
+                        size="medium"
+                        className="w-full max-w-xs"
+                        onClick={() => void retryEmergencyOtaCheck()}
+                    >
+                        {emergencyOtaState === 'failed'
+                            ? 'Retry update check'
+                            : emergencyOtaState === 'up-to-date'
+                              ? 'Check again'
+                              : (gate.ctaLabel ?? 'Check for update')}
+                    </Button>
+                </>
             )
         }
 

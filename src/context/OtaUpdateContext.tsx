@@ -84,6 +84,8 @@ export function OtaUpdateProvider({ children }: { children: React.ReactNode }) {
     // `applyState === 'idle'` in their render's closure and would apply twice.
     const applyingRef = useRef(false)
     const emergencyCheckingRef = useRef(false)
+    const emergencyOtaRequestIdRef = useRef(0)
+    const pendingEmergencyOtaKeyRef = useRef<string | null>(null)
     const lastEmergencyOtaKeyRef = useRef<string | null>(null)
 
     useEffect(() => {
@@ -231,22 +233,37 @@ export function OtaUpdateProvider({ children }: { children: React.ReactNode }) {
         armWatchdog()
     }, [pendingBundle, applyState])
 
-    const runEmergencyOtaCheck = useCallback(async () => {
-        if (!isCapacitor() || emergencyCheckingRef.current) return
+    const runEmergencyOtaCheck = useCallback(async (gateKey?: string) => {
+        if (!isCapacitor()) return
+        if (emergencyCheckingRef.current) {
+            // Keep the latest replacement gate/retry so it runs as soon as the current check finishes.
+            pendingEmergencyOtaKeyRef.current = gateKey ?? '__retry__'
+            return
+        }
         emergencyCheckingRef.current = true
+        const requestId = ++emergencyOtaRequestIdRef.current
         setEmergencyOtaState('checking')
         try {
             const updater = await importWithChunkRetry(() => import('@/utils/capgo-updater'))
             const outcome = await updater.triggerImmediateOtaCheck({
-                onUpdateAvailable: (bundle) => setPendingBundle(bundle),
-                onStoreUpdateRequired: () => setNativeUpdateRequired(true),
+                onUpdateAvailable: (bundle) => {
+                    if (requestId === emergencyOtaRequestIdRef.current) setPendingBundle(bundle)
+                },
+                onStoreUpdateRequired: () => {
+                    if (requestId === emergencyOtaRequestIdRef.current) setNativeUpdateRequired(true)
+                },
             })
-            setEmergencyOtaState(outcome)
+            if (requestId === emergencyOtaRequestIdRef.current) setEmergencyOtaState(outcome)
         } catch (err) {
             console.warn('[capgo] emergency ota check failed:', err)
-            setEmergencyOtaState('failed')
+            if (requestId === emergencyOtaRequestIdRef.current) setEmergencyOtaState('failed')
         } finally {
             emergencyCheckingRef.current = false
+            const nextKey = pendingEmergencyOtaKeyRef.current
+            if (nextKey !== null) {
+                pendingEmergencyOtaKeyRef.current = null
+                void runEmergencyOtaCheck(nextKey)
+            }
         }
     }, [])
 
@@ -256,14 +273,18 @@ export function OtaUpdateProvider({ children }: { children: React.ReactNode }) {
         const shouldPull = emergencyGate?.mode === 'ota_now' && isEmergencyGateForPlatform(emergencyGate, platform)
         if (!shouldPull) {
             lastEmergencyOtaKeyRef.current = null
+            pendingEmergencyOtaKeyRef.current = null
+            emergencyOtaRequestIdRef.current += 1
             setEmergencyOtaState('idle')
             return
         }
         const key = `${emergencyGate.title}\0${emergencyGate.body}`
         if (lastEmergencyOtaKeyRef.current === key) return
         lastEmergencyOtaKeyRef.current = key
-        void runEmergencyOtaCheck()
+        void runEmergencyOtaCheck(key)
     }, [emergencyGate, runEmergencyOtaCheck])
+
+    const retryEmergencyOtaCheck = useCallback(() => runEmergencyOtaCheck('__retry__'), [runEmergencyOtaCheck])
 
     const value = useMemo(
         () => ({
@@ -273,7 +294,7 @@ export function OtaUpdateProvider({ children }: { children: React.ReactNode }) {
             applyState,
             emergencyOtaState,
             applyNow,
-            retryEmergencyOtaCheck: runEmergencyOtaCheck,
+            retryEmergencyOtaCheck,
         }),
         [
             pendingBundle,
@@ -282,7 +303,7 @@ export function OtaUpdateProvider({ children }: { children: React.ReactNode }) {
             applyState,
             emergencyOtaState,
             applyNow,
-            runEmergencyOtaCheck,
+            retryEmergencyOtaCheck,
         ]
     )
 

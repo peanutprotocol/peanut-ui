@@ -6,10 +6,9 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { isDemoMode } from '@/utils/demo'
 import { useHydrationSnapshot } from '@/utils/native-platform'
 import {
-    clearEmergencyGate,
     getKillSwitches,
     hasKillSwitchesAnswered,
-    refreshKillSwitches,
+    resetKillSwitchesSession,
     startKillSwitches,
     subscribeKillSwitches,
 } from './kill-switches-store'
@@ -33,16 +32,12 @@ export function useKillSwitchesSync(): void {
 
     useEffect(() => startKillSwitches(), [])
 
-    // Refresh with auth as soon as a session settles so server-evaluated per-user
-    // update cutoffs and emergency gates apply immediately; clear on logout.
+    // Reset per-user gate/cutoffs and start a fresh fetch on login, logout, or direct account switch.
     useEffect(() => {
-        if (userId && userId !== prevUserId.current) {
-            void refreshKillSwitches({ authenticated: true })
-        } else if (!userId && prevUserId.current) {
-            clearEmergencyGate()
-            void refreshKillSwitches()
+        if (userId !== prevUserId.current) {
+            prevUserId.current = userId
+            void resetKillSwitchesSession(Boolean(userId))
         }
-        prevUserId.current = userId
     }, [userId])
 
     // the hook values only re-run this effect: during hydration they are the server
