@@ -72,7 +72,7 @@ export function EmergencyGateModal({ gate }: { gate: EmergencyGate }) {
                 )
             }
             if (applyState === 'manual-restart') {
-                return <p className="text-grey-1 max-w-xs text-center text-body-s">{MANUAL_RESTART_COPY}</p>
+                return <p className="text-text-secondary max-w-xs text-center text-body-s">{MANUAL_RESTART_COPY}</p>
             }
             if (pendingBundle) {
                 return (
@@ -101,7 +101,9 @@ export function EmergencyGateModal({ gate }: { gate: EmergencyGate }) {
             return (
                 <>
                     {emergencyOtaState === 'up-to-date' && (
-                        <p className="text-grey-1 max-w-xs text-center text-body-s">{UP_TO_DATE_WAITING_COPY}</p>
+                        <p className="text-text-secondary max-w-xs text-center text-body-s">
+                            {UP_TO_DATE_WAITING_COPY}
+                        </p>
                     )}
                     <Button
                         shadowSize="4"

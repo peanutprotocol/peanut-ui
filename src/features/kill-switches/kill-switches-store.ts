@@ -140,6 +140,7 @@ export function refreshKillSwitches(options?: { authenticated?: boolean }): Prom
             const gen = sessionGeneration
             return inFlight.request.then(() => {
                 if (gen === sessionGeneration) return refreshKillSwitches({ authenticated: true })
+                return undefined
             })
         }
         return inFlight.request
