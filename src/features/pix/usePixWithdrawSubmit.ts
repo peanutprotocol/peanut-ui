@@ -275,14 +275,18 @@ export function usePixWithdrawSubmit({
 
     useEffect(() => {
         unmountedRef.current = false
-        const onPageHide = () => cancelUnsignedIntent(unsignedWithdrawIntentId(latest.current))
+        const onPageHide = () => {
+            if (!unsignedWithdrawIntentId(latest.current)) return
+            // Reset reducer state too so a back-forward-cache restore cannot re-sign the cancelled intent.
+            cancelUnsigned()
+        }
         window.addEventListener('pagehide', onPageHide)
         return () => {
             window.removeEventListener('pagehide', onPageHide)
             unmountedRef.current = true
             cancelUnsignedIntent(unsignedWithdrawIntentId(latest.current))
         }
-    }, [cancelUnsignedIntent])
+    }, [cancelUnsigned, cancelUnsignedIntent])
 
     /** A failure on the money leg: analytics, and Sentry when it is not a user action or a known state. */
     const reportSignFailure = useCallback(

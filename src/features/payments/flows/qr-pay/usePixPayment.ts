@@ -327,7 +327,15 @@ export function usePixPayment({
 
     useEffect(() => {
         unmountedRef.current = false
-        const onPageHide = () => cancelUnsignedPayment()
+        const onPageHide = () => {
+            if (!unsignedIntentIdRef.current) return
+            cancelUnsignedPayment()
+            // Clear held state and rotate the key so a back-forward-cache restore cannot sign or
+            // replay the cancelled payment.
+            setHeld(null)
+            setNotice(null)
+            setKeyGeneration((generation) => generation + 1)
+        }
         window.addEventListener('pagehide', onPageHide)
         return () => {
             window.removeEventListener('pagehide', onPageHide)

@@ -1688,8 +1688,12 @@ describe('usePixPayment: cancelling an unsigned QR payment on leave or amount ch
         expect(mockOpen.mock.calls[1][0].idempotencyKey).not.toBe(mockOpen.mock.calls[0][0].idempotencyKey)
     })
 
-    it('cancels on pagehide and never cancels an intent already marked depositMaybeSent by another tab', async () => {
-        mockSendTransactions.mockRejectedValueOnce(cancelError())
+    it('cancels on pagehide, clears held state and rotates keyGeneration for bfcache restore, and never cancels depositMaybeSent', async () => {
+        // 1. After passkey dismissal, pagehide + bfcache pageshow restore must rotate keyGeneration so Pay opens fresh.
+        mockOpen.mockResolvedValueOnce(opened(FIXED, 'pay-1')).mockResolvedValueOnce(opened(FIXED, 'pay-2'))
+        mockSendTransactions
+            .mockRejectedValueOnce(cancelError())
+            .mockResolvedValueOnce({ receipt: { transactionHash: MINED, status: 'success', logs: [] } })
         const { result, unmount } = renderHook(
             () =>
                 usePixPayment({
@@ -1709,13 +1713,58 @@ describe('usePixPayment: cancelling an unsigned QR payment on leave or amount ch
         })
         act(() => {
             window.dispatchEvent(new Event('pagehide'))
+            window.dispatchEvent(new Event('pageshow'))
         })
         expect(mockCancelPayment).toHaveBeenCalledTimes(1)
         expect(mockCancelPayment).toHaveBeenCalledWith('pay-1', { keepalive: true })
+
+        await act(async () => {
+            await result.current.pay()
+        })
+        expect(mockOpen).toHaveBeenCalledTimes(2)
+        expect(mockOpen.mock.calls[1][0].idempotencyKey).not.toBe(mockOpen.mock.calls[0][0].idempotencyKey)
+        expect(result.current.phase).toBe('sent')
         unmount()
         expect(mockCancelPayment).toHaveBeenCalledTimes(1)
 
-        // Second tab opens a payment already marked depositMaybeSent in localStorage and unmounts mid-open:
+        // 2. After quote-updated hold(), pagehide + pageshow restore must clear held so Pay opens fresh instead of signing pay-held.
+        mockCancelPayment.mockClear()
+        mockOpen.mockClear()
+        mockSendTransactions.mockClear()
+        const moved = display('42.50', '8.200000')
+        mockOpen.mockResolvedValueOnce(opened(moved, 'pay-held')).mockResolvedValueOnce(opened(FIXED, 'pay-fresh'))
+        mockSendTransactions.mockResolvedValueOnce({ receipt: { transactionHash: MINED, status: 'success', logs: [] } })
+        const heldHook = renderHook(
+            () =>
+                usePixPayment({
+                    brCode: FIXED_CODE,
+                    timestamp: '3',
+                    enabled: true,
+                    canStart: true,
+                    amountBrl: undefined,
+                    minimumBrl: '5',
+                }),
+            { wrapper: wrap }
+        )
+        await waitFor(() => expect(heldHook.result.current.reviewed).toEqual(FIXED))
+        await act(async () => {
+            await heldHook.result.current.pay()
+        })
+        expect(heldHook.result.current.reviewed).toEqual(moved)
+        act(() => {
+            window.dispatchEvent(new Event('pagehide'))
+            window.dispatchEvent(new Event('pageshow'))
+        })
+        expect(mockCancelPayment).toHaveBeenCalledWith('pay-held', { keepalive: true })
+        expect(heldHook.result.current.reviewed).toEqual(FIXED)
+        await act(async () => {
+            await heldHook.result.current.pay()
+        })
+        expect(mockOpen).toHaveBeenCalledTimes(2)
+        expect(mockOpen.mock.calls[1][0].idempotencyKey).not.toBe(mockOpen.mock.calls[0][0].idempotencyKey)
+        heldHook.unmount()
+
+        // 3. Second tab opens a payment already marked depositMaybeSent in localStorage and unmounts mid-open:
         mockCancelPayment.mockClear()
         localStorage.setItem('pix-withdraw-sent:pay-other', '1')
         let resolveOpen!: (value: unknown) => void

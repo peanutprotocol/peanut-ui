@@ -1513,19 +1513,40 @@ describe('usePixWithdrawSubmit', () => {
             expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
         })
 
-        it('cancels on pagehide (tab close / hard reload) and dedupes subsequent unmount', async () => {
-            mockInit.mockResolvedValue(initResponse())
-            mockSendTransactions.mockRejectedValueOnce(cancelError())
+        it('cancels on pagehide, resets canSignOpened for bfcache pageshow restore, and dedupes unmount', async () => {
+            mockInit
+                .mockResolvedValueOnce(initResponse({ intentId: 'w1' }))
+                .mockResolvedValueOnce(initResponse({ intentId: 'w2' }))
+            mockSendTransactions
+                .mockRejectedValueOnce(cancelError())
+                .mockResolvedValueOnce({ receipt: { transactionHash: MINED, status: 'success', logs: [] } })
             const { result, unmount } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
 
             await act(async () => {
                 await result.current.submit(REQUEST, display)
             })
+            expect(result.current.canSignOpened).toBe(true)
+
             act(() => {
                 window.dispatchEvent(new Event('pagehide'))
+                window.dispatchEvent(new Event('pageshow'))
             })
             expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
             expect(mockCancelWithdrawal).toHaveBeenCalledWith('w1', { keepalive: true })
+            expect(result.current.phase).toBe('idle')
+            expect(result.current.canSignOpened).toBe(false)
+
+            // Restored from bfcache: confirmOpened cannot re-sign w1; a new submit opens a fresh withdrawal.
+            await act(async () => {
+                await result.current.confirmOpened()
+            })
+            expect(mockSendTransactions).toHaveBeenCalledTimes(1)
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            expect(mockInit).toHaveBeenCalledTimes(2)
+            expect(result.current.phase).toBe('funded')
 
             unmount()
             expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
