@@ -10,6 +10,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { DocumentRequestState } from '@/components/Kyc/DocumentRequestState'
+import { CardTermsCard } from '@/components/Card/CardTermsCard'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
 import type { IdCheckGate } from '@/features/verification/idCheckStage'
 import type { CardHoldReason } from '@/services/rain'
@@ -53,6 +54,8 @@ interface Props {
      *  additional information, or card terms), opens Rain's card-member portal
      *  and tracks the 60s return settle window. */
     rainHosted?: RainHostedStatus
+    /** Selects the US vs international card terms documents on the Rain ToS prompt. */
+    isUsCardResident?: boolean
     /** When the rail carries an identity restart or plan-refusal reupload,
      *  starts the identity check as the primary CTA. */
     onUploadIdentity?: () => void
@@ -142,6 +145,7 @@ const ApplicationStatusScreen: FC<Props> = ({
     onContactSupport,
     onUploadProofOfAddress,
     rainHosted,
+    isUsCardResident = false,
     onUploadIdentity,
     informationActions = [],
     uploadError,
@@ -183,11 +187,9 @@ const ApplicationStatusScreen: FC<Props> = ({
             const hostedLabel =
                 rainHosted.kind === 'proofOfAddress'
                     ? t('uploadProofOfAddress')
-                    : rainHosted.kind === 'additionalInfo'
-                      ? tKyc('continueVerification')
-                      : rainHosted.kind === 'tos'
-                        ? t('acceptCardTerms')
-                        : t('uploadIdentityDocuments')
+                    : rainHosted.kind === 'additionalInfo' || rainHosted.kind === 'tos'
+                      ? tCommon('continue')
+                      : t('uploadIdentityDocuments')
             selfServeAction = {
                 kind: rainHosted.kind,
                 label: hostedLabel,
@@ -248,9 +250,9 @@ const ApplicationStatusScreen: FC<Props> = ({
     ) {
         const requestTitle =
             selfServeAction.kind === 'additionalInfo'
-                ? t('status.requiresInfoTitle')
+                ? t(copyKeys.title)
                 : selfServeAction.kind === 'tos'
-                  ? tRoot('home.pendingTasks.tosTitle')
+                  ? t('terms.title')
                   : undefined
         const requestIcon =
             selfServeAction.kind === 'proofOfAddress' || selfServeAction.kind === 'identity' ? 'upload-cloud' : null
@@ -259,9 +261,15 @@ const ApplicationStatusScreen: FC<Props> = ({
                 <NavHeader title={t('navAddCard')} onPrev={handleBack} />
                 <PageStack.Center>
                     <DocumentRequestState
+                        icon={selfServeAction.kind === 'tos' ? 'badge' : 'user-id'}
                         title={requestTitle}
                         reason={reasonText}
                         body={t(bodyKey)}
+                        content={
+                            selfServeAction.kind === 'tos' ? (
+                                <CardTermsCard isUsResident={isUsCardResident} />
+                            ) : undefined
+                        }
                         ctaLabel={selfServeAction.label}
                         ctaIcon={requestIcon}
                         ctaLoading={hostedBusy}

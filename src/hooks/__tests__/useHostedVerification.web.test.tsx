@@ -151,4 +151,127 @@ describe('useHostedVerification (web)', () => {
         expect(onRefresh).toHaveBeenCalledTimes(1)
         jest.useRealTimers()
     })
+
+    describe('?rain_return=1 web redirect return (TASK-26087)', () => {
+        const setHref = (href: string) => {
+            const parsed = new URL(href)
+            Object.defineProperty(window, 'location', {
+                configurable: true,
+                value: {
+                    ...original,
+                    pathname: parsed.pathname,
+                    search: parsed.search,
+                    hash: parsed.hash,
+                    get href() {
+                        return href
+                    },
+                    set href(url: string) {
+                        assign(url)
+                    },
+                },
+            })
+        }
+
+        it('strips rain_return while preserving other query params/hash, opens settle window, and refreshes immediately', async () => {
+            jest.useFakeTimers()
+            try {
+                setHref('http://localhost/card?__fixture=demo&rain_return=1#details')
+                const replaceState = jest.spyOn(window.history, 'replaceState').mockImplementation(() => undefined)
+                const onRefresh = jest.fn()
+
+                const hook = renderHook(() =>
+                    useHostedVerification('rain-hosted', { taskPending: false, isLoading: true, onRefresh })
+                )
+                await act(async () => {
+                    await Promise.resolve()
+                })
+
+                expect(replaceState).toHaveBeenCalledWith(window.history.state, '', '/card?__fixture=demo#details')
+                expect(hook.result.current.isSettling).toBe(true)
+                expect(refreshKycState).toHaveBeenCalledTimes(1)
+                expect(mockFetchUser).toHaveBeenCalledTimes(1)
+                expect(onRefresh).toHaveBeenCalledTimes(1)
+            } finally {
+                jest.useRealTimers()
+            }
+        })
+
+        it('closes the settle window cleanly when initial loading resolves with taskPending=false', async () => {
+            jest.useFakeTimers()
+            try {
+                setHref('http://localhost/card?rain_return=1')
+                jest.spyOn(window.history, 'replaceState').mockImplementation(() => undefined)
+                const onRefresh = jest.fn()
+                let isLoading = true
+                let taskPending = false
+
+                const hook = renderHook(() =>
+                    useHostedVerification('rain-hosted', { taskPending, isLoading, onRefresh })
+                )
+                await act(async () => {
+                    await Promise.resolve()
+                })
+                expect(hook.result.current.isSettling).toBe(true)
+                expect(refreshKycState).toHaveBeenCalledTimes(1)
+
+                isLoading = false
+                taskPending = false
+                hook.rerender()
+                expect(hook.result.current.isSettling).toBe(false)
+                expect(hook.result.current.stillPendingAfterReturn).toBe(false)
+
+                await act(async () => {
+                    jest.advanceTimersByTime(61_000)
+                })
+                expect(refreshKycState).toHaveBeenCalledTimes(1)
+                expect(hook.result.current.stillPendingAfterReturn).toBe(false)
+            } finally {
+                jest.useRealTimers()
+            }
+        })
+
+        it('runs 20s/40s nudges and reports stillPendingAfterReturn after 60s when taskPending stays true', async () => {
+            jest.useFakeTimers()
+            try {
+                setHref('http://localhost/card?rain_return=1')
+                jest.spyOn(window.history, 'replaceState').mockImplementation(() => undefined)
+                const onRefresh = jest.fn()
+                let isLoading = true
+                let taskPending = false
+
+                const hook = renderHook(() =>
+                    useHostedVerification('rain-hosted', { taskPending, isLoading, onRefresh })
+                )
+                await act(async () => {
+                    await Promise.resolve()
+                })
+                expect(hook.result.current.isSettling).toBe(true)
+
+                isLoading = false
+                taskPending = true
+                hook.rerender()
+                expect(hook.result.current.isSettling).toBe(true)
+
+                await act(async () => {
+                    jest.advanceTimersByTime(20_000)
+                })
+                expect(refreshKycState).toHaveBeenCalledTimes(2)
+                expect(onRefresh).toHaveBeenCalledTimes(2)
+
+                await act(async () => {
+                    jest.advanceTimersByTime(20_000)
+                })
+                expect(refreshKycState).toHaveBeenCalledTimes(3)
+                expect(onRefresh).toHaveBeenCalledTimes(3)
+
+                await act(async () => {
+                    jest.advanceTimersByTime(21_000)
+                })
+                expect(hook.result.current.isSettling).toBe(false)
+                expect(hook.result.current.stillPendingAfterReturn).toBe(true)
+            } finally {
+                jest.useRealTimers()
+            }
+        })
+    })
 })

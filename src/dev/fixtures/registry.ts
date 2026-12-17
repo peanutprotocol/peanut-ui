@@ -6520,7 +6520,7 @@ export const FIXTURES: Record<string, Fixture> = {
                             blockingActions: ['rain-hosted'],
                             reason: {
                                 code: 'additional_information',
-                                userMessage: 'Our card partner needs a few more details.',
+                                userMessage: 'The card issuer needs a few more details.',
                             },
                         },
                     ],
@@ -6571,7 +6571,7 @@ export const FIXTURES: Record<string, Fixture> = {
                             blockingActions: ['rain-hosted'],
                             reason: {
                                 code: 'tos_not_accepted',
-                                userMessage: "Accept our card partner's terms to continue.",
+                                userMessage: "Accept the card issuer's terms to continue.",
                             },
                         },
                     ],
@@ -6595,7 +6595,7 @@ export const FIXTURES: Record<string, Fixture> = {
                 status: {
                     hasApplication: true,
                     railStatus: 'REQUIRES_INFORMATION',
-                    applicationStatus: 'needsInformation',
+                    applicationStatus: 'tosNotAccepted',
                 },
                 cards: [],
                 balance: null,

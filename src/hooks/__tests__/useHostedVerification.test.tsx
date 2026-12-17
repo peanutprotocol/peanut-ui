@@ -289,4 +289,61 @@ describe('useHostedVerification (native)', () => {
         })
         expect(mockFetchUser).not.toHaveBeenCalled()
     })
+
+    it('does not open a 60s settle window or schedule timers when taskPending already cleared before return', async () => {
+        jest.useFakeTimers()
+        try {
+            const onRefresh = jest.fn()
+            let taskPending = true
+            const hook = renderHook(() =>
+                useHostedVerification('rain-hosted', { taskPending, isLoading: false, onRefresh })
+            )
+            await act(async () => {
+                await hook.result.current.start()
+            })
+            await waitFor(() => expect(mockAddListener).toHaveBeenCalledWith('browserFinished', expect.any(Function)))
+
+            taskPending = false
+            hook.rerender()
+
+            await act(async () => listeners.browserFinished())
+            expect(hook.result.current.isSettling).toBe(false)
+            expect(hook.result.current.stillPendingAfterReturn).toBe(false)
+            expect(mockRefreshKyc).not.toHaveBeenCalled()
+            expect(mockMarkSubmitted).not.toHaveBeenCalled()
+            expect(mockFetchUser).toHaveBeenCalledTimes(1)
+            expect(onRefresh).toHaveBeenCalledTimes(1)
+
+            await act(async () => {
+                jest.advanceTimersByTime(61_000)
+            })
+            expect(mockRefreshKyc).not.toHaveBeenCalled()
+            expect(hook.result.current.stillPendingAfterReturn).toBe(false)
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
+    it('calls onRefresh on a missing-url launch failure and clears stale error once taskPending becomes false', async () => {
+        const { startHostedVerification } = jest.requireMock('@/app/actions/sumsub') as {
+            startHostedVerification: jest.Mock
+        }
+        startHostedVerification.mockResolvedValueOnce({ error: 'Action not allowed for this user' })
+        const onRefresh = jest.fn()
+        let taskPending = true
+        const hook = renderHook(() =>
+            useHostedVerification('rain-hosted', { taskPending, isLoading: false, onRefresh })
+        )
+
+        await act(async () => {
+            await hook.result.current.start()
+        })
+        expect(hook.result.current.error).toMatch(/couldn't start/i)
+        expect(mockFetchUser).toHaveBeenCalledTimes(1)
+        expect(onRefresh).toHaveBeenCalledTimes(1)
+
+        taskPending = false
+        hook.rerender()
+        expect(hook.result.current.error).toBeNull()
+    })
 })

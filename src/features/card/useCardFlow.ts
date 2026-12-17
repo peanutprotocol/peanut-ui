@@ -25,6 +25,7 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { refusalOf } from '@/features/kyc-features/report'
 import { useHostedVerification } from '@/hooks/useHostedVerification'
 import { rainHostedRemediationKind } from '@/utils/bridge-tasks.utils'
+import { approvedResidenceCountry } from '@/utils/residence-profile'
 import { useModalsContext } from '@/context/ModalsContext'
 import { offerPushPrompt } from '@/hooks/useNotifications'
 import { useSafeBack } from '@/hooks/useSafeBack'
@@ -375,8 +376,15 @@ export function useCardFlow() {
         stillPendingAfterReturn: rainHostedStillPending = false,
     } = useHostedVerification('rain-hosted', {
         taskPending: Boolean(rainHostedAction),
+        isLoading: capabilitiesLoading,
         onRefresh: invalidateOverview,
     })
+    const cardResidenceCountry = (
+        approvedResidenceCountry(user?.residence) ??
+        user?.residence?.declared?.country ??
+        ''
+    ).toUpperCase()
+    const isUsCardResident = cardResidenceCountry === 'US' || cardResidenceCountry === 'USA'
     const onUploadProofOfAddress =
         poaAction && !poaSubmitted && rainHostedKind !== 'proofOfAddress'
             ? () => void startProofOfAddressUpload()
@@ -1280,9 +1288,11 @@ export function useCardFlow() {
         onUploadProofOfAddress,
         // Rain hosted portal remediation (PoA, identity, additional info, ToS)
         rainHosted,
+        isUsCardResident,
         // identity restart for Rain's selfie and ID
         onUploadIdentity,
-        identityUploadError: rainHostedError ?? (identityRestartAction ? kycFlow.error : null),
+        identityUploadError:
+            (rainHostedAction ? rainHostedError : null) ?? (identityRestartAction ? kycFlow.error : null),
         informationActions,
         informationSession,
         setInformationSession,

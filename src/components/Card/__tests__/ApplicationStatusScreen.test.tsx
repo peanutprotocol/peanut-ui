@@ -492,15 +492,15 @@ describe('ApplicationStatusScreen — rainHosted remediation kinds and settle wi
             en.card.status.requiresInfoTitle,
             en.identity.reasons.additional_information,
             en.card.status.requiresInfoAdditionalInfoBody,
-            en.kyc.continueVerification,
+            en.common.continue,
         ],
         [
             'tos',
             'tos_not_accepted',
-            en.home.pendingTasks.tosTitle,
+            en.card.terms.title,
             en.identity.reasons.tos_not_accepted,
             en.card.status.requiresInfoTosBody,
-            en.card.acceptCardTerms,
+            en.common.continue,
         ],
     ] as const)('renders %s with its title, reason, body, and CTA', (kind, reasonCode, title, reason, body, cta) => {
         const onStart = jest.fn()
@@ -519,6 +519,57 @@ describe('ApplicationStatusScreen — rainHosted remediation kinds and settle wi
         expect(button).toBeEnabled()
         fireEvent.click(button)
         expect(onStart).toHaveBeenCalledTimes(1)
+    })
+
+    it('renders the badge icon and international legal document links on tos prompt before Continue', () => {
+        const { container } = render(
+            <ApplicationStatusScreen
+                variant="requires-info"
+                reasonCode="tos_not_accepted"
+                rainHosted={{ kind: 'tos', onStart: jest.fn() }}
+                isUsCardResident={false}
+                onContactSupport={jest.fn()}
+            />
+        )
+        expect(container.querySelector('.lucide-shield-check')).toBeInTheDocument()
+        expect(container.querySelector('.lucide-contact-round')).not.toBeInTheDocument()
+        expect(screen.getByTestId('card-terms-card')).toBeInTheDocument()
+        expect(screen.getByTestId('provider-help')).toHaveAttribute('data-provider', 'third-national')
+
+        const intlTerms = screen.getByRole('link', { name: en.profile.about.policies.cardTermsInternational })
+        expect(intlTerms).toHaveAttribute('href', 'https://peanut.me/en/card-terms-international')
+        expect(intlTerms).toHaveAttribute('target', '_blank')
+        expect(intlTerms).toHaveAttribute('rel', 'noopener noreferrer')
+
+        const esign = screen.getByRole('link', { name: en.profile.about.policies.cardEsign })
+        expect(esign).toHaveAttribute('href', 'https://peanut.me/en/card-esign')
+        expect(esign).toHaveAttribute('target', '_blank')
+
+        const issuerPrivacy = screen.getByRole('link', { name: en.card.terms.issuerPrivacyPolicy })
+        expect(issuerPrivacy).toHaveAttribute('href', 'https://third-national.com/privacypolicy')
+        expect(issuerPrivacy).toHaveAttribute('target', '_blank')
+
+        expect(screen.queryByRole('link', { name: en.profile.about.policies.cardPrivacy })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: en.common.continue })).toBeInTheDocument()
+    })
+
+    it('links US card terms and Account Opening Privacy Notice when isUsCardResident is true', () => {
+        render(
+            <ApplicationStatusScreen
+                variant="requires-info"
+                reasonCode="tos_not_accepted"
+                rainHosted={{ kind: 'tos', onStart: jest.fn() }}
+                isUsCardResident={true}
+                onContactSupport={jest.fn()}
+            />
+        )
+        const usTerms = screen.getByRole('link', { name: en.profile.about.policies.cardTermsUs })
+        expect(usTerms).toHaveAttribute('href', 'https://peanut.me/en/card-terms-us')
+        expect(usTerms).toHaveAttribute('target', '_blank')
+
+        const accountPrivacy = screen.getByRole('link', { name: en.profile.about.policies.cardPrivacy })
+        expect(accountPrivacy).toHaveAttribute('href', 'https://peanut.me/en/card-privacy')
+        expect(accountPrivacy).toHaveAttribute('target', '_blank')
     })
 
     it('shows the checking notice and disables the CTA while settling after return', () => {
@@ -547,7 +598,7 @@ describe('ApplicationStatusScreen — rainHosted remediation kinds and settle wi
         )
         expect(screen.getByTestId('hosted-still-pending')).toHaveTextContent(en.card.status.hostedStillPending)
         expect(screen.queryByTestId('hosted-settling')).not.toBeInTheDocument()
-        const button = screen.getByRole('button', { name: en.kyc.continueVerification })
+        const button = screen.getByRole('button', { name: en.common.continue })
         expect(button).toBeEnabled()
         fireEvent.click(button)
         expect(onStart).toHaveBeenCalledTimes(1)
@@ -561,6 +612,6 @@ describe('ApplicationStatusScreen — rainHosted remediation kinds and settle wi
                 onContactSupport={jest.fn()}
             />
         )
-        expect(screen.getByRole('button', { name: new RegExp(en.card.acceptCardTerms) })).toBeDisabled()
+        expect(screen.getByRole('button', { name: new RegExp(en.common.continue) })).toBeDisabled()
     })
 })

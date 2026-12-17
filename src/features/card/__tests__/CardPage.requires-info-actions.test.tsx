@@ -72,8 +72,9 @@ jest.mock('@/hooks/useRainCardOverview', () => ({
         error: null,
     }),
 }))
+let mockCardState: 'requires-info' | 'rejected' = 'requires-info'
 jest.mock('@/components/Card/cardState.utils', () => ({
-    computeCardState: () => 'requires-info',
+    computeCardState: () => mockCardState,
     findActiveCard: () => undefined,
 }))
 jest.mock('@/components/Card/cardApply.utils', () => ({ pollUntilApplyAdvances: jest.fn(), pollUntilReady: jest.fn() }))
@@ -260,6 +261,7 @@ async function settle(): Promise<void> {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockCardState = 'requires-info'
     mockHostedState = { isStarting: false, isSettling: false, stillPendingAfterReturn: false, error: null }
     mockFetch.mockReset()
     mockSelfHeal.mockReset()
@@ -562,7 +564,7 @@ describe("Rain's selfie-and-ID ask (needsVerification) on the card", () => {
 })
 
 describe('Rain hosted remediation kinds and settle window on /card (TASK-26087)', () => {
-    it('wires taskPending and onRefresh into useHostedVerification for rain-hosted', () => {
+    it('wires taskPending, isLoading, and onRefresh into useHostedVerification for rain-hosted', () => {
         const rainPoa: NextAction = {
             key: 'rain-hosted',
             kind: 'rain-hosted',
@@ -574,7 +576,7 @@ describe('Rain hosted remediation kinds and settle window on /card (TASK-26087)'
         render()
         expect(mockUseHostedVerification).toHaveBeenCalledWith(
             'rain-hosted',
-            expect.objectContaining({ taskPending: true, onRefresh: expect.any(Function) })
+            expect.objectContaining({ taskPending: true, isLoading: false, onRefresh: expect.any(Function) })
         )
     })
 
@@ -593,7 +595,7 @@ describe('Rain hosted remediation kinds and settle window on /card (TASK-26087)'
         expect(mockSelfHeal).not.toHaveBeenCalled()
     })
 
-    it('renders additional_information and tos_not_accepted Rain hosted remediations with distinct copy', () => {
+    it('renders additional_information and tos_not_accepted Rain hosted remediations with consent links and Continue CTA', () => {
         const additionalInfo: NextAction = {
             key: 'rain-hosted',
             kind: 'rain-hosted',
@@ -603,8 +605,8 @@ describe('Rain hosted remediation kinds and settle window on /card (TASK-26087)'
         mockCardReason = { code: 'additional_information', userMessage: 'Additional information needed.' }
         setCapabilities({ cardActions: [additionalInfo] })
         const { rerender } = render()
-        expect(screen.getByText('Our card partner needs a few more details.')).toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: 'Continue verification' }))
+        expect(screen.getByText('The card issuer needs a few more details.')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
         expect(mockHostedStart).toHaveBeenCalledTimes(1)
 
         const tosAction: NextAction = {
@@ -616,8 +618,13 @@ describe('Rain hosted remediation kinds and settle window on /card (TASK-26087)'
         mockCardReason = { code: 'tos_not_accepted', userMessage: 'Terms not accepted.' }
         setCapabilities({ cardActions: [tosAction] })
         rerender(<CardPage />)
-        expect(screen.getByText("Accept our card partner's terms to continue.")).toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: 'Accept card terms' }))
+        expect(screen.getByText("Accept the card issuer's terms to continue.")).toBeInTheDocument()
+        expect(screen.getByTestId('card-terms-card')).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Card Terms (International)' })).toHaveAttribute(
+            'href',
+            'https://peanut.me/en/card-terms-international'
+        )
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
         expect(mockHostedStart).toHaveBeenCalledTimes(2)
     })
 
@@ -640,5 +647,29 @@ describe('Rain hosted remediation kinds and settle window on /card (TASK-26087)'
         rerender(<CardPage />)
         expect(screen.getByTestId('hosted-still-pending')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Upload proof of address' })).toBeEnabled()
+    })
+
+    it('does not leak a stale rainHostedError once rain-hosted action disappears', () => {
+        mockHostedState.error = "We couldn't start the verification. Please try again in a moment."
+        setCapabilities({ cardActions: [identityRestart] })
+        mockCardReason = RAIN_IDENTITY_ASK
+        render()
+        expect(screen.queryByText(mockHostedState.error)).not.toBeInTheDocument()
+    })
+
+    it('does not render rainHosted settle notice or CTA on the terminal rejected screen', () => {
+        const rainPoa: NextAction = {
+            key: 'rain-hosted',
+            kind: 'rain-hosted',
+            purpose: 'rain-card',
+            requirementKey: 'proof_of_address',
+        }
+        mockCardState = 'rejected'
+        mockHostedState.isSettling = true
+        mockCardReason = { code: 'card_rejected', userMessage: 'Application rejected.' }
+        setCapabilities({ cardActions: [rainPoa] })
+        render()
+        expect(screen.queryByTestId('hosted-settling')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Upload proof of address/ })).not.toBeInTheDocument()
     })
 })
