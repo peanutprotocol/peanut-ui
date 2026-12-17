@@ -23,12 +23,10 @@ import { BadgeDetailDrawer } from './BadgeDetailDrawer'
 import { BadgeImage } from './BadgeImage'
 import { BadgeMysteryTile } from './BadgeMysteryTile'
 import { buildBadgeCollection, type BadgeView } from './badge.types'
-import { getBadgeIcon } from './badge.utils'
-import { useBadgeCopy } from './useBadgeCopy'
+import { getBadgeDescription, getBadgeDisplayName, getBadgeIcon } from './badge.utils'
 
 export const Badges = () => {
     const t = useTranslations('badges')
-    const badgeCopy = useBadgeCopy()
     const locale = useLocale()
     const onBack = useSafeBack('/settings')
     const { user: authUser, fetchUser } = useAuth()
@@ -58,16 +56,13 @@ export const Badges = () => {
 
     const badges = useMemo(
         () =>
-            buildBadgeCollection(displayableBadges(authUser?.user?.badges || []), catalog.data || []).map((badge) => {
-                const copy = badgeCopy(badge.code, badge.name, badge.description)
-                return {
-                    ...badge,
-                    name: copy.name,
-                    description: copy.description || '',
-                    logo: getBadgeIcon(badge.code, badge.iconUrl),
-                }
-            }),
-        [authUser?.user?.badges, badgeCopy, catalog.data]
+            buildBadgeCollection(displayableBadges(authUser?.user?.badges || []), catalog.data || []).map((badge) => ({
+                ...badge,
+                name: getBadgeDisplayName(badge.code, badge.name),
+                description: getBadgeDescription(badge.description) || '',
+                logo: getBadgeIcon(badge.code, badge.iconUrl),
+            })),
+        [authUser?.user?.badges, catalog.data]
     )
 
     const unlockText = (unlock?: BadgeUnlockRequirement) => {

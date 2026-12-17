@@ -47,7 +47,7 @@ export function RewardsCircleScreen() {
     const [listOpen, setListOpen] = useState(false)
     const [friend, setFriend] = useState<InvitedFriend | null>(null)
     const panZoom = usePanZoom()
-    const { query, noUser, retry } = useRewards()
+    const { query, noUser, retry } = useRewards({ refresh: true })
     const { data, isPending, isError } = query
 
     if (isError || noUser) return <RewardsLoadFailed title={t('yourCircle')} onPrev={onBack} onRetry={retry} />

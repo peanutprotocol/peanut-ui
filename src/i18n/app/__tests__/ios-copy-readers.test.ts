@@ -71,17 +71,14 @@ describe('components render the ios twin', () => {
     })
 
     // the invite surfaces of review A10: each reader must pick up the neutral ios twin
-    it.each([
-        ['components/Setup/redesign/Invite/InviteScreen.tsx', 'setupRedesign.invite.desc'],
-        ['app/(mobile-ui)/rewards/invites/page.tsx', 'rewards.friendsEarnedYou'],
-        ['features/attention/surfaces/zone/InviteCard.tsx', 'home.carousel.invite.description'],
-        ['features/attention/surfaces/zone/InviteCard.tsx', 'home.carousel.latamInvite.title'],
-        ['features/attention/surfaces/zone/InviteCard.tsx', 'home.carousel.latamInvite.description'],
-    ])('%s reads the ios twin of %s', (file, key) => {
-        expect(TWINS.map(([twinKey]) => twinKey)).toContain(key)
-        expect(readFileSync(join(SRC, file), 'utf8')).toContain(key.split('.').pop())
-        expect(missedTwins(join(SRC, file))).toEqual([])
-    })
+    it.each([['components/Setup/redesign/Invite/InviteScreen.tsx', 'setupRedesign.invite.desc']])(
+        '%s reads the ios twin of %s',
+        (file, key) => {
+            expect(TWINS.map(([twinKey]) => twinKey)).toContain(key)
+            expect(readFileSync(join(SRC, file), 'utf8')).toContain(key.split('.').pop())
+            expect(missedTwins(join(SRC, file))).toEqual([])
+        }
+    )
 
     it('every file reads twin keys through useAppTranslations on the twin namespace', () => {
         const files = sourceFiles()

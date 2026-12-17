@@ -29,6 +29,7 @@ import { PixWithdrawForm } from '@/features/pix/components/PixWithdrawForm'
 import type { PixDeposit, PixWithdrawDisplay } from '@/services/pix'
 import { pixDepositQueryKey } from '@/features/pix/pixDepositCode'
 import { useQueryClient } from '@tanstack/react-query'
+import { PEANUT_API_URL } from '@/constants/general.consts'
 import { DEMO_PIX_BR_CODE } from '@/constants/demo-data'
 import { useTranslations } from 'next-intl'
 import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFlowContext'
@@ -1138,7 +1139,7 @@ export const SURFACES: Record<string, Surface> = {
                 code="BETA_TESTER"
                 title="Beta Tester"
                 description="You broke things so others don't have to."
-                logo="/badges/beta_tester.svg"
+                logo={`${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`}
             />
         ),
     },
@@ -1152,7 +1153,7 @@ export const SURFACES: Record<string, Surface> = {
                     code: 'first-invite',
                     name: 'First Invite',
                     description: 'You invited your first friend to Peanut.',
-                    iconUrl: '/badges/first-invite.webp',
+                    iconUrl: `${PEANUT_API_URL}/badges/art/first_invite.541be43d82b9.svg`,
                     earnedAt: '2026-08-01T10:00:00.000Z',
                 }}
             />

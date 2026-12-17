@@ -70,7 +70,6 @@ jest.mock('@/components/Global/NavHeader', () => {
     }
 })
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
-jest.mock('@/features/rewards/RewardsPage', () => ({ RewardsPage: () => <div data-testid="todays-rewards" /> }))
 
 import RewardsRoute from '../page'
 import RewardsFriendsRoute from '../friends/page'
@@ -102,80 +101,28 @@ beforeEach(() => {
     localStorage.clear()
 })
 
-/** the api's answer for a user who stays on the rewards screen of before */
-const OFF: RewardsResponse = { ...REWARDS_EXAMPLE, rewardsV3Screen: false }
-
-describe('/rewards: the api decides which rewards screen a user sees (R017)', () => {
-    it('shows the loading state, not the old screen, until GET /rewards answers, then the old screen when the api says so', async () => {
-        mockFixture = null
-        renderRoute(OFF)
-        expect(screen.queryByTestId('todays-rewards')).not.toBeInTheDocument()
-        expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
-        expect(screen.queryByTestId('rewards-balance')).not.toBeInTheDocument()
-    })
-
-    it('a user whose balance moved gets the new screen with no fixture and no PostHog read', async () => {
+describe('/rewards: renders the rewards screen directly with no PostHog read', () => {
+    it('renders the rewards screen with no fixture and no PostHog read', async () => {
         mockFixture = null
         renderRoute(REWARDS_CUTOVER_MOST_UNCLAIMED.after)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$265.97')).toBeInTheDocument()
-        expect(screen.queryByTestId('todays-rewards')).not.toBeInTheDocument()
         expect(mockFlagRead).not.toHaveBeenCalled()
     })
 
-    const renderFailing = (Route = RewardsRoute) => {
+    it.each([
+        ['/rewards', RewardsRoute],
+        ['/rewards/friends', RewardsFriendsRoute],
+        ['/rewards/friends/circle', RewardsCircleRoute],
+    ])('%s shows the load failure when GET /rewards fails', async (_route, Route) => {
         mockFixture = null
         mockGetRewards.mockRejectedValue(new Error('down'))
-        return renderWithIntl(
+        renderWithIntl(
             <QueryClientProvider client={client()}>
                 <Route />
             </QueryClientProvider>
         )
-    }
-
-    // round 2 (Hugo): an api failure must not take the old rewards screen away from the users still on it
-    it.each([
-        ['/rewards', RewardsRoute],
-        ['/rewards/friends', RewardsFriendsRoute],
-    ])(
-        '%s falls back to the old screen when GET /rewards fails for a user not known to be on the new one',
-        async (_route, Route) => {
-            renderFailing(Route)
-            expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
-            expect(screen.queryByText('Rewards did not load.')).not.toBeInTheDocument()
-        }
-    )
-
-    it('keeps the load failure, never the old screen, for a user this device last saw on the new screen: the old screen would read $0.00 for a moved balance', async () => {
-        mockFixture = null
-        const { unmount } = renderRoute(REWARDS_CUTOVER_MOST_UNCLAIMED.after)
-        await screen.findByTestId('rewards-balance')
-        unmount()
-        renderFailing()
         expect(await screen.findByText('Rewards did not load.')).toBeInTheDocument()
-        expect(screen.queryByTestId('todays-rewards')).not.toBeInTheDocument()
-    })
-
-    it('forgets the new screen once the api puts the user back on the old one', async () => {
-        mockFixture = null
-        renderRoute(REWARDS_CUTOVER_MOST_UNCLAIMED.after).unmount()
-        const { unmount } = renderRoute(OFF)
-        await screen.findByTestId('todays-rewards')
-        unmount()
-        renderFailing()
-        expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
-    })
-
-    it('a rewards-v3- fixture shows the new screen whatever the api says, for previews', async () => {
-        renderRoute(OFF)
-        expect(await screen.findByTestId('rewards-balance')).toBeInTheDocument()
-        expect(screen.queryByTestId('todays-rewards')).not.toBeInTheDocument()
-    })
-
-    it("keeps today's screen for any other fixture", async () => {
-        mockFixture = 'rewards'
-        renderRoute(OFF)
-        expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
     })
 })
 
@@ -481,12 +428,6 @@ describe('circle of friends on /rewards/friends', () => {
 })
 
 describe('Your circle on /rewards/friends/circle', () => {
-    it("shows today's rewards when the api keeps this user on it and no rewards-v3 fixture runs", async () => {
-        mockFixture = null
-        renderRoute(OFF, RewardsCircleRoute)
-        expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
-    })
-
     it("shows what the user earned this season, the circle and the friends' count", async () => {
         renderRoute(REWARDS_EXAMPLE, RewardsCircleRoute)
         expect(await screen.findByRole('heading', { name: 'Your circle' })).toBeInTheDocument()
@@ -786,12 +727,6 @@ describe('people invited preview', () => {
 })
 
 describe('/rewards/friends', () => {
-    it("shows today's rewards when the api keeps this user on it and no rewards-v3 fixture runs", async () => {
-        mockFixture = null
-        renderRoute({ ...REWARDS_CIRCLE_CROWDED, rewardsV3Screen: false }, RewardsFriendsRoute)
-        expect(await screen.findByTestId('todays-rewards')).toBeInTheDocument()
-    })
-
     it('shows the circle above every friend under People invited', async () => {
         renderRoute(REWARDS_CIRCLE_CROWDED, RewardsFriendsRoute)
         expect(within(await screen.findByTestId('rewards-friends')).getAllByRole('button')).toHaveLength(220)

@@ -9,6 +9,7 @@
 // responses were checked against production on 2026-04-16. That file is gone;
 // this registry replaced it.
 
+import { PEANUT_API_URL } from '@/constants/general.consts'
 import { FALLBACK_FEE_SCHEDULE } from '@/features/rates-fees/rates-fees.utils'
 import { OPEN_DIALOG, HOME_ADD_DRAWER_CHECKPOINT, type Fixture } from './types'
 import ATTENTION_POLICY from '@/features/attention/catalogue.generated.json'
@@ -1149,30 +1150,6 @@ const INVITES_ONE = {
         totalLifetimeEarnedUsd: 0.5,
         totalPendingUsd: 0,
     },
-}
-
-// A friend who never finished signup: no username and no name (TASK-24036).
-const INVITES_WITH_UNNAMED = {
-    invitees: [
-        ...INVITES_ONE.invitees,
-        {
-            inviteeId: 'fixture-invitee-unnamed',
-            username: null,
-            fullName: null,
-            avatarKey: null,
-            invitedAt: '2026-10-20T10:00:00.000Z',
-            kycStatus: null,
-            kycVerified: false,
-            directPoints: 0,
-            totalPoints: 0,
-            contributedPoints: 0,
-            hasInvitedOthers: false,
-            inviteesCount: 0,
-            showFullName: false,
-            lifetimeEarnedUsd: 0,
-        },
-    ],
-    summary: { ...INVITES_ONE.summary, pendingInvites: 1, totalInvites: 2 },
 }
 
 // an activated user who has seen the activation celebration, so nothing activation-gated opens over the screen
@@ -2732,7 +2709,7 @@ const ALICE_BETA_TESTER_BADGE = {
     name: 'Beta Tester',
     description: null,
     publicDescription: "They're in the lab with us. Early enough to be part of the experiment.",
-    iconUrl: '/badges/beta_tester.svg',
+    iconUrl: `${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`,
     isActive: true,
 }
 const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
@@ -4661,19 +4638,6 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
         completeResponses: ['GET /rewards'],
-    },
-    'rewards-invites': {
-        route: '/rewards/invites',
-        about: 'Invite list with one verified friend.',
-        responses: {
-            'GET /points/invites': INVITES_ONE,
-            'GET /rewards': { ...REWARDS_SCREEN_DEFAULT, rewardsV3Screen: false },
-        },
-    },
-    'rewards-invites-unnamed': {
-        route: '/rewards/invites',
-        about: 'Invite list with a friend who never finished signup: no name, no profile link.',
-        responses: { 'GET /points/invites': INVITES_WITH_UNNAMED },
     },
     badges: {
         route: '/badges',
@@ -7399,11 +7363,6 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /points': { totalPoints: 0, directPoints: 0, transitivePoints: 0, currentTier: 0 },
         },
     },
-    'empty-invites': {
-        route: '/rewards/invites',
-        about: 'Nobody invited yet.',
-        responses: { 'GET /points/invites': { invitees: [], summary: { totalInvited: 0, totalPointsEarned: 0 } } },
-    },
     'empty-accounts': {
         route: '/withdraw',
         about: 'Withdraw with no saved bank account — the add-account path.',
@@ -7667,7 +7626,7 @@ export const FIXTURES: Record<string, Fixture> = {
                             code: 'BUG_WHISPERER',
                             name: 'Bug Whisperer',
                             description: 'You found a real bug, reported it, and stayed. We owe you a beer.',
-                            iconUrl: '/badges/bug_whisperer.svg',
+                            iconUrl: `${PEANUT_API_URL}/badges/art/bug_whisperer.3cb3957b724b.svg`,
                             color: null,
                             earnedAt: '2026-08-30T12:00:00.000Z',
                             isVisible: true,

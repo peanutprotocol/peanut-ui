@@ -674,8 +674,6 @@ module.exports = [
             'src/components/Card/{CardLimitsScreen,YourCardScreen,PhysicalCardScreen,CardLimitEditDrawer}.tsx',
             'src/components/TransactionDetails/provider-rows/{CardAdjustmentNotice,CardPaymentRows}.tsx',
             'src/components/Profile/views/MethodLimits.tsx',
-            'src/components/Points/InviteePointsBadge.tsx',
-            'src/features/rewards/RewardsPage.tsx',
             'src/components/ExchangeRate/index.tsx',
             'src/components/Global/NetworkFeeRow/index.tsx',
             'src/features/withdraw/views/WithdrawBankReviewView.tsx',

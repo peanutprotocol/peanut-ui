@@ -76,7 +76,7 @@ export function RewardsV3Screen() {
     const [lastSeasonOpen, setLastSeasonOpen] = useState(false)
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
 
-    const { query, noUser, retry } = useRewards()
+    const { query, noUser, retry } = useRewards({ refresh: true })
     const { data, isPending, isError } = query
 
     if (isError || noUser) return <RewardsLoadFailed title={t('title')} onPrev={onBack} onRetry={retry} />

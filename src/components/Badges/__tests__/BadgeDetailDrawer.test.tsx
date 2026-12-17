@@ -47,7 +47,7 @@ jest.mock('@/components/Avatar/useAvatarArt', () => ({ useAvatarArt: () => mockA
 
 const onClose = jest.fn()
 
-function renderModal(locale: 'en' | 'pt-BR') {
+function renderModal(locale: 'en' | 'pt-BR', shareLine?: string) {
     const messages = locale === 'en' ? en : ptBR
 
     return render(
@@ -58,7 +58,8 @@ function renderModal(locale: 'en' | 'pt-BR') {
                 code="CARD_FIRST_SWIPE"
                 title="First Swipe"
                 description="First swipe badge"
-                logo="/badges/happy_card.svg"
+                shareLine={shareLine}
+                logo="https://api.peanut.me/badges/art/happy_card.5e4c75ae4e3b.svg"
             />
         </NextIntlClientProvider>
     )
@@ -73,7 +74,7 @@ function renderLockedModal(code = 'FIRST_INVITE') {
                 code={code}
                 title="First Invite"
                 description="Invite a friend"
-                logo="/badges/first_invite.svg"
+                logo="https://api.peanut.me/badges/art/first_invite.541be43d82b9.svg"
                 earned={false}
                 unlockText="Invite one friend who joins Peanut."
             />
@@ -87,8 +88,8 @@ beforeEach(() => {
 })
 
 describe('BadgeDetailDrawer', () => {
-    it('shares bespoke English copy with the signed-in user profile and closes on success', async () => {
-        renderModal('en')
+    it('shares api shareLine copy with the signed-in user profile and closes on success', async () => {
+        renderModal('en', 'Just put my Peanut card to work for the first time 💳')
 
         expect(screen.getByRole('button', { name: en.badges.shareAchievement })).toBeInTheDocument()
         const shareProps = mockShareButton.mock.calls[0][0]
