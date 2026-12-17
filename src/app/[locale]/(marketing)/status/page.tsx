@@ -1,8 +1,7 @@
 import type { Metadata } from 'next'
 import { statusFeedOrigin } from './feed'
-import { generateMetadata as metadataHelper } from '@/app/metadata'
+import { hubMetadata } from '@/lib/seo/hub'
 import { getTranslations } from '@/i18n'
-import { getAlternates, localizedPath } from '@/i18n/config'
 import { DEFAULT_LOCALE, type Locale } from '@/i18n/types'
 import { Hero } from '@/components/Marketing/mdx/Hero'
 import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
@@ -42,22 +41,17 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: L
     const { locale } = await params
     const resolved = locale ?? DEFAULT_LOCALE
     const i18n = getTranslations(resolved)
-    const canonical = localizedPath('status', resolved)
-
-    return {
-        ...metadataHelper({
-            locale: resolved,
-            title: i18n.statusMetaTitle,
-            description: i18n.statusPageSubtitle,
-            canonical,
-            // Branded card rather than the generic marketing image: this link
-            // gets pasted into chats during an incident, and the unfurl is the
-            // first thing anyone reads.
-            dynamicOg: true,
-            ogSubtitle: i18n.statusPageSubtitle,
-        }),
-        alternates: { canonical, languages: getAlternates('status') },
-    }
+    return hubMetadata({
+        locale: resolved,
+        route: 'status',
+        title: i18n.statusMetaTitle,
+        description: i18n.statusPageSubtitle,
+        // Branded card rather than the generic marketing image: this link
+        // gets pasted into chats during an incident, and the unfurl is the
+        // first thing anyone reads.
+        dynamicOg: true,
+        ogSubtitle: i18n.statusPageSubtitle,
+    })
 }
 
 async function loadSummary(): Promise<StatusSummary | null> {

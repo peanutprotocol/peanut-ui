@@ -16,7 +16,7 @@ jest.mock('@/constants/general.consts', () => ({
 }))
 
 import { metadata as lpMetadata } from '../lp/layout'
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '@/i18n/types'
+import { DEFAULT_LOCALE, FULL_SITE_LOCALES } from '@/i18n/types'
 import { generateMetadata as statusMetadata } from '../[locale]/(marketing)/status/page'
 import { landingMetadata } from '@/lib/seo/landing'
 import { starLpMetadata } from '@/components/Marketing/StarLp/starLpMetadata'
@@ -62,13 +62,19 @@ describe('route metadata ownership', () => {
         expect(rootMetadata.robots).toEqual({ index: false, follow: false })
     })
 
-    it.each(SUPPORTED_LOCALES)('lets the public %s status page inherit the root indexing policy', async (locale) => {
+    it.each(FULL_SITE_LOCALES)('lets the public %s status page inherit the root indexing policy', async (locale) => {
         const metadata = await statusMetadata({ params: Promise.resolve({ locale }) })
 
         expect(metadata.robots).toBeUndefined()
         expect(metadata.alternates?.languages).not.toHaveProperty('zh-Hans')
         expect(metadata.alternates?.canonical).toBe(`/${locale}/status`)
         expect(metadata.alternates?.languages).toMatchObject({ en: 'https://peanut.me/en/status' })
+    })
+
+    it('keeps the Chinese status fallback out of search', async () => {
+        const metadata = await statusMetadata({ params: Promise.resolve({ locale: 'zh-hans' as const }) })
+        expect(metadata.robots).toMatchObject({ index: false })
+        expect(metadata.alternates?.canonical).toBe('/en/status')
     })
 
     it('lets public landing leaves own their canonical URLs', () => {

@@ -1,12 +1,18 @@
 /** @jest-environment node */
 import fs from 'node:fs'
 import { join, relative } from 'node:path'
+import { generateMetadata as contentMetadata } from '@/app/[locale]/(marketing)/content/page'
+import { generateMetadata as storiesMetadata } from '@/app/[locale]/(marketing)/stories/page'
 import { generateMetadata as helpArticleMetadata } from '@/app/[locale]/(marketing)/help/[slug]/page'
 import { generateMetadata as pricingMetadata } from '@/app/[locale]/(marketing)/pricing/page'
 import { generateMetadata as helpMetadata } from '@/app/[locale]/(marketing)/help/page'
 
 jest.mock('@/constants/general.consts', () => ({ BASE_URL: 'https://peanut.me' }))
 jest.mock('@/components/Marketing/ContentPage', () => ({}))
+jest.mock('@/components/Marketing/ContentLanding', () => ({}))
+jest.mock('@/components/Marketing/ContentLinkRow', () => ({}))
+jest.mock('@/components/Marketing/ContentGuideList', () => ({}))
+jest.mock('@/components/Global/EmptyStates/EmptyState', () => ({}))
 jest.mock('@/components/Marketing/HelpLanding', () => ({}))
 jest.mock('@/components/Marketing/mdx/Hero', () => ({}))
 jest.mock('@/components/0_Bruddle/ListItem', () => ({}))
@@ -45,6 +51,7 @@ it.each(['en', 'zh-hans'])('emits reciprocal published alternates from %s', asyn
         ['help/example', await helpArticleMetadata({ params })],
         ['pricing', await pricingMetadata({ params })],
     ] as const) {
+        expect(metadata.robots).toBeUndefined()
         expect(metadata.alternates).toMatchObject({
             canonical: `/${locale}/${path}`,
             languages: {
@@ -60,4 +67,16 @@ it.each(['draft', 'missing'])('keeps %s translations out of hreflang and canonic
     expect(metadata.alternates?.canonical).toBe(`/en/help/${slug}`)
     expect(metadata.alternates?.languages).not.toHaveProperty('zh-Hans')
     expect(metadata.openGraph?.locale).toBe('en_US')
+})
+
+it('keeps untranslated directories out of search even when reached through the language picker', async () => {
+    const params = Promise.resolve({ locale: 'zh-hans' })
+    for (const [path, metadata] of [
+        ['content', await contentMetadata({ params })],
+        ['stories', await storiesMetadata({ params })],
+    ] as const) {
+        expect(metadata.robots).toMatchObject({ index: false })
+        expect(metadata.alternates?.canonical).toBe(`/en/${path}`)
+        expect(metadata.alternates?.languages).not.toHaveProperty('zh-Hans')
+    }
 })

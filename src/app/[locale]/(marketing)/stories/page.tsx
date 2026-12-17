@@ -1,6 +1,6 @@
 import { type Metadata } from 'next'
-import { generateMetadata as metadataHelper } from '@/app/metadata'
-import { SUPPORTED_LOCALES, getAlternates, isValidLocale } from '@/i18n/config'
+import { hubMetadata } from '@/lib/seo/hub'
+import { SUPPORTED_LOCALES, isValidLocale } from '@/i18n/config'
 import { getTranslations } from '@/i18n'
 import { notFound } from 'next/navigation'
 import { ContentPage } from '@/components/Marketing/ContentPage'
@@ -24,18 +24,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const { locale } = await params
     if (!isValidLocale(locale)) return {}
 
-    return {
-        ...metadataHelper({
-            locale,
-            title: `${getTranslations(locale).storiesTitle} | Peanut`,
-            description: getTranslations(locale).storiesSubtitle,
-            canonical: `/${locale}/stories`,
-        }),
-        alternates: {
-            canonical: `/${locale}/stories`,
-            languages: getAlternates('stories'),
-        },
-    }
+    return hubMetadata({
+        locale,
+        route: 'stories',
+        title: `${getTranslations(locale).storiesTitle} | Peanut`,
+        description: getTranslations(locale).storiesSubtitle,
+    })
 }
 
 export default async function StoriesIndexPage({ params }: PageProps) {

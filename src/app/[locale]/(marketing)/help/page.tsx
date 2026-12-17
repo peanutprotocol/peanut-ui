@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import { type Metadata } from 'next'
-import { generateMetadata as metadataHelper } from '@/app/metadata'
-import { SUPPORTED_LOCALES, isValidLocale, getAlternatesFor } from '@/i18n/config'
+import { hubMetadata } from '@/lib/seo/hub'
+import { SUPPORTED_LOCALES, isValidLocale } from '@/i18n/config'
 import { getTranslations } from '@/i18n'
 import {
     helpHubLocales,
@@ -56,18 +56,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const page = readSingletonContent<HelpFrontmatter>('help', locale)
     const metadata = isPublished(page) ? page?.frontmatter : undefined
 
-    return {
-        ...metadataHelper({
-            locale,
-            title: metadata?.title ?? `${i18n.helpCenter} | Peanut`,
-            description: metadata?.description ?? i18n.helpCenterDescription,
-            canonical: `/${locale}/help`,
-        }),
-        alternates: {
-            canonical: `/${locale}/help`,
-            languages: getAlternatesFor(helpHubLocales(), 'help'),
-        },
-    }
+    return hubMetadata({
+        locale,
+        route: 'help',
+        locales: helpHubLocales(),
+        title: metadata?.title ?? `${i18n.helpCenter} | Peanut`,
+        description: metadata?.description ?? i18n.helpCenterDescription,
+    })
 }
 
 const SKELETON_ROWS = 3

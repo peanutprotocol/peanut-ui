@@ -86,11 +86,6 @@ export function getAlternatesFor(
     return alternates
 }
 
-/** Built-in routes without authored translations use the full-site languages. */
-export function getAlternates(route: RouteSlug, ...segments: string[]): Record<string, string> {
-    return getAlternatesFor(FULL_SITE_LOCALES, route, ...segments)
-}
-
 /** getAlternatesFor for bare paths (hub pages at /{locale}/{country}) */
 export function getBareAlternatesFor(locales: readonly Locale[], ...segments: string[]): Record<string, string> {
     const alternates: Record<string, string> = {
