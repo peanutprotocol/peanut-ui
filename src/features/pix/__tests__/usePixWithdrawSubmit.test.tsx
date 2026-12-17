@@ -1486,6 +1486,7 @@ describe('usePixWithdrawSubmit', () => {
 
     describe('cancelling an unsigned withdrawal on leave (TASK-26007)', () => {
         const cancelError = () => Object.assign(new Error('User cancelled'), { name: 'NotAllowedError' })
+        beforeEach(() => localStorage.clear())
 
         it('does not cancel while the user stays on screen to retry, and cancels once on cancelUnsigned + unmount', async () => {
             mockInit.mockResolvedValue(initResponse())
@@ -1499,15 +1500,61 @@ describe('usePixWithdrawSubmit', () => {
             expect(result.current.canSignOpened).toBe(true)
             expect(mockCancelWithdrawal).not.toHaveBeenCalled()
 
-            // Explicit leave cancels once with keepalive; subsequent unmount is deduped.
+            // Explicit leave cancels once with keepalive and resets canSignOpened; subsequent unmount is deduped.
             act(() => {
                 result.current.cancelUnsigned()
+            })
+            expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+            expect(mockCancelWithdrawal).toHaveBeenCalledWith('w1', { keepalive: true })
+            expect(result.current.phase).toBe('idle')
+            expect(result.current.canSignOpened).toBe(false)
+
+            unmount()
+            expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+        })
+
+        it('cancels on pagehide (tab close / hard reload) and dedupes subsequent unmount', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            mockSendTransactions.mockRejectedValueOnce(cancelError())
+            const { result, unmount } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            act(() => {
+                window.dispatchEvent(new Event('pagehide'))
             })
             expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
             expect(mockCancelWithdrawal).toHaveBeenCalledWith('w1', { keepalive: true })
 
             unmount()
             expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+        })
+
+        it('cancels an in-flight openWithdrawal when cancelUnsigned runs mid-starting (Back to PixKeyStep)', async () => {
+            let resolveOpen!: (value: unknown) => void
+            mockInit.mockReturnValue(new Promise((resolve) => (resolveOpen = resolve)))
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            let pending!: Promise<void>
+            act(() => {
+                pending = result.current.submit(REQUEST, display)
+            })
+            expect(result.current.phase).toBe('starting')
+
+            act(() => {
+                result.current.cancelUnsigned()
+            })
+            expect(result.current.phase).toBe('idle')
+
+            await act(async () => {
+                resolveOpen(initResponse())
+                await pending
+            })
+            expect(mockSendTransactions).not.toHaveBeenCalled()
+            expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+            expect(mockCancelWithdrawal).toHaveBeenCalledWith('w1', { keepalive: true })
+            expect(result.current.phase).toBe('idle')
         })
 
         it('keeps same-screen retry signing the same opened withdrawal without cancelling', async () => {

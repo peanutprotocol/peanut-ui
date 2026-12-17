@@ -73,6 +73,7 @@ export type WithdrawSubmitEvent =
     | { type: 'MINED' }
     | { type: 'SUBMITTED'; intentId: string | null }
     | { type: 'NO_RECEIPT' }
+    | { type: 'CANCEL_UNSIGNED' }
 
 export const INITIAL_WITHDRAW_SUBMIT: WithdrawSubmitState = { phase: 'idle', error: null }
 
@@ -98,6 +99,8 @@ export function withdrawSubmitReducer(state: WithdrawSubmitState, event: Withdra
                     return { phase: 'reconfirm', withdrawal: event.withdrawal }
                 case 'SIGN_START':
                     return { phase: 'signing', withdrawal: event.withdrawal, resigned: false }
+                case 'CANCEL_UNSIGNED':
+                    return INITIAL_WITHDRAW_SUBMIT
                 default:
                     return state
             }
@@ -107,10 +110,13 @@ export function withdrawSubmitReducer(state: WithdrawSubmitState, event: Withdra
                     return { phase: 'signing', withdrawal: state.withdrawal, resigned: false }
                 case 'QUOTE_EXPIRED':
                     return stopped(state.withdrawal, event.error)
+                case 'CANCEL_UNSIGNED':
+                    return INITIAL_WITHDRAW_SUBMIT
                 default:
                     return state
             }
         case 'opened':
+            if (event.type === 'CANCEL_UNSIGNED') return state.unsigned ? INITIAL_WITHDRAW_SUBMIT : state
             if (!state.resignable) return state
             switch (event.type) {
                 case 'SIGN_START':

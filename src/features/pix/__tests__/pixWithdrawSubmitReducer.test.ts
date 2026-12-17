@@ -77,6 +77,7 @@ const EVENTS: Record<WithdrawSubmitEvent['type'], WithdrawSubmitEvent> = {
     MINED: { type: 'MINED' },
     SUBMITTED: { type: 'SUBMITTED', intentId: 'w9' },
     NO_RECEIPT: { type: 'NO_RECEIPT' },
+    CANCEL_UNSIGNED: { type: 'CANCEL_UNSIGNED' },
 }
 
 // Every transition. A (state, event) pair missing here must leave the state unchanged.
@@ -103,6 +104,7 @@ const TRANSITIONS: Partial<Record<string, Partial<Record<WithdrawSubmitEvent['ty
             resigned: false,
             unsigned: true,
         },
+        CANCEL_UNSIGNED: INITIAL_WITHDRAW_SUBMIT,
     },
     reconfirm: {
         SIGN_START: { phase: 'signing', withdrawal, resigned: false },
@@ -114,11 +116,13 @@ const TRANSITIONS: Partial<Record<string, Partial<Record<WithdrawSubmitEvent['ty
             resigned: false,
             unsigned: true,
         },
+        CANCEL_UNSIGNED: INITIAL_WITHDRAW_SUBMIT,
     },
     // nothing is open at the provider: an expired lock leaves nothing to hold, and Confirm starts anew
     'reconfirm, not open yet': {
         SIGN_START: { phase: 'signing', withdrawal: unopened, resigned: false },
         QUOTE_EXPIRED: { phase: 'idle', error: 'expired' },
+        CANCEL_UNSIGNED: INITIAL_WITHDRAW_SUBMIT,
     },
     'opened, re-sign free': {
         SIGN_START: { phase: 'signing', withdrawal, resigned: true },
@@ -130,6 +134,10 @@ const TRANSITIONS: Partial<Record<string, Partial<Record<WithdrawSubmitEvent['ty
             resigned: false,
             unsigned: true,
         },
+        CANCEL_UNSIGNED: INITIAL_WITHDRAW_SUBMIT,
+    },
+    'opened, re-sign used': {
+        CANCEL_UNSIGNED: INITIAL_WITHDRAW_SUBMIT,
     },
     signing: {
         SENT_NOTHING: {

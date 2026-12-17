@@ -1674,5 +1674,74 @@ describe('usePixPayment: cancelling an unsigned QR payment on leave or amount ch
 
         rerender({ amountBrl: '40' })
         await waitFor(() => expect(mockCancelPayment).toHaveBeenCalledWith('pay-open-1', { keepalive: true }))
+
+        // Editing back to the original amount must use a rotated idempotencyKey so the backend
+        // opens a fresh payment instead of replaying the cancelled one into 409 PIX_PAYMENT_EXISTS.
+        mockOpen.mockResolvedValueOnce(opened(openDisplay, 'pay-open-2'))
+        mockSendTransactions.mockResolvedValueOnce({ receipt: { transactionHash: MINED, status: 'success', logs: [] } })
+        rerender({ amountBrl: '25' })
+        await waitFor(() => expect(result.current.reviewed).toEqual(openDisplay), { timeout: 3000 })
+        await act(async () => {
+            await result.current.pay()
+        })
+        expect(mockOpen).toHaveBeenCalledTimes(2)
+        expect(mockOpen.mock.calls[1][0].idempotencyKey).not.toBe(mockOpen.mock.calls[0][0].idempotencyKey)
+    })
+
+    it('cancels on pagehide and never cancels an intent already marked depositMaybeSent by another tab', async () => {
+        mockSendTransactions.mockRejectedValueOnce(cancelError())
+        const { result, unmount } = renderHook(
+            () =>
+                usePixPayment({
+                    brCode: FIXED_CODE,
+                    timestamp: '1',
+                    enabled: true,
+                    canStart: true,
+                    amountBrl: undefined,
+                    minimumBrl: '5',
+                }),
+            { wrapper: wrap }
+        )
+        await waitFor(() => expect(result.current.reviewed).toEqual(FIXED))
+
+        await act(async () => {
+            await result.current.pay()
+        })
+        act(() => {
+            window.dispatchEvent(new Event('pagehide'))
+        })
+        expect(mockCancelPayment).toHaveBeenCalledTimes(1)
+        expect(mockCancelPayment).toHaveBeenCalledWith('pay-1', { keepalive: true })
+        unmount()
+        expect(mockCancelPayment).toHaveBeenCalledTimes(1)
+
+        // Second tab opens a payment already marked depositMaybeSent in localStorage and unmounts mid-open:
+        mockCancelPayment.mockClear()
+        localStorage.setItem('pix-withdraw-sent:pay-other', '1')
+        let resolveOpen!: (value: unknown) => void
+        mockOpen.mockReturnValueOnce(new Promise((resolve) => (resolveOpen = resolve)))
+        const second = renderHook(
+            () =>
+                usePixPayment({
+                    brCode: FIXED_CODE,
+                    timestamp: '2',
+                    enabled: true,
+                    canStart: true,
+                    amountBrl: undefined,
+                    minimumBrl: '5',
+                }),
+            { wrapper: wrap }
+        )
+        await waitFor(() => expect(second.result.current.reviewed).toEqual(FIXED))
+        let pending!: Promise<void>
+        act(() => {
+            pending = second.result.current.pay()
+        })
+        second.unmount()
+        await act(async () => {
+            resolveOpen(opened(FIXED, 'pay-other'))
+            await pending
+        })
+        expect(mockCancelPayment).not.toHaveBeenCalled()
     })
 })

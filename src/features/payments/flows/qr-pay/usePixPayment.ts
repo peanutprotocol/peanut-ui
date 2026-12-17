@@ -320,21 +320,29 @@ export function usePixPayment({
         const target = explicitId ?? unsignedIntentIdRef.current
         if (!target) return
         if (unsignedIntentIdRef.current === target) unsignedIntentIdRef.current = null
-        if (cancelledIntentIdsRef.current.has(target)) return
+        if (depositMaybeSent(target) || cancelledIntentIdsRef.current.has(target)) return
         cancelledIntentIdsRef.current.add(target)
         void pixApi.cancelPayment(target, { keepalive: true }).catch(() => undefined)
     }, [])
 
     useEffect(() => {
         unmountedRef.current = false
+        const onPageHide = () => cancelUnsignedPayment()
+        window.addEventListener('pagehide', onPageHide)
         return () => {
+            window.removeEventListener('pagehide', onPageHide)
             unmountedRef.current = true
             cancelUnsignedPayment()
         }
     }, [cancelUnsignedPayment])
 
     useEffect(() => {
-        cancelUnsignedPayment()
+        if (unsignedIntentIdRef.current) {
+            cancelUnsignedPayment()
+            // Rotate the idempotency key so editing back to the previous amount opens a fresh
+            // payment instead of replaying the cancelled one into 409 PIX_PAYMENT_EXISTS.
+            setKeyGeneration((generation) => generation + 1)
+        }
         setError(null)
         setNotice(null)
         setHeld(null)
@@ -461,9 +469,10 @@ export function usePixPayment({
             finish('failed')
             moveTo('idle')
             if (code === API_ERROR_CODES.PIX_PAYMENT_EXISTS) {
-                // past its signature: this payment is read, never signed again
+                // past its signature: this payment is read, never signed or cancelled again
                 const existing = caught instanceof ApiError ? caught.intentId : undefined
                 if (existing) {
+                    if (unsignedIntentIdRef.current === existing) unsignedIntentIdRef.current = null
                     moveTo('unconfirmed')
                     void setIntentId(existing)
                     return
@@ -494,6 +503,7 @@ export function usePixPayment({
             // The API answers the same sign until a funding is reported, so another tab of this scan, or an
             // earlier attempt here, may already have sent a deposit for it: read that payment, never sign again.
             if (depositMaybeSent(opened.intentId)) {
+                if (unsignedIntentIdRef.current === opened.intentId) unsignedIntentIdRef.current = null
                 moveTo('unconfirmed')
                 void setIntentId(opened.intentId)
                 return false
@@ -504,6 +514,7 @@ export function usePixPayment({
                     extra: { intentId: opened.intentId, kind: opened.sign.kind },
                 })
                 cancelUnsignedPayment(opened.intentId)
+                setKeyGeneration((generation) => generation + 1)
                 finish('failed')
                 moveTo('idle')
                 setError(tPix('unavailable'))

@@ -92,14 +92,22 @@ export function PixWithdrawOutcome({
     const openedBy = pixProviderId(entry.data?.extraData?.provider) ?? (sent ? providerId : null)
     const outcome = pixWithdrawOutcome(phase, entry.data)
     const cancelledRef = useRef<string | null>(null)
+    // Only cancel on explicit abandonment (Try again / Done) of an Avenia withdrawal still awaiting
+    // signature: Manteca has no cancel route (409), already-ended rows need no cancel, and passive
+    // unmount must not cancel a withdrawal being signed on another device or blocked-storage browser.
     const cancelIfUnsigned = useCallback(() => {
-        if (outcome !== 'not-sent' || !intentId || cancelledRef.current === intentId) return
+        if (
+            outcome !== 'not-sent' ||
+            openedBy !== 'avenia-br' ||
+            entry.data?.extraData?.intentStatus !== 'AWAITING_USER_ACTION' ||
+            !intentId ||
+            depositMaybeSent(intentId) ||
+            cancelledRef.current === intentId
+        )
+            return
         cancelledRef.current = intentId
         void pixApi.cancelWithdrawal(intentId, { keepalive: true }).catch(() => undefined)
-    }, [intentId, outcome])
-    const cancelIfUnsignedRef = useRef(cancelIfUnsigned)
-    cancelIfUnsignedRef.current = cancelIfUnsigned
-    useEffect(() => () => cancelIfUnsignedRef.current(), [])
+    }, [entry.data?.extraData?.intentStatus, intentId, openedBy, outcome])
     const handleStartAgain = () => {
         cancelIfUnsigned()
         onStartAgain()
