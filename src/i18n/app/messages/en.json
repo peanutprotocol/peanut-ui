@@ -2268,8 +2268,8 @@
             "fundingBodyGap": "Your card needs {minimum} in your balance. You have {balance}, so add {gap}. The money stays yours."
         },
         "addressStep": {
-            "required": "To continue your card application, add your home address.",
-            "rejected": "Check your home address and send it again to continue your card application.",
+            "required": "To continue your card application, add your home address. Pick the country or region you live in now, not your nationality.",
+            "rejected": "Check your home address and send it again to continue your card application. Pick the country or region you live in now, not your nationality.",
             "in_review": "We are checking your address. You can continue your card application once it is accepted.",
             "unavailable": "We could not load the address step. Try again."
         },
@@ -5509,10 +5509,10 @@
             "topUpCta": "Add money from a bank",
             "limitBodyTopUp": "You can’t open another account right now. You can still add money by transferring it from your own bank.",
             "addressTitle": "We need a home address",
-            "addressBody": "Your identity is verified. To open {currency} accounts, we need your home address. You add it once and we check it.",
+            "addressBody": "Your identity is verified. To open {currency} accounts, we need your home address. You add it once and we check it. Pick the country or region you live in now, not your nationality.",
             "addressCta": "Add address",
             "addressRetryTitle": "We could not accept that address",
-            "addressRetryBody": "Check your home address and send it again. {currency} accounts open once it is approved.",
+            "addressRetryBody": "Check your home address and send it again. Pick the country or region you live in now, not your nationality. {currency} accounts open once the address is approved.",
             "addressRetryCta": "Send again",
             "addressReviewTitle": "We are checking the address",
             "addressReviewBody": "Nothing for you to do. {currency} accounts open once it is approved, and this page updates by itself.",

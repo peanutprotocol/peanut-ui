@@ -1286,8 +1286,8 @@
             "fundingBodyGap": "Tu tarjeta necesita {minimum} en tu saldo. Tenés {balance}, así que agregá {gap}. El dinero sigue siendo tuyo."
         },
         "addressStep": {
-            "required": "Para continuar con la solicitud de tu tarjeta, agregá tu dirección de residencia.",
-            "rejected": "Revisá tu dirección de residencia y enviala de nuevo para continuar con la solicitud de tu tarjeta.",
+            "required": "Para continuar con la solicitud de tu tarjeta, agregá tu dirección de residencia. Elegí el país o la región donde vivís ahora, no tu nacionalidad.",
+            "rejected": "Revisá tu dirección de residencia y enviala de nuevo para continuar con la solicitud de tu tarjeta. Elegí el país o la región donde vivís ahora, no tu nacionalidad.",
             "in_review": "Estamos revisando tu dirección. Podrás continuar con la solicitud de tu tarjeta cuando sea aceptada.",
             "unavailable": "No pudimos cargar el paso de dirección. Intentá de nuevo."
         },
@@ -2492,8 +2492,8 @@
             "finishReviewBody": "Tu identidad ya está verificada. Las cuentas en {currency} necesitan una revisión extra de nuestro socio de pagos. Se abre en su página, y esta pantalla se actualiza cuando volvés.",
             "topUpCta": "Agregar desde un banco",
             "limitBodyTopUp": "Por ahora no podés abrir otra cuenta. Podés seguir agregando dinero con una transferencia desde tu propio banco.",
-            "addressBody": "Tu identidad está verificada. Para abrir cuentas en {currency}, necesitamos tu domicilio. Lo agregás una vez y lo revisamos.",
-            "addressRetryBody": "Revisá tu domicilio y envialo de nuevo. Las cuentas en {currency} se abren cuando esté aprobado.",
+            "addressBody": "Tu identidad está verificada. Para abrir cuentas en {currency}, necesitamos tu domicilio. Lo agregás una vez y lo revisamos. Elegí el país o la región donde vivís ahora, no tu nacionalidad.",
+            "addressRetryBody": "Revisá tu domicilio y envialo de nuevo. Elegí el país o la región donde vivís ahora, no tu nacionalidad. Las cuentas en {currency} se abren cuando el domicilio esté aprobado.",
             "addressReviewBody": "No tenés que hacer nada. Las cuentas en {currency} se abren cuando esté aprobado, y esta página se actualiza sola."
         },
         "senderLimit": {
