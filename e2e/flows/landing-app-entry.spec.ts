@@ -30,7 +30,7 @@ for (const device of ['desktop', 'iphone', 'android'] as const) {
                   ? { userAgent: iphoneUA, viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 }
                   : { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 }
         )
-        for (const route of ['/', '/es-419', '/es-ar', '/pt-br']) {
+        for (const route of ['/', '/es-419', '/es-ar', '/pt-br', '/zh-hans']) {
             test(route, async ({ page }) => {
                 const errors: string[] = []
                 page.on('pageerror', (error) => errors.push(error.message))

@@ -47,6 +47,12 @@ it('excludes missing locale files, drafts, redirects, and retired pages from cra
         article('countries/test-country/en.md')
         article('countries/test-country/es-419.md', false)
         article('help/live-article/en.md')
+        article('help/live-article/zh-hans.md')
+        article('help/zh-hans.md')
+        article('pricing/en.md')
+        article('pricing/zh-hans.md')
+        article('press/zh-hans.md', false)
+        article('countries/test-country/zh-hans.md', false)
         article('help/draft-article/en.md', false)
         article('blog/draft-post/en.md', false)
         article('receive-from/independent-source/en.md')
@@ -55,6 +61,12 @@ it('excludes missing locale files, drafts, redirects, and retired pages from cra
         article('countries/united-kingdom/en.md')
 
         const urls = run('list-indexable-urls.ts', fixture)
+        expect(urls.filter((url) => url.startsWith('https://peanut.me/zh-hans')).sort()).toEqual([
+            'https://peanut.me/zh-hans',
+            'https://peanut.me/zh-hans/help',
+            'https://peanut.me/zh-hans/help/live-article',
+            'https://peanut.me/zh-hans/pricing',
+        ])
         expect(urls).toContain('https://peanut.me/en/test-country')
         expect(urls).toContain('https://peanut.me/en/help/live-article')
         expect(urls).toContain('https://peanut.me/en/receive-money-from/independent-source')

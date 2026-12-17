@@ -4,8 +4,12 @@
             "locales": ["es-419", "es-ar", "pt-br"],
             "reason": "country name and currency code (Argentina (ARS)), spelled the same in Spanish and Portuguese"
         },
+        "starLpPeanutCard": {
+            "locales": ["zh-hans"],
+            "reason": "the Simplified Chinese glossary keeps the Peanut Card brand in Latin script"
+        },
         "landingCardLockup": {
-            "locales": ["es-419", "es-ar", "pt-br"],
+            "locales": ["es-419", "es-ar", "pt-br", "zh-hans"],
             "reason": "brand name (Peanut Card), the same in every language"
         }
     },

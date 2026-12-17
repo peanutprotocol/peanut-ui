@@ -15,7 +15,7 @@ export const LANGUAGE_OPTIONS: SelectOption<AppLocale>[] = APP_LOCALES.map((loca
             <IconBubble {...CONCEPT_ICONS.otherCountries} size="xs" aria-hidden="true" />
         ) : (
             <Image
-                // Public locales share the Help Center flag. App-only Chinese has no country flag.
+                // The app keeps a neutral icon for Chinese.
                 src={LOCALE_META[MARKETING_SEGMENT[locale]].flag}
                 alt=""
                 width={80}

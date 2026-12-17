@@ -38,7 +38,7 @@ interface HelpLandingProps {
     /** The hub's locale, to spot articles served in another language. */
     locale: string
     /** Every label comes from the page, which already holds the locale catalog.
-     *  Reading '@/i18n' here instead would ship all four catalogs to the client. */
+     *  Reading '@/i18n' here instead would ship all catalogs to the client. */
     strings: HelpLandingStrings
 }
 

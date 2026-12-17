@@ -1,6 +1,6 @@
 // Copy for Nita's page, variant G2, in every landing-page locale. es-AR is the approved wording;
 // each es-AR line carries its English meaning. Copy rules: mono engineering/ui/creator-pages.md.
-import type { Locale } from '@/i18n/types'
+import type { FullSiteLocale } from '@/i18n/types'
 
 const ES_AR = {
     // "Frame from Nita's Reel" (alt text of the background image)
@@ -29,7 +29,7 @@ const ES_AR = {
 
 export type NitaG2Copy = typeof ES_AR
 
-export const NITA_G2_COPY: Record<Locale, NitaG2Copy> = {
+export const NITA_G2_COPY: Record<FullSiteLocale, NitaG2Copy> = {
     'es-ar': ES_AR,
     'es-419': {
         reelAlt: 'Captura del Reel de Nita',

@@ -66,11 +66,19 @@ describe('route metadata ownership', () => {
         const metadata = await statusMetadata({ params: Promise.resolve({ locale }) })
 
         expect(metadata.robots).toBeUndefined()
+        expect(metadata.alternates?.languages).not.toHaveProperty('zh-Hans')
         expect(metadata.alternates?.canonical).toBe(`/${locale}/status`)
         expect(metadata.alternates?.languages).toMatchObject({ en: 'https://peanut.me/en/status' })
     })
 
     it('lets public landing leaves own their canonical URLs', () => {
+        expect(landingMetadata('zh-hans')).toMatchObject({
+            openGraph: { locale: 'zh_CN' },
+            alternates: {
+                canonical: '/zh-hans',
+                languages: { 'zh-Hans': 'https://peanut.me/zh-hans', 'x-default': 'https://peanut.me/' },
+            },
+        })
         expect(landingMetadata(DEFAULT_LOCALE).alternates).toMatchObject({ canonical: '/' })
         expect(lpMetadata.alternates).toEqual({ canonical: '/' })
     })
@@ -85,6 +93,7 @@ describe('Smart App Banner', () => {
         ['es-419', 'https://peanut.me/es-419'],
         ['es-ar', 'https://peanut.me/es-ar'],
         ['pt-br', 'https://peanut.me/pt-br'],
+        ['zh-hans', 'https://peanut.me/zh-hans'],
     ] as const)('is on the %s landing', (locale, url) => {
         expect(landingMetadata(locale).itunes).toEqual(banner(url))
     })

@@ -1,5 +1,5 @@
 import { BASE_URL } from '@/constants/general.consts'
-import { type Locale, SUPPORTED_LOCALES, DEFAULT_LOCALE } from './types'
+import { type Locale, SUPPORTED_LOCALES, FULL_SITE_LOCALES, DEFAULT_LOCALE } from './types'
 
 /** All marketing route slugs — same across all locales (Wise pattern) */
 export const ROUTE_SLUGS = [
@@ -38,6 +38,7 @@ export const HREFLANG_MAP: Record<Locale, string> = {
     'es-419': 'es-419',
     'es-ar': 'es-AR',
     'pt-br': 'pt-BR',
+    'zh-hans': 'zh-Hans',
 }
 
 /**
@@ -49,6 +50,7 @@ export const OG_LOCALE_MAP: Record<Locale, string> = {
     'es-419': 'es_LA',
     'es-ar': 'es_AR',
     'pt-br': 'pt_BR',
+    'zh-hans': 'zh_CN',
 }
 
 /** Build a localized path: all locales get /{locale}/ prefix */
@@ -84,9 +86,9 @@ export function getAlternatesFor(
     return alternates
 }
 
-/** Get all alternate URLs for hreflang tags */
+/** Built-in routes without authored translations use the full-site languages. */
 export function getAlternates(route: RouteSlug, ...segments: string[]): Record<string, string> {
-    return getAlternatesFor(SUPPORTED_LOCALES, route, ...segments)
+    return getAlternatesFor(FULL_SITE_LOCALES, route, ...segments)
 }
 
 /** getAlternatesFor for bare paths (hub pages at /{locale}/{country}) */
@@ -104,7 +106,7 @@ export function getBareAlternatesFor(locales: readonly Locale[], ...segments: st
 
 /** Get alternate URLs for bare paths (hub pages at /{locale}/{country}) */
 export function getBareAlternates(...segments: string[]): Record<string, string> {
-    return getBareAlternatesFor(SUPPORTED_LOCALES, ...segments)
+    return getBareAlternatesFor(FULL_SITE_LOCALES, ...segments)
 }
 
 /**

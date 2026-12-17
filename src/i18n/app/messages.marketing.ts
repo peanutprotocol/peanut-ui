@@ -16,6 +16,7 @@ export async function loadMarketingMessages(locale: AppLocale): Promise<AppMessa
     const merge = (override: unknown) => deepMerge(marketingBase, override as DeepPartial<AppMessages>)
     switch (locale) {
         case 'zh-Hans':
+            return merge((await import('./messages/zh-Hans.marketing.json')).default)
         case 'en':
             return marketingBase
         case 'es-419':

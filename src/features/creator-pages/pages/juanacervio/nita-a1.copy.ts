@@ -2,7 +2,7 @@
 // each es-AR line carries its English meaning. Copy rules: mono engineering/ui/creator-pages.md.
 // Product facts: mono product/networks.md (who can pay into an account), product/kyc.md (QR needs verification).
 
-import type { Locale } from '@/i18n/types'
+import type { FullSiteLocale } from '@/i18n/types'
 import type { A1Highlight, A1PostSegment } from './a1/a1-post.types'
 
 // Nita's real X post (@eudtoxic, November 2026), word for word, cut once at "[…]". Never edit the words.
@@ -93,7 +93,7 @@ function a1Copy(text: {
 
 export type NitaA1Copy = ReturnType<typeof a1Copy>
 
-export const NITA_A1_COPY: Record<Locale, NitaA1Copy> = {
+export const NITA_A1_COPY: Record<FullSiteLocale, NitaA1Copy> = {
     'es-ar': a1Copy({
         // "Peanut" (alt text of the logo)
         logoAlt: 'Peanut',

@@ -2,8 +2,9 @@ import en from '@/i18n/en.json'
 import es419 from '@/i18n/es-419.json'
 import esAr from '@/i18n/es-ar.json'
 import ptBr from '@/i18n/pt-br.json'
+import zhHans from '@/i18n/zh-hans.json'
 
-const CATALOGS = { en, 'es-419': es419, 'es-ar': esAr, 'pt-br': ptBr }
+const CATALOGS = { en, 'es-419': es419, 'es-ar': esAr, 'pt-br': ptBr, 'zh-hans': zhHans }
 const words = (text: string) => text.trim().split(/\s+/).length
 
 describe.each(Object.entries(CATALOGS))('home fold copy (%s)', (_locale, catalog) => {

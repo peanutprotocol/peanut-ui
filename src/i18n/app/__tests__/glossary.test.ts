@@ -8,6 +8,7 @@ import zhHans from '../messages/zh-Hans.json'
 import marketingEs419 from '../../es-419.json'
 import marketingEsAr from '../../es-ar.json'
 import marketingPtBr from '../../pt-br.json'
+import marketingZhHans from '../../zh-hans.json'
 import { leafEntries } from './catalog-helpers'
 
 /**
@@ -124,10 +125,11 @@ const CATALOGS: Record<keyof typeof RULES, Record<string, unknown>> = {
 // They were outside this suite until 18 Aug 2026, which is how "Pix sem CPF"
 // shipped to peanut.me/pt-br and stayed green. These are full catalogs, not
 // deltas, so they are checked raw.
-const MARKETING_CATALOGS: Record<Exclude<keyof typeof RULES, 'zh-Hans'>, Record<string, unknown>> = {
+const MARKETING_CATALOGS: Record<keyof typeof RULES, Record<string, unknown>> = {
     'es-419': marketingEs419,
     'es-AR': marketingEsAr,
     'pt-BR': marketingPtBr,
+    'zh-Hans': marketingZhHans,
 }
 
 it('every non-en app locale has glossary rules', () => {

@@ -1,7 +1,7 @@
 // How to change the split, add a creator and read the result: mono engineering/ui/creator-pages.md
 // Plain data per creator, no components: the route reads the title and the experiment from here, and the components live in page-components.ts.
 
-import type { Locale } from '@/i18n/types'
+import type { FullSiteLocale } from '@/i18n/types'
 
 export type CreatorPageExperiment = {
     /** Must pass `isCreatorPageLabel` (`^[a-z0-9][a-z0-9-]{0,31}$`). Recorded as `experiment_id`. Change it whenever the variants or weights below change: a new id re-randomises visitors and separates the results. */
@@ -9,9 +9,9 @@ export type CreatorPageExperiment = {
     /**
      * The browser-tab title, which an in-app browser shows in its top bar. One per creator, the same
      * for every variant, so the arms do not differ before the page is seen. It is copy, not part of
-     * the test: changing it needs no new experiment id. One per landing-page locale.
+     * the test: changing it needs no new experiment id. One per creator page language.
      */
-    title: Record<Locale, string>
+    title: Record<FullSiteLocale, string>
     variants: {
         /** Same rule. Recorded as `variant`. Its component is in page-components.ts. */
         id: string

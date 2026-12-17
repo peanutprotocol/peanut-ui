@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import { statusFeedOrigin } from './feed'
 import { generateMetadata as metadataHelper } from '@/app/metadata'
 import { getTranslations } from '@/i18n'
-import { getAlternatesFor, localizedPath } from '@/i18n/config'
-import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from '@/i18n/types'
+import { getAlternates, localizedPath } from '@/i18n/config'
+import { DEFAULT_LOCALE, type Locale } from '@/i18n/types'
 import { Hero } from '@/components/Marketing/mdx/Hero'
 import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { StatusBanner, StatusBoard } from './StatusBoard'
@@ -56,7 +56,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: L
             dynamicOg: true,
             ogSubtitle: i18n.statusPageSubtitle,
         }),
-        alternates: { canonical, languages: getAlternatesFor(SUPPORTED_LOCALES, 'status') },
+        alternates: { canonical, languages: getAlternates('status') },
     }
 }
 

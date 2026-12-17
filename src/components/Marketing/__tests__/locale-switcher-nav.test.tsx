@@ -9,10 +9,10 @@ jest.mock('@/i18n/app/locale-store', () => ({ persistLocale: jest.fn() }))
 
 const mockedPersist = persistLocale as jest.MockedFunction<typeof persistLocale>
 
-const openAndGetOption = (currentLocale: 'en' | 'pt-br' = 'en') => {
-    render(<LocaleSwitcher locale={currentLocale} label="Language" />)
+const openAndGetOption = (name = 'Português (Brasil)') => {
+    render(<LocaleSwitcher locale="en" label="Language" />)
     fireEvent.click(screen.getByRole('button', { name: /^Language:/ }))
-    return screen.getByRole('link', { name: 'Português (Brasil)' })
+    return screen.getByRole('link', { name })
 }
 
 describe('LocaleSwitcher', () => {
@@ -20,6 +20,15 @@ describe('LocaleSwitcher', () => {
         mockedPersist.mockClear()
         pathname = '/en/help'
         window.history.replaceState({}, '', '/en/help')
+    })
+
+    it('offers the Chinese landing page and persists the app tag', () => {
+        pathname = '/'
+        const option = openAndGetOption('简体中文')
+        expect(option).toHaveAttribute('href', '/zh-hans')
+        expect(option).toHaveAttribute('hrefLang', 'zh-Hans')
+        fireEvent.click(option)
+        expect(mockedPersist).toHaveBeenCalledWith('zh-Hans')
     })
 
     it('persists the picked locale so the app cookie stops being stale', () => {
