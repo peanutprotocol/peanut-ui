@@ -9,7 +9,6 @@
     "src/app/es-419/**",
     "src/app/es-ar/**",
     "src/app/pt-br/**",
-    "src/app/zh-hans/**",
     "src/app/invite/**",
     "src/app/exchange/**",
     "src/app/privacy/**",
