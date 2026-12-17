@@ -574,7 +574,7 @@ describe("PixWithdrawOutcome: a send's QR reward", () => {
 describe('PixWithdrawOutcome cancels unsigned withdrawal when leaving not-sent (TASK-26007)', () => {
     beforeEach(() => jest.clearAllMocks())
 
-    it('cancels once with keepalive on Try again and unmount when outcome is not-sent', () => {
+    it('cancels once with keepalive on Try again when outcome is Avenia AWAITING_USER_ACTION not-sent', () => {
         mockEntry.mockReturnValue(entry('PENDING', 'AWAITING_USER_ACTION'))
         const view = renderOutcome(null)
 
@@ -589,6 +589,34 @@ describe('PixWithdrawOutcome cancels unsigned withdrawal when leaving not-sent (
 
         view.unmount()
         expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not cancel on passive unmount, on Manteca entries, or on already-CANCELLED Avenia entries', () => {
+        // Passive unmount without clicking Try again / Done (e.g. second device or blocked storage)
+        mockEntry.mockReturnValue(entry('PENDING', 'AWAITING_USER_ACTION'))
+        const passive = renderOutcome(null)
+        passive.unmount()
+        expect(mockCancelWithdrawal).not.toHaveBeenCalled()
+
+        // Already-CANCELLED Avenia row
+        mockEntry.mockReturnValue(entry('CANCELLED', 'CANCELLED'))
+        const cancelled = renderOutcome(null)
+        act(() => {
+            screen.getByRole('button', { name: en.common.tryAgain }).click()
+        })
+        cancelled.unmount()
+        expect(mockCancelWithdrawal).not.toHaveBeenCalled()
+
+        // Manteca row (has no /cancel endpoint)
+        const mantecaEntry = entry('FAILED', 'FAILED')
+        mantecaEntry.data.extraData.provider = 'MANTECA'
+        mockEntry.mockReturnValue(mantecaEntry)
+        const manteca = renderOutcome(null, 'manteca-br')
+        act(() => {
+            screen.getByRole('button', { name: en.common.tryAgain }).click()
+        })
+        manteca.unmount()
+        expect(mockCancelWithdrawal).not.toHaveBeenCalled()
     })
 
     it('never cancels when outcome is on-its-way', () => {

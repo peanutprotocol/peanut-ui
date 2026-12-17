@@ -43,7 +43,7 @@ import {
 import type { TakenPreparation } from '@/features/pix/usePixPreparation'
 import { PreparedPaymentRefusedError, WalletChangedError, type PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
 import { pixSignedFunding } from '@/features/pix/pixSignedFunding'
-import { clearDepositMaybeSent, markDepositMaybeSent } from '@/features/pix/pixWithdrawSent'
+import { clearDepositMaybeSent, depositMaybeSent, markDepositMaybeSent } from '@/features/pix/pixWithdrawSent'
 import {
     clearTransferPending,
     canKeepTransferMark,
@@ -253,6 +253,7 @@ export function usePixWithdrawSubmit({
     // moves at once, so a second tap in the same tick can neither open nor sign a second time.
     const latest = useRef<WithdrawSubmitState>(INITIAL_WITHDRAW_SUBMIT)
     const unmountedRef = useRef(false)
+    const attemptEpochRef = useRef(0)
     const cancelledIntentIdsRef = useRef<Set<string>>(new Set())
     const dispatch = useCallback((event: WithdrawSubmitEvent) => {
         latest.current = withdrawSubmitReducer(latest.current, event)
@@ -261,22 +262,31 @@ export function usePixWithdrawSubmit({
 
     /** Fire-and-forget, deduped cancel for an open deposit-with-id withdrawal that surely sent nothing. */
     const cancelUnsignedIntent = useCallback((intentId: string | null) => {
-        if (!intentId || cancelledIntentIdsRef.current.has(intentId)) return
+        if (!intentId || depositMaybeSent(intentId) || cancelledIntentIdsRef.current.has(intentId)) return
         cancelledIntentIdsRef.current.add(intentId)
         void pixApi.cancelWithdrawal(intentId, { keepalive: true }).catch(() => undefined)
     }, [])
 
     const cancelUnsigned = useCallback(() => {
+        attemptEpochRef.current += 1
         cancelUnsignedIntent(unsignedWithdrawIntentId(latest.current))
-    }, [cancelUnsignedIntent])
+        dispatch({ type: 'CANCEL_UNSIGNED' })
+    }, [cancelUnsignedIntent, dispatch])
 
     useEffect(() => {
         unmountedRef.current = false
+        const onPageHide = () => {
+            if (!unsignedWithdrawIntentId(latest.current)) return
+            // Reset reducer state too so a back-forward-cache restore cannot re-sign the cancelled intent.
+            cancelUnsigned()
+        }
+        window.addEventListener('pagehide', onPageHide)
         return () => {
+            window.removeEventListener('pagehide', onPageHide)
             unmountedRef.current = true
             cancelUnsignedIntent(unsignedWithdrawIntentId(latest.current))
         }
-    }, [cancelUnsignedIntent])
+    }, [cancelUnsigned, cancelUnsignedIntent])
 
     /** A failure on the money leg: analytics, and Sentry when it is not a user action or a known state. */
     const reportSignFailure = useCallback(
@@ -632,7 +642,8 @@ export function usePixWithdrawSubmit({
             request: PixWithdrawRequest,
             reviewed: PixWithdrawDisplay,
             prepared: TakenPreparation & { op: PreparedUserOp },
-            tap: ConfirmTap
+            tap: ConfirmTap,
+            epoch: number
         ) => {
             const answer: Promise<InitAnswer> = pixApi.openWithdrawal({ ...request, prepared: prepared.token }).then(
                 (init) => ({ init }),
@@ -643,7 +654,7 @@ export function usePixWithdrawSubmit({
             let released = null as OpenedDeposit | null
             const gate = async () => {
                 const reply = await answer
-                if (unmountedRef.current) throw new PreparedPaymentRefusedError()
+                if (unmountedRef.current || attemptEpochRef.current !== epoch) throw new PreparedPaymentRefusedError()
                 if ('caught' in reply) throw reply.caught
                 const { init } = reply
                 if (
@@ -682,7 +693,7 @@ export function usePixWithdrawSubmit({
             // still waits for it, so a withdrawal it opened is held and never opened twice.
             const reply = await answer
             if ('caught' in reply) return initRefused(reply.caught, tap)
-            if (unmountedRef.current) {
+            if (unmountedRef.current || attemptEpochRef.current !== epoch) {
                 if (reply.init.sign.kind === 'deposit-with-id' && reply.init.intentId)
                     cancelUnsignedIntent(reply.init.intentId)
                 return
@@ -736,9 +747,10 @@ export function usePixWithdrawSubmit({
     const submit = useCallback(
         async (request: PixWithdrawRequest, reviewed: PixWithdrawDisplay, prepared?: TakenPreparation | null) => {
             if (latest.current.phase !== 'idle' || hasPendingTransactions) return
+            const epoch = attemptEpochRef.current
             dispatch({ type: 'SUBMIT' })
             const tap = startTap(prepared ? (prepared.op ? 'op' : 'commitment') : 'none')
-            if (prepared?.op) return submitPrepared(request, reviewed, { ...prepared, op: prepared.op }, tap)
+            if (prepared?.op) return submitPrepared(request, reviewed, { ...prepared, op: prepared.op }, tap, epoch)
             const answer: InitAnswer = await pixApi
                 .openWithdrawal({ ...request, ...(prepared ? { prepared: prepared.token } : {}) })
                 .then(
@@ -747,7 +759,7 @@ export function usePixWithdrawSubmit({
                 )
             reportLock(tap, answer)
             if ('caught' in answer) return initRefused(answer.caught, tap)
-            if (unmountedRef.current) {
+            if (unmountedRef.current || attemptEpochRef.current !== epoch) {
                 if (answer.init.sign.kind === 'deposit-with-id' && answer.init.intentId)
                     cancelUnsignedIntent(answer.init.intentId)
                 return

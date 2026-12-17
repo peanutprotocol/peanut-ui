@@ -115,7 +115,7 @@ export const pixApi = {
     cancelWithdrawal: (intentId: string, init?: Pick<ApiFetchInit, 'keepalive'>) =>
         call<PixCancelResult>(
             `/pix/withdraw/${encodeURIComponent(intentId)}/cancel`,
-            { method: 'POST', ...init },
+            { method: 'POST', idempotent: true, callerReportsFailures: true, ...init },
             'Could not cancel the withdrawal'
         ),
 
@@ -148,7 +148,7 @@ export const pixApi = {
     cancelPayment: (intentId: string, init?: Pick<ApiFetchInit, 'keepalive'>) =>
         call<PixCancelResult>(
             `/pix/pay/${encodeURIComponent(intentId)}/cancel`,
-            { method: 'POST', ...init },
+            { method: 'POST', idempotent: true, callerReportsFailures: true, ...init },
             'Could not cancel the payment'
         ),
 
