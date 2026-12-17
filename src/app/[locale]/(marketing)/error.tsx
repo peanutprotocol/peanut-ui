@@ -36,6 +36,12 @@ const STRINGS: Record<Locale, { title: string; body: string; tryAgain: string; g
         tryAgain: 'Tentar novamente',
         goHome: 'Ir para o início',
     },
+    'zh-hans': {
+        title: '出了点问题',
+        body: '页面加载失败。请重试或返回首页。',
+        tryAgain: '重试',
+        goHome: '返回首页',
+    },
 }
 
 export default function MarketingError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {

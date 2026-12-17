@@ -22,7 +22,7 @@
 import fs from 'fs'
 import path from 'path'
 import matter from 'gray-matter'
-import { SUPPORTED_LOCALES, type Locale } from '@/i18n/types'
+import { FULL_SITE_LOCALES, SUPPORTED_LOCALES, type Locale } from '@/i18n/types'
 import { isValidLocale } from '@/i18n/config'
 import { resolvePermanentRedirectPath } from '@/lib/seo/redirects'
 
@@ -31,7 +31,7 @@ const CONTENT_ROOT = path.join(process.cwd(), 'src/content')
 // --- Locale fallback chains ---
 // es-419 → en
 // es-ar → es-419 → en (only ~34/240 slugs have real AR prose)
-// pt-br → en
+// pt-br, zh-hans → en
 //
 // Retired es-es keeps its chain so content files that still carry that suffix
 // resolve during the mirror lag; the route itself 301s to es-419.
@@ -42,6 +42,7 @@ const FALLBACK_CHAINS: Record<string, string[]> = {
     'es-ar': ['es-419', 'en'],
     'es-es': ['es-419', 'en'],
     'pt-br': ['en'],
+    'zh-hans': ['en'],
 }
 
 /** Get ordered list of locales to try (requested locale first, then fallbacks) */
@@ -50,27 +51,27 @@ export function getLocaleFallbacks(locale: string): string[] {
 }
 
 // --- Content availability (drives hreflang, canonicals and the sitemap) ---
-// A locale URL is only advertised when that locale's own file exists; a page
+// A locale URL is only advertised when that locale's own file is published; a page
 // served through the fallback chain canonicalizes to the locale that actually
 // provides the prose, so fallback URLs never compete with the real one.
 
-/** Does content/{intent}/{slug}/{locale}.md exist for this exact locale? */
+/** Is content/{intent}/{slug}/{locale}.md published for this exact locale? */
 export function hasPageContent(intent: string, slug: string, locale: string): boolean {
-    return readPageContent(intent, slug, locale) !== null
+    return isPublished(readPageContent(intent, slug, locale))
 }
 
-/** Does content/send-to/{destination}/from/{origin}/{locale}.md exist? */
+/** Is content/send-to/{destination}/from/{origin}/{locale}.md published? */
 export function hasCorridorContent(destination: string, origin: string, locale: string): boolean {
-    return readCorridorContent(destination, origin, locale) !== null
+    return isPublished(readCorridorContent(destination, origin, locale))
 }
 
-/** Does content/{intent}/{locale}.md exist for this exact locale? */
+/** Is content/{intent}/{locale}.md published for this exact locale? */
 export function hasSingletonContent(intent: string, locale: string): boolean {
-    return readSingletonContent(intent, locale) !== null
+    return isPublished(readSingletonContent(intent, locale))
 }
 
 /**
- * Locale whose file actually serves this page — first hit in the fallback chain.
+ * Locale whose file actually serves this page — first published file in the fallback chain.
  * es-es files are not a route locale, so the chain skips them.
  */
 export function contentLocaleFor(intent: string, slug: string, lang: string): Locale {
@@ -110,21 +111,21 @@ function isLegalContentSlug(slug: string): boolean {
 
 function existingPageLocale(intent: string, slug: string, locale: Locale): string | null {
     for (const lang of getLocaleFallbacks(locale)) {
-        if (isPublished(readPageContent(intent, slug, lang))) return lang
+        if (hasPageContent(intent, slug, lang)) return lang
     }
     return null
 }
 
 function existingCorridorLocale(destination: string, origin: string, locale: Locale): string | null {
     for (const lang of getLocaleFallbacks(locale)) {
-        if (isPublished(readCorridorContent(destination, origin, lang))) return lang
+        if (hasCorridorContent(destination, origin, lang)) return lang
     }
     return null
 }
 
 function existingSingletonLocale(intent: string, locale: Locale): string | null {
     for (const lang of getLocaleFallbacks(locale)) {
-        if (isPublished(readSingletonContent(intent, lang))) return lang
+        if (hasSingletonContent(intent, lang)) return lang
     }
     return null
 }
@@ -244,7 +245,7 @@ export function resolveContentHref(href: string, locale: Locale): string {
     return `${resolvePermanentRedirectPath(localizedPath)}${suffix}`
 }
 
-/** Supported locales whose own file exists for this page. */
+/** Only published translations qualify for hreflang, even when draft files exist. */
 export function availableContentLocales(intent: string, slug: string): Locale[] {
     return SUPPORTED_LOCALES.filter((locale) => hasPageContent(intent, slug, locale))
 }
@@ -255,6 +256,13 @@ export function availableCorridorLocales(destination: string, origin: string): L
 
 export function availableSingletonLocales(intent: string): Locale[] {
     return SUPPORTED_LOCALES.filter((locale) => hasSingletonContent(intent, locale))
+}
+
+// The help hub has built-in copy for full-site languages. Other locales opt in via help/{locale}.md.
+export function helpHubLocales(): Locale[] {
+    return SUPPORTED_LOCALES.filter(
+        (locale) => FULL_SITE_LOCALES.some((lang) => lang === locale) || hasSingletonContent('help', locale)
+    )
 }
 
 // --- Caches ---

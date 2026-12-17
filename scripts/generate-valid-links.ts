@@ -57,7 +57,7 @@ function main() {
     lines.push('> Regenerate after adding new pages: `pnpm script scripts/generate-valid-links.ts`')
     lines.push('')
     lines.push(
-        'When writing content, **only link to URLs listed below**. Replace `{locale}` with the target locale (`en`, `es-419`, `es-ar`, `es-es`, `pt-br`).'
+        'When writing content, **only link to URLs listed below**. Replace `{locale}` with the target locale (`en`, `es-419`, `es-ar`, `pt-br`, `zh-hans`).'
     )
     lines.push('')
 

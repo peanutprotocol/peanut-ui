@@ -16,6 +16,12 @@ jest.mock('../LandingPageClient', () => ({
 jest.mock('../Footer', () => ({ __esModule: true, default: () => null }))
 
 describe('pinned landing FAQ help links', () => {
+    it('keeps the Chinese FAQ links independent of the English question numbers', () => {
+        captured.length = 0
+        render(<LandingPageContent locale="zh-hans" />)
+        expect(captured[0].faqItems.some((item) => item.learnMoreHref)).toBe(false)
+    })
+
     it.each(['en', 'es-419', 'es-ar', 'pt-br'] as const)('%s retains links for every numbered FAQ', (locale) => {
         captured.length = 0
         render(<LandingPageContent locale={locale} />)

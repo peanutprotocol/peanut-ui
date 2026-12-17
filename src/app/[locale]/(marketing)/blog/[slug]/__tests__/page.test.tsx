@@ -148,7 +148,7 @@ it('generates the English-only article in every locale even when translated post
     expect(new Set(generated.map(({ locale, slug }) => `${locale}/${slug}`)).size).toBe(generated.length)
 })
 
-it.each(['es-419', 'es-ar', 'pt-br'])(
+it.each(['es-419', 'es-ar', 'pt-br', 'zh-hans'])(
     'serves the English prose and canonical without advertising a nonexistent %s translation',
     async (locale) => {
         const metadata = await generateMetadata(params(locale))

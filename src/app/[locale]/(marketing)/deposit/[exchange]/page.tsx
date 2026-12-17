@@ -1,8 +1,9 @@
 import { notFound } from 'next/navigation'
 import { type Metadata } from 'next'
 import { generateMetadata as metadataHelper } from '@/app/metadata'
+import { hubMetadata } from '@/lib/seo/hub'
 import { EXCHANGES, DEPOSIT_RAILS } from '@/data/seo'
-import { SUPPORTED_LOCALES, getAlternates, getAlternatesFor, isValidLocale } from '@/i18n/config'
+import { SUPPORTED_LOCALES, getAlternatesFor, isValidLocale } from '@/i18n/config'
 import type { Locale } from '@/i18n/types'
 import { getTranslations, t } from '@/i18n'
 import { ContentPage } from '@/components/Marketing/ContentPage'
@@ -78,18 +79,13 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const ex = EXCHANGES[deposit.key]!
     const i18n = getTranslations(locale as Locale)
 
-    return {
-        ...metadataHelper({
-            locale,
-            title: `${t(i18n.depositFrom, { exchange: ex.name })} | Peanut`,
-            description: `${t(i18n.depositFrom, { exchange: ex.name })}. ${i18n.recommendedNetwork}: ${ex.recommendedNetwork}.`,
-            canonical: `/${locale}/deposit/from-${deposit.key}`,
-        }),
-        alternates: {
-            canonical: `/${locale}/deposit/from-${deposit.key}`,
-            languages: getAlternates('deposit', `from-${deposit.key}`),
-        },
-    }
+    return hubMetadata({
+        locale,
+        route: 'deposit',
+        segments: [rawSlug],
+        title: `${t(i18n.depositFrom, { exchange: ex.name })} | Peanut`,
+        description: `${t(i18n.depositFrom, { exchange: ex.name })}. ${i18n.recommendedNetwork}: ${ex.recommendedNetwork}.`,
+    })
 }
 
 export default async function DepositPageLocalized({ params }: PageProps) {

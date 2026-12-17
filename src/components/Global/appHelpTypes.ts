@@ -63,8 +63,8 @@ export const appHelpPagePath = (slug: AppHelpSlug, locale: HelpLocale) =>
 
 /** Legal documents opt in so consent modals retain their existing navigation. */
 export function appHelpSlugForHref(href: string, includeLegal = false): AppHelpSlug | null {
-    const help = href.match(/^\/(?:en|es-419|es-ar|pt-br)\/help\/([^/?#]+)$/)?.[1]
+    const help = href.match(/^\/(?:en|es-419|es-ar|pt-br|zh-hans)\/help\/([^/?#]+)$/)?.[1]
     if (help && isAppHelpSlug(help) && appHelpContentType(help) === 'help') return help
-    const legal = href.match(/^\/(?:(?:en|es-419|es-ar|pt-br)\/)?([^/?#]+)$/)?.[1]
+    const legal = href.match(/^\/(?:(?:en|es-419|es-ar|pt-br|zh-hans)\/)?([^/?#]+)$/)?.[1]
     return includeLegal && legal && isAppHelpSlug(legal) && appHelpContentType(legal) === 'legal' ? legal : null
 }
