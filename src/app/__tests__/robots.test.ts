@@ -1,5 +1,4 @@
 jest.mock('@/constants/general.consts', () => ({ BASE_URL: 'https://peanut.me' }))
-jest.mock('@/i18n/types', () => ({ SUPPORTED_LOCALES: ['en', 'es-419'] }))
 
 import {
     GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS,
@@ -55,6 +54,7 @@ describe('production robots policy', () => {
         const generic = ruleFor('*')
 
         expect(generic.allow).toEqual(expect.arrayContaining([...GOOGLE_DEINDEX_CRAWL_ALLOW_PATHS]))
+        expect(generic.allow).toContain('/zh-hans/')
         expect(generic.disallow).toEqual(ROBOTS_DISALLOWED_PATHS)
     })
 

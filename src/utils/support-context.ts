@@ -295,7 +295,7 @@ const STATIC_ROOT_SEGMENTS = new Set([
     'shhhhh',
 ])
 
-const LOCALE_SEGMENTS = new Set(['en', 'es-419', 'es-ar', 'es-es', 'pt-br'])
+const LOCALE_SEGMENTS = new Set(['en', 'es-419', 'es-ar', 'es-es', 'pt-br', 'zh-hans'])
 
 /**
  * The route an agent can read without learning who the user was dealing with.

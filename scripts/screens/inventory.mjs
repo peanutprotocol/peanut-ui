@@ -72,7 +72,7 @@ export function inventory(root, catalogue) {
                 ? 'Developer tooling, outside the app catalogue'
                 : route.startsWith('/quests') ||
                     route.startsWith('/[locale]') ||
-                    ['/', '/careers', '/lp', '/es-419', '/es-ar', '/pt-br'].includes(route) ||
+                    ['/', '/careers', '/lp', '/es-419', '/es-ar', '/pt-br', '/zh-hans'].includes(route) ||
                     STAR_LP_ROUTES.has(route) ||
                     route.startsWith('/m/')
                   ? 'Marketing, editorial or legal website, outside app-owned mobile UI'

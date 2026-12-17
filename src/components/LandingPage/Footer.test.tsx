@@ -20,7 +20,7 @@ jest.mock('next/image', () => ({
 describe('Footer status link', () => {
     it.each(SUPPORTED_LOCALES)('links to the localized status page in %s', (locale) => {
         render(<Footer showSiteDirectory locale={locale} />)
-        const link = screen.getByRole('link', { name: /^(Status|Estado)$/ })
+        const link = screen.getByRole('link', { name: getTranslations(locale).footerStatus })
         expect(link).toHaveAttribute('href', `/${locale}/status`)
     })
 
@@ -63,12 +63,9 @@ describe('Footer feature discovery', () => {
 
         expect(featureLinks.map((link) => link.getAttribute('href'))).toEqual(FEATURE_HREFS)
         expect(featureLinks.every((link) => Boolean(link.textContent?.trim()))).toBe(true)
-        expect(
-            screen.getByRole('link', { name: /^(Terms of Service|Términos de servicio|Termos de serviço)$/ })
-        ).toBeInTheDocument()
-        expect(
-            screen.getByRole('link', { name: /^(Privacy Policy|Política de privacidad|Política de privacidade)$/ })
-        ).toBeInTheDocument()
+        const i18n = getTranslations(locale)
+        expect(screen.getByRole('link', { name: i18n.footerTerms })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: i18n.footerPrivacy })).toBeInTheDocument()
     })
 
     it('gives feature discovery its own named navigation', () => {

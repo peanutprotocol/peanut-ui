@@ -1,9 +1,10 @@
-// Public URL locales exclude app-only languages such as Simplified Chinese. Lowercase
-// pt-br/es-ar are URL-facing and already indexed — HREFLANG_MAP emits the
-// pt-BR/es-AR tags.
-export type Locale = 'en' | 'es-419' | 'es-ar' | 'pt-br'
+// Public paths use lowercase tags. HREFLANG_MAP supplies the corresponding BCP 47 tags.
+export type Locale = 'en' | 'es-419' | 'es-ar' | 'pt-br' | 'zh-hans'
 
-export const SUPPORTED_LOCALES: Locale[] = ['en', 'es-419', 'es-ar', 'pt-br']
+export const SUPPORTED_LOCALES: Locale[] = ['en', 'es-419', 'es-ar', 'pt-br', 'zh-hans']
+// Simplified Chinese is indexed only on the home page and where it owns published prose.
+export const FULL_SITE_LOCALES = SUPPORTED_LOCALES.filter((locale) => locale !== 'zh-hans')
+export type FullSiteLocale = (typeof FULL_SITE_LOCALES)[number]
 export const DEFAULT_LOCALE: Locale = 'en'
 
 export interface Translations {
@@ -314,7 +315,7 @@ export interface Translations {
     relatedPages: string // "Related Pages"
 
     // MDX <CompareSavings> on /compare/* — one whole sentence per render lane,
-    // never fragments: word order differs between these four languages.
+    // never fragments: word order differs between languages.
     compareSavingsLive: string // live rate: {base} {localBase} {competitor} {range} {worstCase} {localWorstCase} {date}
     compareSavingsStatic: string // no rate yet: {date} {competitor} {range} {worstCase} {base}
     compareSavingsUnverified: string // claim rejected — no fee number: {competitor} {date}

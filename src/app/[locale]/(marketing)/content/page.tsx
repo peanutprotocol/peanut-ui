@@ -1,8 +1,8 @@
 import { Suspense } from 'react'
 import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { generateMetadata as metadataHelper } from '@/app/metadata'
-import { SUPPORTED_LOCALES, getAlternates, isValidLocale } from '@/i18n/config'
+import { hubMetadata } from '@/lib/seo/hub'
+import { SUPPORTED_LOCALES, isValidLocale } from '@/i18n/config'
 import { getTranslations } from '@/i18n'
 import type { Locale } from '@/i18n/types'
 import { listAllContent, type ContentItem } from '@/lib/content'
@@ -29,18 +29,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
     const i18n = getTranslations(locale)
 
-    return {
-        ...metadataHelper({
-            locale,
-            title: `${i18n.contentHubTitle} | Peanut`,
-            description: i18n.contentHubSubtitle,
-            canonical: `/${locale}/content`,
-        }),
-        alternates: {
-            canonical: `/${locale}/content`,
-            languages: getAlternates('content'),
-        },
-    }
+    return hubMetadata({
+        locale,
+        route: 'content',
+        title: `${i18n.contentHubTitle} | Peanut`,
+        description: i18n.contentHubSubtitle,
+    })
 }
 
 /**

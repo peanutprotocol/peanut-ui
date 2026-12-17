@@ -1,7 +1,7 @@
 // Copy for Nita's page, variant E1, in every landing-page locale. es-AR is the approved wording;
 // each es-AR line carries its English meaning. Copy rules: mono engineering/ui/creator-pages.md.
 
-import type { Locale } from '@/i18n/types'
+import type { FullSiteLocale } from '@/i18n/types'
 import type { E1LetteringText } from './e1/lettering-outlines'
 
 /** One run of the quoted post. `mark` is a highlighter stroke, `link` is the colour X gives a handle. */
@@ -114,7 +114,7 @@ const ES_AR = {
 
 export type NitaE1Copy = typeof ES_AR
 
-export const NITA_E1_COPY: Record<Locale, NitaE1Copy> = {
+export const NITA_E1_COPY: Record<FullSiteLocale, NitaE1Copy> = {
     'es-ar': ES_AR,
     'es-419': {
         chip: 'Nita × Peanut · para cobrar de afuera',

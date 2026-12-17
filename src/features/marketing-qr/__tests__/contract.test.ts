@@ -176,8 +176,8 @@ it('trims content first, then falls back to defaults when an inherited tuple can
     })
 })
 
-it('registers the homepage artwork and pay-like-a-local slots in all four home locales', () => {
-    for (const locale of ['en', 'es-419', 'es-ar', 'pt-br']) {
+it('registers the homepage artwork and pay-like-a-local slots in all home locales', () => {
+    for (const locale of ['en', 'es-419', 'es-ar', 'pt-br', 'zh-hans']) {
         for (const placement of ['artwork', 'pay-local-ar', 'pay-local-br']) {
             const qrId = `home-${placement}-${locale}`
             expect(getMarketingQrRegistration(qrId)).toMatchObject({

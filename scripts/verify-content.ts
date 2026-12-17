@@ -754,7 +754,7 @@ function checkSitemapCoverage(validPaths: Set<string>) {
         if (validPaths.has(url)) continue
         // Collapse identical messages across locales — one entry per pattern
         // is enough to fix; the full count is in the summary line.
-        const key = url.replace(/^\/(en|es-419|es-ar|es-es|pt-br)\//, '/{locale}/')
+        const key = url.replace(/^\/(en|es-419|es-ar|es-es|pt-br|zh-hans)\//, '/{locale}/')
         if (reported.has(key)) {
             missing++
             continue

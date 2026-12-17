@@ -22,7 +22,11 @@ describe('RelatedPages retired marketing links', () => {
             'Faster Payments',
         ])
         expect(
-            links.every((link) => link.getAttribute('href')?.startsWith(`/${locale === 'es-ar' ? 'es-419' : locale}/`))
+            links.every((link) =>
+                link
+                    .getAttribute('href')
+                    ?.startsWith(`/${locale === 'es-ar' ? 'es-419' : locale === 'zh-hans' ? 'en' : locale}/`)
+            )
         ).toBe(true)
     })
 

@@ -30,10 +30,14 @@ export function LandingPageContent({ locale }: { locale: Locale }) {
         'local-bank': contentHrefs.supportedGeographies,
         custody: contentHrefs.securityCustody,
     }
-    const faqItems = faqData.questions.map((question) => ({
-        ...question,
-        ...(learnMoreHrefs[question.id] ? { learnMoreHref: learnMoreHrefs[question.id] } : {}),
-    }))
+    // Chinese questions use the same IDs for different topics and include their own links.
+    const faqItems =
+        locale === 'zh-hans'
+            ? faqData.questions
+            : faqData.questions.map((question) => ({
+                  ...question,
+                  ...(learnMoreHrefs[question.id] ? { learnMoreHref: learnMoreHrefs[question.id] } : {}),
+              }))
 
     // The root layout is above the locale segment and can't read route params,
     // so it ships <html lang="en">. Scope the real language here instead — same

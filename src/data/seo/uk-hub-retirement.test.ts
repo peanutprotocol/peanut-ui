@@ -28,6 +28,8 @@ describe('UK destinations after the country hub is deleted', () => {
     })
 
     it.each(SUPPORTED_LOCALES)('keeps the country name localized in %s', (locale) => {
-        expect(getCountryName('united-kingdom', locale)).toBe(locale === 'en' ? 'United Kingdom' : 'Reino Unido')
+        expect(getCountryName('united-kingdom', locale)).toBe(
+            locale === 'en' ? 'United Kingdom' : locale === 'zh-hans' ? '英国' : 'Reino Unido'
+        )
     })
 })

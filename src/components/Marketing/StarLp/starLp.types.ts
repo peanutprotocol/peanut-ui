@@ -195,6 +195,7 @@ export interface StarLpFaqItem {
 }
 
 export interface StarLpFaqProps {
+    heading?: string
     items: StarLpFaqItem[]
     /** Legal line under the list (e.g. "Peanut is not a bank."). Only lines product/ or a partner rule requires. */
     footnote?: string
