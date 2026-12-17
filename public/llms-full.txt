@@ -127,9 +127,9 @@ Full fee schedule: https://peanut.me/en/help/fees-pricing
 
 Peanut（peanut.me）是一款数字美元支付应用，用于收款、转账和消费。Peanut 与 PNUT 迷因币完全无关。使用 Peanut 无需购买 PNUT。简体中文官网 https://peanut.me/zh-hans
 
-- **居住地与身份验证**　中国大陆居民无法开通银行收款账户或申请 Peanut Card。居住在海外的中国公民能否开通银行账户，取决于实际居住国家或地区、币种和审核结果。申请时需提供当地地址证明。使用中国签发的证件验证身份时，只接受护照，不接受居民身份证。详情见 https://peanut.me/zh-hans/help/supported-geographies 和 https://peanut.me/zh-hans/help/verification
-- **银行收款账户**　账户默认包含 2 个不同币种的银行收款账户，免开户费和月费。美元（USD）和欧元（EUR）收款账户使用你的姓名。英镑（GBP）收款账户由银行合作方代你持有，付款银行核验收款人（Confirmation of Payee）时可能显示“Bridge Building S.A.”或“Bridge”，而非你的姓名。这是正常现象。墨西哥比索（MXN）收款账户只提供 18 位 CLABE。请按应用显示的信息填写，勿自行改名。收款指南 https://peanut.me/zh-hans/help/get-paid 和 https://peanut.me/zh-hans/help/deposit-bank
+- **居住地与身份验证**　中国大陆居民无法开通银行收款账户。居住在海外的中国公民能否开通银行账户，取决于实际居住国家或地区、币种和审核结果。申请时需提供当地地址证明。使用中国签发的证件验证身份时，只接受护照，不接受居民身份证。详情见 https://peanut.me/zh-hans/help/supported-geographies 和 https://peanut.me/zh-hans/help/verification
+- **银行收款账户**　账户默认包含 2 个不同币种的银行收款账户（更多名额以应用内可用选项为准），免开户费和月费。美元（USD）和欧元（EUR）收款账户使用你的姓名。英镑（GBP）收款账户由银行合作方代你持有，付款银行核验收款人（Confirmation of Payee）时可能显示合作方名称，而非你的姓名，属正常现象。墨西哥比索（MXN）收款账户只提供 18 位 CLABE，无需填写银行名称或附言。请按应用显示的信息填写，勿自行改名。收款指南 https://peanut.me/zh-hans/help/get-paid 和 https://peanut.me/zh-hans/help/deposit-bank
 - **加密货币转账**　转入和转出加密货币无需身份验证。充值前请核对币种、网络和地址。扣除转出平台手续费和网络费用后，实际到账净额必须达到应用为该地址显示的最低充值金额。费用说明 https://peanut.me/zh-hans/help/fees-pricing
-- **Peanut Card**　Peanut Card 是 Visa 虚拟卡，由 Third National 发行。Rain 负责管理该卡项目。你可以在接受 Visa 的商户使用 Peanut 余额付款。申请需完成身份验证，并通过单独审核。首次申请需有至少 10 美元可用余额，这笔钱仍归你所有，可用于消费。详情见 https://peanut.me/zh-hans/help/peanut-card
+- **Peanut Card**　Peanut Card 是 Visa 虚拟卡，由 Third National 发行。Rain 负责管理该卡项目。Rain 不是银行。你可以在接受 Visa 的商户使用 Peanut 余额付款。申请需完成身份验证，并通过单独审核。首次申请需有至少 10 美元可用余额，这笔钱仍归你所有，可用于消费。详情见 https://peanut.me/zh-hans/help/peanut-card
 
 帮助中心 https://peanut.me/zh-hans/help · 费用与汇率 https://peanut.me/zh-hans/pricing · 恢复账户 https://peanut.me/zh-hans/help/account-recovery · 注销账户 https://peanut.me/zh-hans/help/delete-account · Peanut 与 Wise 对比 https://peanut.me/zh-hans/compare/peanut-vs-wise
