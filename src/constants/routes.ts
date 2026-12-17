@@ -256,3 +256,14 @@ export function isSameRoute(pathName: string | null | undefined, href: string): 
     if (!pathName) return false
     return strip(pathName) === strip(href)
 }
+
+/**
+ * Whether `pathName` is `/card` or a `/card/*` subpage (such as `/card/add-to-wallet`,
+ * `/card/pin`, `/card/limit`), stripping trailing slashes for native builds.
+ * Excludes sibling routes like `/card-recovery` and `/card-payment`.
+ */
+export function isCardRoute(pathName: string | null | undefined): boolean {
+    if (!pathName) return false
+    const clean = pathName.length > 1 ? pathName.replace(/\/+$/, '') : pathName
+    return clean === '/card' || clean.startsWith('/card/')
+}

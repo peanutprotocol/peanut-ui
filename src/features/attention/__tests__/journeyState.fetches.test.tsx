@@ -150,3 +150,17 @@ test('the diagnostics page loads Home facts without raising a travel arrival', (
     expect(enabledFor(DEPOSIT_ACCOUNTS_QUERY_KEY[0])).toBe(true)
     expect(mockArrival).toHaveBeenLastCalledWith(false)
 })
+
+test.each(['/card', '/card/', '/card/add-to-wallet/'])(
+    'on %s card funding access is fetched while Home-only data stays off',
+    (pathname) => {
+        mockPathname = pathname
+        renderHook(() => useJourneyState())
+        expect(mockFundingAccess).toHaveBeenLastCalledWith({ enabled: true })
+        expect(mockHistory).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }))
+        expect(mockArrival).toHaveBeenLastCalledWith(false)
+        expect(enabledFor('cashStatus')).toBe(false)
+        expect(enabledFor('rewards')).toBe(false)
+        expect(enabledFor(DEPOSIT_ACCOUNTS_QUERY_KEY[0])).toBe(false)
+    }
+)

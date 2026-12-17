@@ -169,7 +169,7 @@ export interface JourneyState {
     isNative: boolean
     /** the OS from the user agent, native or browser; null until hydration */
     deviceType: 'ios' | 'android' | 'web' | null
-    route: 'home' | 'other'
+    route: 'home' | 'card' | 'other'
     consent: {
         status: 'unknown' | 'clear' | 'needed'
         versions: string[]
@@ -289,7 +289,7 @@ export interface Session {
     slots: MountedSlot[]
     /** app loads by this user on this device (prefs.sessionCount) */
     count: number
-    route: 'home' | 'other'
+    route: 'home' | 'card' | 'other'
     interruptsThisSession: AskId[]
     /** the manager-owned interrupt on screen, kept while it stays eligible */
     openInterrupt: AskId | null

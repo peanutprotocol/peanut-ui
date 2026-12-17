@@ -65,8 +65,14 @@ const base: JourneyInputs = {
 }
 
 describe('buildJourneyState', () => {
-    test('native trailing-slash Home is Home', () => {
+    test('native trailing-slash Home is Home and /card or /card/* is card', () => {
         expect(buildJourneyState(base).route).toBe('home')
+        expect(buildJourneyState({ ...base, pathname: '/card' }).route).toBe('card')
+        expect(buildJourneyState({ ...base, pathname: '/card/' }).route).toBe('card')
+        expect(buildJourneyState({ ...base, pathname: '/card/add-to-wallet/' }).route).toBe('card')
+        expect(buildJourneyState({ ...base, pathname: '/card/pin' }).route).toBe('card')
+        expect(buildJourneyState({ ...base, pathname: '/card-recovery' }).route).toBe('other')
+        expect(buildJourneyState({ ...base, pathname: '/card-payment' }).route).toBe('other')
         expect(buildJourneyState({ ...base, pathname: '/profile' }).route).toBe('other')
     })
 

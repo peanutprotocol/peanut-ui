@@ -243,6 +243,20 @@ describe('finish-card-setup settles only on approval for the card it was granted
         expect(readLedger('user-a')['finish-card-setup']?.dismissedAt).toBeDefined()
         expect(latest?.decision.interrupt).toBeNull()
     })
+
+    test('opens on /card even while Home-only arrival is unknown, and stays closed on other routes', async () => {
+        mockState = { ...state({ needsSetup: true, setupPath: 'legacy' }), route: 'card', arrival: 'unknown' }
+        await mount()
+        expect(latest?.decision.interrupt).toBe('finish-card-setup')
+        expect(screen.getAllByTestId('modal')).toHaveLength(1)
+    })
+
+    test('does not open on unrelated routes', async () => {
+        mockState = { ...state({ needsSetup: true, setupPath: 'legacy' }), route: 'other', arrival: 'unknown' }
+        await mount()
+        expect(latest?.decision.interrupt).toBeNull()
+        expect(screen.queryByTestId('modal')).not.toBeInTheDocument()
+    })
 })
 
 describe('finish-card-funding: dev FundingSetupPrompt through the manager', () => {

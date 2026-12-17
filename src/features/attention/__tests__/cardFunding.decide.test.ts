@@ -76,13 +76,21 @@ const session: Session = {
     slots: [],
 }
 
-const stateWith = (card: Partial<Card>): JourneyState => ({
+const stateWith = (card: Partial<Card>, statePatch: Partial<JourneyState> = {}): JourneyState => ({
     ...baseState,
+    ...statePatch,
     card: { ...baseState.card, activeCardId: 'card-a', ...card },
 })
 
-const run = (card: Partial<Card>, ledger: Ledger = {}, patch: Partial<Session> = {}) =>
-    decide(stateWith(card), ASKS, ledger, { ...session, ...patch })
+const run = (
+    card: Partial<Card>,
+    ledger: Ledger = {},
+    patch: Partial<Session> = {},
+    statePatch: Partial<JourneyState> = {}
+) => {
+    const route = patch.route ?? statePatch.route ?? session.route
+    return decide(stateWith(card, { ...statePatch, route }), ASKS, ledger, { ...session, ...patch, route })
+}
 
 describe('finish-card-setup follows the funding decision', () => {
     test('shows only for an account on the existing card permission', () => {
@@ -102,6 +110,24 @@ describe('finish-card-setup follows the funding decision', () => {
 
     test('a card that needs no setup is ineligible whatever the decision', () => {
         expect(finishCardSetup.eligible(stateWith({ needsSetup: false, setupPath: 'unknown' }))).toBe('ineligible')
+    })
+
+    test('opens on Home and /card without waiting on Home-only arrival, never on other routes', () => {
+        expect(run({ needsSetup: true, setupPath: 'legacy' }, {}, { route: 'card' }).interrupt).toBe(
+            'finish-card-setup'
+        )
+        expect(
+            run({ needsSetup: true, setupPath: 'legacy' }, {}, { route: 'card' }, { arrival: 'unknown' }).interrupt
+        ).toBe('finish-card-setup')
+        expect(run({ needsSetup: true, setupPath: 'legacy' }, {}, { route: 'other' }).interrupt).toBeNull()
+        expect(
+            run(
+                { needsSetup: true, setupPath: 'legacy' },
+                {},
+                { route: 'card' },
+                { consent: { status: 'unknown', versions: [], documents: [] } }
+            ).interrupt
+        ).toBeNull()
     })
 })
 
@@ -146,7 +172,13 @@ describe('finish-card-funding (dev FundingSetupPrompt)', () => {
         }
     })
 
-    test('opens on Home only, after the terms, and holds while a higher T1 is open', () => {
+    test('opens on Home and /card only, after the terms, and holds while a higher T1 is open', () => {
+        expect(run({ setupPath: 'managed', needsFunding: true }, {}, { route: 'card' }).interrupt).toBe(
+            'finish-card-funding'
+        )
+        expect(
+            run({ setupPath: 'managed', needsFunding: true }, {}, { route: 'card' }, { arrival: 'unknown' }).interrupt
+        ).toBe('finish-card-funding')
         expect(run({ setupPath: 'managed', needsFunding: true }, {}, { route: 'other' }).interrupt).toBeNull()
         const terms = {
             ...stateWith({ setupPath: 'managed', needsFunding: true }),

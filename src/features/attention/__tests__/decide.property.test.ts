@@ -55,7 +55,7 @@ export const stateArb: fc.Arbitrary<JourneyState> = fc
         userId: fc.constantFrom('user-a', 'user-a', 'user-a', null),
         userLoaded: fc.constantFrom(true, true, true, true, false),
         isNative: fc.boolean(),
-        route: fc.constantFrom('home', 'home', 'other'),
+        route: fc.constantFrom('home', 'home', 'card', 'other'),
         consentStatus: fc.constantFrom('unknown', 'clear', 'clear', 'needed'),
         consentVersion: fc.constantFrom('2026-10-01', '2026-11-01'),
         identity: fc.record({
@@ -246,10 +246,18 @@ describe('B–E. the interrupt', () => {
         expect(blocking.map((a) => a.id)).toEqual([])
     })
 
-    check('an unknown ask holds every interrupt it outranks until the settle deadline', (_state, _l, session, d) => {
+    check('an unknown ask holds every interrupt it outranks until the settle deadline', (state, _l, session, d) => {
         if (!d.interrupt || d.interrupt === session.openInterrupt || session.settleDeadlinePassed) return
         const chosen = askOf(d.interrupt)
-        const holders = ASKS.filter((ask) => d.trace.verdicts[ask.id] === 'unknown' && outranks(ask, chosen))
+        const holders = ASKS.filter(
+            (ask) =>
+                d.trace.verdicts[ask.id] === 'unknown' &&
+                outranks(ask, chosen) &&
+                (session.route === 'home' ||
+                    (ask.surfaces.includes('interrupt') &&
+                        (ask.policy.routes ?? 'home') === 'any' &&
+                        (!ask.policy.surfaceWhen?.interrupt || ask.policy.surfaceWhen.interrupt(state))))
+        )
         expect(holders.map((a) => a.id)).toEqual([])
     })
 
