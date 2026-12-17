@@ -2268,8 +2268,8 @@
             "fundingBodyGap": "Seu cartão precisa de {minimum} no saldo. Você tem {balance}, então adicione {gap}. O dinheiro continua seu."
         },
         "addressStep": {
-            "required": "Para continuar a solicitação do seu cartão, adicione seu endereço residencial.",
-            "rejected": "Confira seu endereço residencial e envie novamente para continuar a solicitação do cartão.",
+            "required": "Para continuar a solicitação do seu cartão, adicione seu endereço residencial. Escolha o país ou a região onde você mora hoje, não sua nacionalidade.",
+            "rejected": "Confira seu endereço residencial e envie novamente para continuar a solicitação do cartão. Escolha o país ou a região onde você mora hoje, não sua nacionalidade.",
             "in_review": "Estamos analisando seu endereço. Você poderá continuar a solicitação do cartão quando ele for aceito.",
             "unavailable": "Não foi possível carregar a etapa de endereço. Tente novamente."
         },
@@ -5509,10 +5509,10 @@
             "topUpCta": "Adicionar de um banco",
             "limitBodyTopUp": "No momento, você não pode abrir outra conta. Você ainda pode adicionar dinheiro por transferência do seu próprio banco.",
             "addressTitle": "Precisamos do endereço residencial",
-            "addressBody": "Sua identidade está verificada. Para abrir contas em {currency}, precisamos do seu endereço residencial. Você informa uma vez e nós verificamos.",
+            "addressBody": "Sua identidade está verificada. Para abrir contas em {currency}, precisamos do seu endereço residencial. Você informa uma vez e nós verificamos. Escolha o país ou a região onde você mora hoje, não sua nacionalidade.",
             "addressCta": "Adicionar endereço",
             "addressRetryTitle": "Não conseguimos aceitar esse endereço",
-            "addressRetryBody": "Confira seu endereço residencial e envie de novo. As contas em {currency} abrem quando ele for aprovado.",
+            "addressRetryBody": "Confira seu endereço residencial e envie de novo. Escolha o país ou a região onde você mora hoje, não sua nacionalidade. As contas em {currency} abrem quando o endereço for aprovado.",
             "addressRetryCta": "Enviar de novo",
             "addressReviewTitle": "Estamos verificando o endereço",
             "addressReviewBody": "Você não precisa fazer nada. As contas em {currency} abrem quando ele for aprovado, e esta página se atualiza sozinha.",
