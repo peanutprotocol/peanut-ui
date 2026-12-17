@@ -1,6 +1,7 @@
 import { act, fireEvent, renderHook, screen, waitFor } from '@testing-library/react'
-import { decodeFunctionData, zeroAddress, zeroHash } from 'viem'
+import { decodeFunctionData, padHex, sliceHex, zeroAddress, zeroHash } from 'viem'
 import { KernelV3_1AccountAbi as abi } from '@zerodev/sdk'
+import { MIGRATION_HELPER_ADDRESS, MigrationHelperAbi } from '@zerodev/sdk/accounts'
 import { renderWithIntl } from '@/test-utils/intl'
 import LegacyValidatorUpgradeModal from '@/components/Global/LegacyValidatorUpgradeModal'
 import { useLegacyValidatorUpgrade } from '../useLegacyValidatorUpgrade'
@@ -9,6 +10,7 @@ import { useLegacyValidatorUpgrade } from '../useLegacyValidatorUpgrade'
 jest.mock('@zerodev/sdk', () => ({
     ...jest.requireActual(process.cwd() + '/node_modules/@zerodev/sdk/_cjs/index.js'),
     ...jest.requireActual(process.cwd() + '/node_modules/@zerodev/sdk/_cjs/constants.js'),
+    ...jest.requireActual(process.cwd() + '/node_modules/@zerodev/sdk/_cjs/accounts/index.js'),
 }))
 const wallet = '0x1111111111111111111111111111111111111111'
 const v2 = '0x01ba45a2bfb8de3d24ca9d7f1b551e14dff5d690fd'
@@ -160,7 +162,24 @@ it('blocks a 13:17Z wallet until uninstall confirms and both getters are re-read
     expect(mockEnsureClient).toHaveBeenCalledWith('42161')
     const [call] = send.mock.calls[0][0].calls
     expect(call).toMatchObject({ to: wallet, value: 0n })
-    expect(decodeFunctionData({ abi, data: call.data })).toEqual({
+    const outer = decodeFunctionData({ abi, data: call.data })
+    expect(outer.functionName).toBe('execute')
+    const [delegateMode, delegatePayload] = outer.args as [`0x${string}`, `0x${string}`]
+    expect(delegateMode).toBe(padHex('0xff', { size: 32, dir: 'right' }))
+    expect(sliceHex(delegatePayload, 0, 20).toLowerCase()).toBe(MIGRATION_HELPER_ADDRESS.toLowerCase())
+    const helperCall = decodeFunctionData({ abi: MigrationHelperAbi, data: sliceHex(delegatePayload, 20) })
+    expect(helperCall.functionName).toBe('migrateWithCall')
+    const [validators, permissionIds, innerMode, innerPayload] = helperCall.args as [
+        readonly string[],
+        readonly string[],
+        `0x${string}`,
+        `0x${string}`,
+    ]
+    expect(validators).toEqual([])
+    expect(permissionIds).toEqual([])
+    expect(innerMode).toBe(zeroHash)
+    expect(sliceHex(innerPayload, 0, 20).toLowerCase()).toBe(wallet)
+    expect(decodeFunctionData({ abi, data: sliceHex(innerPayload, 52) })).toEqual({
         functionName: 'uninstallModule',
         args: [1n, '0xbA45a2BFb8De3D24cA9D7F1B551E14dFF5d690Fd', '0x'],
     })
