@@ -6,6 +6,7 @@
 // works with CapacitorHttp both on (bridge-patched fetch) and off.
 
 import * as Sentry from '@/utils/sentry-lazy'
+import { type AccountRestoreOffer, parseAccountRestoreOffer } from './account-restore-offer'
 import { customDecoder, decodeApiResponse } from './api-decode'
 import { isRecord } from './is-record'
 import { currentCeremonyId, stashCeremonyStepUpToken, stashCeremonyVerifyToken } from './passkeyCeremony.utils'
@@ -66,9 +67,12 @@ function retryAt(response: Response): number {
     return Date.now() + 1000
 }
 
-/** The assertion verified, but the account it belongs to was deleted (soft-deleted). */
+/**
+ * The assertion verified, but the account it belongs to was deleted (soft-deleted). `restore` is the API's offer when
+ * the account can still come back (TASK-26084), else null.
+ */
 export class PasskeyAccountDeletedError extends Error {
-    constructor() {
+    constructor(readonly restore: AccountRestoreOffer | null = null) {
         super('Passkey account was deleted')
         this.name = 'PasskeyAccountDeletedError'
     }
@@ -102,12 +106,16 @@ export class PasskeyRateLimitedError extends Error {
     }
 }
 
-function errorCodeOf(body: string): unknown {
+function jsonOf(body: string): unknown {
     try {
-        return (JSON.parse(body) as { error?: unknown } | null)?.error
+        return JSON.parse(body)
     } catch {
         return undefined
     }
+}
+
+function errorCodeOf(body: string): unknown {
+    return (jsonOf(body) as { error?: unknown } | null | undefined)?.error
 }
 
 function isReservedUsername(body: string): boolean {
@@ -119,12 +127,15 @@ function isReservedUsername(body: string): boolean {
     }
 }
 
+// A deleted account's 403 carries a restore token; a breadcrumb rides along with any later Sentry event.
+const TOKEN_FIELD = /("token"\s*:\s*)"[^"]*"/g
+
 function reportPasskeyHttpFailure(path: string, status: number, body: string): void {
     Sentry.addBreadcrumb({
         category: 'passkey.http',
         message: `passkey ${path} failed with status ${status}`,
         level: 'warning',
-        data: { path, status, body: body.slice(0, 500) },
+        data: { path, status, body: body.replace(TOKEN_FIELD, '$1"[redacted]"').slice(0, 500) },
     })
 }
 
@@ -253,7 +264,7 @@ export function installPasskeyVerifyCapture(): void {
                     response.status === 403 &&
                     errorCodeOf(body) === 'ACCOUNT_DELETED'
                 ) {
-                    failure = new PasskeyAccountDeletedError()
+                    failure = new PasskeyAccountDeletedError(parseAccountRestoreOffer(jsonOf(body)))
                 } else if (
                     passkeyPath === '/passkeys/login/verify' &&
                     (response.status === 429 || response.status >= 500)

@@ -701,11 +701,11 @@
         "deleteAccount": {
             "button": "Eliminar cuenta",
             "confirmTitle": "Oh, ¿te vas?",
-            "confirmDescription": "Eliminar tu cuenta es permanente. La desactivaremos de inmediato. Este amiguito preferiría que te quedaras.",
+            "confirmDescription": "Desactivaremos tu cuenta de inmediato. Para restaurarla, inicia sesión con esta passkey dentro de 30 días. Este amiguito preferiría que te quedaras.",
             "confirmCta": "Sí, eliminarla",
             "cancelCta": "Mejor no, me quedo",
             "blockedTitle": "Primero mueve el dinero",
-            "blockedDescription": "Todavía tienes ${amount} en tu cuenta. Eliminarla es permanente: después no podrás volver a entrar y ese dinero quedaría fuera de tu alcance. Envíaselo a alguien o retíralo primero.",
+            "blockedDescription": "Todavía tienes ${amount}. Después de 30 días, una cuenta eliminada ya no se puede restaurar, así que envíale el dinero a alguien o retíralo primero.",
             "blockedCta": "Mover dinero",
             "blockedCancelCta": "Mejor no",
             "doneTitle": "Te vamos a extrañar",
@@ -717,7 +717,7 @@
             "cryingPeanutAlt": "Peanut llorando",
             "depositInFlight": "Hay un depósito en camino. Espera a que llegue y retira tu saldo antes de eliminar tu cuenta.",
             "depositAccountsUnavailable": "No pudimos cerrar tus cuentas bancarias. Tu cuenta de Peanut sigue activa. Inténtalo más tarde.",
-            "confirmDescriptionVerified": "Eliminar tu cuenta es permanente y la desactivamos enseguida. Tu verificación de identidad queda con nuestros socios, así que una cuenta nueva con el mismo documento puede ser rechazada. Para cambiar tu dirección o tu documento, escribe a soporte."
+            "confirmDescriptionVerified": "Desactivaremos tu cuenta de inmediato. Para restaurarla, inicia sesión con esta passkey dentro de 30 días. Tu verificación de identidad queda con nuestros socios, así que una cuenta nueva con el mismo documento puede requerir ayuda de soporte. Para cambiar tu dirección o tu documento, escribe a soporte."
         },
         "notifications": {
             "title": "Notificaciones",
@@ -988,6 +988,10 @@
             "rateLimited": "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
             "accountDeleted": "Esta cuenta fue eliminada. Regístrate para crear una nueva.",
             "accountDeletedChooseUsername": "Esta cuenta fue eliminada. Elige otro nombre de usuario para crear una nueva.",
+            "accountRestorable": "Esta cuenta fue eliminada. Puedes restaurarla hasta el {deadline}.",
+            "restoreAccount": "Restaurar cuenta",
+            "restoreExpired": "Pasó demasiado tiempo. Inicia sesión de nuevo para restaurar la cuenta.",
+            "restoreFailed": "No pudimos restaurar la cuenta. Revisa tu conexión e inténtalo de nuevo.",
             "usernameTaken": "Este nombre de usuario no está disponible ahora. Si ya te registraste con él en este dispositivo, tu passkey está lista: solo inicia sesión.",
             "learnMore": "Aprende más sobre las passkeys",
             "help": {

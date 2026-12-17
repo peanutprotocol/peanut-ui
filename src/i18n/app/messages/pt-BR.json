@@ -701,11 +701,11 @@
         "deleteAccount": {
             "button": "Excluir conta",
             "confirmTitle": "Já vai embora?",
-            "confirmDescription": "Excluir sua conta é permanente. Vamos desativá-la imediatamente. Este carinha preferia que você ficasse.",
+            "confirmDescription": "Vamos desativar sua conta imediatamente. Para restaurá-la, entre com esta passkey em até 30 dias. Este carinha preferia que você ficasse.",
             "confirmCta": "Sim, excluir",
             "cancelCta": "Deixa pra lá, vou ficar",
             "blockedTitle": "Primeiro tire o dinheiro",
-            "blockedDescription": "Você ainda tem ${amount} na sua conta. Excluir é permanente: depois você não consegue mais entrar e esse dinheiro ficaria fora do seu alcance. Envie para alguém ou saque antes.",
+            "blockedDescription": "Você ainda tem ${amount}. Depois de 30 dias, uma conta excluída não pode mais ser restaurada, então envie o dinheiro para alguém ou saque antes.",
             "blockedCta": "Mover dinheiro",
             "blockedCancelCta": "Deixa pra lá",
             "doneTitle": "Vamos sentir sua falta",
@@ -717,7 +717,7 @@
             "cryingPeanutAlt": "Peanut chorando",
             "depositInFlight": "Há um depósito a caminho. Espere ele chegar e saque seu saldo antes de excluir sua conta.",
             "depositAccountsUnavailable": "Não conseguimos encerrar suas contas bancárias. Sua conta Peanut continua ativa. Tente novamente mais tarde.",
-            "confirmDescriptionVerified": "Excluir sua conta é permanente, e nós a desativamos na hora. Sua verificação de identidade fica com nossos parceiros, então uma conta nova com o mesmo documento pode ser recusada. Para mudar seu endereço ou documento, fale com o suporte."
+            "confirmDescriptionVerified": "Vamos desativar sua conta imediatamente. Para restaurá-la, entre com esta passkey em até 30 dias. Sua verificação de identidade fica com nossos parceiros, então uma conta nova com o mesmo documento pode precisar do suporte. Para mudar seu endereço ou documento, fale com o suporte."
         },
         "notifications": {
             "title": "Notificações",
@@ -988,6 +988,10 @@
             "rateLimited": "Muitas tentativas. Espere um pouco e tente de novo.",
             "accountDeleted": "Esta conta foi excluída. Crie uma conta nova para continuar.",
             "accountDeletedChooseUsername": "Esta conta foi excluída. Escolha outro nome de usuário para criar uma conta nova.",
+            "accountRestorable": "Esta conta foi excluída. Você pode restaurá-la até {deadline}.",
+            "restoreAccount": "Restaurar conta",
+            "restoreExpired": "Isso demorou demais. Entre de novo para restaurar a conta.",
+            "restoreFailed": "Não foi possível restaurar a conta. Verifique sua conexão e tente de novo.",
             "usernameTaken": "Este nome de usuário não está disponível agora. Se você já se cadastrou com ele neste dispositivo, sua passkey está pronta: é só fazer login.",
             "learnMore": "Saiba mais sobre as passkeys",
             "help": {

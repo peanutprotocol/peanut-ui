@@ -701,11 +701,11 @@
         "deleteAccount": {
             "button": "注销账户",
             "confirmTitle": "这就要走了吗？",
-            "confirmDescription": "注销后无法恢复。我们会立即停用你的账户。这个小家伙真舍不得你走。",
+            "confirmDescription": "我们会立即停用你的账户。30 天内用这个通行密钥登录即可恢复。这个小家伙真舍不得你走。",
             "confirmCta": "确认注销",
             "cancelCta": "先不注销了",
             "blockedTitle": "请先转移资金",
-            "blockedDescription": "账户里还有 ${amount}。注销后将无法再登录，也无法取回这笔钱。请先转给他人或提现。",
+            "blockedDescription": "账户里还有 ${amount}。注销满 30 天后账户将无法恢复，这笔钱也无法取回。请先转给他人或提现。",
             "blockedCta": "转账",
             "blockedCancelCta": "取消",
             "doneTitle": "我们会想念你",
@@ -717,7 +717,7 @@
             "cryingPeanutAlt": "哭泣的 Peanut",
             "depositInFlight": "还有一笔转入款项未到账。请等款项到账，提现全部余额后再注销账户。",
             "depositAccountsUnavailable": "未能关闭你的银行账户。你的 Peanut 账户仍可使用，请稍后重试。",
-            "confirmDescriptionVerified": "账户一经注销便会立即停用，无法恢复。合作伙伴会保留你的身份验证记录。用同一证件注册新账户时，申请可能会被拒绝。如需更改地址或身份证件，请联系客服。"
+            "confirmDescriptionVerified": "我们会立即停用你的账户。30 天内用这个通行密钥登录即可恢复。合作伙伴会保留你的身份验证记录，因此用同一证件注册新账户时，可能需要联系客服。如需更改地址或身份证件，请联系客服。"
         },
         "notifications": {
             "title": "通知",
@@ -988,6 +988,10 @@
             "rateLimited": "尝试次数过多，请稍候再试。",
             "accountDeleted": "此账户已删除。注册即可创建新账户。",
             "accountDeletedChooseUsername": "此账户已删除。请选择其他用户名来创建新账户。",
+            "accountRestorable": "此账户已删除，可在 {deadline}前恢复。",
+            "restoreAccount": "恢复账户",
+            "restoreExpired": "等待时间过长。请重新登录以恢复账户。",
+            "restoreFailed": "无法恢复账户。请检查网络后重试。",
             "usernameTaken": "此用户名目前不可用。如果你已在此设备上用它注册过，你的通行密钥已就绪：直接登录即可。",
             "learnMore": "进一步了解通行密钥",
             "help": {

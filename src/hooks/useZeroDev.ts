@@ -6,6 +6,7 @@ import { WEB_AUTHN_COOKIE_KEY } from '@/constants/auth.consts'
 import { loadingStateContext } from '@/context/loadingStates.context'
 import { useAuth } from '@/context/authContext'
 import { getLoginRetryError } from '@/utils/passkey-auth-capture'
+import { type AccountRestoreOffer, accountRestoreOfferOf } from '@/utils/account-restore-offer'
 import { useKernelClient } from '@/context/kernelClient.context'
 import { useZeroDevFlow, zeroDevFlowActions } from '@/hooks/useZeroDevFlow'
 import { removeFromCookie, saveToCookie, updateUserPreferences } from '@/utils/general.utils'
@@ -81,7 +82,9 @@ const DEMO_USEROP_HASH = `0x${'de'.repeat(32)}` as Hash
 class PasskeyError extends Error {
     constructor(
         message: string,
-        public code: string
+        public code: string,
+        /** ACCOUNT_DELETED only: the API's offer to restore the account (TASK-26084). */
+        public restore: AccountRestoreOffer | null = null
     ) {
         super(message)
         this.name = 'PasskeyError'
@@ -363,7 +366,7 @@ export const useZeroDev = () => {
                 await clearAuthState(user?.user.userId)
                 captureException(err, { tags: { error_type: 'login_error' } })
             }
-            throw new PasskeyError(message, code)
+            throw new PasskeyError(message, code, code === 'ACCOUNT_DELETED' ? accountRestoreOfferOf(err) : null)
         } finally {
             loginTransitionInFlight = false
         }
