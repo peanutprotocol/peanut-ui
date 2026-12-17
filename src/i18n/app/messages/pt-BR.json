@@ -4983,6 +4983,13 @@
         "demoBanner": "Modo demo. Você está testando o Peanut com uma carteira simulada. Saldos e transações não são reais.",
         "rainCooldownPill": "Resfriamento do cartão",
         "easterEggImageAlt": "Ilustração de easter egg",
+        "walletSecurity": {
+            "title": "Atualização de segurança necessária",
+            "body": "Precisamos atualizar a segurança da sua carteira antes de continuar. Confirme com sua passkey. Leva apenas alguns segundos e é grátis.",
+            "update": "Atualizar segurança",
+            "updating": "Atualizando segurança…",
+            "error": "Não foi possível confirmar a atualização. Verifique sua conexão e tente novamente."
+        },
         "reConsent": {
             "whatChanged": "Adicionamos a Avenia como nossa parceira de Pix no Brasil. Saiba mais nos documentos abaixo.",
             "title": "Uma pequena atualização dos nossos termos",

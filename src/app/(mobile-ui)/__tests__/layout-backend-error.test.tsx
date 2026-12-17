@@ -18,6 +18,12 @@ jest.mock('next/navigation', () => ({
     usePathname: () => mockPathname,
 }))
 
+const mockUpgrade = jest.fn(() => ({ status: 'safe' }))
+jest.mock('@/hooks/wallet/useLegacyValidatorUpgrade', () => ({ useLegacyValidatorUpgrade: () => mockUpgrade() }))
+jest.mock('@/components/Global/LegacyValidatorUpgradeModal', () => ({
+    __esModule: true,
+    default: () => <div data-testid="security-update" />,
+}))
 const mockUseAuth = jest.fn()
 jest.mock('@/context/authContext', () => ({
     useAuth: () => mockUseAuth(),
@@ -97,6 +103,21 @@ const rerenderLayout = (rerender: (ui: React.ReactElement) => void) =>
             </Layout>
         </NuqsTestingAdapter>
     )
+
+it.each(['needs_uninstall', 'needs_migration', 'updating', 'error'])(
+    'withholds the entire app shell during %s',
+    (status) => {
+        mockUseAuth.mockReturnValue(authState({ user: CACHED_USER }))
+        mockUpgrade.mockReturnValue({ status })
+        const { rerender } = renderLayout()
+        expect(screen.getByTestId('security-update')).toBeInTheDocument()
+        expect(screen.queryByTestId('app-shell')).toBeNull()
+        expect(screen.queryByTestId('page')).toBeNull()
+        mockUpgrade.mockReturnValue({ status: 'safe' })
+        rerenderLayout(rerender)
+        expect(screen.getByTestId('page')).toBeInTheDocument()
+    }
+)
 
 describe('(mobile-ui) layout — no user', () => {
     beforeEach(() => {

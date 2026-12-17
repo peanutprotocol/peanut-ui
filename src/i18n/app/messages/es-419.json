@@ -4983,6 +4983,13 @@
         "demoBanner": "Modo demo: estás viendo Peanut con una billetera simulada. Los saldos y las transacciones no son reales.",
         "rainCooldownPill": "Enfriamiento de tarjeta",
         "easterEggImageAlt": "Ilustración de huevo de pascua",
+        "walletSecurity": {
+            "title": "Actualización de seguridad necesaria",
+            "body": "Debemos actualizar la seguridad de tu billetera antes de continuar. Confirma con tu passkey. Solo tarda unos segundos y es gratis.",
+            "update": "Actualizar seguridad",
+            "updating": "Actualizando seguridad…",
+            "error": "No pudimos confirmar la actualización. Revisa tu conexión e inténtalo de nuevo."
+        },
         "reConsent": {
             "whatChanged": "Agregamos a Avenia como nuestro socio de Pix en Brasil. Lee más en los documentos de abajo.",
             "title": "Una pequeña actualización de nuestros términos",
