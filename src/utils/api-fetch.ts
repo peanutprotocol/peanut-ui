@@ -15,12 +15,14 @@ import { ensureActiveFixture, FIXTURE_SESSION_TOKEN } from '@/dev/fixtures/activ
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import {
+    API_NETWORK_ERROR_PROBLEM_SAMPLE_RATE,
     API_SAMPLE_RATE,
     API_SLOW_PROBLEM_SAMPLE_RATE,
     API_SLOW_THRESHOLD_MS,
     apiRouteTemplate,
     parseServerTiming,
     shouldSampleApiRequest,
+    shouldSampleNetworkErrorApiProblem,
     shouldSampleSlowApiProblem,
 } from './performance-analytics'
 
@@ -248,14 +250,23 @@ function captureApiTiming({ route, method, startedAt, authWaitMs, response, erro
     if (error || (statusCode !== undefined && statusCode >= 500) || durationMs >= API_SLOW_THRESHOLD_MS) {
         const problem =
             error != null ? failureKind : statusCode !== undefined && statusCode >= 500 ? 'server_error' : 'slow'
-        // Errors, timeouts and 5xx stay 100% captured; only slow requests are sampled.
+        // App-suspension aborts are already handled in Sentry; no analytics view reads `interrupted`.
+        if (problem === 'interrupted') return
+        // 5xx, timeouts and response-body timeouts stay 100% captured; slow (2%) and network_error (10%) are sampled.
         if (problem === 'slow' && !shouldSampleSlowApiProblem()) return
+        if (problem === 'network_error' && !shouldSampleNetworkErrorApiProblem()) return
         if (apiProblemEventCount >= API_PROBLEM_EVENT_LIMIT) return
         apiProblemEventCount++
+        const sampleRate =
+            problem === 'slow'
+                ? API_SLOW_PROBLEM_SAMPLE_RATE
+                : problem === 'network_error'
+                  ? API_NETWORK_ERROR_PROBLEM_SAMPLE_RATE
+                  : undefined
         posthog.capture(ANALYTICS_EVENTS.API_REQUEST_PROBLEM, {
             ...properties,
             problem,
-            ...(problem === 'slow' ? { sample_rate: API_SLOW_PROBLEM_SAMPLE_RATE } : {}),
+            ...(sampleRate !== undefined ? { sample_rate: sampleRate } : {}),
         })
     }
 }

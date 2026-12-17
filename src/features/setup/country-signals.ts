@@ -36,6 +36,8 @@ export const EMPTY_SETUP_COUNTRY_SIGNALS: SetupCountrySignals = {
 
 let signals = EMPTY_SETUP_COUNTRY_SIGNALS
 let started: Promise<void> | null = null
+let initialCollectionSettled = false
+let lastEmittedFingerprint: string | null = null
 const listeners = new Set<() => void>()
 
 export const currentSetupCountrySignals = () => signals
@@ -77,19 +79,33 @@ export function setupCountrySignalProperties(snapshot = signals) {
     }
 }
 
+function emitAnalyticsSnapshot() {
+    try {
+        const properties = setupCountrySignalProperties()
+        const key = JSON.stringify(properties)
+        if (key === lastEmittedFingerprint) return
+        lastEmittedFingerprint = key
+        posthog.capture(ANALYTICS_EVENTS.SIGNUP_COUNTRY_SIGNALS_CAPTURED, properties)
+        if (posthog._isIdentified()) posthog.setPersonProperties(properties)
+    } catch {
+        // A failed analytics emit must not affect a country suggestion.
+    }
+}
+
 function publish(patch: Partial<SetupCountrySignals>) {
     const next = { ...signals, ...patch }
     if (JSON.stringify(next) === JSON.stringify(signals)) return
     signals = next
     for (const listener of listeners) listener()
     try {
-        const properties = setupCountrySignalProperties()
-        posthog.register(properties)
-        posthog.capture(ANALYTICS_EVENTS.SIGNUP_COUNTRY_SIGNALS_CAPTURED, properties)
-        if (posthog._isIdentified()) posthog.setPersonProperties(properties)
+        // Keep super properties updated immediately for any subsequent event;
+        // defer `signup_country_signals_captured` and `$set` until the initial
+        // collection settles so one signup does not fire 4–5× (TASK-26079).
+        posthog.register(setupCountrySignalProperties())
     } catch {
         // A failed analytics emit must not affect a country suggestion.
     }
+    if (initialCollectionSettled) emitAnalyticsSnapshot()
 }
 
 export function recordSetupIpCountry(country: string | null) {
@@ -166,7 +182,10 @@ export function startSetupCountrySignals(): Promise<void> {
             rawDeviceTag()
                 .then((tag) => publish({ deviceLanguage: tag?.trim().toLowerCase().slice(0, 64) || null }))
                 .catch(() => {}),
-        ]).then(() => {})
+        ]).then(() => {
+            initialCollectionSettled = true
+            emitAnalyticsSnapshot()
+        })
     }
     return started
 }

@@ -16,7 +16,6 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useCardFundingAccess } from '@/hooks/useCardFundingAccess'
 import { useCardInfo } from '@/hooks/useCardInfo'
 import { useFeatureFlags } from '@/hooks/useFeatureFlag'
-import { useGeoLocation } from '@/hooks/useGeoLocation'
 import { useArrivalPrompt } from '@/features/home/useArrivalPrompt'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useVerification } from '@/hooks/useVerification'
@@ -343,7 +342,14 @@ export function useJourneyState(): JourneyState {
     const onHome = isHomeRoute || isSameRoute(pathname, '/dev/attention')
     const { identity, status, needsAction, isTerminalFailure, isRegionRestricted } = useIdentityVerification()
     const { identityVerified: isVerified } = useVerification()
-    const { onboarding, isActivated, isLoading: onboardingLoading } = useActivationStatus()
+    const {
+        onboarding,
+        isActivated,
+        geoCountry,
+        promoteQr,
+        cardRefused,
+        isLoading: onboardingLoading,
+    } = useActivationStatus()
     const { blockedCard } = useBlockedCard(onboarding)
     const { capabilities, nextActions, rails, channelOf, isLoading: capabilitiesLoading } = useCapabilities()
     const serverAttention = useServerAttention()
@@ -387,7 +393,6 @@ export function useJourneyState(): JourneyState {
         isPushOptedIn,
         contextualPromptShownThisSession: promptShownThisSession,
     } = useNotifications()
-    const { countryCode: geoCountry } = useGeoLocation({ enabled: isHomeRoute })
     const { arrival, checked: arrivalChecked } = useArrivalPrompt(isHomeRoute)
     const killSwitches = useKillSwitches()
     const flagEnabled = useFeatureFlags()
@@ -497,21 +502,33 @@ export function useJourneyState(): JourneyState {
                         (rail) => rail.status === 'pending' || rail.status === 'requires-info'
                     )
                     return {
-                        canPayNow: gate.kycGateState === QrKycState.PROCEED_TO_PAY,
+                        canPayNow: promoteQr && gate.kycGateState === QrKycState.PROCEED_TO_PAY,
                         hasMadeQrPayment: latestHistory?.entries.some((entry) => entry.extraData?.kind === 'QR_PAY')
                             ? true
                             : undefined,
-                        verifyOpensQr: showVerifyCTA({
-                            qrGateState: gate.kycGateState,
-                            isIdentityVerified: verifyRowStatus({ status: user ? status : undefined }) === 'done',
-                            isInFlight: railsInFlight,
-                            isCardEligible,
-                        }),
+                        verifyOpensQr:
+                            promoteQr &&
+                            showVerifyCTA({
+                                qrGateState: gate.kycGateState,
+                                isIdentityVerified: verifyRowStatus({ status: user ? status : undefined }) === 'done',
+                                isInFlight: railsInFlight,
+                                isCardEligible,
+                            }),
                     }
                 },
                 { canPayNow: false, hasMadeQrPayment: undefined, verifyOpensQr: false }
             ),
-        [capabilitiesLoading, user, capabilities.features, nextActions, rails, latestHistory, status, isCardEligible]
+        [
+            promoteQr,
+            capabilitiesLoading,
+            user,
+            capabilities.features,
+            nextActions,
+            rails,
+            latestHistory,
+            status,
+            isCardEligible,
+        ]
     )
 
     // the offer follows the nav's card gate (TASK-23017): a card-restricted residence hides it too
@@ -525,10 +542,10 @@ export function useJourneyState(): JourneyState {
                         loading: cardInfoLoading,
                         cardInfo,
                         error: cardInfoError,
-                        showCardSurface,
+                        showCardSurface: showCardSurface && !cardRefused,
                         hasCardRelationship: rails.some((rail) => channelOf(rail) === 'card'),
                         promotionDisabled: cardPromotionDisabled,
-                        canSpendViaCard: canSpendPathViaCard,
+                        canSpendViaCard: canSpendPathViaCard && !cardRefused,
                     }),
                 {
                     loaded: true,
@@ -543,6 +560,7 @@ export function useJourneyState(): JourneyState {
             cardInfo,
             cardInfoError,
             showCardSurface,
+            cardRefused,
             rails,
             channelOf,
             cardPromotionDisabled,

@@ -1,7 +1,8 @@
 import { redactNativePath } from './native-routes'
 
-export const API_SAMPLE_RATE = 0.02
-export const API_SLOW_PROBLEM_SAMPLE_RATE = 0.1
+export const API_SAMPLE_RATE = 0.005
+export const API_SLOW_PROBLEM_SAMPLE_RATE = 0.02
+export const API_NETWORK_ERROR_PROBLEM_SAMPLE_RATE = 0.1
 export const API_SLOW_THRESHOLD_MS = 2_000
 export const SCREEN_TRANSITION_SAMPLE_RATE = 0.1
 export const WEB_VITALS_SAMPLE_RATE = 0.15
@@ -215,6 +216,10 @@ export function shouldSampleApiRequest(random: () => number = Math.random): bool
 
 export function shouldSampleSlowApiProblem(random: () => number = Math.random): boolean {
     return random() < API_SLOW_PROBLEM_SAMPLE_RATE
+}
+
+export function shouldSampleNetworkErrorApiProblem(random: () => number = Math.random): boolean {
+    return random() < API_NETWORK_ERROR_PROBLEM_SAMPLE_RATE
 }
 
 export function shouldSampleScreenTransition(random: () => number = Math.random): boolean {

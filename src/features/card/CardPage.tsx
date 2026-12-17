@@ -92,6 +92,8 @@ export const CardPage: FC = () => {
         poaSubmitted,
         setPoaSubmitted,
         onUploadProofOfAddress,
+        rainHosted,
+        isUsCardResident,
         onUploadIdentity,
         identityUploadError,
         informationActions,
@@ -411,6 +413,8 @@ export const CardPage: FC = () => {
                         reasonCode={cardRailReasonCode}
                         onContactSupport={() => setIsSupportModalOpen(true)}
                         onUploadProofOfAddress={onUploadProofOfAddress}
+                        rainHosted={rainHosted}
+                        isUsCardResident={isUsCardResident}
                         onUploadIdentity={onUploadIdentity}
                         informationActions={informationActions.map((action) => {
                             const kind = action.levelKey === 'tax_identification_number' ? 'taxId' : 'birthDate'

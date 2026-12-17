@@ -37,15 +37,42 @@ let pendingClick: NotificationClickInfo | null = null
 let underlyingListenersAttached = false
 
 const snapshotTriggersFired = new Set<string>()
+const SENT_SNAPSHOT_KEY = 'onesignal-subscription-snapshot-sent'
+
+/** FNV-1a: a comparison fingerprint so subscription/OneSignal ids never sit in plaintext in localStorage. */
+function snapshotFingerprint(value: string): string {
+    let hash = 0x811c9dc5
+    for (let i = 0; i < value.length; i++) {
+        hash ^= value.charCodeAt(i)
+        hash = Math.imul(hash, 0x01000193)
+    }
+    return (hash >>> 0).toString(36)
+}
+
+function readSentSnapshot(): string | null {
+    try {
+        return window.localStorage.getItem(SENT_SNAPSHOT_KEY)
+    } catch {
+        return null
+    }
+}
+
+function writeSentSnapshot(value: string): void {
+    try {
+        window.localStorage.setItem(SENT_SNAPSHOT_KEY, value)
+    } catch {}
+}
 
 /**
  * Fleet-visibility snapshot for debugging push without OneSignal dashboard
  * access: hasToken distinguishes "device never registered with FCM/APNs"
  * from "registered but nothing delivered" (a dashboard-credentials problem),
  * and linked shows whether login() attached the external_id pushes target.
- * Captured once per session per trigger — ~10s after init (token registration
+ * Checked once per session per trigger — ~10s after init (token registration
  * and login are async) and again on the first subscription change (opt-in
- * often lands after the init snapshot). Deliberately omits the raw token.
+ * often lands after the init snapshot) — and deduplicated across app opens via
+ * a localStorage fingerprint so unchanged push state does not re-emit on every
+ * cold start (TASK-26079). Deliberately omits the raw token.
  *
  * This is a state fact, not a fault, so it goes to PostHog. Only a failure to
  * read the state is an error worth Sentry.
@@ -63,15 +90,22 @@ function captureSubscriptionSnapshot(trigger: string) {
                 OneSignal.User.getExternalId(),
                 nativePermission(),
             ])
-            posthog.capture(ANALYTICS_EVENTS.NOTIFICATION_SUBSCRIPTION_SNAPSHOT, {
-                trigger,
+            const state = {
                 permission,
                 has_token: !!token,
                 opted_in: optedIn,
                 linked: !!externalId,
                 subscription_id: subscriptionId,
                 onesignal_id: onesignalId,
+            }
+            const distinctId = typeof posthog.get_distinct_id === 'function' ? posthog.get_distinct_id() : ''
+            const sent = snapshotFingerprint(`${distinctId}:${externalId ?? ''}:${JSON.stringify(state)}`)
+            if (readSentSnapshot() === sent) return
+            posthog.capture(ANALYTICS_EVENTS.NOTIFICATION_SUBSCRIPTION_SNAPSHOT, {
+                trigger,
+                ...state,
             })
+            writeSentSnapshot(sent)
         } catch (err) {
             captureMessage('onesignal subscription snapshot failed', {
                 level: 'warning',

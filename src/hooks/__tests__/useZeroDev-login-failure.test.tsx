@@ -490,11 +490,19 @@ describe('useZeroDev handleLogin — passkey-server failures keep the session', 
     it('gives a deleted account its own code without clearing auth state or reporting to Sentry', async () => {
         const thrown = await loginRejectingWith(new PasskeyAccountDeletedError())
 
-        expect(thrown).toMatchObject({ name: 'PasskeyError', code: 'ACCOUNT_DELETED' })
+        expect(thrown).toMatchObject({ name: 'PasskeyError', code: 'ACCOUNT_DELETED', restore: null })
         expect(getPasskeyErrorSetupKey(thrown)).toBe('passkey.accountDeleted')
         expect(clearAuthState).not.toHaveBeenCalled()
         expect(mockCaptureException).not.toHaveBeenCalled()
         expect(mockSetIsLoggingIn).toHaveBeenCalledWith(false)
+    })
+
+    it('passes the restore offer of a restorable deleted account on to the screen', async () => {
+        const restore = { token: 'restore-token', deadline: '2027-01-15T10:00:00.000Z' }
+        const thrown = await loginRejectingWith(new PasskeyAccountDeletedError(restore))
+
+        expect(thrown).toMatchObject({ name: 'PasskeyError', code: 'ACCOUNT_DELETED', restore })
+        expect(clearAuthState).not.toHaveBeenCalled()
     })
 
     it('does not retry a deleted account on iOS', async () => {

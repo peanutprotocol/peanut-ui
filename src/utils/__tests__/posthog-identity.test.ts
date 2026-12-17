@@ -1,5 +1,10 @@
 import posthog from 'posthog-js'
-import { clearAnalyticsIdentity, identifyAnalyticsUser, setDeviceIdentityPersonProperties } from '../posthog-identity'
+import {
+    clearAnalyticsIdentity,
+    identifyAnalyticsUser,
+    setBrowserOverridePersonProperty,
+    setDeviceIdentityPersonProperties,
+} from '../posthog-identity'
 
 jest.mock('posthog-js', () => ({
     __esModule: true,
@@ -112,6 +117,7 @@ describe('identifyAnalyticsUser', () => {
         clearAnalyticsIdentity()
         expect(localStorage.getItem('posthog-person-properties-sent')).toBeNull()
         expect(localStorage.getItem('posthog-device-identity-sent')).toBeNull()
+        expect(localStorage.getItem('posthog-browser-override-sent')).toBeNull()
         expect(localStorage.getItem('peanut-device-had-account')).toBe('1')
         expect(localStorage.length).toBe(1)
     })
@@ -157,5 +163,36 @@ describe('setDeviceIdentityPersonProperties', () => {
         setDeviceIdentityPersonProperties(deviceIdentity)
         expect(ph.setPersonProperties).not.toHaveBeenCalled()
         expect(localStorage.getItem('posthog-device-identity-sent')).toBeNull()
+    })
+})
+
+describe('setBrowserOverridePersonProperty (TASK-26079)', () => {
+    beforeEach(() => {
+        jest.clearAllMocks()
+        localStorage.clear()
+        ph._isIdentified.mockReturnValue(true)
+        ph.get_distinct_id.mockReturnValue('user-1')
+    })
+
+    it('never promotes anonymous Brave visitors to identified profiles', () => {
+        ph._isIdentified.mockReturnValue(false)
+        setBrowserOverridePersonProperty('Brave')
+        expect(ph.setPersonProperties).not.toHaveBeenCalled()
+        expect(localStorage.getItem('posthog-browser-override-sent')).toBeNull()
+    })
+
+    it('sends once per identified distinct_id across repeated page loads', () => {
+        setBrowserOverridePersonProperty('Brave')
+        setBrowserOverridePersonProperty('Brave')
+        expect(ph.setPersonProperties).toHaveBeenCalledTimes(1)
+        expect(ph.setPersonProperties).toHaveBeenCalledWith({ browser_override: 'Brave' })
+
+        clearAnalyticsIdentity()
+        setBrowserOverridePersonProperty('Brave')
+        expect(ph.setPersonProperties).toHaveBeenCalledTimes(2)
+
+        ph.get_distinct_id.mockReturnValue('user-2')
+        setBrowserOverridePersonProperty('Brave')
+        expect(ph.setPersonProperties).toHaveBeenCalledTimes(3)
     })
 })

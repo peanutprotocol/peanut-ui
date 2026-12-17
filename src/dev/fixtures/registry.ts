@@ -4065,6 +4065,59 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'home-card-rain-poa': {
+        route: '/home',
+        balance: '120',
+        about: 'Home: Rain card application asks for a proof of address via rain-hosted.',
+        responses: {
+            'GET /users/me': {
+                user: ACTIVATED_CELEBRATED_USER,
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                            reason: {
+                                code: 'proof_of_address',
+                                userMessage: 'We need a valid proof of address document.',
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'proof_of_address',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: {
+                            state: 'action_required',
+                            reason: 'proof_of_address',
+                            action: 'rain-hosted',
+                        },
+                    },
+                },
+            },
+            'GET /users/me/attention': {
+                catalogueVersion: ATTENTION_POLICY.catalogueVersion,
+                settings: ATTENTION_POLICY.settings,
+                catalogue: ATTENTION_POLICY.catalogue.map((row) => ({
+                    ...row,
+                    policy: { ...row.policy, interrupt: 'never' },
+                })),
+            },
+        },
+    },
     // TASK-25642: Bridge takes a selfie on its own page in place of the proof of address it asks for.
     'home-proof-of-address-or-selfie': {
         route: '/home',
@@ -6396,6 +6449,159 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /rain/cards': { status: { hasApplication: false }, cards: [], balance: null },
         },
     },
+    'card-requires-info-rain-poa': {
+        route: '/card',
+        capture: { expectSelector: '[data-testid="document-request"]' },
+        about: 'Card requires-info: Rain hosted proof of address upload.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                            reason: {
+                                code: 'proof_of_address',
+                                userMessage: 'We need a valid proof of address document.',
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'proof_of_address',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'proof_of_address', action: 'rain-hosted' },
+                    },
+                },
+            },
+            'GET /card': { isEligible: true, geoProhibited: false },
+            'GET /rain/cards': {
+                cardState: 'requires-info',
+                status: {
+                    hasApplication: true,
+                    railStatus: 'REQUIRES_INFORMATION',
+                    applicationStatus: 'needsInformation',
+                },
+                cards: [],
+                balance: null,
+            },
+        },
+    },
+    'card-requires-info-rain-additional-info': {
+        route: '/card',
+        capture: { expectSelector: '[data-testid="document-request"]' },
+        about: 'Card requires-info: Rain hosted additional information.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                            reason: {
+                                code: 'additional_information',
+                                userMessage: 'The card issuer needs a few more details.',
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'additional_information',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'additional_information', action: 'rain-hosted' },
+                    },
+                },
+            },
+            'GET /card': { isEligible: true, geoProhibited: false },
+            'GET /rain/cards': {
+                cardState: 'requires-info',
+                status: {
+                    hasApplication: true,
+                    railStatus: 'REQUIRES_INFORMATION',
+                    applicationStatus: 'needsInformation',
+                },
+                cards: [],
+                balance: null,
+            },
+        },
+    },
+    'card-requires-info-rain-tos': {
+        route: '/card',
+        capture: { expectSelector: '[data-testid="document-request"]' },
+        about: 'Card requires-info: Rain hosted card terms acceptance.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                            reason: {
+                                code: 'tos_not_accepted',
+                                userMessage: "Accept the card issuer's terms to continue.",
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'tos_not_accepted',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'tos_not_accepted', action: 'rain-hosted' },
+                    },
+                },
+            },
+            'GET /card': { isEligible: true, geoProhibited: false },
+            'GET /rain/cards': {
+                cardState: 'requires-info',
+                status: {
+                    hasApplication: true,
+                    railStatus: 'REQUIRES_INFORMATION',
+                    applicationStatus: 'tosNotAccepted',
+                },
+                cards: [],
+                balance: null,
+            },
+        },
+    },
     'card-application': {
         route: '/card',
         about: 'Public card application with unknown residence, no admission badge, and no card balance.',
@@ -8027,8 +8233,9 @@ export const FIXTURES: Record<string, Fixture> = {
     // ---------------------------------------------------------------------
     'home-new-user': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '0',
-        about: 'New user, card offered: ID check not started, nothing received, the first payment offers QR or card (any country).',
+        about: 'New user in Brazil with card access. The first payment offers QR or card.',
         responses: {
             ...NO_TIMELINE_EXTRAS,
             'GET /users/me': {
@@ -8071,6 +8278,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'home-verified-unfunded-no-card': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '0',
         about: 'Verified, $0, card not offered for the residence: the first payment is QR only.',
         responses: {
@@ -8120,6 +8328,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'home-funded': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '50',
         about: 'Verified, funded by a bank top-up, card and Pix QR open: the first payment is next and opens the chooser.',
         responses: {
@@ -8151,6 +8360,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'home-funded-qr': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '50',
         about: 'Funded, no card for the residence, Pix QR pay open: the first payment opens the QR scanner.',
         responses: {
@@ -8232,6 +8442,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'home-card-application-pending': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '40',
         about: 'Verified, funded, card application in review: the payment row says to pay with the card or a QR.',
         responses: {
@@ -8273,6 +8484,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'home-card-info-failed': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '40',
         about: 'Verified and funded, but card eligibility failed to load: the payment row falls back to the QR answer.',
         fails: ['GET /card'],
@@ -8517,6 +8729,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'home-card-application-rejected': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '40',
         about: 'Verified, funded, card application rejected: the payment row offers QR only, not the card.',
         responses: {
@@ -8577,9 +8790,11 @@ export const FIXTURES: Record<string, Fixture> = {
     'home-fully-restricted-resident': {
         route: '/home',
         balance: '0',
-        about: 'Unverified, residence closed to bank rails and the card: the checklist shows, and Verify starts the QR ID check.',
+        geoCountry: 'DE',
+        about: 'Outside QR countries with no bank or card access. Home skips the checklist and QR prompts.',
         responses: {
             ...NO_TIMELINE_EXTRAS,
+            'GET /users/deposit-accounts': { depositAccounts: [], claimable: [], unavailable: [] },
             'GET /card': { isEligible: false, geoProhibited: true },
             'GET /users/me': {
                 user: { badges: [], activationMilestone: 'registered', isActivated: false, firstPaymentAt: null },

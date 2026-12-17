@@ -10,12 +10,16 @@ import type { IconName } from '@/components/Global/Icons/Icon'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
 
 interface DocumentRequestStateProps {
+    /** Leading icon inside the yellow bubble; defaults to `'user-id'`. */
+    icon?: IconName
     /** Defaults to "One more document needed"; a check on the provider's own page names itself. */
     title?: string
     /** What the provider asked for, in its words ("We need a valid proof of address document."). */
     reason?: React.ReactNode
     /** What the document unlocks, when the screen says it ("…to finish your card application."). */
     body?: string | null
+    /** Optional supporting content between the text and the CTA (e.g. consent document links). */
+    content?: React.ReactNode
     ctaLabel: string
     /** null when the CTA opens the provider's page rather than an upload. */
     ctaIcon?: IconName | null
@@ -24,6 +28,8 @@ interface DocumentRequestStateProps {
     ctaTestId?: string
     reasonTestId?: string
     error?: string | null
+    /** Optional status notice rendered above the CTA (e.g. settle-window progress or return hint). */
+    notice?: { priority: 'info' | 'attention'; text: string; testId?: string }
     onContactSupport?: () => void
     /** Optional tertiary link override (for example, "Got it" under a working-route primary CTA). */
     secondaryAction?: { label: string; onClick: () => void; control?: string }
@@ -36,9 +42,11 @@ interface DocumentRequestStateProps {
  * It sits on a Card, as every full-page state screen does (CenteredStatusCard, the peso order cards).
  */
 export function DocumentRequestState({
+    icon = 'user-id',
     title,
     reason,
     body,
+    content,
     ctaLabel,
     ctaIcon = 'upload-cloud',
     onCta,
@@ -46,6 +54,7 @@ export function DocumentRequestState({
     ctaTestId,
     reasonTestId,
     error,
+    notice,
     onContactSupport,
     secondaryAction,
 }: DocumentRequestStateProps) {
@@ -54,7 +63,7 @@ export function DocumentRequestState({
     const tCommon = useTranslations('common')
     return (
         <Card className="items-center gap-4 p-6 text-center" data-testid="document-request">
-            <IconBubble icon="user-id" size="l" color="yellow" />
+            <IconBubble icon={icon} size="l" color="yellow" />
             <div className="flex flex-col gap-3">
                 <h1 className="text-heading-s text-foreground-primary">{title ?? t('documentRequest.title')}</h1>
                 {reason && (
@@ -64,6 +73,12 @@ export function DocumentRequestState({
                 )}
                 {body && <p className="text-foreground-secondary">{body}</p>}
             </div>
+            {content}
+            {notice && (
+                <Callout priority={notice.priority} className="w-full text-left" data-testid={notice.testId}>
+                    {notice.text}
+                </Callout>
+            )}
             <Button
                 variant="primary"
                 shadowSize="4"
@@ -79,7 +94,11 @@ export function DocumentRequestState({
             >
                 {ctaLabel}
             </Button>
-            {error && <Callout priority="error">{error}</Callout>}
+            {error && (
+                <Callout priority="error" className="w-full text-left">
+                    {error}
+                </Callout>
+            )}
             {secondaryAction ? (
                 <LinkButton
                     onClick={() => {

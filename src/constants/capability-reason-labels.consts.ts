@@ -36,6 +36,8 @@ export const REASON_CODE_KEYS = {
     card_id_not_accepted: 'reasons.card_id_not_accepted',
     // Bridge took the ID photo for a picture of a screen or a copy (without its "final" wording): the user takes a new photo of the physical ID
     bridge_id_photo_replica: 'reasons.bridge_id_photo_replica',
+    // Bridge refused the ID type for bank accounts (e.g. CN national ID or residence permit): the user verifies again with a passport
+    bridge_id_type_unsupported: 'reasons.bridge_id_type_unsupported',
     identity_verification_review: 'reasons.identity_verification_review',
     identity_verification_received: 'reasons.identity_verification_received',
     bridge_tos_required: 'reasons.bridge_tos_required',
@@ -64,6 +66,8 @@ export const REASON_CODE_KEYS = {
     card_rejected: 'reasons.card_rejected',
     'verified-name-missing': 'reasons.verified-name-missing',
     card_needs_review: 'reasons.card_needs_review',
+    additional_information: 'reasons.additional_information',
+    tos_not_accepted: 'reasons.tos_not_accepted',
     // identity (Sumsub) terminal causes — sibling of the rail codes above, but
     // sourced from `user.identityVerification.reason` rather than a rail.
     identity_region_restricted: 'reasons.identity_region_restricted',

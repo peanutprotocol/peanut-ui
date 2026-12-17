@@ -169,6 +169,7 @@
             }
         },
         "pendingTasks": {
+            "cardTosDescription": "Aceptá los términos del emisor de la tarjeta para terminar tu solicitud.",
             "verifyTitleCorridor": "Verificá para habilitar {corridor}",
             "verifyDescription": "Hacé una verificación rápida con nuestro socio de pagos para habilitar las transferencias bancarias.",
             "verifyDescriptionAdvisory": "Hacé una verificación rápida con nuestro socio de pagos para mantener disponibles las transferencias bancarias.",
@@ -414,13 +415,14 @@
         },
         "deleteAccount": {
             "blockedTitle": "Primero mové la plata",
-            "blockedDescription": "Todavía tenés ${amount} en tu cuenta. Eliminarla es permanente: después no vas a poder volver a entrar y esa plata quedaría fuera de tu alcance. Mandásela a alguien o retirala primero.",
+            "blockedDescription": "Todavía tenés ${amount}. Después de 30 días, una cuenta eliminada ya no se puede restaurar, así que mandale la plata a alguien o retirala primero.",
+            "confirmDescription": "Vamos a desactivar tu cuenta de inmediato. Para restaurarla, iniciá sesión con esta passkey dentro de 30 días. Este amiguito preferiría que te quedaras.",
             "blockedCta": "Mover plata",
             "doneDescription": "Tu cuenta está desactivada. Gracias por abrir Peanut con nosotros. ¡Cuidate mucho!",
             "error": "No pudimos eliminar tu cuenta. Intentá de nuevo.",
             "depositInFlight": "Hay un depósito en camino. Esperá a que llegue y retirá tu saldo antes de eliminar tu cuenta.",
             "depositAccountsUnavailable": "No pudimos cerrar tus cuentas bancarias. Tu cuenta de Peanut sigue activa. Probá más tarde.",
-            "confirmDescriptionVerified": "Eliminar tu cuenta es permanente y la desactivamos enseguida. Tu verificación de identidad queda con nuestros socios, así que una cuenta nueva con el mismo documento puede ser rechazada. Para cambiar tu dirección o tu documento, escribile a soporte."
+            "confirmDescriptionVerified": "Vamos a desactivar tu cuenta de inmediato. Para restaurarla, iniciá sesión con esta passkey dentro de 30 días. Tu verificación de identidad queda con nuestros socios, así que una cuenta nueva con el mismo documento puede requerir ayuda de soporte. Para cambiar tu dirección o tu documento, escribile a soporte."
         },
         "notifications": {
             "loadFailed": "No pudimos cargar tu configuración. Probá de nuevo.",
@@ -532,6 +534,9 @@
             "rateLimited": "Demasiados intentos. Esperá un momento y volvé a intentarlo.",
             "accountDeleted": "Esta cuenta fue eliminada. Registrate para crear una nueva.",
             "accountDeletedChooseUsername": "Esta cuenta fue eliminada. Elegí otro nombre de usuario para crear una nueva.",
+            "accountRestorable": "Esta cuenta fue eliminada. Podés restaurarla hasta el {deadline}.",
+            "restoreExpired": "Pasó demasiado tiempo. Iniciá sesión de nuevo para restaurar la cuenta.",
+            "restoreFailed": "No pudimos restaurar la cuenta. Revisá tu conexión e intentalo de nuevo.",
             "usernameTaken": "Este nombre de usuario no está disponible ahora. Si ya te registraste con él en este dispositivo, tu passkey está lista: solo iniciá sesión.",
             "learnMore": "Aprendé más sobre las passkeys",
             "help": {
@@ -840,15 +845,16 @@
         },
         "kycGate": {
             "deposit": {
-                "title": "Agregá {amount} primero"
+                "title": "Agregá {amount} para desbloquear",
+                "line": "Podés gastarlo o enviarlo cuando quieras."
             },
             "payment": {
-                "title": "Pagá {amount} primero"
+                "title": "Pagá {amount} para desbloquear",
+                "line": "Podés pedir un reembolso si rechazan tu verificación o cerrás tu cuenta."
             },
             "checkout": {
                 "payFailed": "El pago falló. Intentá de nuevo.",
                 "terminalFailed": "El pago falló. Contactá a soporte.",
-                "sendAtLeast": "Enviá al menos {amount}; un poco más está bien.",
                 "processingTitle": "Procesando el pago",
                 "processingBody": "Confirmando tu pago."
             }
@@ -1165,8 +1171,11 @@
             "requiresInfoBody": "El equipo de Peanut te va a ayudar a terminar tu solicitud de tarjeta. Hablá con soporte para continuar.",
             "requiresInfoTaxIdBody": "Proporcioná tu identificación fiscal para terminar tu solicitud de tarjeta.",
             "requiresInfoBirthDateBody": "Proporcioná tu fecha de nacimiento para terminar tu solicitud de tarjeta.",
-            "requiresInfoProofOfAddressBody": "Subí un comprobante de domicilio para terminar tu solicitud de tarjeta.",
+            "requiresInfoProofOfAddressBody": "Subí un resumen bancario o factura de servicios reciente para terminar tu solicitud de tarjeta.",
             "requiresInfoIdentityBody": "Subí tus documentos de identidad para terminar tu solicitud de tarjeta.",
+            "requiresInfoAdditionalInfoBody": "Continuá en la página del emisor de la tarjeta para terminar tu solicitud.",
+            "requiresInfoTosBody": "Revisá los documentos abajo y continuá en la página del emisor de la tarjeta para aceptarlos.",
+            "hostedStillPending": "¿Ya terminaste? El emisor de la tarjeta sigue actualizando tu estado. Si no, continuá abajo.",
             "requiresInfoWaitBody": "No tenés que hacer nada más por ahora. Tu solicitud va a avanzar cuando nuestro socio de tarjetas revise tu documento.",
             "requiresSupportBody": "Tuvimos un problema al procesar tu solicitud de tarjeta. Nuestro equipo necesita revisarlo. Escribile a soporte y lo resolvemos.",
             "rejectedBody": "Podés seguir usando Peanut sin problema para depositar, retirar y pagar con cripto.",
@@ -1331,7 +1340,8 @@
             "bridgingVarianceNote": "Los depósitos se puentean a Arbitrum y pueden variar un poco (±0.1%).",
             "bridgingVarianceNoteEvm": "Los depósitos de USDC en Arbitrum se acreditan por el monto total. Los depósitos desde otras redes o tokens se puentean y pueden variar un poco (±0.1%).",
             "addressErrorDescription": "No se envió nada. Intentalo de nuevo: si el problema sigue, contactá a soporte.",
-            "sendExtraForFees": "Enviá un poco más si tu billetera o la red cobra una comisión."
+            "sendAsk": "Asegurate de que lleguen {amount} a tu saldo después de las comisiones.",
+            "sendExtraForFees": "Tené en cuenta la comisión que pueda descontar tu billetera."
         },
         "manteca": {
             "sendOnlyOwnAccountTitle": "Enviá solo desde una cuenta a tu nombre",
@@ -2003,10 +2013,10 @@
                 "selfie": "Sacate una selfie rápida",
                 "review": "Recibí una revisión segura",
                 "addGateDeposit": "Agregá {amount} a tu saldo",
-                "payGateFee": "Pagá {amount} para desbloquear",
                 "followUp": {
                     "cardAddress": "Agregá un comprobante de domicilio",
                     "cardIdentity": "Enviá el documento otra vez",
+                    "cardInfo": "Completá la verificación de la tarjeta",
                     "bankDocument": "Agregá un documento más",
                     "bankTerms": "Términos de transferencias bancarias",
                     "bankCheck": "Completá la verificación de transferencias bancarias"
@@ -2089,6 +2099,7 @@
             "email_required": "Necesitamos un correo electrónico para terminar de configurar esta cuenta. Agregá uno a tu perfil y lo reintentaremos automáticamente.",
             "submission_failed": "Tuvimos un problema al finalizar tu verificación de nuestro lado. Lo vamos a resolver: tocá abajo para escribirle a soporte.",
             "bridge_tos_required": "Aceptá los términos de nuestro socio de pagos para continuar.",
+            "tos_not_accepted": "Aceptá los términos del emisor de la tarjeta para continuar.",
             "bridge_tos_v2_required": "Aceptá los términos de servicio actualizados de nuestro proveedor para habilitar las transferencias en euros y libras esterlinas.",
             "verification_blocked": "Problema de verificación: contactá a soporte para recibir ayuda.",
             "invalid_bank_postal_code": "No pudimos usar el código postal de tu domicilio verificado.",
@@ -2109,7 +2120,8 @@
             "pep_documentation": "Como vos o alguien cercano a vos ocupa un cargo público, necesitamos una declaración jurada de tus bienes e ingresos, o un documento que muestre el origen de tu dinero.",
             "questions_missing": "Respondé una pregunta más para terminar de configurarlo.",
             "bridge_region_unavailable": "Nuestro socio de pagos no ofrece esta cuenta donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
-            "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Sacá una foto nueva de tu documento físico."
+            "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Sacá una foto nueva de tu documento físico.",
+            "bridge_id_type_unsupported": "Nuestro proveedor no acepta este tipo de documento para cuentas bancarias. Volvé a verificarte con tu pasaporte."
         }
     },
     "recoverFunds": {
@@ -2471,7 +2483,7 @@
             "emailBody": "Tu identidad está verificada. Nunca recibimos un correo para reenviar, así que no podemos abrir la cuenta hasta que agregues uno.",
             "emailCta": "Agregar email",
             "limitTitle": "{count, plural, one {# cuenta ya abierta} other {# cuentas ya abiertas}}",
-            "limitBody": "Ese es tu límite actual. Si necesitás otra, soporte puede abrirla.",
+            "limitBody": "Por ahora no podés abrir otra cuenta bancaria. Tus cuentas actuales no se ven afectadas.",
             "limitBodyHeld": "Ese es tu límite actual. Agregá dinero con una de ellas.",
             "duplicateTitle": "¿Tenés otra cuenta?",
             "blockedBody": "No pudimos abrir esta cuenta y no es algo que puedas resolver desde la app. Contactá a soporte y lo revisamos.",
@@ -2479,7 +2491,7 @@
             "actFailed": "No pudimos abrir la verificación. Probá de nuevo.",
             "finishReviewBody": "Tu identidad ya está verificada. Las cuentas en {currency} necesitan una revisión extra de nuestro socio de pagos. Se abre en su página, y esta pantalla se actualiza cuando volvés.",
             "topUpCta": "Agregar desde un banco",
-            "limitBodyTopUp": "Ese es tu límite actual. Igual podés agregar dinero enviándolo desde tu propio banco. Soporte puede abrirte otra cuenta si la necesitás.",
+            "limitBodyTopUp": "Por ahora no podés abrir otra cuenta. Podés seguir agregando dinero con una transferencia desde tu propio banco.",
             "addressBody": "Tu identidad está verificada. Para abrir cuentas en {currency}, necesitamos tu domicilio. Lo agregás una vez y lo revisamos.",
             "addressRetryBody": "Revisá tu domicilio y envialo de nuevo. Las cuentas en {currency} se abren cuando esté aprobado.",
             "addressReviewBody": "No tenés que hacer nada. Las cuentas en {currency} se abren cuando esté aprobado, y esta página se actualiza sola."

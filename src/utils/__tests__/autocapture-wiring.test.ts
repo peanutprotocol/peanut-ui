@@ -7,12 +7,18 @@
 export {}
 
 const mockInit = jest.fn()
+const mockSetPersonProperties = jest.fn()
+let mockIsIdentified = false
+let mockDistinctId = 'anon-1'
 jest.mock('posthog-js', () => ({
     __esModule: true,
     default: {
         init: mockInit,
         startSessionRecording: jest.fn(),
         sentryIntegration: () => ({ name: 'mirror' }),
+        setPersonProperties: mockSetPersonProperties,
+        _isIdentified: () => mockIsIdentified,
+        get_distinct_id: () => mockDistinctId,
     },
 }))
 jest.mock('@sentry/nextjs', () => ({
@@ -87,6 +93,13 @@ afterEach(() => {
         if (savedEnv[key] === undefined) delete process.env[key]
         else Object.defineProperty(process.env, key, { value: savedEnv[key], writable: true, configurable: true })
     }
+    window.localStorage.clear()
+    window.sessionStorage.clear()
+    window.history.replaceState({}, '', '/')
+    mockSetPersonProperties.mockClear()
+    mockIsIdentified = false
+    mockDistinctId = 'anon-1'
+    delete (navigator as Navigator & { brave?: unknown }).brave
     jest.restoreAllMocks()
 })
 
@@ -230,4 +243,118 @@ it('drops control_used in before_send on both web and native', async () => {
             })
         ).toBeNull()
     }
+})
+
+it('feeds add_money_back_tapped to stuck-detector BEFORE dropping it in before_send (TASK-26079)', async () => {
+    Object.defineProperty(process.env, 'NODE_ENV', { value: 'production', writable: true, configurable: true })
+    process.env.NEXT_PUBLIC_CAPACITOR_BUILD = 'false'
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test'
+    delete process.env.NEXT_PUBLIC_PERF_BARE
+    mockInit.mockClear()
+
+    const seen: Array<[string, string]> = []
+    let unsub: (() => void) | undefined
+    jest.isolateModules(() => {
+        const { subscribeStuckSignals } =
+            require('@/features/stuck-detector/signalTap') as typeof import('@/features/stuck-detector/signalTap')
+        unsub = subscribeStuckSignals((kind, name) => seen.push([kind, name]))
+        require('../../../instrumentation-client')
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    try {
+        const beforeSend = mockInit.mock.calls[0][1].before_send as BeforeSend
+        expect(beforeSend({ event: 'add_money_back_tapped', properties: {} })).toBeNull()
+        expect(seen).toEqual([['addMoneyBack', 'add_money_back_tapped']])
+    } finally {
+        unsub?.()
+    }
+})
+
+it('deduplicates chatty session view events in before_send while keeping active reporting events (TASK-26079)', async () => {
+    const { beforeSend } = await loadConfig()
+
+    expect(beforeSend({ event: 'home_viewed', properties: { $session_id: 's1', screen_id: 'home' } })).not.toBeNull()
+    expect(beforeSend({ event: 'home_viewed', properties: { $session_id: 's1', screen_id: 'home' } })).toBeNull()
+
+    expect(
+        beforeSend({ event: 'activation_step_viewed', properties: { $session_id: 's1', step: 'verify' } })
+    ).not.toBeNull()
+    expect(
+        beforeSend({ event: 'activation_step_viewed', properties: { $session_id: 's1', step: 'verify' } })
+    ).toBeNull()
+    expect(
+        beforeSend({ event: 'activation_step_viewed', properties: { $session_id: 's1', step: 'add_money' } })
+    ).not.toBeNull()
+
+    // Active reporting events are never dropped
+    expect(beforeSend({ event: 'kyc_paperwork_viewed', properties: { $session_id: 's1' } })).not.toBeNull()
+    expect(beforeSend({ event: 'kyc_sdk_launched', properties: { $session_id: 's1' } })).not.toBeNull()
+})
+
+it('suppresses native root / capture_pageview and burst duplicates while preserving web / (TASK-26079)', async () => {
+    // Web root `/` keeps capture_pageview: true and passes `/` through before_send
+    window.history.replaceState({}, '', '/')
+    const web = await loadConfig()
+    expect(web.config.capture_pageview).toBe(true)
+    expect(
+        web.beforeSend({
+            event: '$pageview',
+            properties: { $session_id: 's-web', $pathname: '/', $current_url: 'https://peanut.me/?utm_source=x' },
+        })
+    ).not.toBeNull()
+
+    // Native root `/` sets capture_pageview: false and drops `/` in before_send, keeping `/home/` once
+    Object.defineProperty(process.env, 'NODE_ENV', { value: 'production', writable: true, configurable: true })
+    process.env.NEXT_PUBLIC_CAPACITOR_BUILD = 'true'
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test'
+    delete process.env.NEXT_PUBLIC_PERF_BARE
+    mockInit.mockClear()
+    window.history.replaceState({}, '', '/')
+    jest.isolateModules(() => require('../../../instrumentation-client'))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const nativeConfig = mockInit.mock.calls[0][1]
+    const nativeBeforeSend = nativeConfig.before_send as BeforeSend
+
+    expect(nativeConfig.capture_pageview).toBe(false)
+    expect(
+        nativeBeforeSend({
+            event: '$pageview',
+            properties: { $session_id: 's-nat', $pathname: '/', $current_url: 'capacitor://localhost/' },
+        })
+    ).toBeNull()
+    expect(
+        nativeBeforeSend({
+            event: '$pageview',
+            properties: { $session_id: 's-nat', $pathname: '/home/', $current_url: 'capacitor://localhost/home/' },
+        })
+    ).not.toBeNull()
+    expect(
+        nativeBeforeSend({
+            event: '$pageview',
+            properties: { $session_id: 's-nat', $pathname: '/home', $current_url: 'capacitor://localhost/home' },
+        })
+    ).toBeNull()
+})
+
+it('only sets browser_override for identified Brave users and dedups across loads (TASK-26079)', async () => {
+    Object.defineProperty(navigator, 'brave', {
+        value: { isBrave: jest.fn(async () => true) },
+        configurable: true,
+    })
+
+    // Anonymous Brave visitor -> never calls setPersonProperties
+    mockIsIdentified = false
+    await loadConfig()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mockSetPersonProperties).not.toHaveBeenCalled()
+
+    // Identified Brave user -> calls setPersonProperties once across two page loads
+    mockIsIdentified = true
+    mockDistinctId = 'user-brave'
+    await loadConfig()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await loadConfig()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(mockSetPersonProperties).toHaveBeenCalledTimes(1)
+    expect(mockSetPersonProperties).toHaveBeenCalledWith({ browser_override: 'Brave' })
 })

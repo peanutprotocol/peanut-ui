@@ -122,6 +122,7 @@ jest.mock('@/services/pix', () => ({
         openWithdrawal: (request: unknown) => mockInit(request),
         submitWithdrawal: (request: unknown) => mockSubmitTransfer(request),
         reportFunding: () => Promise.resolve(),
+        cancelWithdrawal: () => Promise.resolve({ status: 'CANCELLED', cancelled: true }),
     },
 }))
 const mockEntry = jest.fn()

@@ -57,9 +57,9 @@ export function KycGateScreen({ gate, starting = false, allowSkip = false, onCon
             state={`${mode}-${partly ? 'partly' : 'start'}`}
             title={partly ? t('deposit.titleMore', { left }) : t(`${mode}.title`, { amount })}
             body={t(`${mode}.body`)}
-            line={t(`${mode}.line`, { amount })}
+            line={t(`${mode}.line`)}
             primary={{
-                label: partly ? t('deposit.ctaMore', { left }) : t(`${mode}.cta`, { amount }),
+                label: t(`${mode}.cta`),
                 loading: starting,
                 onClick: () => {
                     if (starting) return

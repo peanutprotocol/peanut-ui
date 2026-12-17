@@ -21,6 +21,7 @@ import {
 } from '@/features/stuck-detector/signalStore'
 import { noteStuckAnalyticsEvent } from '@/features/stuck-detector/signalTap'
 import type { PasskeyHelpReason } from '@/features/setup/useSignupPasskey'
+import type { AccountRestoreNotice } from '@/features/setup/account-restore'
 import { dispatchBackPress, resetBackHandlersForTests } from '@/utils/back-handler'
 import {
     BANNED_COPY,
@@ -48,6 +49,16 @@ type PasskeyState = {
     usernameTaken: boolean
     logIn: jest.Mock
     isLoggingIn: boolean
+    accountRestore: {
+        notice: AccountRestoreNotice | null
+        deadline: string | null
+        offered: boolean
+        busy: boolean
+        loginStarted: jest.Mock
+        accountDeleted: jest.Mock
+        restore: jest.Mock
+    }
+    restoreAccount: jest.Mock
     helpErrorName: string | null
     helpReason: PasskeyHelpReason | null
     isHelpOpen: boolean
@@ -71,6 +82,16 @@ const BASE = (): PasskeyState => ({
     usernameTaken: false,
     logIn: jest.fn(async () => {}),
     isLoggingIn: false,
+    accountRestore: {
+        notice: null,
+        deadline: null,
+        offered: false,
+        busy: false,
+        loginStarted: jest.fn(),
+        accountDeleted: jest.fn(() => false),
+        restore: jest.fn(async () => null),
+    },
+    restoreAccount: jest.fn(async () => {}),
     helpErrorName: null,
     helpReason: null,
     isHelpOpen: false,
@@ -384,6 +405,60 @@ describe('03 Passkey — taken', () => {
         expect(alertText()).toBe(loose(msg('setup.passkey.loginError')))
         const lead = screen.getByText(loose(P('takenLead')), { normalizer: loose })
         expect(lead.compareDocumentPosition(screen.getByRole('alert')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    // TASK-26084: Log in found the person's own deleted account, and it can still come back.
+    describe('a restorable deleted account', () => {
+        const restorable = (patch: Partial<PasskeyState['accountRestore']> = {}) => ({
+            ...BASE().accountRestore,
+            notice: 'restorable' as const,
+            deadline: '2027-01-15T10:00:00.000Z',
+            offered: true,
+            ...patch,
+        })
+
+        it('Restore account leads, Pick another username follows, Log in goes; the callout names the last day', async () => {
+            show({ usernameTaken: true, accountRestore: restorable() })
+            await flush()
+            expect(setupState()).toBe('taken')
+            // the harness formats dates in UTC
+            expect(screen.getByTestId('account-deleted')).toHaveTextContent(
+                loose(msg('setup.passkey.accountRestorable', { deadline: 'January 15, 2027' }))
+            )
+            const restore = await screen.findByRole('button', { name: exact(msg('setup.passkey.restoreAccount')) })
+            const pick = button(P('takenCta'))
+            expect(restore.compareDocumentPosition(pick) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+            expect(screen.queryByRole('button', { name: exact(P('logIn')) })).not.toBeInTheDocument()
+
+            fireEvent.click(restore)
+            expect(mockPasskey.restoreAccount).toHaveBeenCalledTimes(1)
+        })
+
+        it('while the restore runs both buttons wait', async () => {
+            show({ usernameTaken: true, accountRestore: restorable({ busy: true }) })
+            await flush()
+            const busy = await screen.findByRole('button', {
+                name: (name) => loose(name).endsWith(loose(msg('setup.passkey.restoreAccount'))),
+            })
+            expect(busy).toBeDisabled()
+            expect(button(P('takenCta'))).toBeDisabled()
+        })
+
+        it.each([
+            ['restore-failed', 'setup.passkey.restoreFailed', true],
+            ['expired', 'setup.passkey.restoreExpired', false],
+        ] as const)('%s: the callout says %s; Restore account stays: %s', async (notice, key, offered) => {
+            show({ usernameTaken: true, accountRestore: restorable({ notice, offered, deadline: null }) })
+            await flush()
+            expect(screen.getByTestId('account-deleted')).toHaveTextContent(loose(msg(key)))
+            if (offered) {
+                expect(
+                    await screen.findByRole('button', { name: exact(msg('setup.passkey.restoreAccount')) })
+                ).toBeEnabled()
+            } else {
+                expect(button(P('logIn'))).toBeEnabled()
+            }
+        })
     })
 
     it('C-48 after ACCOUNT_DELETED (taken off) the hero shows the choose-another-username callout', async () => {

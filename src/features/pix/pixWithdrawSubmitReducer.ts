@@ -36,7 +36,15 @@ export type WithdrawSubmitState =
     | { phase: 'idle'; error: string | null }
     | { phase: 'starting' }
     | { phase: 'reconfirm'; withdrawal: OpenedWithdrawal }
-    | { phase: 'opened'; withdrawal: OpenedWithdrawal; error: string; resignable: boolean; resigned: boolean }
+    | {
+          phase: 'opened'
+          withdrawal: OpenedWithdrawal
+          error: string
+          resignable: boolean
+          resigned: boolean
+          /** True when nothing left the wallet (OFF_CONTRACT, QUOTE_EXPIRED, SENT_NOTHING); false on MAYBE_SENT. */
+          unsigned: boolean
+      }
     | { phase: 'signing'; withdrawal: OpenedWithdrawal; resigned: boolean }
     | { phase: 'funded'; withdrawal: OpenedWithdrawal }
     | { phase: 'unconfirmed'; withdrawal: OpenedWithdrawal }
@@ -65,13 +73,14 @@ export type WithdrawSubmitEvent =
     | { type: 'MINED' }
     | { type: 'SUBMITTED'; intentId: string | null }
     | { type: 'NO_RECEIPT' }
+    | { type: 'CANCEL_UNSIGNED' }
 
 export const INITIAL_WITHDRAW_SUBMIT: WithdrawSubmitState = { phase: 'idle', error: null }
 
 /** A withdrawal that stopped before it was signed: held when it is open at the provider, else gone. */
 function stopped(withdrawal: OpenedWithdrawal, error: string): WithdrawSubmitState {
     if (withdrawal.intentId === null) return { phase: 'idle', error }
-    return { phase: 'opened', withdrawal, error, resignable: false, resigned: false }
+    return { phase: 'opened', withdrawal, error, resignable: false, resigned: false, unsigned: true }
 }
 
 /** The one transition table of a withdrawal's Confirm. An event a state does not take leaves it unchanged. */
@@ -90,6 +99,8 @@ export function withdrawSubmitReducer(state: WithdrawSubmitState, event: Withdra
                     return { phase: 'reconfirm', withdrawal: event.withdrawal }
                 case 'SIGN_START':
                     return { phase: 'signing', withdrawal: event.withdrawal, resigned: false }
+                case 'CANCEL_UNSIGNED':
+                    return INITIAL_WITHDRAW_SUBMIT
                 default:
                     return state
             }
@@ -99,10 +110,13 @@ export function withdrawSubmitReducer(state: WithdrawSubmitState, event: Withdra
                     return { phase: 'signing', withdrawal: state.withdrawal, resigned: false }
                 case 'QUOTE_EXPIRED':
                     return stopped(state.withdrawal, event.error)
+                case 'CANCEL_UNSIGNED':
+                    return INITIAL_WITHDRAW_SUBMIT
                 default:
                     return state
             }
         case 'opened':
+            if (event.type === 'CANCEL_UNSIGNED') return state.unsigned ? INITIAL_WITHDRAW_SUBMIT : state
             if (!state.resignable) return state
             switch (event.type) {
                 case 'SIGN_START':
@@ -123,6 +137,7 @@ export function withdrawSubmitReducer(state: WithdrawSubmitState, event: Withdra
                         error: event.error,
                         resignable: !state.resigned,
                         resigned: state.resigned,
+                        unsigned: true,
                     }
                 case 'MAYBE_SENT':
                     return {
@@ -131,6 +146,7 @@ export function withdrawSubmitReducer(state: WithdrawSubmitState, event: Withdra
                         error: event.error,
                         resignable: false,
                         resigned: state.resigned,
+                        unsigned: false,
                     }
                 case 'MINED':
                     return { phase: 'funded', withdrawal: state.withdrawal }
@@ -157,4 +173,15 @@ export function canSignOpened(state: WithdrawSubmitState): boolean {
 
 export function openedWithdrawal(state: WithdrawSubmitState): OpenedWithdrawal | null {
     return 'withdrawal' in state ? state.withdrawal : null
+}
+
+/**
+ * The provider intentId of a `deposit-with-id` withdrawal that is open and surely unsigned
+ * (`reconfirm`, or `opened` with `unsigned: true`). Null for `transfer-then-submit`, `MAYBE_SENT`,
+ * `signing`, `funded`, or `unconfirmed`.
+ */
+export function unsignedWithdrawIntentId(state: WithdrawSubmitState): string | null {
+    if (state.phase !== 'reconfirm' && !(state.phase === 'opened' && state.unsigned)) return null
+    const { intentId, sign } = state.withdrawal
+    return sign.kind === 'deposit-with-id' && intentId ? intentId : null
 }

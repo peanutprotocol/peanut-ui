@@ -146,3 +146,151 @@ describe('nativeOneSignalAdapter.requestPermission', () => {
         }
     )
 })
+
+describe('nativeOneSignalAdapter notification_subscription_snapshot dedup (TASK-26079)', () => {
+    const savedAppId = process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID
+
+    beforeEach(() => {
+        jest.useFakeTimers()
+        window.localStorage.clear()
+        process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID = 'test-app-id'
+    })
+
+    afterEach(() => {
+        jest.useRealTimers()
+        if (savedAppId === undefined) delete process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID
+        else process.env.NEXT_PUBLIC_ONESIGNAL_APP_ID = savedAppId
+    })
+
+    async function loadFreshAdapter(overrides?: {
+        distinctId?: string
+        externalId?: string | null
+        hasPermission?: boolean
+        optedIn?: boolean
+        token?: string | null
+        subscriptionId?: string | null
+        onesignalId?: string | null
+    }) {
+        const mockCapture = jest.fn()
+        const distinctId = overrides?.distinctId ?? 'user-1'
+        let subChangeListener: ((event: unknown) => void) | undefined
+
+        jest.resetModules()
+        jest.doMock('posthog-js', () => ({
+            __esModule: true,
+            default: {
+                capture: mockCapture,
+                get_distinct_id: jest.fn(() => distinctId),
+            },
+        }))
+        jest.doMock(
+            '@onesignal/capacitor-plugin',
+            () => ({
+                __esModule: true,
+                LogLevel: { Verbose: 6 },
+                default: {
+                    initialize: jest.fn().mockResolvedValue(undefined),
+                    Debug: { setLogLevel: jest.fn() },
+                    login: jest.fn(),
+                    logout: jest.fn(),
+                    Notifications: {
+                        addEventListener: jest.fn(),
+                        hasPermission: jest.fn().mockResolvedValue(overrides?.hasPermission ?? true),
+                        canRequestPermission: jest.fn().mockResolvedValue(true),
+                        requestPermission: jest.fn(),
+                    },
+                    User: {
+                        getOnesignalId: jest.fn().mockResolvedValue(overrides?.onesignalId ?? 'os-id-1'),
+                        getExternalId: jest
+                            .fn()
+                            .mockResolvedValue(
+                                overrides && 'externalId' in overrides ? overrides.externalId : 'user-1'
+                            ),
+                        pushSubscription: {
+                            addEventListener: jest.fn((event: string, cb: (e: unknown) => void) => {
+                                if (event === 'change') subChangeListener = cb
+                            }),
+                            getOptedInAsync: jest.fn().mockResolvedValue(overrides?.optedIn ?? true),
+                            getIdAsync: jest.fn().mockResolvedValue(overrides?.subscriptionId ?? 'sub-id-1'),
+                            getTokenAsync: jest
+                                .fn()
+                                .mockResolvedValue(overrides && 'token' in overrides ? overrides.token : 'tok-1'),
+                        },
+                    },
+                },
+            }),
+            { virtual: true }
+        )
+
+        const { nativeOneSignalAdapter: adapter } = require('./native.adapter') as typeof import('./native.adapter')
+        await adapter.init()
+        return {
+            adapter,
+            mockCapture,
+            triggerSubChange: () => subChangeListener?.({ current: { optedIn: true }, previous: { optedIn: false } }),
+        }
+    }
+
+    async function flushInitSnapshot() {
+        jest.advanceTimersByTime(10_000)
+        await Promise.resolve()
+        await Promise.resolve()
+        await Promise.resolve()
+    }
+
+    it('captures on first cold start, skips unchanged repeat opens, and re-captures when state or user changes', async () => {
+        const first = await loadFreshAdapter()
+        await flushInitSnapshot()
+        expect(first.mockCapture).toHaveBeenCalledTimes(1)
+        expect(first.mockCapture).toHaveBeenCalledWith('notification_subscription_snapshot', {
+            trigger: 'init',
+            permission: 'granted',
+            has_token: true,
+            opted_in: true,
+            linked: true,
+            subscription_id: 'sub-id-1',
+            onesignal_id: 'os-id-1',
+        })
+        // Fingerprint only — never raw IDs in localStorage
+        const stored = window.localStorage.getItem('onesignal-subscription-snapshot-sent') ?? ''
+        expect(stored.length).toBeGreaterThan(0)
+        expect(stored).not.toContain('sub-id-1')
+        expect(stored).not.toContain('os-id-1')
+
+        // Second cold open with identical state -> suppressed
+        const second = await loadFreshAdapter()
+        await flushInitSnapshot()
+        expect(second.mockCapture).not.toHaveBeenCalled()
+
+        // Third cold open after permission/opt-in changed -> captured
+        const third = await loadFreshAdapter({ optedIn: false })
+        await flushInitSnapshot()
+        expect(third.mockCapture).toHaveBeenCalledTimes(1)
+        expect(third.mockCapture).toHaveBeenCalledWith(
+            'notification_subscription_snapshot',
+            expect.objectContaining({ trigger: 'init', opted_in: false })
+        )
+
+        // Fourth cold open with a different PostHog distinct_id -> captured
+        const fourth = await loadFreshAdapter({ optedIn: false, distinctId: 'user-2' })
+        await flushInitSnapshot()
+        expect(fourth.mockCapture).toHaveBeenCalledTimes(1)
+    })
+
+    it('captures a subscription-change transition and skips the redundant init snapshot if state is unchanged', async () => {
+        const session = await loadFreshAdapter({ optedIn: true })
+        session.triggerSubChange()
+        await Promise.resolve()
+        await Promise.resolve()
+        await Promise.resolve()
+        expect(session.mockCapture).toHaveBeenCalledTimes(1)
+        expect(session.mockCapture).toHaveBeenCalledWith(
+            'notification_subscription_snapshot',
+            expect.objectContaining({ trigger: 'subscription-change', opted_in: true })
+        )
+
+        // 10s init timer fires with the exact same state -> deduped
+        await flushInitSnapshot()
+        expect(session.mockCapture).toHaveBeenCalledTimes(1)
+    })
+})

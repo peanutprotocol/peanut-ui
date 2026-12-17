@@ -42,11 +42,15 @@ const mockWarmSpend = jest.fn((): object => ({ tap: 1 }))
 jest.mock('@/hooks/wallet/useSpendWarmup', () => ({ useSpendWarmup: () => ({ warmSpend: () => mockWarmSpend() }) }))
 const mockInit = jest.fn()
 const mockReportFunding = jest.fn()
+const mockCancelWithdrawal = jest.fn((_intentId: string, _init?: unknown) =>
+    Promise.resolve({ status: 'CANCELLED', cancelled: true })
+)
 const mockSubmitTransfer = jest.fn()
 jest.mock('@/services/pix', () => ({
     pixApi: {
         openWithdrawal: (request: unknown) => mockInit(request),
         reportFunding: (intentId: string, hash: string) => mockReportFunding(intentId, hash),
+        cancelWithdrawal: (intentId: string, init?: unknown) => mockCancelWithdrawal(intentId, init),
         submitWithdrawal: (request: unknown) => mockSubmitTransfer(request),
     },
 }))
@@ -1477,6 +1481,159 @@ describe('usePixWithdrawSubmit', () => {
             expect(mockInit).toHaveBeenCalledWith(REQUEST)
             expect(mockSendTransactions.mock.calls[0][1].prepared).toBeUndefined()
             expect(stages()[0]).toMatchObject({ stage: 'pay_clicked', prepared: 'none' })
+        })
+    })
+
+    describe('cancelling an unsigned withdrawal on leave (TASK-26007)', () => {
+        const cancelError = () => Object.assign(new Error('User cancelled'), { name: 'NotAllowedError' })
+        beforeEach(() => localStorage.clear())
+
+        it('does not cancel while the user stays on screen to retry, and cancels once on cancelUnsigned + unmount', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            mockSendTransactions.mockRejectedValueOnce(cancelError())
+            const { result, unmount } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            expect(result.current.phase).toBe('opened')
+            expect(result.current.canSignOpened).toBe(true)
+            expect(mockCancelWithdrawal).not.toHaveBeenCalled()
+
+            // Explicit leave cancels once with keepalive and resets canSignOpened; subsequent unmount is deduped.
+            act(() => {
+                result.current.cancelUnsigned()
+            })
+            expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+            expect(mockCancelWithdrawal).toHaveBeenCalledWith('w1', { keepalive: true })
+            expect(result.current.phase).toBe('idle')
+            expect(result.current.canSignOpened).toBe(false)
+
+            unmount()
+            expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+        })
+
+        it('cancels on pagehide, resets canSignOpened for bfcache pageshow restore, and dedupes unmount', async () => {
+            mockInit
+                .mockResolvedValueOnce(initResponse({ intentId: 'w1' }))
+                .mockResolvedValueOnce(initResponse({ intentId: 'w2' }))
+            mockSendTransactions
+                .mockRejectedValueOnce(cancelError())
+                .mockResolvedValueOnce({ receipt: { transactionHash: MINED, status: 'success', logs: [] } })
+            const { result, unmount } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            expect(result.current.canSignOpened).toBe(true)
+
+            act(() => {
+                window.dispatchEvent(new Event('pagehide'))
+                window.dispatchEvent(new Event('pageshow'))
+            })
+            expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+            expect(mockCancelWithdrawal).toHaveBeenCalledWith('w1', { keepalive: true })
+            expect(result.current.phase).toBe('idle')
+            expect(result.current.canSignOpened).toBe(false)
+
+            // Restored from bfcache: confirmOpened cannot re-sign w1; a new submit opens a fresh withdrawal.
+            await act(async () => {
+                await result.current.confirmOpened()
+            })
+            expect(mockSendTransactions).toHaveBeenCalledTimes(1)
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            expect(mockInit).toHaveBeenCalledTimes(2)
+            expect(result.current.phase).toBe('funded')
+
+            unmount()
+            expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+        })
+
+        it('cancels an in-flight openWithdrawal when cancelUnsigned runs mid-starting (Back to PixKeyStep)', async () => {
+            let resolveOpen!: (value: unknown) => void
+            mockInit.mockReturnValue(new Promise((resolve) => (resolveOpen = resolve)))
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            let pending!: Promise<void>
+            act(() => {
+                pending = result.current.submit(REQUEST, display)
+            })
+            expect(result.current.phase).toBe('starting')
+
+            act(() => {
+                result.current.cancelUnsigned()
+            })
+            expect(result.current.phase).toBe('idle')
+
+            await act(async () => {
+                resolveOpen(initResponse())
+                await pending
+            })
+            expect(mockSendTransactions).not.toHaveBeenCalled()
+            expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+            expect(mockCancelWithdrawal).toHaveBeenCalledWith('w1', { keepalive: true })
+            expect(result.current.phase).toBe('idle')
+        })
+
+        it('keeps same-screen retry signing the same opened withdrawal without cancelling', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            mockSendTransactions
+                .mockRejectedValueOnce(cancelError())
+                .mockResolvedValueOnce({ receipt: { transactionHash: MINED, status: 'success', logs: [] } })
+            const { result, unmount } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            expect(mockCancelWithdrawal).not.toHaveBeenCalled()
+
+            await act(async () => {
+                await result.current.confirmOpened()
+            })
+            expect(mockInit).toHaveBeenCalledTimes(1)
+            expect(result.current.phase).toBe('funded')
+            unmount()
+            expect(mockCancelWithdrawal).not.toHaveBeenCalled()
+        })
+
+        it('never cancels when funding may have been sent (MAYBE_SENT)', async () => {
+            mockInit.mockResolvedValue(initResponse())
+            mockSendTransactions.mockRejectedValueOnce(new Error('RPC timeout'))
+            const { result, unmount } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+            expect(result.current.phase).toBe('opened')
+            expect(result.current.canSignOpened).toBe(false)
+
+            act(() => {
+                result.current.cancelUnsigned()
+            })
+            unmount()
+            expect(mockCancelWithdrawal).not.toHaveBeenCalled()
+        })
+
+        it('cancels an in-flight openWithdrawal that resolves after unmount without signing', async () => {
+            let resolveOpen!: (value: unknown) => void
+            mockInit.mockReturnValue(new Promise((resolve) => (resolveOpen = resolve)))
+            const { result, unmount } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            let pending!: Promise<void>
+            act(() => {
+                pending = result.current.submit(REQUEST, display)
+            })
+            unmount()
+            await act(async () => {
+                resolveOpen(initResponse())
+                await pending
+            })
+            expect(mockSendTransactions).not.toHaveBeenCalled()
+            expect(mockCancelWithdrawal).toHaveBeenCalledTimes(1)
+            expect(mockCancelWithdrawal).toHaveBeenCalledWith('w1', { keepalive: true })
         })
     })
 })

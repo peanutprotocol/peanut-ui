@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { AccountRestoreCallout } from '@/components/Setup/components/AccountRestoreCallout'
 import { LoginRecoveryDrawer } from '@/components/Setup/Views/LoginRecoveryDrawer'
 import { PasskeySetupHelpDrawer } from '@/components/Setup/Views/PasskeySetupHelpDrawer'
 import { SetupScreen, type SetupScreenProps } from '@/components/Setup/redesign/shell/SetupScreen'
@@ -60,11 +61,14 @@ const FAILURE_COPY: Partial<Record<PasskeyScreenState, FailureCopy>> = {
 
 /**
  * 03 Passkey's screens for one `useSignupPasskey` state. The hero states ask for the passkey; taken, failed and
- * can't-save are full screens that never move the flow on (only "Pick another username" goes back to 02). Takes
- * the hook's state as a prop so the dev gallery can show each state; PasskeyScreen wires the real hook.
+ * can't-save are full screens that never move the flow on (only "Pick another username" goes back to 02). When Log in
+ * on the taken screen finds the person's own deleted account and it can still come back, Restore account leads
+ * (TASK-26084). Takes the hook's state as a prop so the dev gallery can show each state; PasskeyScreen wires the
+ * real hook.
  */
 export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
     const t = useTranslations('setupRedesign')
+    const tSetup = useTranslations('setup')
     const { username } = useSetupFlowContext()
     const { setScreenId } = useSetupFlow()
     const { track } = useSignupControl()
@@ -148,36 +152,54 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
     let body: ReactNode
     if (state === 'taken') {
         const stage = sm ? 'compact' : 'std'
+        const restore = passkey.accountRestore
+        const pickAnother = {
+            label: t('passkey.takenCta'),
+            disabled: restore.busy,
+            onClick: () => {
+                track('taken_pick_another', 'tap')
+                setScreenId('signup')
+            },
+            testId: 'passkey-pick-another',
+        }
         screen = {
             stage,
             artTop: sm ? DESIGN_STAGE_PX.compact : 195,
             title: t('passkey.takenTitle', { name: `@${username}` }),
             titleClassName: `${NARROW_TITLE} text-balance`,
             art: <PasskeyFailureArt state={state} />,
-            footer: {
-                primary: {
-                    label: t('passkey.takenCta'),
-                    onClick: () => {
-                        track('taken_pick_another', 'tap')
-                        setScreenId('signup')
-                    },
-                    testId: 'passkey-pick-another',
-                },
-                secondary: {
-                    label: t('passkey.logIn'),
-                    loading: passkey.isLoggingIn,
-                    disabled: passkey.isLoggingIn,
-                    onClick: () => {
-                        track('log_in', 'tap')
-                        void passkey.logIn()
-                    },
-                    testId: 'passkey-log-in',
-                },
-            },
+            // Log in again would only find the same deleted account, so Restore account takes its place
+            footer: restore.offered
+                ? {
+                      primary: {
+                          label: tSetup('passkey.restoreAccount'),
+                          loading: restore.busy,
+                          disabled: restore.busy,
+                          onClick: () => void passkey.restoreAccount(),
+                          testId: 'passkey-restore',
+                      },
+                      secondary: pickAnother,
+                  }
+                : {
+                      primary: pickAnother,
+                      secondary: {
+                          label: t('passkey.logIn'),
+                          loading: passkey.isLoggingIn,
+                          disabled: passkey.isLoggingIn,
+                          onClick: () => {
+                              track('log_in', 'tap')
+                              void passkey.logIn()
+                          },
+                          testId: 'passkey-log-in',
+                      },
+                  },
         }
         body = (
             <>
                 <p className={LEAD}>{t('passkey.takenLead')}</p>
+                {restore.notice && restore.notice !== 'deleted' && (
+                    <AccountRestoreCallout notice={restore.notice} deadline={restore.deadline} className="mt-4" />
+                )}
                 {passkey.inlineError && <PasskeyInlineError message={passkey.inlineError} className="mt-4" />}
             </>
         )

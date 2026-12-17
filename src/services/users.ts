@@ -203,9 +203,9 @@ export const usersApi = {
     // there is no body — a user can only delete their own account.
     //
     // Rejects with AccountHasBalanceError when the account still holds funds:
-    // deletion is irreversible, so the server refuses until the money is moved
-    // out. The client gates on its own balance first; this covers the cases
-    // where the local figure was stale or had not loaded.
+    // after the 30-day restore window the money is out of reach, so the server
+    // refuses until it is moved out. The client gates on its own balance first;
+    // this covers the cases where the local figure was stale or had not loaded.
     requestDeletion: async (): Promise<void> => {
         const response = await serverFetch('/users/me/delete', { method: 'POST' })
         if (response.ok) return
