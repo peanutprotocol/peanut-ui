@@ -3,12 +3,14 @@ import {
     ADVISORY_HEADS_UP_WINDOW_DAYS,
     bankInformationRequestTask,
     bridgeTaskDismissalKey,
+    cardDocumentTaskKind,
     hasNativeBridgeStep,
     headsUpDeadline,
     INFORMATION_REQUEST_BANK_TASK_KEY,
     isCardDocumentTask,
     isInFinalWeek,
     offersBridgeSelfie,
+    rainHostedRemediationKind,
     selectBridgeSelfie,
     selectBridgeTasks,
     selectCardDocumentTask,
@@ -388,5 +390,37 @@ describe('the selfie Bridge takes in place of a proof of address (TASK-25642)', 
     it('leaves the Home tasks as they were: the report names the upload, and the hosted check stands down', () => {
         const report = naming(poa)
         expect(selectBridgeTasks([poa, selfie], report)).toEqual([])
+    })
+})
+
+describe('rainHostedRemediationKind & cardDocumentTaskKind (TASK-26087)', () => {
+    it.each([
+        [{ requirementKey: 'proof_of_address' }, undefined, 'proofOfAddress'],
+        [{ requirementKey: 'address_mismatch' }, undefined, 'proofOfAddress'],
+        [{ requirementKey: 'additional_information' }, undefined, 'additionalInfo'],
+        [{ requirementKey: 'tos_not_accepted' }, undefined, 'tos'],
+        [{ requirementKey: 'document_rejected' }, undefined, 'identity'],
+        [{ requirementKey: undefined }, undefined, 'identity'],
+        // Fallback to rail/report reason code when requirementKey is absent (older APIs)
+        [{ requirementKey: undefined }, 'proof_of_address', 'proofOfAddress'],
+        [{ requirementKey: undefined }, 'address_mismatch', 'proofOfAddress'],
+        [{ requirementKey: undefined }, 'additional_information', 'additionalInfo'],
+        [{ requirementKey: undefined }, 'tos_not_accepted', 'tos'],
+        // requirementKey takes precedence over rail/report reason code
+        [{ requirementKey: 'proof_of_address' }, 'card_needs_review', 'proofOfAddress'],
+        [{ requirementKey: 'document_rejected' }, 'proof_of_address', 'identity'],
+    ] as const)('classifies %o with reason %s as %s', (act, reason, expected) => {
+        expect(rainHostedRemediationKind(act, reason)).toBe(expected)
+    })
+
+    it('classifies card document tasks across rain-hosted, restart-identity, and legacy sumsub PoA', () => {
+        expect(cardDocumentTaskKind({ kind: 'rain-hosted', requirementKey: 'proof_of_address' })).toBe('proofOfAddress')
+        expect(cardDocumentTaskKind({ kind: 'rain-hosted', requirementKey: 'additional_information' })).toBe(
+            'additionalInfo'
+        )
+        expect(cardDocumentTaskKind({ kind: 'rain-hosted', requirementKey: 'tos_not_accepted' })).toBe('tos')
+        expect(cardDocumentTaskKind({ kind: 'rain-hosted' })).toBe('identity')
+        expect(cardDocumentTaskKind({ kind: 'restart-identity' })).toBe('identity')
+        expect(cardDocumentTaskKind({ kind: 'sumsub' })).toBe('proofOfAddress')
     })
 })

@@ -590,6 +590,19 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         captureState: ['variant=setup-hold', 'holdReason=identity-restart', 'idCheck=start'],
         expectSelector: '[data-testid="app-page-surface-content"] button',
     },
+    '82-n-card-hosted-still-pending': {
+        name: 'Card application — hosted check still pending after return',
+        path: 'Card/ApplicationStatusScreen.tsx',
+        captureState: ['variant=requires-info', 'rainHosted=proofOfAddress', 'stillPendingAfterReturn=true'],
+        expectSelector: '[data-testid="hosted-still-pending"]',
+    },
+    '82-o-card-hosted-settling': {
+        expectsLoading: true,
+        name: 'Card application — checking with card provider after return',
+        path: 'Card/ApplicationStatusScreen.tsx',
+        captureState: ['variant=requires-info', 'rainHosted=proofOfAddress', 'isSettling=true'],
+        expectSelector: '[data-testid="hosted-settling"]',
+    },
     '92-f-withdraw-amount-error': {
         name: 'Bank withdrawal — amount below minimum',
         path: 'features/withdraw/views/WithdrawAmountView.tsx',

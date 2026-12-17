@@ -1761,6 +1761,34 @@ export const SURFACES: Record<string, Surface> = {
             </AppPageSurface>
         ),
     },
+    '82-n-card-hosted-still-pending': {
+        ...SURFACE_META['82-n-card-hosted-still-pending'],
+        render: () => (
+            <AppPageSurface>
+                <ApplicationStatusScreen
+                    variant="requires-info"
+                    reasonCode="proof_of_address"
+                    rainHosted={{ kind: 'proofOfAddress', onStart: noop, stillPendingAfterReturn: true }}
+                    onContactSupport={noop}
+                    onPrev={noop}
+                />
+            </AppPageSurface>
+        ),
+    },
+    '82-o-card-hosted-settling': {
+        ...SURFACE_META['82-o-card-hosted-settling'],
+        render: () => (
+            <AppPageSurface>
+                <ApplicationStatusScreen
+                    variant="requires-info"
+                    reasonCode="proof_of_address"
+                    rainHosted={{ kind: 'proofOfAddress', onStart: noop, isSettling: true }}
+                    onContactSupport={noop}
+                    onPrev={noop}
+                />
+            </AppPageSurface>
+        ),
+    },
     '70-d-activationctas-outbound': {
         // the first-payment chooser opens on the row tap — the shot spec (or a
         // human) clicks the row; needs a fixture granting card access

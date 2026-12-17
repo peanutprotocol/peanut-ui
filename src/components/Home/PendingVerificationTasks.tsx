@@ -22,6 +22,7 @@ import {
     bankInformationRequestTask,
     bridgeTaskDismissalKey,
     bridgeDocumentActionKey,
+    cardDocumentTaskKind,
     INFORMATION_REQUEST_BANK_TASK_KEY,
     isBridgeDocumentTask,
     isCardDocumentTask,
@@ -137,6 +138,7 @@ function PendingTasksContent({
 }) {
     const dismissible = placement === 'home'
     const t = useTranslations('home')
+    const tCard = useTranslations('card')
     const tKyc = useTranslations('kyc')
     const tIdentity = useTranslations('identity')
     const tVerification = useTranslations('verification')
@@ -310,12 +312,27 @@ function PendingTasksContent({
         }
         const advisory = !!task.effectiveDate
         if (isCardDocumentTask(task)) {
-            return {
-                title: t('pendingTasks.cardDocumentTitle'),
-                description:
-                    task.kind === 'rain-hosted' || task.kind === 'restart-identity'
-                        ? t('pendingTasks.cardIdentityDescription')
-                        : t('pendingTasks.cardAddressDescription'),
+            switch (cardDocumentTaskKind(task, report?.card?.reason)) {
+                case 'proofOfAddress':
+                    return {
+                        title: t('pendingTasks.cardDocumentTitle'),
+                        description: t('pendingTasks.cardAddressDescription'),
+                    }
+                case 'additionalInfo':
+                    return {
+                        title: tCard('status.requiresInfoTitle'),
+                        description: t('pendingTasks.cardInfoDescription'),
+                    }
+                case 'tos':
+                    return {
+                        title: t('pendingTasks.tosTitle'),
+                        description: t('pendingTasks.cardTosDescription'),
+                    }
+                case 'identity':
+                    return {
+                        title: t('pendingTasks.cardDocumentTitle'),
+                        description: t('pendingTasks.cardIdentityDescription'),
+                    }
             }
         }
         if (task.kind === 'sumsub') {
@@ -385,6 +402,7 @@ function PendingTasksContent({
                             const isInfoRequest = isInformationRequestTask(task)
                             const isHosted = task.kind === 'bridge-hosted'
                             const isCard = isCardDocumentTask(task)
+                            const isCardTos = isCard && cardDocumentTaskKind(task, report?.card?.reason) === 'tos'
                             const isDocument = task.kind === 'sumsub' && !isCard
                             const deadline = formatEffectiveDate(task.effectiveDate, locale)
                             const startError =
@@ -405,7 +423,7 @@ function PendingTasksContent({
                                         <div className="flex size-10 items-center justify-center rounded-full bg-background-icon-bubble-yellow">
                                             <Icon
                                                 name={
-                                                    isHosted || isDocument || isCard || isInfoRequest
+                                                    isHosted || isDocument || (isCard && !isCardTos) || isInfoRequest
                                                         ? 'user-id'
                                                         : 'badge'
                                                 }

@@ -66,6 +66,8 @@ export const REASON_CODE_KEYS = {
     card_rejected: 'reasons.card_rejected',
     'verified-name-missing': 'reasons.verified-name-missing',
     card_needs_review: 'reasons.card_needs_review',
+    additional_information: 'reasons.additional_information',
+    tos_not_accepted: 'reasons.tos_not_accepted',
     // identity (Sumsub) terminal causes — sibling of the rail codes above, but
     // sourced from `user.identityVerification.reason` rather than a rail.
     identity_region_restricted: 'reasons.identity_region_restricted',

@@ -600,6 +600,62 @@ describe('PendingVerificationTasks — a card application waiting on a document'
         expect(mockRouterPush).toHaveBeenCalledWith('/card')
     })
 
+    it.each([
+        [
+            'proof_of_address',
+            en.home.pendingTasks.cardDocumentTitle,
+            en.home.pendingTasks.cardAddressDescription,
+            '.lucide-contact-round',
+        ],
+        [
+            'additional_information',
+            en.card.status.requiresInfoTitle,
+            en.home.pendingTasks.cardInfoDescription,
+            '.lucide-contact-round',
+        ],
+        [
+            'tos_not_accepted',
+            en.home.pendingTasks.tosTitle,
+            en.home.pendingTasks.cardTosDescription,
+            '.lucide-shield-check',
+        ],
+        [
+            'document_rejected',
+            en.home.pendingTasks.cardDocumentTitle,
+            en.home.pendingTasks.cardIdentityDescription,
+            '.lucide-contact-round',
+        ],
+    ] as const)(
+        'classifies rain-hosted with requirementKey=%s on Home with matching icon',
+        (requirementKey, title, description, iconSelector) => {
+            const task: NextAction = { ...rainHosted, requirementKey }
+            mockNextActions = [task]
+            mockRails = [cardRail([task.key])]
+            const { container } = render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
+
+            expect(screen.getByText(title)).toBeInTheDocument()
+            expect(screen.getByText(description)).toBeInTheDocument()
+            expect(container.querySelector(iconSelector)).toBeInTheDocument()
+            fireEvent.click(screen.getByRole('button', { name: en.home.pendingTasks.cardDocumentCta }))
+            expect(mockRouterPush).toHaveBeenCalledWith('/card')
+        }
+    )
+
+    it('falls back to report.card.reason when rain-hosted omits requirementKey on Home', () => {
+        mockNextActions = [rainHosted]
+        mockRails = [
+            {
+                ...cardRail([rainHosted.key]),
+                reason: { code: 'proof_of_address', userMessage: 'We need a valid proof of address document.' },
+            },
+        ]
+        const { container } = render(<PendingVerificationTasks placement="home" whenEmpty={carousel} />)
+
+        expect(screen.getByText(en.home.pendingTasks.cardDocumentTitle)).toBeInTheDocument()
+        expect(screen.getByText(en.home.pendingTasks.cardAddressDescription)).toBeInTheDocument()
+        expect(container.querySelector('.lucide-contact-round')).toBeInTheDocument()
+    })
+
     it('a Bridge task and the card ask both stay reachable', () => {
         mockNextActions = [sepaTosAction, rainPoa]
         mockRails = [cardRail([rainPoa.key])]
