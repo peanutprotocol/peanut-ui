@@ -168,7 +168,11 @@ describe('ProviderSheet execution line', () => {
             withIntl(<ProviderRow providerId={id} />)
             const line = (messages.provider.execution as Record<string, string>)[role]
             expect(line).toBeDefined()
-            expect(within(openSheet(brand)).getByText(line.replace('{brand}', brand))).toBeInTheDocument()
+            expect(
+                within(openSheet(brand)).getByText(
+                    line.replace('{brand}', brand).replace('{issuer}', 'Nimbus LLC d/b/a Third National')
+                )
+            ).toBeInTheDocument()
         }
     )
 })
@@ -180,8 +184,8 @@ describe('ProviderFinePrint', () => {
         expect(screen.queryByText(/Third National/)).not.toBeInTheDocument()
         const sheet = openSheet('Rain')
         expect(within(sheet).getByRole('heading', { name: 'Rain' })).toBeInTheDocument()
-        expect(within(sheet).getByText('Nimbus LLC, doing business as Third National')).toBeInTheDocument()
-        expect(within(sheet).getByText('Third National issues and settles')).toBeInTheDocument()
+        expect(within(sheet).getByText('Nimbus LLC d/b/a Third National')).toBeInTheDocument()
+        expect(within(sheet).getByText('Nimbus LLC d/b/a Third National issues and settles')).toBeInTheDocument()
         expect(
             within(sheet).getByText('Peanut makes the wallet app. It is not the card issuer or a lender.')
         ).toBeInTheDocument()
@@ -226,7 +230,7 @@ describe('ProviderSheet relationship line', () => {
         withIntl(<ProviderRow providerId="third-national" label="cardProvider" prospective />)
         expect(
             within(openSheet('Rain')).getByText(
-                'When you accept the card terms, your relationship is directly with Third National.'
+                'When you accept the card terms, your relationship is directly with Nimbus LLC d/b/a Third National.'
             )
         ).toBeInTheDocument()
     })

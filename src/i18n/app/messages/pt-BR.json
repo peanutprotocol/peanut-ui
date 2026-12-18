@@ -2127,7 +2127,7 @@
         "terms": {
             "title": "Aceitar termos",
             "description": "Leia e aceite",
-            "issuerPrivacyPolicy": "Política de Privacidade da Third National",
+            "issuerPrivacyPolicy": "Política de Privacidade da {issuer}",
             "esign": "Aceito o <link>Consentimento E-Sign</link>",
             "cardTermsIssuer": "Aceito os <terms>Termos do cartão {partner}</terms>, e a <privacy>Política de privacidade do emissor</privacy>",
             "accuracy": "Certifico que as informações que forneci são corretas e que vou seguir todas as regras e exigências relacionadas ao meu cartão {partner} Spend.",
@@ -5425,12 +5425,12 @@
             "mantecaAr": "A {brand} cuida do pagamento local e da conversão de moeda",
             "mantecaBr": "A {brand} cuida do pagamento local e da conversão de moeda",
             "rhino": "A {brand} move sua cripto entre redes",
-            "thirdNational": "A Third National emite e liquida",
+            "thirdNational": "A {issuer} emite e liquida",
             "aveniaBr": "A {brand} cuida do pagamento local e da conversão de moeda"
         },
         "peanutRole": "O Peanut fornece o software de carteira autocustodial, não o serviço de transferência.",
-        "cardRelationship": "Você tem uma relação direta com a Third National, nos termos do cartão.",
-        "cardRelationshipProspective": "Ao aceitar os termos do cartão, sua relação passa a ser diretamente com a Third National.",
+        "cardRelationship": "Você tem uma relação direta com a {issuer}, nos termos do cartão.",
+        "cardRelationshipProspective": "Ao aceitar os termos do cartão, sua relação passa a ser diretamente com a {issuer}.",
         "peanutRoleCard": "O Peanut desenvolve o app de carteira. Ele não é o emissor do cartão nem um credor.",
         "termsName": {
             "bridgeUs": "Termos da Bridge para os EUA",
@@ -5797,8 +5797,8 @@
             },
             "thirdNational": {
                 "title": "Peanut Card",
-                "body": "Emitido pela Third National. A {brand} gerencia o programa e não é um banco.",
-                "detail": "O Peanut Card é emitido pela Third National, licenciada em Porto Rico, sob licença da Visa. A {brand}, nossa parceira do programa do cartão, gerencia o programa e não é um banco. Elas tratam só seus pagamentos com cartão, conforme as obrigações delas nos EUA."
+                "body": "Emitido pela {issuer}. A {brand} gerencia o programa e não é um banco.",
+                "detail": "O Peanut Card é emitido pela {issuer}, licenciada em Porto Rico, sob licença da Visa. A {brand}, nossa parceira do programa do cartão, gerencia o programa e não é um banco. Elas tratam só seus pagamentos com cartão, conforme as obrigações delas nos EUA."
             },
             "rhino": {
                 "title": "Cripto entre redes",

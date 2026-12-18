@@ -6,7 +6,7 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { type CardPosition } from '@/components/Global/Card/card.utils'
 import { ProviderSheet } from '@/components/Provider/ProviderSheet'
-import { PROVIDERS } from '@/constants/providers.consts'
+import { CARD_ISSUER_NAME, PROVIDERS } from '@/constants/providers.consts'
 import type { ProviderId } from '@/types/provider.types'
 import { BridgeAccountsList } from './BridgeAccountsList'
 import { BRIDGE_IDS } from './partnersForUser'
@@ -32,7 +32,7 @@ export const PartnerRow = ({ providerId, position }: PartnerRowProps) => {
             <ListItem
                 leading={<IconBubble {...partnerIcon(providerId)} size="s" />}
                 title={t(`${copy}.title`)}
-                body={t(`${copy}.body`, { brand })}
+                body={t(`${copy}.body`, { brand, issuer: CARD_ISSUER_NAME })}
                 bodyWrap
                 chevron
                 position={position}
@@ -43,7 +43,7 @@ export const PartnerRow = ({ providerId, position }: PartnerRowProps) => {
                 providerId={providerId}
                 open={open}
                 onClose={() => setOpen(false)}
-                summary={t(`${copy}.detail`, { brand })}
+                summary={t(`${copy}.detail`, { brand, issuer: CARD_ISSUER_NAME })}
                 hideRelationship
             >
                 {open && BRIDGE_IDS.includes(providerId) && <BridgeAccountsList />}
