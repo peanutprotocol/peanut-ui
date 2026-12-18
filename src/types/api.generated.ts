@@ -2531,6 +2531,16 @@ export interface paths {
                             disabledAttentionAsks?: string[];
                             disabledMantecaCurrencies?: string[];
                             disabledPaymentProviders?: string[];
+                            emergencyGate?: {
+                                /** @constant */
+                                active: true;
+                                body: string;
+                                ctaLabel?: string;
+                                ctaUrl?: string;
+                                mode: "freeze" | "store_update" | "ota_now";
+                                platforms?: ("ios" | "android" | "web")[];
+                                title: string;
+                            };
                             enableFullMaintenance?: boolean;
                             enableMaintenanceBanner?: boolean;
                             kycVerificationDown?: boolean;
