@@ -4648,7 +4648,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-friend-offer': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /rewards with $64 / $100 progress card above the offer card.',
+        about: 'Referral v3 invited friend on /rewards with $64 / $100 progress card below the offer card.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,

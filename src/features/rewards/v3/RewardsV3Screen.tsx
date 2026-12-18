@@ -142,7 +142,6 @@ export function RewardsV3Screen() {
                 <div className="flex flex-col gap-6">
                     {offerCard ? (
                         <div className="flex flex-col gap-4">
-                            {myFriendOffer && <FriendOfferProgressCard offer={myFriendOffer} />}
                             <RewardsOfferCard
                                 offer={{
                                     ...offer,
@@ -153,6 +152,7 @@ export function RewardsV3Screen() {
                                 me={personFrom(user?.user)}
                                 onInvite={() => setInviteOpen(true)}
                             />
+                            {myFriendOffer && <FriendOfferProgressCard offer={myFriendOffer} />}
                             {seasonRow}
                             <LinkButton
                                 className="self-center"
