@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useContext } from 'react'
+import { useCallback, useContext, useEffect, useRef } from 'react'
 import { QueryClient, QueryClientContext, useMutation, useQuery } from '@tanstack/react-query'
 import { LIMITS, MANTECA_LIMIT_INCREASE } from '@/constants/query.consts'
 import {
@@ -132,6 +132,19 @@ function useMantecaLimitIncreaseLive(options: UseMantecaLimitIncreaseOptions = {
 
     const data = query.data ?? null
     const request = data?.request ?? null
+    const requestStatus = request?.status ?? null
+
+    // Automatically refresh [LIMITS] whenever a tracked request transitions into APPROVED (R2-F27),
+    // even if MantecaLimitIncreaseDrawer is closed (e.g. user is viewing ProvidersLimitsDrawer).
+    const prevStatusRef = useRef<string | null>(null)
+    useEffect(() => {
+        const prev = prevStatusRef.current
+        prevStatusRef.current = requestStatus
+        if (requestStatus === 'APPROVED' && prev !== null && prev !== 'APPROVED' && contextClient) {
+            void contextClient.invalidateQueries({ queryKey: [LIMITS] })
+        }
+    }, [requestStatus, contextClient])
+
     const featureEnabled = !!data?.featureEnabled
     const eligible = !!data?.eligible
     const inProgress = isMantecaLimitInProgress(request?.status)

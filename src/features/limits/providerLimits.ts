@@ -2,6 +2,7 @@ import type { AveniaLimits, UserLimitsResponse } from '@/interfaces/interfaces'
 import type { MantecaLimitIncreaseGeo } from '@/services/manteca-limit-increase'
 import type { CapabilityRoute, RailOperation } from '@/types/capabilities'
 import type { ProviderId } from '@/types/provider.types'
+import type { LimitValidationResult } from './hooks/useLimitsValidation'
 import { brlOperationsServedBy, findMantecaLimitForCurrency, mantecaBrlLimitApplies, type LimitCurrency } from './utils'
 
 const ALL_OPERATIONS: RailOperation[] = ['deposit', 'withdraw', 'pay']
@@ -83,4 +84,15 @@ export function qrLimits(
         ? []
         : [...providerLimits('avenia-br', limits, routes), ...providerLimits('manteca-br', limits, routes)]
     return [...brl, ...providerLimits('manteca-ar', limits, routes)]
+}
+
+/**
+ * True when the active limit warning/block is a monthly or yearly cap (which Manteca's limit-increase
+ * flow can raise), and false when it is Peanut's fixed per-transaction cap (e.g. $2,000 USD).
+ */
+export function isPeriodLimitConstraint(
+    validation: Pick<LimitValidationResult, 'limitWindow' | 'daysUntilReset'>
+): boolean {
+    if (validation.limitWindow) return validation.limitWindow !== 'per-transaction'
+    return validation.daysUntilReset !== null
 }

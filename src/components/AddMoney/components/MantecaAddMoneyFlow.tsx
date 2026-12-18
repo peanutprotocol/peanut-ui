@@ -43,6 +43,7 @@ import { readReturnTo, originPastHubs } from '@/utils/return-to.utils'
 import { API_ERROR_CODES, apiErrorFundOrigin, apiErrorLimit, wireErrorCode } from '@/services/api-error'
 import { useMantecaLimitIncrease } from '@/hooks/useMantecaLimitIncrease'
 import { useVerificationDrawer } from '@/features/verification/verificationDrawerParams'
+import { isPeriodLimitConstraint } from '@/features/limits/providerLimits'
 import { parseFiniteNumber } from '@/lib/money'
 import { MantecaAccountUnavailable } from '@/components/Common/MantecaAccountUnavailable'
 import { useModalsContext } from '@/context/ModalsContext'
@@ -638,15 +639,22 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                         limitsValidation={limitsValidation}
                         limitsCurrency={limitsValidation.currency}
                         onIncreaseLimits={
-                            limitIncrease.canRequest && limitsValidation.isMantecaUser && mantecaGeo
-                                ? () => void openLimitIncrease(mantecaGeo)
+                            isPeriodLimitConstraint(limitsValidation) &&
+                            limitIncrease.canRequest &&
+                            limitsValidation.isMantecaUser &&
+                            mantecaGeo
+                                ? () =>
+                                      void openLimitIncrease(
+                                          mantecaGeo,
+                                          limitsValidation.isBlocking ? 'cap_block' : 'close_to_limit'
+                                      )
                                 : undefined
                         }
                         flowErrorAction={
-                            fundOriginGeo && limitIncrease.featureEnabled
+                            fundOriginGeo
                                 ? {
                                       label: tLimits('increase.cta'),
-                                      onClick: () => void openLimitIncrease(fundOriginGeo),
+                                      onClick: () => void openLimitIncrease(fundOriginGeo, 'uif_block'),
                                   }
                                 : undefined
                         }

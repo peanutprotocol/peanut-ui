@@ -308,10 +308,17 @@ const BR_SELF_INCREASE_MONTHLY_LIMIT_USDT = 1000
 /**
  * determines if the user is a Brazilian Manteca user eligible for
  * self-service limit increase (legacy users without document photos).
- * eligible = has BRL limits with monthly limit ≤ 1000 USDT.
+ * eligible = has BRL/USDT limits with monthly limit ≤ 1000 USDT AND active flow currency (when given) is BRL/USDT.
  */
-export function isBrUserEligibleForLimitIncrease(mantecaLimits: MantecaLimit[] | null): boolean {
+export function isBrUserEligibleForLimitIncrease(
+    mantecaLimits: MantecaLimit[] | null,
+    activeCurrency?: string | null
+): boolean {
     if (!mantecaLimits || mantecaLimits.length === 0) return false
+    if (activeCurrency) {
+        const normalizedCurrency = activeCurrency.toUpperCase()
+        if (normalizedCurrency !== 'BRL' && normalizedCurrency !== 'USDT') return false
+    }
 
     const brlLimit = mantecaLimits.find(
         (l) =>

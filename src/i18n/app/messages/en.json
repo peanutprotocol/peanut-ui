@@ -737,7 +737,8 @@
         "capNudge": {
             "description": "You've hit your monthly limit. Verify your income to request a higher one.",
             "cta": "Verify income",
-            "underReview": "Income verification received. Our team is reviewing your limit."
+            "underReview": "Income verification received. Our team is reviewing your limit.",
+            "closeToLimitDescription": "You're close to your limit. Upload proof of funds to request a higher one."
         },
         "increase": {
             "cta": "Increase limits"
@@ -815,7 +816,13 @@
                 "providerPaused": "Limit increases are temporarily paused. Please try again later.",
                 "providerUnavailable": "Our payments partner is temporarily unavailable. Please try again shortly.",
                 "ineligible": "This account is not eligible for in-app limit increases right now.",
-                "unknown": "We couldn't confirm your upload. Please check your status or try again."
+                "unknown": "We couldn't confirm your upload. Please check your status or try again.",
+                "tooManyFiles": "You can attach up to {max} files.",
+                "heicMultiUnsupported": "Upload one HEIC photo at a time, or use JPG, PNG, or PDF to combine multiple files."
+            },
+            "loadError": {
+                "title": "Couldn't load your limit details",
+                "description": "Check your connection and try again."
             }
         }
     },

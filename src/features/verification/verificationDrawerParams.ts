@@ -26,34 +26,45 @@ export type DrawerSubject = AccountCurrency | (typeof LOCKED_SUBJECTS)[number]
 export const MANTECA_LIMIT_INCREASE_DRAWER = 'manteca-limit-increase' as const
 export const MANTECA_LIMIT_INCREASE_GEOS = ['AR', 'BR'] as const
 export type MantecaLimitIncreaseGeoParam = (typeof MANTECA_LIMIT_INCREASE_GEOS)[number]
+export const MANTECA_LIMIT_INCREASE_TRIGGERS = ['user_initiated', 'cap_block', 'close_to_limit', 'uif_block'] as const
+export type MantecaLimitIncreaseTriggerParam = (typeof MANTECA_LIMIT_INCREASE_TRIGGERS)[number]
 
 export const VERIFICATION_DRAWER_PARAMS = {
     verification: parseAsStringEnum([...VERIFICATION_DRAWERS]),
     verificationFor: parseAsStringEnum<DrawerSubject>([...ACCOUNT_CURRENCIES, ...LOCKED_SUBJECTS]),
     drawer: parseAsStringEnum([MANTECA_LIMIT_INCREASE_DRAWER]),
     geo: parseAsStringEnum([...MANTECA_LIMIT_INCREASE_GEOS]),
+    trigger: parseAsStringEnum([...MANTECA_LIMIT_INCREASE_TRIGGERS]),
 }
 
 /** Opens and closes the verification and limit-increase drawers on the current page. */
 export function useVerificationDrawer() {
-    const [{ verification, verificationFor, drawer, geo }, setParams] = useQueryStates(VERIFICATION_DRAWER_PARAMS)
+    const [{ verification, verificationFor, drawer, geo, trigger }, setParams] =
+        useQueryStates(VERIFICATION_DRAWER_PARAMS)
     const open = useCallback(
         (targetDrawer: VerificationDrawer, subject?: DrawerSubject) =>
-            setParams({ verification: targetDrawer, verificationFor: subject ?? null, drawer: null, geo: null }),
+            setParams({
+                verification: targetDrawer,
+                verificationFor: subject ?? null,
+                drawer: null,
+                geo: null,
+                trigger: null,
+            }),
         [setParams]
     )
     const openLimitIncrease = useCallback(
-        (targetGeo?: MantecaLimitIncreaseGeoParam) =>
+        (targetGeo?: MantecaLimitIncreaseGeoParam, targetTrigger?: MantecaLimitIncreaseTriggerParam) =>
             setParams({
                 verification: null,
                 verificationFor: null,
                 drawer: MANTECA_LIMIT_INCREASE_DRAWER,
                 geo: targetGeo ?? null,
+                trigger: targetTrigger ?? null,
             }),
         [setParams]
     )
     const close = useCallback(
-        () => setParams({ verification: null, verificationFor: null, drawer: null, geo: null }),
+        () => setParams({ verification: null, verificationFor: null, drawer: null, geo: null, trigger: null }),
         [setParams]
     )
     return {
@@ -61,6 +72,7 @@ export function useVerificationDrawer() {
         subject: verificationFor,
         limitIncreaseOpen: drawer === MANTECA_LIMIT_INCREASE_DRAWER,
         limitIncreaseGeo: geo,
+        limitIncreaseTrigger: trigger,
         open,
         openLimitIncrease,
         close,

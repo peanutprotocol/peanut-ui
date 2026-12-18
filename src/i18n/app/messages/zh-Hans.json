@@ -737,7 +737,8 @@
         "capNudge": {
             "description": "你已达到每月限额。验证收入以申请更高限额。",
             "cta": "验证收入",
-            "underReview": "已收到收入验证。我们团队正在审核你的限额。"
+            "underReview": "已收到收入验证。我们团队正在审核你的限额。",
+            "closeToLimitDescription": "你已接近限额。上传资金来源证明以申请更高限额。"
         },
         "increase": {
             "cta": "提高限额"
@@ -815,7 +816,13 @@
                 "providerPaused": "提额申请暂时暂停，请稍后再试。",
                 "providerUnavailable": "支付合作伙伴暂时不可用，请稍后重试。",
                 "ineligible": "此账户目前不符合应用内提额申请条件。",
-                "unknown": "无法确认上传是否成功。请检查状态或重试。"
+                "unknown": "无法确认上传是否成功。请检查状态或重试。",
+                "tooManyFiles": "最多可附加 {max} 个文件。",
+                "heicMultiUnsupported": "每次请仅上传一张 HEIC 照片，或使用 JPG、PNG 或 PDF 来合并多个文件。"
+            },
+            "loadError": {
+                "title": "无法加载限额详情",
+                "description": "请检查网络连接后重试。"
             }
         }
     },

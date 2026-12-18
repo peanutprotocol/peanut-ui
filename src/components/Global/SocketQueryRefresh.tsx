@@ -103,10 +103,14 @@ export function SocketQueryRefresh() {
         refetchRequestFulfillment()
         const isReconnect = hasConnectedRef.current
         hasConnectedRef.current = true
+        if (isReconnect) {
+            void queryClient.invalidateQueries({ queryKey: [MANTECA_LIMIT_INCREASE] })
+            void queryClient.invalidateQueries({ queryKey: [LIMITS] })
+        }
         if (isReconnect || hasPreparingCapability(userRef.current) || isInSubmissionWindow()) {
             scheduleUserRefresh()
         }
-    }, [refetchRequestFulfillment, scheduleUserRefresh])
+    }, [queryClient, refetchRequestFulfillment, scheduleUserRefresh])
 
     const handleRainCardBalanceChanged = useCallback(
         (_data: RainCardBalanceChangedData) => {

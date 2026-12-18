@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useFormatter, useTranslations } from 'next-intl'
 import { BulletList } from '@/components/0_Bruddle/BulletList'
 import { Button } from '@/components/0_Bruddle/Button'
@@ -15,7 +15,6 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/G
 import { useAuth } from '@/context/authContext'
 import { useModalsContext } from '@/context/ModalsContext'
 import { DocumentPicker } from '@/features/information-requests/components/DocumentPicker'
-import type { FileProblem } from '@/features/information-requests/requestFlow'
 import { useMantecaLimitIncrease } from '@/hooks/useMantecaLimitIncrease'
 import {
     isMantecaLimitInProgress,
@@ -29,12 +28,15 @@ import {
     forgetLimitIncreaseCommentDraft,
     keepLimitIncreaseCommentDraft,
     mergePickedLimitFiles,
+    prepareLimitIncreaseFiles,
     readLimitIncreaseCommentDraft,
+    type LimitFileProblem,
 } from '../mantecaLimitIncreaseDraft'
 import { floorLimitToTwoDecimals, formatAmountWithCurrency, LIMITS_COPY, MANTECA_UNLIMITED_THRESHOLD } from '../utils'
 
 export type MantecaLimitIncreaseDrawerView =
     | 'loading'
+    | 'load_error'
     | 'upload'
     | 'under_review'
     | 'approved'
@@ -51,14 +53,32 @@ export interface MantecaLimitIncreaseDrawerProps {
 
 function resolveDrawerView(params: {
     isLoading: boolean
+    isLoadError: boolean
     featureEnabled: boolean
     eligible: boolean
+    requestId: string | null | undefined
     requestStatus: string | null | undefined
-    submittedLocally: boolean
+    submittedRequestId: string | null
     forceUploadForm: boolean
 }): MantecaLimitIncreaseDrawerView {
     if (params.isLoading) return 'loading'
-    if (params.submittedLocally || isMantecaLimitInProgress(params.requestStatus as never)) return 'under_review'
+    if (params.isLoadError) return 'load_error'
+
+    const isTerminalLive =
+        params.requestStatus === 'APPROVED' ||
+        params.requestStatus === 'REJECTED' ||
+        params.requestStatus === 'UPLOAD_FAILED'
+    const hasTerminalForSubmitted =
+        !!params.submittedRequestId && params.requestId === params.submittedRequestId && isTerminalLive
+
+    // Live terminal decision for our just-submitted request overrides the local latch immediately;
+    // while the status refetch is still returning an older request id, keep showing under_review.
+    if (
+        isMantecaLimitInProgress(params.requestStatus as never) ||
+        (!!params.submittedRequestId && !hasTerminalForSubmitted)
+    ) {
+        return 'under_review'
+    }
     if (params.forceUploadForm && params.featureEnabled && params.eligible) return 'upload'
     if (params.requestStatus === 'APPROVED') return 'approved'
     if (params.requestStatus === 'REJECTED') return 'rejected'
@@ -88,6 +108,7 @@ export function MantecaLimitIncreaseDrawer({
     onClose,
 }: MantecaLimitIncreaseDrawerProps) {
     const t = useTranslations('limits.increaseDrawer')
+    const tProvider = useTranslations('limits.provider')
     const tCommon = useTranslations('common')
     const format = useFormatter()
     const noteId = useId()
@@ -100,31 +121,40 @@ export function MantecaLimitIncreaseDrawer({
     const resolvedGeo: MantecaLimitIncreaseGeo = geo ?? limitIncrease.data?.geo ?? 'AR'
 
     const [files, setFiles] = useState<File[]>([])
-    const [fileError, setFileError] = useState<FileProblem | null>(null)
+    const [fileError, setFileError] = useState<LimitFileProblem | null>(null)
     const [comment, setComment] = useState('')
     const [submitError, setSubmitError] = useState<string | null>(null)
     const [forceUploadForm, setForceUploadForm] = useState(false)
-    const [submittedLocally, setSubmittedLocally] = useState(false)
+    const [submittedRequestId, setSubmittedRequestId] = useState<string | null>(null)
+    const [isLocalSubmitting, setIsLocalSubmitting] = useState(false)
 
-    // Restore per-user sessionStorage draft when drawer opens or geo changes; reset transient local flags on close.
+    // Synchronous lock against rapid double-taps (R2-F25) and session generation counter so
+    // late-resolving responses after close or geo switch cannot mutate the next view (R2-F22).
+    const submittingRef = useRef(false)
+    const sessionGenRef = useRef(0)
+
     useEffect(() => {
-        if (!open) {
-            setFiles([])
-            setFileError(null)
-            setSubmitError(null)
-            setForceUploadForm(false)
-            setSubmittedLocally(false)
-            return
+        sessionGenRef.current += 1
+        submittingRef.current = false
+        setIsLocalSubmitting(false)
+        setFiles([])
+        setFileError(null)
+        setSubmitError(null)
+        setForceUploadForm(false)
+        setSubmittedRequestId(null)
+        if (open) {
+            setComment(readLimitIncreaseCommentDraft(userId, resolvedGeo))
         }
-        setComment(readLimitIncreaseCommentDraft(userId, resolvedGeo))
     }, [open, userId, resolvedGeo])
 
     const view = resolveDrawerView({
         isLoading: limitIncrease.isLoading && !limitIncrease.data,
+        isLoadError: limitIncrease.isError && !limitIncrease.data,
         featureEnabled: limitIncrease.featureEnabled,
         eligible: limitIncrease.eligible,
+        requestId: limitIncrease.request?.id,
         requestStatus: limitIncrease.request?.status,
-        submittedLocally,
+        submittedRequestId,
         forceUploadForm,
     })
 
@@ -135,6 +165,16 @@ export function MantecaLimitIncreaseDrawer({
         }
     }, [open, view, invalidateLimits])
 
+    const canStartNewUpload = limitIncrease.featureEnabled && limitIncrease.eligible
+    const isBusy = isLocalSubmitting || limitIncrease.isSubmitting
+
+    const handleOpenUploadForm = () => {
+        if (!canStartNewUpload) return
+        setSubmittedRequestId(null)
+        setSubmitError(null)
+        setForceUploadForm(true)
+    }
+
     const handleCommentChange = (next: string) => {
         const clipped = next.slice(0, MANTECA_LIMIT_COMMENT_MAX)
         setComment(clipped)
@@ -142,6 +182,7 @@ export function MantecaLimitIncreaseDrawer({
     }
 
     const handleAddFiles = (picked: File[]) => {
+        if (isBusy) return
         const merged = mergePickedLimitFiles(files, picked)
         setFiles(merged.files)
         setFileError(merged.error)
@@ -149,6 +190,7 @@ export function MantecaLimitIncreaseDrawer({
     }
 
     const handleRemoveFile = (index: number) => {
+        if (isBusy) return
         setFiles((prev) => prev.filter((_, i) => i !== index))
         setFileError(null)
         setSubmitError(null)
@@ -180,28 +222,47 @@ export function MantecaLimitIncreaseDrawer({
     }
 
     const handleSubmit = async () => {
-        if (files.length === 0 || limitIncrease.isSubmitting) return
+        if (files.length === 0 || submittingRef.current || limitIncrease.isSubmitting) return
+        submittingRef.current = true
+        setIsLocalSubmitting(true)
         setSubmitError(null)
-        const outcome = await limitIncrease.submit({
-            geo: resolvedGeo,
-            triggerSource,
-            userComment: comment.trim() || undefined,
-            files,
-        })
-        if (outcome.ok) {
-            forgetLimitIncreaseCommentDraft(userId, resolvedGeo)
-            setFiles([])
-            setComment('')
-            setForceUploadForm(false)
-            setSubmittedLocally(true)
-            return
+        const gen = sessionGenRef.current
+        const submitGeo = resolvedGeo
+        try {
+            const prepared = await prepareLimitIncreaseFiles(files)
+            if (sessionGenRef.current !== gen) return
+            if (!prepared.ok) {
+                setSubmitError(t('errors.heicMultiUnsupported'))
+                return
+            }
+
+            const outcome = await limitIncrease.submit({
+                geo: submitGeo,
+                triggerSource,
+                userComment: comment.trim() || undefined,
+                files: prepared.files,
+            })
+            if (sessionGenRef.current !== gen) return
+            if (outcome.ok) {
+                forgetLimitIncreaseCommentDraft(userId, submitGeo)
+                setFiles([])
+                setComment('')
+                setForceUploadForm(false)
+                setSubmittedRequestId(outcome.data.id)
+                return
+            }
+            if (outcome.kind === 'conflict' && outcome.error === 'already_in_progress') {
+                setForceUploadForm(false)
+                setSubmittedRequestId(outcome.requestId ?? 'in-progress')
+                return
+            }
+            setSubmitError(errorCopyForOutcome(outcome))
+        } finally {
+            if (sessionGenRef.current === gen) {
+                submittingRef.current = false
+                setIsLocalSubmitting(false)
+            }
         }
-        if (outcome.kind === 'conflict' && outcome.error === 'already_in_progress') {
-            setForceUploadForm(false)
-            setSubmittedLocally(true)
-            return
-        }
-        setSubmitError(errorCopyForOutcome(outcome))
     }
 
     const handleContactSupport = () => {
@@ -244,6 +305,31 @@ export function MantecaLimitIncreaseDrawer({
                         </div>
                     )}
 
+                    {view === 'load_error' && (
+                        <div
+                            className="flex flex-col items-center gap-4 text-center"
+                            data-testid="manteca-limit-increase-load-error"
+                        >
+                            <IconBubble icon="alert" color="yellow" />
+                            <TitleBlock
+                                align="center"
+                                title={t('loadError.title')}
+                                description={t('loadError.description')}
+                            />
+                            <Button
+                                variant="primary"
+                                className="w-full"
+                                onClick={() => void limitIncrease.refetch()}
+                                data-testid="manteca-limit-increase-load-retry"
+                            >
+                                {tCommon('tryAgain')}
+                            </Button>
+                            <div className="mt-2 flex justify-center">
+                                <LinkButton onClick={handleContactSupport}>{t('contactSupport')}</LinkButton>
+                            </div>
+                        </div>
+                    )}
+
                     {view === 'upload' && (
                         <>
                             <DrawerHeader className="p-0 text-left">
@@ -265,7 +351,13 @@ export function MantecaLimitIncreaseDrawer({
                             <DocumentPicker
                                 files={files}
                                 canAdd={files.length < MANTECA_LIMIT_MAX_FILES}
-                                error={fileError}
+                                error={fileError === 'too_many' ? null : fileError}
+                                errorText={
+                                    fileError === 'too_many'
+                                        ? t('errors.tooManyFiles', { max: format.number(MANTECA_LIMIT_MAX_FILES) })
+                                        : null
+                                }
+                                disabled={isBusy}
                                 onAdd={handleAddFiles}
                                 onRemove={handleRemoveFile}
                                 ruleText={t('pickerRule')}
@@ -283,6 +375,7 @@ export function MantecaLimitIncreaseDrawer({
                                     id={noteId}
                                     className="ph-mask ph-sensitive"
                                     value={comment}
+                                    disabled={isBusy}
                                     maxLength={MANTECA_LIMIT_COMMENT_MAX}
                                     placeholder={t('notePlaceholder')}
                                     onChange={(event) => handleCommentChange(event.target.value)}
@@ -299,8 +392,8 @@ export function MantecaLimitIncreaseDrawer({
                             <Button
                                 variant="primary"
                                 className="w-full"
-                                disabled={files.length === 0 || limitIncrease.isSubmitting}
-                                loading={limitIncrease.isSubmitting}
+                                disabled={files.length === 0 || isBusy}
+                                loading={isBusy}
                                 onClick={() => void handleSubmit()}
                                 data-testid="manteca-limit-increase-submit"
                             >
@@ -366,6 +459,16 @@ export function MantecaLimitIncreaseDrawer({
                             <Button variant="primary" className="w-full" onClick={onClose}>
                                 {tCommon('gotIt')}
                             </Button>
+                            {canStartNewUpload && (
+                                <Button
+                                    variant="secondary"
+                                    className="w-full"
+                                    onClick={handleOpenUploadForm}
+                                    data-testid="manteca-limit-increase-request-more"
+                                >
+                                    {tProvider('requestHigherLimit')}
+                                </Button>
+                            )}
                         </div>
                     )}
 
@@ -390,17 +493,25 @@ export function MantecaLimitIncreaseDrawer({
                                     {limitIncrease.request.rejectionComment}
                                 </Callout>
                             )}
-                            <Button
-                                variant="primary"
-                                className="w-full"
-                                onClick={() => setForceUploadForm(true)}
-                                data-testid="manteca-limit-increase-reupload"
-                            >
-                                {t('rejected.uploadNewCta')}
-                            </Button>
-                            <div className="mt-2 flex justify-center">
-                                <LinkButton onClick={handleContactSupport}>{t('contactSupport')}</LinkButton>
-                            </div>
+                            {canStartNewUpload ? (
+                                <>
+                                    <Button
+                                        variant="primary"
+                                        className="w-full"
+                                        onClick={handleOpenUploadForm}
+                                        data-testid="manteca-limit-increase-reupload"
+                                    >
+                                        {t('rejected.uploadNewCta')}
+                                    </Button>
+                                    <div className="mt-2 flex justify-center">
+                                        <LinkButton onClick={handleContactSupport}>{t('contactSupport')}</LinkButton>
+                                    </div>
+                                </>
+                            ) : (
+                                <Button variant="primary" className="w-full" onClick={handleContactSupport}>
+                                    {t('contactSupport')}
+                                </Button>
+                            )}
                         </div>
                     )}
 
@@ -415,17 +526,25 @@ export function MantecaLimitIncreaseDrawer({
                                 title={t('uploadFailed.title')}
                                 description={t('uploadFailed.description')}
                             />
-                            <Button
-                                variant="primary"
-                                className="w-full"
-                                onClick={() => setForceUploadForm(true)}
-                                data-testid="manteca-limit-increase-retry"
-                            >
-                                {t('uploadFailed.retryCta')}
-                            </Button>
-                            <div className="mt-2 flex justify-center">
-                                <LinkButton onClick={handleContactSupport}>{t('contactSupport')}</LinkButton>
-                            </div>
+                            {canStartNewUpload ? (
+                                <>
+                                    <Button
+                                        variant="primary"
+                                        className="w-full"
+                                        onClick={handleOpenUploadForm}
+                                        data-testid="manteca-limit-increase-retry"
+                                    >
+                                        {t('uploadFailed.retryCta')}
+                                    </Button>
+                                    <div className="mt-2 flex justify-center">
+                                        <LinkButton onClick={handleContactSupport}>{t('contactSupport')}</LinkButton>
+                                    </div>
+                                </>
+                            ) : (
+                                <Button variant="primary" className="w-full" onClick={handleContactSupport}>
+                                    {t('contactSupport')}
+                                </Button>
+                            )}
                         </div>
                     )}
 

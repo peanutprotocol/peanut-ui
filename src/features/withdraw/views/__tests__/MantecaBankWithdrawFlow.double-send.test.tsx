@@ -136,13 +136,17 @@ jest.mock('@/hooks/useCurrency', () => ({
 }))
 // over the limit, for the add-money case that must not offer "Add $X"
 let mockLimitsBlocking = false
+const mockUseLimitsValidation = jest.fn()
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
-    useLimitsValidation: () => ({
-        isLoading: false,
-        isBlocking: mockLimitsBlocking,
-        currency: 'ARS',
-        servedByAvenia: false,
-    }),
+    useLimitsValidation: (params: unknown) => {
+        mockUseLimitsValidation(params)
+        return {
+            isLoading: false,
+            isBlocking: mockLimitsBlocking,
+            currency: 'ARS',
+            servedByAvenia: false,
+        }
+    },
 }))
 jest.mock('@/features/limits/utils', () => ({
     getLimitsWarningCardProps: () => null,
@@ -1035,5 +1039,35 @@ describe('the op is prepared while the review is on screen', () => {
         })
         expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(2)
         expect(mockPrepareCallsUserOp).toHaveBeenCalledTimes(1)
+    })
+
+    it('validates against locked quote on review, and clears stale priceLock when returning to amount (R2-F31)', async () => {
+        mockInitiateWithdraw.mockResolvedValueOnce({
+            data: { ...LOCK, usdAmount: '55.50', fiatAmount: '61050', price: '1100', depositAddress: DEPOSIT },
+        })
+        const view = await openReview()
+        await flush()
+
+        // On review step, useLimitsValidation receives the locked quote values
+        expect(mockUseLimitsValidation).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                amount: '55.50',
+                localAmount: '61050',
+                exchangeRate: 1100,
+            })
+        )
+
+        // Browser back to amount step drops the stale lock and validates against live indicative values
+        mockStepper.step = 'amount'
+        view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        await flush()
+
+        expect(mockUseLimitsValidation).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                amount: '50.00',
+                localAmount: '50000.00',
+                exchangeRate: 1000,
+            })
+        )
     })
 })

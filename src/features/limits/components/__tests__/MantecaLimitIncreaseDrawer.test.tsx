@@ -255,4 +255,110 @@ describe('MantecaLimitIncreaseDrawer', () => {
         expect(onClose).toHaveBeenCalledTimes(1)
         expect(mockOpenSupport).toHaveBeenCalledTimes(1)
     })
+
+    it('lets an already-approved eligible user request another higher limit (R2-F20)', () => {
+        setStatus({
+            request: {
+                id: 'req-approved',
+                status: 'APPROVED',
+                createdAt: '2026-12-18T12:00:00.000Z',
+                decidedAt: '2026-12-18T14:00:00.000Z',
+                approvedAmount: '15000000',
+                approvedCurrency: 'ARS',
+                failureCode: null,
+                rejectionComment: null,
+            },
+        })
+        renderWithIntl(<MantecaLimitIncreaseDrawer open geo="AR" onClose={jest.fn()} />)
+
+        expect(screen.getByTestId('manteca-limit-increase-approved')).toBeInTheDocument()
+        fireEvent.click(screen.getByTestId('manteca-limit-increase-request-more'))
+        expect(screen.getByTestId('manteca-limit-increase-drawer')).toHaveAttribute('data-view', 'upload')
+    })
+
+    it('transitions out of under_review immediately when the submitted request reaches a live terminal status (R2-F21)', async () => {
+        mockSubmit.mockResolvedValueOnce({ ok: true, data: { id: 'req-live-1', status: 'PENDING_REVIEW' } })
+        const { rerender } = renderWithIntl(<MantecaLimitIncreaseDrawer open geo="AR" onClose={jest.fn()} />)
+
+        const file = new File(['%PDF-1.4'], 'payslip.pdf', { type: 'application/pdf' })
+        fireEvent.change(screen.getByTestId('information-request-file-input'), { target: { files: [file] } })
+        fireEvent.click(screen.getByTestId('manteca-limit-increase-submit'))
+
+        expect(await screen.findByTestId('manteca-limit-increase-under-review')).toBeInTheDocument()
+
+        // WebSocket/poll delivers APPROVED for req-live-1 while the drawer is still open
+        setStatus({
+            request: {
+                id: 'req-live-1',
+                status: 'APPROVED',
+                createdAt: '2026-12-18T12:00:00.000Z',
+                decidedAt: '2026-12-18T12:02:00.000Z',
+                approvedAmount: '20000000',
+                approvedCurrency: 'ARS',
+                failureCode: null,
+                rejectionComment: null,
+            },
+        })
+        rerender(<MantecaLimitIncreaseDrawer open geo="AR" onClose={jest.fn()} />)
+        expect(screen.getByTestId('manteca-limit-increase-approved')).toBeInTheDocument()
+    })
+
+    it('renders load_error with Try again retry instead of ineligible when status fetch errors (R2-F24)', () => {
+        const refetch = jest.fn()
+        mockHookState = {
+            data: null,
+            request: null,
+            featureEnabled: false,
+            eligible: false,
+            inProgress: false,
+            canRequest: false,
+            isLoading: false,
+            isError: true,
+            refetch,
+            invalidateLimits: mockInvalidateLimits,
+            submit: mockSubmit,
+            isSubmitting: false,
+        }
+        renderWithIntl(<MantecaLimitIncreaseDrawer open geo="AR" onClose={jest.fn()} />)
+
+        expect(screen.getByTestId('manteca-limit-increase-load-error')).toBeInTheDocument()
+        fireEvent.click(screen.getByTestId('manteca-limit-increase-load-retry'))
+        expect(refetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('hides dead re-upload button on rejected/upload_failed when user is ineligible (R2-F23)', () => {
+        setStatus({
+            eligible: false,
+            request: {
+                id: 'req-rej',
+                status: 'REJECTED',
+                createdAt: '2026-12-18T12:00:00.000Z',
+                decidedAt: '2026-12-18T12:05:00.000Z',
+                approvedAmount: null,
+                approvedCurrency: null,
+                failureCode: 'provider_rejected',
+                rejectionComment: null,
+            },
+        })
+        renderWithIntl(<MantecaLimitIncreaseDrawer open geo="AR" onClose={jest.fn()} />)
+
+        expect(screen.getByTestId('manteca-limit-increase-rejected')).toBeInTheDocument()
+        expect(screen.queryByTestId('manteca-limit-increase-reupload')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Need help? Contact support' })).toBeInTheDocument()
+    })
+
+    it('resets picked files when geo switches and shows explicit error when picking >8 files (R2-F22, R2-F28)', () => {
+        const { rerender } = renderWithIntl(<MantecaLimitIncreaseDrawer open geo="AR" onClose={jest.fn()} />)
+
+        const nineFiles = Array.from(
+            { length: 9 },
+            (_, i) => new File(['%PDF-1.4'], `doc-${i + 1}.pdf`, { type: 'application/pdf' })
+        )
+        fireEvent.change(screen.getByTestId('information-request-file-input'), { target: { files: nineFiles } })
+        expect(screen.getByText('You can attach up to 8 files.')).toBeInTheDocument()
+        expect(screen.getByText('doc-1.pdf')).toBeInTheDocument()
+
+        rerender(<MantecaLimitIncreaseDrawer open geo="BR" onClose={jest.fn()} />)
+        expect(screen.queryByText('doc-1.pdf')).not.toBeInTheDocument()
+    })
 })

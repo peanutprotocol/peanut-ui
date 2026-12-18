@@ -79,20 +79,26 @@ export function forgetAllMantecaLimitIncreaseDrafts(): void {
     } catch {}
 }
 
+export type LimitFileProblem = FileProblem | 'too_many'
+
 /**
  * Validate and append newly picked files to an existing selection for a Manteca limit-increase upload.
  * Enforces type (PDF/JPG/PNG/HEIC), 10 MB per file, 25 MB total, and at most 8 files.
+ * Returns `too_many` rather than silently dropping files when the selection exceeds 8 files.
  */
 export function mergePickedLimitFiles(
     existing: readonly File[],
     incoming: readonly File[]
-): { files: File[]; error: FileProblem | null } {
+): { files: File[]; error: LimitFileProblem | null } {
     const next = [...existing]
     let totalBytes = next.reduce((sum, f) => sum + f.size, 0)
-    let error: FileProblem | null = null
+    let error: LimitFileProblem | null = null
 
     for (const file of incoming) {
-        if (next.length >= MANTECA_LIMIT_MAX_FILES) break
+        if (next.length >= MANTECA_LIMIT_MAX_FILES) {
+            error = 'too_many'
+            break
+        }
         const problem = fileProblem(file)
         if (problem) {
             error = problem
@@ -111,4 +117,60 @@ export function mergePickedLimitFiles(
     }
 
     return { files: next, error }
+}
+
+export function isHeicFile(file: Pick<File, 'name' | 'type'>): boolean {
+    const mime = file.type.toLowerCase()
+    if (mime === 'image/heic' || mime === 'image/heif') return true
+    const lower = file.name.toLowerCase()
+    return lower.endsWith('.heic') || lower.endsWith('.heif')
+}
+
+async function convertHeicFileToJpeg(file: File): Promise<File | null> {
+    if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return null
+    let bitmap: ImageBitmap | null = null
+    try {
+        bitmap = await createImageBitmap(file)
+        const canvas = document.createElement('canvas')
+        canvas.width = bitmap.width
+        canvas.height = bitmap.height
+        const ctx = canvas.getContext('2d')
+        if (!ctx) return null
+        ctx.drawImage(bitmap, 0, 0)
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
+        if (!blob) return null
+        const jpegName = file.name.replace(/\.(heic|heif)$/i, '') + '.jpg'
+        return new File([blob], jpegName, { type: 'image/jpeg', lastModified: file.lastModified })
+    } catch {
+        return null
+    } finally {
+        bitmap?.close()
+    }
+}
+
+/**
+ * Multi-file uploads are merged into one PDF on the server using sharp/libvips, which has no HEVC
+ * decoder in prebuilt Linux binaries (single-file HEIC passes through raw without decoding).
+ * Convert HEIC files client-side to JPEG when combining multiple files; fail fast with a clear
+ * user-facing error on browsers that cannot decode HEIC.
+ */
+export async function prepareLimitIncreaseFiles(
+    files: readonly File[]
+): Promise<{ ok: true; files: File[] } | { ok: false; error: 'heic_multi_unsupported' }> {
+    if (files.length <= 1 || !files.some(isHeicFile)) {
+        return { ok: true, files: [...files] }
+    }
+    const prepared: File[] = []
+    for (const file of files) {
+        if (!isHeicFile(file)) {
+            prepared.push(file)
+            continue
+        }
+        const converted = await convertHeicFileToJpeg(file)
+        if (!converted) {
+            return { ok: false, error: 'heic_multi_unsupported' }
+        }
+        prepared.push(converted)
+    }
+    return { ok: true, files: prepared }
 }

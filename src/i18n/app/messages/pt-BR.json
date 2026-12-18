@@ -737,7 +737,8 @@
         "capNudge": {
             "description": "Você atingiu seu limite mensal. Verifique sua renda para solicitar um limite maior.",
             "cta": "Verificar renda",
-            "underReview": "Recebemos a verificação da sua renda: nossa equipe está revisando seu limite."
+            "underReview": "Recebemos a verificação da sua renda: nossa equipe está revisando seu limite.",
+            "closeToLimitDescription": "Você está perto do seu limite. Envie um comprovante de renda para solicitar um limite maior."
         },
         "increase": {
             "cta": "Aumentar limites"
@@ -815,7 +816,13 @@
                 "providerPaused": "Os aumentos de limite estão pausados temporariamente. Tente novamente mais tarde.",
                 "providerUnavailable": "Nosso parceiro de pagamentos está temporariamente indisponível. Tente novamente em breve.",
                 "ineligible": "Esta conta não está elegível para aumento de limite no app no momento.",
-                "unknown": "Não conseguimos confirmar o envio. Verifique o status ou tente novamente."
+                "unknown": "Não conseguimos confirmar o envio. Verifique o status ou tente novamente.",
+                "tooManyFiles": "Você pode anexar até {max} arquivos.",
+                "heicMultiUnsupported": "Envie uma foto HEIC por vez ou use JPG, PNG ou PDF para combinar vários arquivos."
+            },
+            "loadError": {
+                "title": "Não foi possível carregar os detalhes do seu limite",
+                "description": "Verifique sua conexão e tente de novo."
             }
         }
     },

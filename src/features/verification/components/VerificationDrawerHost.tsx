@@ -92,8 +92,16 @@ export function VerificationDrawerHost() {
 }
 
 function VerificationDrawers() {
-    const { drawer, subject, limitIncreaseOpen, limitIncreaseGeo, open, openLimitIncrease, close } =
-        useVerificationDrawer()
+    const {
+        drawer,
+        subject,
+        limitIncreaseOpen,
+        limitIncreaseGeo,
+        limitIncreaseTrigger,
+        open,
+        openLimitIncrease,
+        close,
+    } = useVerificationDrawer()
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
     const router = useRouter()
@@ -119,8 +127,11 @@ function VerificationDrawers() {
         geo: capNudgeGeo,
         enabled: drawer === 'accounts',
     })
-    const openLimitIncreaseFor = (geo: 'AR' | 'BR') => {
-        if (openLimitIncrease) void openLimitIncrease(geo)
+    const openLimitIncreaseFor = (
+        geo: 'AR' | 'BR',
+        trigger: 'user_initiated' | 'cap_block' | 'close_to_limit' | 'uif_block' = 'user_initiated'
+    ) => {
+        if (openLimitIncrease) void openLimitIncrease(geo, trigger)
     }
     // "Set up" on a bank account before bank is set up: here, or Bridge's terms first (Aleks, 2026-12-04)
     const [bankSetup, setBankSetup] = useState<{ tap: number; corridor: string } | null>(null)
@@ -443,13 +454,20 @@ function VerificationDrawers() {
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}
                         mantecaHelp={(() => {
-                            const useInAppNudge = inAppLimitIncrease.featureEnabled && inAppLimitIncrease.eligible
+                            const useInAppFeature = inAppLimitIncrease.featureEnabled
+                            const useInAppNudge = useInAppFeature && inAppLimitIncrease.eligible
                             const activeGeo = capNudgeGeo ?? inAppLimitIncrease.data?.geo ?? null
-                            const showCloseToLimit = useInAppNudge && !!inAppLimitIncrease.data?.closeToLimit
-                            const hasNudge = !!capNudge.nudge || showCloseToLimit
+                            const isCloseToLimitOnly =
+                                !capNudge.nudge && useInAppNudge && !!inAppLimitIncrease.data?.closeToLimit
+                            const hasInAppActionableOrReview = useInAppNudge || inAppLimitIncrease.inProgress
+                            // When the in-app limit-increase feature is enabled, never fall back ineligible
+                            // users to the legacy Sumsub questionnaire or show a false "under review" card (R2-F29).
+                            const hasNudge = useInAppFeature
+                                ? (!!capNudge.nudge || isCloseToLimitOnly) && hasInAppActionableOrReview
+                                : !!capNudge.nudge
                             const nudgeCurrency = capNudge.nudge?.currency ?? (activeGeo === 'BR' ? 'BRL' : 'ARS')
-                            const nudgeFlow =
-                                useInAppNudge && hasNudge
+                            const nudgeFlow = useInAppFeature
+                                ? hasNudge
                                     ? {
                                           nudge:
                                               capNudge.nudge ??
@@ -460,20 +478,32 @@ function VerificationDrawers() {
                                                         state: 'raise' as const,
                                                         actionKey: 'manteca-limit-increase',
                                                     }),
-                                          showsCta: !inAppLimitIncrease.inProgress,
+                                          showsCta: useInAppNudge && !inAppLimitIncrease.inProgress,
                                           isStarting: false,
                                           error: null,
                                       }
-                                    : capNudge
+                                    : { nudge: undefined, showsCta: false, isStarting: false, error: null }
+                                : inAppLimitIncrease.isLoading
+                                  ? { ...capNudge, isStarting: true }
+                                  : capNudge
+                            const trigger = capNudge.nudge ? ('cap_block' as const) : ('close_to_limit' as const)
                             return {
                                 // the Manteca entity whose rail hit its limit or is close to it: ARS or BRL
                                 providerId: hasNudge ? providerIdFor('manteca', nudgeCurrency) : null,
                                 content: (
                                     <CapNudgeNotice
                                         flow={nudgeFlow}
+                                        descriptionOverride={
+                                            isCloseToLimitOnly
+                                                ? tRoot('limits.capNudge.closeToLimitDescription')
+                                                : undefined
+                                        }
                                         onVerify={() => {
-                                            if (useInAppNudge && activeGeo) {
-                                                openLimitIncreaseFor(activeGeo)
+                                            if (inAppLimitIncrease.isLoading) return
+                                            if (useInAppFeature) {
+                                                if (useInAppNudge && activeGeo) {
+                                                    openLimitIncreaseFor(activeGeo, trigger)
+                                                }
                                             } else {
                                                 void capNudge.start(close)
                                             }
@@ -509,7 +539,12 @@ function VerificationDrawers() {
     return (
         <>
             {content()}
-            <MantecaLimitIncreaseDrawer open={!!limitIncreaseOpen} geo={limitIncreaseGeo} onClose={close} />
+            <MantecaLimitIncreaseDrawer
+                open={!!limitIncreaseOpen}
+                geo={limitIncreaseGeo}
+                triggerSource={limitIncreaseTrigger ?? 'user_initiated'}
+                onClose={close}
+            />
             {accountStep.modals}
             {idCheck.modals}
             {capNudge.sdk}

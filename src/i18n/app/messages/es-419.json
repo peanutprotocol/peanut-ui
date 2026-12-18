@@ -737,7 +737,8 @@
         "capNudge": {
             "description": "Alcanzaste tu límite mensual. Verifica tus ingresos para solicitar uno más alto.",
             "cta": "Verificar ingresos",
-            "underReview": "Recibimos la verificación de tus ingresos: nuestro equipo está revisando tu límite."
+            "underReview": "Recibimos la verificación de tus ingresos: nuestro equipo está revisando tu límite.",
+            "closeToLimitDescription": "Estás cerca de tu límite. Sube un comprobante de ingresos para solicitar uno más alto."
         },
         "increase": {
             "cta": "Aumentar límites"
@@ -815,7 +816,13 @@
                 "providerPaused": "Los aumentos de límite están pausados temporalmente. Inténtalo más tarde.",
                 "providerUnavailable": "Nuestro socio de pagos no está disponible temporalmente. Inténtalo en unos minutos.",
                 "ineligible": "Esta cuenta no es elegible para aumentos de límite en la app en este momento.",
-                "unknown": "No pudimos confirmar tu carga. Revisa el estado o inténtalo de nuevo."
+                "unknown": "No pudimos confirmar tu carga. Revisa el estado o inténtalo de nuevo.",
+                "tooManyFiles": "Puedes adjuntar hasta {max} archivos.",
+                "heicMultiUnsupported": "Sube una foto HEIC a la vez, o usa JPG, PNG o PDF para combinar varios archivos."
+            },
+            "loadError": {
+                "title": "No pudimos cargar los detalles de tu límite",
+                "description": "Revisa tu conexión e intenta de nuevo."
             }
         }
     },

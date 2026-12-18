@@ -1,6 +1,6 @@
 import type { UserLimitsResponse } from '@/interfaces/interfaces'
 import type { CapabilityRoute } from '@/types/capabilities'
-import { providerLimits, qrLimits } from '../providerLimits'
+import { isPeriodLimitConstraint, providerLimits, qrLimits } from '../providerLimits'
 import { isBrUserEligibleForLimitIncrease } from '../utils'
 
 const ars = {
@@ -219,5 +219,22 @@ describe('the operations of a Manteca limit', () => {
                 operations: ['deposit', 'withdraw', 'pay'],
             },
         ])
+    })
+})
+
+describe('R2-F34: dual-geo BR eligibility scoping & period limit constraint guard', () => {
+    it('does not route a dual-geo AR+BR user into legacy Brazil Sumsub when active currency is ARS', () => {
+        const dualGeo = [ars, braUsdt]
+        expect(isBrUserEligibleForLimitIncrease(dualGeo, 'ARS')).toBe(false)
+        expect(isBrUserEligibleForLimitIncrease(dualGeo, 'BRL')).toBe(true)
+        expect(isBrUserEligibleForLimitIncrease(dualGeo, 'USDT')).toBe(true)
+    })
+
+    it('returns false for per-transaction caps and true for monthly/yearly caps', () => {
+        expect(isPeriodLimitConstraint({ limitWindow: 'per-transaction', daysUntilReset: null })).toBe(false)
+        expect(isPeriodLimitConstraint({ limitWindow: 'monthly', daysUntilReset: 12 })).toBe(true)
+        expect(isPeriodLimitConstraint({ limitWindow: 'yearly', daysUntilReset: null })).toBe(true)
+        expect(isPeriodLimitConstraint({ daysUntilReset: null })).toBe(false)
+        expect(isPeriodLimitConstraint({ daysUntilReset: 5 })).toBe(true)
     })
 })

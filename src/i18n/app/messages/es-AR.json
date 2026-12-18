@@ -417,7 +417,8 @@
     },
     "limits": {
         "capNudge": {
-            "description": "Alcanzaste tu límite mensual. Verificá tus ingresos para solicitar uno más alto."
+            "description": "Alcanzaste tu límite mensual. Verificá tus ingresos para solicitar uno más alto.",
+            "closeToLimitDescription": "Estás cerca de tu límite. Subí un comprobante de ingresos para solicitar uno más alto."
         },
         "needHigherLimits": "¿Necesitás límites más altos? Contactá soporte.",
         "warningCard": {
@@ -455,7 +456,12 @@
                 "tooManyPending": "Hay demasiados documentos pendientes. Esperá a que termine la revisión actual.",
                 "providerPaused": "Los aumentos de límite están pausados temporalmente. Probá más tarde.",
                 "providerUnavailable": "Nuestro socio de pagos no está disponible temporalmente. Probá en unos minutos.",
-                "unknown": "No pudimos confirmar tu carga. Revisá el estado o probá de nuevo."
+                "unknown": "No pudimos confirmar tu carga. Revisá el estado o probá de nuevo.",
+                "tooManyFiles": "Podés adjuntar hasta {max} archivos.",
+                "heicMultiUnsupported": "Subí una foto HEIC a la vez, o usá JPG, PNG o PDF para combinar varios archivos."
+            },
+            "loadError": {
+                "description": "Revisá tu conexión e intentá de nuevo."
             }
         }
     },
