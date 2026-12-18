@@ -725,12 +725,20 @@
             "leftThisMonth": "{asset} disponible este mes",
             "roomDeposit": "Agregar dinero",
             "roomPayout": "{operations, select, withdraw {Retirar} pay {Pagar} other {Retirar y pagar}}",
-            "roomAll": "{operations, select, withdraw {Agregar dinero y retirar} pay {Agregar dinero y pagar} other {Agregar dinero, retirar y pagar}}"
+            "roomAll": "{operations, select, withdraw {Agregar dinero y retirar} pay {Agregar dinero y pagar} other {Agregar dinero, retirar y pagar}}",
+            "limitsHeader": "{asset} · {operations}",
+            "leftThisMonthRow": "Disponible este mes",
+            "leftThisYearRow": "Disponible este año",
+            "requestHigherLimit": "Solicitar un límite más alto",
+            "uploadNewDocument": "Subir otro documento",
+            "increaseUnderReview": "Aumento de límite en revisión",
+            "increaseAdditionalDocNeeded": "Se necesita un documento adicional"
         },
         "capNudge": {
             "description": "Alcanzaste tu límite mensual. Verifica tus ingresos para solicitar uno más alto.",
             "cta": "Verificar ingresos",
-            "underReview": "Recibimos la verificación de tus ingresos: nuestro equipo está revisando tu límite."
+            "underReview": "Recibimos la verificación de tus ingresos: nuestro equipo está revisando tu límite.",
+            "closeToLimitDescription": "Estás cerca de tu límite. Sube un comprobante de ingresos para solicitar uno más alto."
         },
         "increase": {
             "cta": "Aumentar límites"
@@ -746,6 +754,76 @@
             "payUpTo": "Puedes pagar hasta {amount}.",
             "payUpToPerTransaction": "Puedes pagar hasta {amount} por transacción.",
             "resetsInDays": "Tu límite se restablece en {days, plural, one {# día} other {# días}}."
+        },
+        "increaseDrawer": {
+            "title": "Solicitar un límite más alto",
+            "intro": "Sube tu comprobante de ingresos. Nuestro socio de pagos revisa tu documento y define tu nuevo límite.",
+            "acceptedTitle": "Documentos aceptados",
+            "pickerRule": "Hasta 8 archivos (PDF, JPG, PNG, HEIC) — combinamos varios archivos en un solo PDF.",
+            "noteLabel": "Nota (opcional)",
+            "notePlaceholder": "Agrega contexto sobre el origen de tus ingresos si lo necesitas",
+            "noteCounter": "{count} / {max}",
+            "submitCta": "Enviar a revisión",
+            "contactSupport": "¿Necesitas ayuda? Contacta a soporte",
+            "allOperationsBlockedError": "Se requiere comprobante de origen de fondos antes de operar. Sube un documento para continuar.",
+            "checklist": {
+                "ar": {
+                    "employee": "Empleado: últimos 3 recibos de sueldo.",
+                    "monotributista": "Monotributista: Constancia de Opción y los últimos 3 VEP pagados con comprobantes de pago.",
+                    "autonomo": "Autónomo: últimas 3 declaraciones de IVA pagadas con sus acuses de presentación.",
+                    "foreign": "Empleador o cliente del exterior: declaración impositiva, certificación contable o comprobante de ingresos o venta.",
+                    "notAccepted": "No se aceptan extractos bancarios ni documentos de identidad por sí solos."
+                },
+                "br": {
+                    "payslip": "Recibo de sueldo (holerite).",
+                    "irpf": "Declaración de impuesto a la renta (IRPF).",
+                    "bankOrAssets": "Extracto bancario con ingresos regulares, o comprobante de venta de bienes o dividendos."
+                }
+            },
+            "underReview": {
+                "title": "Documento en revisión",
+                "description": "Enviamos tu documento a nuestro socio de pagos. Te avisaremos apenas lo revisen."
+            },
+            "approved": {
+                "title": "Aumento de límite aprobado",
+                "description": "Tus nuevos límites ya están activos.",
+                "descriptionWithAmount": "Nuestro socio de pagos actualizó tu límite a {amount}.",
+                "monthlyLimit": "Límite mensual",
+                "yearlyLimit": "Límite anual"
+            },
+            "rejected": {
+                "title": "Se necesita un documento adicional",
+                "description": "Nuestro socio de pagos no pudo aprobar tu documento. Sube un documento nuevo para intentarlo otra vez.",
+                "feedbackTitle": "Comentarios del socio",
+                "uploadNewCta": "Subir otro documento"
+            },
+            "uploadFailed": {
+                "title": "No pudimos procesar tu documento",
+                "description": "Inténtalo de nuevo con un PDF o una foto nítida.",
+                "retryCta": "Intentar de nuevo"
+            },
+            "ineligible": {
+                "title": "Aumento de límite por soporte",
+                "description": "La carga de documentos en la app no está disponible para esta cuenta en este momento. Contacta a soporte y te ayudaremos."
+            },
+            "errors": {
+                "invalidFiles": "Elige archivos PDF, JPG, PNG o HEIC válidos de hasta 10 MB cada uno.",
+                "unreadablePdf": "No se pudo leer uno de los PDF o está protegido con contraseña. Sube una copia sin contraseña.",
+                "mergedTooLarge": "Los archivos combinados superan el límite de 10 MB. Prueba con menos archivos o más livianos.",
+                "invalidComment": "Mantén tu nota por debajo de los 500 caracteres.",
+                "alreadyInProgress": "Ya tienes un aumento de límite en revisión.",
+                "tooManyPending": "Hay demasiados documentos pendientes. Espera a que termine la revisión actual.",
+                "providerPaused": "Los aumentos de límite están pausados temporalmente. Inténtalo más tarde.",
+                "providerUnavailable": "Nuestro socio de pagos no está disponible temporalmente. Inténtalo en unos minutos.",
+                "ineligible": "Esta cuenta no es elegible para aumentos de límite en la app en este momento.",
+                "unknown": "No pudimos confirmar tu carga. Revisa el estado o inténtalo de nuevo.",
+                "tooManyFiles": "Puedes adjuntar hasta {max} archivos.",
+                "heicMultiUnsupported": "Sube una foto HEIC a la vez, o usa JPG, PNG o PDF para combinar varios archivos."
+            },
+            "loadError": {
+                "title": "No pudimos cargar los detalles de tu límite",
+                "description": "Revisa tu conexión e intenta de nuevo."
+            }
         }
     },
     "exchangeRate": {
@@ -2414,7 +2492,8 @@
             "etaInstant": "Normalmente en minutos",
             "seeTransferDetails": "Ver detalles",
             "fundOriginLimit": "Este monto requiere comprobante de origen de fondos. Prueba hasta {currency} {amount} o contacta a soporte para aumentar tu límite.",
-            "fundOriginLimitReached": "Alcanzaste tu límite de {currency} y necesitas comprobante de origen de fondos para agregar más. Contacta a soporte para aumentar tu límite."
+            "fundOriginLimitReached": "Alcanzaste tu límite de {currency} y necesitas comprobante de origen de fondos para agregar más. Contacta a soporte para aumentar tu límite.",
+            "fundOriginAllBlocked": "Se requiere comprobante de origen de fondos antes de agregar dinero. Sube un documento para continuar."
         },
         "processingDepositTitle": "Procesando el depósito",
         "processingDepositBody": "Estamos confirmando tu depósito.",

@@ -59,12 +59,14 @@ describe('Providers and limits', () => {
         mockLimits = ALL
     })
 
-    it('shows what is left this month in the Limits box of each provider that sets a limit', () => {
+    it('shows what is left this month and year in the Limits box of each provider that sets a limit', () => {
         render()
         const drawer = screen.getByTestId('verification-providers-drawer')
-        const ars = within(drawer).getByText('ARS left this month').closest('.space-y-3') as HTMLElement
-        expect(within(ars).getByText('Add money, withdraw and pay')).toBeInTheDocument()
+        const ars = within(drawer).getByText('ARS · Add money, withdraw and pay').closest('.space-y-3') as HTMLElement
+        expect(within(ars).getByText('Left this month')).toBeInTheDocument()
         expect(within(ars).getByText('ARS 184,000')).toBeInTheDocument()
+        expect(within(ars).getByText('Left this year')).toBeInTheDocument()
+        expect(within(ars).getByText('ARS 2.5M')).toBeInTheDocument()
         const brl = within(drawer).getByText('BRL left this month').closest('.space-y-3') as HTMLElement
         expect(within(brl).getByText('Add money')).toBeInTheDocument()
         expect(within(brl).getByText('R$ 98,500')).toBeInTheDocument()
@@ -82,8 +84,8 @@ describe('Providers and limits', () => {
         expect(at('Bridge')).toBeLessThan(at('Manteca'))
         expect(at('Manteca')).toBeLessThan(at('Avenia'))
         expect(at('Avenia')).toBeLessThan(at('Limits'))
-        expect(at('Limits')).toBeLessThan(at('ARS left this month'))
-        expect(at('ARS left this month')).toBeLessThan(at('BRL left this month'))
+        expect(at('Limits')).toBeLessThan(at('ARS · Add money, withdraw and pay'))
+        expect(at('ARS · Add money, withdraw and pay')).toBeLessThan(at('BRL left this month'))
     })
 
     it('has no link to the old Payment limits page', () => {

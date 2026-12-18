@@ -725,12 +725,20 @@
             "leftThisMonth": "本月剩余 {asset}",
             "roomDeposit": "充值",
             "roomPayout": "{operations, select, withdraw {提现} pay {付款} other {提现和付款}}",
-            "roomAll": "{operations, select, withdraw {充值与提现} pay {充值与支付} other {充值、提现与支付}}"
+            "roomAll": "{operations, select, withdraw {充值与提现} pay {充值与支付} other {充值、提现与支付}}",
+            "limitsHeader": "{asset} · {operations}",
+            "leftThisMonthRow": "本月剩余",
+            "leftThisYearRow": "本年剩余",
+            "requestHigherLimit": "申请提高额度",
+            "uploadNewDocument": "上传新文件",
+            "increaseUnderReview": "提额申请审核中",
+            "increaseAdditionalDocNeeded": "需要补充文件"
         },
         "capNudge": {
             "description": "你已达到每月限额。验证收入以申请更高限额。",
             "cta": "验证收入",
-            "underReview": "已收到收入验证。我们团队正在审核你的限额。"
+            "underReview": "已收到收入验证。我们团队正在审核你的限额。",
+            "closeToLimitDescription": "你已接近限额。上传资金来源证明以申请更高限额。"
         },
         "increase": {
             "cta": "提高限额"
@@ -746,6 +754,76 @@
             "payUpTo": "你最多可支付 {amount}。",
             "payUpToPerTransaction": "每笔交易最多可支付 {amount}。",
             "resetsInDays": "限额将在 {days, plural, one {# 天} other {# 天}}后重置。"
+        },
+        "increaseDrawer": {
+            "title": "申请提高额度",
+            "intro": "请上传收入证明。我们的支付合作伙伴将审核您的文件并设定新额度。",
+            "acceptedTitle": "接受的文件",
+            "pickerRule": "最多 8 个文件（PDF、JPG、PNG、HEIC）— 我们会将多个文件合并为一个 PDF。",
+            "noteLabel": "备注（可选）",
+            "notePlaceholder": "如有需要，可补充说明收入来源",
+            "noteCounter": "{count} / {max}",
+            "submitCta": "提交审核",
+            "contactSupport": "需要帮助？联系客服",
+            "allOperationsBlockedError": "在进行转账前需要提供资金来源证明。请上传文件以继续。",
+            "checklist": {
+                "ar": {
+                    "employee": "受雇员工：最近 3 份工资单（recibos de sueldo）。",
+                    "monotributista": "个体税户（Monotributista）：Constancia de Opción 以及最近 3 份已缴 VEP 和付款凭证。",
+                    "autonomo": "自雇人士（Autónomo）：最近 3 份已缴 IVA 申报表及提交回执。",
+                    "foreign": "境外雇主或客户：纳税申报表、注册会计师证明，或收入/资产出售证明。",
+                    "notAccepted": "仅提供银行对账单或身份证件将不予接受。"
+                },
+                "br": {
+                    "payslip": "工资单（holerite）。",
+                    "irpf": "个人所得税申报表（IRPF）。",
+                    "bankOrAssets": "显示稳定收入的银行对账单，或资产出售/股息证明。"
+                }
+            },
+            "underReview": {
+                "title": "文件审核中",
+                "description": "我们已将您的文件发送给支付合作伙伴。审核完成后我们会第一时间通知您。"
+            },
+            "approved": {
+                "title": "提额已获批",
+                "description": "您的新额度现已生效。",
+                "descriptionWithAmount": "我们的支付合作伙伴已将您的额度更新为 {amount}。",
+                "monthlyLimit": "每月额度",
+                "yearlyLimit": "每年额度"
+            },
+            "rejected": {
+                "title": "需要补充文件",
+                "description": "我们的支付合作伙伴未能通过您的文件。请上传新文件重试。",
+                "feedbackTitle": "合作伙伴反馈",
+                "uploadNewCta": "上传新文件"
+            },
+            "uploadFailed": {
+                "title": "无法处理您的文件",
+                "description": "请使用清晰的 PDF 或照片重试。",
+                "retryCta": "重试"
+            },
+            "ineligible": {
+                "title": "通过客服申请提额",
+                "description": "此账户目前不支持应用内上传文件。请联系客服获取帮助。"
+            },
+            "errors": {
+                "invalidFiles": "请选择有效的 PDF、JPG、PNG 或 HEIC 文件，每个不超过 10 MB。",
+                "unreadablePdf": "其中一个 PDF 无法读取或受密码保护。请上传未加密的副本。",
+                "mergedTooLarge": "合并后的文件超过 10 MB 限制。请减少文件数量或压缩文件大小。",
+                "invalidComment": "请将备注控制在 500 字以内。",
+                "alreadyInProgress": "您已有正在审核中的提额申请。",
+                "tooManyPending": "待审核文件过多。请等待当前审核完成。",
+                "providerPaused": "提额申请暂时暂停，请稍后再试。",
+                "providerUnavailable": "支付合作伙伴暂时不可用，请稍后重试。",
+                "ineligible": "此账户目前不符合应用内提额申请条件。",
+                "unknown": "无法确认上传是否成功。请检查状态或重试。",
+                "tooManyFiles": "最多可附加 {max} 个文件。",
+                "heicMultiUnsupported": "每次请仅上传一张 HEIC 照片，或使用 JPG、PNG 或 PDF 来合并多个文件。"
+            },
+            "loadError": {
+                "title": "无法加载限额详情",
+                "description": "请检查网络连接后重试。"
+            }
         }
     },
     "exchangeRate": {
@@ -2414,7 +2492,8 @@
             "etaInstant": "通常几分钟内到账",
             "seeTransferDetails": "查看详情",
             "fundOriginLimit": "此金额需要提供资金来源证明。请尝试充值不超过 {currency} {amount}，或联系客服提高限额。",
-            "fundOriginLimitReached": "你已达到 {currency} 限额，需要提供资金来源证明才能继续充值。请联系客服提高限额。"
+            "fundOriginLimitReached": "你已达到 {currency} 限额，需要提供资金来源证明才能继续充值。请联系客服提高限额。",
+            "fundOriginAllBlocked": "充值前需要提供资金来源证明。请上传文件以继续。"
         },
         "processingDepositTitle": "正在处理充值",
         "processingDepositBody": "我们正在确认你的充值。",

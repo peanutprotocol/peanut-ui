@@ -13,7 +13,9 @@ import { railIdFor } from '@/features/deposit-accounts/rails'
 import { findPixRoute, pixDepositProviderRefused } from '@/features/pix/pixRoute.utils'
 import { useAccountStep } from '@/features/home/useAccountStep'
 import CapNudgeNotice from '@/features/limits/components/CapNudgeNotice'
+import { MantecaLimitIncreaseDrawer } from '@/features/limits/components/MantecaLimitIncreaseDrawer'
 import { useCapNudge } from '@/features/limits/useCapNudge'
+import { useMantecaLimitIncrease } from '@/hooks/useMantecaLimitIncrease'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
 import { TRANSFER_CURRENCIES } from '@/features/kyc-features/accountsGroup'
@@ -80,16 +82,26 @@ const isTransfer = (currency: string) => (TRANSFER_CURRENCIES as readonly string
  * a drawer runs on after the drawer closes.
  */
 export function VerificationDrawerHost() {
-    const { drawer } = useVerificationDrawer()
+    const { drawer, limitIncreaseOpen } = useVerificationDrawer()
     const [mounted, setMounted] = useState(false)
+    const anyOpen = !!drawer || !!limitIncreaseOpen
     useEffect(() => {
-        if (drawer) setMounted(true)
-    }, [drawer])
-    return mounted || drawer ? <VerificationDrawers /> : null
+        if (anyOpen) setMounted(true)
+    }, [anyOpen])
+    return mounted || anyOpen ? <VerificationDrawers /> : null
 }
 
 function VerificationDrawers() {
-    const { drawer, subject, open, close } = useVerificationDrawer()
+    const {
+        drawer,
+        subject,
+        limitIncreaseOpen,
+        limitIncreaseGeo,
+        limitIncreaseTrigger,
+        open,
+        openLimitIncrease,
+        close,
+    } = useVerificationDrawer()
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
     const router = useRouter()
@@ -110,6 +122,17 @@ function VerificationDrawers() {
     // At Manteca's monthly limit, Manteca's info drawer offers "Verify income" (it was on the old limits page).
     // The SDK opens here, after the drawers close: a modal under an open drawer can be neither seen nor tapped.
     const capNudge = useCapNudge()
+    const capNudgeGeo = capNudge.nudge?.currency === 'BRL' ? 'BR' : capNudge.nudge ? 'AR' : undefined
+    const inAppLimitIncrease = useMantecaLimitIncrease({
+        geo: capNudgeGeo,
+        enabled: drawer === 'accounts',
+    })
+    const openLimitIncreaseFor = (
+        geo: 'AR' | 'BR',
+        trigger: 'user_initiated' | 'cap_block' | 'close_to_limit' | 'uif_block' = 'user_initiated'
+    ) => {
+        if (openLimitIncrease) void openLimitIncrease(geo, trigger)
+    }
     // "Set up" on a bank account before bank is set up: here, or Bridge's terms first (Aleks, 2026-12-04)
     const [bankSetup, setBankSetup] = useState<{ tap: number; corridor: string } | null>(null)
     // Clear the tap whenever the Accounts drawer leaves so reopening it never remounts
@@ -254,6 +277,7 @@ function VerificationDrawers() {
                         onClose={close}
                         word={word}
                         providerId={entryProviderId(report.qr, { feature: 'qr', residenceIso2 })}
+                        onRequestHigherLimit={openLimitIncreaseFor}
                     />
                 )
             }
@@ -429,15 +453,70 @@ function VerificationDrawers() {
                         workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}
-                        mantecaHelp={{
-                            // the Manteca entity whose rail hit its monthly limit: ARS or BRL
-                            providerId: capNudge.nudge ? providerIdFor('manteca', capNudge.nudge.currency) : null,
-                            content: <CapNudgeNotice flow={capNudge} onVerify={() => void capNudge.start(close)} />,
-                            // "Verify income" is then the one primary; "Got it" the tertiary link
-                            hasAction: !!capNudge.nudge && capNudge.showsCta,
-                            // a failed start's message does not wait for the next visit
-                            onSheetChange: capNudge.clearError,
-                        }}
+                        mantecaHelp={(() => {
+                            const useInAppFeature = inAppLimitIncrease.featureEnabled
+                            const useInAppNudge = useInAppFeature && inAppLimitIncrease.eligible
+                            const activeGeo = capNudgeGeo ?? inAppLimitIncrease.data?.geo ?? null
+                            const isCloseToLimitOnly =
+                                !capNudge.nudge && useInAppNudge && !!inAppLimitIncrease.data?.closeToLimit
+                            const hasInAppActionableOrReview = useInAppNudge || inAppLimitIncrease.inProgress
+                            // When the in-app limit-increase feature is enabled, never fall back ineligible
+                            // users to the legacy Sumsub questionnaire or show a false "under review" card (R2-F29).
+                            const hasNudge = useInAppFeature
+                                ? (!!capNudge.nudge || isCloseToLimitOnly) && hasInAppActionableOrReview
+                                : !!capNudge.nudge
+                            const nudgeCurrency = capNudge.nudge?.currency ?? (activeGeo === 'BR' ? 'BRL' : 'ARS')
+                            const nudgeFlow = useInAppFeature
+                                ? hasNudge
+                                    ? {
+                                          nudge:
+                                              capNudge.nudge ??
+                                              (inAppLimitIncrease.inProgress
+                                                  ? { currency: nudgeCurrency, state: 'under-review' as const }
+                                                  : {
+                                                        currency: nudgeCurrency,
+                                                        state: 'raise' as const,
+                                                        actionKey: 'manteca-limit-increase',
+                                                    }),
+                                          showsCta: useInAppNudge && !inAppLimitIncrease.inProgress,
+                                          isStarting: false,
+                                          error: null,
+                                      }
+                                    : { nudge: undefined, showsCta: false, isStarting: false, error: null }
+                                : inAppLimitIncrease.isLoading
+                                  ? { ...capNudge, isStarting: true }
+                                  : capNudge
+                            const trigger = capNudge.nudge ? ('cap_block' as const) : ('close_to_limit' as const)
+                            return {
+                                // the Manteca entity whose rail hit its limit or is close to it: ARS or BRL
+                                providerId: hasNudge ? providerIdFor('manteca', nudgeCurrency) : null,
+                                content: (
+                                    <CapNudgeNotice
+                                        flow={nudgeFlow}
+                                        descriptionOverride={
+                                            isCloseToLimitOnly
+                                                ? tRoot('limits.capNudge.closeToLimitDescription')
+                                                : undefined
+                                        }
+                                        onVerify={() => {
+                                            if (inAppLimitIncrease.isLoading) return
+                                            if (useInAppFeature) {
+                                                if (useInAppNudge && activeGeo) {
+                                                    openLimitIncreaseFor(activeGeo, trigger)
+                                                }
+                                            } else {
+                                                void capNudge.start(close)
+                                            }
+                                        }}
+                                    />
+                                ),
+                                // "Verify income" is then the one primary; "Got it" the tertiary link
+                                hasAction: hasNudge && nudgeFlow.showsCta,
+                                // a failed start's message does not wait for the next visit
+                                onSheetChange: capNudge.clearError,
+                            }
+                        })()}
+                        onRequestHigherLimit={openLimitIncreaseFor}
                         onLateWait={() => support('account waiting for over a week')}
                     />
                 )
@@ -460,6 +539,12 @@ function VerificationDrawers() {
     return (
         <>
             {content()}
+            <MantecaLimitIncreaseDrawer
+                open={!!limitIncreaseOpen}
+                geo={limitIncreaseGeo}
+                triggerSource={limitIncreaseTrigger ?? 'user_initiated'}
+                onClose={close}
+            />
             {accountStep.modals}
             {idCheck.modals}
             {capNudge.sdk}

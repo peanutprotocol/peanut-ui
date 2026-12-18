@@ -484,6 +484,9 @@ let mockUrlAmount = '50'
 jest.mock('@/features/withdraw/useWithdrawAmount', () => ({
     useWithdrawAmount: () => [mockUrlAmount, jest.fn()],
 }))
+jest.mock('@/features/verification/verificationDrawerParams', () => ({
+    useVerificationDrawer: () => ({ openLimitIncrease: jest.fn() }),
+}))
 
 import MantecaWithdrawFlow from '../page'
 

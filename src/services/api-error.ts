@@ -149,6 +149,10 @@ export class ApiError extends Error {
     readonly minimum: { amount: string; currency: string } | undefined
     /** The remaining limit a refusal names (`availableLimit` and `limitCurrency` beside `code`), when it explains the refusal. */
     readonly limit: { amount: string; currency: string } | undefined
+    /** Fund-origin refusal metadata (`allOperationsBlocked`, `canRequestLimitIncrease`, `geo`) on 422 MANTECA_FUND_ORIGIN_REQUIRED. */
+    readonly fundOrigin:
+        | { allOperationsBlocked: boolean; canRequestLimitIncrease: boolean; geo?: 'AR' | 'BR' }
+        | undefined
     /** The payment a refusal names (`PIX_PAYMENT_EXISTS`), to read instead of opening another. */
     readonly intentId: string | undefined
 
@@ -161,6 +165,7 @@ export class ApiError extends Error {
             reason?: string
             minimum?: { amount: string; currency: string }
             limit?: { amount: string; currency: string }
+            fundOrigin?: { allOperationsBlocked: boolean; canRequestLimitIncrease: boolean; geo?: 'AR' | 'BR' }
             intentId?: string
             cause?: unknown
         }
@@ -173,6 +178,7 @@ export class ApiError extends Error {
         this.reason = opts.reason
         this.minimum = opts.minimum
         this.limit = opts.limit
+        this.fundOrigin = opts.fundOrigin
         this.intentId = opts.intentId
     }
 }
@@ -227,6 +233,32 @@ export function apiErrorLimit(error: unknown): { amount: string; currency: strin
     return { amount: amount.trim(), currency: currency.trim() }
 }
 
+/**
+ * Reads fund-origin refusal metadata (`allOperationsBlocked`, `canRequestLimitIncrease`, `geo`)
+ * off our own ApiError (422 MANTECA_FUND_ORIGIN_REQUIRED).
+ */
+export function apiErrorFundOrigin(
+    error: unknown
+): { allOperationsBlocked: boolean; canRequestLimitIncrease: boolean; geo?: 'AR' | 'BR' } | undefined {
+    if (!error || typeof error !== 'object') return undefined
+    if ((error as { name?: unknown }).name !== 'ApiError') return undefined
+    const fundOrigin = (error as { fundOrigin?: unknown }).fundOrigin
+    if (!fundOrigin || typeof fundOrigin !== 'object') return undefined
+    const { allOperationsBlocked, canRequestLimitIncrease, geo } = fundOrigin as {
+        allOperationsBlocked?: unknown
+        canRequestLimitIncrease?: unknown
+        geo?: unknown
+    }
+    if (typeof allOperationsBlocked !== 'boolean' || typeof canRequestLimitIncrease !== 'boolean') {
+        return undefined
+    }
+    return {
+        allOperationsBlocked,
+        canRequestLimitIncrease,
+        ...(geo === 'AR' || geo === 'BR' ? { geo } : {}),
+    }
+}
+
 /** Builds an ApiError from a failed Response, best-effort parsing the body for
  *  the backend's `userMessage`/`message`/`code`. Never throws. */
 export async function apiErrorFromResponse(response: Response, fallbackMessage: string): Promise<ApiError> {
@@ -235,6 +267,7 @@ export async function apiErrorFromResponse(response: Response, fallbackMessage: 
     let retryAfterSec: number | undefined
     let minimum: { amount: string; currency: string } | undefined
     let limit: { amount: string; currency: string } | undefined
+    let fundOrigin: { allOperationsBlocked: boolean; canRequestLimitIncrease: boolean; geo?: 'AR' | 'BR' } | undefined
     let intentId: string | undefined
     try {
         const body = await response.text()
@@ -248,6 +281,9 @@ export async function apiErrorFromResponse(response: Response, fallbackMessage: 
             currency?: unknown
             availableLimit?: unknown
             limitCurrency?: unknown
+            allOperationsBlocked?: unknown
+            canRequestLimitIncrease?: unknown
+            geo?: unknown
             intentId?: unknown
         }
         // `userMessage` is the copy written for users (the residence refusals,
@@ -278,9 +314,16 @@ export async function apiErrorFromResponse(response: Response, fallbackMessage: 
         ) {
             limit = { amount: parsed.availableLimit.trim(), currency: parsed.limitCurrency.trim() }
         }
+        if (typeof parsed.allOperationsBlocked === 'boolean' || typeof parsed.canRequestLimitIncrease === 'boolean') {
+            fundOrigin = {
+                allOperationsBlocked: parsed.allOperationsBlocked === true,
+                canRequestLimitIncrease: parsed.canRequestLimitIncrease === true,
+                ...(parsed.geo === 'AR' || parsed.geo === 'BR' ? { geo: parsed.geo } : {}),
+            }
+        }
         if (typeof parsed.intentId === 'string' && parsed.intentId) intentId = parsed.intentId
     } catch {
         // unreadable or non-JSON body — keep the fallback message
     }
-    return new ApiError(message, { status: response.status, code, retryAfterSec, minimum, limit, intentId })
+    return new ApiError(message, { status: response.status, code, retryAfterSec, minimum, limit, fundOrigin, intentId })
 }

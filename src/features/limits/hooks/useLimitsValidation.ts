@@ -12,7 +12,10 @@ import {
 import { formatExtendedNumber } from '@/utils/general.utils'
 import {
     brlLimitsProvider,
+    findMantecaLimitForCurrency,
+    floorLimitToTwoDecimals,
     limitsUnavailable,
+    MANTECA_UNLIMITED_THRESHOLD,
     mapToLimitCurrency,
     monthlyRoomValidation,
     type LimitCurrency,
@@ -38,6 +41,7 @@ export type { LimitCurrency, LimitFlowType, LimitValidationResult }
 
 interface UseLimitsValidationOptions {
     flowType: LimitFlowType
+    /** transaction amount in USD */
     amount: number | string | null | undefined
     /**
      * currency code for the transaction (ARS, BRL, USD)
@@ -45,6 +49,25 @@ interface UseLimitsValidationOptions {
      * defaults to USD
      */
     currency?: LimitCurrency | string
+    /**
+     * live exchange rate in local currency per 1 USD (e.g. ARS per USD, BRL per USD).
+     * required to compare USD per-transaction caps against local-currency monthly limits
+     * and to convert USD amounts when `localAmount` is not provided.
+     */
+    exchangeRate?: number | null
+    /**
+     * transaction amount in the local currency (e.g. ARS or BRL), when already known
+     * by the caller. avoids rounding drift against local-currency monthly limits.
+     */
+    localAmount?: number | string | null | undefined
+}
+
+/** Parse a user-entered or formatted numeric amount, returning 0 for empty/invalid/non-positive values. */
+function parseAmountInput(value: number | string | null | undefined): number {
+    if (value == null || value === '') return 0
+    const sanitized = typeof value === 'string' ? value.replace(/,/g, '') : value
+    const parsed = typeof sanitized === 'string' ? parseFloat(sanitized) : sanitized
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
 }
 
 /**
@@ -53,7 +76,13 @@ interface UseLimitsValidationOptions {
  * A BRL operation uses the limits of the provider the API's Pix route for it names: Avenia's monthly
  * room when the route is Avenia's, whatever Manteca limits the user still holds.
  */
-export function useLimitsValidation({ flowType, amount, currency: currencyInput }: UseLimitsValidationOptions) {
+export function useLimitsValidation({
+    flowType,
+    amount,
+    currency: currencyInput,
+    exchangeRate,
+    localAmount,
+}: UseLimitsValidationOptions) {
     const { limits, mantecaLimits, bridgeLimits, aveniaLimits, isLoading, hasMantecaLimits, hasBridgeLimits } =
         useLimits()
     const { capabilities } = useCapabilities()
@@ -71,19 +100,27 @@ export function useLimitsValidation({ flowType, amount, currency: currencyInput 
     // determine if user is "local" (has manteca limits = enabled manteca rails)
     const isLocalUser = hasMantecaLimits
 
-    // parse amount to number - strip commas to handle "1,200" format
-    const numericAmount = useMemo(() => {
-        if (!amount) return 0
-        const sanitized = typeof amount === 'string' ? amount.replace(/,/g, '') : amount
-        const parsed = typeof sanitized === 'string' ? parseFloat(sanitized) : sanitized
-        return isNaN(parsed) ? 0 : parsed
-    }, [amount])
+    const validExchangeRate =
+        typeof exchangeRate === 'number' && Number.isFinite(exchangeRate) && exchangeRate > 0 ? exchangeRate : null
 
-    // get relevant manteca limit based on currency
-    const relevantMantecaLimit = useMemo<MantecaLimit | null>(() => {
-        if (!mantecaLimits || mantecaLimits.length === 0) return null
-        return mantecaLimits.find((limit) => limit.asset === currency) ?? null
-    }, [mantecaLimits, currency])
+    const parsedUsdAmount = useMemo(() => parseAmountInput(amount), [amount])
+    const parsedLocalAmount = useMemo(() => parseAmountInput(localAmount), [localAmount])
+
+    // transaction amount in USD: when both localAmount and live rate are available, take the max with
+    // `localAmount / exchangeRate` so 2-decimal USD flooring never lets >$2,000 slip past per-tx caps (F25)
+    const numericAmount = useMemo(() => {
+        if (parsedLocalAmount > 0 && validExchangeRate !== null) {
+            const derivedUsd = parsedLocalAmount / validExchangeRate
+            return Math.max(parsedUsdAmount, derivedUsd)
+        }
+        return parsedUsdAmount
+    }, [parsedUsdAmount, parsedLocalAmount, validExchangeRate])
+
+    // get relevant manteca limit based on currency (falling back to BRA USDT for Brazil)
+    const relevantMantecaLimit = useMemo<MantecaLimit | null>(
+        () => findMantecaLimitForCurrency(mantecaLimits, currency),
+        [mantecaLimits, currency]
+    )
 
     // calculate days until monthly reset (first of next month)
     const daysUntilMonthlyReset = useMemo(() => {
@@ -99,69 +136,160 @@ export function useLimitsValidation({ flowType, amount, currency: currencyInput 
             return NO_LIMIT_CHECK
         }
 
-        const monthlyLimit = parseFloat(relevantMantecaLimit.monthlyLimit)
-        const availableMonthly = parseFloat(relevantMantecaLimit.availableMonthlyLimit)
-
-        // per-transaction max for manteca (different for onramp vs offramp)
+        // per-transaction max for manteca is always denominated in USD
         const perTxMax = flowType === 'onramp' ? MAX_MANTECA_DEPOSIT_AMOUNT : MAX_MANTECA_WITHDRAW_AMOUNT
+        const operationLabel = flowType === 'onramp' ? 'deposit' : flowType === 'offramp' ? 'withdrawal' : 'payment'
+        const perTxBlockResult: LimitValidationResult = {
+            isBlocking: true,
+            isWarning: false,
+            remainingLimit: perTxMax,
+            totalLimit: perTxMax,
+            message: `Maximum ${operationLabel} is $${formatExtendedNumber(perTxMax)} per transaction`,
+            daysUntilReset: null, // per-tx limit doesn't reset
+            limitCurrency: 'USD',
+            limitWindow: 'per-transaction',
+        }
 
-        // effective limit is the lower of per-tx max and available monthly
-        const effectiveLimit = Math.min(perTxMax, availableMonthly)
+        const monthlyLimit = parseFloat(relevantMantecaLimit.monthlyLimit)
+        const rawAvailableMonthly = parseFloat(relevantMantecaLimit.availableMonthlyLimit)
+        const yearlyLimit = parseFloat(relevantMantecaLimit.yearlyLimit)
+        const rawAvailableYearly = parseFloat(relevantMantecaLimit.availableYearlyLimit)
 
-        // check if amount exceeds per-transaction max first (more restrictive)
-        // per-tx limits are in USD
-        if (numericAmount > perTxMax) {
+        const hasMonthly = Number.isFinite(monthlyLimit) && Number.isFinite(rawAvailableMonthly)
+        const hasYearly = Number.isFinite(yearlyLimit) && Number.isFinite(rawAvailableYearly)
+        if (!hasMonthly && !hasYearly) {
+            return numericAmount > perTxMax ? perTxBlockResult : NO_LIMIT_CHECK
+        }
+
+        const monthlyUnlimited = !hasMonthly || rawAvailableMonthly >= MANTECA_UNLIMITED_THRESHOLD
+        const yearlyUnlimited = !hasYearly || rawAvailableYearly >= MANTECA_UNLIMITED_THRESHOLD
+
+        const availableMonthly = hasMonthly
+            ? floorLimitToTwoDecimals(relevantMantecaLimit.availableMonthlyLimit, rawAvailableMonthly)
+            : Infinity
+        const availableYearly = hasYearly
+            ? floorLimitToTwoDecimals(relevantMantecaLimit.availableYearlyLimit, rawAvailableYearly)
+            : Infinity
+
+        // Bind to whichever finite window (monthly or yearly) has less room left; ignore corporate >=1e20 caps
+        const yearlyBinding = !yearlyUnlimited && (monthlyUnlimited || availableYearly < availableMonthly)
+        const availablePeriod = yearlyBinding ? availableYearly : hasMonthly ? availableMonthly : availableYearly
+        const totalPeriod = yearlyBinding ? yearlyLimit : hasMonthly ? monthlyLimit : yearlyLimit
+        // Omit the misleading monthly "Resets in N days" countdown when the yearly cap is binding
+        const periodDaysUntilReset = yearlyBinding ? null : daysUntilMonthlyReset
+        const periodWindow: 'monthly' | 'yearly' = yearlyBinding ? 'yearly' : 'monthly'
+
+        const limitAsset = relevantMantecaLimit.asset.toUpperCase()
+        const isPeriodLimitInUsd = limitAsset === 'USD' || limitAsset === 'USDT'
+        const periodLimitCurrency: LimitCurrency = isPeriodLimitInUsd ? 'USD' : mapToLimitCurrency(limitAsset)
+
+        // express the attempted transaction in the exact currency of `relevantMantecaLimit`
+        let amountInLimitCurrency: number | null
+        if (isPeriodLimitInUsd) {
+            amountInLimitCurrency = numericAmount
+        } else if (parsedLocalAmount > 0) {
+            amountInLimitCurrency = parsedLocalAmount
+        } else if (numericAmount > 0 && validExchangeRate !== null) {
+            amountInLimitCurrency = numericAmount * validExchangeRate
+        } else if (numericAmount === 0) {
+            amountInLimitCurrency = 0
+        } else {
+            // rate not loaded yet and no local amount given: cannot compare USD against local-currency limit
+            amountInLimitCurrency = null
+        }
+
+        // express remaining period limit in USD solely to determine which cap is tighter when both block
+        const availablePeriodInUsd = isPeriodLimitInUsd
+            ? availablePeriod
+            : availablePeriod === 0
+              ? 0
+              : validExchangeRate !== null
+                ? availablePeriod / validExchangeRate
+                : null
+
+        const exceedsPerTx = numericAmount > perTxMax
+        const hasPositiveAttempt = numericAmount > 0 || parsedLocalAmount > 0
+        const exceedsPeriod =
+            availablePeriod <= 0
+                ? hasPositiveAttempt
+                : amountInLimitCurrency !== null && amountInLimitCurrency > availablePeriod
+
+        const periodBlockResult: LimitValidationResult = {
+            isBlocking: true,
+            isWarning: false,
+            remainingLimit: availablePeriod,
+            totalLimit: totalPeriod,
+            message: `Amount exceeds your remaining limit of ${formatExtendedNumber(availablePeriod)} ${periodLimitCurrency}`,
+            daysUntilReset: periodDaysUntilReset,
+            limitCurrency: periodLimitCurrency,
+            limitWindow: periodWindow,
+        }
+
+        if (exceedsPerTx && exceedsPeriod) {
+            // surface the tighter ceiling so the user is not told they can send $2,000 when less remains
+            return availablePeriodInUsd !== null && availablePeriodInUsd < perTxMax
+                ? periodBlockResult
+                : perTxBlockResult
+        }
+
+        if (exceedsPerTx) {
+            return perTxBlockResult
+        }
+
+        if (exceedsPeriod) {
+            return periodBlockResult
+        }
+
+        // if local-currency amount cannot be computed (rate still loading), fail safely without warning
+        if (amountInLimitCurrency === null) {
             return {
-                isBlocking: true,
+                isBlocking: false,
                 isWarning: false,
-                remainingLimit: perTxMax,
-                totalLimit: perTxMax,
-                message: `Maximum ${flowType === 'onramp' ? 'deposit' : 'withdrawal'} is $${formatExtendedNumber(perTxMax)} per transaction`,
-                daysUntilReset: null, // per-tx limit doesn't reset
-                limitCurrency: 'USD',
+                remainingLimit: availablePeriod,
+                totalLimit: totalPeriod,
+                message: null,
+                daysUntilReset: periodDaysUntilReset,
+                limitCurrency: periodLimitCurrency,
+                limitWindow: periodWindow,
             }
         }
 
-        // check if amount exceeds remaining monthly limit
-        // monthly limits are in local currency
-        if (numericAmount > availableMonthly) {
-            return {
-                isBlocking: true,
-                isWarning: false,
-                remainingLimit: availableMonthly,
-                totalLimit: monthlyLimit,
-                message: `Amount exceeds your remaining limit of ${formatExtendedNumber(availableMonthly)} ${currency}`,
-                daysUntilReset: daysUntilMonthlyReset,
-                limitCurrency: currency,
-            }
-        }
+        // check if amount is close to binding period limit (warning) — both values are in periodLimitCurrency
+        const afterTransaction = availablePeriod - amountInLimitCurrency
+        const afterPercent = totalPeriod > 0 ? (afterTransaction / totalPeriod) * 100 : 0
 
-        // check if amount is close to limit (warning)
-        const afterTransaction = availableMonthly - numericAmount
-        const afterPercent = monthlyLimit > 0 ? (afterTransaction / monthlyLimit) * 100 : 0
-
-        if (afterPercent < WARNING_THRESHOLD_PERCENT && numericAmount > 0) {
+        if (afterPercent < WARNING_THRESHOLD_PERCENT && amountInLimitCurrency > 0) {
             return {
                 isBlocking: false,
                 isWarning: true,
-                remainingLimit: effectiveLimit,
-                totalLimit: monthlyLimit,
+                remainingLimit: availablePeriod,
+                totalLimit: totalPeriod,
                 message: `This transaction will use most of your remaining limit`,
-                daysUntilReset: daysUntilMonthlyReset,
-                limitCurrency: currency,
+                daysUntilReset: periodDaysUntilReset,
+                limitCurrency: periodLimitCurrency,
+                limitWindow: periodWindow,
             }
         }
 
         return {
             isBlocking: false,
             isWarning: false,
-            remainingLimit: effectiveLimit,
-            totalLimit: monthlyLimit,
+            remainingLimit: availablePeriod,
+            totalLimit: totalPeriod,
             message: null,
-            daysUntilReset: daysUntilMonthlyReset,
-            limitCurrency: currency,
+            daysUntilReset: periodDaysUntilReset,
+            limitCurrency: periodLimitCurrency,
+            limitWindow: periodWindow,
         }
-    }, [hasMantecaLimits, relevantMantecaLimit, numericAmount, currency, daysUntilMonthlyReset, flowType])
+    }, [
+        hasMantecaLimits,
+        relevantMantecaLimit,
+        numericAmount,
+        parsedLocalAmount,
+        validExchangeRate,
+        daysUntilMonthlyReset,
+        flowType,
+    ])
 
     // validate for bridge users (us/europe/mexico) - per transaction limits
     // bridge limits are always in USD
@@ -213,10 +341,10 @@ export function useLimitsValidation({ flowType, amount, currency: currencyInput 
         }
     }, [hasBridgeLimits, bridgeLimits, flowType, numericAmount])
 
-    // qr payment validation for foreign users (non-manteca kyc)
+    // qr payment validation for foreign users (non-manteca kyc, or cross-border manteca users without a limit for this currency)
     // foreign qr limits are always in USD
     const foreignQrValidation = useMemo<LimitValidationResult>(() => {
-        if (flowType !== 'qr-payment' || isLocalUser) {
+        if (flowType !== 'qr-payment' || (isLocalUser && relevantMantecaLimit !== null)) {
             return NO_LIMIT_CHECK
         }
 
@@ -242,7 +370,7 @@ export function useLimitsValidation({ flowType, amount, currency: currencyInput 
             daysUntilReset: null,
             limitCurrency: 'USD',
         }
-    }, [flowType, isLocalUser, numericAmount])
+    }, [flowType, isLocalUser, relevantMantecaLimit, numericAmount])
 
     // Avenia's room: Pix in for a deposit, Pix out for a withdrawal, a key send or a QR payment
     const aveniaValidation = useMemo<LimitValidationResult | null>(() => {
@@ -263,8 +391,9 @@ export function useLimitsValidation({ flowType, amount, currency: currencyInput 
 
         // for qr payments
         if (flowType === 'qr-payment') {
-            // local users (manteca limits) use manteca limits
-            if (isLocalUser && hasMantecaLimits) {
+            // local users with a Manteca limit for this currency use Manteca limits;
+            // cross-border Manteca users (e.g. AR account paying BRL QR) fall back to the foreign QR cap (F22)
+            if (isLocalUser && hasMantecaLimits && relevantMantecaLimit) {
                 return mantecaValidation
             }
             // foreign users have fixed per-tx limit

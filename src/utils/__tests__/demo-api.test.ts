@@ -105,6 +105,29 @@ describe('demoRespond — routing', () => {
         expect(await sent.json()).toEqual({ status: 'accepted' })
     })
 
+    // Manteca in-app limit-increase routes (TASK-26141); strict capture mode must answer both
+    it('answers the Manteca limit-increase routes in strict capture mode', async () => {
+        const read = await demoRespond(
+            '/users/manteca/limit-increase?geo=AR',
+            { method: 'GET' },
+            { offline: true, strict: true }
+        )
+        expect(read.status).toBe(200)
+        expect(await read.json()).toMatchObject({
+            featureEnabled: false,
+            eligible: false,
+            geo: 'AR',
+            request: null,
+        })
+        const sent = await demoRespond(
+            '/users/manteca/limit-increase',
+            { method: 'POST', body: new FormData() },
+            { offline: true, strict: true }
+        )
+        expect(sent.status).toBe(200)
+        expect(await sent.json()).toEqual({ id: 'demo-limit-increase-1', status: 'PENDING_REVIEW' })
+    })
+
     it('answers the kill-switch read with an empty map in strict capture mode', async () => {
         // the app reads it on start; unmapped, strict mode fails every screen
         const res = await demoRespond('/config/kill-switches', { method: 'GET' }, { offline: true, strict: true })

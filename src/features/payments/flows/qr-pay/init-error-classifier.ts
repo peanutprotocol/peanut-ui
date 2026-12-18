@@ -18,6 +18,7 @@ import { API_ERROR_CODES, apiErrorStatus, wireErrorCode } from '@/services/api-e
  */
 export const QR_INIT_CODE = {
     CAP: 'MANTECA_SOURCE_OVER_MONTHLY_CAP',
+    FUND_ORIGIN: API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED,
     MERCHANT_VOLUME: 'MANTECA_MERCHANT_VOLUME_NEAR_CAP',
     MERCHANT_REFUND: 'MANTECA_MERCHANT_RECENT_REFUND',
     NOT_PROVISIONED: 'MANTECA_USER_NOT_PROVISIONED',
@@ -72,6 +73,7 @@ const MISSING_AUTH_MESSAGE = "required property 'authorization'"
  */
 const DETERMINISTIC: Partial<Record<QrInitCode, { amountRetryable: boolean }>> = {
     [QR_INIT_CODE.CAP]: { amountRetryable: true },
+    [QR_INIT_CODE.FUND_ORIGIN]: { amountRetryable: false },
     [QR_INIT_CODE.MERCHANT_VOLUME]: { amountRetryable: true },
     [QR_INIT_CODE.MERCHANT_REFUND]: { amountRetryable: false },
     [QR_INIT_CODE.NOT_PROVISIONED]: { amountRetryable: false },

@@ -29,15 +29,24 @@ export function DocumentPicker({
     files,
     canAdd,
     error,
+    errorText,
+    disabled = false,
     onAdd,
     onRemove,
+    ruleText,
 }: {
     files: readonly File[]
-    /** the item takes more files (three at most) */
+    /** the item takes more files */
     canAdd: boolean
     error: FileProblem | null
+    /** optional custom error message override (e.g. max file count exceeded) */
+    errorText?: string | null
+    /** disables adding or removing files while an upload is in flight */
+    disabled?: boolean
     onAdd: (files: File[]) => void
     onRemove: (index: number) => void
+    /** optional override for the helper line under "Add file" (defaults to Bridge RFI rule) */
+    ruleText?: string
 }) {
     const t = useTranslations('informationRequest')
     const format = useFormatter()
@@ -54,6 +63,7 @@ export function DocumentPicker({
                 accept={ACCEPT}
                 multiple
                 hidden
+                disabled={disabled}
                 onChange={(event) => {
                     onAdd(Array.from(event.target.files ?? []))
                     // the same file can be picked again after it was removed
@@ -78,6 +88,7 @@ export function DocumentPicker({
                                 size="small"
                                 shape="square"
                                 icon="trash"
+                                disabled={disabled}
                                 aria-label={t('removeFile', { name: file.name })}
                                 onClick={() => onRemove(index)}
                             />
@@ -88,14 +99,16 @@ export function DocumentPicker({
                     <ListItem
                         leading={<IconBubble icon="plus" size="s" />}
                         title={t('addFile')}
-                        body={t('fileRule')}
+                        body={ruleText ?? t('fileRule')}
                         bodyWrap
-                        onClick={() => input.current?.click()}
+                        onClick={disabled ? undefined : () => input.current?.click()}
                         data-testid="information-request-add-file"
                     />
                 )}
             </ListGroup>
-            {error && <FieldError>{t(FILE_PROBLEM_KEYS[error])}</FieldError>}
+            {(errorText || error) && (
+                <FieldError>{errorText ?? (error ? t(FILE_PROBLEM_KEYS[error]) : null)}</FieldError>
+            )}
         </div>
     )
 }

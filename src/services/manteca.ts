@@ -213,9 +213,19 @@ export const mantecaApi = {
              * backend rewords it. Message order is unchanged, so every existing
              * `error.message.includes(...)` matcher still sees what it did.
              */
+            const fundOrigin =
+                typeof errorData.allOperationsBlocked === 'boolean' ||
+                typeof errorData.canRequestLimitIncrease === 'boolean'
+                    ? {
+                          allOperationsBlocked: errorData.allOperationsBlocked === true,
+                          canRequestLimitIncrease: errorData.canRequestLimitIncrease === true,
+                          ...(errorData.geo === 'AR' || errorData.geo === 'BR' ? { geo: errorData.geo } : {}),
+                      }
+                    : undefined
             throw new ApiError(errorData.error || errorData.message || `QR payment failed: ${response.statusText}`, {
                 status: response.status,
                 code: errorData.code,
+                ...(fundOrigin ? { fundOrigin } : {}),
             })
         }
 
@@ -418,7 +428,14 @@ export const mantecaApi = {
      */
     initiateWithdraw: async (
         params: WithdrawInitRequest
-    ): Promise<{ data?: WithdrawPriceLock; error?: string; code?: string }> => {
+    ): Promise<{
+        data?: WithdrawPriceLock
+        error?: string
+        code?: string
+        allOperationsBlocked?: boolean
+        canRequestLimitIncrease?: boolean
+        geo?: 'AR' | 'BR'
+    }> => {
         try {
             const response = await serverFetch('/manteca/withdraw/init', {
                 method: 'POST',
@@ -430,6 +447,13 @@ export const mantecaApi = {
                 return {
                     error: result.error || result.message || 'Failed to lock withdraw price.',
                     ...(typeof result.code === 'string' ? { code: result.code } : {}),
+                    ...(typeof result.allOperationsBlocked === 'boolean'
+                        ? { allOperationsBlocked: result.allOperationsBlocked }
+                        : {}),
+                    ...(typeof result.canRequestLimitIncrease === 'boolean'
+                        ? { canRequestLimitIncrease: result.canRequestLimitIncrease }
+                        : {}),
+                    ...(result.geo === 'AR' || result.geo === 'BR' ? { geo: result.geo } : {}),
                 }
             }
 

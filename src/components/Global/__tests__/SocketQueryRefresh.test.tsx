@@ -124,6 +124,26 @@ describe('SocketQueryRefresh', () => {
         expect(invalidateSpy).toHaveBeenLastCalledWith({ queryKey: ['balance'] })
     })
 
+    it('invalidates limits, limit-increase status, and user capabilities on Manteca LIMIT_INCREASE_UPDATED', async () => {
+        jest.useFakeTimers()
+        try {
+            const { App, client } = makeApp()
+            const invalidateSpy = jest.spyOn(client, 'invalidateQueries')
+            render(<App />)
+
+            emit('manteca_kyc_status_update', { status: 'LIMIT_INCREASE_UPDATED' })
+
+            expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['limits'] })
+            expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['manteca-limit-increase'] })
+            await act(async () => {
+                await jest.advanceTimersByTimeAsync(600)
+            })
+            expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['user'] })
+        } finally {
+            jest.useRealTimers()
+        }
+    })
+
     /**
      * The staging burst of 2026-09-24 13:36Z: ~100 identical first-page
      * requests in half a second from one phone, after one ping.
@@ -384,4 +404,10 @@ it('refreshes request fulfillment once for a typed payment push or reconnect', (
     emit('connect', undefined)
     expect(invalidate).toHaveBeenCalledTimes(1)
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['request-fulfillment'] })
+    invalidate.mockClear()
+    // Reconnect also refreshes manteca-limit-increase and limits (R2-F27)
+    emit('connect', undefined)
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['request-fulfillment'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['manteca-limit-increase'] })
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['limits'] })
 })

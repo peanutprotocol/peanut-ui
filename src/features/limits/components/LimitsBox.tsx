@@ -3,6 +3,7 @@
 import Card from '@/components/Global/Card'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
+import type { ReactNode } from 'react'
 import { getFlagUrlForCurrency } from '../utils'
 
 export interface LimitsBoxRow {
@@ -11,8 +12,20 @@ export interface LimitsBoxRow {
     amount: string
 }
 
-/** The Limits box: the currency's flag, "{currency} left this month", and one row per kind of payment it covers. */
-export default function LimitsBox({ currency, rows }: { currency: string; rows: LimitsBoxRow[] }) {
+/** The Limits box: the currency's flag, header, and one row per limit or payment kind it covers. */
+export default function LimitsBox({
+    currency,
+    rows,
+    header,
+    footer,
+}: {
+    currency: string
+    rows: LimitsBoxRow[]
+    /** Optional header override; defaults to "{currency} left this month" */
+    header?: string
+    /** Optional status banner or action control below the limit rows */
+    footer?: ReactNode
+}) {
     const t = useTranslations('limits.provider')
     const flagUrl = getFlagUrlForCurrency(currency)
     return (
@@ -28,7 +41,7 @@ export default function LimitsBox({ currency, rows }: { currency: string; rows: 
                     />
                 )}
                 <span className="text-body-xs text-foreground-secondary">
-                    {t('leftThisMonth', { asset: currency })}
+                    {header ?? t('leftThisMonth', { asset: currency })}
                 </span>
             </div>
             {rows.map((row) => (
@@ -37,6 +50,7 @@ export default function LimitsBox({ currency, rows }: { currency: string; rows: 
                     <span className="font-medium text-foreground-primary">{row.amount}</span>
                 </div>
             ))}
+            {footer}
         </Card>
     )
 }

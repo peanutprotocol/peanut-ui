@@ -95,11 +95,14 @@ import {
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { useLimitsValidation } from '@/features/limits/hooks/useLimitsValidation'
+import { useMantecaLimitIncrease } from '@/hooks/useMantecaLimitIncrease'
+import { useVerificationDrawer } from '@/features/verification/verificationDrawerParams'
 import { MIN_MANTECA_WITHDRAW_AMOUNT } from '@/constants/payment.consts'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
 import { getLimitsWarningCardProps, isBrUserEligibleForLimitIncrease } from '@/features/limits/utils'
+import { isPeriodLimitConstraint } from '@/features/limits/providerLimits'
 import { useSumsubActionFlow } from '@/hooks/useSumsubActionFlow'
 import { initiateIncreaseLimits } from '@/app/actions/increase-limits'
 import { SumsubKycWrapper } from '@/components/Kyc/SumsubKycWrapper'
@@ -484,13 +487,38 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         refetch: refetchCurrency,
     } = useCurrency(selectedCountry?.currency ?? null)
 
-    // validates withdrawal against user's limits
-    // currency comes from country config - hook normalizes it internally
+    // Clear stale price lock only when transitioning OUT of review back to amount/bank-details (R2-F31),
+    // including via browser back navigation — never when handleContinue sets priceLock right before
+    // stepper.goTo('review') finishes updating the URL step.
+    const prevWithdrawStepRef = useRef(step)
+    useEffect(() => {
+        const prevStep = prevWithdrawStepRef.current
+        prevWithdrawStepRef.current = step
+        if (prevStep === 'review' && (step === 'amount' || step === 'bank-details')) {
+            setPriceLock(null)
+            setWithdrawInitRequest(null)
+        }
+    }, [step])
+
+    // validates withdrawal against user's limits — use locked quote values ONLY while on review (R2-F31),
+    // passing local amount + sell rate so USD per-tx caps and local-currency limits never mix units
+    const activeLock = step === 'review' ? priceLock : null
+    const lockedRate = activeLock ? parseFloat(activeLock.price) : undefined
     const limitsValidation = useLimitsValidation({
         flowType: 'offramp',
-        amount: usdAmount,
+        amount: activeLock?.usdAmount ?? usdAmount,
+        localAmount: activeLock?.fiatAmount ?? currencyAmount,
         currency: selectedCountry?.currency,
+        exchangeRate: lockedRate && Number.isFinite(lockedRate) ? lockedRate : currencyPrice?.sell,
     })
+    const mantecaGeo = selectedCountry?.id === 'AR' ? 'AR' : selectedCountry?.id === 'BR' ? 'BR' : null
+    const inAppLimitIncrease = useMantecaLimitIncrease({
+        geo: mantecaGeo,
+        enabled: !!mantecaGeo && !limitsValidation.servedByAvenia,
+    })
+    const { openLimitIncrease } = useVerificationDrawer()
+    const [fundOriginBlockedGeo, setFundOriginBlockedGeo] = useState<'AR' | 'BR' | null>(null)
+    const tLimits = useTranslations('limits')
     // the card is the only thing that can replace the amount message, so the
     // message rule reads the same props the card is rendered from
     const limitsCardProps = getLimitsWarningCardProps({
@@ -535,9 +563,10 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         setCurrencyAmount: setSeededCurrencyAmount,
     })
 
-    // BR self-service limit increase flow
+    // BR self-service limit increase flow (scoped to BRL/USDT so dual-geo AR+BR users on ARS never hit BR Sumsub — R2-F34)
     const { mantecaLimits, refetch: refetchLimits } = useLimits()
-    const isBrEligible = !limitsValidation.servedByAvenia && isBrUserEligibleForLimitIncrease(mantecaLimits)
+    const isBrEligible =
+        !limitsValidation.servedByAvenia && isBrUserEligibleForLimitIncrease(mantecaLimits, selectedCountry?.currency)
     const limitIncreaseFlow = useSumsubActionFlow({
         fetchToken: initiateIncreaseLimits,
         onSuccess: refetchLimits,
@@ -676,11 +705,25 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
             amountEnteredIn,
         })
         setIsLockingPrice(true)
+        setFundOriginBlockedGeo(null)
         try {
             const result = await mantecaApi.initiateWithdraw(initRequest)
 
             if (result.error) {
                 if (handleMantecaError(result.error, result.code)) return
+                if (result.code === API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED) {
+                    const targetGeo = result.geo ?? mantecaGeo
+                    if ((result.canRequestLimitIncrease || inAppLimitIncrease.canRequest) && targetGeo) {
+                        setFundOriginBlockedGeo(targetGeo)
+                    }
+                    setErrorMessage(
+                        result.allOperationsBlocked
+                            ? tLimits('increaseDrawer.allOperationsBlockedError')
+                            : tErrors('mantecaFundOriginRequired'),
+                        result.code
+                    )
+                    return
+                }
                 setErrorMessage(
                     result.code === API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE
                         ? tErrors('transferTemporarilyUnavailable')
@@ -731,6 +774,9 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         amountEnteredIn,
         isAmountWithinLiveBalance,
         isUserMantecaKycApprovedForCountry,
+        inAppLimitIncrease.canRequest,
+        mantecaGeo,
+        tLimits,
         isLockingPrice,
         pendingSend.isPending,
         validateSubmissionAmount,
@@ -1541,9 +1587,10 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                             // a filled balance means "withdraw everything": the USD amount is the one to
                             // deliver, until the user types
                             onBalanceFilled={() => setAmountEnteredIn('usd')}
-                            onAmountTyped={(symbol) =>
+                            onAmountTyped={(symbol) => {
+                                if (priceLock) setPriceLock(null)
                                 setAmountEnteredIn(symbol.toUpperCase() === 'USD' ? 'usd' : 'local')
-                            }
+                            }}
                             walletBalance={balance !== undefined ? formattedSpendableBalance : undefined}
                             // the amount field is in the local currency while the balance row is
                             // usd, so the fill converts with currencyPrice.sell — the same
@@ -1561,12 +1608,30 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                         <LimitsWarningCard
                             {...limitsCardProps}
                             onIncreaseLimits={
-                                isBrEligible && limitsValidation.isBlocking
-                                    ? limitIncreaseFlow.handleInitiate
-                                    : undefined
+                                !isPeriodLimitConstraint(limitsValidation)
+                                    ? undefined
+                                    : isBrEligible && limitsValidation.isBlocking
+                                      ? limitIncreaseFlow.handleInitiate
+                                      : inAppLimitIncrease.canRequest && limitsValidation.isMantecaUser && mantecaGeo
+                                        ? () =>
+                                              void openLimitIncrease(
+                                                  mantecaGeo,
+                                                  limitsValidation.isBlocking ? 'cap_block' : 'close_to_limit'
+                                              )
+                                        : undefined
                             }
-                            isIncreaseLimitsLoading={limitIncreaseFlow.isLoading}
+                            isIncreaseLimitsLoading={isBrEligible ? limitIncreaseFlow.isLoading : false}
                         />
+                    )}
+                    {fundOriginBlockedGeo && (
+                        <Button
+                            variant="secondary"
+                            className="w-full"
+                            onClick={() => void openLimitIncrease(fundOriginBlockedGeo, 'uif_block')}
+                            data-testid="withdraw-manteca-increase-limits-cta"
+                        >
+                            {tLimits('increase.cta')}
+                        </Button>
                     )}
 
                     <WithdrawAddMoneyActions
