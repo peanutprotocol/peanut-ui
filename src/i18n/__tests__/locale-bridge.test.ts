@@ -38,8 +38,10 @@ describe('toMarketingLocale', () => {
         expect(toMarketingLocale('es')).toBe('es-419')
         expect(toMarketingLocale('pt-PT')).toBe('pt-br')
         expect(toMarketingLocale('pt')).toBe('pt-br')
-        expect(toMarketingLocale('zh-Hans-CN')).toBe('en')
-        expect(toMarketingLocale('zh_SG')).toBe('en')
+    })
+
+    it.each(['zh', 'zh-CN', 'zh-Hans-CN', 'zh_SG', 'zh-Hans-HK'])('maps %s to Simplified Chinese', (tag) => {
+        expect(toMarketingLocale(tag)).toBe('zh-hans')
     })
 
     it('defaults to en for unsupported, empty, or missing tags', () => {

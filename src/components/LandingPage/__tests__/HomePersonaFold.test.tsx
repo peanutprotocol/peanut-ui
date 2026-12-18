@@ -50,8 +50,8 @@ describe('HomePersonaFold', () => {
         for (const locale of SUPPORTED_LOCALES) {
             const personas = landingStrings(getTranslations(locale)).personas
             for (const { key } of HOME_PERSONA_AVATARS) {
-                expect(personas[key].who).toMatch(/\S, \S/)
-                expect(personas[key].line).toMatch(/\.$/)
+                expect(personas[key].who).toMatch(locale === 'zh-hans' ? /\S，\S/ : /\S, \S/)
+                expect(personas[key].line).toMatch(locale === 'zh-hans' ? /。$/ : /\.$/)
             }
         }
     })

@@ -1,9 +1,17 @@
 import { Suspense } from 'react'
 import { type Metadata } from 'next'
-import { generateMetadata as metadataHelper } from '@/app/metadata'
-import { SUPPORTED_LOCALES, isValidLocale, getAlternates } from '@/i18n/config'
+import { hubMetadata } from '@/lib/seo/hub'
+import { SUPPORTED_LOCALES, isValidLocale } from '@/i18n/config'
 import { getTranslations } from '@/i18n'
-import { readPageContentLocalizedResolved, listContentSlugs, helpArticleTitle } from '@/lib/content'
+import {
+    helpHubLocales,
+    readSingletonContent,
+    isPublished,
+    readPageContentLocalizedResolved,
+    listContentSlugs,
+    helpArticleTitle,
+} from '@/lib/content'
+import { renderContent } from '@/lib/mdx'
 import { notFound } from 'next/navigation'
 import { ContentPage } from '@/components/Marketing/ContentPage'
 import { Hero } from '@/components/Marketing/mdx/Hero'
@@ -45,19 +53,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     if (!isValidLocale(locale)) return {}
 
     const i18n = getTranslations(locale)
+    const page = readSingletonContent<HelpFrontmatter>('help', locale)
+    const metadata = isPublished(page) ? page?.frontmatter : undefined
 
-    return {
-        ...metadataHelper({
-            locale,
-            title: `${i18n.helpCenter} | Peanut`,
-            description: i18n.helpCenterDescription,
-            canonical: `/${locale}/help`,
-        }),
-        alternates: {
-            canonical: `/${locale}/help`,
-            languages: getAlternates('help'),
-        },
-    }
+    return hubMetadata({
+        locale,
+        route: 'help',
+        locales: helpHubLocales(),
+        title: metadata?.title ?? `${i18n.helpCenter} | Peanut`,
+        description: metadata?.description ?? i18n.helpCenterDescription,
+    })
 }
 
 const SKELETON_ROWS = 3
@@ -101,6 +106,8 @@ export default async function HelpPage({ params }: PageProps) {
     if (!isValidLocale(locale)) notFound()
 
     const i18n = getTranslations(locale)
+    const page = readSingletonContent<HelpFrontmatter>('help', locale)
+    const intro = page?.body && isPublished(page) ? (await renderContent(page.body, locale)).content : null
     const slugs = listContentSlugs('help')
     const articles = slugs
         .map((slug) => {
@@ -141,7 +148,7 @@ export default async function HelpPage({ params }: PageProps) {
                 { name: i18n.help, href: `/${locale}/help` },
             ]}
         >
-            <Hero title={i18n.helpCenter} subtitle={i18n.helpCenterDescription} locale={locale} />
+            {intro ?? <Hero title={i18n.helpCenter} subtitle={i18n.helpCenterDescription} locale={locale} />}
             <Suspense fallback={<HelpLandingSkeleton />}>
                 <HelpLanding
                     articles={translatedArticles}

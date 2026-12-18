@@ -1,0 +1,213 @@
+{
+    "common": {
+        "claimCouldNotComplete": "无法领取这笔付款",
+        "cardCouldNotLoad": "无法加载卡片",
+        "cardRecoveryUnavailable": "卡片恢复不可用",
+        "qrPaymentCouldNotStart": "无法发起这笔二维码付款",
+        "withdrawalCouldNotComplete": "无法完成这笔提现",
+        "sendCouldNotComplete": "无法发送这笔付款",
+        "bankTransfersUnavailable": "银行转账不可用",
+        "ownAccountOnly": "你只能提现到本人名下的银行账户。",
+        "exchangeRateInfo": "这是当前汇率。在付款确认前可能会有轻微变动。",
+        "fundsOnTheWay": "资金已在途中",
+        "cancel": "取消",
+        "continue": "继续",
+        "back": "返回",
+        "done": "完成",
+        "save": "保存",
+        "confirm": "确认",
+        "retry": "重试",
+        "close": "关闭",
+        "loading": "加载中...",
+        "inEnglish": "英文",
+        "somethingWentWrong": "出了点问题",
+        "genericError": "出了点问题。请重试或联系客服。",
+        "copiedToClipboard": "已复制到剪贴板",
+        "savedToDocuments": "已保存到文档",
+        "maybeLater": "稍后再说",
+        "tryAgain": "再试一次",
+        "skipForNow": "暂时跳过",
+        "gotIt": "知道了",
+        "contactSupport": "联系客服",
+        "supportErrorPrefill": "我在应用中遇到了这个错误：{error}",
+        "peanutFee": "Peanut 手续费",
+        "sponsoredByPeanut": "由 Peanut 赞助！",
+        "pending": "待处理",
+        "comingSoon": "即将推出",
+        "or": "或",
+        "comment": "评论",
+        "goToHome": "前往首页",
+        "reset": "重置",
+        "next": "下一步",
+        "notFound": "未找到",
+        "countryNotFound": "未找到该国家/地区",
+        "tryDifferentCountry": "请尝试其他国家/地区。",
+        "status": {
+            "completed": "已完成",
+            "pending": "待处理",
+            "processing": "处理中",
+            "failed": "失败",
+            "cancelled": "已取消",
+            "refunded": "已退款",
+            "soon": "敬请期待！",
+            "closed": "已关闭",
+            "custom": "自定义",
+            "unknown": "未知"
+        },
+        "exchangeRate": "汇率",
+        "slideToProceed": "滑动以继续",
+        "userAvatarAlt": "{username}的头像",
+        "pageNotFound": {
+            "title": "嗯，我们找不到那个页面。",
+            "body": "如果是 Peanut 引导你来到此页面的，请<support>联系客服</support>，方便我们修复问题。",
+            "home": "带我回首页"
+        }
+    },
+    "errors": {
+        "balanceSettling": "你的余额尚未完全可用。请几秒后再试。",
+        "notEnoughBalanceAddFunds": "余额不足。请充值后继续。",
+        "balanceShortBy": "你的余额还差 ${amount}。请充值后继续。",
+        "insufficientFunds": "你的资金不足。",
+        "userRejectedTransaction": "请在钱包中确认这笔交易。",
+        "notDeployedOnChain": "此链不支持批量操作，请换一条链再试。",
+        "userRejectedRequest": "请在钱包中确认该请求。",
+        "networkError": "网络出错。请刷新后重试。",
+        "connectionLost": "连接已断开。请检查网络连接后重试。",
+        "nonceExpired": "Nonce 已过期，请重试。",
+        "walletNotConnected": "请确认你的钱包已连接。",
+        "gasExceedsAllowance": "所需 Gas 超过余额。请确认你有足够的资金。",
+        "gasFeesNativeToken": "交易失败，请确认你在此网络上有足够的原生代币来支付 Gas 费。",
+        "tokenPriceFetch": "获取代币价格时出错。请更换输入币种后重试。",
+        "tokenChainUndefined": "请确认已指定正确的代币和链。",
+        "insufficientTokenBalance": "请确认你要发送的代币余额充足，包括 Gas 费。",
+        "minimumSendAmount": "最低发送金额为 0.0001。",
+        "linkDetailsError": "获取 linkDetails 时出错。",
+        "passwordGenerationError": "生成密码时出错。",
+        "gaslessDepositPayloadError": "生成免 Gas 充值 payload 时出错。",
+        "prepareTransactionError": "准备交易时出错。",
+        "switchNetworkError": "切换网络时出错。",
+        "signDataError": "在钱包中签名数据时出错。",
+        "gaslessDepositApiError": "通过 Peanut API 进行免 Gas 充值时出错。",
+        "sendTransactionError": "发送交易时出错。",
+        "transferAmountExceedsBalance": "你的余额不足以完成这笔交易。",
+        "chainMismatch": "切换网络失败。请尝试手动切换到正确的网络。",
+        "insufficientBalance": "你的余额不足。",
+        "operationTimedOut": "请确认这笔交易。",
+        "passkeyNotCompleted": "你的设备没有完成通行密钥确认。请重试。如果仍然失败，请解锁你的密码管理器（如 1Password）或重启设备。",
+        "claimLinkFailed": "无法领取链接，请刷新页面。如果问题仍然存在，请与发送者确认链接。",
+        "sendLinkAlreadyClaimed": "发送链接已被领取",
+        "lowLiquidity": "流动性不足。请尝试更小的金额或其他路径。",
+        "networkBusyTimeout": "网络繁忙，你的请求已超时。请稍后再试。",
+        "sessionExpired": "你的会话已过期。请重新登录。",
+        "connectionTimeout": "Peanut 响应时间过长。请检查你的网络连接后重试。",
+        "genericSupport": "你的请求出现问题。请联系客服。",
+        "rainCooldownRetryShortly": "上一笔银行卡提现仍在处理中。请稍后再试。",
+        "rainCooldownRetryLive": "上一笔银行卡提现仍在处理中。请在 {time} 后重试。",
+        "rainCooldownRetryNow": "银行卡冷却时间已结束。你现在可以重试。",
+        "rainInsufficientCollateral": "你的银行卡没有足够的抵押品来完成这笔提现。",
+        "staleCardApproval": "请先重新启用卡片，再提现。只需点按一次，用通行密钥验证即可。",
+        "providerRejected": "我们的支付合作伙伴无法为你的账户接受这笔交易。没有资金变动。请联系客服。",
+        "mantecaAccountRejected": "你的账户无法在此国家/地区充值或提现。你仍然可以使用 QR 支付。如需帮助，请联系客服。",
+        "mantecaAccountRejectedForCountry": "你无法在{country}充值或提现。QR 支付仍然可用。",
+        "mantecaFundOriginRequired": "此金额需要提供资金来源证明。请尝试更小的金额，或联系客服以提高限额。",
+        "bankAccountNotUsable": "此银行账户已无法使用。请重新添加。",
+        "belowMinBridgeAmount": "此金额低于该网络的最低限额。请尝试更大的金额或选择其他网络。",
+        "cardRateLimited": "银行卡请求过于频繁。请稍等片刻后重试。",
+        "linkTransactionHashFetch": "我们无法加载此链接的交易。请刷新后重试。",
+        "cardApprovalCancelled": "授权已取消。你可以随时重试。",
+        "cardApprovalFailed": "银行卡授权失败。请重试。",
+        "logoutFailed": "无法退出登录。请重试。",
+        "loginIncomplete": "登录未完成。请重试。",
+        "rateUnavailable": "汇率暂时不可用。请稍后再试。",
+        "transferTemporarilyUnavailable": "转账暂时不可用。请先查看交易记录再试。",
+        "userOpReverted": "这笔付款无法完成。请重试。",
+        "passkeyAssociationUnavailable": "通行密钥验证暂时不可用。请稍等几秒后重试。",
+        "passkeyAssociationMismatch": "暂时无法在此应用中使用通行密钥。请更新 Peanut。如果问题仍然存在，请联系客服。",
+        "passkeyDeviceLocked": "请先解锁设备，然后重试。",
+        "passkeyBiometryRequired": "请使用 Face ID 或 Touch ID 验证通行密钥，然后重试。",
+        "passkeyVerificationIncomplete": "通行密钥验证未完成。准备好后再试。",
+        "passkeySettling": "上一个通行密钥提示窗口正在关闭。请稍等几秒再试。",
+        "passkeyStillOpen": "手机上还有未关闭的通行密钥请求。请关闭所有通行密钥窗口后重试。如果问题仍然存在，请关闭并重新打开应用。"
+    },
+    "migration": {
+        "downloadPeanut": "下载 Peanut",
+        "downloadPrompt": {
+            "earlyTitle": "Peanut 应用来了！",
+            "earlyDescription": "Peanut 现已推出应用，可在 App Store 和 Google Play 下载。同一账户，体验更快，资金到账即时提醒。",
+            "maybeLater": "我稍后再下载"
+        },
+        "sunset": {
+            "supportLink": "下载应用遇到问题？联系我们的客服"
+        },
+        "qr": {
+            "title": "获取 Peanut 应用",
+            "scanHint": "用手机相机扫码下载。",
+            "logIn": "改用网页版登录"
+        },
+        "banner": {
+            "title": "Peanut 应用来了！",
+            "description": "更快、更流畅，资金到账时还会提醒你。"
+        },
+        "downloadNow": "立即下载",
+        "smartLink": {
+            "redirecting": "正在打开商店…",
+            "pickStore": "全球资金，本地体验。选择你的商店进行下载。",
+            "openApp": "打开 Peanut"
+        }
+    },
+    "navigation": {
+        "home": "首页",
+        "send": "转账",
+        "request": "发起收款",
+        "add": "充值",
+        "withdraw": "提现",
+        "history": "交易记录",
+        "docs": "帮助文档",
+        "support": "客服",
+        "logout": "退出登录",
+        "loggingOut": "正在退出登录…",
+        "dashboard": "概览",
+        "pay": "付款",
+        "cashout": "提现",
+        "claim": "领取",
+        "peanutLogoAlt": "Peanut 标志",
+        "receipt": "收据",
+        "supportUnread": "客服有新回复",
+        "card": "卡片",
+        "exchangeRates": "汇率",
+        "scanQr": "扫码"
+    },
+    "shhhhh": {
+        "faq": {
+            "title": "常见问题。",
+            "q1": {
+                "question": "什么是 Peanut Card？",
+                "answer": "Peanut Card 是一张虚拟 Visa 卡，可用于在线及受支持的移动钱包中消费你的 Peanut 余额。"
+            },
+            "q2": {
+                "question": "我可以在哪里支付？",
+                "answer": "可在接受 Visa 的线上商户使用你的卡，并在支持 Apple Pay 或 Google Pay 的地方进行非接触式支付。"
+            },
+            "q3": {
+                "question": "卡片如何充值？",
+                "answer": "卡片消费使用存放在专用智能合约中的 USDC。你 Peanut 钱包中的资金可以添加到卡内余额。"
+            },
+            "q5": {
+                "question": "我如何获得一张卡？",
+                "answer": "登录、完成身份验证、Peanut 余额中至少有 $10，并接受持卡人条款。你的申请需经审核批准。"
+            },
+            "q6": {
+                "question": "申请时我的余额里需要有钱吗？",
+                "answer": "需要。申请第一张卡时，你的 Peanut 余额中至少要有 $10。这不是手续费：这笔钱仍归你所有，可用于刷卡消费。"
+            },
+            "q7": {
+                "question": "有手续费吗？",
+                "answer": "没有月费或年费。标准交易手续费和限额按持卡人条款适用。"
+            },
+            "q8": {
+                "question": "有实体卡吗？",
+                "answer": "Peanut Card 是虚拟卡。不提供实体卡。"
+            }
+        }
+    }
+}

@@ -19,6 +19,8 @@ describe('isMarketingRoute', () => {
 
     it('treats localized landing pages as marketing', () => {
         expect(isMarketingRoute('/es-ar')).toBe(true)
+        expect(isMarketingRoute('/zh-hans')).toBe(true)
+        expect(isMarketingRoute('/zh-hans/help/verification')).toBe(true)
         expect(isMarketingRoute('/pt-br/')).toBe(true)
         expect(isMarketingRoute('/es-419')).toBe(true)
     })

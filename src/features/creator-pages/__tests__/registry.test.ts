@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { SUPPORTED_LOCALES } from '@/i18n/types'
+import { FULL_SITE_LOCALES } from '@/i18n/types'
 import { CREATOR_PAGE_EXPERIMENTS } from '../experiments'
 import { isCreatorPageLabel } from '../label'
 import { CREATOR_PAGE_COMPONENTS } from '../page-components'
@@ -72,6 +72,8 @@ describe('selectCreatorPage', () => {
         // An unsupported language falls back to English, as on every landing page.
         mockRequestHeaders = new Headers({ 'user-agent': USER_AGENTS.instagramIos, 'accept-language': 'fr-FR' })
         expect(await locale()).toBe('en')
+        mockRequestHeaders = new Headers({ 'user-agent': USER_AGENTS.instagramIos, 'accept-language': 'zh-CN' })
+        expect(await locale()).toBe('en')
         // The language picked on peanut.me (the shared app-locale cookie) wins.
         mockCookies.set('app-locale', 'pt-BR')
         mockRequestHeaders = new Headers({ 'user-agent': USER_AGENTS.instagramIos, 'accept-language': 'es-AR' })
@@ -142,7 +144,7 @@ describe('CREATOR_PAGE_EXPERIMENTS', () => {
             // The route lowercases the path before the lookup, so a key with a capital never matches.
             expect(username).toMatch(/^[a-z0-9]+$/)
             expect(isCreatorPageLabel(experiment.id)).toBe(true)
-            for (const locale of SUPPORTED_LOCALES) expect(experiment.title[locale].trim()).not.toBe('')
+            for (const locale of FULL_SITE_LOCALES) expect(experiment.title[locale].trim()).not.toBe('')
             const ids = experiment.variants.map((variant) => variant.id)
             expect(new Set(ids).size).toBe(ids.length)
             for (const variant of experiment.variants) {

@@ -28,7 +28,7 @@ describe('content topic discovery', () => {
         const guidePaths = (await sitemap())
             .map(({ url }) => new URL(url).pathname)
             .filter((path) =>
-                /^\/(en|es-419|es-ar|pt-br)\/(deposit\/|receive-money-from\/|send-money-(from|to)\/|pay-with\/|withdraw\/)/.test(
+                /^\/(en|es-419|es-ar|pt-br|zh-hans)\/(deposit\/|receive-money-from\/|send-money-(from|to)\/|pay-with\/|withdraw\/)/.test(
                     path
                 )
             )
@@ -136,7 +136,7 @@ describe('content topic discovery', () => {
             expect(paths.has(`/${locale}/content/send`)).toBe(false)
             expect(paths.has(`/${locale}/content/receive`)).toBe(false)
             for (const topic of ['countries', 'deposit', 'pay', 'withdraw']) {
-                expect(paths.has(`/${locale}/content/${topic}`)).toBe(true)
+                expect(paths.has(`/${locale}/content/${topic}`)).toBe(locale !== 'zh-hans')
             }
         }
     })

@@ -5,14 +5,17 @@ import { COMPETITORS } from '@/data/seo/comparisons'
 import { EXCHANGES } from '@/data/seo/exchanges'
 import { DEPOSIT_RAILS } from '@/data/seo/deposit-rails'
 import { PAYMENT_METHOD_SLUGS } from '@/data/seo/payment-methods'
-import { SUPPORTED_LOCALES } from '@/i18n/types'
+import { FULL_SITE_LOCALES, SUPPORTED_LOCALES } from '@/i18n/types'
 import { listContentTopics } from '@/lib/content-topics'
 import { isPermanentRedirectPath } from '@/lib/seo/redirects'
 import { STAR_LP_ROUTES } from '@/components/Marketing/StarLp/starLp.consts'
 import { MERCHANT_SLUGS } from '@/data/merchants'
 import {
     contentModifiedAt,
-    isPublished,
+    helpHubLocales,
+    hasPageContent,
+    hasCorridorContent,
+    hasSingletonContent,
     listContentSlugs,
     listPublishedSlugs,
     readCorridorContent,
@@ -30,15 +33,6 @@ const CARD_LEGAL_SLUGS = [
     'card-terms-us',
     'real-time-funding-terms',
 ] as const
-
-const hasPublishedPageContent = (intent: string, slug: string, locale: string): boolean =>
-    isPublished(readPageContent(intent, slug, locale))
-
-const hasPublishedCorridorContent = (destination: string, origin: string, locale: string): boolean =>
-    isPublished(readCorridorContent(destination, origin, locale))
-
-const hasPublishedSingletonContent = (intent: string, locale: string): boolean =>
-    isPublished(readSingletonContent(intent, locale))
 
 // Dates belong to the exact content file, never the build that served it.
 const pageDate = (intent: string, slug: string, locale: string): Date | undefined =>
@@ -80,7 +74,7 @@ export function getIndexablePages(): IndexablePage[] {
 
         // Legal — the bare /privacy and /terms are redirects; list the real URLs.
         ...['privacy', 'terms']
-            .filter((slug) => hasPublishedPageContent('legal', slug, 'en'))
+            .filter((slug) => hasPageContent('legal', slug, 'en'))
             .map((slug) => ({
                 path: `/en/${slug}`,
                 priority: 0.5,
@@ -91,7 +85,7 @@ export function getIndexablePages(): IndexablePage[] {
         // Card legal — same publication guard as every other content URL:
         // only locales that own the prose are listed (today: en).
         ...SUPPORTED_LOCALES.flatMap((locale) =>
-            CARD_LEGAL_SLUGS.filter((slug) => hasPublishedPageContent('legal', slug, locale)).map((slug) => ({
+            CARD_LEGAL_SLUGS.filter((slug) => hasPageContent('legal', slug, locale)).map((slug) => ({
                 path: `/${locale}/${slug}`,
                 priority: 0.5,
                 changeFrequency: 'yearly' as const,
@@ -101,6 +95,7 @@ export function getIndexablePages(): IndexablePage[] {
     ]
 
     // --- Programmatic SEO pages (all locales with /{locale}/ prefix) ---
+    const helpLocales = helpHubLocales()
     for (const locale of SUPPORTED_LOCALES) {
         const isDefault = locale === 'en'
         const basePriority = isDefault ? 1.0 : 0.9 // EN gets slightly higher priority
@@ -110,9 +105,10 @@ export function getIndexablePages(): IndexablePage[] {
             pages.push({ path: `/${locale}`, priority: 1.0 * basePriority, changeFrequency: 'weekly' })
         }
 
-        pages.push({ path: `/${locale}/status`, priority: 0.5 * basePriority, changeFrequency: 'weekly' })
+        const fullSite = FULL_SITE_LOCALES.some((lang) => lang === locale)
+        if (fullSite) pages.push({ path: `/${locale}/status`, priority: 0.5 * basePriority, changeFrequency: 'weekly' })
 
-        if (hasPublishedSingletonContent('press', locale)) {
+        if (hasSingletonContent('press', locale)) {
             pages.push({
                 path: `/${locale}/press`,
                 priority: 0.5 * basePriority,
@@ -123,7 +119,7 @@ export function getIndexablePages(): IndexablePage[] {
 
         // Country hub pages
         for (const country of Object.keys(COUNTRIES_SEO)) {
-            if (!hasPublishedPageContent('countries', country, locale)) continue
+            if (!hasPageContent('countries', country, locale)) continue
             pages.push({
                 path: `/${locale}/${country}`,
                 priority: 0.9 * basePriority,
@@ -134,7 +130,7 @@ export function getIndexablePages(): IndexablePage[] {
 
         // Send-money-to country pages
         for (const country of SEND_TO_COUNTRIES) {
-            if (!hasPublishedPageContent('send-to', country, locale)) continue
+            if (!hasPageContent('send-to', country, locale)) continue
             pages.push({
                 path: `/${locale}/send-money-to/${country}`,
                 priority: 0.8 * basePriority,
@@ -145,7 +141,7 @@ export function getIndexablePages(): IndexablePage[] {
 
         // From-to corridor pages
         for (const corridor of CORRIDORS) {
-            if (!hasPublishedCorridorContent(corridor.to, corridor.from, locale)) continue
+            if (!hasCorridorContent(corridor.to, corridor.from, locale)) continue
             pages.push({
                 path: `/${locale}/send-money-from/${corridor.from}/to/${corridor.to}`,
                 priority: 0.85 * basePriority,
@@ -156,7 +152,7 @@ export function getIndexablePages(): IndexablePage[] {
 
         // Receive money pages — every published receive-from article (independent of corridors)
         for (const source of RECEIVE_SOURCES) {
-            if (!hasPublishedPageContent('receive-from', source, locale)) continue
+            if (!hasPageContent('receive-from', source, locale)) continue
             pages.push({
                 path: `/${locale}/receive-money-from/${source}`,
                 priority: 0.7 * basePriority,
@@ -167,7 +163,7 @@ export function getIndexablePages(): IndexablePage[] {
 
         // Comparison pages
         for (const slug of Object.keys(COMPETITORS)) {
-            if (!hasPublishedPageContent('compare', slug, locale)) continue
+            if (!hasPageContent('compare', slug, locale)) continue
             pages.push({
                 path: `/${locale}/compare/peanut-vs-${slug}`,
                 priority: 0.7 * basePriority,
@@ -178,7 +174,7 @@ export function getIndexablePages(): IndexablePage[] {
 
         // Deposit pages (exchanges + rails)
         for (const exchange of Object.keys(EXCHANGES)) {
-            if (!hasPublishedPageContent('deposit', exchange, locale)) continue
+            if (!hasPageContent('deposit', exchange, locale)) continue
             pages.push({
                 path: `/${locale}/deposit/from-${exchange}`,
                 priority: 0.7 * basePriority,
@@ -187,7 +183,7 @@ export function getIndexablePages(): IndexablePage[] {
             })
         }
         for (const rail of Object.keys(DEPOSIT_RAILS)) {
-            if (!hasPublishedPageContent('deposit', rail, locale)) continue
+            if (!hasPageContent('deposit', rail, locale)) continue
             pages.push({
                 path: `/${locale}/deposit/via-${rail}`,
                 priority: 0.7 * basePriority,
@@ -198,7 +194,7 @@ export function getIndexablePages(): IndexablePage[] {
 
         // Pay-with pages
         for (const method of PAYMENT_METHOD_SLUGS) {
-            if (!hasPublishedPageContent('pay-with', method, locale)) continue
+            if (!hasPageContent('pay-with', method, locale)) continue
             pages.push({
                 path: `/${locale}/pay-with/${method}`,
                 priority: 0.7 * basePriority,
@@ -208,13 +204,15 @@ export function getIndexablePages(): IndexablePage[] {
         }
 
         // Help center
-        pages.push({
-            path: `/${locale}/help`,
-            priority: 0.7 * basePriority,
-            changeFrequency: 'weekly',
-        })
+        if (helpLocales.includes(locale)) {
+            pages.push({
+                path: `/${locale}/help`,
+                priority: 0.7 * basePriority,
+                changeFrequency: 'weekly',
+            })
+        }
         for (const slug of listContentSlugs('help')) {
-            if (!hasPublishedPageContent('help', slug, locale)) continue
+            if (!hasPageContent('help', slug, locale)) continue
             pages.push({
                 path: `/${locale}/help/${slug}`,
                 priority: 0.6 * basePriority,
@@ -225,7 +223,7 @@ export function getIndexablePages(): IndexablePage[] {
 
         // Use cases
         for (const slug of listPublishedSlugs('use-cases')) {
-            if (!hasPublishedPageContent('use-cases', slug, locale)) continue
+            if (!hasPageContent('use-cases', slug, locale)) continue
             pages.push({
                 path: `/${locale}/use-cases/${slug}`,
                 priority: 0.7 * basePriority,
@@ -237,7 +235,7 @@ export function getIndexablePages(): IndexablePage[] {
         // User stories
         for (const slug of listPublishedSlugs('stories')) {
             if (slug === 'index') continue
-            if (!hasPublishedPageContent('stories', slug, locale)) continue
+            if (!hasPageContent('stories', slug, locale)) continue
             pages.push({
                 path: `/${locale}/stories/${slug}`,
                 priority: 0.6 * basePriority,
@@ -246,15 +244,17 @@ export function getIndexablePages(): IndexablePage[] {
             })
         }
         // Stories index
-        pages.push({
-            path: `/${locale}/stories`,
-            priority: 0.5 * basePriority,
-            changeFrequency: 'monthly',
-        })
+        if (fullSite) {
+            pages.push({
+                path: `/${locale}/stories`,
+                priority: 0.5 * basePriority,
+                changeFrequency: 'monthly',
+            })
+        }
 
         // Withdraw pages
         for (const slug of listPublishedSlugs('withdraw')) {
-            if (!hasPublishedPageContent('withdraw', slug, locale)) continue
+            if (!hasPageContent('withdraw', slug, locale)) continue
             pages.push({
                 path: `/${locale}/withdraw/${slug}`,
                 priority: 0.6 * basePriority,
@@ -264,7 +264,7 @@ export function getIndexablePages(): IndexablePage[] {
         }
 
         // Supported networks
-        if (hasPublishedSingletonContent('supported-networks', locale)) {
+        if (hasSingletonContent('supported-networks', locale)) {
             pages.push({
                 path: `/${locale}/supported-networks`,
                 priority: 0.6 * basePriority,
@@ -274,7 +274,7 @@ export function getIndexablePages(): IndexablePage[] {
         }
 
         // Pricing
-        if (hasPublishedSingletonContent('pricing', locale)) {
+        if (hasSingletonContent('pricing', locale)) {
             pages.push({
                 path: `/${locale}/pricing`,
                 priority: 0.7 * basePriority,
@@ -286,21 +286,23 @@ export function getIndexablePages(): IndexablePage[] {
         // Content hub + blog posts. There is no blog index URL any more —
         // /{locale}/blog is a 308 to /{locale}/content, which already lists the
         // same posts behind its Blog filter. The posts themselves stay.
-        pages.push({
-            path: `/${locale}/content`,
-            priority: 0.7 * basePriority,
-            changeFrequency: 'weekly',
-        })
-        for (const topic of listContentTopics(locale)) {
+        if (fullSite) {
             pages.push({
-                path: `/${locale}/content/${topic}`,
+                path: `/${locale}/content`,
                 priority: 0.7 * basePriority,
                 changeFrequency: 'weekly',
             })
+            for (const topic of listContentTopics(locale)) {
+                pages.push({
+                    path: `/${locale}/content/${topic}`,
+                    priority: 0.7 * basePriority,
+                    changeFrequency: 'weekly',
+                })
+            }
         }
         for (const slug of listContentSlugs('blog')) {
             if (slug === 'index') continue
-            if (!isPublished(readPageContent('blog', slug, locale))) continue
+            if (!hasPageContent('blog', slug, locale)) continue
             pages.push({
                 path: `/${locale}/blog/${slug}`,
                 priority: 0.6 * basePriority,

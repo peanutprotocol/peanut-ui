@@ -14,7 +14,7 @@ const path = require('path')
 
 const MESSAGES_DIR = path.join(__dirname, '..', 'src', 'i18n', 'app', 'messages')
 const NAMESPACES = require(path.join(__dirname, '..', 'src', 'i18n', 'app', 'marketing-namespaces.json'))
-const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR']
+const LOCALES = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
 
 function subsetOf(catalog) {
     const out = {}

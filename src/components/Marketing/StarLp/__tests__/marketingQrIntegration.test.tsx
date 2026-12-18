@@ -76,7 +76,7 @@ it.each([
     expect(screen.getByTestId('qr')).toHaveAttribute('data-level', 'M')
 })
 
-it.each(['en', 'es-419', 'es-ar', 'pt-br'])(
+it.each(['en', 'es-419', 'es-ar', 'pt-br', 'zh-hans'])(
     'opens the home artwork QR in the page locale (%s) from a picture link on the home',
     async (locale) => {
         render(
