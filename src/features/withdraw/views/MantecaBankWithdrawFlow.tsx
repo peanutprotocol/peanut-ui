@@ -489,7 +489,9 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     const limitsValidation = useLimitsValidation({
         flowType: 'offramp',
         amount: usdAmount,
+        localAmount: currencyAmount,
         currency: selectedCountry?.currency,
+        exchangeRate: currencyPrice?.sell,
     })
     // the card is the only thing that can replace the amount message, so the
     // message rule reads the same props the card is rendered from

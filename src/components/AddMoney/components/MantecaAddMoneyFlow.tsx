@@ -215,7 +215,10 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     const limitsValidation = useLimitsValidation({
         flowType: 'onramp',
         amount: usdAmount,
+        localAmount:
+            selectedCountry?.currency && currentDenomination === selectedCountry.currency ? displayedAmount : undefined,
         currency: selectedCountry?.currency,
+        exchangeRate: currencyData.price?.buy,
     })
 
     // Validate USD amount (min check only - max is handled by limits validation)

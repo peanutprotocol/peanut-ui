@@ -107,7 +107,9 @@ export function QrPayFormView() {
     const limitsValidation = useLimitsValidation({
         flowType: 'qr-payment',
         amount: usdAmount,
+        localAmount: currencyAmount,
         currency: currency?.code,
+        exchangeRate: currency?.price,
     })
 
     // BR self-service limit increase flow

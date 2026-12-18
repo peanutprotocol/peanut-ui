@@ -1,5 +1,6 @@
 import { renderHook } from '@testing-library/react'
 import { useLimitsValidation } from '../useLimitsValidation'
+import { getLimitsWarningCardProps } from '../../utils'
 import type { UserLimitsResponse } from '@/interfaces/interfaces'
 
 let mockLimits: UserLimitsResponse
@@ -23,15 +24,24 @@ jest.mock('@/hooks/useCapabilities', () => ({
     }),
 }))
 
-// Manteca's BRL limit, in USDT as Manteca answers it: $100 left this month
-const MANTECA_BRL = {
+// Manteca's Brazil EXCHANGE limit is denominated in USDT: $100 left this month
+const MANTECA_BRA_USDT = {
     exchangeCountry: 'BRA',
     type: 'EXCHANGE' as const,
-    asset: 'BRL',
+    asset: 'USDT',
     yearlyLimit: '12000',
     availableYearlyLimit: '1000',
     monthlyLimit: '1000',
     availableMonthlyLimit: '100',
+}
+const MANTECA_ARG_ARS = {
+    exchangeCountry: 'ARG',
+    type: 'EXCHANGE' as const,
+    asset: 'ARS',
+    yearlyLimit: '24000000',
+    availableYearlyLimit: '10000000',
+    monthlyLimit: '6000000',
+    availableMonthlyLimit: '1725000',
 }
 const AVENIA = {
     currency: 'BRL' as const,
@@ -53,7 +63,7 @@ const MANTECA_RAIL = {
 
 describe('useLimitsValidation: a BRL operation reads the limits of the provider its route names', () => {
     beforeEach(() => {
-        mockLimits = { manteca: [MANTECA_BRL], bridge: null, avenia: AVENIA }
+        mockLimits = { manteca: [MANTECA_BRA_USDT], bridge: null, avenia: AVENIA }
         mockRails = []
     })
 
@@ -142,12 +152,13 @@ describe('useLimitsValidation: a BRL operation reads the limits of the provider 
         )
         expect(result.current.isBlocking).toBe(true)
         expect(result.current.remainingLimit).toBe(100)
+        expect(result.current.limitCurrency).toBe('USD')
         expect(result.current.servedByAvenia).toBe(false)
     })
 
     it('checks nothing locally while Avenia’s room is unread: the API’s refusal still holds', () => {
         mockRoutes = pixRoutes('avenia')
-        mockLimits = { manteca: [MANTECA_BRL], bridge: null, avenia: null }
+        mockLimits = { manteca: [MANTECA_BRA_USDT], bridge: null, avenia: null }
         const { result } = renderHook(() =>
             useLimitsValidation({ flowType: 'qr-payment', amount: '200', currency: 'BRL' })
         )
@@ -157,11 +168,389 @@ describe('useLimitsValidation: a BRL operation reads the limits of the provider 
 
     it('leaves ARS on Manteca whatever the Pix routes say', () => {
         mockRoutes = pixRoutes('avenia')
-        mockLimits = { manteca: [{ ...MANTECA_BRL, asset: 'ARS', exchangeCountry: 'ARG' }], bridge: null }
+        mockLimits = { manteca: [MANTECA_ARG_ARS], bridge: null }
         const { result } = renderHook(() =>
-            useLimitsValidation({ flowType: 'qr-payment', amount: '200', currency: 'ARS' })
+            useLimitsValidation({
+                flowType: 'qr-payment',
+                amount: '1500',
+                localAmount: '2580000',
+                currency: 'ARS',
+                exchangeRate: 1720,
+            })
         )
         expect(result.current.isBlocking).toBe(true)
-        expect(result.current.remainingLimit).toBe(100)
+        expect(result.current.remainingLimit).toBe(1725000)
+        expect(result.current.limitCurrency).toBe('ARS')
+    })
+})
+
+describe('useLimitsValidation: Manteca currency conversion (TASK-26136)', () => {
+    beforeEach(() => {
+        mockRoutes = []
+        mockRails = [MANTECA_RAIL]
+        mockLimits = { manteca: [MANTECA_ARG_ARS], bridge: null, avenia: null }
+    })
+
+    it('warns with real remaining ARS limit (never ARS 2,000) when AR user is below 30% monthly headroom', () => {
+        // Michael Koh repro: 1,725,000 / 6,000,000 ARS left (~28.75%), withdrawing $500 / ARS 860,000
+        const { result } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'offramp',
+                amount: '500',
+                localAmount: '860000',
+                currency: 'ARS',
+                exchangeRate: 1720,
+            })
+        )
+
+        expect(result.current.isBlocking).toBe(false)
+        expect(result.current.isWarning).toBe(true)
+        expect(result.current.remainingLimit).toBe(1725000)
+        expect(result.current.totalLimit).toBe(6000000)
+        expect(result.current.limitCurrency).toBe('ARS')
+        expect(result.current.daysUntilReset).toBeGreaterThan(0)
+
+        const cardProps = getLimitsWarningCardProps({
+            validation: result.current,
+            flowType: 'offramp',
+            currency: result.current.currency,
+        })
+        expect(cardProps?.type).toBe('attention')
+        expect(cardProps?.items[0]?.text).not.toContain('ARS 2,000')
+        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to ARS 1.73M')
+    })
+
+    it('blocks when ARS amount exceeds availableMonthlyLimit even though USD amount < raw ARS number', () => {
+        // $1,500 USD = ARS 2,580,000 > ARS 1,725,000 remaining (old bug compared 1500 < 1725000 and did not block)
+        const { result } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'offramp',
+                amount: '1500',
+                localAmount: '2580000',
+                currency: 'ARS',
+                exchangeRate: 1720,
+            })
+        )
+
+        expect(result.current.isBlocking).toBe(true)
+        expect(result.current.isWarning).toBe(false)
+        expect(result.current.remainingLimit).toBe(1725000)
+        expect(result.current.limitCurrency).toBe('ARS')
+        expect(result.current.daysUntilReset).toBeGreaterThan(0)
+    })
+
+    it('converts USD amount via exchangeRate when localAmount is omitted (e.g. USD denomination mode)', () => {
+        const { result } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'onramp',
+                amount: '1500',
+                currency: 'ARS',
+                exchangeRate: 1720,
+            })
+        )
+
+        expect(result.current.isBlocking).toBe(true)
+        expect(result.current.remainingLimit).toBe(1725000)
+        expect(result.current.limitCurrency).toBe('ARS')
+    })
+
+    it('blocks on $2,000 USD per-tx cap when monthly ARS headroom is larger than $2,000 USD', () => {
+        mockLimits = {
+            manteca: [{ ...MANTECA_ARG_ARS, availableMonthlyLimit: '6000000' }],
+            bridge: null,
+            avenia: null,
+        }
+        const { result } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'offramp',
+                amount: '2500',
+                localAmount: '3625000',
+                currency: 'ARS',
+                exchangeRate: 1450,
+            })
+        )
+
+        expect(result.current.isBlocking).toBe(true)
+        expect(result.current.remainingLimit).toBe(2000)
+        expect(result.current.totalLimit).toBe(2000)
+        expect(result.current.limitCurrency).toBe('USD')
+        expect(result.current.daysUntilReset).toBeNull()
+
+        const cardProps = getLimitsWarningCardProps({
+            validation: result.current,
+            flowType: 'offramp',
+            currency: result.current.currency,
+        })
+        expect(cardProps?.type).toBe('error')
+        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to $2,000 per transaction')
+    })
+
+    it('blocks on the tighter monthly ARS cap when $2,500 exceeds both per-tx and remaining monthly room', () => {
+        // 1,725,000 ARS at 1720 = ~$1,003 USD < $2,000 per-tx max, so monthly cap is tighter
+        const { result } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'offramp',
+                amount: '2500',
+                localAmount: '4300000',
+                currency: 'ARS',
+                exchangeRate: 1720,
+            })
+        )
+
+        expect(result.current.isBlocking).toBe(true)
+        expect(result.current.remainingLimit).toBe(1725000)
+        expect(result.current.limitCurrency).toBe('ARS')
+        expect(result.current.daysUntilReset).toBeGreaterThan(0)
+    })
+
+    it('warns with real monthly ARS remaining even when availableMonthly exceeds $2,000 USD', () => {
+        // 5,000,000 / 25,000,000 ARS left (20% < 30%), ~$3,448 USD > $2,000 USD
+        mockLimits = {
+            manteca: [
+                {
+                    ...MANTECA_ARG_ARS,
+                    monthlyLimit: '25000000',
+                    availableMonthlyLimit: '5000000',
+                },
+            ],
+            bridge: null,
+            avenia: null,
+        }
+        const { result } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'offramp',
+                amount: '500',
+                localAmount: '725000',
+                currency: 'ARS',
+                exchangeRate: 1450,
+            })
+        )
+
+        expect(result.current.isBlocking).toBe(false)
+        expect(result.current.isWarning).toBe(true)
+        expect(result.current.remainingLimit).toBe(5000000)
+        expect(result.current.limitCurrency).toBe('ARS')
+        expect(result.current.daysUntilReset).toBeGreaterThan(0)
+    })
+
+    it('uses localAmount directly so withdrawing exact remaining ARS is not blocked by USD rounding drift', () => {
+        // 1,725,000 / 1450 = 1189.655... -> AmountInput rounds USD to 1189.66 (1189.66 * 1450 = 1,725,007)
+        const { result } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'offramp',
+                amount: '1189.66',
+                localAmount: '1725000',
+                currency: 'ARS',
+                exchangeRate: 1450,
+            })
+        )
+
+        expect(result.current.isBlocking).toBe(false)
+        expect(result.current.isWarning).toBe(true)
+        expect(result.current.remainingLimit).toBe(1725000)
+        expect(result.current.limitCurrency).toBe('ARS')
+    })
+
+    it('derives USD amount from localAmount + exchangeRate when usdAmount has not synced yet', () => {
+        mockLimits = {
+            manteca: [{ ...MANTECA_ARG_ARS, availableMonthlyLimit: '6000000' }],
+            bridge: null,
+            avenia: null,
+        }
+        const { result } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'onramp',
+                amount: '',
+                localAmount: '3625000',
+                currency: 'ARS',
+                exchangeRate: 1450,
+            })
+        )
+
+        // 3,625,000 / 1450 = $2,500 > $2,000 per-tx cap
+        expect(result.current.isBlocking).toBe(true)
+        expect(result.current.remainingLimit).toBe(2000)
+        expect(result.current.limitCurrency).toBe('USD')
+    })
+
+    it('fails safely on monthly check when exchangeRate is missing/loading, while still enforcing USD per-tx cap', () => {
+        const { result: withinPerTx } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'offramp',
+                amount: '1500',
+                currency: 'ARS',
+                exchangeRate: null,
+            })
+        )
+        expect(withinPerTx.current.isBlocking).toBe(false)
+        expect(withinPerTx.current.isWarning).toBe(false)
+        expect(withinPerTx.current.remainingLimit).toBe(1725000)
+        expect(withinPerTx.current.limitCurrency).toBe('ARS')
+
+        const { result: overPerTx } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'offramp',
+                amount: '2500',
+                currency: 'ARS',
+                exchangeRate: undefined,
+            })
+        )
+        expect(overPerTx.current.isBlocking).toBe(true)
+        expect(overPerTx.current.remainingLimit).toBe(2000)
+        expect(overPerTx.current.limitCurrency).toBe('USD')
+        expect(overPerTx.current.daysUntilReset).toBeNull()
+    })
+
+    it('blocks immediately when availableMonthlyLimit is 0 even without an exchangeRate, and stays quiet on empty amount', () => {
+        mockLimits = {
+            manteca: [{ ...MANTECA_ARG_ARS, availableMonthlyLimit: '0' }],
+            bridge: null,
+            avenia: null,
+        }
+        const { result: withAmount } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'offramp',
+                amount: '10',
+                currency: 'ARS',
+                exchangeRate: null,
+            })
+        )
+        expect(withAmount.current.isBlocking).toBe(true)
+        expect(withAmount.current.remainingLimit).toBe(0)
+        expect(withAmount.current.limitCurrency).toBe('ARS')
+
+        const { result: emptyAmount } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'offramp',
+                amount: '',
+                currency: 'ARS',
+                exchangeRate: null,
+            })
+        )
+        expect(emptyAmount.current.isBlocking).toBe(false)
+        expect(emptyAmount.current.isWarning).toBe(false)
+    })
+
+    it('validates Brazil USDT-denominated Manteca limits in USD without requiring an exchange rate', () => {
+        mockRoutes = pixRoutes('manteca')
+        mockLimits = {
+            manteca: [
+                {
+                    exchangeCountry: 'BRAZIL',
+                    type: 'EXCHANGE',
+                    asset: 'USDT',
+                    yearlyLimit: '25000',
+                    availableYearlyLimit: '10000',
+                    monthlyLimit: '5000',
+                    availableMonthlyLimit: '1200',
+                },
+            ],
+            bridge: null,
+            avenia: null,
+        }
+
+        const { result: warning } = renderHook(() =>
+            useLimitsValidation({ flowType: 'offramp', amount: '500', currency: 'BRL' })
+        )
+        expect(warning.current.isBlocking).toBe(false)
+        expect(warning.current.isWarning).toBe(true)
+        expect(warning.current.remainingLimit).toBe(1200)
+        expect(warning.current.limitCurrency).toBe('USD')
+
+        const { result: blocked } = renderHook(() =>
+            useLimitsValidation({ flowType: 'offramp', amount: '1500', currency: 'BRL' })
+        )
+        expect(blocked.current.isBlocking).toBe(true)
+        expect(blocked.current.remainingLimit).toBe(1200)
+        expect(blocked.current.limitCurrency).toBe('USD')
+        expect(blocked.current.daysUntilReset).toBeGreaterThan(0)
+    })
+
+    it('validates BRL-denominated Manteca limits using BRL amounts and reports limitCurrency BRL', () => {
+        mockRoutes = pixRoutes('manteca')
+        mockLimits = {
+            manteca: [
+                {
+                    exchangeCountry: 'BRA',
+                    type: 'EXCHANGE',
+                    asset: 'BRL',
+                    yearlyLimit: '120000',
+                    availableYearlyLimit: '100000',
+                    monthlyLimit: '10000',
+                    availableMonthlyLimit: '2000',
+                },
+            ],
+            bridge: null,
+            avenia: null,
+        }
+
+        const { result: blocked } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'offramp',
+                amount: '400',
+                localAmount: '2320',
+                currency: 'BRL',
+                exchangeRate: 5.8,
+            })
+        )
+        expect(blocked.current.isBlocking).toBe(true)
+        expect(blocked.current.remainingLimit).toBe(2000)
+        expect(blocked.current.limitCurrency).toBe('BRL')
+
+        const cardProps = getLimitsWarningCardProps({
+            validation: blocked.current,
+            flowType: 'offramp',
+            currency: blocked.current.currency,
+        })
+        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to R$ 2,000')
+    })
+
+    it('floors sub-cent remaining limits to at most 2 decimals and handles corporate unlimited caps', () => {
+        mockLimits = {
+            manteca: [{ ...MANTECA_ARG_ARS, availableMonthlyLimit: '1500.999' }],
+            bridge: null,
+            avenia: null,
+        }
+        const { result: floored } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'qr-payment',
+                amount: '10',
+                localAmount: '17200',
+                currency: 'ARS',
+                exchangeRate: 1720,
+            })
+        )
+        expect(floored.current.isBlocking).toBe(true)
+        expect(floored.current.remainingLimit).toBe(1500.99)
+
+        mockLimits = {
+            manteca: [{ ...MANTECA_ARG_ARS, monthlyLimit: '1e+22', availableMonthlyLimit: '9.999e+21' }],
+            bridge: null,
+            avenia: null,
+        }
+        const { result: unlimitedOk } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'qr-payment',
+                amount: '500',
+                localAmount: '725000',
+                currency: 'ARS',
+                exchangeRate: 1450,
+            })
+        )
+        expect(unlimitedOk.current.isBlocking).toBe(false)
+        expect(unlimitedOk.current.isWarning).toBe(false)
+
+        const { result: unlimitedPerTx } = renderHook(() =>
+            useLimitsValidation({
+                flowType: 'qr-payment',
+                amount: '2500',
+                localAmount: '3625000',
+                currency: 'ARS',
+                exchangeRate: 1450,
+            })
+        )
+        expect(unlimitedPerTx.current.isBlocking).toBe(true)
+        expect(unlimitedPerTx.current.remainingLimit).toBe(2000)
+        expect(unlimitedPerTx.current.limitCurrency).toBe('USD')
     })
 })
