@@ -33,7 +33,6 @@ import {
     friendRewardTotals,
     friendRingProgress,
     friendRowDisplay,
-    friendRowLine,
     friendSheetModel,
     friendSheetSubtitleKey,
     friendStatusKey,
@@ -697,34 +696,8 @@ describe('earnedFromFriendsUsd', () => {
     })
 })
 
-describe('friend row line and ring', () => {
+describe('friend progress ring', () => {
     const next = { spendUsd: 250, inviterRewardUsd: 10, progress: 0.5 }
-
-    it('reads the next step while the offer runs, or that every step is done', () => {
-        expect(friendRowLine({ status: 'ACTIVE', nextStep: next, allStepsDone: false }, true, false)).toEqual({
-            key: 'friendNext',
-            ...next,
-        })
-        expect(friendRowLine({ status: 'DORMANT', nextStep: null, allStepsDone: true }, true, false)).toEqual({
-            key: 'friendAllStepsDone',
-        })
-        // R058: no next step and no done mark is a friend the offer cannot pay: their activity, no step
-        expect(friendRowLine({ status: 'DORMANT', nextStep: null, allStepsDone: false }, true, false)).toEqual({
-            key: 'statusDormant',
-        })
-        expect(friendRowLine({ status: 'SIGNED_UP', nextStep: null, allStepsDone: false }, true, false)).toEqual({
-            key: 'statusSignedUp',
-        })
-    })
-
-    it('falls back to the activity once the offer stops, and on ios', () => {
-        expect(friendRowLine({ status: 'ACTIVE', nextStep: next, allStepsDone: false }, true, true)).toEqual({
-            key: 'statusActive',
-        })
-        expect(friendRowLine({ status: 'SIGNED_UP', nextStep: next, allStepsDone: false }, false, false)).toEqual({
-            key: 'statusSignedUp',
-        })
-    })
 
     it('draws the ring only for a next step with progress, and never without money or offer', () => {
         expect(friendRingProgress({ nextStep: next }, true, false)).toBe(0.5)
@@ -802,7 +775,10 @@ describe('the copy of the balance card, the earned row and the history', () => {
 })
 
 describe('rewards v3 ux clarity helpers', () => {
-    const NOW = Date.parse('2026-12-15T12:00:00.000Z')
+    // local wall-clock dates so tests are deterministic in every timezone (including UTC-3 / UTC-6 / UTC+5:30)
+    const localIso = (year: number, month: number, day: number, hour: number) =>
+        new Date(year, month - 1, day, hour, 0, 0).toISOString()
+    const NOW = new Date(2026, 11, 15, 22, 0, 0).getTime()
 
     it('seasonStartDate uses api startDate when present and falls back to season-1 start otherwise', () => {
         expect(seasonStartDate({ startDate: '2026-12-01' })).toBe('2026-12-01')
@@ -823,35 +799,40 @@ describe('rewards v3 ux clarity helpers', () => {
         expect(friendEligibility({ nextStep: null, allStepsDone: false })).toBe('NOT_ELIGIBLE')
     })
 
-    it('unlockTiming classifies tomorrow, later day, and same-day/past as soon', () => {
-        expect(unlockTiming('2026-12-16T09:00:00.000Z', NOW)).toEqual({ kind: 'tomorrow' })
-        expect(unlockTiming('2026-12-19T09:00:00.000Z', NOW)).toEqual({
-            kind: 'day',
-            at: '2026-12-19T09:00:00.000Z',
-        })
-        expect(unlockTiming('2026-12-15T20:00:00.000Z', NOW)).toEqual({ kind: 'soon' })
-        expect(unlockTiming('2026-12-14T09:00:00.000Z', NOW)).toEqual({ kind: 'soon' })
+    it('unlockTiming compares local calendar days for tomorrow, later day, and same-day/past as soon', () => {
+        // 3 hours later across local midnight is still tomorrow in the viewer's timezone
+        expect(unlockTiming(localIso(2026, 12, 16, 1), NOW)).toEqual({ kind: 'tomorrow' })
+        const laterDay = localIso(2026, 12, 19, 9)
+        expect(unlockTiming(laterDay, NOW)).toEqual({ kind: 'day', at: laterDay })
+        expect(unlockTiming(localIso(2026, 12, 15, 23), NOW)).toEqual({ kind: 'soon' })
+        expect(unlockTiming(localIso(2026, 12, 14, 9), NOW)).toEqual({ kind: 'soon' })
         expect(unlockTiming(null, NOW)).toEqual({ kind: 'soon' })
     })
 
     it('earnedSoFarSubtitle handles single-day tomorrow, later day, multi-day locked, in-review only, and none', () => {
-        expect(earnedSoFarSubtitle(REWARDS_EXAMPLE.balance, REWARDS_EXAMPLE.rewards, NOW)).toEqual({
-            key: 'earnedUnlocksTomorrow',
-            amountUsd: 30,
-        })
-        expect(
-            earnedSoFarSubtitle(
-                { lockedUsd: 20, inReviewUsd: 0 },
-                [{ state: 'LOCKED', unlocksAt: '2026-12-18T09:00:00.000Z' }],
-                NOW
-            )
-        ).toEqual({ key: 'earnedUnlocksDay', amountUsd: 20, at: '2026-12-18T09:00:00.000Z' })
         expect(
             earnedSoFarSubtitle(
                 { lockedUsd: 30, inReviewUsd: 0 },
                 [
-                    { state: 'LOCKED', unlocksAt: '2026-12-16T09:00:00.000Z' },
-                    { state: 'LOCKED', unlocksAt: '2026-12-18T09:00:00.000Z' },
+                    { state: 'LOCKED', unlocksAt: localIso(2026, 12, 16, 1) },
+                    { state: 'LOCKED', unlocksAt: localIso(2026, 12, 16, 18) },
+                ],
+                NOW
+            )
+        ).toEqual({
+            key: 'earnedUnlocksTomorrow',
+            amountUsd: 30,
+        })
+        const laterDay = localIso(2026, 12, 18, 9)
+        expect(
+            earnedSoFarSubtitle({ lockedUsd: 20, inReviewUsd: 0 }, [{ state: 'LOCKED', unlocksAt: laterDay }], NOW)
+        ).toEqual({ key: 'earnedUnlocksDay', amountUsd: 20, at: laterDay })
+        expect(
+            earnedSoFarSubtitle(
+                { lockedUsd: 30, inReviewUsd: 0 },
+                [
+                    { state: 'LOCKED', unlocksAt: localIso(2026, 12, 16, 9) },
+                    { state: 'LOCKED', unlocksAt: localIso(2026, 12, 18, 9) },
                 ],
                 NOW
             )
@@ -873,8 +854,17 @@ describe('rewards v3 ux clarity helpers', () => {
         expect(friendRewardTotals(ben.id, mixed, 'season-1').earnedUsd).toBe(20)
     })
 
-    it('sortInvitedFriends puts waiting rewards first, then progressing by progress desc, then eligible, done, ineligible', () => {
+    it('sortInvitedFriends puts locked/pendingSteps/in-review first, then progressing, eligible, done, ineligible', () => {
         const [sam, mia, tom, ben] = REWARDS_EXAMPLE.friends
+        const elena = {
+            ...tom,
+            id: 'elena',
+            handle: 'elena',
+            status: 'ACTIVE' as const,
+            nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0 },
+            pendingSteps: [{ spendUsd: 100, inviterRewardUsd: 20 }],
+            eligibility: 'ELIGIBLE' as const,
+        }
         const tomas = {
             ...tom,
             id: 'tomas',
@@ -889,6 +879,15 @@ describe('rewards v3 ux clarity helpers', () => {
             status: 'ACTIVE' as const,
             nextStep: { spendUsd: 100, inviterRewardUsd: 20, progress: 0.3 },
         }
+        const eligibleNoNext = {
+            ...tom,
+            id: 'pablo',
+            handle: 'pablo',
+            status: 'ACTIVE' as const,
+            nextStep: null,
+            allStepsDone: false,
+            eligibility: 'ELIGIBLE' as const,
+        }
         const maria = {
             ...tom,
             id: 'maria',
@@ -899,18 +898,61 @@ describe('rewards v3 ux clarity helpers', () => {
             eligibility: 'PRE_SEASON_PASSED' as const,
         }
         const sorted = sortInvitedFriends(
-            [maria, ben, tom, lucia, tomas, sam, mia],
+            [maria, ben, eligibleNoNext, tom, lucia, tomas, elena, sam, mia],
             REWARDS_EXAMPLE.rewards,
             'season-1'
         )
-        expect(sorted.map((f) => f.handle)).toEqual(['sam', 'mia', 'tomas', 'lucia', 'tom', 'ben', 'maria'])
+        expect(sorted.map((f) => f.handle)).toEqual([
+            'elena',
+            'sam',
+            'mia',
+            'tomas',
+            'lucia',
+            'pablo',
+            'tom',
+            'ben',
+            'maria',
+        ])
     })
 
-    it('friendRowDisplay maps every friend state to its compact line and trailing badge', () => {
+    it('friendRowDisplay maps every friend state (including pendingSteps and ELIGIBLE without nextStep) cleanly', () => {
         const [sam, mia, tom, ben] = REWARDS_EXAMPLE.friends
         expect(friendRowDisplay(sam, { earnedUsd: 0, onTheWayUsd: 20, inReviewUsd: 0 }, true, false)).toEqual({
             line: { key: 'friendStepCompact', spendUsd: 250, inviterRewardUsd: 10 },
             badge: { status: 'pending', key: 'friendBadgeLocked', amountUsd: 20 },
+        })
+        // pre-sweep pendingSteps shows yellow "$20 locked" badge, and sums multiple crossed steps
+        expect(
+            friendRowDisplay(
+                {
+                    ...tom,
+                    status: 'ACTIVE',
+                    nextStep: null,
+                    eligibility: 'ELIGIBLE',
+                    pendingSteps: [
+                        { spendUsd: 100, inviterRewardUsd: 20 },
+                        { spendUsd: 250, inviterRewardUsd: 10 },
+                    ],
+                },
+                { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 },
+                true,
+                false
+            )
+        ).toEqual({
+            line: { key: 'statusActive' },
+            badge: { status: 'pending', key: 'friendBadgeLocked', amountUsd: 30 },
+        })
+        // ELIGIBLE with nextStep: null never gets a "Not eligible" badge
+        expect(
+            friendRowDisplay(
+                { ...tom, status: 'ACTIVE', nextStep: null, allStepsDone: false, eligibility: 'ELIGIBLE' },
+                { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 },
+                true,
+                false
+            )
+        ).toEqual({
+            line: { key: 'statusActive' },
+            badge: null,
         })
         expect(friendRowDisplay(mia, { earnedUsd: 20, onTheWayUsd: 0, inReviewUsd: 20 }, true, false)).toEqual({
             line: { key: 'friendStepCompact', spendUsd: 250, inviterRewardUsd: 10 },
@@ -958,7 +1000,7 @@ describe('rewards v3 ux clarity helpers', () => {
         expect(friendSheetSubtitleKey({ status: 'ACTIVE', spendBand: 'UNDER_100' }, false)).toBe('statusActive')
     })
 
-    it('friendSheetModel produces pre-sweep locked row, share offer flag, and ineligible reasons', () => {
+    it('friendSheetModel uses api-backed pendingSteps without faking step 1 for pre-season spenders', () => {
         const [, , tom] = REWARDS_EXAMPLE.friends
         const season = REWARDS_EXAMPLE.season!
         // $0 signed-up friend: next $100, then $250, share offer CTA enabled
@@ -966,32 +1008,57 @@ describe('rewards v3 ux clarity helpers', () => {
         expect(signedUp.nextStep?.spendUsd).toBe(100)
         expect(signedUp.thenStep?.spendUsd).toBe(250)
         expect(signedUp.showShareOffer).toBe(true)
-        expect(signedUp.preSweepStep).toBeNull()
+        expect(signedUp.pendingSteps).toEqual([])
         expect(signedUp.ineligible).toBeNull()
 
-        // pre-sweep: crossed $100 (spendBand >= $100, nextStep $250) with no reward row yet
-        const preSweep = friendSheetModel(
+        // pre-season $150 baseline friend: already spent >$100 before season started, now progressing toward $250
+        // with NO pendingSteps -> must NOT invent a fake $100 locked step
+        const preSeasonBaseline = friendSheetModel(
             {
                 ...tom,
                 status: 'ACTIVE',
                 spendBand: 'FROM_100_TO_10K',
-                nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0 },
+                nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0.3 },
+                eligibility: 'ELIGIBLE',
             },
             [],
             season,
             true,
             false
         )
-        expect(preSweep.preSweepStep).toEqual({ spendUsd: 100, inviterRewardUsd: 20 })
+        expect(preSeasonBaseline.pendingSteps).toEqual([])
+        expect(preSeasonBaseline.nextStep?.spendUsd).toBe(250)
+        expect(preSeasonBaseline.showShareOffer).toBe(false)
+
+        // pre-sweep: api reports crossed $100 step before daily sweep creates reward row
+        const preSweep = friendSheetModel(
+            {
+                ...tom,
+                status: 'ACTIVE',
+                spendBand: 'FROM_100_TO_10K',
+                nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0 },
+                pendingSteps: [{ spendUsd: 100, inviterRewardUsd: 20 }],
+                eligibility: 'ELIGIBLE',
+            },
+            [],
+            season,
+            true,
+            false
+        )
+        expect(preSweep.pendingSteps).toEqual([{ spendUsd: 100, inviterRewardUsd: 20 }])
         expect(preSweep.showShareOffer).toBe(false)
 
-        // pre-sweep: crossed $250 before daily sweep (nextStep null, eligibility ELIGIBLE, no reward row yet)
+        // pre-sweep: crossed $250+ before daily sweep (both steps pending, nextStep null, eligibility ELIGIBLE)
         const preSweepAllSteps = friendSheetModel(
             {
                 ...tom,
                 status: 'ACTIVE',
                 spendBand: 'FROM_100_TO_10K',
                 nextStep: null,
+                pendingSteps: [
+                    { spendUsd: 100, inviterRewardUsd: 20 },
+                    { spendUsd: 250, inviterRewardUsd: 10 },
+                ],
                 allStepsDone: false,
                 eligibility: 'ELIGIBLE',
             },
@@ -1000,7 +1067,10 @@ describe('rewards v3 ux clarity helpers', () => {
             true,
             false
         )
-        expect(preSweepAllSteps.preSweepStep).toEqual({ spendUsd: 100, inviterRewardUsd: 20 })
+        expect(preSweepAllSteps.pendingSteps).toEqual([
+            { spendUsd: 100, inviterRewardUsd: 20 },
+            { spendUsd: 250, inviterRewardUsd: 10 },
+        ])
         expect(preSweepAllSteps.ineligible).toBeNull()
         expect(preSweepAllSteps.hasCard).toBe(true)
 
@@ -1042,7 +1112,7 @@ describe('rewards v3 ux clarity helpers', () => {
                     rewardUsd: 10,
                     spendEndDate: '2027-02-06',
                     state: 'LOCKED',
-                    unlocksAt: '2026-12-16T09:00:00.000Z',
+                    unlocksAt: localIso(2026, 12, 16, 1),
                 },
                 NOW
             )

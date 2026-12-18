@@ -26,8 +26,14 @@ export interface MyFriendOffer {
     unlocksAt: string | null
 }
 
+export interface PendingFriendStep {
+    spendUsd: number
+    inviterRewardUsd: number
+}
+
 export type InvitedFriend = BaseRewardsResponse['friends'][number] & {
     eligibility?: FriendEligibility
+    pendingSteps?: PendingFriendStep[]
 }
 
 export type RewardsSeason = NonNullable<BaseRewardsResponse['season']> & {

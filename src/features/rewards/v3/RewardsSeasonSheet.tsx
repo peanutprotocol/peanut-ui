@@ -77,8 +77,8 @@ export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheet
                     <BulletList
                         items={[
                             t('seasonFriendGets', {
-                                reward: money(REFERRAL_V3_FRIEND_REWARD_USD),
-                                spend: money(REFERRAL_V3_FRIEND_SPEND_USD),
+                                reward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
+                                spend: compactMoney(REFERRAL_V3_FRIEND_SPEND_USD),
                             }),
                             t('seasonSpendUntil', { day: calendarDay(season.spendEndDate) }),
                             t('seasonRewardLife', {

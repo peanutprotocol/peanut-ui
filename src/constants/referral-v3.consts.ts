@@ -7,6 +7,8 @@ import { RewardDisplayState } from '@/constants/api-enums.generated'
 // peanut-api-ts src/rewards/referral-v3.config.ts REFERRAL_SEASON_1.signupFrom / signupBefore)
 export const REFERRAL_V3_SIGNUP_FROM = '2026-11-30T00:00:00-03:00'
 export const REFERRAL_V3_SIGNUP_BEFORE = '2027-01-08T00:00:00-03:00'
+// season 1 spend window closes 30 days after 7 jan 2027; used as fallback when GET /rewards omits season after signup ends
+export const REFERRAL_V3_SPEND_END_DATE = '2027-02-06'
 
 // decided 20 nov: friend gets $10 back after $100 card or qr spend; inviter gets $20 at that step
 export const REFERRAL_V3_FRIEND_REWARD_USD = 10

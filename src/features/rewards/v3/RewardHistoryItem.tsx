@@ -22,7 +22,7 @@ interface RewardHistoryItemProps {
  */
 export function RewardHistoryItem({ row, onExplain, position, 'data-testid': testId }: RewardHistoryItemProps) {
     const t = useReferralOfferTranslations('referralRewards')
-    const { money, calendarDay, lastUsableDay } = useRewardsFormat()
+    const { money, localCalendarDay, lastUsableDay } = useRewardsFormat()
     const badge = rewardBadge(row.state, row.partlySpent)
     const explainer = rewardExplainer(row.state)
     const title =
@@ -41,7 +41,7 @@ export function RewardHistoryItem({ row, onExplain, position, 'data-testid': tes
             timing.kind === 'tomorrow'
                 ? t('unlocksTomorrow')
                 : timing.kind === 'day'
-                  ? t('unlocksOnDay', { day: calendarDay(timing.at) })
+                  ? t('unlocksOnDay', { day: localCalendarDay(timing.at) })
                   : t('unlocksSoon')
     }
 

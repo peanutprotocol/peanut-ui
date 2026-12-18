@@ -288,13 +288,13 @@
                 "description": "添加你的姓名，这样朋友收到你的付款时就能认出你。"
             },
             "friendOffer": {
-                "title": "首笔消费满 {target} 拿回 {reward}",
+                "title": "累计消费满 {target} 拿回 {reward}",
                 "descZero": "{day} 前用卡或扫码消费满 {target}",
                 "descRemaining": "{day} 前再用卡或扫码消费 {remaining}",
                 "lockedTomorrow": "{reward} 明天解锁",
                 "lockedDay": "{reward} 将于 {day} 解锁",
                 "lockedSoon": "{reward} 已锁定",
-                "lockedDesc": "已完成首笔 {target} 用卡或扫码消费。",
+                "lockedDesc": "已完成累计 {target} 用卡或扫码消费。",
                 "inReviewTitle": "{reward} 审核中",
                 "inReviewDesc": "我们正在审核这笔奖励。"
             }
@@ -5786,8 +5786,6 @@
         "spendUnder100": "消费低于$100",
         "spend100To10k": "消费$100或以上",
         "spend10kPlus": "消费$10,000或以上",
-        "earnedLabel": "已获得",
-        "earnedFromFriend": "本赛季你从{handle}赚取了{amount}",
         "underReviewBody": "我们正在审核这笔奖励。无需操作，解锁后我们会通知你。",
         "stateLocked": "已锁定",
         "stateAvailable": "可用",
@@ -5828,7 +5826,7 @@
         "howStep3Body": "请在 {months, plural, one {# 个月} other {# 个月}}内用卡或扫码消费，使用这笔奖励。",
         "howStep4Title": "已使用或已过期。",
         "howStep4Body": "未使用的奖励会过期。历史记录会显示每一笔。",
-        "howReviewBody": "我们正在审核这笔奖励。无需操作，解锁后我们会通知你。",
+        "howReviewBody": "部分奖励需要简单审核。你无需操作，解锁后我们会通知你。",
         "notApprovedTitle": "{amount} 未通过",
         "notApprovedBody": "这笔奖励未通过审核。客服可以说明原因。",
         "paidBackFromRewards": "奖励",
@@ -5909,8 +5907,8 @@
         "friendFirstStepHelper": "用卡或扫码付款均计入。对方也能拿回 {friendReward}。",
         "earnedThisSeasonLabel": "本季已获得",
         "shareFriendOfferCta": "分享 {reward} 优惠",
-        "shareFriendOfferText": "嗨！别忘了在 {day} 前用 Peanut Card 或扫码首次消费满 {spend}，即可拿回 {reward}。",
-        "friendOfferTitle": "首笔消费满 {target} 拿回 {reward}",
+        "shareFriendOfferText": "嗨！别忘了在 {day} 前用 Peanut Card 或扫码累计消费满 {spend}，即可拿回 {reward}。",
+        "friendOfferTitle": "累计消费满 {target} 拿回 {reward}",
         "friendOfferProgressAmount": "{spent} / {target}",
         "friendOfferInvitedBy": "{inviter} 邀请 · {day} 前用卡或扫码消费"
     },

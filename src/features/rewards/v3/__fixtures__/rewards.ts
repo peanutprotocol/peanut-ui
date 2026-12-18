@@ -740,6 +740,7 @@ export const REWARDS_UX_CLARITY: RewardsResponse = {
             spendBand: 'FROM_100_TO_10K',
             earnedUsd: 0,
             nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0 },
+            pendingSteps: [{ spendUsd: 100, inviterRewardUsd: 20 }],
             allStepsDone: false,
             inReview: false,
             invitedCount: 0,

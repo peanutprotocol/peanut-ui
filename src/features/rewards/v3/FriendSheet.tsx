@@ -11,7 +11,7 @@ import ShareButton from '@/components/Global/ShareButton'
 import {
     REFERRAL_V3_FRIEND_REWARD_USD,
     REFERRAL_V3_FRIEND_SPEND_USD,
-    REFERRAL_V3_SIGNUP_BEFORE,
+    REFERRAL_V3_SPEND_END_DATE,
 } from '@/constants/referral-v3.consts'
 import { useRouter } from 'next/navigation'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
@@ -56,15 +56,16 @@ const INELIGIBLE_PRIORITY: Record<NonNullable<FriendSheetModel['ineligible']>, C
 export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, onClose }: FriendSheetProps) {
     const t = useReferralOfferTranslations('referralRewards')
     const router = useRouter()
-    const { compactMoney, calendarDay } = useRewardsFormat()
+    const { compactMoney, calendarDay, localCalendarDay } = useRewardsFormat()
     const facts = friendFacts(showMoney, offerStopped)
     const model = friend ? friendSheetModel(friend, rewards, season, showMoney, offerStopped) : null
     const nowMs = Date.now()
+    const spendEndDay = calendarDay(season?.spendEndDate ?? REFERRAL_V3_SPEND_END_DATE)
 
     const renderUnlockSentence = (unlocksAt: string | null) => {
         const timing = unlockTiming(unlocksAt, nowMs)
         if (timing.kind === 'tomorrow') return t('unlocksTomorrowPeriod')
-        if (timing.kind === 'day') return t('unlocksOnDayPeriod', { day: calendarDay(timing.at) })
+        if (timing.kind === 'day') return t('unlocksOnDayPeriod', { day: localCalendarDay(timing.at) })
         return t('unlocksSoonPeriod')
     }
 
@@ -77,13 +78,11 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
         if (reason === 'PAID_FRIEND_LIMIT') {
             return t('ineligiblePaidLimit', { friendReward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD) })
         }
-        if (reason === 'SPEND_WINDOW_CLOSED' && season?.spendEndDate) {
-            return t('ineligibleWindowClosed', { day: calendarDay(season.spendEndDate) })
+        if (reason === 'SPEND_WINDOW_CLOSED') {
+            return t('ineligibleWindowClosed', { day: spendEndDay })
         }
         return t('ineligibleOther')
     }
-
-    const shareEndDay = calendarDay(season?.spendEndDate ?? REFERRAL_V3_SIGNUP_BEFORE)
 
     return (
         <Drawer open={!!friend} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -142,25 +141,25 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                         </div>
                                     )
                                 })}
-                                {model.preSweepStep && (
-                                    <div className="pb-3" data-testid="rewards-friend-presweep">
+                                {model.pendingSteps.map((step) => (
+                                    <div key={step.spendUsd} className="pb-3" data-testid="rewards-friend-presweep">
                                         <DataRow
                                             wrapLabel
                                             label={
                                                 <span className="text-label-l text-foreground-primary">
                                                     {t('stepMilestoneForSpent', {
-                                                        reward: compactMoney(model.preSweepStep.inviterRewardUsd),
-                                                        spend: compactMoney(model.preSweepStep.spendUsd),
+                                                        reward: compactMoney(step.inviterRewardUsd),
+                                                        spend: compactMoney(step.spendUsd),
                                                     })}
                                                 </span>
                                             }
-                                            value={<Badge status="neutral" customText={t('stateLocked')} />}
+                                            value={<Badge status="pending" customText={t('stateLocked')} />}
                                         />
                                         <p className="text-body-xs text-foreground-secondary">
                                             {t('unlocksIn1To2Days')}
                                         </p>
                                     </div>
-                                )}
+                                ))}
                                 {model.nextStep && (
                                     <div className="pb-3" data-testid="rewards-friend-next-step">
                                         <DataRow
@@ -232,7 +231,7 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                     t('shareFriendOfferText', {
                                         reward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
                                         spend: compactMoney(REFERRAL_V3_FRIEND_SPEND_USD),
-                                        day: shareEndDay,
+                                        day: spendEndDay,
                                     })
                                 }
                             >

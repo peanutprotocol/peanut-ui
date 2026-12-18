@@ -47,6 +47,21 @@ describe('useRewardsFormat calendarDay', () => {
     })
 })
 
+describe('useRewardsFormat localCalendarDay', () => {
+    it.each([
+        ['en', '7 Jan'],
+        ['es-419', '7 ene'],
+        ['es-AR', '7 ene'],
+        ['pt-BR', '7 jan'],
+        ['zh-Hans', '1月7日'],
+    ] as const)('%s prints "%s" in local timezone', (locale, day) => {
+        const { result } = renderHook(() => useRewardsFormat(), { wrapper: inLocale(locale) })
+        // midday local time is always 7 Jan in the test runner's local timezone
+        const localNoon = new Date(2027, 0, 7, 12, 0, 0).toISOString()
+        expect(result.current.localCalendarDay(localNoon)).toBe(day)
+    })
+})
+
 describe('useRewardsFormat lastUsableDay', () => {
     // day before month in Latin scripts, with no "de" in pt (Kush, 11 dec 2026); es-AR falls back to es-419
     it.each([
@@ -70,6 +85,7 @@ describe('useRewardsFormat lastUsableDay', () => {
             rerender()
             expect(result.current.lastUsableDay('2027-02-15T12:00:00.000Z')).toBe('14 Feb')
             expect(result.current.calendarDay('2027-01-07T00:00:00.000Z')).toBe('7 Jan')
+            expect(result.current.localCalendarDay(new Date(2027, 2, 5, 12, 0, 0).toISOString())).toBe('5 Mar')
             expect(result.current.calendarDay('2027-03-05T00:00:00.000Z')).toBe('5 Mar')
             expect(dtfSpy.mock.calls.length).toBe(countAfterMount)
         } finally {

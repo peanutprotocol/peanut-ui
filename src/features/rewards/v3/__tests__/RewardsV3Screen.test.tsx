@@ -95,10 +95,19 @@ async function renderFriends(data: RewardsResponse) {
     return screen.findByTestId('rewards-friends')
 }
 
+const TEST_NOW = new Date(2026, 11, 15, 12, 0, 0)
+const TEST_TOMORROW_ISO = new Date(2026, 11, 16, 9, 0, 0).toISOString()
+const withLocalTomorrowLocked = (data: RewardsResponse): RewardsResponse => ({
+    ...data,
+    rewards: data.rewards.map((reward) =>
+        reward.state === 'LOCKED' ? { ...reward, unlocksAt: TEST_TOMORROW_ISO } : reward
+    ),
+})
+
 beforeAll(() => {
     // inside the season's offer window (30 nov 2026 to 7 jan 2027); only Date is faked, react-query keeps its timers
     jest.useFakeTimers({
-        now: new Date('2026-12-15T12:00:00.000Z'),
+        now: TEST_NOW,
         doNotFake: [
             'setTimeout',
             'clearTimeout',
@@ -331,7 +340,7 @@ describe('the season', () => {
                 .getAllByText(/ spent$/)
                 .map((label) => label.closest('.ds-data-row')?.textContent)
         ).toEqual(['$100.00 spent$20.00', '$250.00 spent+$10.00'])
-        expect(sheet).toHaveTextContent('Your friend gets $10.00 back on their first $100.')
+        expect(sheet).toHaveTextContent('Your friend gets $10 back on their first $100.')
         expect(sheet).toHaveTextContent('Their spend counts until 6 Feb.')
         expect(sheet).toHaveTextContent('Rewards unlock after 1 day and expire 3 months later.')
         expect(sheet).toHaveTextContent(
@@ -388,7 +397,7 @@ describe('the history', () => {
 
     it('lists waiting rows first in one bordered list: a pending payback, then rewards with one badge and unlock timing', async () => {
         // no old balance waits to move, so the last row is a record with no badge
-        await renderScreen({ ...REWARDS_EXAMPLE, legacyPendingUsd: 0 })
+        await renderScreen({ ...withLocalTomorrowLocked(REWARDS_EXAMPLE), legacyPendingUsd: 0 })
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(
             /^Earned so far\$30 unlocks tomorrow\$1,223\.18$/
         )
@@ -569,7 +578,7 @@ describe('the history', () => {
         expect(sheet).toHaveTextContent('Spend it on card or QR within 3 months.')
         expect(within(sheet).getByText('Pending')).toBeInTheDocument()
         expect(sheet).toHaveTextContent(
-            'We are reviewing this reward. No action needed, and we will notify you once it unlocks.'
+            'Some rewards need a quick review. No action needed, and we will notify you once they unlock.'
         )
     })
 
@@ -688,7 +697,7 @@ describe('people invited', () => {
     })
 
     it('shows the active spend subtitle, "$20 for $100 spent" with Locked + unlock timing, and Next: $250 spent', async () => {
-        await renderScreen(REWARDS_EXAMPLE)
+        await renderScreen(withLocalTomorrowLocked(REWARDS_EXAMPLE))
         fireEvent.click(screen.getByTestId('rewards-friend-sam'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
         expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(
@@ -701,7 +710,7 @@ describe('people invited', () => {
     })
 
     it('shows a held reward with Pending badge and info Callout', async () => {
-        await renderScreen(REWARDS_EXAMPLE)
+        await renderScreen(withLocalTomorrowLocked(REWARDS_EXAMPLE))
         fireEvent.click(screen.getByTestId('rewards-friend-mia'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
         expect(sheet).toHaveTextContent('$20 rewardPending')
@@ -723,7 +732,7 @@ describe('people invited', () => {
         expect(within(sheet).getByRole('button', { name: 'Share $10 offer' })).toBeInTheDocument()
     })
 
-    it('shows synthetic pre-sweep Locked row when friend crossed $100 before daily sweep creates reward', async () => {
+    it('shows API-backed pre-sweep Locked rows (and $30 locked in list) when friend crossed steps before daily sweep', async () => {
         const [, , tom] = REWARDS_EXAMPLE.friends
         const elena = {
             ...tom,
@@ -731,15 +740,53 @@ describe('people invited', () => {
             handle: 'elena_mx',
             status: 'ACTIVE' as const,
             spendBand: 'FROM_100_TO_10K' as const,
-            nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0 },
+            nextStep: null,
+            pendingSteps: [
+                { spendUsd: 100, inviterRewardUsd: 20 },
+                { spendUsd: 250, inviterRewardUsd: 10 },
+            ],
+            eligibility: 'ELIGIBLE' as const,
         }
         await renderScreen({ ...REWARDS_EXAMPLE, friends: [elena], rewards: [] })
+        expect(screen.getByTestId('rewards-friend-elena_mx')).toHaveTextContent(/^elena_mxActive\$30 locked$/)
         fireEvent.click(screen.getByTestId('rewards-friend-elena_mx'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByTestId('rewards-friend-presweep')).toHaveTextContent(
-            '$20 for $100 spentLockedUnlocks automatically in 1 to 2 days.'
+        const preSweepRows = within(sheet).getAllByTestId('rewards-friend-presweep')
+        expect(preSweepRows).toHaveLength(2)
+        expect(preSweepRows[0]).toHaveTextContent('$20 for $100 spentLockedUnlocks automatically in 1 to 2 days.')
+        expect(preSweepRows[1]).toHaveTextContent('$10 for $250 spentLockedUnlocks automatically in 1 to 2 days.')
+        expect(within(sheet).queryByTestId('rewards-friend-ineligible')).not.toBeInTheDocument()
+    })
+
+    it('uses REFERRAL_V3_SPEND_END_DATE (6 Feb) for SPEND_WINDOW_CLOSED and Share $10 offer when season is null', async () => {
+        const [, , tom] = REWARDS_EXAMPLE.friends
+        const closedFriend = {
+            ...tom,
+            id: 'closed-friend',
+            handle: 'mateo_cl',
+            nextStep: null,
+            allStepsDone: false,
+            eligibility: 'SPEND_WINDOW_CLOSED' as const,
+        }
+        const shareSpy = jest.fn().mockResolvedValue(undefined)
+        Object.defineProperty(navigator, 'share', { value: shareSpy, configurable: true })
+
+        await renderScreen({ ...REWARDS_EXAMPLE, season: null, friends: [tom, closedFriend], rewards: [] })
+        fireEvent.click(screen.getByTestId('rewards-friend-mateo_cl'))
+        expect(screen.getByTestId('rewards-friend-ineligible')).toHaveTextContent(
+            'The spend window for this season ended on 6 Feb.'
         )
-        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250 spent+$10')
+
+        fireEvent.click(screen.getByTestId('rewards-friend-tom'))
+        fireEvent.click(
+            within(screen.getByTestId('rewards-friend-sheet')).getByRole('button', { name: 'Share $10 offer' })
+        )
+        await Promise.resolve()
+        expect(shareSpy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                text: "Hey! Don't forget you get $10 back on your first $100 spent with your Peanut Card or QR before 6 Feb.",
+            })
+        )
     })
 
     it.each([
@@ -822,7 +869,7 @@ describe('friend-side $10 back card on /rewards', () => {
                 rewardUsd: 10,
                 spendEndDate: '2027-02-06',
                 state: 'LOCKED' as const,
-                unlocksAt: '2026-12-16T09:00:00.000Z',
+                unlocksAt: TEST_TOMORROW_ISO,
             },
             ['$10 for $100 spent', 'Locked', 'Unlocks tomorrow.'],
         ],

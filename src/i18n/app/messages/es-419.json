@@ -288,7 +288,7 @@
                 "description": "Agrega tu nombre para que tus amigos te reconozcan cuando les pagues."
             },
             "friendOffer": {
-                "title": "{reward} en tus primeros {target}",
+                "title": "{reward} de vuelta en los primeros {target}",
                 "descZero": "Gasta {target} con tarjeta o QR hasta el {day}",
                 "descRemaining": "Gasta {remaining} más con tarjeta o QR hasta el {day}",
                 "lockedTomorrow": "{reward} se desbloquean mañana",
@@ -5786,8 +5786,6 @@
         "spendUnder100": "Gastó menos de $100",
         "spend100To10k": "Gastó $100 o más",
         "spend10kPlus": "Gastó $10,000 o más",
-        "earnedLabel": "Ganado",
-        "earnedFromFriend": "Ganaste {amount} con {handle} esta temporada",
         "underReviewBody": "Estamos revisando esta recompensa. No hace falta hacer nada; te avisaremos cuando se desbloquee.",
         "stateLocked": "Bloqueado",
         "stateAvailable": "Disponible",
@@ -5828,7 +5826,7 @@
         "howStep3Body": "Gástala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}.",
         "howStep4Title": "Gastada o vencida.",
         "howStep4Body": "Las recompensas sin gastar vencen. El historial muestra cada una.",
-        "howReviewBody": "Estamos revisando esta recompensa. No hace falta hacer nada; te avisaremos cuando se desbloquee.",
+        "howReviewBody": "Algunas recompensas necesitan una revisión rápida. No tienes que hacer nada; te avisaremos cuando se desbloqueen.",
         "notApprovedTitle": "{amount} no aprobado",
         "notApprovedBody": "Esta recompensa no pasó la revisión. Soporte puede decirte por qué.",
         "paidBackFromRewards": "Recompensas",
@@ -5910,7 +5908,7 @@
         "earnedThisSeasonLabel": "Ganado esta temporada",
         "shareFriendOfferCta": "Compartir oferta de {reward}",
         "shareFriendOfferText": "¡Hola! No olvides que recibes {reward} en tus primeros {spend} gastados con tu Peanut Card o QR antes del {day}.",
-        "friendOfferTitle": "{reward} en tus primeros {target}",
+        "friendOfferTitle": "{reward} de vuelta en los primeros {target}",
         "friendOfferProgressAmount": "{spent} / {target}",
         "friendOfferInvitedBy": "Invitación de {inviter} · gasta con tarjeta o QR hasta el {day}"
     },

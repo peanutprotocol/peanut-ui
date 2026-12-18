@@ -25,7 +25,8 @@ const LOCALES = {
     'zh-Hans': zhHans,
 }
 
-const NOW = Date.parse('2026-12-15T12:00:00.000Z')
+const NOW = new Date(2026, 11, 15, 12, 0, 0).getTime()
+const TOMORROW_ISO = new Date(2026, 11, 16, 9, 0, 0).toISOString()
 
 const makeOffer = (over: Partial<MyFriendOffer> = {}): MyFriendOffer => ({
     inviterHandle: 'kush',
@@ -42,7 +43,7 @@ function renderCard(offer: MyFriendOffer, locale: keyof typeof LOCALES = 'en') {
     const onClose = jest.fn()
     const view = render(
         <NextIntlClientProvider locale={locale} messages={LOCALES[locale]} timeZone="UTC">
-            <FriendOfferCard offer={offer} onClose={onClose} />
+            <FriendOfferCard offer={offer} nowMs={NOW} onClose={onClose} />
         </NextIntlClientProvider>
     )
     return { ...view, onClose }
@@ -73,13 +74,12 @@ describe('FriendOfferCard on Home', () => {
         const { container } = renderCard(makeOffer({ spentUsd: 64 }))
         expect(screen.getByText('$10 back on first $100')).toBeInTheDocument()
         expect(screen.getByText('Spend $36 more on card or QR by 6 Feb')).toBeInTheDocument()
+        expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '64')
         expect(container.querySelector('[style*="width: 64%"]')).toBeInTheDocument()
     })
 
     it('renders LOCKED tomorrow state with 100% progress bar', () => {
-        const { container } = renderCard(
-            makeOffer({ spentUsd: 100, state: 'LOCKED', unlocksAt: '2026-12-16T09:00:00.000Z' })
-        )
+        const { container } = renderCard(makeOffer({ spentUsd: 100, state: 'LOCKED', unlocksAt: TOMORROW_ISO }))
         expect(screen.getByText('$10 unlocks tomorrow')).toBeInTheDocument()
         expect(screen.getByText('First $100 spent on card or QR.')).toBeInTheDocument()
         expect(container.querySelector('[style*="width: 100%"]')).toBeInTheDocument()
@@ -93,10 +93,10 @@ describe('FriendOfferCard on Home', () => {
     })
 
     it.each([
-        ['es-419', '$10 en tus primeros $100', 'Gasta $36 más con tarjeta o QR hasta el 6 feb'],
-        ['es-AR', '$10 en tus primeros $100', 'Gastá $36 más con tarjeta o QR hasta el 6 feb'],
+        ['es-419', '$10 de vuelta en los primeros $100', 'Gasta $36 más con tarjeta o QR hasta el 6 feb'],
+        ['es-AR', '$10 de vuelta en los primeros $100', 'Gastá $36 más con tarjeta o QR hasta el 6 feb'],
         ['pt-BR', '$10 de volta nos primeiros $100', 'Gaste mais $36 com cartão ou QR até 6 fev'],
-        ['zh-Hans', '首笔消费满 $100 拿回 $10', '2月6日 前再用卡或扫码消费 $36'],
+        ['zh-Hans', '累计消费满 $100 拿回 $10', '2月6日 前再用卡或扫码消费 $36'],
     ] as const)('renders localized copy cleanly in %s', (locale, wantTitle, wantDesc) => {
         renderCard(makeOffer({ spentUsd: 64 }), locale)
         expect(screen.getByText(wantTitle)).toBeInTheDocument()

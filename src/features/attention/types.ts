@@ -261,6 +261,8 @@ export interface JourneyState {
     rewardsPendingUsd: number | undefined
     /** the signed-in user's own invited-friend $10 back progress from GET /rewards; null/absent when none */
     myFriendOffer?: import('@/services/rewards').MyFriendOffer | null
+    /** true when peanut stopped the referral v3 offer (api or config stand-in) */
+    rewardsOfferStopped?: boolean
     /** the recent event that opens the referral v3 invite prompt; null while its reads load, absent or false when none */
     referralInviteTrigger?: import('@/features/rewards/v3/inviteTrigger').ReferralInviteTrigger | false | null
     /** the profile's copy of the ledger (unknown shape until sanitised); undefined on an older API */

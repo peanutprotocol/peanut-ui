@@ -34,7 +34,7 @@ export function HomeAttention() {
 
 function ZoneHost({ attention }: { attention: AttentionContextValue }) {
     const t = useTranslations('home.attention')
-    const { decision, state, asks, openedZone, crashed, acted, action, dismissed, snoozed } = attention
+    const { decision, state, session, asks, openedZone, crashed, acted, action, dismissed, snoozed } = attention
     const { isIOSNative } = useNativePlatform()
     const [dismissedOfferVersion, setDismissedOfferVersion] = useState<string | null>(null)
     const [offerCrashed, setOfferCrashed] = useState(false)
@@ -42,14 +42,25 @@ function ZoneHost({ attention }: { attention: AttentionContextValue }) {
     const id = pick?.id ?? null
     const Surface = id ? ZONE_SURFACES[id] : undefined
     const pickTier = id ? asks.find((ask) => ask.id === id)?.tier : undefined
+    const higherTierZoneSettled =
+        session.settleDeadlinePassed ||
+        !asks.some(
+            (ask) =>
+                ask.tier <= 2 &&
+                ask.surfaces.includes('zone') &&
+                (!ask.policy.surfaceWhen?.zone || ask.policy.surfaceWhen.zone(state)) &&
+                decision.trace.verdicts[ask.id] === 'unknown'
+        )
     const offer =
-        rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY) && !offerCrashed
+        rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY) && !state.rewardsOfferStopped && !offerCrashed
             ? (state.myFriendOffer ?? null)
             : null
     const offerVersion = offer ? friendOfferVersion(offer) : null
-    // T1/T2 anchors (critical asks and the getting-started checklist) hold Home; once clear, an active
-    // invited-friend $10 back offer takes the single zone card until completed or snoozed
+    // T1/T2 anchors (critical asks and the getting-started checklist) hold Home; wait until T1/T2 zone
+    // verdicts settle (or deadline passes) so the friend offer never flashes over a loading checklist
     const showFriendOffer =
+        state.route === 'home' &&
+        higherTierZoneSettled &&
         !!offer &&
         !!offerVersion &&
         dismissedOfferVersion !== offerVersion &&
@@ -80,8 +91,9 @@ function ZoneHost({ attention }: { attention: AttentionContextValue }) {
                 >
                     <FriendOfferCard
                         offer={offer}
+                        nowMs={state.now}
                         onClose={() => {
-                            snoozeFriendOffer(state.userId, offerVersion, Date.now())
+                            snoozeFriendOffer(state.userId, offerVersion, state.now)
                             setDismissedOfferVersion(offerVersion)
                         }}
                     />

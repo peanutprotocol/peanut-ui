@@ -63,7 +63,7 @@ const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFrien
 export function RewardsV3Screen() {
     const t = useReferralOfferTranslations('referralRewards')
     const offerLive = useReferralOfferForMe()
-    const { money, compactMoney, calendarDay, lastUsableDay } = useRewardsFormat()
+    const { money, compactMoney, localCalendarDay, lastUsableDay } = useRewardsFormat()
     const modals = useModalsContextOptional()
     const { triggerHaptic } = useAppHaptic()
     const { user } = useAuth()
@@ -104,7 +104,7 @@ export function RewardsV3Screen() {
         ? earnedSubtitle.key === 'earnedUnlocksDay'
             ? t('earnedUnlocksDay', {
                   amount: compactMoney(earnedSubtitle.amountUsd),
-                  day: calendarDay(earnedSubtitle.at),
+                  day: localCalendarDay(earnedSubtitle.at),
               })
             : t(earnedSubtitle.key, { amount: compactMoney(earnedSubtitle.amountUsd) })
         : undefined

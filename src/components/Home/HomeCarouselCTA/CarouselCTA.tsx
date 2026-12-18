@@ -150,7 +150,15 @@ const CarouselCTA = ({
                 <p className={twMerge('font-medium', onClose && 'pr-6')}>{title}</p>
                 <p className="text-body-xs text-foreground-secondary">{description}</p>
                 {progress !== undefined && (
-                    <ProgressBar value={progress} fillClassName="bg-action-primary" className="mt-2" />
+                    <div
+                        role="progressbar"
+                        aria-valuenow={Math.min(100, Math.max(0, Math.round(progress)))}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        className="mt-2"
+                    >
+                        <ProgressBar value={Math.min(100, Math.max(0, progress))} fillClassName="bg-action-primary" />
+                    </div>
                 )}
             </div>
         </Card>

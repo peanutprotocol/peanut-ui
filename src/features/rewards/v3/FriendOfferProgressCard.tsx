@@ -19,7 +19,7 @@ interface FriendOfferProgressCardProps {
  */
 export function FriendOfferProgressCard({ offer }: FriendOfferProgressCardProps) {
     const t = useReferralOfferTranslations('referralRewards')
-    const { compactMoney, calendarDay } = useRewardsFormat()
+    const { compactMoney, calendarDay, localCalendarDay } = useRewardsFormat()
     const { spentUsd, targetUsd, percent, timing } = friendOfferProgress(offer, Date.now())
 
     const rewardText = compactMoney(offer.rewardUsd)
@@ -37,17 +37,14 @@ export function FriendOfferProgressCard({ offer }: FriendOfferProgressCardProps)
             timing?.kind === 'tomorrow'
                 ? t('unlocksTomorrowPeriod')
                 : timing?.kind === 'day'
-                  ? t('unlocksOnDayPeriod', { day: calendarDay(timing.at) })
+                  ? t('unlocksOnDayPeriod', { day: localCalendarDay(timing.at) })
                   : t('unlocksSoonPeriod')
     } else {
         subtext = t('underReviewBody')
     }
 
     return (
-        <Card
-            className="w-full divide-y divide-dashed divide-border-default px-4 py-0"
-            data-testid="rewards-friend-offer"
-        >
+        <Card className="w-full px-4 py-0" data-testid="rewards-friend-offer">
             <div className="pb-3">
                 {offer.state === 'IN_PROGRESS' ? (
                     <DataRow

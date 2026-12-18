@@ -9,6 +9,7 @@ import type { MyFriendOffer } from '@/services/rewards'
 
 interface FriendOfferCardProps {
     offer: MyFriendOffer
+    nowMs?: number
     onClose: () => void
 }
 
@@ -16,11 +17,11 @@ interface FriendOfferCardProps {
  * Home attention card for an invited friend's $10 back progress: shows spend remaining toward the
  * first-spend target, locked unlock timing once reached, or pending review status; tap opens /rewards
  */
-export default function FriendOfferCard({ offer, onClose }: FriendOfferCardProps) {
+export default function FriendOfferCard({ offer, nowMs, onClose }: FriendOfferCardProps) {
     const t = useReferralOfferTranslations('home.carousel')
     const router = useRouter()
-    const { compactMoney, calendarDay } = useRewardsFormat()
-    const { spentUsd, targetUsd, remainingUsd, percent, timing } = friendOfferProgress(offer, Date.now())
+    const { compactMoney, calendarDay, localCalendarDay } = useRewardsFormat()
+    const { spentUsd, targetUsd, remainingUsd, percent, timing } = friendOfferProgress(offer, nowMs ?? Date.now())
 
     const rewardText = compactMoney(offer.rewardUsd)
     const targetText = compactMoney(targetUsd)
@@ -39,7 +40,7 @@ export default function FriendOfferCard({ offer, onClose }: FriendOfferCardProps
             timing?.kind === 'tomorrow'
                 ? t('friendOffer.lockedTomorrow', { reward: rewardText })
                 : timing?.kind === 'day'
-                  ? t('friendOffer.lockedDay', { reward: rewardText, day: calendarDay(timing.at) })
+                  ? t('friendOffer.lockedDay', { reward: rewardText, day: localCalendarDay(timing.at) })
                   : t('friendOffer.lockedSoon', { reward: rewardText })
         description = t('friendOffer.lockedDesc', { target: targetText })
     } else {
