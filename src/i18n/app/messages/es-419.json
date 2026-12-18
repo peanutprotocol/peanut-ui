@@ -2260,15 +2260,15 @@
             "navTitle": "Obtener tarjeta",
             "lookingUpTitle": "Buscándote…",
             "lookingUpBody": "Nos estamos ubicando.",
-            "availableTitle": "Ya estás dentro. Falta un paso.",
-            "fundingBody": "Necesitas al menos USD 10 en tu saldo de Peanut para obtener tu tarjeta. La tarjeta es gratis y el dinero sigue siendo tuyo para gastarlo con ella.",
+            "availableTitle": "Continúa con tu solicitud de tarjeta",
+            "fundingBody": "Cuando tu saldo llegue a USD 10, podrás continuar con tu solicitud. La aprobación depende de la revisión del emisor.",
             "balanceUnavailable": "Saldo no disponible, reintentando.",
-            "fundedBody": "Tu saldo ya alcanza. Continúa para pedir tu tarjeta.",
+            "fundedBody": "Tu saldo alcanza el mínimo. El emisor revisará tu solicitud.",
             "addFunds": "Agregar dinero",
             "issuedTitle": "Conoce tu Peanut Card.",
             "issuedBody": "Está lista para pagos en línea y sin contacto.",
             "viewCard": "Ver tarjeta",
-            "fundingBodyGap": "Tu tarjeta necesita {minimum} en tu saldo. Tienes {balance}, así que agrega {gap}. El dinero sigue siendo tuyo."
+            "fundingBodyGap": "Tienes {balance}. Agrega {gap} para llegar a {minimum}. El dinero sigue siendo tuyo. El emisor aún debe aprobar tu solicitud."
         },
         "addressStep": {
             "required": "Para continuar con la solicitud de tu tarjeta, agrega tu dirección de residencia.",
@@ -5385,6 +5385,7 @@
             "revokedBody": "Lo que envíen a esos datos vuelve a quien lo mandó. Avisa a quien te paga que deje de usarlos y escribe a soporte para reemplazarlos.",
             "revokedCta": "Contactar soporte",
             "topUpCta": "Ingresar {currency} de otra forma",
+            "achPushOnly": "Envía el dinero desde tu banco o app (push). Otras apps no pueden usar estos datos para retirar dinero por ACH (pull).",
             "referenceRequired": "Cada transferencia necesita esta referencia.",
             "termsToggle": "Límites y comisiones",
             "residenceCta": "Actualizar residencia",

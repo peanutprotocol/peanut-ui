@@ -2260,15 +2260,15 @@
             "navTitle": "Get a card",
             "lookingUpTitle": "Looking you up…",
             "lookingUpBody": "Checking your badges.",
-            "availableTitle": "You're in. One step left.",
-            "fundingBody": "You need at least $10 in your Peanut balance to get your card. The card is free, and the money stays yours to spend with it.",
+            "availableTitle": "Continue your card application",
+            "fundingBody": "Once your balance reaches $10, you can continue your application. Approval is still subject to issuer review.",
             "balanceUnavailable": "Balance unavailable, retrying.",
-            "fundedBody": "Your balance covers it. Continue to request your card.",
+            "fundedBody": "Your balance meets the minimum. The issuer will review your application.",
             "addFunds": "Add money",
             "issuedTitle": "Meet your Peanut card.",
             "issuedBody": "It’s ready for online and contactless payments.",
             "viewCard": "View card",
-            "fundingBodyGap": "Your card needs {minimum} in your balance. You have {balance}, so add {gap}. The money stays yours."
+            "fundingBodyGap": "Add {gap} to bring your balance from {balance} to {minimum}. The money stays yours. The issuer still needs to approve your application."
         },
         "addressStep": {
             "required": "To continue your card application, add your home address.",
@@ -5385,6 +5385,7 @@
             "revokedBody": "Anything sent to them is returned to the sender. Tell anyone who pays you to stop using them, then contact support to have them replaced.",
             "revokedCta": "Contact support",
             "topUpCta": "Add {currency} instead",
+            "achPushOnly": "Send money from your bank or app (push). Other platforms can't pull money from these details by ACH.",
             "referenceRequired": "Every transfer needs this reference.",
             "termsToggle": "Limits and fees",
             "residenceCta": "Update residence",
