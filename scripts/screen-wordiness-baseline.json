@@ -100,7 +100,7 @@
         "features/pix/components/PixVerifyScreen.tsx": 83,
         "features/rates-fees/FeesScheduleView.tsx": 85,
         "features/rates-fees/RatesAndFeesScreen.tsx": 105,
-        "features/rewards/v3/FriendSheet.tsx": 113,
+        "features/rewards/v3/FriendSheet.tsx": 112,
         "features/rewards/v3/RewardsHowItWorksSheet.tsx": 79,
         "features/rewards/v3/RewardsSeasonSheet.tsx": 76,
         "features/rewards/v3/RewardsV3Screen.tsx": 100,

@@ -5891,7 +5891,7 @@
         "seasonEarlierFriends": "Quem entrou antes também conta se ainda não gastou {firstSpend} ou {secondSpend}.",
         "seasonEarlierFriendsSingle": "Quem entrou antes também conta se ainda não gastou {spend}.",
         "seasonEligibilityNote": "Disponível para amigos verificados na América Latina, nos EUA e na UE, até 10 amigos por ano.",
-        "ineligiblePreSeason": "Não se qualifica para esta temporada. Já gastou mais de {maxSpend} antes do início dela.",
+        "ineligiblePreSeason": "Não se qualifica para esta temporada. Já gastou pelo menos {maxSpend} antes do início dela.",
         "ineligibleRegion": "As recompensas não estão disponíveis neste país nesta temporada.",
         "ineligiblePaidLimit": "Você atingiu o limite de 10 amigos neste ano. Essa pessoa ainda pode receber {friendReward}.",
         "ineligibleWindowClosed": "O prazo de gastos desta temporada terminou em {day}.",

@@ -5891,7 +5891,7 @@
         "seasonEarlierFriends": "此前加入的好友若尚未消费满 {firstSpend} 或 {secondSpend}，同样计入。",
         "seasonEarlierFriendsSingle": "此前加入的好友若尚未消费满 {spend}，同样计入。",
         "seasonEligibilityNote": "适用于拉丁美洲、美国和欧盟地区已完成身份验证的好友，每年最多 10 位。",
-        "ineligiblePreSeason": "不符合本季条件。在活动开始前消费已超过 {maxSpend}。",
+        "ineligiblePreSeason": "不符合本季条件。在活动开始前消费已满 {maxSpend}。",
         "ineligibleRegion": "本季奖励暂不支持该国家或地区。",
         "ineligiblePaidLimit": "你今年已达到 10 位好友上限。该好友仍可获得 {friendReward} 奖励。",
         "ineligibleWindowClosed": "本季消费统计已于 {day} 截止。",

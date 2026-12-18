@@ -790,7 +790,7 @@ describe('people invited', () => {
     })
 
     it.each([
-        ['PRE_SEASON_PASSED', 'Does not qualify for this season. Already spent over $250 before the season started.'],
+        ['PRE_SEASON_PASSED', 'Does not qualify for this season. Already reached $250 before the season started.'],
         ['UNSUPPORTED_REGION', 'Rewards are not available in this country this season.'],
         ['PAID_FRIEND_LIMIT', 'You reached the 10-friend limit for this year. This friend can still earn $10 back.'],
         ['SPEND_WINDOW_CLOSED', 'The spend window for this season ended on 6 Feb.'],
