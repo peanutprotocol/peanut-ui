@@ -31,6 +31,16 @@ describe('LocaleSwitcher', () => {
         expect(mockedPersist).toHaveBeenCalledWith('zh-Hans')
     })
 
+    it('switches from /zh-hans to English via /lp so signed-in users are not bounced to /home', () => {
+        pathname = '/zh-hans'
+        render(<LocaleSwitcher locale="zh-hans" label="语言" />)
+        fireEvent.click(screen.getByRole('button', { name: /^语言:/ }))
+        const option = screen.getByRole('link', { name: 'English' })
+        expect(option).toHaveAttribute('href', '/lp')
+        fireEvent.click(option)
+        expect(mockedPersist).toHaveBeenCalledWith('en')
+    })
+
     it('persists the picked locale so the app cookie stops being stale', () => {
         fireEvent.click(openAndGetOption())
 
