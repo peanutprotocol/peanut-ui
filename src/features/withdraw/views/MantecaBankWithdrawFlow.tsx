@@ -484,8 +484,8 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         refetch: refetchCurrency,
     } = useCurrency(selectedCountry?.currency ?? null)
 
-    // validates withdrawal against user's limits
-    // currency comes from country config - hook normalizes it internally
+    // validates withdrawal against user's limits — pass local amount + sell rate so
+    // USD per-tx caps and local-currency monthly limits are never compared in different units
     const limitsValidation = useLimitsValidation({
         flowType: 'offramp',
         amount: usdAmount,
