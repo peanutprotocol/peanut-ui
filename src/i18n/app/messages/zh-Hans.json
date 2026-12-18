@@ -2127,7 +2127,7 @@
         "terms": {
             "title": "接受条款",
             "description": "请查看并接受",
-            "issuerPrivacyPolicy": "Third National 隐私政策",
+            "issuerPrivacyPolicy": "{issuer} 隐私政策",
             "esign": "我接受<link>电子签名同意书</link>",
             "cardTermsIssuer": "我接受<terms>{partner} 卡条款</terms>以及<privacy>发卡机构隐私政策</privacy>",
             "accuracy": "我证明所提供的信息准确无误，并将遵守与我的 {partner} Spend Card 相关的所有规则和要求。",
@@ -5425,12 +5425,12 @@
             "mantecaAr": "{brand} 处理本地付款和货币兑换",
             "mantecaBr": "{brand} 处理本地付款和货币兑换",
             "rhino": "{brand} 在不同网络之间转移你的加密货币",
-            "thirdNational": "由 Third National 发行和结算",
+            "thirdNational": "由 {issuer} 发行和结算",
             "aveniaBr": "{brand} 处理本地付款和货币兑换"
         },
         "peanutRole": "Peanut 提供自托管钱包软件，不提供转账服务。",
-        "cardRelationship": "你根据卡片条款与 Third National 有直接关系。",
-        "cardRelationshipProspective": "当你接受卡片条款时，你与 Third National 有直接关系。",
+        "cardRelationship": "你根据卡片条款与 {issuer} 有直接关系。",
+        "cardRelationshipProspective": "当你接受卡片条款时，你与 {issuer} 有直接关系。",
         "peanutRoleCard": "Peanut 制作钱包应用。它不是发卡机构，也不是贷款方。",
         "termsName": {
             "bridgeUs": "Bridge 美国条款",
@@ -5797,8 +5797,8 @@
             },
             "thirdNational": {
                 "title": "Peanut Card",
-                "body": "由 Third National 发行。{brand} 负责管理该计划，并非银行。",
-                "detail": "Peanut Card 由 Third National 发行，该公司在波多黎各持牌，并获 Visa 授权。{brand} 是我们的卡计划合作伙伴，负责管理该计划，并非银行。他们仅处理你的卡支付，并承担相应的美国义务。"
+                "body": "由 {issuer} 发行。{brand} 负责管理该计划，并非银行。",
+                "detail": "Peanut Card 由 {issuer} 发行，该公司在波多黎各持牌，并获 Visa 授权。{brand} 是我们的卡计划合作伙伴，负责管理该计划，并非银行。他们仅处理你的卡支付，并承担相应的美国义务。"
             },
             "rhino": {
                 "title": "跨网络加密货币",

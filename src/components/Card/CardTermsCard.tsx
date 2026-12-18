@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import Card from '@/components/Global/Card'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { ProviderRow } from '@/components/Provider/ProviderRow'
+import { CARD_ISSUER_NAME } from '@/constants/providers.consts'
 import { toMarketingLocale } from '@/i18n/localeBridge'
 import { cardTermsLinksFor } from '@/utils/card-terms.utils'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
@@ -35,7 +36,7 @@ export function CardTermsCard({ isUsResident }: { isUsResident: boolean }) {
         {
             id: 'issuer_privacy',
             href: links.issuerPrivacy,
-            label: tTerms('issuerPrivacyPolicy'),
+            label: tTerms('issuerPrivacyPolicy', { issuer: CARD_ISSUER_NAME }),
         },
         ...(isUsResident
             ? [

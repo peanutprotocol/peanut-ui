@@ -2127,7 +2127,7 @@
         "terms": {
             "title": "Aceptar términos",
             "description": "Revisa y acepta",
-            "issuerPrivacyPolicy": "Política de privacidad de Third National",
+            "issuerPrivacyPolicy": "Política de privacidad de {issuer}",
             "esign": "Acepto el <link>Consentimiento E-Sign</link>",
             "cardTermsIssuer": "Acepto los <terms>Términos de la tarjeta {partner}</terms>, y la <privacy>Política de privacidad del emisor</privacy>",
             "accuracy": "Certifico que la información que proporcioné es correcta y que cumpliré todas las reglas y requisitos relacionados con mi tarjeta {partner} Spend.",
@@ -5425,12 +5425,12 @@
             "mantecaAr": "{brand} se encarga del pago local y de la conversión de moneda",
             "mantecaBr": "{brand} se encarga del pago local y de la conversión de moneda",
             "rhino": "{brand} mueve tu cripto entre redes",
-            "thirdNational": "Third National emite y liquida",
+            "thirdNational": "{issuer} emite y liquida",
             "aveniaBr": "{brand} se encarga del pago local y de la conversión de moneda"
         },
         "peanutRole": "Peanut proporciona el software de billetera autocustodiada, no el servicio de transferencia.",
-        "cardRelationship": "Tienes una relación directa con Third National bajo los términos de la tarjeta.",
-        "cardRelationshipProspective": "Cuando aceptes los términos de la tarjeta, tu relación será directamente con Third National.",
+        "cardRelationship": "Tienes una relación directa con {issuer} bajo los términos de la tarjeta.",
+        "cardRelationshipProspective": "Cuando aceptes los términos de la tarjeta, tu relación será directamente con {issuer}.",
         "peanutRoleCard": "Peanut desarrolla la app de billetera. No es el emisor de la tarjeta ni un prestamista.",
         "termsName": {
             "bridgeUs": "Términos de Bridge para EE. UU.",
@@ -5797,8 +5797,8 @@
             },
             "thirdNational": {
                 "title": "Peanut Card",
-                "body": "Emitida por Third National. {brand} gestiona el programa y no es un banco.",
-                "detail": "La Peanut Card es emitida por Third National, con licencia en Puerto Rico, bajo licencia de Visa. {brand}, nuestro socio del programa de la tarjeta, gestiona el programa y no es un banco. Gestionan solo tus pagos con tarjeta, según sus obligaciones en EE. UU."
+                "body": "Emitida por {issuer}. {brand} gestiona el programa y no es un banco.",
+                "detail": "La Peanut Card es emitida por {issuer}, con licencia en Puerto Rico, bajo licencia de Visa. {brand}, nuestro socio del programa de la tarjeta, gestiona el programa y no es un banco. Gestionan solo tus pagos con tarjeta, según sus obligaciones en EE. UU."
             },
             "rhino": {
                 "title": "Cripto entre redes",
