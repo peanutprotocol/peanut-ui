@@ -3,6 +3,7 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createEvent, fireEvent, render, screen, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
+import { ToastProvider } from '@/components/0_Bruddle/Toast'
 import type { RewardsResponse } from '@/services/rewards'
 import en from '@/i18n/app/messages/en.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
@@ -82,9 +83,11 @@ const client = () => new QueryClient({ defaultOptions: { queries: { retry: false
 function renderRoute(data: RewardsResponse, Route = RewardsRoute) {
     mockGetRewards.mockResolvedValue(data)
     return renderWithIntl(
-        <QueryClientProvider client={client()}>
-            <Route />
-        </QueryClientProvider>
+        <ToastProvider>
+            <QueryClientProvider client={client()}>
+                <Route />
+            </QueryClientProvider>
+        </ToastProvider>
     )
 }
 
@@ -186,9 +189,9 @@ describe('rewards-v3-example', () => {
         expect(within(balance).getByText('$30.00')).toBeInTheDocument()
         expect(within(balance).getByText('$20.00 expires 4 Mar')).toBeInTheDocument()
         expect(within(balance).getByText('To spend on card or QR')).toBeInTheDocument()
-        expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until 7 Jan')
+        expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad season30 Nov to 7 Jan')
 
-        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Next: $250.00 spent → +$10.00')
+        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Next: $250 spent → +$10')
         expect(screen.getByTestId('rewards-friend-mia')).toBeInTheDocument()
         expect(screen.getByTestId('rewards-friend-tom')).toBeInTheDocument()
         expect(screen.queryByTestId('rewards-friend-ben')).not.toBeInTheDocument()
@@ -202,10 +205,10 @@ describe('rewards-v3-example', () => {
         expect(within(balance).getByText('$42.40')).toBeInTheDocument()
     })
 
-    it('keeps the season block amount-free: name, end date, no step amounts from config', async () => {
+    it('keeps the season block amount-free when sharer market is unknown: name, date range, no step amounts', async () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         const season = await screen.findByTestId('rewards-season')
-        expect(season.textContent).toContain('Invite until 7 Jan')
+        expect(season.textContent).toContain('30 Nov to 7 Jan')
         expect(season.textContent).not.toMatch(/\$/)
     })
 
@@ -220,13 +223,12 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         fireEvent.click(await screen.findByTestId('rewards-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByText('Spent $100 or more')).toBeInTheDocument()
-        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250.00 spent+$10.00')
+        expect(within(sheet).getByText('Active · spent $100 or more')).toBeInTheDocument()
+        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250 spent+$10')
         // the avatar wears the same ring and active dot as the row
         expect(within(sheet).getByTestId('friend-progress-ring')).toBeInTheDocument()
         expect(within(sheet).getByRole('img', { name: 'Active' })).toBeInTheDocument()
-        // next to the next step, what was earned is a row as on main ("Earned" and the amount), not the sentence
-        expect(sheet).toHaveTextContent('Earned$20.00')
+        expect(sheet).toHaveTextContent('$20 for $100 spentAvailable')
         expect(within(sheet).queryByTestId('rewards-friend-earned')).not.toBeInTheDocument()
         expect(sheet).not.toHaveTextContent('this season')
         expect(within(sheet).queryByText('Pending')).not.toBeInTheDocument()
@@ -236,11 +238,13 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         fireEvent.click(await screen.findByTestId('rewards-friend-mia'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByText('Spent $100 or more')).toBeInTheDocument()
-        expect(within(sheet).getByText('$20.00 reward')).toBeInTheDocument()
+        expect(within(sheet).getByText('Active · spent $100 or more')).toBeInTheDocument()
+        expect(within(sheet).getByText('$20 reward')).toBeInTheDocument()
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
         const review = within(sheet).getByTestId('rewards-friend-under-review')
-        expect(review.textContent).toBe('This reward needs a closer look. Nothing to do for now.')
+        expect(review.textContent).toBe(
+            'We are reviewing this reward. No action needed, and we will notify you once it unlocks.'
+        )
         expect(review.textContent).not.toMatch(/day|hour/i)
     })
 
@@ -273,8 +277,8 @@ describe('rewards-v3-example', () => {
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$30.00')).toBeInTheDocument()
         expect(within(balance).getByTestId('rewards-expiry')).toHaveTextContent('$20.00 expires 4 Mar')
-        expect(screen.getByTestId('rewards-earned')).toHaveTextContent('Earned so far$113.18')
-        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Next: $250.00 spent → +$10.00')
+        expect(screen.getByTestId('rewards-earned')).toHaveTextContent('Earned so far$20 pending review$113.18')
+        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Next: $250 spent → +$10')
     })
 
     it('with the ios money switch off shows handle, status and the "Pending" badge only: no dollars, band or next step', async () => {
@@ -282,7 +286,7 @@ describe('rewards-v3-example', () => {
         mockIosShowsMoney = false
         renderRoute(REWARDS_EXAMPLE)
         await screen.findByTestId('rewards-balance')
-        expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until 7 Jan')
+        expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad season30 Nov to 7 Jan')
         expect(within(screen.getByTestId('rewards-friend-sam')).getByText('Active')).toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-friend-mia')).queryByText('Pending')).not.toBeInTheDocument()
         // the screen title is "Rewards" on ios too (Kush, 9 dec 2026); nothing under it names a reward or money
@@ -383,6 +387,11 @@ describe('rewards-v3 fixture views', () => {
             'rewards-v3-your-circle-list',
             'rewards-v3-friends-page',
             'rewards-v3-legacy-history-sheet',
+            'rewards-v3-ux-friends',
+            'rewards-v3-ux-sheet-locked',
+            'rewards-v3-ux-sheet-share',
+            'rewards-v3-ux-sheet-presweep',
+            'rewards-v3-ux-sheet-ineligible',
         ])
     })
 
@@ -438,7 +447,7 @@ describe('circle of friends on /rewards/friends', () => {
         fireEvent.click(await screen.findByTestId('rewards-circle-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
         expect(sheet).toHaveTextContent('sam')
-        expect(sheet).toHaveTextContent('Spent $100 or more')
+        expect(sheet).toHaveTextContent('Active · spent $100 or more')
     })
 
     it("opens the friend's profile from the sheet's row, and closes the sheet", async () => {
@@ -612,7 +621,7 @@ describe('dates', () => {
         )
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText(/^\$20.00 expires 4 Mar$/)).toBeInTheDocument()
-        expect(screen.getByTestId('rewards-season').textContent).toContain('Invite until 7 Jan')
+        expect(screen.getByTestId('rewards-season').textContent).toContain('30 Nov to 7 Jan')
     })
 
     // pt-BR's short month ends in its own period, which must not double the sentence's
@@ -626,7 +635,7 @@ describe('dates', () => {
             </NextIntlClientProvider>
         )
         const season = await screen.findByTestId('rewards-season')
-        expect(season.textContent).toBe('Temporada NavidadConvide até 7 jan')
+        expect(season.textContent).toBe('Temporada Navidad30 nov a 7 jan')
     })
 })
 
@@ -647,11 +656,12 @@ describe('rewards-v3-new-inviter', () => {
 })
 
 describe('rewards-v3-in-review', () => {
-    it('shows the pending Reward only in the history sheet, not on the balance card or the friend row', async () => {
+    it('keeps the balance card free of Pending while surfacing Pending on the friend row and in history', async () => {
         renderRoute(REWARDS_ONE_IN_REVIEW)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$0.00')).toBeInTheDocument()
-        expect(screen.queryByText('Pending')).not.toBeInTheDocument()
+        expect(within(balance).queryByText('Pending')).not.toBeInTheDocument()
+        expect(within(screen.getByTestId('rewards-friend-mia')).getByText('Pending')).toBeInTheDocument()
         fireEvent.click(screen.getByTestId('rewards-earned'))
         expect(within(await screen.findByTestId('rewards-history-sheet')).getAllByText('Pending')).toHaveLength(1)
     })
@@ -803,7 +813,7 @@ describe('/rewards/friends', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT, RewardsFriendsRoute)
         fireEvent.click(await screen.findByTestId('rewards-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250.00 spent+$10.00')
+        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250 spent+$10')
     })
 
     it('reads the GET /rewards answer rewards already cached, with no loader and no second fetch', async () => {
