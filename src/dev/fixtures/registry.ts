@@ -4687,6 +4687,7 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
         },
         completeResponses: ['GET /rewards'],
     },
