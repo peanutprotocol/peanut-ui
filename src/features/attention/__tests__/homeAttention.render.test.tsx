@@ -28,6 +28,10 @@ jest.mock('../registry', () => {
 jest.mock('@/hooks/useActivationStatus', () => ({
     useActivationStatus: () => ({ onboarding: mockOnboarding, isLoading: false, isActivated: false }),
 }))
+jest.mock('next/navigation', () => ({
+    useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }),
+    usePathname: () => '/home',
+}))
 jest.mock('posthog-js', () => ({
     __esModule: true,
     default: { capture: jest.fn() },
@@ -276,5 +280,41 @@ describe('the backup passkey card and the device', () => {
         onePasskey({ deviceType: 'web', isNative: false })
         await mount()
         expect(screen.queryByTestId('zone-backup-passkey')).not.toBeInTheDocument()
+    })
+})
+
+describe('friend-side $10 back card in Home attention zone', () => {
+    const offer = {
+        inviterHandle: 'kush',
+        spentUsd: 64,
+        targetUsd: 100,
+        rewardUsd: 10,
+        spendEndDate: '2027-02-06',
+        state: 'IN_PROGRESS' as const,
+        unlocksAt: null,
+    }
+
+    test('shows FriendOfferCard when onboarding is done and hides it for 7 days on close', async () => {
+        mockOnboarding = onboarding({ firstPaymentDone: true, step: 'completed' })
+        mockState = state({ activated: true, invitesSent: 0, myFriendOffer: offer })
+        await mount()
+        expect(screen.getByText('$10 back on first $100')).toBeInTheDocument()
+        expect(screen.getByText('Spend $36 more on card or QR by 6 Feb')).toBeInTheDocument()
+        expect(screen.queryByTestId('zone-invite')).not.toBeInTheDocument()
+
+        await act(async () => {
+            screen.getByRole('button', { name: /Close/i }).click()
+        })
+        expect(screen.queryByText('$10 back on first $100')).not.toBeInTheDocument()
+        // once snoozed, the next attention zone card takes the slot
+        expect(screen.getByTestId('zone-invite')).toBeInTheDocument()
+    })
+
+    test('yields to the T2 checklist while onboarding is still active', async () => {
+        mockOnboarding = onboarding({ firstPaymentDone: false, step: 'first_payment' })
+        mockState = state({ activated: false, myFriendOffer: offer })
+        await mount()
+        expect(screen.getByTestId('zone-checklist')).toBeInTheDocument()
+        expect(screen.queryByText('$10 back on first $100')).not.toBeInTheDocument()
     })
 })

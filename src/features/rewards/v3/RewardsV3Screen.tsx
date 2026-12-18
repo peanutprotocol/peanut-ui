@@ -26,6 +26,7 @@ import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
 import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
+import { FriendOfferProgressCard } from './FriendOfferProgressCard'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { LastSeasonSheet } from './LastSeasonSheet'
@@ -39,13 +40,14 @@ import { RewardsSeasonSheet } from './RewardsSeasonSheet'
 import {
     balanceExpiry,
     earnedLastSeasonRow,
-    friendRewardTotals,
+    earnedSoFarSubtitle,
     REWARDS_FRIENDS_PREVIEW,
     rewardHistoryRows,
     rewardsEmpty,
     rewardsOfferStopped,
     rewardsShowMoney,
     rewardsSpendUsd,
+    sortInvitedFriends,
     type RewardHistoryRow,
 } from './rewardsView'
 import { useRewards } from './useRewards'
@@ -61,7 +63,7 @@ const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFrien
 export function RewardsV3Screen() {
     const t = useReferralOfferTranslations('referralRewards')
     const offerLive = useReferralOfferForMe()
-    const { money, lastUsableDay } = useRewardsFormat()
+    const { money, compactMoney, calendarDay, lastUsableDay } = useRewardsFormat()
     const modals = useModalsContextOptional()
     const { triggerHaptic } = useAppHaptic()
     const { user } = useAuth()
@@ -97,11 +99,28 @@ export function RewardsV3Screen() {
     // the empty card shows the offer only where it runs: the sharer's own market, as the share text decides
     const showsOffer = showMoney && !offerStopped && sharerSeesReferralOffer(user?.residence, offerLive)
     const offerCard = empty && showsOffer ? data.season : null
+    const earnedSubtitle = earnedSoFarSubtitle(data.balance, data.rewards, Date.now())
+    const earnedSubtitleText = earnedSubtitle
+        ? earnedSubtitle.key === 'earnedUnlocksDay'
+            ? t('earnedUnlocksDay', {
+                  amount: compactMoney(earnedSubtitle.amountUsd),
+                  day: calendarDay(earnedSubtitle.at),
+              })
+            : t(earnedSubtitle.key, { amount: compactMoney(earnedSubtitle.amountUsd) })
+        : undefined
+    const showEarnedRow =
+        !empty &&
+        showMoney &&
+        (data.earnedSoFarUsd > 0 || data.balance.lockedUsd > 0 || data.balance.inReviewUsd > 0 || !!openHistory)
+    const sortedFriends =
+        showMoney && !noSteps ? sortInvitedFriends(data.friends, data.rewards, data.season?.id) : data.friends
+    const myFriendOffer = showMoney && !offerStopped ? (data.myFriendOffer ?? null) : null
     // the season sheet is all money, so ios gets the row without it
     const seasonRow = (
         <RewardsSeasonRow
             season={data.season}
             offerStopped={offerStopped}
+            showsOffer={showsOffer}
             onOpen={showMoney ? () => setSeasonOpen(true) : undefined}
         />
     )
@@ -123,6 +142,7 @@ export function RewardsV3Screen() {
                 <div className="flex flex-col gap-6">
                     {offerCard ? (
                         <div className="flex flex-col gap-4">
+                            {myFriendOffer && <FriendOfferProgressCard offer={myFriendOffer} />}
                             <RewardsOfferCard
                                 offer={{
                                     ...offer,
@@ -144,6 +164,7 @@ export function RewardsV3Screen() {
                         </div>
                     ) : (
                         <div className="flex flex-col gap-4">
+                            {myFriendOffer && <FriendOfferProgressCard offer={myFriendOffer} />}
                             <Card
                                 className="flex flex-col items-center gap-4 p-6 text-center"
                                 data-testid="rewards-balance"
@@ -192,11 +213,12 @@ export function RewardsV3Screen() {
                                 )}
                             </Card>
                             {/* everything peanut ever paid the user; its tap opens the history (decision D2) */}
-                            {!empty && showMoney && (data.earnedSoFarUsd > 0 || openHistory) && (
+                            {showEarnedRow && (
                                 <ListItem
                                     data-testid="rewards-earned"
                                     leading={<IconBubble {...CONCEPT_ICONS.rewards} size="s" />}
                                     title={t('earnedSoFar')}
+                                    body={earnedSubtitleText}
                                     trailing={
                                         <span className="text-body-m-semibold">{money(data.earnedSoFarUsd)}</span>
                                     }
@@ -226,7 +248,9 @@ export function RewardsV3Screen() {
                                 </span>
                             </Link>
                             <InvitedFriendsList
-                                friends={data.friends.slice(0, REWARDS_FRIENDS_PREVIEW)}
+                                friends={sortedFriends.slice(0, REWARDS_FRIENDS_PREVIEW)}
+                                rewards={data.rewards}
+                                seasonId={data.season?.id}
                                 showMoney={showMoney}
                                 offerStopped={noSteps}
                                 onSelect={setFriend}
@@ -238,7 +262,8 @@ export function RewardsV3Screen() {
 
             <FriendSheet
                 friend={friend}
-                totals={friend ? friendRewardTotals(friend.id, data.rewards) : null}
+                rewards={data.rewards}
+                season={data.season}
                 showMoney={showMoney}
                 offerStopped={noSteps}
                 onClose={() => setFriend(null)}

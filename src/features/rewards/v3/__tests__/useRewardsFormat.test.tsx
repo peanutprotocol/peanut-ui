@@ -23,6 +23,14 @@ describe('useRewardsFormat money', () => {
         // both decimals stay
         expect(result.current.money(10)).toBe('$10.00')
     })
+
+    it.each(LOCALES)('%s prints compact dollars without trailing .00 for whole amounts', (locale) => {
+        const { result } = renderHook(() => useRewardsFormat(), { wrapper: inLocale(locale) })
+        expect(result.current.compactMoney(10)).toBe('$10')
+        expect(result.current.compactMoney(1000)).toBe('$1,000')
+        expect(result.current.compactMoney(36.5)).toBe('$36.50')
+        expect(result.current.compactMoney(9.12)).toBe('$9.12')
+    })
 })
 
 describe('useRewardsFormat calendarDay', () => {

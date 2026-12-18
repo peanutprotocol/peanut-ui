@@ -12,6 +12,7 @@ import { CAROUSEL_CLOSE_BUTTON_POSITION, CAROUSEL_CLOSE_ICON_SIZE } from '@/cons
 import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { Card } from '@/components/0_Bruddle/Card'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
+import ProgressBar from '@/components/0_Bruddle/ProgressBar'
 import { CONCEPT_ICONS, type Concept } from '@/components/0_Bruddle/conceptIcons'
 
 interface CarouselCTAProps {
@@ -20,6 +21,8 @@ interface CarouselCTAProps {
     concept?: Concept
     title: string | React.ReactNode
     description: string | React.ReactNode
+    /** optional 0-100 progress bar rendered below the description */
+    progress?: number
     logo?: StaticImageData
     logoSize?: number
     mascotPose?: MascotPose
@@ -34,6 +37,7 @@ interface CarouselCTAProps {
 const CarouselCTA = ({
     title,
     description,
+    progress,
     icon,
     concept,
     onClose,
@@ -145,6 +149,9 @@ const CarouselCTA = ({
                 {/* the close button sits over the top-right corner; a title long enough to reach it wraps first */}
                 <p className={twMerge('font-medium', onClose && 'pr-6')}>{title}</p>
                 <p className="text-body-xs text-foreground-secondary">{description}</p>
+                {progress !== undefined && (
+                    <ProgressBar value={progress} fillClassName="bg-action-primary" className="mt-2" />
+                )}
             </div>
         </Card>
     )

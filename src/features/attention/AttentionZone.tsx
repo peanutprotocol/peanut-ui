@@ -1,12 +1,17 @@
 'use client'
 
-import { Component, Suspense, useEffect, useRef, type ErrorInfo, type ReactNode } from 'react'
+import { Component, Suspense, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
 import * as Sentry from '@sentry/nextjs'
 import { useTranslations } from 'next-intl'
+import { REFERRAL_V3_IOS_SHOWS_MONEY } from '@/constants/referral-v3.consts'
+import { rewardsShowMoney } from '@/features/rewards/v3/rewardsView'
 import { recoverFromChunkError } from '@/utils/chunk-error-recovery'
+import { useNativePlatform } from '@/utils/native-platform'
 import { useAttentionOptional, type AttentionContextValue } from './AttentionProvider'
 import { ZONE_SURFACES } from './zoneSurfaces'
 import { AttentionFlowHost } from './surfaces/AttentionFlowHost'
+import FriendOfferCard from './surfaces/zone/FriendOfferCard'
+import { friendOfferVersion, isFriendOfferSnoozed, snoozeFriendOffer } from './surfaces/zone/friendOfferSnooze'
 import type { AskId } from './types'
 
 /**
@@ -29,24 +34,61 @@ export function HomeAttention() {
 
 function ZoneHost({ attention }: { attention: AttentionContextValue }) {
     const t = useTranslations('home.attention')
-    const { decision, state, openedZone, crashed, acted, action, dismissed, snoozed } = attention
+    const { decision, state, asks, openedZone, crashed, acted, action, dismissed, snoozed } = attention
+    const { isIOSNative } = useNativePlatform()
+    const [dismissedOfferVersion, setDismissedOfferVersion] = useState<string | null>(null)
+    const [offerCrashed, setOfferCrashed] = useState(false)
     const pick = decision.zone
     const id = pick?.id ?? null
     const Surface = id ? ZONE_SURFACES[id] : undefined
+    const pickTier = id ? asks.find((ask) => ask.id === id)?.tier : undefined
+    const offer =
+        rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY) && !offerCrashed
+            ? (state.myFriendOffer ?? null)
+            : null
+    const offerVersion = offer ? friendOfferVersion(offer) : null
+    // T1/T2 anchors (critical asks and the getting-started checklist) hold Home; once clear, an active
+    // invited-friend $10 back offer takes the single zone card until completed or snoozed
+    const showFriendOffer =
+        !!offer &&
+        !!offerVersion &&
+        dismissedOfferVersion !== offerVersion &&
+        !isFriendOfferSnoozed(state.userId, offerVersion, state.now) &&
+        (!pick || (pickTier !== undefined && pickTier > 2))
 
     const warnedFor = useRef<AskId | null>(null)
     useEffect(() => {
-        if (!id || Surface || warnedFor.current === id) return
+        if (showFriendOffer || !id || Surface || warnedFor.current === id) return
         warnedFor.current = id
         Sentry.captureMessage(`attention: no zone surface registered for ${id}`, {
             level: 'error',
             tags: { feature: 'attention' },
         })
-    }, [id, Surface])
+    }, [showFriendOffer, id, Surface])
 
     useEffect(() => {
-        if (id && Surface) openedZone(id)
-    }, [id, Surface, openedZone])
+        if (!showFriendOffer && id && Surface) openedZone(id)
+    }, [showFriendOffer, id, Surface, openedZone])
+
+    if (showFriendOffer && offer && offerVersion) {
+        return (
+            <section aria-label={t('label')} data-testid="home-attention" className="flex flex-col gap-2">
+                <ZoneBoundary
+                    key={`${state.userId}:friend-offer`}
+                    askId="rewards"
+                    onCrash={() => setOfferCrashed(true)}
+                >
+                    <FriendOfferCard
+                        offer={offer}
+                        onClose={() => {
+                            snoozeFriendOffer(state.userId, offerVersion, Date.now())
+                            setDismissedOfferVersion(offerVersion)
+                        }}
+                    />
+                </ZoneBoundary>
+            </section>
+        )
+    }
 
     if (!id || !Surface || !pick) return null
     return (

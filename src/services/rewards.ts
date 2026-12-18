@@ -2,10 +2,45 @@ import type { paths } from '@/types/api.generated'
 import { decodeApiResponseOrThrow, openApiDecoder } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
 
-export type RewardsResponse = paths['/rewards']['get']['responses'][200]['content']['application/json']
+type BaseRewardsResponse = paths['/rewards']['get']['responses'][200]['content']['application/json']
+
+// backwards-compatible optional fields served by the paired backend PR; older apis omit them
+export type FriendEligibility =
+    | 'ELIGIBLE'
+    | 'ALL_STEPS_DONE'
+    | 'PRE_SEASON_PASSED'
+    | 'UNSUPPORTED_REGION'
+    | 'PAID_FRIEND_LIMIT'
+    | 'SPEND_WINDOW_CLOSED'
+    | 'NOT_ELIGIBLE'
+
+export type FriendOfferState = 'IN_PROGRESS' | 'LOCKED' | 'IN_REVIEW'
+
+export interface MyFriendOffer {
+    inviterHandle: string
+    spentUsd: number
+    targetUsd: number
+    rewardUsd: number
+    spendEndDate: string
+    state: FriendOfferState
+    unlocksAt: string | null
+}
+
+export type InvitedFriend = BaseRewardsResponse['friends'][number] & {
+    eligibility?: FriendEligibility
+}
+
+export type RewardsSeason = NonNullable<BaseRewardsResponse['season']> & {
+    startDate?: string
+}
+
+export type RewardsResponse = Omit<BaseRewardsResponse, 'friends' | 'season'> & {
+    friends: InvitedFriend[]
+    season: RewardsSeason | null
+    myFriendOffer?: MyFriendOffer | null
+}
 export type RewardsBalance = RewardsResponse['balance']
 export type Reward = RewardsResponse['rewards'][number]
-export type InvitedFriend = RewardsResponse['friends'][number]
 export type RewardPayback = RewardsResponse['paybacks'][number]
 
 const REWARDS_DECODER = openApiDecoder('GET /rewards')

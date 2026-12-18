@@ -2,15 +2,25 @@
 
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
+import Badge from '@/components/Global/Badges/Badge'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { personFrom } from '@/lib/person/person'
-import type { InvitedFriend } from '@/services/rewards'
+import type { InvitedFriend, Reward } from '@/services/rewards'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
-import { friendRingProgress, friendRowLine, friendStatusKey, type FriendRowLine } from './rewardsView'
+import {
+    friendRewardTotals,
+    friendRingProgress,
+    friendRowDisplay,
+    friendStatusKey,
+    type FriendRowBadge,
+    type FriendRowDisplayLine,
+} from './rewardsView'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface InvitedFriendsListProps {
     friends: InvitedFriend[]
+    rewards?: Reward[]
+    seasonId?: string
     showMoney: boolean
     offerStopped: boolean
     /** each row says only the friend's activity ("Active", "Signed up", "Dormant"), as Your circle's list does */
@@ -19,24 +29,48 @@ interface InvitedFriendsListProps {
 }
 
 /**
- * the people invited rows: each friend's next step while the offer runs (activity once it stops, and on ios),
- * with the ring toward that step and the active dot on the avatar; a tap selects the friend for the friend sheet
+ * the people invited rows: each friend's next step and compact status badge while the offer runs (activity once
+ * it stops, and on ios), with the ring toward that step and the active dot on the avatar; a tap opens FriendSheet
  */
 export function InvitedFriendsList({
     friends,
+    rewards = [],
+    seasonId,
     showMoney,
     offerStopped,
     statusLine,
     onSelect,
 }: InvitedFriendsListProps) {
     const t = useReferralOfferTranslations('referralRewards')
-    const { money } = useRewardsFormat()
+    const { compactMoney } = useRewardsFormat()
+
+    const renderBody = (line: FriendRowDisplayLine) => {
+        if (line.key === 'friendNext' || line.key === 'friendStepCompact') {
+            return t(line.key, {
+                spend: compactMoney(line.spendUsd),
+                reward: compactMoney(line.inviterRewardUsd),
+            })
+        }
+        return t(line.key)
+    }
+
+    const renderBadge = (badge: FriendRowBadge) => {
+        const text =
+            badge.key === 'friendBadgeLocked'
+                ? t('friendBadgeLocked', { amount: compactMoney(badge.amountUsd) })
+                : badge.key === 'earnedAmount'
+                  ? compactMoney(badge.amountUsd)
+                  : t(badge.key)
+        return <Badge status={badge.status} customText={text} />
+    }
+
     return (
         <ListGroup data-testid="rewards-friends">
             {friends.map((invited) => {
-                const line: FriendRowLine = statusLine
-                    ? { key: friendStatusKey(invited.status) }
-                    : friendRowLine(invited, showMoney, offerStopped)
+                const totals = friendRewardTotals(invited.id, rewards, seasonId)
+                const display = statusLine
+                    ? { line: { key: friendStatusKey(invited.status) } as FriendRowDisplayLine, badge: null }
+                    : friendRowDisplay(invited, totals, showMoney, offerStopped)
                 return (
                     <ListItem
                         key={invited.id}
@@ -50,11 +84,8 @@ export function InvitedFriendsList({
                         }
                         title={invited.handle}
                         truncate
-                        body={
-                            line.key === 'friendNext'
-                                ? t('friendNext', { spend: money(line.spendUsd), reward: money(line.inviterRewardUsd) })
-                                : t(line.key)
-                        }
+                        body={renderBody(display.line)}
+                        trailing={display.badge ? renderBadge(display.badge) : undefined}
                         chevron
                         onClick={() => onSelect(invited)}
                     />

@@ -43,6 +43,8 @@ import {
 import {
     REWARDS_SCREEN_DEFAULT,
     REWARDS_FIRST_FRIEND_REWARD,
+    REWARDS_FRIEND_OFFER_LOCKED,
+    REWARDS_FRIEND_OFFER_PROGRESS,
     REWARDS_FRIEND_STEP,
     REWARDS_ALL_STATES_REFUSED_UNSPENT,
     REWARDS_CIRCLE_BUSY,
@@ -53,6 +55,7 @@ import {
     REWARDS_NEW_INVITER,
     REWARDS_ONE_IN_REVIEW,
     REWARDS_PAYBACKS,
+    REWARDS_UX_CLARITY,
 } from '@/features/rewards/v3/__fixtures__/rewards'
 
 const ROUTES = {
@@ -4582,6 +4585,109 @@ export const FIXTURES: Record<string, Fixture> = {
         now: INVITE_OFFER_WINDOW_NOW,
         about: 'Referral v3 Rewards right after the user\'s cutover: the same $265.97 is in the balance with its expiry, and "Earned so far" opens a history that adds up to it.',
         responses: { 'GET /rewards': REWARDS_CUTOVER_MOST_UNCLAIMED.after },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-ux-clarity': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 UX clarity: $0 available + $20 locked unlocking tomorrow under Earned so far, 1-line Navidad season row, smart-sorted friends with badges, pre-sweep and all 5 ineligible FriendSheet callouts.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_UX_CLARITY,
+            'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
+        completeResponses: ['GET /rewards'],
+        fullPage: true,
+        views: [
+            {
+                id: 'rewards-v3-ux-friends',
+                name: 'Rewards UX: People invited smart-sorted list + Invite friends CTA',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                expectSelector: '[data-testid="rewards-friend-nico_uy"]',
+            },
+            {
+                id: 'rewards-v3-ux-sheet-locked',
+                name: 'Rewards UX: FriendSheet with $20 for $100 spent Locked + Unlocks tomorrow',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-ana_b'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+            {
+                id: 'rewards-v3-ux-sheet-share',
+                name: 'Rewards UX: FriendSheet with Share $10 offer CTA',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-tomas_ar'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+            {
+                id: 'rewards-v3-ux-sheet-presweep',
+                name: 'Rewards UX: FriendSheet synthetic pre-sweep Locked row',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                clickTestIds: ['rewards-friend-elena_mx'],
+                expectSelector: '[data-testid="rewards-friend-presweep"]',
+            },
+            {
+                id: 'rewards-v3-ux-sheet-ineligible',
+                name: 'Rewards UX: FriendSheet ineligible Callout (pre-season)',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                clickTestIds: ['rewards-friend-maria_b'],
+                expectSelector: '[data-testid="rewards-friend-ineligible"]',
+            },
+        ],
+    },
+    'rewards-v3-friend-offer': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invited friend on /rewards with $64 / $100 progress card above the offer card.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
+            'GET /users/me': {
+                invitedBy: 'kush',
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-friend-offer-locked': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invited friend on /rewards after crossing $100 ($10 locked, unlocks tomorrow).',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,
+            'GET /users/me': {
+                invitedBy: 'kush',
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-friend-offer-home': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invited friend on /home with $10 back on first $100 progress CarouselCTA.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
+        },
         completeResponses: ['GET /rewards'],
     },
     // the rewards-v3- prefix turns the new rewards screen on for this capture

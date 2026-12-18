@@ -240,6 +240,7 @@ export interface JourneyInputs {
     hasEmail: boolean
     hasFullName: boolean
     rewardsPendingUsd: number | undefined
+    myFriendOffer?: JourneyState['myFriendOffer']
     referralInviteTrigger?: JourneyState['referralInviteTrigger']
     serverLedger: unknown
     arrival: JourneyState['arrival']
@@ -319,6 +320,7 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
         hasEmail: input.hasEmail,
         hasFullName: input.hasFullName,
         rewardsPendingUsd: input.rewardsPendingUsd,
+        myFriendOffer: input.myFriendOffer ?? null,
         referralInviteTrigger: input.referralInviteTrigger,
         serverLedger: input.serverLedger,
         arrival: input.arrival,
@@ -649,6 +651,7 @@ export function useJourneyState(): JourneyState {
                         rewardsV3On,
                         cashStatus.isError ? 0 : cashStatus.data?.data?.rewards?.pendingUsd
                     ),
+                    myFriendOffer: rewardsV3On ? (rewardsV3.data?.myFriendOffer ?? null) : null,
                     referralInviteTrigger,
                     serverLedger: user?.attention,
                     arrival: !arrivalChecked ? 'unknown' : arrival ? 'raised' : 'none',
