@@ -1,9 +1,88 @@
 import { RewardDisplayState } from '@/constants/api-enums.generated'
 import type { InvitedFriendStatus, RewardReason, SpendBand } from '@/constants/api-enums.generated'
+import { REFERRAL_V3_SIGNUP_FROM } from '@/constants/referral-v3.consts'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
-import type { InvitedFriend, Reward, RewardPayback, RewardsBalance, RewardsResponse } from '@/services/rewards'
+import type {
+    FriendEligibility,
+    InvitedFriend,
+    MyFriendOffer,
+    PendingFriendStep,
+    Reward,
+    RewardPayback,
+    RewardsBalance,
+    RewardsResponse,
+    RewardsSeason,
+} from '@/services/rewards'
 import { printableUsdc } from '@/utils/balance.utils'
 import { parseUnits } from 'viem'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+// local calendar day index so "tomorrow" and local dates agree for viewers outside UTC (e.g. LatAm evenings)
+const localDayIndex = (ms: number): number => {
+    const d = new Date(ms)
+    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS)
+}
+
+/** the season start date; falls back to the season-1 start constant when an older api omits it */
+export const seasonStartDate = (season: Pick<RewardsSeason, 'startDate'>): string =>
+    season.startDate ?? REFERRAL_V3_SIGNUP_FROM
+
+/** a friend's eligibility for this season; inferred from nextStep / allStepsDone when an older api omits it */
+export function friendEligibility(
+    friend: Pick<InvitedFriend, 'eligibility' | 'nextStep' | 'allStepsDone'>
+): FriendEligibility {
+    if (friend.eligibility) return friend.eligibility
+    if (friend.nextStep) return 'ELIGIBLE'
+    if (friend.allStepsDone) return 'ALL_STEPS_DONE'
+    return 'NOT_ELIGIBLE'
+}
+
+export type UnlockTiming = { kind: 'tomorrow' } | { kind: 'day'; at: string } | { kind: 'soon' }
+
+/** when a locked reward unlocks relative to now: tomorrow, a later calendar day, or soon */
+export function unlockTiming(unlocksAt: string | null | undefined, nowMs: number): UnlockTiming {
+    if (!unlocksAt) return { kind: 'soon' }
+    const targetMs = Date.parse(unlocksAt)
+    if (!Number.isFinite(targetMs)) return { kind: 'soon' }
+    const dayDiff = localDayIndex(targetMs) - localDayIndex(nowMs)
+    if (dayDiff === 1) return { kind: 'tomorrow' }
+    if (dayDiff > 1) return { kind: 'day', at: unlocksAt }
+    return { kind: 'soon' }
+}
+
+export type EarnedSoFarSubtitle =
+    | { key: 'earnedUnlocksTomorrow'; amountUsd: number }
+    | { key: 'earnedUnlocksDay'; amountUsd: number; at: string }
+    | { key: 'earnedUnlockingSoon'; amountUsd: number }
+    | { key: 'earnedPendingReview'; amountUsd: number }
+
+/** subtitle under "Earned so far" when locked or in-review rewards are waiting */
+export function earnedSoFarSubtitle(
+    balance: Pick<RewardsBalance, 'lockedUsd' | 'inReviewUsd'>,
+    rewards: Pick<Reward, 'state' | 'unlocksAt'>[],
+    nowMs: number
+): EarnedSoFarSubtitle | null {
+    const lockedUsd = spendableUsd(balance.lockedUsd)
+    if (lockedUsd > 0) {
+        const locked = rewards.filter((reward) => reward.state === RewardDisplayState.LOCKED)
+        const days = new Set(
+            locked
+                .map((reward) => Date.parse(reward.unlocksAt))
+                .filter(Number.isFinite)
+                .map(localDayIndex)
+        )
+        if (days.size === 1) {
+            const first = locked.find((reward) => Number.isFinite(Date.parse(reward.unlocksAt)))
+            const timing = unlockTiming(first?.unlocksAt, nowMs)
+            if (timing.kind === 'tomorrow') return { key: 'earnedUnlocksTomorrow', amountUsd: lockedUsd }
+            if (timing.kind === 'day') return { key: 'earnedUnlocksDay', amountUsd: lockedUsd, at: timing.at }
+        }
+        return { key: 'earnedUnlockingSoon', amountUsd: lockedUsd }
+    }
+    const inReviewUsd = spendableUsd(balance.inReviewUsd)
+    if (inReviewUsd > 0) return { key: 'earnedPendingReview', amountUsd: inReviewUsd }
+    return null
+}
 
 // the pure view decisions of the referral v3 rewards screen; the components only translate and lay them out
 
@@ -61,12 +140,14 @@ const EARNED_STATES: ReadonlySet<RewardDisplayState> = new Set([
 
 export type FriendRewardTotals = { earnedUsd: number; onTheWayUsd: number; inReviewUsd: number }
 
-/** what one friend brought the inviter, by state: unlocked (earned), on the way and held; floored like the balance */
-export function friendRewardTotals(friendId: string, rewards: Reward[]): FriendRewardTotals {
+/** what one friend brought the inviter, by state: unlocked (earned), locked and held; optionally scoped to one season */
+export function friendRewardTotals(friendId: string, rewards: Reward[], seasonId?: string): FriendRewardTotals {
+    const matchFriend = (reward: Reward) =>
+        reward.friendId === friendId && (seasonId === undefined || reward.seasonId === seasonId)
     const sum = (match: (state: RewardDisplayState) => boolean) =>
         spendableUsd(
             rewards
-                .filter((reward) => reward.friendId === friendId && match(reward.state))
+                .filter((reward) => matchFriend(reward) && match(reward.state))
                 .reduce((total, reward) => total + reward.amountUsd, 0)
         )
     return {
@@ -93,9 +174,9 @@ export type RewardBadge = {
         | 'stateNotMovedYet'
 }
 
-// "On the way" and "Spent" have no row in the design.md status tables yet: grey neutral, flagged for a ruling
+// locked rewards wear the yellow pending badge; spent and expired stay neutral
 const REWARD_BADGES: Record<RewardDisplayState, RewardBadge> = {
-    LOCKED: { status: 'neutral', key: 'stateLocked' },
+    LOCKED: { status: 'pending', key: 'stateLocked' },
     IN_REVIEW: { status: 'processing', key: 'statePending' },
     AVAILABLE: { status: 'completed', key: 'stateAvailable' },
     // a date is not a status (design.md badges): the expiry shows under the amount, not in the badge
@@ -160,6 +241,8 @@ export interface RewardHistoryRow {
     partlySpent: boolean
     /** when what is left can no longer be spent; null when nothing is left to spend or it never expires */
     expiresAt: string | null
+    /** when a locked reward unlocks; null for every other state */
+    unlocksAt: string | null
 }
 
 /** a card or QR payment Rewards paid back, in the same history; its id is the payment's history entry id */
@@ -196,7 +279,7 @@ const isUsable = (state: RewardDisplayState) => state === 'AVAILABLE' || state =
 export function rewardHistoryRows(
     rewards: Pick<
         Reward,
-        'id' | 'state' | 'reason' | 'friendId' | 'amountUsd' | 'spentUsd' | 'earnedAt' | 'expiresAt'
+        'id' | 'state' | 'reason' | 'friendId' | 'amountUsd' | 'spentUsd' | 'earnedAt' | 'unlocksAt' | 'expiresAt'
     >[],
     friends: Pick<InvitedFriend, 'id' | 'handle'>[],
     paybacks: RewardPayback[]
@@ -226,6 +309,7 @@ export function rewardHistoryRows(
             refusedUsd: refused ? cents(lot.amountUsd - lot.spentUsd) : 0,
             partlySpent: usable && lot.spentUsd > 0 && lot.spentUsd < lot.amountUsd,
             expiresAt: usable ? lot.expiresAt : null,
+            unlocksAt: lot.state === 'LOCKED' ? lot.unlocksAt : null,
             earnedAt: lot.earnedAt,
             reason: rewardReasonLabel(lot, friends),
         })
@@ -359,26 +443,6 @@ export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
     earned: showMoney,
 })
 
-/**
- * the second line of a friend row: while the offer runs (and money shows), the friend's next step or
- * that every step is done; otherwise the friend's activity. a friend the offer cannot pay (a market outside
- * it, a cap) has no next step and did not finish any, so the row names no step (R058)
- */
-export type FriendRowLine =
-    | { key: 'friendNext'; spendUsd: number; inviterRewardUsd: number }
-    | { key: 'friendAllStepsDone' }
-    | { key: ReturnType<typeof friendStatusKey> }
-
-export function friendRowLine(
-    friend: Pick<InvitedFriend, 'status' | 'nextStep' | 'allStepsDone'>,
-    showMoney: boolean,
-    offerStopped: boolean
-): FriendRowLine {
-    if (!friendFacts(showMoney, offerStopped).nextStep) return { key: friendStatusKey(friend.status) }
-    if (friend.nextStep) return { key: 'friendNext', ...friend.nextStep }
-    return { key: friend.allStepsDone ? 'friendAllStepsDone' : friendStatusKey(friend.status) }
-}
-
 /** how far the ring on a friend's avatar reaches toward the next step, 0 to 1; 0 draws no ring */
 export const friendRingProgress = (
     friend: Pick<InvitedFriend, 'nextStep'>,
@@ -461,4 +525,298 @@ export function earnedFromFriendsUsd(rewards: Reward[], seasonId?: string): numb
             )
             .reduce((total, reward) => total + reward.amountUsd, 0)
     )
+}
+
+/** sum of API-reported pre-sweep pending step rewards for an invited friend */
+const friendPendingLockedUsd = (
+    friend: Pick<InvitedFriend, 'pendingSteps' | 'allStepsDone' | 'eligibility' | 'nextStep'>
+): number => {
+    if (friend.allStepsDone || friendEligibility(friend) === 'ALL_STEPS_DONE' || !friend.pendingSteps?.length) return 0
+    return spendableUsd(friend.pendingSteps.reduce((total, step) => total + step.inviterRewardUsd, 0))
+}
+
+/**
+ * smart sort for invited friend lists (no crm tabs):
+ * 1) locked, pre-sweep pending, or in-review reward waiting, 2) active progress toward next step (highest first),
+ * 3) eligible with next step (api order), 4) all steps done, 5) ineligible
+ */
+export function sortInvitedFriends(friends: InvitedFriend[], rewards: Reward[], seasonId?: string): InvitedFriend[] {
+    const bucket = (friend: InvitedFriend): { rank: number; progress: number } => {
+        const totals = friendRewardTotals(friend.id, rewards, seasonId)
+        const pendingLockedUsd = friendPendingLockedUsd(friend)
+        const eligibility = friendEligibility(friend)
+        if (friend.inReview || totals.onTheWayUsd > 0 || totals.inReviewUsd > 0 || pendingLockedUsd > 0) {
+            return { rank: 0, progress: 0 }
+        }
+        if (friend.nextStep && friend.nextStep.progress > 0) return { rank: 1, progress: friend.nextStep.progress }
+        if (friend.nextStep || eligibility === 'ELIGIBLE') return { rank: 2, progress: 0 }
+        if (friend.allStepsDone || eligibility === 'ALL_STEPS_DONE') return { rank: 3, progress: 0 }
+        return { rank: 4, progress: 0 }
+    }
+    return friends
+        .map((friend, index) => ({ friend, index, ...bucket(friend) }))
+        .sort((a, b) => a.rank - b.rank || b.progress - a.progress || a.index - b.index)
+        .map(({ friend }) => friend)
+}
+
+export type FriendRowDisplayLine =
+    | { key: 'friendNext'; spendUsd: number; inviterRewardUsd: number }
+    | { key: 'friendStepCompact'; spendUsd: number; inviterRewardUsd: number }
+    | { key: 'friendAllStepsDone' }
+    | { key: ReturnType<typeof friendStatusKey> }
+
+export type FriendRowBadge =
+    | { status: 'pending'; key: 'friendBadgeLocked'; amountUsd: number }
+    | { status: 'processing'; key: 'statePending' }
+    | { status: 'neutral'; key: 'statusSignedUp' }
+    | { status: 'completed'; key: 'earnedAmount'; amountUsd: number }
+    | { status: 'neutral'; key: 'friendBadgeNotEligible' }
+
+/**
+ * unified friend row body and trailing status badge, sized to fit 375px without truncation:
+ * locked/pending and signed-up rows use compact step copy so the badge stays on one line
+ */
+export function friendRowDisplay(
+    friend: Pick<InvitedFriend, 'status' | 'nextStep' | 'allStepsDone' | 'inReview' | 'eligibility' | 'pendingSteps'>,
+    totals: FriendRewardTotals,
+    showMoney: boolean,
+    offerStopped: boolean
+): { line: FriendRowDisplayLine; badge: FriendRowBadge | null } {
+    if (!friendFacts(showMoney, offerStopped).nextStep) {
+        return { line: { key: friendStatusKey(friend.status) }, badge: null }
+    }
+    const eligibility = friendEligibility(friend)
+    const totalLockedUsd = spendableUsd(totals.onTheWayUsd + friendPendingLockedUsd(friend))
+    const compactOrDone = (): FriendRowDisplayLine =>
+        friend.nextStep
+            ? {
+                  key: 'friendStepCompact',
+                  spendUsd: friend.nextStep.spendUsd,
+                  inviterRewardUsd: friend.nextStep.inviterRewardUsd,
+              }
+            : friend.allStepsDone || eligibility === 'ALL_STEPS_DONE'
+              ? { key: 'friendAllStepsDone' }
+              : { key: friendStatusKey(friend.status) }
+
+    if (friend.inReview || totals.inReviewUsd > 0) {
+        return { line: compactOrDone(), badge: { status: 'processing', key: 'statePending' } }
+    }
+    if (totalLockedUsd > 0) {
+        return {
+            line: compactOrDone(),
+            badge: { status: 'pending', key: 'friendBadgeLocked', amountUsd: totalLockedUsd },
+        }
+    }
+    if (friend.nextStep) {
+        if (friend.nextStep.progress > 0) {
+            return {
+                line: {
+                    key: 'friendNext',
+                    spendUsd: friend.nextStep.spendUsd,
+                    inviterRewardUsd: friend.nextStep.inviterRewardUsd,
+                },
+                badge: null,
+            }
+        }
+        if (friend.status === 'SIGNED_UP') {
+            return {
+                line: {
+                    key: 'friendStepCompact',
+                    spendUsd: friend.nextStep.spendUsd,
+                    inviterRewardUsd: friend.nextStep.inviterRewardUsd,
+                },
+                badge: { status: 'neutral', key: 'statusSignedUp' },
+            }
+        }
+        return {
+            line: {
+                key: 'friendNext',
+                spendUsd: friend.nextStep.spendUsd,
+                inviterRewardUsd: friend.nextStep.inviterRewardUsd,
+            },
+            badge: null,
+        }
+    }
+    if (friend.allStepsDone || eligibility === 'ALL_STEPS_DONE') {
+        return {
+            line: { key: 'friendAllStepsDone' },
+            badge:
+                totals.earnedUsd > 0 ? { status: 'completed', key: 'earnedAmount', amountUsd: totals.earnedUsd } : null,
+        }
+    }
+    return {
+        line: { key: friendStatusKey(friend.status) },
+        badge:
+            totals.earnedUsd === 0 && eligibility !== 'ELIGIBLE'
+                ? { status: 'neutral', key: 'friendBadgeNotEligible' }
+                : null,
+    }
+}
+
+const ACTIVE_SPEND_BAND_KEYS: Record<SpendBand, 'activeSpendUnder100' | 'activeSpend100To10k' | 'activeSpend10kPlus'> =
+    {
+        UNDER_100: 'activeSpendUnder100',
+        FROM_100_TO_10K: 'activeSpend100To10k',
+        FROM_10K: 'activeSpend10kPlus',
+    }
+
+/**
+ * friend sheet top-row subtitle: a signed-up friend under $100 reads "Signed up" (never "Spent under $100");
+ * an active friend pairs "Active" with their spend band
+ */
+export function friendSheetSubtitleKey(
+    friend: Pick<InvitedFriend, 'status' | 'spendBand'>,
+    showSpendBand: boolean
+): ReturnType<typeof friendStatusKey> | ReturnType<typeof spendBandKey> | (typeof ACTIVE_SPEND_BAND_KEYS)[SpendBand] {
+    if (!showSpendBand) return friendStatusKey(friend.status)
+    if (friend.status === 'SIGNED_UP' && friend.spendBand === 'UNDER_100') return 'statusSignedUp'
+    if (friend.status === 'ACTIVE') return ACTIVE_SPEND_BAND_KEYS[friend.spendBand]
+    return spendBandKey(friend.spendBand)
+}
+
+export interface FriendSheetRewardRow {
+    id: string
+    amountUsd: number
+    stepSpendUsd: number | null
+    state: RewardDisplayState
+    partlySpent: boolean
+    unlocksAt: string | null
+}
+
+export interface FriendSheetModel {
+    rewardRows: FriendSheetRewardRow[]
+    /** api-backed steps crossed before the daily sweep creates the reward rows */
+    pendingSteps: PendingFriendStep[]
+    nextStep: InvitedFriend['nextStep']
+    thenStep: { spendUsd: number; inviterRewardUsd: number } | null
+    earnedSummaryUsd: number
+    ineligible: Exclude<FriendEligibility, 'ELIGIBLE' | 'ALL_STEPS_DONE'> | null
+    showShareOffer: boolean
+    showUnderReviewCallout: boolean
+    hasCard: boolean
+}
+
+/** pure view model for FriendSheet across eligible, locked, pre-sweep, in-review, done and ineligible states */
+export function friendSheetModel(
+    friend: InvitedFriend,
+    rewards: Reward[],
+    season: RewardsSeason | null,
+    showMoney: boolean,
+    offerStopped: boolean
+): FriendSheetModel {
+    const facts = friendFacts(showMoney, offerStopped)
+    const seasonId = season?.id
+    const totals = friendRewardTotals(friend.id, rewards, seasonId)
+    const steps = season?.steps ?? []
+    const nextStep = facts.nextStep ? friend.nextStep : null
+    const eligibility = friendEligibility(friend)
+
+    const rewardRows: FriendSheetRewardRow[] = []
+    if (showMoney) {
+        const matchedStepIndices = new Set<number>()
+        const friendSeasonRewards = rewards
+            .filter(
+                (reward) =>
+                    reward.friendId === friend.id &&
+                    reward.reason === 'REFERRAL_INVITER' &&
+                    reward.state !== RewardDisplayState.FORFEITED &&
+                    (seasonId === undefined || reward.seasonId === seasonId)
+            )
+            .sort((a, b) => (a.earnedAt < b.earnedAt ? -1 : a.earnedAt > b.earnedAt ? 1 : 0))
+
+        for (const reward of friendSeasonRewards) {
+            const matchIdx = steps.findIndex(
+                (step, idx) => !matchedStepIndices.has(idx) && step.inviterRewardUsd === reward.amountUsd
+            )
+            if (matchIdx >= 0) matchedStepIndices.add(matchIdx)
+            const usable = isUsable(reward.state)
+            rewardRows.push({
+                id: reward.id,
+                amountUsd: spendableUsd(reward.amountUsd),
+                stepSpendUsd: matchIdx >= 0 ? steps[matchIdx].spendUsd : null,
+                state: reward.state,
+                partlySpent: usable && reward.spentUsd > 0 && reward.spentUsd < reward.amountUsd,
+                unlocksAt: reward.state === RewardDisplayState.LOCKED ? reward.unlocksAt : null,
+            })
+        }
+    }
+
+    const firstStep = steps[0] ?? null
+    // api-backed pre-sweep steps (never inferred from spendBand, which would misclassify pre-season spenders
+    // or forfeited step-1 rewards); deduplicate any step that already has a reward row
+    const pendingSteps: PendingFriendStep[] =
+        showMoney && !offerStopped && eligibility !== 'ALL_STEPS_DONE' && !friend.allStepsDone
+            ? (friend.pendingSteps ?? []).filter(
+                  (step) => !rewardRows.some((row) => row.stepSpendUsd === step.spendUsd)
+              )
+            : []
+
+    const thenStep = nextStep ? (steps.find((step) => step.spendUsd > nextStep.spendUsd) ?? null) : null
+    const earnedSummaryUsd = facts.earned && friend.allStepsDone && totals.earnedUsd > 0 ? totals.earnedUsd : 0
+    const showUnderReviewCallout = friend.inReview || (showMoney && totals.inReviewUsd > 0)
+
+    const isIneligible =
+        showMoney &&
+        !offerStopped &&
+        !nextStep &&
+        !friend.allStepsDone &&
+        rewardRows.length === 0 &&
+        pendingSteps.length === 0 &&
+        totals.earnedUsd === 0 &&
+        totals.onTheWayUsd === 0 &&
+        totals.inReviewUsd === 0
+
+    let ineligible: FriendSheetModel['ineligible'] = null
+    if (isIneligible) {
+        ineligible = eligibility === 'ELIGIBLE' || eligibility === 'ALL_STEPS_DONE' ? 'NOT_ELIGIBLE' : eligibility
+    }
+
+    const showShareOffer =
+        showMoney &&
+        !offerStopped &&
+        !!nextStep &&
+        friend.spendBand === 'UNDER_100' &&
+        pendingSteps.length === 0 &&
+        totals.onTheWayUsd === 0 &&
+        !friend.inReview &&
+        totals.inReviewUsd === 0 &&
+        !friend.allStepsDone &&
+        (!firstStep || nextStep.spendUsd === firstStep.spendUsd)
+
+    const hasCard = rewardRows.length > 0 || pendingSteps.length > 0 || !!nextStep || earnedSummaryUsd > 0
+
+    return {
+        rewardRows,
+        pendingSteps,
+        nextStep,
+        thenStep,
+        earnedSummaryUsd,
+        ineligible,
+        showShareOffer,
+        showUnderReviewCallout,
+        hasCard,
+    }
+}
+
+export interface FriendOfferProgressView {
+    spentUsd: number
+    targetUsd: number
+    remainingUsd: number
+    percent: number
+    timing: UnlockTiming | null
+}
+
+/** progress math shared by the friend-side $10 back card on Home and on /rewards */
+export function friendOfferProgress(offer: MyFriendOffer, nowMs: number): FriendOfferProgressView {
+    const spentUsd = spendableUsd(offer.spentUsd)
+    const targetUsd = offer.targetUsd
+    const remainingUsd = spendableUsd(Math.max(0, targetUsd - spentUsd))
+    const percent =
+        offer.state === 'IN_PROGRESS'
+            ? targetUsd > 0
+                ? Math.min(99, Math.max(0, Math.round((spentUsd / targetUsd) * 100)))
+                : 0
+            : 100
+    const timing = offer.state === 'LOCKED' ? unlockTiming(offer.unlocksAt, nowMs) : null
+    return { spentUsd, targetUsd, remainingUsd, percent, timing }
 }

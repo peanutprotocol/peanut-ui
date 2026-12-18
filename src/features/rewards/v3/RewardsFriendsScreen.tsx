@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import dynamic from 'next/dynamic'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
@@ -11,6 +12,7 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import NavHeader from '@/components/Global/NavHeader'
 import { NAV_CIRCLE_BUTTON_CLASSES } from '@/components/Global/NavHeader/navHeader.consts'
 import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
+import { useAuth } from '@/context/authContext'
 import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
@@ -22,27 +24,31 @@ import { CircleNewest } from './CircleNewest'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { RewardsLoadFailed } from './RewardsLoadFailed'
-import { earnedFromFriendsUsd, friendRewardTotals, rewardsOfferStopped, rewardsShowMoney } from './rewardsView'
+import { earnedFromFriendsUsd, rewardsOfferStopped, rewardsShowMoney, sortInvitedFriends } from './rewardsView'
 import { useRewards } from './useRewards'
 import { useRewardsFormat } from './useRewardsFormat'
+
+const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFriendsModal'), { ssr: false })
 
 /** the full-screen circle the expand button opens */
 const REWARDS_CIRCLE_PATH = '/rewards/friends/circle'
 
 /**
  * people invited, from the header of that name on rewards: what the user earned from friends, the circle (expand
- * opens Your circle), then every friend with the same rows and friend sheet as the rewards screen (Konrad's mock,
+ * opens Your circle), then every friend with smart sort, FriendSheet, and an Invite friends CTA (Konrad's mock,
  * TASK-25297)
  */
 export function RewardsFriendsScreen() {
     const t = useReferralOfferTranslations('referralRewards')
     const { money } = useRewardsFormat()
+    const { user } = useAuth()
     const { isIOSNative } = useNativePlatform()
     const offerLive = useReferralOfferForMe()
     const me = useSelfPerson()
     // a deep link has no rewards entry in history to go back to
     const onBack = useSafeBack('/rewards')
     const [friend, setFriend] = useState<InvitedFriend | null>(null)
+    const [inviteOpen, setInviteOpen] = useState(false)
     const { query, noUser, retry } = useRewards()
     const { data, isPending, isError } = query
 
@@ -52,6 +58,8 @@ export function RewardsFriendsScreen() {
     // no next step on a friend until money is on for this user, like a stopped offer
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED) || !offerLive
     const hasFriends = data.friends.length > 0
+    const sortedFriends =
+        showMoney && !offerStopped ? sortInvitedFriends(data.friends, data.rewards, data.season?.id) : data.friends
 
     return (
         <PageContainer>
@@ -96,22 +104,36 @@ export function RewardsFriendsScreen() {
                         </div>
                         <Section title={t('allFriends')}>
                             <InvitedFriendsList
-                                friends={data.friends}
+                                friends={sortedFriends}
+                                rewards={data.rewards}
+                                seasonId={data.season?.id}
                                 showMoney={showMoney}
                                 offerStopped={offerStopped}
                                 onSelect={setFriend}
                             />
                         </Section>
+                        <Button variant="primary" className="w-full" onClick={() => setInviteOpen(true)}>
+                            {t('inviteFriends')}
+                        </Button>
                     </div>
                 )}
             </PageStack>
             <FriendSheet
                 friend={friend}
-                totals={friend ? friendRewardTotals(friend.id, data.rewards) : null}
+                rewards={data.rewards}
+                season={data.season}
                 showMoney={showMoney}
                 offerStopped={offerStopped}
                 onClose={() => setFriend(null)}
             />
+            {inviteOpen && (
+                <InviteFriendsModal
+                    visible={inviteOpen}
+                    onClose={() => setInviteOpen(false)}
+                    username={user?.user.username ?? ''}
+                    source="rewards_friends_page"
+                />
+            )}
         </PageContainer>
     )
 }

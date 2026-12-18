@@ -5,6 +5,7 @@ import en from '@/i18n/app/messages/en.json'
 import es419 from '@/i18n/app/messages/es-419.json'
 import esAR from '@/i18n/app/messages/es-AR.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
+import zhHans from '@/i18n/app/messages/zh-Hans.json'
 import {
     REWARDS_ALL_STATES,
     REWARDS_CUTOVER_AIRDROP_ONLY,
@@ -24,24 +25,32 @@ import {
     circleHiddenFriends,
     circleLayout,
     earnedFromFriendsUsd,
+    earnedLastSeasonRow,
+    earnedSoFarSubtitle,
+    friendEligibility,
     friendFacts,
+    friendOfferProgress,
     friendRewardTotals,
     friendRingProgress,
-    friendRowLine,
+    friendRowDisplay,
+    friendSheetModel,
+    friendSheetSubtitleKey,
     friendStatusKey,
     paybackReceiptPath,
     rewardBadge,
     rewardExplainer,
     rewardHistoryRows,
     rewardReasonLabel,
-    earnedLastSeasonRow,
     rewardsEmpty,
-    rewardsSpendUsd,
-    rewardsWaitingUsd,
     rewardsOfferStopped,
     rewardsShowMoney,
+    rewardsSpendUsd,
+    rewardsWaitingUsd,
+    seasonStartDate,
+    sortInvitedFriends,
     spendBandKey,
     spendableUsd,
+    unlockTiming,
 } from '../rewardsView'
 
 const catalog = en.referralRewards as Record<string, unknown>
@@ -178,12 +187,12 @@ describe('rewardBadge', () => {
         expect(catalog[rewardBadge(state).key]).toEqual(expect.any(String))
     })
 
-    it('takes the design.md colours: grey on the way, blue pending, green available, grey expired, red refused', () => {
+    it('takes the design.md colours: yellow locked, blue pending, green available, grey expired, red refused', () => {
         const badge = (state: RewardDisplayState) => {
             const { status, key } = rewardBadge(state)
             return [status, catalog[key]]
         }
-        expect(badge('LOCKED')).toEqual(['neutral', 'On the way'])
+        expect(badge('LOCKED')).toEqual(['pending', 'Locked'])
         expect(badge('IN_REVIEW')).toEqual(['processing', 'Pending'])
         expect(badge('AVAILABLE')).toEqual(['completed', 'Available'])
         expect(badge('EXPIRING')).toEqual(['completed', 'Available'])
@@ -241,6 +250,7 @@ describe('rewardHistoryRows', () => {
                 refusedUsd: 0,
                 partlySpent: false,
                 expiresAt: '2027-03-09T12:00:00.000Z',
+                unlocksAt: null,
             },
         ])
     })
@@ -558,10 +568,14 @@ describe('copy', () => {
         ['es-419', es419],
         ['es-AR', esAR],
         ['pt-BR', ptBR],
+        ['zh-Hans', zhHans],
     ])('%s has no en dash, em dash or arrow (handoff 6 dec)', (_locale, messages) => {
-        // the friend row's "Next: $250 spent → +$10" keeps its arrow: Konrad asked for that string (review, TASK-25297)
-        const { friendNext: _friendNext, ...rest } =
-            (messages as { referralRewards?: Record<string, unknown> }).referralRewards ?? {}
+        // friend row step lines keep their arrow: Konrad asked for that string (review, TASK-25297)
+        const {
+            friendNext: _friendNext,
+            friendStepCompact: _friendStepCompact,
+            ...rest
+        } = (messages as { referralRewards?: Record<string, unknown> }).referralRewards ?? {}
         const strings = JSON.stringify(rest)
         expect(strings).not.toMatch(/[\u2013\u2014\u2192]/)
     })
@@ -682,34 +696,8 @@ describe('earnedFromFriendsUsd', () => {
     })
 })
 
-describe('friend row line and ring', () => {
+describe('friend progress ring', () => {
     const next = { spendUsd: 250, inviterRewardUsd: 10, progress: 0.5 }
-
-    it('reads the next step while the offer runs, or that every step is done', () => {
-        expect(friendRowLine({ status: 'ACTIVE', nextStep: next, allStepsDone: false }, true, false)).toEqual({
-            key: 'friendNext',
-            ...next,
-        })
-        expect(friendRowLine({ status: 'DORMANT', nextStep: null, allStepsDone: true }, true, false)).toEqual({
-            key: 'friendAllStepsDone',
-        })
-        // R058: no next step and no done mark is a friend the offer cannot pay: their activity, no step
-        expect(friendRowLine({ status: 'DORMANT', nextStep: null, allStepsDone: false }, true, false)).toEqual({
-            key: 'statusDormant',
-        })
-        expect(friendRowLine({ status: 'SIGNED_UP', nextStep: null, allStepsDone: false }, true, false)).toEqual({
-            key: 'statusSignedUp',
-        })
-    })
-
-    it('falls back to the activity once the offer stops, and on ios', () => {
-        expect(friendRowLine({ status: 'ACTIVE', nextStep: next, allStepsDone: false }, true, true)).toEqual({
-            key: 'statusActive',
-        })
-        expect(friendRowLine({ status: 'SIGNED_UP', nextStep: next, allStepsDone: false }, false, false)).toEqual({
-            key: 'statusSignedUp',
-        })
-    })
 
     it('draws the ring only for a next step with progress, and never without money or offer', () => {
         expect(friendRingProgress({ nextStep: next }, true, false)).toBe(0.5)
@@ -783,5 +771,351 @@ describe('the copy of the balance card, the earned row and the history', () => {
             expect(carousel.rewards.description).toMatch(/Rewards|Recompensas/)
             expect(carousel.iosCopy.rewards.description).toMatch(/Rewards|Recompensas/)
         }
+    })
+})
+
+describe('rewards v3 ux clarity helpers', () => {
+    // local wall-clock dates so tests are deterministic in every timezone (including UTC-3 / UTC-6 / UTC+5:30)
+    const localIso = (year: number, month: number, day: number, hour: number) =>
+        new Date(year, month - 1, day, hour, 0, 0).toISOString()
+    const NOW = new Date(2026, 11, 15, 22, 0, 0).getTime()
+
+    it('seasonStartDate uses api startDate when present and falls back to season-1 start otherwise', () => {
+        expect(seasonStartDate({ startDate: '2026-12-01' })).toBe('2026-12-01')
+        expect(seasonStartDate({})).toBe('2026-11-30T00:00:00-03:00')
+    })
+
+    it('friendEligibility uses api eligibility when present and infers fallback for older apis', () => {
+        expect(friendEligibility({ eligibility: 'UNSUPPORTED_REGION', nextStep: null, allStepsDone: false })).toBe(
+            'UNSUPPORTED_REGION'
+        )
+        expect(
+            friendEligibility({
+                nextStep: { spendUsd: 100, inviterRewardUsd: 20, progress: 0 },
+                allStepsDone: false,
+            })
+        ).toBe('ELIGIBLE')
+        expect(friendEligibility({ nextStep: null, allStepsDone: true })).toBe('ALL_STEPS_DONE')
+        expect(friendEligibility({ nextStep: null, allStepsDone: false })).toBe('NOT_ELIGIBLE')
+    })
+
+    it('unlockTiming compares local calendar days for tomorrow, later day, and same-day/past as soon', () => {
+        // 3 hours later across local midnight is still tomorrow in the viewer's timezone
+        expect(unlockTiming(localIso(2026, 12, 16, 1), NOW)).toEqual({ kind: 'tomorrow' })
+        const laterDay = localIso(2026, 12, 19, 9)
+        expect(unlockTiming(laterDay, NOW)).toEqual({ kind: 'day', at: laterDay })
+        expect(unlockTiming(localIso(2026, 12, 15, 23), NOW)).toEqual({ kind: 'soon' })
+        expect(unlockTiming(localIso(2026, 12, 14, 9), NOW)).toEqual({ kind: 'soon' })
+        expect(unlockTiming(null, NOW)).toEqual({ kind: 'soon' })
+    })
+
+    it('earnedSoFarSubtitle handles single-day tomorrow, later day, multi-day locked, in-review only, and none', () => {
+        expect(
+            earnedSoFarSubtitle(
+                { lockedUsd: 30, inReviewUsd: 0 },
+                [
+                    { state: 'LOCKED', unlocksAt: localIso(2026, 12, 16, 1) },
+                    { state: 'LOCKED', unlocksAt: localIso(2026, 12, 16, 18) },
+                ],
+                NOW
+            )
+        ).toEqual({
+            key: 'earnedUnlocksTomorrow',
+            amountUsd: 30,
+        })
+        const laterDay = localIso(2026, 12, 18, 9)
+        expect(
+            earnedSoFarSubtitle({ lockedUsd: 20, inReviewUsd: 0 }, [{ state: 'LOCKED', unlocksAt: laterDay }], NOW)
+        ).toEqual({ key: 'earnedUnlocksDay', amountUsd: 20, at: laterDay })
+        expect(
+            earnedSoFarSubtitle(
+                { lockedUsd: 30, inReviewUsd: 0 },
+                [
+                    { state: 'LOCKED', unlocksAt: localIso(2026, 12, 16, 9) },
+                    { state: 'LOCKED', unlocksAt: localIso(2026, 12, 18, 9) },
+                ],
+                NOW
+            )
+        ).toEqual({ key: 'earnedUnlockingSoon', amountUsd: 30 })
+        expect(earnedSoFarSubtitle({ lockedUsd: 0, inReviewUsd: 20 }, [], NOW)).toEqual({
+            key: 'earnedPendingReview',
+            amountUsd: 20,
+        })
+        expect(earnedSoFarSubtitle({ lockedUsd: 0, inReviewUsd: 0 }, [], NOW)).toBeNull()
+    })
+
+    it('friendRewardTotals scopes to a single season when seasonId is passed', () => {
+        const ben = REWARDS_EXAMPLE.friends[3]
+        const mixed = [
+            { ...REWARDS_EXAMPLE.rewards[4], friendId: ben.id, seasonId: 'season-1', amountUsd: 20 },
+            { ...REWARDS_EXAMPLE.rewards[7], friendId: ben.id, seasonId: 'season-0', amountUsd: 50 },
+        ]
+        expect(friendRewardTotals(ben.id, mixed).earnedUsd).toBe(70)
+        expect(friendRewardTotals(ben.id, mixed, 'season-1').earnedUsd).toBe(20)
+    })
+
+    it('sortInvitedFriends puts locked/pendingSteps/in-review first, then progressing, eligible, done, ineligible', () => {
+        const [sam, mia, tom, ben] = REWARDS_EXAMPLE.friends
+        const elena = {
+            ...tom,
+            id: 'elena',
+            handle: 'elena',
+            status: 'ACTIVE' as const,
+            nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0 },
+            pendingSteps: [{ spendUsd: 100, inviterRewardUsd: 20 }],
+            eligibility: 'ELIGIBLE' as const,
+        }
+        const tomas = {
+            ...tom,
+            id: 'tomas',
+            handle: 'tomas',
+            status: 'ACTIVE' as const,
+            nextStep: { spendUsd: 100, inviterRewardUsd: 20, progress: 0.7 },
+        }
+        const lucia = {
+            ...tom,
+            id: 'lucia',
+            handle: 'lucia',
+            status: 'ACTIVE' as const,
+            nextStep: { spendUsd: 100, inviterRewardUsd: 20, progress: 0.3 },
+        }
+        const eligibleNoNext = {
+            ...tom,
+            id: 'pablo',
+            handle: 'pablo',
+            status: 'ACTIVE' as const,
+            nextStep: null,
+            allStepsDone: false,
+            eligibility: 'ELIGIBLE' as const,
+        }
+        const maria = {
+            ...tom,
+            id: 'maria',
+            handle: 'maria',
+            status: 'ACTIVE' as const,
+            nextStep: null,
+            allStepsDone: false,
+            eligibility: 'PRE_SEASON_PASSED' as const,
+        }
+        const sorted = sortInvitedFriends(
+            [maria, ben, eligibleNoNext, tom, lucia, tomas, elena, sam, mia],
+            REWARDS_EXAMPLE.rewards,
+            'season-1'
+        )
+        expect(sorted.map((f) => f.handle)).toEqual([
+            'elena',
+            'sam',
+            'mia',
+            'tomas',
+            'lucia',
+            'pablo',
+            'tom',
+            'ben',
+            'maria',
+        ])
+    })
+
+    it('friendRowDisplay maps every friend state (including pendingSteps and ELIGIBLE without nextStep) cleanly', () => {
+        const [sam, mia, tom, ben] = REWARDS_EXAMPLE.friends
+        expect(friendRowDisplay(sam, { earnedUsd: 0, onTheWayUsd: 20, inReviewUsd: 0 }, true, false)).toEqual({
+            line: { key: 'friendStepCompact', spendUsd: 250, inviterRewardUsd: 10 },
+            badge: { status: 'pending', key: 'friendBadgeLocked', amountUsd: 20 },
+        })
+        // pre-sweep pendingSteps shows yellow "$20 locked" badge, and sums multiple crossed steps
+        expect(
+            friendRowDisplay(
+                {
+                    ...tom,
+                    status: 'ACTIVE',
+                    nextStep: null,
+                    eligibility: 'ELIGIBLE',
+                    pendingSteps: [
+                        { spendUsd: 100, inviterRewardUsd: 20 },
+                        { spendUsd: 250, inviterRewardUsd: 10 },
+                    ],
+                },
+                { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 },
+                true,
+                false
+            )
+        ).toEqual({
+            line: { key: 'statusActive' },
+            badge: { status: 'pending', key: 'friendBadgeLocked', amountUsd: 30 },
+        })
+        // ELIGIBLE with nextStep: null never gets a "Not eligible" badge
+        expect(
+            friendRowDisplay(
+                { ...tom, status: 'ACTIVE', nextStep: null, allStepsDone: false, eligibility: 'ELIGIBLE' },
+                { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 },
+                true,
+                false
+            )
+        ).toEqual({
+            line: { key: 'statusActive' },
+            badge: null,
+        })
+        expect(friendRowDisplay(mia, { earnedUsd: 20, onTheWayUsd: 0, inReviewUsd: 20 }, true, false)).toEqual({
+            line: { key: 'friendStepCompact', spendUsd: 250, inviterRewardUsd: 10 },
+            badge: { status: 'processing', key: 'statePending' },
+        })
+        expect(
+            friendRowDisplay(
+                { ...tom, status: 'ACTIVE', nextStep: { spendUsd: 100, inviterRewardUsd: 20, progress: 0.7 } },
+                { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 },
+                true,
+                false
+            )
+        ).toEqual({
+            line: { key: 'friendNext', spendUsd: 100, inviterRewardUsd: 20 },
+            badge: null,
+        })
+        expect(friendRowDisplay(tom, { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 }, true, false)).toEqual({
+            line: { key: 'friendStepCompact', spendUsd: 100, inviterRewardUsd: 20 },
+            badge: { status: 'neutral', key: 'statusSignedUp' },
+        })
+        expect(friendRowDisplay(ben, { earnedUsd: 30, onTheWayUsd: 0, inReviewUsd: 0 }, true, false)).toEqual({
+            line: { key: 'friendAllStepsDone' },
+            badge: { status: 'completed', key: 'earnedAmount', amountUsd: 30 },
+        })
+        expect(
+            friendRowDisplay(
+                { ...tom, status: 'ACTIVE', nextStep: null, allStepsDone: false },
+                { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 },
+                true,
+                false
+            )
+        ).toEqual({
+            line: { key: 'statusActive' },
+            badge: { status: 'neutral', key: 'friendBadgeNotEligible' },
+        })
+    })
+
+    it('friendSheetSubtitleKey never prints "Spent under $100" for a signed-up friend', () => {
+        expect(friendSheetSubtitleKey({ status: 'SIGNED_UP', spendBand: 'UNDER_100' }, true)).toBe('statusSignedUp')
+        expect(friendSheetSubtitleKey({ status: 'ACTIVE', spendBand: 'UNDER_100' }, true)).toBe('activeSpendUnder100')
+        expect(friendSheetSubtitleKey({ status: 'ACTIVE', spendBand: 'FROM_100_TO_10K' }, true)).toBe(
+            'activeSpend100To10k'
+        )
+        expect(friendSheetSubtitleKey({ status: 'DORMANT', spendBand: 'FROM_10K' }, true)).toBe('spend10kPlus')
+        expect(friendSheetSubtitleKey({ status: 'ACTIVE', spendBand: 'UNDER_100' }, false)).toBe('statusActive')
+    })
+
+    it('friendSheetModel uses api-backed pendingSteps without faking step 1 for pre-season spenders', () => {
+        const [, , tom] = REWARDS_EXAMPLE.friends
+        const season = REWARDS_EXAMPLE.season!
+        // $0 signed-up friend: next $100, then $250, share offer CTA enabled
+        const signedUp = friendSheetModel(tom, [], season, true, false)
+        expect(signedUp.nextStep?.spendUsd).toBe(100)
+        expect(signedUp.thenStep?.spendUsd).toBe(250)
+        expect(signedUp.showShareOffer).toBe(true)
+        expect(signedUp.pendingSteps).toEqual([])
+        expect(signedUp.ineligible).toBeNull()
+
+        // pre-season $150 baseline friend: already spent >$100 before season started, now progressing toward $250
+        // with NO pendingSteps -> must NOT invent a fake $100 locked step
+        const preSeasonBaseline = friendSheetModel(
+            {
+                ...tom,
+                status: 'ACTIVE',
+                spendBand: 'FROM_100_TO_10K',
+                nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0.3 },
+                eligibility: 'ELIGIBLE',
+            },
+            [],
+            season,
+            true,
+            false
+        )
+        expect(preSeasonBaseline.pendingSteps).toEqual([])
+        expect(preSeasonBaseline.nextStep?.spendUsd).toBe(250)
+        expect(preSeasonBaseline.showShareOffer).toBe(false)
+
+        // pre-sweep: api reports crossed $100 step before daily sweep creates reward row
+        const preSweep = friendSheetModel(
+            {
+                ...tom,
+                status: 'ACTIVE',
+                spendBand: 'FROM_100_TO_10K',
+                nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0 },
+                pendingSteps: [{ spendUsd: 100, inviterRewardUsd: 20 }],
+                eligibility: 'ELIGIBLE',
+            },
+            [],
+            season,
+            true,
+            false
+        )
+        expect(preSweep.pendingSteps).toEqual([{ spendUsd: 100, inviterRewardUsd: 20 }])
+        expect(preSweep.showShareOffer).toBe(false)
+
+        // pre-sweep: crossed $250+ before daily sweep (both steps pending, nextStep null, eligibility ELIGIBLE)
+        const preSweepAllSteps = friendSheetModel(
+            {
+                ...tom,
+                status: 'ACTIVE',
+                spendBand: 'FROM_100_TO_10K',
+                nextStep: null,
+                pendingSteps: [
+                    { spendUsd: 100, inviterRewardUsd: 20 },
+                    { spendUsd: 250, inviterRewardUsd: 10 },
+                ],
+                allStepsDone: false,
+                eligibility: 'ELIGIBLE',
+            },
+            [],
+            season,
+            true,
+            false
+        )
+        expect(preSweepAllSteps.pendingSteps).toEqual([
+            { spendUsd: 100, inviterRewardUsd: 20 },
+            { spendUsd: 250, inviterRewardUsd: 10 },
+        ])
+        expect(preSweepAllSteps.ineligible).toBeNull()
+        expect(preSweepAllSteps.hasCard).toBe(true)
+
+        // ineligible: never blank
+        const ineligible = friendSheetModel(
+            { ...tom, nextStep: null, allStepsDone: false, eligibility: 'PAID_FRIEND_LIMIT' },
+            [],
+            season,
+            true,
+            false
+        )
+        expect(ineligible.hasCard).toBe(false)
+        expect(ineligible.ineligible).toBe('PAID_FRIEND_LIMIT')
+        expect(ineligible.showShareOffer).toBe(false)
+    })
+
+    it('friendOfferProgress computes remaining, clamped percent, and locked unlock timing', () => {
+        expect(
+            friendOfferProgress(
+                {
+                    inviterHandle: 'kush',
+                    spentUsd: 64,
+                    targetUsd: 100,
+                    rewardUsd: 10,
+                    spendEndDate: '2027-02-06',
+                    state: 'IN_PROGRESS',
+                    unlocksAt: null,
+                },
+                NOW
+            )
+        ).toEqual({ spentUsd: 64, targetUsd: 100, remainingUsd: 36, percent: 64, timing: null })
+
+        expect(
+            friendOfferProgress(
+                {
+                    inviterHandle: 'kush',
+                    spentUsd: 100,
+                    targetUsd: 100,
+                    rewardUsd: 10,
+                    spendEndDate: '2027-02-06',
+                    state: 'LOCKED',
+                    unlocksAt: localIso(2026, 12, 16, 1),
+                },
+                NOW
+            )
+        ).toEqual({ spentUsd: 100, targetUsd: 100, remainingUsd: 0, percent: 100, timing: { kind: 'tomorrow' } })
     })
 })
