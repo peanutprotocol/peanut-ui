@@ -2322,15 +2322,15 @@
             "navTitle": "Obter cartão",
             "lookingUpTitle": "Procurando você…",
             "lookingUpBody": "Estamos nos situando.",
-            "availableTitle": "Você está dentro. Falta só um passo.",
-            "fundingBody": "Você precisa de pelo menos USD 10 no seu saldo do Peanut para ter seu cartão. O cartão é grátis, e o dinheiro continua sendo seu para gastar com ele.",
+            "availableTitle": "Continue sua solicitação de cartão",
+            "fundingBody": "Quando seu saldo chegar a USD 10, você poderá continuar a solicitação. A aprovação depende da análise do emissor.",
             "balanceUnavailable": "Saldo indisponível, tentando de novo.",
-            "fundedBody": "Seu saldo já é suficiente. Continue para pedir seu cartão.",
+            "fundedBody": "Seu saldo atingiu o mínimo. O emissor vai analisar sua solicitação.",
             "addFunds": "Adicionar dinheiro",
             "issuedTitle": "Conheça seu Peanut Card.",
             "issuedBody": "Ele está pronto para pagamentos online e por aproximação.",
             "viewCard": "Ver cartão",
-            "fundingBodyGap": "Seu cartão precisa de {minimum} no saldo. Você tem {balance}, então adicione {gap}. O dinheiro continua seu."
+            "fundingBodyGap": "Você tem {balance}. Adicione {gap} para chegar a {minimum}. O dinheiro continua sendo seu. O emissor ainda precisa aprovar sua solicitação."
         },
         "addressStep": {
             "required": "Para continuar a solicitação do seu cartão, adicione seu endereço residencial.",
@@ -5217,6 +5217,7 @@
             "revokedBody": "O que for enviado para eles volta para quem enviou. Avise quem paga você para parar de usá-los e fale com o suporte para substituí-los.",
             "revokedCta": "Falar com o suporte",
             "topUpCta": "Depositar {currency} de outro jeito",
+            "achPushOnly": "Envie o dinheiro pelo seu banco ou app (push). Outros apps não podem usar esses dados para debitar dinheiro via ACH (pull).",
             "referenceRequired": "Toda transferência precisa desta referência.",
             "termsToggle": "Limites e tarifas",
             "residenceCta": "Atualizar residência",

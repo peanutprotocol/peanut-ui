@@ -2322,15 +2322,15 @@
             "navTitle": "申请一张卡",
             "lookingUpTitle": "正在为你查询…",
             "lookingUpBody": "正在检查你的徽章。",
-            "availableTitle": "你符合资格。还差最后一步。",
-            "fundingBody": "你的 Peanut 余额至少要有 $10 才能申请卡片。卡片免费，这笔钱仍然归你，可随时用卡消费。",
+            "availableTitle": "继续申请卡片",
+            "fundingBody": "余额达到 10 美元后可继续申请，能否获批仍需发卡方审核。",
             "balanceUnavailable": "暂时无法获取余额，正在重试。",
-            "fundedBody": "你的余额足够。继续申请卡片。",
+            "fundedBody": "余额已达到申请要求，能否获批仍需发卡方审核。",
             "addFunds": "充值",
             "issuedTitle": "认识你的 Peanut Card。",
             "issuedBody": "支持线上支付和感应支付。",
             "viewCard": "查看卡片",
-            "fundingBodyGap": "使用这张卡需要余额达到 {minimum}。你目前有 {balance}，还需充值 {gap}。这笔钱仍归你所有。"
+            "fundingBodyGap": "当前余额为 {balance}，再充值 {gap} 即可达到 {minimum}。这笔钱仍归你所有。能否获批仍需发卡方审核。"
         },
         "addressStep": {
             "required": "要继续申请卡片，请添加你的家庭住址。",
@@ -5217,6 +5217,7 @@
             "revokedBody": "汇入该账户的款项会退回给付款人。请通知所有向你付款的人停止使用该账户，然后联系客服更换。",
             "revokedCta": "联系客服",
             "topUpCta": "改添加{currency}账户",
+            "achPushOnly": "请从转出方银行或应用发起转账（push）。其他平台无法通过 ACH 从这些收款信息扣款（pull）。",
             "referenceRequired": "每笔转账都需要填写此附言。",
             "termsToggle": "限额与手续费",
             "residenceCta": "更新居住地",
