@@ -810,6 +810,35 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
     },
     { method: 'POST', pattern: '/users/information-requests/:id/answers', handler: () => ({ status: 'accepted' }) },
 
+    // Manteca in-app limit-increase status and document upload (TASK-26141).
+    // Default demo response keeps featureEnabled=false so existing capture fixtures stay unchanged;
+    // limit-increase fixtures override this route with their own state.
+    {
+        method: 'GET',
+        pattern: '/users/manteca/limit-increase',
+        handler: () => ({
+            featureEnabled: false,
+            eligible: false,
+            ineligibleReason: 'feature_disabled',
+            geo: 'AR',
+            limits: {
+                currency: 'ARS',
+                monthlyLimit: '1000000',
+                availableMonthlyLimit: '950000',
+                yearlyLimit: '12000000',
+                availableYearlyLimit: '11800000',
+            },
+            closeToLimit: false,
+            closeToLimitTimeframe: null,
+            request: null,
+        }),
+    },
+    {
+        method: 'POST',
+        pattern: '/users/manteca/limit-increase',
+        handler: () => ({ id: 'demo-limit-increase-1', status: 'PENDING_REVIEW' }),
+    },
+
     // send links
     { method: 'GET', pattern: '/send-links', handler: () => demoSendLink('demo-pubkey') },
     { method: 'POST', pattern: '/send-links', handler: () => demoSendLink('demo-pubkey') },

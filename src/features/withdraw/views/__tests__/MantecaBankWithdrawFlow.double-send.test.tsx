@@ -35,6 +35,9 @@ jest.mock('@/context/authContext', () => ({
 const mockStepper = { step: 'amount' as string, goTo: jest.fn(), back: jest.fn(), reset: jest.fn(), isFirst: false }
 jest.mock('@/hooks/useFlowStepper', () => ({ useFlowStepper: () => mockStepper }))
 jest.mock('@/features/withdraw/useWithdrawAmount', () => ({ useWithdrawAmount: () => ['50', jest.fn()] }))
+jest.mock('@/features/verification/verificationDrawerParams', () => ({
+    useVerificationDrawer: () => ({ openLimitIncrease: jest.fn() }),
+}))
 jest.mock('@/hooks/useSendFlowOrigin', () => ({ useSendFlowOrigin: () => ({ isFromSendFlow: false }) }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn(), useReturnTo: () => jest.fn() }))
 jest.mock('@/hooks/useFriendlyError', () => ({

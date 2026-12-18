@@ -40,7 +40,9 @@ import { entryAction, isLocalResidenceRefusal, isMantecaAccountClosed, refusalOf
 import { useAuth } from '@/context/authContext'
 import { ResidenceRequiredScreen } from '@/features/deposit-accounts/components/ResidenceRequiredScreen'
 import { readReturnTo, originPastHubs } from '@/utils/return-to.utils'
-import { API_ERROR_CODES, apiErrorLimit, wireErrorCode } from '@/services/api-error'
+import { API_ERROR_CODES, apiErrorFundOrigin, apiErrorLimit, wireErrorCode } from '@/services/api-error'
+import { useMantecaLimitIncrease } from '@/hooks/useMantecaLimitIncrease'
+import { useVerificationDrawer } from '@/features/verification/verificationDrawerParams'
 import { parseFiniteNumber } from '@/lib/money'
 import { MantecaAccountUnavailable } from '@/components/Common/MantecaAccountUnavailable'
 import { useModalsContext } from '@/context/ModalsContext'
@@ -100,6 +102,8 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     const recheckOpenOrderRef = useRef(false)
     // flow-level failures (API/provider) — rendered in the Callout
     const [error, setError] = useState<string | null>(null)
+    // set when a 422 MANTECA_FUND_ORIGIN_REQUIRED refusal can open the in-app limit-increase drawer
+    const [fundOriginGeo, setFundOriginGeo] = useState<'AR' | 'BR' | null>(null)
     // client-side minimum-amount validation — rendered as the field's own error
     const [validationError, setValidationError] = useState<string | null>(null)
     const [depositDetails, setDepositDetails] = useState<MantecaDepositResponseData>()
@@ -220,6 +224,13 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         currency: selectedCountry?.currency,
         exchangeRate: currencyData.price?.buy,
     })
+    const mantecaGeo = selectedCountry?.id === 'AR' ? 'AR' : selectedCountry?.id === 'BR' ? 'BR' : null
+    const limitIncrease = useMantecaLimitIncrease({
+        geo: mantecaGeo,
+        enabled: !!mantecaGeo && !limitsValidation.servedByAvenia,
+    })
+    const { openLimitIncrease } = useVerificationDrawer()
+    const tLimits = useTranslations('limits')
 
     // Validate USD amount (min check only - max is handled by limits validation)
     useEffect(() => {
@@ -313,6 +324,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         depositInFlightRef.current = true
         try {
             setError(null)
+            setFundOriginGeo(null)
             setIsCreatingDeposit(true)
 
             posthog.capture(ANALYTICS_EVENTS.DEPOSIT_AMOUNT_ENTERED, {
@@ -415,6 +427,15 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                           : String(error),
             })
             if (code === API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED) {
+                const fundOrigin = apiErrorFundOrigin(error)
+                const targetGeo = fundOrigin?.geo ?? mantecaGeo
+                if ((fundOrigin?.canRequestLimitIncrease || limitIncrease.canRequest) && targetGeo) {
+                    setFundOriginGeo(targetGeo)
+                }
+                if (fundOrigin?.allOperationsBlocked) {
+                    setError(t('manteca.fundOriginAllBlocked'))
+                    return
+                }
                 const limit = apiErrorLimit(error)
                 const limitValue = limit ? parseFiniteNumber(limit.amount) : null
                 // Never show a fallback currency like USDT when the user typed ARS or BRL.
@@ -457,6 +478,8 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         openDepositUnsettled,
         locale,
         t,
+        mantecaGeo,
+        limitIncrease.canRequest,
     ])
 
     // Redirect to inputAmount if depositDetails is accessed without required data (deep link / back navigation)
@@ -614,6 +637,19 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                         setDisplayedAmount={handleDisplayedAmountChange}
                         limitsValidation={limitsValidation}
                         limitsCurrency={limitsValidation.currency}
+                        onIncreaseLimits={
+                            limitIncrease.canRequest && limitsValidation.isMantecaUser && mantecaGeo
+                                ? () => void openLimitIncrease(mantecaGeo)
+                                : undefined
+                        }
+                        flowErrorAction={
+                            fundOriginGeo && limitIncrease.featureEnabled
+                                ? {
+                                      label: tLimits('increase.cta'),
+                                      onClick: () => void openLimitIncrease(fundOriginGeo),
+                                  }
+                                : undefined
+                        }
                         onBack={onBack}
                         maintenanceBanner={
                             openDeposit && (

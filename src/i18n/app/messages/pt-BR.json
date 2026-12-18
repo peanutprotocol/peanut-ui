@@ -725,7 +725,14 @@
             "leftThisMonth": "{asset} disponível neste mês",
             "roomDeposit": "Adicionar dinheiro",
             "roomPayout": "{operations, select, withdraw {Sacar} pay {Pagar} other {Sacar e pagar}}",
-            "roomAll": "{operations, select, withdraw {Adicionar dinheiro e sacar} pay {Adicionar dinheiro e pagar} other {Adicionar dinheiro, sacar e pagar}}"
+            "roomAll": "{operations, select, withdraw {Adicionar dinheiro e sacar} pay {Adicionar dinheiro e pagar} other {Adicionar dinheiro, sacar e pagar}}",
+            "limitsHeader": "{asset} · {operations}",
+            "leftThisMonthRow": "Disponível neste mês",
+            "leftThisYearRow": "Disponível neste ano",
+            "requestHigherLimit": "Solicitar limite maior",
+            "uploadNewDocument": "Enviar novo documento",
+            "increaseUnderReview": "Aumento de limite em análise",
+            "increaseAdditionalDocNeeded": "Documento adicional necessário"
         },
         "capNudge": {
             "description": "Você atingiu seu limite mensal. Verifique sua renda para solicitar um limite maior.",
@@ -746,6 +753,70 @@
             "payUpTo": "Você pode pagar até {amount}.",
             "payUpToPerTransaction": "Você pode pagar até {amount} por transação.",
             "resetsInDays": "Seu limite será redefinido em {days, plural, one {# dia} other {# dias}}."
+        },
+        "increaseDrawer": {
+            "title": "Solicitar um limite maior",
+            "intro": "Envie um comprovante de renda. Nosso parceiro de pagamentos analisa seu documento e define seu novo limite.",
+            "acceptedTitle": "Documentos aceitos",
+            "pickerRule": "Até 8 arquivos (PDF, JPG, PNG, HEIC) — combinamos vários arquivos em um único PDF.",
+            "noteLabel": "Observação (opcional)",
+            "notePlaceholder": "Adicione contexto sobre a origem da sua renda, se necessário",
+            "noteCounter": "{count} / {max}",
+            "submitCta": "Enviar para análise",
+            "contactSupport": "Precisa de ajuda? Fale com o suporte",
+            "allOperationsBlockedError": "É necessário comprovar a origem dos fundos antes de fazer transferências. Envie um documento para continuar.",
+            "checklist": {
+                "ar": {
+                    "employee": "Funcionário: últimos 3 holerites (recibos de sueldo).",
+                    "monotributista": "Monotributista: Constancia de Opción mais os últimos 3 VEPs pagos com comprovantes.",
+                    "autonomo": "Autônomo: últimas 3 declarações de IVA pagas com protocolos de envio.",
+                    "foreign": "Empregador ou cliente no exterior: declaração de imposto, declaração contábil certificada ou comprovante de renda ou venda.",
+                    "notAccepted": "Extratos bancários ou documentos de identidade sozinhos não são aceitos."
+                },
+                "br": {
+                    "payslip": "Holerite.",
+                    "irpf": "Declaração de Imposto de Renda (IRPF).",
+                    "bankOrAssets": "Extrato bancário mostrando renda regular, ou comprovante de venda de bens ou dividendos."
+                }
+            },
+            "underReview": {
+                "title": "Documento em análise",
+                "description": "Enviamos seu documento ao nosso parceiro de pagamentos. Avisaremos assim que a análise terminar."
+            },
+            "approved": {
+                "title": "Aumento de limite aprovado",
+                "description": "Seus limites atualizados já estão ativos.",
+                "descriptionWithAmount": "Nosso parceiro de pagamentos atualizou seu limite para {amount}.",
+                "monthlyLimit": "Limite mensal",
+                "yearlyLimit": "Limite anual"
+            },
+            "rejected": {
+                "title": "Documento adicional necessário",
+                "description": "Nosso parceiro de pagamentos não pôde aprovar seu documento. Envie um novo documento para tentar novamente.",
+                "feedbackTitle": "Retorno do parceiro",
+                "uploadNewCta": "Enviar novo documento"
+            },
+            "uploadFailed": {
+                "title": "Não conseguimos processar seu documento",
+                "description": "Tente novamente com um PDF ou foto nítida.",
+                "retryCta": "Tentar novamente"
+            },
+            "ineligible": {
+                "title": "Aumento de limite pelo suporte",
+                "description": "O envio de documentos no app não está disponível para esta conta no momento. Fale com o suporte para ajudarmos."
+            },
+            "errors": {
+                "invalidFiles": "Escolha arquivos PDF, JPG, PNG ou HEIC válidos de até 10 MB cada.",
+                "unreadablePdf": "Não foi possível ler um dos PDFs ou ele está protegido por senha. Envie uma cópia desbloqueada.",
+                "mergedTooLarge": "Os arquivos combinados ultrapassam o limite de 10 MB. Tente menos arquivos ou arquivos menores.",
+                "invalidComment": "Mantenha sua observação abaixo de 500 caracteres.",
+                "alreadyInProgress": "Você já tem um aumento de limite em análise.",
+                "tooManyPending": "Muitos documentos pendentes. Aguarde a análise atual terminar.",
+                "providerPaused": "Os aumentos de limite estão pausados temporariamente. Tente novamente mais tarde.",
+                "providerUnavailable": "Nosso parceiro de pagamentos está temporariamente indisponível. Tente novamente em breve.",
+                "ineligible": "Esta conta não está elegível para aumento de limite no app no momento.",
+                "unknown": "Não conseguimos confirmar o envio. Verifique o status ou tente novamente."
+            }
         }
     },
     "exchangeRate": {
@@ -2414,7 +2485,8 @@
             "etaInstant": "Normalmente em minutos",
             "seeTransferDetails": "Ver detalhes",
             "fundOriginLimit": "Este valor exige comprovante de origem dos fundos. Tente até {currency} {amount} ou fale com o suporte para aumentar seu limite.",
-            "fundOriginLimitReached": "Você atingiu seu limite de {currency} e precisa de comprovante de origem dos fundos para adicionar mais. Fale com o suporte para aumentar seu limite."
+            "fundOriginLimitReached": "Você atingiu seu limite de {currency} e precisa de comprovante de origem dos fundos para adicionar mais. Fale com o suporte para aumentar seu limite.",
+            "fundOriginAllBlocked": "É necessário comprovante de origem dos fundos antes de adicionar dinheiro. Envie um documento para continuar."
         },
         "processingDepositTitle": "Processando o depósito",
         "processingDepositBody": "Estamos confirmando seu depósito.",

@@ -31,13 +31,16 @@ export function DocumentPicker({
     error,
     onAdd,
     onRemove,
+    ruleText,
 }: {
     files: readonly File[]
-    /** the item takes more files (three at most) */
+    /** the item takes more files */
     canAdd: boolean
     error: FileProblem | null
     onAdd: (files: File[]) => void
     onRemove: (index: number) => void
+    /** optional override for the helper line under "Add file" (defaults to Bridge RFI rule) */
+    ruleText?: string
 }) {
     const t = useTranslations('informationRequest')
     const format = useFormatter()
@@ -88,7 +91,7 @@ export function DocumentPicker({
                     <ListItem
                         leading={<IconBubble icon="plus" size="s" />}
                         title={t('addFile')}
-                        body={t('fileRule')}
+                        body={ruleText ?? t('fileRule')}
                         bodyWrap
                         onClick={() => input.current?.click()}
                         data-testid="information-request-add-file"

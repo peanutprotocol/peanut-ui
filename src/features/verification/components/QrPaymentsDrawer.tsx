@@ -11,6 +11,7 @@ import { qrLimits } from '@/features/limits/providerLimits'
 import { usePixPayBlock } from '@/features/pix/usePixPayBlock'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useLimits } from '@/hooks/useLimits'
+import type { MantecaLimitIncreaseGeo } from '@/services/manteca-limit-increase'
 import type { ProviderId } from '@/types/provider.types'
 import { useTranslations } from 'next-intl'
 import { DrawerStatusHeader } from './DrawerStatusHeader'
@@ -24,11 +25,13 @@ export function QrPaymentsDrawer({
     onClose,
     word,
     providerId,
+    onRequestHigherLimit,
 }: {
     open: boolean
     onClose: () => void
     word: StatusWord | null
     providerId: ProviderId
+    onRequestHigherLimit?: (geo: MantecaLimitIncreaseGeo) => void
 }) {
     const t = useTranslations('verification.drawers')
     const tRoot = useTranslations()
@@ -50,7 +53,11 @@ export function QrPaymentsDrawer({
                     {boxes.length > 0 && (
                         <Section title={t('limits')}>
                             {boxes.map((limit) => (
-                                <ProviderLimitCard key={`${limit.kind}-${limit.currency}`} limit={limit} />
+                                <ProviderLimitCard
+                                    key={`${limit.kind}-${limit.currency}-${limit.kind === 'manteca' ? limit.geo : ''}`}
+                                    limit={limit}
+                                    onRequestHigherLimit={onRequestHigherLimit}
+                                />
                             ))}
                         </Section>
                     )}

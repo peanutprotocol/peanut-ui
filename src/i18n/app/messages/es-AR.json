@@ -427,6 +427,36 @@
             "withdrawUpToPerTransaction": "Podés retirar hasta {amount} por transacción.",
             "payUpTo": "Podés pagar hasta {amount}.",
             "payUpToPerTransaction": "Podés pagar hasta {amount} por transacción."
+        },
+        "increaseDrawer": {
+            "intro": "Subí tu comprobante de ingresos. Nuestro socio de pagos revisa tu documento y define tu nuevo límite.",
+            "notePlaceholder": "Agregá contexto sobre el origen de tus ingresos si lo necesitás",
+            "contactSupport": "¿Necesitás ayuda? Contactá a soporte",
+            "allOperationsBlockedError": "Se requiere comprobante de origen de fondos antes de operar. Subí un documento para continuar.",
+            "underReview": {
+                "description": "Enviamos tu documento a nuestro socio de pagos. Te avisamos apenas lo revisen."
+            },
+            "rejected": {
+                "description": "Nuestro socio de pagos no pudo aprobar tu documento. Subí un documento nuevo para volver a intentarlo."
+            },
+            "uploadFailed": {
+                "description": "Probá de nuevo con un PDF o una foto nítida.",
+                "retryCta": "Probar de nuevo"
+            },
+            "ineligible": {
+                "description": "La carga de documentos en la app no está disponible para esta cuenta en este momento. Contactá a soporte y te ayudamos."
+            },
+            "errors": {
+                "invalidFiles": "Elegí archivos PDF, JPG, PNG o HEIC válidos de hasta 10 MB cada uno.",
+                "unreadablePdf": "No se pudo leer uno de los PDF o está protegido con contraseña. Subí una copia sin contraseña.",
+                "mergedTooLarge": "Los archivos combinados superan el límite de 10 MB. Probá con menos archivos o más livianos.",
+                "invalidComment": "Mantené tu nota por debajo de los 500 caracteres.",
+                "alreadyInProgress": "Ya tenés un aumento de límite en revisión.",
+                "tooManyPending": "Hay demasiados documentos pendientes. Esperá a que termine la revisión actual.",
+                "providerPaused": "Los aumentos de límite están pausados temporalmente. Probá más tarde.",
+                "providerUnavailable": "Nuestro socio de pagos no está disponible temporalmente. Probá en unos minutos.",
+                "unknown": "No pudimos confirmar tu carga. Revisá el estado o probá de nuevo."
+            }
         }
     },
     "exchangeRate": {
@@ -1341,7 +1371,8 @@
             "etaInstant": "Normalmente en minutos",
             "seeTransferDetails": "Ver detalles",
             "fundOriginLimit": "Este monto requiere comprobante de origen de fondos. Probá hasta {currency} {amount} o contactá a soporte para aumentar tu límite.",
-            "fundOriginLimitReached": "Alcanzaste tu límite de {currency} y necesitás comprobante de origen de fondos para agregar más. Contactá a soporte para aumentar tu límite."
+            "fundOriginLimitReached": "Alcanzaste tu límite de {currency} y necesitás comprobante de origen de fondos para agregar más. Contactá a soporte para aumentar tu límite.",
+            "fundOriginAllBlocked": "Se requiere comprobante de origen de fondos antes de agregar dinero. Subí un documento para continuar."
         },
         "pix": {
             "scanWithBankApp": "Escaneá con la app de tu banco o copiá el código Pix."

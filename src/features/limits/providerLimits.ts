@@ -1,7 +1,8 @@
 import type { AveniaLimits, UserLimitsResponse } from '@/interfaces/interfaces'
+import type { MantecaLimitIncreaseGeo } from '@/services/manteca-limit-increase'
 import type { CapabilityRoute, RailOperation } from '@/types/capabilities'
 import type { ProviderId } from '@/types/provider.types'
-import { brlOperationsServedBy, mantecaBrlLimitApplies } from './utils'
+import { brlOperationsServedBy, findMantecaLimitForCurrency, mantecaBrlLimitApplies, type LimitCurrency } from './utils'
 
 const ALL_OPERATIONS: RailOperation[] = ['deposit', 'withdraw', 'pay']
 
@@ -9,11 +10,23 @@ const ALL_OPERATIONS: RailOperation[] = ['deposit', 'withdraw', 'pay']
 export type ProviderLimit =
     /** Avenia's monthly room, a row per operation it serves */
     | { kind: 'room'; currency: string; room: AveniaLimits; operations: RailOperation[] }
-    /** Manteca's monthly limit: one amount left for every operation it serves for the user, together */
-    | { kind: 'monthly'; currency: string; left: string; operations: RailOperation[] }
+    /** Manteca's monthly + yearly allowance for every operation it serves for the user, together */
+    | {
+          kind: 'manteca'
+          currency: string
+          geo: MantecaLimitIncreaseGeo
+          monthlyLeft: string
+          monthlyLimit: string
+          yearlyLeft: string
+          yearlyLimit: string
+          operations: RailOperation[]
+      }
 
-/** Manteca runs an entity per currency (`providerIdFor`); each has the limit of its own currency. */
-const MANTECA_CURRENCY: Partial<Record<ProviderId, string>> = { 'manteca-ar': 'ARS', 'manteca-br': 'BRL' }
+/** Manteca runs an entity per currency (`providerIdFor`); each maps to its geo + lookup currency. */
+const MANTECA_ENTITY: Partial<Record<ProviderId, { currency: LimitCurrency; geo: MantecaLimitIncreaseGeo }>> = {
+    'manteca-ar': { currency: 'ARS', geo: 'AR' },
+    'manteca-br': { currency: 'BRL', geo: 'BR' },
+}
 
 /**
  * The limits `GET /users/limits` reads for one provider of the user. A provider the user holds no
@@ -30,17 +43,30 @@ export function providerLimits(
         const room = limits?.avenia
         return room && operations.length > 0 ? [{ kind: 'room', currency: room.currency, room, operations }] : []
     }
-    const currency = MANTECA_CURRENCY[providerId]
-    if (!currency) return []
+    const entity = MANTECA_ENTITY[providerId]
+    if (!entity) return []
     // a Pix route that names Avenia moves BRL there: Manteca's BRL limit then covers nothing
-    if (currency === 'BRL' && !mantecaBrlLimitApplies(routes)) return []
-    const limit = limits?.manteca?.find((entry) => entry.asset === currency)
+    if (entity.currency === 'BRL' && !mantecaBrlLimitApplies(routes)) return []
+    const limit = findMantecaLimitForCurrency(limits?.manteca, entity.currency)
     if (!limit) return []
     // BRL: the Pix operations whose route names Manteca (no route names Avenia: Manteca serves them all).
     // ARS has no route of its own: Manteca serves every ARS operation.
-    const served = currency === 'BRL' ? brlOperationsServedBy(routes, 'manteca') : []
+    const served = entity.currency === 'BRL' ? brlOperationsServedBy(routes, 'manteca') : []
     const operations = served.length > 0 ? served : ALL_OPERATIONS
-    return [{ kind: 'monthly', currency, left: limit.availableMonthlyLimit, operations }]
+    // Brazil Manteca EXCHANGE limits are returned in USDT; display as USD so USDT amounts are never labelled R$.
+    const displayCurrency = limit.asset.toUpperCase() === 'USDT' ? 'USD' : entity.currency
+    return [
+        {
+            kind: 'manteca',
+            currency: displayCurrency,
+            geo: entity.geo,
+            monthlyLeft: limit.availableMonthlyLimit,
+            monthlyLimit: limit.monthlyLimit,
+            yearlyLeft: limit.availableYearlyLimit,
+            yearlyLimit: limit.yearlyLimit,
+            operations,
+        },
+    ]
 }
 
 /**

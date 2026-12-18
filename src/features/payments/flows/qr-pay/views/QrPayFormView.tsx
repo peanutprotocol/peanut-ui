@@ -21,6 +21,8 @@ import { useSumsubActionFlow } from '@/hooks/useSumsubActionFlow'
 import { initiateIncreaseLimits } from '@/app/actions/increase-limits'
 import { useLimits } from '@/hooks/useLimits'
 import { useLimitsValidation } from '@/features/limits/hooks/useLimitsValidation'
+import { useMantecaLimitIncrease } from '@/hooks/useMantecaLimitIncrease'
+import { useVerificationDrawer } from '@/features/verification/verificationDrawerParams'
 import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
 import { getLimitsWarningCardProps, isBrUserEligibleForLimitIncrease } from '@/features/limits/utils'
 import { useCardMarkupRate } from '@/hooks/useCardMarkupRate'
@@ -111,6 +113,12 @@ export function QrPayFormView() {
         currency: currency?.code,
         exchangeRate: currency?.price,
     })
+    const mantecaGeo = currency?.code === 'ARS' ? 'AR' : currency?.code === 'BRL' ? 'BR' : null
+    const inAppLimitIncrease = useMantecaLimitIncrease({
+        geo: mantecaGeo,
+        enabled: !!mantecaGeo && !limitsValidation.servedByAvenia,
+    })
+    const { openLimitIncrease } = useVerificationDrawer()
 
     // BR self-service limit increase flow
     const { mantecaLimits: qrMantecaLimits, refetch: refetchQrLimits } = useLimits()
@@ -232,9 +240,11 @@ export function QrPayFormView() {
                             onIncreaseLimits={
                                 isBrQrEligible && limitsValidation.isBlocking
                                     ? qrLimitIncreaseFlow.handleInitiate
-                                    : undefined
+                                    : inAppLimitIncrease.canRequest && limitsValidation.isMantecaUser && mantecaGeo
+                                      ? () => void openLimitIncrease(mantecaGeo)
+                                      : undefined
                             }
-                            isIncreaseLimitsLoading={qrLimitIncreaseFlow.isLoading}
+                            isIncreaseLimitsLoading={isBrQrEligible ? qrLimitIncreaseFlow.isLoading : false}
                         />
                     )}
 

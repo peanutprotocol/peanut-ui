@@ -12,6 +12,7 @@ import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFla
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
+import type { MantecaLimitIncreaseGeo } from '@/services/manteca-limit-increase'
 import type { ProviderId } from '@/types/provider.types'
 import { useTranslations } from 'next-intl'
 import { useState, type ReactNode } from 'react'
@@ -36,6 +37,7 @@ export function AccountsDrawer({
     workingRoute,
     onContactSupport,
     mantecaHelp,
+    onRequestHigherLimit,
     onLateWait,
     nestedDrawer,
 }: {
@@ -51,6 +53,7 @@ export function AccountsDrawer({
     onContactSupport: () => void
     /** added to Manteca's info drawer in "Providers and limits" */
     mantecaHelp?: { providerId: ProviderId | null; content: ReactNode; hasAction: boolean; onSheetChange?: () => void }
+    onRequestHigherLimit?: (geo: MantecaLimitIncreaseGeo) => void
     /** a wait of over a week: support chases it */
     onLateWait: () => void
     /** a drawer the host opens over this one, nested in it (Bridge's terms, `BankSetupDrawer`) */
@@ -266,6 +269,14 @@ export function AccountsDrawer({
                     accountsProvider={providers.accounts}
                     transferProviders={providers.transfers}
                     mantecaHelp={mantecaHelp}
+                    onRequestHigherLimit={
+                        onRequestHigherLimit
+                            ? (geo) => {
+                                  setNested(null)
+                                  onRequestHigherLimit(geo)
+                              }
+                            : undefined
+                    }
                 />
                 {nestedDrawer}
             </DrawerContent>

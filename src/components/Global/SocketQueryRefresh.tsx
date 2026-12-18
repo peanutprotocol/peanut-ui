@@ -8,7 +8,14 @@ import { useWebSocket } from '@/hooks/useWebSocket'
 import { RAIN_CARD_OVERVIEW_QUERY_KEY } from '@/hooks/useRainCardOverview'
 import { isInSubmissionWindow } from '@/hooks/useSubmissionWindow'
 import { hasPreparingCapability } from '@/hooks/useUserAutoRefresh'
-import { PIX_PAY, REQUEST_FULFILLMENT, TRANSACTIONS, USER } from '@/constants/query.consts'
+import {
+    LIMITS,
+    MANTECA_LIMIT_INCREASE,
+    PIX_PAY,
+    REQUEST_FULFILLMENT,
+    TRANSACTIONS,
+    USER,
+} from '@/constants/query.consts'
 import type { RainCardBalanceChangedData } from '@/services/websocket'
 import type { PixPayment } from '@/services/pix'
 import { isPixPaymentOpen } from '@/features/payments/flows/qr-pay/pixPaymentOpen'
@@ -112,6 +119,17 @@ export function SocketQueryRefresh() {
         [refetchRainOverview, queryClient]
     )
 
+    const handleMantecaKycStatusUpdate = useCallback(
+        (status: string) => {
+            if (status === 'LIMIT_INCREASE_UPDATED') {
+                void queryClient.invalidateQueries({ queryKey: [LIMITS] })
+                void queryClient.invalidateQueries({ queryKey: [MANTECA_LIMIT_INCREASE] })
+                scheduleUserRefresh()
+            }
+        },
+        [queryClient, scheduleUserRefresh]
+    )
+
     useWebSocket({
         username: user?.user?.username ?? undefined,
         autoConnect: !!userId,
@@ -120,6 +138,7 @@ export function SocketQueryRefresh() {
         onConnect: handleConnect,
         onRailStatusUpdate: scheduleUserRefresh,
         onTosUpdate: scheduleUserRefresh,
+        onMantecaKycStatusUpdate: handleMantecaKycStatusUpdate,
         onRainCardBalanceChanged: handleRainCardBalanceChanged,
     })
 
