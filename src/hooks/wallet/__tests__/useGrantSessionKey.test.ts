@@ -91,6 +91,7 @@ jest.mock('@zerodev/permissions', () => ({
 }))
 jest.mock('@zerodev/permissions/policies', () => ({
     toCallPolicy: jest.fn(() => Promise.resolve({ policy: 'call' })),
+    toSignatureCallerPolicy: jest.fn(() => Promise.resolve({ policy: 'signature-caller' })),
     CallPolicyVersion: { V0_0_4: 'V0_0_4' },
     ParamCondition: { EQUAL: 0 },
 }))

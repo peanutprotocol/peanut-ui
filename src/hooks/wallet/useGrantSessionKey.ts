@@ -13,7 +13,7 @@ import { useRainCardOverview } from '@/hooks/useRainCardOverview'
 import { fundingAccessQueryKey } from '@/hooks/useCardFundingAccess'
 import { rainCoordinatorAbi } from '@/constants/rain.consts'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN } from '@/constants/zerodev.consts'
-import { toCallPolicy, CallPolicyVersion, ParamCondition } from '@zerodev/permissions/policies'
+import { toCallPolicy, toSignatureCallerPolicy, CallPolicyVersion, ParamCondition } from '@zerodev/permissions/policies'
 import { rainApi, type RainFundingAccess } from '@/services/rain'
 import { API_ERROR_CODES, wireErrorCode } from '@/services/api-error'
 import { useZeroDev } from '@/hooks/useZeroDev'
@@ -186,14 +186,18 @@ export const useGrantSessionKey = (): GrantSessionKeyResult => {
 
             // No param rules on withdrawAsset: the per-spend admin EIP-712
             // signature the user produces via passkey gates recipient/amount on
-            // every call.
-            const rainCallPolicy = await toCallPolicy({ policyVersion: CallPolicyVersion.V0_0_4, permissions })
+            // every call. Pair with zero-caller SignatureCallerPolicy to match
+            // the managed funding policy shape (`useRainFunding`).
+            const [rainCallPolicy, signatureCallerPolicy] = await Promise.all([
+                toCallPolicy({ policyVersion: CallPolicyVersion.V0_0_4, permissions }),
+                toSignatureCallerPolicy({ allowedCallers: [] }),
+            ])
             if (changed()) return accountChanged
 
             let serialized: string
             try {
                 serialized = await signKernelPermission({
-                    policies: [rainCallPolicy],
+                    policies: [rainCallPolicy, signatureCallerPolicy],
                     sessionKeyAddress,
                     // The kernel the signer prepares must be the wallet this
                     // flow started with, and the user and wallet must still be

@@ -21,7 +21,7 @@ import { renderHook, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { serializePermissionAccount, toPermissionValidator } from '@zerodev/permissions'
-import { toCallPolicy } from '@zerodev/permissions/policies'
+import { toCallPolicy, toSignatureCallerPolicy } from '@zerodev/permissions/policies'
 import { toECDSASigner } from '@zerodev/permissions/signers'
 import { peanutPublicClient } from '@/app/actions/clients'
 import { useKernelClient } from '@/context/kernelClient.context'
@@ -87,6 +87,7 @@ jest.mock('@zerodev/permissions', () => ({
 }))
 jest.mock('@zerodev/permissions/policies', () => ({
     toCallPolicy: jest.fn(),
+    toSignatureCallerPolicy: jest.fn(),
     CallPolicyVersion: { V0_0_4: '0.0.4' },
     ParamCondition: { EQUAL: 0 },
 }))
@@ -142,6 +143,7 @@ beforeEach(() => {
         address: '0x4300F803a281e257F3C1de001512e68972f8d022',
     })
     ;(toCallPolicy as jest.Mock).mockResolvedValue({ __policy: true })
+    ;(toSignatureCallerPolicy as jest.Mock).mockResolvedValue({ __sigPolicy: true })
     ;(toECDSASigner as jest.Mock).mockResolvedValue({ __signer: true })
     ;(toPermissionValidator as jest.Mock).mockResolvedValue({ __permission: true })
     ;(createKernelAccount as jest.Mock).mockResolvedValue({
@@ -168,6 +170,11 @@ describe('useGrantSessionKey — session-key scope', () => {
         expect(permissions).toHaveLength(1)
         expect(permissions[0].target).toBe(COORDINATOR)
         expect(permissions[0].rules).toBeUndefined()
+        expect(toSignatureCallerPolicy).toHaveBeenCalledWith({ allowedCallers: [] })
+        expect(toPermissionValidator).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.objectContaining({ policies: [{ __policy: true }, { __sigPolicy: true }] })
+        )
     })
 })
 
