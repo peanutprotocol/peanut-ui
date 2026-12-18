@@ -4,7 +4,6 @@ import badgeAssets from '@/types/badge-assets.json'
 import en from '@/i18n/app/messages/en.json'
 import { PEANUT_API_URL } from '@/constants/general.consts'
 import {
-    avatarPool,
     avatarSrc,
     badgeAvatarKeys,
     basicAvatarKeys,
@@ -61,8 +60,6 @@ describe('avatar catalog', () => {
         // a catalog badge without art is listed as [] in the manifest: nothing unlocked
         expect(badgeAvatarKeys(['FIRST_INVITE', 'NOT_A_BADGE'])).toEqual([])
         expect(badgeAvatarKeys(['BUG_WHISPERER'])).toEqual(['badge.BUG_WHISPERER.beetle'])
-        // 26 letters + 20 basics + the one OFFRAMP_USER avatar
-        expect(avatarPool(['OFFRAMP_USER'])).toHaveLength(47)
     })
 
     it('maps keys to their art and rejects anything the manifest does not know', () => {
@@ -106,7 +103,8 @@ describe('dealHand', () => {
         expect(HAND_SIZE).toBe(7)
         expect(hand[0]).toBeNull()
         expect(new Set(hand).size).toBe(1 + HAND_SIZE)
-        for (const key of hand.slice(1)) expect(avatarPool(['BUG_WHISPERER'])).toContain(key)
+        const deck = [...basicAvatarKeys(), ...badgeAvatarKeys(['BUG_WHISPERER'])]
+        for (const key of hand.slice(1)) expect(deck).toContain(key)
     })
 
     it('keeps the pick in the hand and always deals at least one earned avatar', () => {

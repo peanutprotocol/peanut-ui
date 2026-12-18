@@ -67,13 +67,6 @@ export const LETTERS: readonly string[] = Array.from({ length: 26 }, (_, i) => S
 export const badgeAvatarKeys = (heldCodes: readonly string[], art: AvatarArtUrls = {}): string[] =>
     heldCodes.flatMap((code) => slugsOf(code, art).map((slug) => `badge.${code}.${slug}`))
 
-/** Everything the user may pick: the basics plus what their badges unlock. */
-export const avatarPool = (heldCodes: readonly string[]): string[] => [
-    ...LETTERS.map((letter) => `letter.${letter}`),
-    ...basicAvatarKeys(),
-    ...badgeAvatarKeys(heldCodes),
-]
-
 /**
  * Stickers dealt after the initial. The grid is three tiles wide with the
  * initial first and the die last, one 3x3 screen on every phone (hugo,

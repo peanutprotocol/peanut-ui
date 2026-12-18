@@ -410,7 +410,6 @@ export function useJourneyState(): JourneyState {
     const epoch = useJourneyEpoch()
     const depositAccountsEnabled = useDepositAccountsEnabled()
     const deposit = useAttentionDepositAccounts(userId, depositAccountsEnabled && onHome)
-    // same key as useRewardsFlow, so Rewards and the card read one answer
     const cashStatus = useQuery({
         queryKey: ['cashStatus', userId],
         queryFn: () => pointsApi.getCashStatus(),

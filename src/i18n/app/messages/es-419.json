@@ -190,10 +190,6 @@
             }
         },
         "carousel": {
-            "invite": {
-                "title": "Invita amigos. Gana recompensas",
-                "description": "Invita amigos y gana recompensas cuando paguen con la Peanut Card o QR."
-            },
             "notifications": {
                 "title": "¡Mantente al tanto!",
                 "description": "Activa las notificaciones y recibe alertas de toda la actividad de tu billetera.",
@@ -203,10 +199,6 @@
             "qrPay": {
                 "title": "Paga con <b>códigos QR</b>",
                 "description": "Obtén el mejor tipo de cambio, paga como un <b>local</b> y gana <b>recompensas</b>."
-            },
-            "latamInvite": {
-                "title": "Gana <b>recompensas</b> en pagos QR",
-                "description": "Invita amigos para <b>ganar más recompensas</b>. ¡Cuanto más usan, más ganas!"
             },
             "bugBounty": {
                 "title": "Ayúdanos a mejorar y <b>¡gana $5!</b>",
@@ -226,14 +218,6 @@
             "closeVerificationPrompt": "Cerrar aviso de verificación",
             "closeNotificationPrompt": "Cerrar aviso de notificaciones",
             "iosCopy": {
-                "invite": {
-                    "title": "Invita amigos a Peanut",
-                    "description": "En Peanut se pagan entre ustedes solo con el nombre de usuario."
-                },
-                "latamInvite": {
-                    "title": "Invita amigos a Peanut",
-                    "description": "En Peanut se pagan entre ustedes solo con el nombre de usuario."
-                },
                 "qrPay": {
                     "description": "Obtén el mejor tipo de cambio, paga como un <b>local</b> y gana <b>puntos</b>."
                 },
@@ -2940,7 +2924,6 @@
         },
         "perk": {
             "title": "Recompensa Peanut",
-            "subtitle": "Invita amigos y gana recompensas cuando paguen con la Peanut Card o QR.",
             "statusCompleted": "Completado",
             "received": "Recibido"
         },
@@ -3062,8 +3045,7 @@
                 "generic": "¡Recibiste una sorpresa de Peanut!"
             },
             "perk": {
-                "title": "Recibido de Peanut",
-                "subtitle": "Sumas puntos por hacer cosas geniales en Peanut."
+                "title": "Recibido de Peanut"
             },
             "actions": {
                 "inviteFriends": "Invita amigos a Peanut"
@@ -3108,35 +3090,6 @@
             "busy": "Hay varias descargas en curso. Inténtalo de nuevo en un momento.",
             "saveUnavailable": "No se pueden guardar archivos en este dispositivo. Descárgalo desde la app web.",
             "failed": "La descarga falló. Intenta de nuevo."
-        }
-    },
-    "rewards": {
-        "youHave": "Tienes",
-        "pendingCallout": "esperándote. Empieza a gastar para reclamarlo.",
-        "noPendingRewards": "No tienes recompensas pendientes por ahora.",
-        "lifetimeRewards": "Recompensas totales: {amount}. Para ganar más, invita a tus amigos.",
-        "inviteNow": "Invitar ahora",
-        "pointsLabel": "{count, plural, one {punto} other {puntos}}",
-        "pointsAbbrev": "{count, plural, one {pt} other {pts}}",
-        "invitedYou": "te invitó.",
-        "earnWhenFriendsUse": "Ganas recompensas cuando tus amigos pagan con la Peanut Card o QR.",
-        "peopleYouInvited": "Personas invitadas",
-        "signupPending": "Registro pendiente",
-        "unnamedInvite": "Invitación sin nombre",
-        "noInvitesYet": "Aún no hay invitaciones",
-        "shareInviteLinkPrompt": "Envía tu enlace de invitación para empezar a ganar más recompensas",
-        "shareInviteLink": "Compartir enlace de invitación",
-        "loadInvitesFailed": "¡Error al cargar las invitaciones!",
-        "contactSupport": "Por favor contacta a Soporte.",
-        "friendsEarnedYou": "Ganado con amigos",
-        "starAlt": "estrella",
-        "invitesTitle": "Recompensas",
-        "iosCopy": {
-            "invitesTitle": "Red",
-            "lifetimeRewards": "Ganado hasta ahora: {amount}",
-            "earnWhenFriendsUse": "Sumas puntos por hacer cosas geniales en Peanut.",
-            "shareInviteLinkPrompt": "Envía tu enlace de invitación para que tus amigos se unan.",
-            "friendsEarnedYou": "Tu red"
         }
     },
     "invites": {
@@ -3191,204 +3144,6 @@
         },
         "benefit": {
             "avatars": "{count, plural, one {# avatar de perfil} other {# avatares de perfil}}"
-        },
-        "catalog": {
-            "FIRST_INVITE": {
-                "name": "Primera invitación",
-                "description": "Trajiste a un amigo a la mesa. Ahora falta toda la red."
-            },
-            "SECOND_INVITE": {
-                "name": "Segunda invitación",
-                "description": "Se corre la voz: dos amigos adentro y subiendo."
-            },
-            "THIRD_INVITE": {
-                "name": "Tercera invitación",
-                "description": "Tres amigos, ningún fallo. Un aplauso."
-            },
-            "MINI_INFLUENCER": {
-                "name": "Mini influencer",
-                "description": "Armaste un pequeño club de fans, una invitación a la vez."
-            },
-            "INFLUENCER_25": {
-                "name": "Influencer",
-                "description": "Veinticinco en la cuenta. Los likes no paran."
-            },
-            "MEGA_INFLUENCER": {
-                "name": "Mega influencer",
-                "description": "Cien amigos adentro. Ahora sí es oficial."
-            },
-            "DUNBAR": {
-                "name": "Dunbar",
-                "description": "150: más gente de la que uno puede recordar. Llegaste al número de Dunbar."
-            },
-            "MOST_INVITES": {
-                "name": "Más invitaciones",
-                "description": "¡Sumaste más usuarios que los anuncios de Coinbase!"
-            },
-            "CERTIFIED_YAPPER": {
-                "name": "Charlatán certificado",
-                "description": "Ruido certificado. Habló de Peanut para que nosotros no tuviéramos que hacerlo."
-            },
-            "GIGA_YAPPER": {
-                "name": "Giga charlatán",
-                "description": "Ruido nivel giga. No menciona Peanut, la difunde."
-            },
-            "FIRST_CRUMB": {
-                "name": "Primer dólar",
-                "description": "Primer dólar ganado. Prueba de que rinde."
-            },
-            "DOUBLE_DIGITS": {
-                "name": "Dos dígitos",
-                "description": "Pasaste a dos dígitos. Ahora sí es dinero de verdad."
-            },
-            "CARD_FIRST_SWIPE": {
-                "name": "Primera compra",
-                "description": "Pusiste tu tarjeta a trabajar."
-            },
-            "CARD_SPENT_1K": {
-                "name": "Club de los $1K",
-                "description": "$1K gastados: apostaste donde estaba tu dinero."
-            },
-            "CARD_PIONEER": {
-                "name": "Vanguardia de la tarjeta",
-                "description": "Creíste en la Peanut Card desde el principio."
-            },
-            "FOUNDING_PIONEER": {
-                "name": "Pionero fundador",
-                "description": "Ya construías Peanut antes de que existiera el lanzamiento."
-            },
-            "ENS": {
-                "name": "Nombre propio",
-                "description": "Pagaste a un nombre. O te pagaron al tuyo."
-            },
-            "VERIFIED": {
-                "name": "Verificado",
-                "description": "Documento revisado, identidad confirmada. Verificación oficial completa."
-            },
-            "BETA_TESTER": {
-                "name": "Beta tester",
-                "description": "Rompiste cosas para que otros no tengan que hacerlo. Te damos la bienvenida al club del caos."
-            },
-            "OG_2025_10_12": {
-                "name": "OG",
-                "description": "Un OG de verdad. Estabas con Peanut antes de que fuera moda."
-            },
-            "CARD_CLOSED_BETA": {
-                "name": "Antes que nadie",
-                "description": "Probaste la tarjeta antes de que nadie supiera que existía. Quien sabe, sabe."
-            },
-            "CARD_ALPHA": {
-                "name": "Tester del alfa cerrado",
-                "description": "Probaste la tarjeta cuando todavía era cinta adhesiva y esperanza."
-            },
-            "BUG_WHISPERER": {
-                "name": "Cazador de bugs",
-                "description": "Encontraste un bug real, lo reportaste y te quedaste. La cerveza va por nuestra cuenta."
-            },
-            "SUPPORT_SURVIVOR": {
-                "name": "Sobreviviente de soporte",
-                "description": "Encontraste un bug real, lo reportaste y te quedaste. La cerveza va por nuestra cuenta."
-            },
-            "SHHHHH": {
-                "name": "Shhhhh",
-                "description": "El que sabe, sabe."
-            },
-            "NOT_SO_SHHHH": {
-                "name": "Bocón",
-                "description": "No pudiste quedarte callado, y encima te pagamos por eso."
-            },
-            "ARBITRUM": {
-                "name": "Nativo de Arbitrum",
-                "description": "Te encontramos en Arbitrum: onboarding mutuo logrado."
-            },
-            "FOUNDER_HOUSE": {
-                "name": "Founder Haus",
-                "description": "Estuviste en Founder Haus. Energía on-chain, apretones de mano off-chain."
-            },
-            "ETHFLORIPA_HUB": {
-                "name": "EthFloripa Hub",
-                "description": "Ilha da Magia, baby. Cocos y consenso."
-            },
-            "IRL_NOMADS": {
-                "name": "Modo nómada",
-                "description": "Sin dirección fija, solo buen café y mejor wifi. Nómada oficial."
-            },
-            "EVENT_ALUMNI": {
-                "name": "Veterano de eventos",
-                "description": "Old school. Estuviste en la sala antes que la mayoría."
-            },
-            "TOUCHED_GRASS": {
-                "name": "Tocaste pasto",
-                "description": "Te desconectaste y tocaste pasto de verdad con Peanut."
-            },
-            "OFFRAMP_USER": {
-                "name": "Usuario de retiro",
-                "description": "Migraste a Peanut. Te recibimos bien."
-            },
-            "PSYOPS_DIVISION": {
-                "name": "División Psyops",
-                "description": "Entraste a la División Psyops. Te damos la bienvenida al juego de la influencia."
-            },
-            "TOKEN_NATION_SP_2026": {
-                "name": "Token Nation 2026",
-                "description": "São Paulo, baby. Viniste, reclamaste y firmaste el muro."
-            },
-            "FESTA_JUNINA_2026": {
-                "name": "Arraiá aprobado",
-                "description": "Bailaste la quadrilha con nosotros. Arraiá desbloqueado."
-            },
-            "MANICERO": {
-                "name": "Manicero",
-                "description": "Maní chico. Energía grande. Manicero."
-            },
-            "NITA": {
-                "name": "Recomendación de Nita",
-                "description": "Nita te mandó. Entraste con su palabra."
-            },
-            "NAIJA": {
-                "name": "9JA",
-                "description": "Naija no dey carry last. Llegaste primero."
-            },
-            "TERERE": {
-                "name": "Tereré",
-                "description": "Tereré desbloqueado. Estuviste en la primera ronda."
-            },
-            "DEVCONNECT_BA_2025": {
-                "name": "Devconnect 2025",
-                "description": "Nada de anon. Tocaste pasto, diste la mano y respiraste el mismo aire que Vitalik."
-            },
-            "SEEDLING_DEVCONNECT_BA_2025": {
-                "name": "Semilla",
-                "description": "Corriendo la voz sobre Peanut junto a nosotros."
-            },
-            "ARBIVERSE_DEVCONNECT_BA_2025": {
-                "name": "Peanut 🤝 Arbiverse",
-                "description": "Nos acompañaste en el stand de Arbiverse en Devconnect 2025."
-            },
-            "PRODUCT_HUNT": {
-                "name": "Product Hunt",
-                "description": "¡Vendedor de esperanza. Tu upvote se sintió como un term sheet de un VC!"
-            },
-            "MOST_RESTAURANTS_DEVCON": {
-                "name": "Más restaurantes en Devcon",
-                "description": "¡Todo un gourmet!"
-            },
-            "BIG_SPENDER_5K": {
-                "name": "Gran gastador 5K",
-                "description": "Estás entre los que más gastan."
-            },
-            "MOST_PAYMENTS_DEVCON": {
-                "name": "Más pagos en Devcon",
-                "description": "Máquina de dinero: mover dinero te sale fácil. ¡Más pagos hechos!"
-            },
-            "BIGGEST_REQUEST_POT": {
-                "name": "Bote más grande",
-                "description": "¿Alto rodador o maestro del pedido? Creaste el bote con más participantes."
-            },
-            "WAITLIST_SKIP": {
-                "name": "Pase anticipado",
-                "description": "Llegaste a Peanut con un pase anticipado."
-            }
         },
         "toastAvatars": "{count, plural, one {# avatar nuevo desbloqueado} other {# avatares nuevos desbloqueados}}",
         "mystery": {
@@ -4703,7 +4458,6 @@
         },
         "inviteFriendsModal": {
             "title": "¡Invita a amigos!",
-            "description": "Comparte tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganas recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "shareCta": "Compartir enlace de invitación",
             "descriptionNoRewards": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
@@ -5018,7 +4772,6 @@
         "maintenanceBody": "Esta función no está disponible temporalmente mientras trabajamos en ella. Tus fondos están seguros y todo lo demás funciona con normalidad.",
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
                 "descriptionOffer": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
                 "shareTextOffer": "Únete a mí en Peanut."
             },

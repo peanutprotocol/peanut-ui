@@ -298,7 +298,6 @@ export const EXTRA_APP_ROUTES: OverlayTarget[] = [
     { id: 'route-card-recovery', route: '/card-recovery' },
     // /points renamed to /rewards — the sweep's redirect skip caught it
     { id: 'route-rewards', route: '/rewards' },
-    { id: 'route-rewards-invites', route: '/rewards/invites' },
     { id: 'route-profile-about', route: '/profile/about' },
     { id: 'route-profile-exchange-rate', route: '/profile/exchange-rate' },
     { id: 'route-profile-view', route: '/profile/view?username=demo' },

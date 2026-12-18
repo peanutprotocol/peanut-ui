@@ -111,9 +111,7 @@ export async function GET(req: NextRequest) {
         return new ImageResponse(
             <InviteCardOG
                 username={username}
-                badge={
-                    previewBadge ? { name: previewBadge.name, artSrc: `${origin}${previewBadge.artPath}` } : undefined
-                }
+                badge={previewBadge ? { name: previewBadge.name, artSrc: previewBadge.artSrc } : undefined}
                 scribbleSrc={`${origin}/scribble.svg`}
                 iconSrc={`${origin}/icons/peanut-icon.svg`}
                 logoSrc={wordmark}

@@ -22,8 +22,7 @@ import { usePathname } from 'next/navigation'
 import posthog from 'posthog-js'
 import { useTranslations } from 'next-intl'
 import { useToast } from '@/components/0_Bruddle/Toast'
-import { getBadgeIcon } from '@/components/Badges/badge.utils'
-import { useBadgeCopy } from '@/components/Badges/useBadgeCopy'
+import { getBadgeDisplayName, getBadgeIcon } from '@/components/Badges/badge.utils'
 import { useBadgeEarnToast } from '@/components/Badges/useBadgeEarnToast'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { BadgeImage } from '@/components/Badges/BadgeImage'
@@ -36,7 +35,6 @@ const AVATAR_TOAST_DELAY_MS = 500
 
 export default function BadgeEarnToast() {
     const t = useTranslations('badges')
-    const badgeCopy = useBadgeCopy()
     const pathname = usePathname()
     const { toast, dismiss } = useToast()
     const { pending, markSeen } = useBadgeEarnToast()
@@ -63,8 +61,7 @@ export default function BadgeEarnToast() {
         const codes = badges.map((b) => b.code)
         const count = badges.length
         const newest = badges[0]
-        const newestCopy = badgeCopy(newest.code, newest.name, newest.description)
-        const newestName = newestCopy.name
+        const newestName = getBadgeDisplayName(newest.code, newest.name)
         const newestIcon = getBadgeIcon(newest.code, newest.iconUrl)
         // Per-batch id (not a fixed id): a fixed id de-dupes in the Toast layer,
         // so a second badge earned within the toast's window would be marked
@@ -120,7 +117,7 @@ export default function BadgeEarnToast() {
         }
 
         markSeen(codes)
-    }, [pathname, pending, toast, markSeen, t, badgeCopy, art])
+    }, [pathname, pending, toast, markSeen, t, art])
 
     // Dismiss the toast(s) when the user leaves /home so they don't ride over
     // the next route for their remaining duration, and cancel a not-yet-fired

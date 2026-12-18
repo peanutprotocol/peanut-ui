@@ -1,3 +1,4 @@
+import { PEANUT_API_URL } from '@/constants/general.consts'
 import { generateMetadata } from '../page'
 
 // the network edges only: the invite lookup and the inviter's public profile
@@ -11,7 +12,11 @@ jest.mock('@/lib/hosting/get-origin', () => ({ __esModule: true, default: async 
 jest.mock('@/components/Invites/InvitesPage', () => ({ __esModule: true, default: () => null }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
-const betaTester = { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: '/badges/beta_tester.svg' }
+const betaTester = {
+    code: 'BETA_TESTER',
+    name: 'Beta Tester',
+    iconUrl: `${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`,
+}
 
 async function metadataFor(search: Record<string, string>) {
     const metadata = await generateMetadata({
@@ -46,7 +51,7 @@ describe('invite link preview (TASK-25435)', () => {
         ['an unknown code', 'not_a_badge', [betaTester]],
         ['a hidden badge (the api leaves it out of the profile)', 'shhhhh', [betaTester]],
         ['an ended badge', 'beta_tester', [{ ...betaTester, isActive: false }]],
-        ['a badge with no preview art', 'future_badge', [{ ...betaTester, code: 'FUTURE_BADGE' }]],
+        ['a badge with no preview art', 'future_badge', [{ ...betaTester, code: 'FUTURE_BADGE', iconUrl: null }]],
         ['a prototype key', 'constructor', [betaTester]],
     ])("keeps today's preview for %s", async (_case, badge, badges) => {
         mockGetByUsername.mockResolvedValue({ username: 'konrad', badges })

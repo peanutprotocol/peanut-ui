@@ -58,7 +58,7 @@ const assets = [
     '/press/assets/Peanut_Icon.svg',
     '/favicon.ico',
     '/icons/peanut-icon.svg',
-    '/badges/some-badge.png',
+    '/avatars/basic/apple.webp',
     '/llms.txt',
     '/foo/sw.js',
 ]

@@ -233,9 +233,9 @@ export const mantecaApi = {
      *   withdrawal via the user's session-key UserOp with `directTransfer=true`
      *   straight to MANTECA's deposit address. One passkey tap (admin EIP-712).
      *
-     * Funding is reserved and claimed before the provider order is created
-     * (with `qr_broadcast_first_always` on); a pending or failed claim is held,
-     * so the client never re-signs an uncertain direct submission.
+     * funding is reserved and claimed before the provider order is created;
+     * a pending or failed claim is held, so the client never re-signs an
+     * uncertain direct submission.
      */
     completeQrPaymentWithSignedTx: async (
         body: ClientPaymentAttemptBody &
@@ -464,9 +464,8 @@ export const mantecaApi = {
      *    One passkey tap (admin EIP-712) for an approved account when
      *    routing selects collateral-only.
      *
-     * With `qr_broadcast_first_always` on, either branch reserves and claims
-     * the funding before the provider order is created. The client never
-     * re-signs an uncertain direct submission.
+     * either branch reserves and claims the funding before the provider order
+     * is created. the client never re-signs an uncertain direct submission.
      */
     withdrawWithSignedTx: async (
         body:

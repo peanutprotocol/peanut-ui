@@ -436,23 +436,6 @@ export const AVATAR_BADGE_ENTRIES: PublicArtEntry[] = Object.entries(badgeAssets
         }))
 )
 
-export interface BadgeEntry {
-    src: string
-    codes: string[]
-}
-
-/**
- * Production badges from the manifest, grouped by file: two pairs of codes
- * share one file (CARD_PIONEER/FOUNDING_PIONEER, BUG_WHISPERER/SUPPORT_SURVIVOR).
- */
-export const BADGE_ENTRIES: BadgeEntry[] = Array.from(
-    Object.entries(badgeAssets.assets).reduce((bySrc, [code, src]) => {
-        bySrc.set(src, [...(bySrc.get(src) ?? []), code])
-        return bySrc
-    }, new Map<string, string[]>()),
-    ([src, codes]) => ({ src, codes })
-)
-
 /** Colour variants of a production badge, approved for one named use each. */
 export const BADGE_VARIANT_ENTRIES: ArtEntry[] = [
     {

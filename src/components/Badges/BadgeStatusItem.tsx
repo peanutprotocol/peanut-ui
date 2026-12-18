@@ -4,16 +4,14 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { type CardPosition } from '@/components/Global/Card/card.utils'
 import { BadgeStatusDrawer } from './BadgeStatusDrawer'
 import InvitesIcon from '../Home/InvitesIcon'
-import { getBadgeIcon } from './badge.utils'
-import { useBadgeCopy } from './useBadgeCopy'
+import { getBadgeDisplayName, getBadgeIcon } from './badge.utils'
 import { type BadgeHistoryEntry } from './badge.types'
 import { BadgeImage } from './BadgeImage'
 
 export const BadgeStatusItem = ({ position = 'top', entry }: { position?: CardPosition; entry: BadgeHistoryEntry }) => {
     const t = useTranslations('badges')
-    const badgeCopy = useBadgeCopy()
     const [isDrawerOpen, setIsDrawerOpen] = useState(false)
-    const displayName = badgeCopy(entry.code, entry.name).name
+    const displayName = getBadgeDisplayName(entry.code, entry.name)
 
     const badge = useMemo(
         () => ({
