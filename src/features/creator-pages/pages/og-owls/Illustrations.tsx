@@ -6,6 +6,7 @@ import { Sparkle, Star } from '@/assets/illustrations'
 import Coin from '@/assets/onboarding/coin-usd-face.svg'
 import { PeanutCardHeroFace } from '@/components/Marketing/StarLp/pages/PeanutCardHeroFace'
 import Owl from './og-owl.svg'
+import { offerCopy as copy } from './og-owls.copy'
 import s from './owls.module.css'
 
 // Content is visible at rest, including on deep links or with script disabled.
@@ -37,7 +38,7 @@ export function OwlBadge() {
             <button
                 type="button"
                 className={s.badge}
-                aria-label="Read the OG Owl badge inscription"
+                aria-label={copy.inscriptionLabel}
                 aria-expanded={open}
                 aria-controls="inscription"
                 onClick={() => setOpen(!open)}
@@ -46,7 +47,7 @@ export function OwlBadge() {
                     if (event.key === 'Escape') setOpen(false)
                 }}
             >
-                <Image className={s.pair} src={Owl} alt="The OG Owl and Peanut hugging" priority />
+                <Image className={s.pair} src={Owl} alt={copy.owlAlt} priority />
                 <Image className={s.glintA} src={Star} alt="" />
                 <Image className={s.glintB} src={Star} alt="" />
                 <Image className={s.glintC} src={Star} alt="" />
@@ -60,7 +61,7 @@ export function OwlBadge() {
                 )}
             </button>
             <span id="inscription" className={s.quote} hidden={!open} role="status">
-                You were here before it was easy.
+                {copy.inscription}
             </span>
         </div>
     )
@@ -120,7 +121,7 @@ export function CardOffer({ children }: { children: ReactNode }) {
                 <div className={s.flyCard}>
                     <div ref={card} className={s.face}>
                         <PeanutCardHeroFace />
-                        <button type="button" className={s.toss} onClick={toss} aria-label="Play the card animation" />
+                        <button type="button" className={s.toss} onClick={toss} aria-label={copy.animate} />
                     </div>
                 </div>
                 <Image className={s.shine} src={Sparkle} alt="" />
@@ -129,7 +130,7 @@ export function CardOffer({ children }: { children: ReactNode }) {
             </div>
             <div className={s.cardCopy}>
                 <p className={s.subline} data-knerd-below>
-                    The Peanut Card is a virtual Visa card with <strong>no monthly fee.</strong>
+                    {copy.description} <strong>{copy.fee}</strong>
                 </p>
                 <div className={s.deal}>
                     <h3>
@@ -137,10 +138,10 @@ export function CardOffer({ children }: { children: ReactNode }) {
                             <Image ref={coin} src={Coin} alt="" />
                             <Image ref={flyer} className={s.flyer} src={Coin} alt="" />
                         </span>
-                        $10 in Rewards
+                        {copy.reward}
                     </h3>
-                    <p>Deposit directly from your Gnosis Pay card account, then pay once with the Peanut Card.</p>
-                    <p className={s.fine}>Card subject to approval. Offer may change or end.</p>
+                    <p>{copy.conditions}</p>
+                    <p className={s.fine}>{copy.fine}</p>
                 </div>
                 {children}
             </div>
