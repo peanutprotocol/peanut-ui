@@ -108,14 +108,12 @@ describe('01 Landing — render and copy', () => {
         const expected: Record<'en' | 'es-AR', Record<string, string>> = {
             en: {
                 title: 'Get paid from the US and Europe.',
-                sub: 'Receive from abroad. Pay by QR or, if approved, wherever Visa is accepted.',
                 cta: 'Sign up',
                 loginBtn: 'Log in',
                 recover: 'Need to recover a Peanut account?',
             },
             'es-AR': {
                 title: 'Cobrá desde EE. UU. y Europa.',
-                sub: 'Recibí del exterior. Pagá con QR o, si te aprueban la tarjeta, donde acepten Visa.',
                 cta: 'Registrate',
                 loginBtn: 'Iniciá sesión',
                 recover: '¿Necesitás recuperar la cuenta de Peanut?',
@@ -138,16 +136,14 @@ describe('01 Landing — render and copy', () => {
     })
 
     it.each([
-        ['en', 'if approved, wherever Visa is accepted.'],
-        ['es-AR', 'si te aprueban la tarjeta, donde acepten Visa.'],
-        ['es-419', 'si te aprueban la tarjeta, donde acepten Visa.'],
-        ['pt-BR', 'se o cartão for aprovado, onde aceitam Visa.'],
-        ['zh-Hans', '申卡获批后，可在接受 Visa 的商户刷卡。'],
-    ] as const)('limits Visa availability before residence is known (%s)', (locale, qualifier) => {
+        ['en', 'Pay by QR in Argentina and Brazil. If approved, pay wherever Visa is accepted.'],
+        ['es-AR', 'Pagá con QR en Argentina y Brasil. Si te aprueban la tarjeta, pagá donde acepten Visa.'],
+        ['es-419', 'Paga con QR en Argentina y Brasil. Si te aprueban la tarjeta, paga donde acepten Visa.'],
+        ['pt-BR', 'Pague com QR na Argentina e no Brasil. Com o cartão aprovado, pague onde aceitam Visa.'],
+        ['zh-Hans', '在阿根廷和巴西扫码支付。申卡获批后，可在接受 Visa 的商户刷卡。'],
+    ] as const)('keeps the QR markets separate from the card approval condition (%s)', (locale, sub) => {
         renderInShell('landing', <LandingScreen />, { locale })
-        expect(within(panel()).getByText(exactly(msg('setupRedesign.landing.sub', {}, locale)))).toHaveTextContent(
-            loose(qualifier)
-        )
+        expect(within(panel()).getByText(exactly(sub))).toBeInTheDocument()
     })
 
     it('P1-05 no state of the landing shows "no password", "Example", "UK" or their Spanish forms', async () => {
