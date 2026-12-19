@@ -17,13 +17,14 @@ import { Icon } from '@/components/Global/Icons/Icon'
  * Marketing routes are all `/{locale}/rest`, so switching swaps the first
  * segment. Paths whose first segment is NOT a locale (`/`, `/lp`, `/careers`)
  * have no localized twin, so they resolve to that locale's landing
- * instead of inventing a `/es-419/lp` that would 404. English landing is `/`,
- * not `/en` — `/en` redirects.
+ * instead of inventing a `/es-419/lp` that would 404. English landing switches
+ * target `/lp` (canonical `/`) rather than `/` because `src/proxy.ts`
+ * redirects signed-in users (`jwt-token`) from `/` to `/home`.
  */
 export function localeHref(pathname: string, target: Locale): string {
     const segments = pathname.split('/').filter(Boolean)
     const rest = isValidLocale(segments[0] ?? '') ? segments.slice(1) : []
-    if (rest.length === 0) return target === DEFAULT_LOCALE ? '/' : `/${target}`
+    if (rest.length === 0) return target === DEFAULT_LOCALE ? '/lp' : `/${target}`
     return `/${target}/${rest.join('/')}`
 }
 

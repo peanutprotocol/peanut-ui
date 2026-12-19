@@ -315,7 +315,7 @@ export const createKernelClientForChain = async <C extends Chain>(
     return kernelClient
 }
 
-const ZERODEV_MIGRATION_DATE = new Date('2025-09-18T12:00:00.000Z')
+export const ZERODEV_MIGRATION_DATE = new Date('2025-09-18T14:00:00.000Z')
 
 export const KernelClientProvider = ({ children }: { children: ReactNode }) => {
     const [clientsByChain, setClientsByChain] = useState<Record<string, GenericSmartAccountClient>>({})

@@ -1,5 +1,7 @@
 'use client'
 
+import LegacyValidatorUpgradeModal from '@/components/Global/LegacyValidatorUpgradeModal'
+import { useLegacyValidatorUpgrade } from '@/hooks/wallet/useLegacyValidatorUpgrade'
 import { AppShell } from '@/components/Global/AppShell'
 import { BottomNav } from '@/components/Global/BottomNav'
 import GuestLoginModal from '@/components/Global/GuestLoginModal'
@@ -63,6 +65,7 @@ import { isAndroidNative, isIOSNative } from '@/utils/capacitor'
 const AUTH_GATE_TIMEOUT_MS = 15000
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
+    const upgrade = useLegacyValidatorUpgrade()
     useNativePlugins()
     useSkanConversion()
     useDeferredSignupTestTransactionRetry()
@@ -243,6 +246,16 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     if (!isDemoMode() && emergencyGate && isEmergencyGateForPlatform(emergencyGate, currentPlatform)) {
         return <EmergencyGateModal gate={emergencyGate} />
     }
+
+    // Keep navigation, page effects and dismissible prompts out of the tree during repair.
+    if (upgrade.status === 'checking') {
+        return (
+            <div className="flex h-dvh items-center justify-center">
+                <Loading variant="mascot" />
+            </div>
+        )
+    }
+    if (upgrade.status !== 'safe') return <LegacyValidatorUpgradeModal {...upgrade} />
 
     return (
         <AttentionProvider>
