@@ -15,11 +15,12 @@ import en from '@/i18n/app/messages/en.json'
 import es419 from '@/i18n/app/messages/es-419.json'
 import esAR from '@/i18n/app/messages/es-AR.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
+import zhHans from '@/i18n/app/messages/zh-Hans.json'
 import { SetupShell } from '@/components/Setup/redesign/shell/SetupShell'
 import type { ScreenId } from '@/components/Setup/Setup.types'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 
-export type TestLocale = 'en' | 'es-AR' | 'es-419' | 'pt-BR'
+export type TestLocale = 'en' | 'es-AR' | 'es-419' | 'pt-BR' | 'zh-Hans'
 type Catalog = Record<string, unknown>
 
 export const CATALOGS: Record<TestLocale, Catalog> = {
@@ -27,6 +28,7 @@ export const CATALOGS: Record<TestLocale, Catalog> = {
     'es-AR': esAR as Catalog,
     'es-419': es419 as Catalog,
     'pt-BR': ptBR as Catalog,
+    'zh-Hans': zhHans as Catalog,
 }
 
 /** The raw catalog value at a dotted key, or undefined. */

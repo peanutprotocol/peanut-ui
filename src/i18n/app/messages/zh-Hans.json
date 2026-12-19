@@ -38,7 +38,7 @@
         "copiedToClipboard": "已复制到剪贴板",
         "savedToDocuments": "已保存到文档",
         "maybeLater": "稍后再说",
-        "tryAgain": "再试一次",
+        "tryAgain": "重试",
         "skipForNow": "暂时跳过",
         "gotIt": "知道了",
         "contactSupport": "联系客服",
@@ -292,8 +292,8 @@
             "verifyDescriptionCorridor": "完成验证以解锁{corridor}。",
             "verifyDescriptionCorridorAdvisory": "完成验证以继续使用{corridor}。",
             "tosTitle": "接受服务条款",
-            "tosDescription": "同意服务提供商的条款即可开通银行转账。",
-            "tosDescriptionAdvisory": "请同意服务提供商的条款，以便继续使用银行转账。",
+            "tosDescription": "同意服务商的条款即可开通银行转账。",
+            "tosDescriptionAdvisory": "请同意服务商的条款，以便继续使用银行转账。",
             "tosSepaTitle": "接受更新后的服务商条款",
             "tosSepaDescription": "请接受服务商更新后的服务条款，以开通欧元和英镑银行转账。",
             "tosSepaDescriptionAdvisory": "接受我们服务商更新后的服务条款，以继续使用欧元和英镑银行转账。",
@@ -1156,7 +1156,7 @@
         },
         "landing": {
             "title": "接收美国和欧洲的付款",
-            "sub": "接收境外付款，在阿根廷和巴西扫码支付，或在接受 Visa 的地方刷卡消费。",
+            "sub": "接收境外付款，扫码支付。申卡获批后，可在接受 Visa 的商户刷卡。",
             "cta": "注册",
             "loginBtn": "登录",
             "recover": "需要找回 Peanut 账户？",
@@ -1634,13 +1634,13 @@
         },
         "headers": {
             "pay": "支付",
-            "send": "发送",
+            "send": "转账",
             "receipt": "收据",
             "confirmPayment": "确认付款",
             "contribute": "出资"
         },
         "actions": {
-            "send": "发送"
+            "send": "转账"
         },
         "success": {
             "addedExternal": "已添加",
@@ -2385,7 +2385,7 @@
             "pixDetails": "扫描或复制码",
             "arsDetails": "Mercado Pago 或你的银行",
             "cryptoDetails": "从钱包或交易所",
-            "openAccount": "开设银行账户",
+            "openAccount": "开通银行账户",
             "crypto": "加密货币",
             "cryptoDescription": "从钱包或交易所",
             "bankTransfer": "银行转账",
@@ -2862,7 +2862,7 @@
         "requestedInCurrency": "已请求 {amount}",
         "pendingLinkDeviceNote": "请使用创建此链接的设备来取消或重新分享。",
         "type": {
-            "send": "发送",
+            "send": "转账",
             "receive": "接收",
             "request": "请求",
             "withdraw": "提现",
@@ -3428,7 +3428,7 @@
         },
         "bridgeTos": {
             "title": "接受条款",
-            "description": "接受我们服务提供商的条款以开启银行转账。",
+            "description": "接受服务商的条款以开启银行转账。",
             "lastStepDescription": "最后一步：接受服务条款，即可在美国、欧洲和墨西哥使用银行转账。",
             "errorTitle": "无法加载条款",
             "loadFailed": "无法加载条款。你可以稍后从动态中接受。",
@@ -3766,10 +3766,10 @@
             "title": "需要了解的事项",
             "prepTitle": "补充身份验证",
             "selfieTitle": "快速自拍一张",
-            "description": "我们的服务提供方需要你再提供一些信息，银行转账才能正常使用。",
-            "descriptionAdvisory": "我们的服务提供方需要你再提供一些信息，以保持银行转账正常使用。",
-            "descriptionSelfie": "我们的服务提供方接受在其页面上用自拍代替地址证明。",
-            "checking": "正在与我们的服务提供方确认…",
+            "description": "我们的服务商需要你再提供一些信息，银行转账才能正常使用。",
+            "descriptionAdvisory": "我们的服务商需要你再提供一些信息，以保持银行转账正常使用。",
+            "descriptionSelfie": "我们的服务商接受在其页面上用自拍代替地址证明。",
+            "checking": "正在与我们的服务商确认…",
             "stillPending": "如果你已完成验证，就无需再做任何操作。状态可能需要几分钟更新，若有人工审核则更久。重新开始会创建一次新的验证。",
             "done": {
                 "title": "这里没有需要处理的事项",
@@ -3790,8 +3790,8 @@
             },
             "ready": {
                 "title": "银行账户可用",
-                "description": "开设账户以获取你的银行信息。",
-                "cta": "开设账户"
+                "description": "开通账户以获取你的银行信息。",
+                "cta": "开通账户"
             },
             "inReviewDescription": "我们的服务商正在审核你的请求。暂时无需操作。准备就绪后我们会通知你。"
         },
@@ -3815,7 +3815,7 @@
         },
         "supplement": {
             "proofOfAddressTitle": "添加地址证明",
-            "proofOfAddressDescription": "你的身份证件已验证。要开设银行账户，我们的支付合作伙伴还需要一份地址证明，例如近期的银行对账单或水电费账单。",
+            "proofOfAddressDescription": "你的身份证件已验证。要开通银行账户，我们的支付合作伙伴还需要一份地址证明，例如近期的银行对账单或水电费账单。",
             "proofOfAddressCta": "添加地址证明",
             "later": "稍后再说",
             "uncollectable": "{feature}：我们无法在应用内完成此设置。请联系客服，我们会为你完成。",
@@ -3827,8 +3827,8 @@
             "reverify": {
                 "inviteTitle": "重新验证身份",
                 "inviteCard": "你是在我们更新身份验证流程之前完成验证的。要获取卡片，发卡机构需要新的证件照片和自拍。你现有的账户仍可正常使用。",
-                "inviteBank": "你是在我们更新身份验证流程之前完成验证的。要开设银行账户，我们的服务商需要新的证件照片和自拍。你现有的账户仍可正常使用。",
-                "inviteLocal": "你是在我们更新身份验证流程之前完成验证的。要开设本地账户，我们的服务商需要新的证件照片和自拍。你现有的账户仍可正常使用。",
+                "inviteBank": "你是在我们更新身份验证流程之前完成验证的。要开通银行账户，我们的服务商需要新的证件照片和自拍。你现有的账户仍可正常使用。",
+                "inviteLocal": "你是在我们更新身份验证流程之前完成验证的。要开通本地账户，我们的服务商需要新的证件照片和自拍。你现有的账户仍可正常使用。",
                 "start": "验证身份",
                 "pendingTitle": "我们正在审核你的身份",
                 "pendingDescription": "你现有的账户仍可正常使用。",
@@ -4149,7 +4149,7 @@
                 "title": "我们需要再看一下你的身份证件",
                 "terminalTitle": "我们无法验证你的身份证件",
                 "cta": "前往首页",
-                "retry": "再试一次"
+                "retry": "重试"
             },
             "poa": {
                 "title": "添加地址证明",
@@ -4189,7 +4189,7 @@
                 "description": "请检查你的网络连接后重试。你目前已填写的答案已保存。",
                 "updatingTitle": "你的身份验证正在更新",
                 "updatingDescription": "你的身份验证正在更新，请一分钟后再试。",
-                "retry": "再试一次"
+                "retry": "重试"
             },
             "toggleNotes": {
                 "isPep": "或我的近亲或伴侣担任公职。",
@@ -5155,7 +5155,7 @@
         "list": {
             "addTitle": "充值",
             "heldTitle": "账户",
-            "openTitle": "开设账户",
+            "openTitle": "开通账户",
             "otherWaysTitle": "通过 Peanut 转移资金的其他方式",
             "otherWaysBody": "这些方式也可以充值和提现。它们不是以你的名义开设的账户。",
             "notOfferedBody": "我们无法为你开设 {currency} 账户。客服团队可以帮你查看原因。",
@@ -5182,7 +5182,7 @@
             "accountLimitWhyLabel": "为什么有限额？",
             "errorTitle": "我们无法加载账户",
             "errorBody": "你的账户没有问题。检查一下连接，然后再试一次。",
-            "errorRetry": "再试一次",
+            "errorRetry": "重试",
             "badgeUnderReview": "审核中"
         },
         "claim": {
@@ -5212,7 +5212,7 @@
             "unavailableCta": "选择其他币种",
             "timedOutTitle": "无法开通{currency}账户",
             "timedOutBody": "未产生任何费用。请稍后再试，或选择其他币种。",
-            "timedOutRetry": "再试一次",
+            "timedOutRetry": "重试",
             "revokedTitle": "{currency}银行账户信息已失效",
             "revokedBody": "汇入该账户的款项会退回给付款人。请通知所有向你付款的人停止使用该账户，然后联系客服更换。",
             "revokedCta": "联系客服",
@@ -5465,9 +5465,9 @@
     },
     "provider": {
         "label": {
-            "provider": "服务提供商",
-            "accountProvider": "账户提供商",
-            "cardProvider": "卡提供商"
+            "provider": "服务商",
+            "accountProvider": "账户服务商",
+            "cardProvider": "卡服务商"
         },
         "sheetIntro": "此服务由 {brand} 提供，而非 Peanut。",
         "relationship": "你与 {brand} 之间按其条款建立直接关系。",
@@ -5822,7 +5822,7 @@
         "checking": "正在检查…",
         "closed": "此请求已关闭。",
         "refusedTitle": "你的回答未送达。",
-        "refusedBody": "我们提供商的系统在审核前拒绝了这些交易。请联系客服以完成此请求。"
+        "refusedBody": "服务商的系统在审核前拒绝了这些交易。请联系客服以完成此请求。"
     },
     "partners": {
         "title": "资金由谁处理",
