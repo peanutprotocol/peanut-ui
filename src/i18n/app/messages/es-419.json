@@ -2333,8 +2333,8 @@
             "fundingBodyGap": "Tu tarjeta necesita {minimum} en tu saldo. Tienes {balance}, así que agrega {gap}. El dinero sigue siendo tuyo."
         },
         "addressStep": {
-            "required": "Para continuar con la solicitud de tu tarjeta, agrega tu dirección de residencia.",
-            "rejected": "Revisa tu dirección de residencia y envíala de nuevo para continuar con la solicitud de tu tarjeta.",
+            "required": "Para continuar con la solicitud de tu tarjeta, agrega tu dirección de residencia. Elige el país o la región donde vives ahora, no tu nacionalidad.",
+            "rejected": "Revisa tu dirección de residencia y envíala de nuevo para continuar con la solicitud de tu tarjeta. Elige el país o la región donde vives ahora, no tu nacionalidad.",
             "in_review": "Estamos revisando tu dirección. Podrás continuar con la solicitud de tu tarjeta cuando sea aceptada.",
             "unavailable": "No pudimos cargar el paso de dirección. Inténtalo de nuevo."
         },
@@ -4837,6 +4837,13 @@
         "demoBanner": "Modo demo: estás viendo Peanut con una billetera simulada. Los saldos y las transacciones no son reales.",
         "rainCooldownPill": "Enfriamiento de tarjeta",
         "easterEggImageAlt": "Ilustración de huevo de pascua",
+        "walletSecurity": {
+            "title": "Actualización de seguridad necesaria",
+            "body": "Debemos actualizar la seguridad de tu billetera antes de continuar. Confirma con tu passkey. Solo tarda unos segundos y es gratis.",
+            "update": "Actualizar seguridad",
+            "updating": "Actualizando seguridad…",
+            "error": "No pudimos confirmar la actualización. Revisa tu conexión e inténtalo de nuevo."
+        },
         "reConsent": {
             "whatChanged": "Agregamos a Avenia como nuestro socio de Pix en Brasil. Lee más en los documentos de abajo.",
             "title": "Una pequeña actualización de nuestros términos",
@@ -5339,10 +5346,10 @@
             "topUpCta": "Agregar desde un banco",
             "limitBodyTopUp": "Por ahora no puedes abrir otra cuenta. Puedes seguir agregando dinero con una transferencia desde tu propio banco.",
             "addressTitle": "Necesitamos el domicilio",
-            "addressBody": "Tu identidad está verificada. Para abrir cuentas en {currency}, necesitamos tu domicilio. Lo agregas una vez y lo revisamos.",
+            "addressBody": "Tu identidad está verificada. Para abrir cuentas en {currency}, necesitamos tu domicilio. Lo agregas una vez y lo revisamos. Elige el país o la región donde vives ahora, no tu nacionalidad.",
             "addressCta": "Agregar domicilio",
             "addressRetryTitle": "No pudimos aceptar ese domicilio",
-            "addressRetryBody": "Revisa tu domicilio y envíalo de nuevo. Las cuentas en {currency} se abren cuando esté aprobado.",
+            "addressRetryBody": "Revisa tu domicilio y envíalo de nuevo. Elige el país o la región donde vives ahora, no tu nacionalidad. Las cuentas en {currency} se abren cuando el domicilio esté aprobado.",
             "addressRetryCta": "Enviar de nuevo",
             "addressReviewTitle": "Estamos revisando el domicilio",
             "addressReviewBody": "No tienes que hacer nada. Las cuentas en {currency} se abren cuando esté aprobado, y esta página se actualiza sola.",

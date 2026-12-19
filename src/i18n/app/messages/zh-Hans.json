@@ -2333,8 +2333,8 @@
             "fundingBodyGap": "使用这张卡需要余额达到 {minimum}。你目前有 {balance}，还需充值 {gap}。这笔钱仍归你所有。"
         },
         "addressStep": {
-            "required": "要继续申请卡片，请添加你的家庭住址。",
-            "rejected": "请核对你的家庭住址后重新提交，以继续申请卡片。",
+            "required": "要继续申请卡片，请添加你的家庭住址。请选择你目前居住的国家或地区，而不是国籍。",
+            "rejected": "请核对你的家庭住址后重新提交，以继续申请卡片。请选择你目前居住的国家或地区，而不是国籍。",
             "in_review": "我们正在核验你的地址。核验通过后，你可以继续申请卡片。",
             "unavailable": "无法加载地址步骤，请重试。"
         },
@@ -4837,6 +4837,13 @@
         "demoBanner": "演示模式。你正在使用模拟钱包预览 Peanut。余额和交易并非真实。",
         "rainCooldownPill": "卡片冷却期",
         "easterEggImageAlt": "彩蛋插画",
+        "walletSecurity": {
+            "title": "需要更新安全设置",
+            "body": "请先更新钱包的安全设置，再继续使用。请用通行密钥确认。整个过程只需几秒钟，且完全免费。",
+            "update": "更新钱包安全设置",
+            "updating": "正在更新安全设置…",
+            "error": "无法确认更新。请检查网络连接后重试。"
+        },
         "reConsent": {
             "whatChanged": "我们已将 Avenia 添加为我们在巴西的 Pix 合作伙伴。请阅读下方文档了解更多。",
             "title": "条款的小幅更新",
@@ -5339,10 +5346,10 @@
             "topUpCta": "从银行充值",
             "limitBodyTopUp": "暂时无法增开银行账户。你仍可从本人的银行账户转账充值。",
             "addressTitle": "我们需要你的家庭住址",
-            "addressBody": "你的身份已验证。开通{currency}账户需要你的家庭住址。只需添加一次，我们会进行核验。",
+            "addressBody": "你的身份已验证。开通{currency}账户需要你的家庭住址。只需添加一次，我们会进行核验。请选择你目前居住的国家或地区，而不是国籍。",
             "addressCta": "添加地址",
             "addressRetryTitle": "无法接受该地址",
-            "addressRetryBody": "请核对你的家庭住址后重新提交。地址通过审核后，{currency}账户即可开通。",
+            "addressRetryBody": "请核对你的家庭住址后重新提交。请选择你目前居住的国家或地区，而不是国籍。地址通过审核后，{currency}账户即可开通。",
             "addressRetryCta": "再次发送",
             "addressReviewTitle": "正在核验地址",
             "addressReviewBody": "你无需操作。地址通过审核后，{currency}账户即可开通，此页面会自动更新。",
