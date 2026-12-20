@@ -54,6 +54,7 @@ const STAR_LP_ROUTES = new Set([
     '/self-custody',
     '/tools/argentina-tourist-payment-calculator',
     '/tools/brazil-pix-tourist-calculator',
+    '/tools/freelancer-usd-salary-calculator',
 ])
 
 // Reviewed v1 boundaries. Product routes without a scenario stay visible as gaps.
