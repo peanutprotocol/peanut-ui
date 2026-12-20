@@ -78,8 +78,29 @@ export const transactionDetailsRowKeys: TransactionDetailsRowKey[] = [
  * $40.00 in the PDF, and the PDF dropped the sign so a refund and a spend of
  * the same value printed the same headline.
  */
+/**
+ * A Pix deposit that has no USD quote or settlement yet (e.g. a reusable static Pix deposit while
+ * inbound/converting or returned before conversion): its only known amount is the reais paid, so
+ * Activity, the receipt screen, the PDF and share previews lead with BRL instead of "$0".
+ */
+export const isUnquotedPixDeposit = (transaction: {
+    direction?: TransactionDetails['direction']
+    amount?: number | bigint
+    currency?: TransactionDetails['currency']
+    extraDataForDrawer?: TransactionDetails['extraDataForDrawer']
+}): boolean => {
+    const isPixDeposit =
+        transaction.extraDataForDrawer?.isPix === true &&
+        (transaction.direction === 'bank_deposit' || transaction.extraDataForDrawer?.kind === 'ONRAMP')
+    if (!isPixDeposit) return false
+    const usd = Number(transaction.amount ?? 0)
+    const brl = transaction.currency?.code?.toUpperCase() === 'BRL' ? Number(transaction.currency.amount) : Number.NaN
+    return !(usd > 0) && brl > 0
+}
+
 export const receiptHeadlineAmount = (
     transaction: {
+        direction?: TransactionDetails['direction']
         isRequestPotLink?: boolean
         totalAmountCollected?: number | string | null
         currency?: TransactionDetails['currency']
@@ -99,7 +120,8 @@ export const receiptHeadlineAmount = (
         }
     }
     const reais =
-        isPixPayout(transaction) && transaction.currency?.code?.toUpperCase() === 'BRL'
+        (isPixPayout(transaction) || isUnquotedPixDeposit({ ...transaction, amount: fallbackAmount })) &&
+        transaction.currency?.code?.toUpperCase() === 'BRL'
             ? Number(transaction.currency.amount)
             : Number.NaN
     if (reais > 0) return { amount: reais, currency: 'BRL', sign, isCollectedTotal: false }

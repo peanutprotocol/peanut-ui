@@ -4,9 +4,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import type { CapabilityRoute } from '@/types/capabilities'
-import { pixDepositQueryKey } from '../pixDepositCode'
+import { pixDepositQueryKey, pixReusableDepositQueryKey } from '../pixDepositCode'
 import { ApiError } from '@/services/api-error'
 import en from '@/i18n/app/messages/en.json'
+import type { PixReusableDepositCode } from '@/services/pix'
 
 jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn(), useReturnTo: () => jest.fn() }))
@@ -30,6 +31,7 @@ jest.mock('@/components/AddMoney/components/InputAmountStep', () => ({
     __esModule: true,
     default: ({
         onSubmit,
+        onBack,
         setCurrencyAmount,
         validationError,
         error,
@@ -37,6 +39,7 @@ jest.mock('@/components/AddMoney/components/InputAmountStep', () => ({
         conversionPending,
     }: {
         onSubmit: () => void
+        onBack?: () => void
         setCurrencyAmount: (v: string) => void
         validationError?: string | null
         error?: string | null
@@ -50,11 +53,26 @@ jest.mock('@/components/AddMoney/components/InputAmountStep', () => ({
                 {conversionPending && <p>conversion loading</p>}
                 <button onClick={() => setCurrencyAmount('100')}>type</button>
                 <button onClick={onSubmit}>submit</button>
+                {onBack && <button onClick={onBack}>back</button>}
                 {validationError && <p>{validationError}</p>}
                 {error && <p>{error}</p>}
             </div>
         )
     },
+}))
+jest.mock('@/features/pix/components/PixReusableDeposit', () => ({
+    PixReusableDeposit: ({
+        code,
+        onUseFixedAmount,
+    }: {
+        code: Extract<PixReusableDepositCode, { available: true }>
+        onUseFixedAmount: () => void
+    }) => (
+        <div data-testid="reusable-step">
+            <span>{code.brCode}</span>
+            <button onClick={onUseFixedAmount}>fixed amount</button>
+        </div>
+    ),
 }))
 jest.mock('@/features/pix/components/PixQrDeposit', () => ({
     PixQrDeposit: ({ intentId, onNewDeposit }: { intentId: string; onNewDeposit: () => void }) => (
@@ -65,9 +83,11 @@ jest.mock('@/features/pix/components/PixQrDeposit', () => ({
     ),
 }))
 const mockCreate = jest.fn()
+const mockReadReusable = jest.fn<Promise<PixReusableDepositCode>, []>()
 jest.mock('@/services/pix', () => ({
     pixApi: {
         createDeposit: (amountBrl: string) => mockCreate(amountBrl),
+        readReusableDepositCode: () => mockReadReusable(),
     },
 }))
 
@@ -89,9 +109,18 @@ const renderAt = (
         payable,
         minAmount,
         onUrlUpdate,
-    }: { payable?: string; minAmount?: string; onUrlUpdate?: (event: UrlUpdateEvent) => void } = {}
+        seedReusable = { available: false } as PixReusableDepositCode | null,
+    }: {
+        payable?: string
+        minAmount?: string
+        onUrlUpdate?: (event: UrlUpdateEvent) => void
+        seedReusable?: PixReusableDepositCode | null
+    } = {}
 ) => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    if (seedReusable !== null) {
+        queryClient.setQueryData(pixReusableDepositQueryKey('avenia'), seedReusable)
+    }
     const view = renderWithIntl(
         <QueryClientProvider client={queryClient}>
             <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate}>
@@ -108,6 +137,7 @@ describe('PixDepositFlow and the URL', () => {
         mockRateAndFee = null
         mockQuotesTypedAmount = false
         mockQuotePending = false
+        mockReadReusable.mockResolvedValue({ available: false })
     })
 
     // the amount step shows the quote's rate, the minimum's before an amount, and the fee once the
@@ -283,5 +313,55 @@ describe('PixDepositFlow and the URL', () => {
         expect(await screen.findByText(en.pix.deposit.residenceUnavailable)).toBeInTheDocument()
         expect(en.pix.deposit.residenceUnavailable).toMatch(/pay with Pix/i)
         expect(screen.queryByText(en.pix.unavailable)).toBeNull()
+    })
+
+    it('shows the reusable code first when available, lets the user switch to fixed amount, and goes back to reusable', async () => {
+        mockReadReusable.mockResolvedValue({
+            available: true,
+            provider: 'avenia',
+            brCode: '000201-reusable-code',
+            recipientName: 'Brla Digital Ltda',
+            payerCpfMasked: '123.***.***-09',
+            minAmountBrl: '20',
+            blockedBanks: [],
+        })
+        renderAt('', { seedReusable: null })
+
+        expect(await screen.findByTestId('reusable-step')).toHaveTextContent('000201-reusable-code')
+        expect(mockCreate).not.toHaveBeenCalled()
+
+        fireEvent.click(screen.getByText('fixed amount'))
+        expect(await screen.findByTestId('amount-step')).toBeInTheDocument()
+
+        fireEvent.click(screen.getByText('back'))
+        expect(await screen.findByTestId('reusable-step')).toBeInTheDocument()
+    })
+
+    it('falls back to the fixed-amount step when GET /pix/deposit/reusable fails and refreshes capabilities on ROUTE_NOT_AVAILABLE', async () => {
+        mockReadReusable.mockRejectedValue(
+            new ApiError('Route not available', { status: 403, code: 'ROUTE_NOT_AVAILABLE' })
+        )
+        renderAt('', { seedReusable: null })
+
+        expect(await screen.findByTestId('amount-step')).toBeInTheDocument()
+        expect(screen.queryByTestId('reusable-step')).toBeNull()
+        await waitFor(() => expect(mockFetchUser).toHaveBeenCalled())
+    })
+
+    it('honors a pre-filled ?amount= deep link directly on the fixed-amount step without hijacking it to reusable (F18)', async () => {
+        mockReadReusable.mockResolvedValue({
+            available: true,
+            provider: 'avenia',
+            brCode: '000201-reusable-code',
+            recipientName: 'Brla Digital Ltda',
+            payerCpfMasked: '123.***.***-09',
+            minAmountBrl: '20',
+            blockedBanks: [],
+        })
+        renderAt('?amount=100&currency=BRL', { seedReusable: null })
+
+        expect(screen.getByTestId('amount-step')).toBeInTheDocument()
+        expect(screen.queryByTestId('reusable-step')).toBeNull()
+        expect(mockReadReusable).not.toHaveBeenCalled()
     })
 })

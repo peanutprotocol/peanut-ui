@@ -151,6 +151,7 @@ describe('demoRespond — routing', () => {
     // unmapped route would fail the pix-* fixtures on the dev Screen library run.
     it.each([
         ['GET', '/pix/deposit/rules', { minAmountBrl: '20', blockedBanks: [] }],
+        ['GET', '/pix/deposit/reusable', { available: false }],
         ['GET', '/pix/deposit/demo-pix-deposit', { status: 'AWAITING_USER_ACTION', pixReceived: false }],
         ['POST', '/pix/key', { ownAccount: true, blocked: false }],
         ['POST', '/pix/withdraw/preview', { provider: 'Avenia', ownAccount: true }],

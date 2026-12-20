@@ -1055,6 +1055,11 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
         pattern: '/pix/deposit/rules',
         handler: () => ({ minAmountBrl: '20', blockedBanks: [] }),
     },
+    {
+        method: 'GET',
+        pattern: '/pix/deposit/reusable',
+        handler: () => ({ available: false }),
+    },
     { method: 'POST', pattern: '/pix/deposit', handler: () => demoPixDeposit(600_000) },
     { method: 'GET', pattern: '/pix/deposit/:intentId', handler: () => demoPixDeposit(120_000) },
     {

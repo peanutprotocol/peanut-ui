@@ -2532,7 +2532,7 @@ export interface paths {
                             disabledMantecaCurrencies?: string[];
                             disabledPaymentProviders?: string[];
                             emergencyGate?: {
-                                /** @constant */
+                                /** @enum {boolean} */
                                 active: true;
                                 body: string;
                                 ctaLabel?: string;
@@ -4440,7 +4440,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         applicationReason?: string;
-                        applicationStatus: "pending" | "needsVerification" | "needsInformation" | "approved" | "denied" | "locked" | "canceled" | "exempt" | "manualReview" | "notStarted";
+                        applicationStatus: "pending" | "needsVerification" | "needsInformation" | "approved" | "denied" | "locked" | "canceled" | "exempt" | "manualReview" | "notStarted" | "tosNotAccepted";
                         ensureRail?: boolean;
                         rainUserId?: string;
                         userId?: string;
@@ -6962,7 +6962,7 @@ export interface paths {
                                     state: "in-progress" | "done";
                                 } | null;
                                 /**
-                                 * @description On a Pix deposit the provider gave back (Avenia: the intent FAILED because its ticket ended FAILED): the money went back to the payer. Every viewer, the shared receipt included; why is `returnReason`, owner only. Absent otherwise.
+                                 * @description On a Pix deposit the provider gave back (Avenia: FAILED on pre-credit rejection, or REFUNDED on a below-minimum static Pix return): the money went back to the payer. Every viewer, the shared receipt included; why is `returnReason`, owner only. Absent otherwise.
                                  * @enum {boolean}
                                  */
                                 pixReturned?: true;
@@ -8971,6 +8971,220 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pix/deposit/reusable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reusable zero-amount Pix deposit code
+         * @description Returns the user’s reusable static Pix BR Code (QR / Copia e Cola) when available for the routed deposit provider and rollout gate, without creating a pending deposit intent. Returns `{ available: false }` when the reusable code is not open for this user.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "available": true,
+                         *       "blockedBanks": [
+                         *         {
+                         *           "ispb": "00360305",
+                         *           "name": "Caixa Economica Federal"
+                         *         }
+                         *       ],
+                         *       "brCode": "00020126580014br.gov.bcb.pix013600000000-0000-0000-0000-0000000000005204000053039865802BR5917Brla Digital Ltda6009Sao Paulo62290525003bGdPNT1A2B3C4D5E6F7A8B6304ABCD",
+                         *       "minAmountBrl": "20",
+                         *       "payerCpfMasked": "123.***.***-09",
+                         *       "provider": "avenia",
+                         *       "recipientName": "Brla Digital Ltda"
+                         *     }
+                         */
+                        "application/json": {
+                            /** @enum {boolean} */
+                            available: false;
+                        } | {
+                            /** @enum {boolean} */
+                            available: true;
+                            /** @description Banks the provider refuses a Pix from */
+                            blockedBanks: {
+                                ispb: string;
+                                name: string | null;
+                            }[];
+                            /** @description Reusable zero-amount static Pix BR Code (render as QR and copy unchanged; never display a bare Pix key) */
+                            brCode: string;
+                            /** @description Minimum deposit in reais; smaller payments are returned */
+                            minAmountBrl: string;
+                            /** @description The CPF the Pix must come from, masked */
+                            payerCpfMasked: string;
+                            /** @description The provider the route names, e.g. avenia. Data only: the app does not branch on it. */
+                            provider: string;
+                            /** @description Recipient name decoded from EMVCo field 59 that the payer sees in their bank app */
+                            recipientName: string | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            currency?: "BRL" | "USDC";
+                            error: string;
+                            /** @description PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead */
+                            intentId?: string;
+                            /** @description PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency` */
+                            minAmount?: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            currency?: "BRL" | "USDC";
+                            error: string;
+                            /** @description PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead */
+                            intentId?: string;
+                            /** @description PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency` */
+                            minAmount?: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            currency?: "BRL" | "USDC";
+                            error: string;
+                            /** @description PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead */
+                            intentId?: string;
+                            /** @description PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency` */
+                            minAmount?: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            currency?: "BRL" | "USDC";
+                            error: string;
+                            /** @description PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead */
+                            intentId?: string;
+                            /** @description PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency` */
+                            minAmount?: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            currency?: "BRL" | "USDC";
+                            error: string;
+                            /** @description PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead */
+                            intentId?: string;
+                            /** @description PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency` */
+                            minAmount?: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            currency?: "BRL" | "USDC";
+                            error: string;
+                            /** @description PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead */
+                            intentId?: string;
+                            /** @description PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency` */
+                            minAmount?: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            currency?: "BRL" | "USDC";
+                            error: string;
+                            /** @description PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead */
+                            intentId?: string;
+                            /** @description PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency` */
+                            minAmount?: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            currency?: "BRL" | "USDC";
+                            error: string;
+                            /** @description PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead */
+                            intentId?: string;
+                            /** @description PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency` */
+                            minAmount?: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -19155,7 +19369,7 @@ export interface paths {
                             /** Format: uuid */
                             attemptId?: string;
                             levelName: string;
-                            reasonCode?: "document_policy_hold" | "id_expired" | "id_verification_failed" | "bridge_id_photo_replica" | "identity_verification_required" | "card_id_not_accepted";
+                            reasonCode?: "document_policy_hold" | "id_expired" | "id_verification_failed" | "bridge_id_photo_replica" | "bridge_id_type_unsupported" | "identity_verification_required" | "card_id_not_accepted";
                             /** @description The intent the server resolved for this restart. The caller must drive its SDK session from THIS value, not from what it asked for: the declared residence can overrule the request, and `levelName` alone cannot tell EU from NA or LATAM from ROW (each pair shares a level). */
                             regionIntent: string;
                             sdkConfig?: {
@@ -22511,6 +22725,197 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/manteca/limit-increase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    geo?: string;
+                };
+                header: {
+                    Authorization: string;
+                    "api-key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "closeToLimit": false,
+                         *       "closeToLimitTimeframe": null,
+                         *       "eligible": true,
+                         *       "featureEnabled": true,
+                         *       "geo": "AR",
+                         *       "limits": {
+                         *         "availableMonthlyLimit": "500000",
+                         *         "availableYearlyLimit": "12000000",
+                         *         "currency": "ARS",
+                         *         "monthlyLimit": "8000000",
+                         *         "yearlyLimit": "20000000"
+                         *       },
+                         *       "request": {
+                         *         "approvedAmount": null,
+                         *         "approvedCurrency": null,
+                         *         "createdAt": "2026-12-18T12:00:00.000Z",
+                         *         "decidedAt": null,
+                         *         "failureCode": null,
+                         *         "id": "8f2c1b4e-9a7d-4e3f-b1c2-3d4e5f6a7b8c",
+                         *         "rejectionComment": null,
+                         *         "status": "PENDING_REVIEW"
+                         *       }
+                         *     }
+                         */
+                        "application/json": {
+                            closeToLimit: boolean;
+                            closeToLimitTimeframe: "MONTH" | "YEAR" | null;
+                            eligible: boolean;
+                            featureEnabled: boolean;
+                            geo: "AR" | "BR" | null;
+                            ineligibleReason?: "no_active_manteca_account" | "avenia_served" | "pep_support_only" | "provider_paused" | "feature_disabled";
+                            limits: {
+                                availableMonthlyLimit: string;
+                                availableYearlyLimit: string;
+                                currency: string;
+                                monthlyLimit: string;
+                                yearlyLimit: string;
+                            } | null;
+                            request: {
+                                approvedAmount: string | null;
+                                approvedCurrency: string | null;
+                                createdAt: string;
+                                decidedAt: string | null;
+                                failureCode: string | null;
+                                id: string;
+                                rejectionComment: string | null;
+                                status: "SENDING" | "UNCONFIRMED" | "PENDING_REVIEW" | "APPROVED" | "REJECTED" | "UPLOAD_FAILED";
+                            } | null;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                            reason?: string;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    Authorization: string;
+                    "api-key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "id": "8f2c1b4e-9a7d-4e3f-b1c2-3d4e5f6a7b8c",
+                         *       "status": "PENDING_REVIEW"
+                         *     }
+                         */
+                        "application/json": {
+                            id: string;
+                            status: "UNCONFIRMED" | "PENDING_REVIEW";
+                        };
+                    };
+                };
+                /** @description Default Response */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                            reason?: string;
+                            requestId?: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                            reason?: string;
+                            requestId?: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                            reason?: string;
+                            requestId?: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                            message: string;
+                            reason?: string;
+                            requestId?: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/me": {
         parameters: {
             query?: never;
@@ -23978,6 +24383,79 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        token: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "restored": true
+                         *     }
+                         */
+                        "application/json": {
+                            /** @enum {boolean} */
+                            restored: true;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            error: string;
+                        };
+                    };
                 };
             };
         };

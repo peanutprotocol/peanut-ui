@@ -41,7 +41,7 @@ jest.mock('next/image', () => ({
     default: ({ src, alt }: { src: string; alt: string }) => React.createElement('img', { src, alt }),
 }))
 
-type Reason = 'third_party' | 'other'
+type Reason = 'third_party' | 'below_minimum' | 'limit_exceeded' | 'blocked_bank' | 'other'
 
 // R$22 quoted at about 3.84 USDC: the API books the quoted USD as the amount and keeps the reais
 const publicPart = (status: string, returned: boolean) => ({
@@ -148,6 +148,62 @@ describe('a Pix deposit the provider gave back, to its owner', () => {
         expect(screen.getAllByText(en.transaction.returnedStatus).length).toBeGreaterThan(0)
         expect(screen.getByText(en.transaction.returnedReason)).toBeInTheDocument()
         expect(screen.queryByText(en.pix.deposit.returnedBody)).toBeNull()
+    })
+
+    it.each([
+        ['REFUNDED', 'below_minimum', en.transaction.returnedReasonBelowMinimum],
+        ['FAILED', 'limit_exceeded', en.transaction.returnedReasonLimitExceeded],
+        ['FAILED', 'blocked_bank', en.pix.deposit.returnedBlockedBank],
+    ] as const)(
+        '%s + %s: shows specific owner return copy and keeps shared receipts general',
+        (status, reason, expectedLine) => {
+            const tx = details(ownerDeposit(status, { reason }))
+            expect(tx.status).toBe('refunded')
+            expect(tx.actionLabelKey).toBe('type.returnedToSender')
+            expect(tx.extraDataForDrawer?.returnedBeforeConversion).toBe(true)
+
+            const ownerView = render(<Header transaction={tx} />, { wrapper: IntlWrapper })
+            expect(screen.getByText(expectedLine)).toBeInTheDocument()
+            ownerView.unmount()
+
+            render(<Header transaction={tx} isPublic />, { wrapper: IntlWrapper })
+            expect(screen.getByText(en.transaction.returnedReason)).toBeInTheDocument()
+            expect(screen.queryByText(expectedLine)).toBeNull()
+        }
+    )
+
+    it('renders unquoted static Pix deposits (no usdAmount) with native BRL headline instead of $0 across Activity, Receipt and PDF (F16)', () => {
+        const base = ownerDeposit('REFUNDED', { reason: 'below_minimum' })
+        const unquoted = {
+            ...base,
+            amount: '0.00',
+            currency: { amount: '10.00', code: 'BRL' },
+            extraData: { ...base.extraData, usdAmount: '0.00' },
+        } as unknown as HistoryEntry
+
+        const tx = details(unquoted)
+        // Receipt headline shows R$10 (struck through), never $0.
+        const header = render(<Header transaction={tx} />, { wrapper: IntlWrapper })
+        expect(screen.getByText('R$10', { exact: false }).closest('h1')).toHaveClass('line-through')
+        expect(screen.queryByText('$0')).toBeNull()
+        header.unmount()
+
+        // Receipt details omit the redundant "Estimate conversion ≈ BRL 10" row.
+        const rowsView = render(<Rows transaction={tx} />, { wrapper: IntlWrapper })
+        expect(screen.queryByText(en.transaction.rows.estimateConversion)).toBeNull()
+        rowsView.unmount()
+
+        // Activity row leads with R$10, never $0 or "≈ BRL 10".
+        const cardView = renderRow(unquoted)
+        expect(screen.getByText('R$10')).toHaveClass('line-through')
+        expect(screen.queryByText(/\$0/)).toBeNull()
+        expect(screen.queryByText(/≈ BRL/)).toBeNull()
+        cardView.unmount()
+
+        // PDF prints R$10 and omits convertedAmountDisplay.
+        const pdf = buildReceiptPdfModel(tx, t, 'en')
+        expect(pdf.amountDisplay).toBe('R$10')
+        expect(pdf.convertedAmountDisplay).toBeUndefined()
     })
 
     it('the details keep "≈ BRL 22", date the return, and show no rate or fee', () => {

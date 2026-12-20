@@ -127,19 +127,26 @@ export const TransactionDetailsReceipt = ({
     const returnReasonLine =
         transaction.actionLabelKey !== 'type.returnedToSender'
             ? undefined
-            : returnReasonCode === 'third_party'
-              ? // a Pix the provider gave back says what the deposit screen said: one sentence for both.
-                // It speaks to the payer ("your CPF"), so a shared receipt keeps the general line.
-                transaction.extraDataForDrawer?.isPix
-                  ? isPublic
-                      ? t('returnedReason')
-                      : tPixDeposit('returnedBody')
-                  : t('returnedReasonThirdParty')
-              : returnReasonCode === 'too_many_recent'
-                ? t('returnedReasonTooManyRecent')
-                : returnReasonCode === 'name_mismatch'
-                  ? t('returnedReasonNameMismatch')
-                  : t('returnedReason')
+            : isPublic && transaction.extraDataForDrawer?.isPix
+              ? // Pix return reasons speak to the payer's CPF, limits or bank, so shared receipts keep the general line.
+                t('returnedReason')
+              : returnReasonCode === 'third_party'
+                ? transaction.extraDataForDrawer?.isPix
+                    ? tPixDeposit('returnedBody')
+                    : t('returnedReasonThirdParty')
+                : returnReasonCode === 'too_many_recent'
+                  ? t('returnedReasonTooManyRecent')
+                  : returnReasonCode === 'name_mismatch'
+                    ? t('returnedReasonNameMismatch')
+                    : returnReasonCode === 'below_minimum'
+                      ? t('returnedReasonBelowMinimum')
+                      : returnReasonCode === 'limit_exceeded'
+                        ? t('returnedReasonLimitExceeded')
+                        : returnReasonCode === 'blocked_bank'
+                          ? transaction.extraDataForDrawer?.isPix
+                              ? tPixDeposit('returnedBlockedBank')
+                              : t('returnedReasonBlockedBank')
+                          : t('returnedReason')
     const minimumAmountDisplay = transaction.extraDataForDrawer?.minimumAmountDisplay
     // a request asked in euros says so under its dollar headline
     const requestedAmountDisplay = requestedInCurrency(transaction)

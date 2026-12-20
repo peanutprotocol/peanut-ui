@@ -19,6 +19,8 @@ export type PixQuoteRequest = QuoteOperation['parameters']['query']
 export type PixQuote = Json<QuoteOperation['responses'][200]>
 /** One deposit, as POST /pix/deposit opens it and GET /pix/deposit/:intentId reads it. */
 export type PixDeposit = Json<paths['/pix/deposit/{intentId}']['get']['responses'][200]>
+/** Reusable zero-amount Pix deposit code, or `{ available: false }` when the rollout gate is off. */
+export type PixReusableDepositCode = Json<paths['/pix/deposit/reusable']['get']['responses'][200]>
 export type PixKeyInfo = Json<paths['/pix/key']['post']['responses'][200]>
 export type PixWithdrawDisplay = Json<paths['/pix/withdraw/preview']['post']['responses'][200]>
 export type PixWithdrawOpened = Json<paths['/pix/withdraw']['post']['responses'][200]>
@@ -74,6 +76,10 @@ export const pixApi = {
 
     readDeposit: (intentId: string) =>
         call<PixDeposit>(`/pix/deposit/${encodeURIComponent(intentId)}`, GET, 'Could not read the deposit'),
+
+    /** Returns the user's reusable zero-amount Pix code (creates no pending deposit intent), or `{ available: false }`. */
+    readReusableDepositCode: () =>
+        call<PixReusableDepositCode>('/pix/deposit/reusable', GET, 'Could not load the reusable Pix code'),
 
     lookupKey: (pixKey: string) => call<PixKeyInfo>('/pix/key', post({ pixKey }), 'Could not look up the Pix key'),
 

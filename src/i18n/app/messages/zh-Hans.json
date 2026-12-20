@@ -2805,7 +2805,17 @@
             "limitExceeded": "此充值金额超过了Pix的每月限额。",
             "ownCpf": "来自你 CPF {cpf} 名下的账户",
             "returnedTitle": "Pix 已退回",
-            "returnedBody": "请从你 CPF 名下的账户重新支付。"
+            "returnedBody": "请从你 CPF 名下的账户重新支付。",
+            "reusablePrompt": "请在银行应用中输入金额。",
+            "reusableDetailsTrigger": "使用说明",
+            "reusableMinimum": "最低金额为 {amount}，低于此金额将原路退回。",
+            "reusableRecipient": "银行应用中显示的收款方为 {name}。",
+            "reusableRateNote": "汇率和手续费将在 Pix 到账后显示。",
+            "reusableBlockedBanks": "暂不支持从 {banks} 转入。",
+            "useFixedAmount": "改为输入固定金额",
+            "reusableBlockedBanksAndMore": "暂不支持从 {banks} 及部分小型银行转入。",
+            "reusableBlockedBanksSome": "暂不支持通过部分银行进行 Pix 充值。",
+            "returnedBlockedBank": "暂不支持通过该银行进行 Pix 充值。请改用你 CPF 名下的其他银行。"
         },
         "withdraw": {
             "stuck": "这笔提现未完成。请联系客服。",
@@ -3129,7 +3139,10 @@
             "actions": {
                 "inviteFriends": "邀请好友加入 Peanut"
             }
-        }
+        },
+        "returnedReasonBelowMinimum": "此笔付款低于最低充值金额，已退回。",
+        "returnedReasonLimitExceeded": "此笔付款超出了你的充值限额，已退回。",
+        "returnedReasonBlockedBank": "暂不支持该银行。请改用其他银行。"
     },
     "history": {
         "title": "交易记录",

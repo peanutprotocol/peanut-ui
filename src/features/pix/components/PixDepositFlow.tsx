@@ -1,20 +1,24 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocale, useTranslations } from 'next-intl'
 import { parseAsString, parseAsStringEnum, useQueryStates } from 'nuqs'
 import posthog from 'posthog-js'
+import { PageStack } from '@/components/0_Bruddle/PageStack'
 import InputAmountStep from '@/components/AddMoney/components/InputAmountStep'
+import Loading from '@/components/Global/Loading'
+import NavHeader from '@/components/Global/NavHeader'
 import ProcessingScreen from '@/components/Global/ProcessingScreen'
 import { ProviderFinePrint } from '@/components/Provider/ProviderFinePrint'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { useAuth } from '@/context/authContext'
 import { toApiDecimal } from '@/features/pix/pixFlow.utils'
-import { pixDepositQueryKey } from '@/features/pix/pixDepositCode'
+import { pixDepositQueryKey, pixReusableDepositQueryKey } from '@/features/pix/pixDepositCode'
 import { PixQrDeposit } from '@/features/pix/components/PixQrDeposit'
 import { PixRateAndFeeCard } from '@/features/pix/components/PixRateAndFeeCard'
+import { PixReusableDeposit } from '@/features/pix/components/PixReusableDeposit'
 import { showsProviderRateAndFee } from '@/features/pix/pixRateAndFee'
 import { PixSetup } from '@/features/pix/components/PixSetup'
 import { usePixQuoteCurrency } from '@/features/pix/usePixQuoteCurrency'
@@ -28,7 +32,7 @@ import { formatBankAmount } from '@/utils/currency'
 import { pixProviderId } from '@/utils/provider.utils'
 import { originPastHubs, readReturnTo, RETURN_TO_PARAM } from '@/utils/return-to.utils'
 
-type PixDepositStep = 'inputAmount' | 'showQR'
+type PixDepositStep = 'reusable' | 'inputAmount' | 'showQR'
 type Denomination = 'USD' | 'BRL'
 // The Add picker sends itself as `returnTo` so Back reopens it
 const ADD_MONEY_HUBS = ['/add-money'] as const
@@ -52,10 +56,10 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
     const tShared = useTranslations('pix')
     const tErrors = useTranslations('errors')
     const queryClient = useQueryClient()
-    const { fetchUser } = useAuth()
+    const { user, fetchUser } = useAuth()
     // nuqs default history (replace): the amount is rewritten on every keystroke
     const [urlState, setUrlState] = useQueryStates({
-        step: parseAsStringEnum<PixDepositStep>(['inputAmount', 'showQR']),
+        step: parseAsStringEnum<PixDepositStep>(['reusable', 'inputAmount', 'showQR']),
         amount: parseAsString,
         currency: parseAsStringEnum<Denomination>(['USD', 'BRL']),
         // the deposit the code belongs to: a reload shows its status, not a new amount form
@@ -68,10 +72,27 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
     // Done after a paid deposit never reopens a hub or the paid code: Home, or the origin a caller stated
     const leaveToHome = useReturnTo(originPastHubs(returnTo, ADD_MONEY_HUBS) ?? '/home')
     const onBack = useSafeBack(returnTo ?? '/add-money?method=bank')
-    const step: PixDepositStep = urlState.step ?? 'inputAmount'
+    const step = urlState.step
     const ready = route.state === 'ready'
     const providerId = pixProviderId(route.provider)
     const intentId = urlState.intentId
+
+    // Reusable zero-amount code (TASK-26157): checked once per provider/user when entering Add money
+    // without an explicit fixed-amount intent (`?step=inputAmount` or pre-filled `?amount=`).
+    // Creates no pending deposit intent; falls open to the fixed-amount step when closed or unavailable.
+    const wantsFixedAmount = step === 'inputAmount' || (step === null && Boolean(urlState.amount))
+    const shouldFetchReusable = ready && !intentId && step !== 'showQR' && !wantsFixedAmount
+    const reusableQuery = useQuery({
+        queryKey: pixReusableDepositQueryKey(route.provider ?? '', user?.user?.userId),
+        queryFn: () => pixApi.readReusableDepositCode(),
+        enabled: shouldFetchReusable,
+        staleTime: 5 * 60_000,
+        retry: false,
+        refetchOnWindowFocus: false,
+    })
+    const reusableCode = reusableQuery.data?.available === true ? reusableQuery.data : null
+    const showingInputAmount =
+        ready && !intentId && step !== 'showQR' && (wantsFixedAmount || (!reusableQuery.isPending && !reusableCode))
 
     const [usdAmount, setUsdAmount] = useState('')
     const [brlAmount, setBrlAmount] = useState('')
@@ -82,9 +103,9 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
 
     // The route states the provider's minimum: an amount under it is refused here, before any quote.
     // The amount step's estimate is the provider's quote for the reais on screen, not the /fx rate.
-    // Only the amount step quotes: the setup and the code screen do not.
+    // Only the amount step quotes: setup, reusable code, and dynamic code screens do not.
     const minimumBrl = pixMinimumBrl(route)
-    const currencyData = usePixQuoteCurrency('deposit', brlAmount, minimumBrl, ready && !intentId)
+    const currencyData = usePixQuoteCurrency('deposit', brlAmount, minimumBrl, showingInputAmount)
     const minimumLine = minimumBrl ? tDeposit('minimum', { amount: formatBankAmount(minimumBrl, 'BRL', locale) }) : null
     const validationError = isUnderPixMinimum(brlAmount, minimumBrl) ? minimumLine : null
     // Avenia's own rate (the minimum's quote before an amount), and the fee once the amount on screen is quoted;
@@ -110,8 +131,40 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
         if (step === 'showQR' && !urlState.intentId) void setUrlState({ step: 'inputAmount' })
     }, [step, urlState.intentId, setUrlState])
 
+    // If ?step=reusable was opened while the rollout gate is off, drop the stale step param.
+    useEffect(() => {
+        if (step === 'reusable' && !reusableQuery.isPending && !reusableCode) {
+            void setUrlState({ step: null })
+        }
+    }, [step, reusableQuery.isPending, reusableCode, setUrlState])
+
+    // Refresh capabilities if GET /pix/deposit/reusable reports a moved or paused route.
+    useEffect(() => {
+        if (!reusableQuery.error) return
+        const code = wireErrorCode(reusableQuery.error)
+        if (code === API_ERROR_CODES.ROUTE_NOT_AVAILABLE || code === API_ERROR_CODES.PROVIDER_UNAVAILABLE) {
+            void fetchUser().catch(() => undefined)
+        }
+    }, [reusableQuery.error, fetchUser])
+
     // the returned and the expired screen offer another deposit: the amount step, nothing resumed
     const startNewDeposit = useCallback(() => void setUrlState({ step: 'inputAmount', intentId: null }), [setUrlState])
+    const handleUseFixedAmount = useCallback(() => {
+        setError(null)
+        setBrlAmount('')
+        setUsdAmount('')
+        void setUrlState({ step: 'inputAmount', amount: null })
+    }, [setUrlState])
+    const handleAmountBack = useCallback(() => {
+        if (reusableCode) {
+            setError(null)
+            setBrlAmount('')
+            setUsdAmount('')
+            void setUrlState({ step: 'reusable', amount: null })
+            return
+        }
+        onBack()
+    }, [reusableCode, setUrlState, onBack])
 
     const handleSubmit = useCallback(async () => {
         if (createInFlightRef.current) return
@@ -206,6 +259,22 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
         )
     }
 
+    if (!wantsFixedAmount) {
+        if (reusableQuery.isPending) {
+            return (
+                <PageStack>
+                    <NavHeader title={t('title')} onPrev={onBack} />
+                    <PageStack.Center className="items-center justify-center">
+                        <Loading variant="mascot" />
+                    </PageStack.Center>
+                </PageStack>
+            )
+        }
+        if (reusableCode) {
+            return <PixReusableDeposit code={reusableCode} onBack={onBack} onUseFixedAmount={handleUseFixedAmount} />
+        }
+    }
+
     return (
         <InputAmountStep
             tokenAmount={urlState.amount ?? ''}
@@ -221,7 +290,7 @@ export function PixDepositFlow({ route }: { route: CapabilityRoute }) {
             initialDenomination={urlState.currency ?? 'BRL'}
             setDisplayedAmount={(value) => void setUrlState({ amount: value || null })}
             limitsCurrency="BRL"
-            onBack={onBack}
+            onBack={handleAmountBack}
             // the code carries the amount and the bank app cannot change it
             amountFixedByCode
             details={rateRows}

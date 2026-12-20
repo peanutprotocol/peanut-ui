@@ -703,12 +703,13 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
     // deposit never worked. It did work, and then the bank sent it back — a
     // different thing to know, and the only one that says what to do next.
     const returnedStatus = entry.status?.toUpperCase()
-    // A Pix deposit the provider gave back (Avenia: paid from an account not under the user's CPF)
-    // stays FAILED on the wire. `pixReturned` says so to every viewer, the shared receipt included;
-    // why (`returnReason`) goes to the owner only. Without the flag the row reads as it did: the
-    // status alone never says it was returned.
+    // A Pix deposit the provider gave back (Avenia: FAILED on pre-credit rejection like third-party
+    // or blocked bank, or REFUNDED on a below-minimum static Pix return). `pixReturned` says so to
+    // every viewer, the shared receipt included; why (`returnReason`) goes to the owner only.
     const isPixDepositReturned =
-        direction === 'bank_deposit' && returnedStatus === 'FAILED' && entry.extraData?.pixReturned === true
+        direction === 'bank_deposit' &&
+        (returnedStatus === 'FAILED' || returnedStatus === 'REFUNDED') &&
+        entry.extraData?.pixReturned === true
     const isDepositReturned =
         isPixDepositReturned ||
         (direction === 'bank_deposit' && (returnedStatus === 'REFUNDED' || returnedStatus === 'RETURNED'))

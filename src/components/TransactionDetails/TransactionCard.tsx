@@ -8,7 +8,7 @@ import { getBankAccountCountryCode } from '@/constants/countryCurrencyMapping'
 import { type TransactionType } from '@/components/TransactionDetails/transaction-types'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { translateTransactionName } from '@/components/TransactionDetails/transaction-name-keys'
-import { requestedInCurrency } from '@/components/TransactionDetails/transaction-details.utils'
+import { isUnquotedPixDeposit, requestedInCurrency } from '@/components/TransactionDetails/transaction-details.utils'
 import { tokenSymbolForDisplay } from '@/components/TransactionDetails/receipt-conversion.utils'
 import {
     hasUserProfile,
@@ -172,10 +172,14 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
     const depositAmountDisplay = transaction.extraDataForDrawer?.depositAmountDisplay
     const isVerificationDeposit = depositKind === 'verification'
 
+    const isUnquotedPix = isUnquotedPixDeposit({ ...transaction, amount: usdAmount })
+
     let displayAmount = `${sign}${formattedAmount}`
 
     if (depositKind && depositAmountDisplay) {
         displayAmount = depositAmountDisplay
+    } else if (isUnquotedPix && transaction.currency?.amount) {
+        displayAmount = `${sign}${formatBankAmount(Number(transaction.currency.amount), 'BRL')}`
     } else if (transaction.isRequestPotLink && Number(transaction.amount) > 0) {
         displayAmount = `${formattedTotalAmountCollected} / ${formattedAmount}`
     } else if (transaction.isRequestPotLink && Number(transaction.amount) === 0) {
@@ -199,7 +203,7 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
         !!transaction.currency?.amount && Number.isFinite(Number(transaction.currency.amount))
     // a request asked in euros says so under its dollar figures
     const requestedAmountDisplay = requestedInCurrency(transaction)
-    if (depositKind) {
+    if (depositKind || isUnquotedPix) {
         // the bank's own amount is already the headline, so no second line
         currencyDisplayAmount = undefined
     } else if (requestedAmountDisplay) {

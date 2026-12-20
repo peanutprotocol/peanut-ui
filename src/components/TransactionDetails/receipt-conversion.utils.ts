@@ -1,4 +1,5 @@
 import type { TransactionDetails } from './transactionTransformer'
+import { isUnquotedPixDeposit } from './transaction-details.utils'
 import { isFxBearingFlow } from './transaction-predicates'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
 import { formatCurrency, isStableCoin } from '@/utils/general.utils'
@@ -19,8 +20,12 @@ export function tokenSymbolForDisplay(symbol: string): string {
  * for the details card and the PDF.
  */
 export function receiptConvertedAmount(
-    transaction: Pick<TransactionDetails, 'currency' | 'tokenSymbol' | 'tokenAmount'>
+    transaction: Pick<TransactionDetails, 'currency' | 'tokenSymbol' | 'tokenAmount'> &
+        Partial<Pick<TransactionDetails, 'direction' | 'amount' | 'extraDataForDrawer'>>
 ): string | undefined {
+    // An unquoted static Pix deposit leads with its exact BRL amount in the headline and has no
+    // USD conversion yet, so showing "Estimate conversion ≈ BRL X" would be redundant and misleading.
+    if (isUnquotedPixDeposit(transaction)) return undefined
     const code = transaction.currency?.code
     const amount = transaction.currency?.amount
     if (code && amount) {

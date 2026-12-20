@@ -4975,7 +4975,9 @@
 										"emergencyGate": {
 											"properties": {
 												"active": {
-													"const": true,
+													"enum": [
+														true
+													],
 													"type": "boolean"
 												},
 												"body": {
@@ -4990,15 +4992,21 @@
 												"mode": {
 													"anyOf": [
 														{
-															"const": "freeze",
+															"enum": [
+																"freeze"
+															],
 															"type": "string"
 														},
 														{
-															"const": "store_update",
+															"enum": [
+																"store_update"
+															],
 															"type": "string"
 														},
 														{
-															"const": "ota_now",
+															"enum": [
+																"ota_now"
+															],
 															"type": "string"
 														}
 													]
@@ -5007,15 +5015,21 @@
 													"items": {
 														"anyOf": [
 															{
-																"const": "ios",
+																"enum": [
+																	"ios"
+																],
 																"type": "string"
 															},
 															{
-																"const": "android",
+																"enum": [
+																	"android"
+																],
 																"type": "string"
 															},
 															{
-																"const": "web",
+																"enum": [
+																	"web"
+																],
 																"type": "string"
 															}
 														]
@@ -8489,6 +8503,12 @@
 											{
 												"enum": [
 													"notStarted"
+												],
+												"type": "string"
+											},
+											{
+												"enum": [
+													"tosNotAccepted"
 												],
 												"type": "string"
 											}
@@ -12712,7 +12732,7 @@
 													]
 												},
 												"pixReturned": {
-													"description": "On a Pix deposit the provider gave back (Avenia: the intent FAILED because its ticket ended FAILED): the money went back to the payer. Every viewer, the shared receipt included; why is `returnReason`, owner only. Absent otherwise.",
+													"description": "On a Pix deposit the provider gave back (Avenia: FAILED on pre-credit rejection, or REFUNDED on a below-minimum static Pix return): the money went back to the payer. Every viewer, the shared receipt included; why is `returnReason`, owner only. Absent otherwise.",
 													"enum": [
 														true
 													],
@@ -16292,6 +16312,499 @@
 					}
 				},
 				"summary": "Create a Pix deposit (BRL → USDC)",
+				"tags": [
+					"pix"
+				]
+			}
+		},
+		"/pix/deposit/reusable": {
+			"get": {
+				"description": "Returns the user’s reusable static Pix BR Code (QR / Copia e Cola) when available for the routed deposit provider and rollout gate, without creating a pending deposit intent. Returns `{ available: false }` when the reusable code is not open for this user.",
+				"parameters": [
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"available": true,
+									"blockedBanks": [
+										{
+											"ispb": "00360305",
+											"name": "Caixa Economica Federal"
+										}
+									],
+									"brCode": "00020126580014br.gov.bcb.pix013600000000-0000-0000-0000-0000000000005204000053039865802BR5917Brla Digital Ltda6009Sao Paulo62290525003bGdPNT1A2B3C4D5E6F7A8B6304ABCD",
+									"minAmountBrl": "20",
+									"payerCpfMasked": "123.***.***-09",
+									"provider": "avenia",
+									"recipientName": "Brla Digital Ltda"
+								},
+								"schema": {
+									"anyOf": [
+										{
+											"properties": {
+												"available": {
+													"enum": [
+														false
+													],
+													"type": "boolean"
+												}
+											},
+											"required": [
+												"available"
+											],
+											"type": "object"
+										},
+										{
+											"properties": {
+												"available": {
+													"enum": [
+														true
+													],
+													"type": "boolean"
+												},
+												"blockedBanks": {
+													"description": "Banks the provider refuses a Pix from",
+													"items": {
+														"properties": {
+															"ispb": {
+																"type": "string"
+															},
+															"name": {
+																"anyOf": [
+																	{
+																		"type": "string"
+																	},
+																	{
+																		"type": "null"
+																	}
+																]
+															}
+														},
+														"required": [
+															"ispb",
+															"name"
+														],
+														"type": "object"
+													},
+													"type": "array"
+												},
+												"brCode": {
+													"description": "Reusable zero-amount static Pix BR Code (render as QR and copy unchanged; never display a bare Pix key)",
+													"type": "string"
+												},
+												"minAmountBrl": {
+													"description": "Minimum deposit in reais; smaller payments are returned",
+													"type": "string"
+												},
+												"payerCpfMasked": {
+													"description": "The CPF the Pix must come from, masked",
+													"type": "string"
+												},
+												"provider": {
+													"description": "The provider the route names, e.g. avenia. Data only: the app does not branch on it.",
+													"type": "string"
+												},
+												"recipientName": {
+													"anyOf": [
+														{
+															"type": "string"
+														},
+														{
+															"type": "null"
+														}
+													],
+													"description": "Recipient name decoded from EMVCo field 59 that the payer sees in their bank app"
+												}
+											},
+											"required": [
+												"available",
+												"provider",
+												"brCode",
+												"recipientName",
+												"payerCpfMasked",
+												"minAmountBrl",
+												"blockedBanks"
+											],
+											"type": "object"
+										}
+									]
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"422": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"429": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"502": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"503": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"currency": {
+											"anyOf": [
+												{
+													"enum": [
+														"BRL"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"USDC"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"error": {
+											"type": "string"
+										},
+										"intentId": {
+											"description": "PIX_PAYMENT_EXISTS only: the payment a retried init repeats, to read instead",
+											"type": "string"
+										},
+										"minAmount": {
+											"description": "PIX_MIN_AMOUNT only: the least amount the provider takes, in `currency`",
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				},
+				"summary": "Reusable zero-amount Pix deposit code",
 				"tags": [
 					"pix"
 				]
@@ -39465,6 +39978,12 @@
 												},
 												{
 													"enum": [
+														"bridge_id_type_unsupported"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
 														"identity_verification_required"
 													],
 													"type": "string"
@@ -49285,6 +49804,517 @@
 				}
 			}
 		},
+		"/users/manteca/limit-increase": {
+			"get": {
+				"parameters": [
+					{
+						"in": "query",
+						"name": "geo",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "api-key",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"closeToLimit": false,
+									"closeToLimitTimeframe": null,
+									"eligible": true,
+									"featureEnabled": true,
+									"geo": "AR",
+									"limits": {
+										"availableMonthlyLimit": "500000",
+										"availableYearlyLimit": "12000000",
+										"currency": "ARS",
+										"monthlyLimit": "8000000",
+										"yearlyLimit": "20000000"
+									},
+									"request": {
+										"approvedAmount": null,
+										"approvedCurrency": null,
+										"createdAt": "2026-12-18T12:00:00.000Z",
+										"decidedAt": null,
+										"failureCode": null,
+										"id": "8f2c1b4e-9a7d-4e3f-b1c2-3d4e5f6a7b8c",
+										"rejectionComment": null,
+										"status": "PENDING_REVIEW"
+									}
+								},
+								"schema": {
+									"properties": {
+										"closeToLimit": {
+											"type": "boolean"
+										},
+										"closeToLimitTimeframe": {
+											"anyOf": [
+												{
+													"enum": [
+														"MONTH"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"YEAR"
+													],
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"eligible": {
+											"type": "boolean"
+										},
+										"featureEnabled": {
+											"type": "boolean"
+										},
+										"geo": {
+											"anyOf": [
+												{
+													"enum": [
+														"AR"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"BR"
+													],
+													"type": "string"
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"ineligibleReason": {
+											"anyOf": [
+												{
+													"enum": [
+														"no_active_manteca_account"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"avenia_served"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"pep_support_only"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"provider_paused"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"feature_disabled"
+													],
+													"type": "string"
+												}
+											]
+										},
+										"limits": {
+											"anyOf": [
+												{
+													"properties": {
+														"availableMonthlyLimit": {
+															"type": "string"
+														},
+														"availableYearlyLimit": {
+															"type": "string"
+														},
+														"currency": {
+															"type": "string"
+														},
+														"monthlyLimit": {
+															"type": "string"
+														},
+														"yearlyLimit": {
+															"type": "string"
+														}
+													},
+													"required": [
+														"currency",
+														"monthlyLimit",
+														"availableMonthlyLimit",
+														"yearlyLimit",
+														"availableYearlyLimit"
+													],
+													"type": "object"
+												},
+												{
+													"type": "null"
+												}
+											]
+										},
+										"request": {
+											"anyOf": [
+												{
+													"properties": {
+														"approvedAmount": {
+															"anyOf": [
+																{
+																	"type": "string"
+																},
+																{
+																	"type": "null"
+																}
+															]
+														},
+														"approvedCurrency": {
+															"anyOf": [
+																{
+																	"type": "string"
+																},
+																{
+																	"type": "null"
+																}
+															]
+														},
+														"createdAt": {
+															"type": "string"
+														},
+														"decidedAt": {
+															"anyOf": [
+																{
+																	"type": "string"
+																},
+																{
+																	"type": "null"
+																}
+															]
+														},
+														"failureCode": {
+															"anyOf": [
+																{
+																	"type": "string"
+																},
+																{
+																	"type": "null"
+																}
+															]
+														},
+														"id": {
+															"type": "string"
+														},
+														"rejectionComment": {
+															"anyOf": [
+																{
+																	"type": "string"
+																},
+																{
+																	"type": "null"
+																}
+															]
+														},
+														"status": {
+															"anyOf": [
+																{
+																	"enum": [
+																		"SENDING"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"UNCONFIRMED"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"PENDING_REVIEW"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"APPROVED"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"REJECTED"
+																	],
+																	"type": "string"
+																},
+																{
+																	"enum": [
+																		"UPLOAD_FAILED"
+																	],
+																	"type": "string"
+																}
+															]
+														}
+													},
+													"required": [
+														"id",
+														"status",
+														"createdAt",
+														"decidedAt",
+														"approvedAmount",
+														"approvedCurrency",
+														"failureCode",
+														"rejectionComment"
+													],
+													"type": "object"
+												},
+												{
+													"type": "null"
+												}
+											]
+										}
+									},
+									"required": [
+										"featureEnabled",
+										"eligible",
+										"geo",
+										"limits",
+										"closeToLimit",
+										"closeToLimitTimeframe",
+										"request"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										},
+										"reason": {
+											"type": "string"
+										},
+										"requestId": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			},
+			"post": {
+				"parameters": [
+					{
+						"in": "header",
+						"name": "Authorization",
+						"required": true,
+						"schema": {
+							"type": "string"
+						}
+					},
+					{
+						"in": "header",
+						"name": "api-key",
+						"required": false,
+						"schema": {
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"id": "8f2c1b4e-9a7d-4e3f-b1c2-3d4e5f6a7b8c",
+									"status": "PENDING_REVIEW"
+								},
+								"schema": {
+									"properties": {
+										"id": {
+											"type": "string"
+										},
+										"status": {
+											"anyOf": [
+												{
+													"enum": [
+														"UNCONFIRMED"
+													],
+													"type": "string"
+												},
+												{
+													"enum": [
+														"PENDING_REVIEW"
+													],
+													"type": "string"
+												}
+											]
+										}
+									},
+									"required": [
+										"id",
+										"status"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"400": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										},
+										"reason": {
+											"type": "string"
+										},
+										"requestId": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"403": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										},
+										"reason": {
+											"type": "string"
+										},
+										"requestId": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										},
+										"reason": {
+											"type": "string"
+										},
+										"requestId": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"503": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										},
+										"message": {
+											"type": "string"
+										},
+										"reason": {
+											"type": "string"
+										},
+										"requestId": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error",
+										"message"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
 		"/users/me": {
 			"get": {
 				"parameters": [
@@ -54003,6 +55033,98 @@
 			"post": {
 				"responses": {
 					"200": {
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/restore": {
+			"post": {
+				"requestBody": {
+					"content": {
+						"application/json": {
+							"schema": {
+								"properties": {
+									"token": {
+										"maxLength": 4096,
+										"minLength": 1,
+										"type": "string"
+									}
+								},
+								"required": [
+									"token"
+								],
+								"type": "object"
+							}
+						}
+					},
+					"required": true
+				},
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"restored": true
+								},
+								"schema": {
+									"properties": {
+										"restored": {
+											"enum": [
+												true
+											],
+											"type": "boolean"
+										}
+									},
+									"required": [
+										"restored"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"401": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
 						"description": "Default Response"
 					}
 				}

@@ -106,6 +106,9 @@ it.each([
         'name_mismatch',
         'The name on the transfer did not match this account. Send it again with the exact name in the bank details.',
     ],
+    ['below_minimum', 'Below the minimum deposit amount, so it went back.'],
+    ['limit_exceeded', 'Over your deposit limit, so it went back.'],
+    ['blocked_bank', 'This bank is not supported. Use another bank.'],
 ] as const)('gives a %s return its own reason line', (returnReasonCode, line) => {
     const namedRule: TransactionDetails = {
         ...returned,

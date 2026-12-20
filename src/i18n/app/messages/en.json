@@ -2805,7 +2805,17 @@
             "limitExceeded": "This deposit is over the monthly Pix limit.",
             "ownCpf": "From an account under your CPF {cpf}",
             "returnedTitle": "Pix returned",
-            "returnedBody": "Pay again from an account under your CPF."
+            "returnedBody": "Pay again from an account under your CPF.",
+            "reusablePrompt": "Choose the amount in your bank app.",
+            "reusableDetailsTrigger": "How it works",
+            "reusableMinimum": "Minimum {amount}. Smaller payments go back.",
+            "reusableRecipient": "Your bank app shows {name} as recipient.",
+            "reusableRateNote": "Rate and fees show once your Pix lands.",
+            "reusableBlockedBanks": "Not supported from {banks}.",
+            "useFixedAmount": "Enter a fixed amount instead",
+            "reusableBlockedBanksAndMore": "Not supported from {banks} and some smaller banks.",
+            "reusableBlockedBanksSome": "Some banks are not supported for Pix deposits.",
+            "returnedBlockedBank": "This bank is not supported for Pix deposits. Use another bank under your CPF."
         },
         "withdraw": {
             "stuck": "This withdrawal did not finish. Contact support.",
@@ -3129,7 +3139,10 @@
             "actions": {
                 "inviteFriends": "Invite friends to Peanut"
             }
-        }
+        },
+        "returnedReasonBelowMinimum": "Below the minimum deposit amount, so it went back.",
+        "returnedReasonLimitExceeded": "Over your deposit limit, so it went back.",
+        "returnedReasonBlockedBank": "This bank is not supported. Use another bank."
     },
     "history": {
         "title": "Activity",

@@ -2805,7 +2805,17 @@
             "limitExceeded": "Este depósito passa do limite mensal do Pix.",
             "ownCpf": "De uma conta no seu CPF {cpf}",
             "returnedTitle": "Pix devolvido",
-            "returnedBody": "Pague de novo de uma conta no seu CPF."
+            "returnedBody": "Pague de novo de uma conta no seu CPF.",
+            "reusablePrompt": "Escolha o valor no app do seu banco.",
+            "reusableDetailsTrigger": "Como funciona",
+            "reusableMinimum": "Mínimo de {amount}. Valores menores voltam.",
+            "reusableRecipient": "O app do seu banco mostra {name} como destinatário.",
+            "reusableRateNote": "Cotação e taxas aparecem quando o Pix cair.",
+            "reusableBlockedBanks": "Não disponível a partir de {banks}.",
+            "useFixedAmount": "Informar um valor fixo",
+            "reusableBlockedBanksAndMore": "Não disponível a partir de {banks} e alguns bancos menores.",
+            "reusableBlockedBanksSome": "Alguns bancos não são aceitos para depósitos via Pix.",
+            "returnedBlockedBank": "Este banco não é aceito para depósitos via Pix. Tente outro banco no seu CPF."
         },
         "withdraw": {
             "stuck": "Este saque não foi concluído. Fale com o suporte.",
@@ -3129,7 +3139,10 @@
             "actions": {
                 "inviteFriends": "Convide amigos para o Peanut"
             }
-        }
+        },
+        "returnedReasonBelowMinimum": "Este pagamento ficou abaixo do valor mínimo de depósito e foi devolvido.",
+        "returnedReasonLimitExceeded": "Este pagamento passou do seu limite de depósito e foi devolvido.",
+        "returnedReasonBlockedBank": "Este banco não é aceito. Tente outro banco."
     },
     "history": {
         "title": "Atividade",

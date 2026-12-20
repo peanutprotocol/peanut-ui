@@ -1506,7 +1506,9 @@
             "residenceUnavailable": "Los depósitos con Pix solo están disponibles si vivís en Brasil. Podés seguir pagando con Pix.",
             "youGet": "Recibís ≈ {amount}",
             "returnedBody": "Pagá de nuevo desde una cuenta con tu CPF.",
-            "codeValidFor": "Código válido por {time}"
+            "codeValidFor": "Código válido por {time}",
+            "reusablePrompt": "Elegí el monto en la app de tu banco.",
+            "returnedBlockedBank": "Este banco no está admitido para depósitos con Pix. Intentá desde otro banco con tu CPF."
         },
         "withdraw": {
             "stuck": "Este retiro no se completó. Contactá a soporte.",
@@ -1564,7 +1566,8 @@
             "actions": {
                 "inviteFriends": "Invitá amigos a Peanut"
             }
-        }
+        },
+        "returnedReasonBlockedBank": "Este banco no está admitido. Intentá desde otro banco."
     },
     "history": {
         "errorDescription": "Revisá tu conexión e intentá de nuevo.",
