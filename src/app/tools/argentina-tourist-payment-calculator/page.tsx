@@ -8,7 +8,9 @@ import type { StarLpFaqItem } from '@/components/Marketing/StarLp/starLp.types'
 import { TouristPaymentCalculator } from '@/components/Marketing/Tools/TouristPaymentCalculator'
 import { BASE_URL } from '@/constants/general.consts'
 
-export const dynamic = 'force-dynamic'
+// 5-min ISR matches STAR_LP_FX_REVALIDATE_S so cold visitors and crawlers get
+// edge-cached HTML (~150ms) instead of blocking on a 2.5s upstream FX refresh.
+export const revalidate = 300
 
 const PAGE_PATH = '/tools/argentina-tourist-payment-calculator'
 
