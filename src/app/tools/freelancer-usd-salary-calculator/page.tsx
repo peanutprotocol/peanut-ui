@@ -8,8 +8,9 @@ import type { StarLpFaqItem } from '@/components/Marketing/StarLp/starLp.types'
 import { FreelancerSalaryCalculator } from '@/components/Marketing/Tools/FreelancerSalaryCalculator'
 import { BASE_URL } from '@/constants/general.consts'
 
-// 5-min ISR matches STAR_LP_FX_REVALIDATE_S so visitors and crawlers get edge-cached HTML.
-export const revalidate = 300
+// Keep request-rendered so nuqs query-state renders full calculator HTML on SSR
+// and preserves the 30-min FX freshness window; /fx/rate keeps its own 300s Data Cache.
+export const dynamic = 'force-dynamic'
 
 const PAGE_PATH = '/tools/freelancer-usd-salary-calculator'
 
@@ -31,7 +32,7 @@ const FAQS: StarLpFaqItem[] = [
     {
         id: 'us-account-name',
         question: 'Can I receive USD from US clients or platforms like Deel, Upwork, or Gusto?',
-        answer: 'Yes. Eligible verified users can open US bank details in their own name and receive USD via ACH or domestic wire from employers, clients, and payroll platforms. Funds arrive in your digital dollar balance with $0 Peanut receive fee.',
+        answer: 'Yes. Eligible verified users can open US bank details in their own name and receive USD via ACH or domestic wire from employers, businesses, and payroll platforms with no cap ($0 Peanut receive fee). Payments from another individual are limited to under $4,000 per payment (same-surname family has no cap). Texas residents can only deposit from their own bank account.',
     },
     {
         id: 'fees',
@@ -87,7 +88,7 @@ export default async function FreelancerUsdSalaryCalculatorPage() {
     }
 
     return (
-        <StarLpPage marketingPage="us-eu-accounts">
+        <StarLpPage marketingPage="us-europe-accounts">
             <JsonLd data={toolSchema} />
             <Suspense>
                 <FreelancerSalaryCalculator

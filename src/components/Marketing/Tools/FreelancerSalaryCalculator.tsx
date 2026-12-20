@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Image from 'next/image'
 import { parseAsFloat, parseAsStringLiteral, useQueryStates } from 'nuqs'
-import { Card } from '@/components/0_Bruddle/Card'
+import { CARD_SURFACE, Card } from '@/components/0_Bruddle/Card'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { ProductSplitHero } from '@/components/Marketing/ProductSplitHero'
@@ -48,7 +48,7 @@ const CORRIDOR_META: Record<
 
 function StepPill({ text }: { text: string }) {
     return (
-        <span className="shadow-1 inline-flex items-center gap-1.5 rounded-full border border-border-default bg-background-default px-3 py-1 text-body-s-semibold whitespace-nowrap text-foreground-primary">
+        <span className="shadow-1 inline-flex items-center gap-2 rounded-full border border-border-default bg-background-default px-3 py-1 text-body-s-semibold whitespace-nowrap text-foreground-primary">
             <span>{text}</span>
         </span>
     )
@@ -100,10 +100,10 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                             role="tab"
                             aria-selected={active}
                             onClick={() => void setParams({ corridor: code })}
-                            className={`flex items-center justify-center gap-1.5 rounded-full border border-border-default px-3 py-2 text-body-s-semibold transition-colors ${
+                            className={`flex items-center justify-center gap-2 rounded-full border border-border-default px-3 py-2 text-body-s-semibold transition-colors duration-instant active:translate-y-0.5 ${
                                 active
                                     ? 'shadow-1 bg-action-primary text-foreground-primary'
-                                    : 'bg-background-default text-foreground-secondary hover:bg-background-page'
+                                    : 'bg-background-default text-foreground-secondary hover:bg-background-page active:bg-background-selection'
                             }`}
                         >
                             {flag && <Image src={flag} width={16} height={16} alt="" className="size-4 rounded-full" />}
@@ -114,7 +114,9 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
             </div>
 
             {/* Monthly USD invoice input */}
-            <label className="mt-4 flex cursor-text items-center justify-between gap-3 rounded-card border border-border-default bg-background-default px-4 py-3 focus-within:border-transparent focus-within:outline-[3px] focus-within:outline-action-focus">
+            <label
+                className={`${CARD_SURFACE} mt-4 flex cursor-text items-center justify-between gap-3 rounded-sm px-4 py-3 focus-within:border-transparent focus-within:outline-[3px] focus-within:outline-action-focus`}
+            >
                 <span className="min-w-0 flex-1">
                     <span className="block text-body-s text-foreground-secondary">Monthly US invoice / salary</span>
                     <input
@@ -129,7 +131,7 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                             if (!/^\d{0,9}(?:\.\d{0,2})?$/.test(raw)) return
                             void setParams({ amount: raw })
                         }}
-                        className="mt-0.5 block h-10 w-full min-w-0 bg-transparent text-heading-m text-foreground-primary tabular-nums outline-none sm:text-heading-l"
+                        className="mt-1 block h-10 w-full min-w-0 bg-transparent text-heading-m text-foreground-primary tabular-nums outline-none sm:text-heading-l"
                     />
                 </span>
                 <span className="flex shrink-0 items-center gap-2 rounded-full border border-border-default bg-background-default px-3 py-1 text-label-l text-foreground-primary">
@@ -148,8 +150,10 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                             type="button"
                             aria-pressed={active}
                             onClick={() => void setParams({ amount: String(preset) })}
-                            className={`h-9 rounded-full border border-border-default px-3 text-label-l text-foreground-primary tabular-nums transition-colors ${
-                                active ? 'bg-background-selection' : 'bg-background-default hover:bg-background-page'
+                            className={`h-9 rounded-full border border-border-default px-3 text-label-l text-foreground-primary tabular-nums transition-colors duration-instant active:translate-y-0.5 ${
+                                active
+                                    ? 'bg-background-selection'
+                                    : 'bg-background-default hover:bg-background-page active:bg-background-selection'
                             }`}
                         >
                             ${formatAmountNumber(preset, 0, 0)}
@@ -171,11 +175,11 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
             <div
                 role="status"
                 aria-atomic="true"
-                className="mt-4 rounded-card border border-border-default bg-background-page p-4"
+                className="mt-4 rounded-sm bg-background-page p-4 ring-1 ring-border-default"
             >
                 <div className="flex items-center justify-between gap-2">
                     <span className="text-body-s-semibold text-foreground-primary">You keep in Peanut</span>
-                    <span className="text-body-xs-semibold rounded-full bg-gray-950 px-2 py-0.5 text-foreground-inverse">
+                    <span className="text-body-xs-semibold rounded-full bg-gray-950 px-2 py-1 text-foreground-inverse">
                         $0 ACH fee
                     </span>
                 </div>
@@ -183,9 +187,9 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                     <span className="text-heading-m text-foreground-primary tabular-nums sm:text-heading-l">
                         {result.valid ? `$${formatAmountNumber(result.peanutUsdKept, 2, 2)}` : '$0.00'}
                     </span>
-                    <span className="inline-flex items-center gap-1.5 text-body-m-semibold text-foreground-primary tabular-nums">
+                    <span className="inline-flex items-center gap-2 text-body-m-semibold text-foreground-primary tabular-nums">
                         {localFlag && (
-                            <Image src={localFlag} width={18} height={18} alt="" className="size-4.5 rounded-full" />
+                            <Image src={localFlag} width={16} height={16} alt="" className="size-4 rounded-full" />
                         )}
                         <span>
                             ≈ {meta.symbol}
@@ -195,11 +199,11 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                         </span>
                     </span>
                 </div>
-                <p className="mt-1.5 text-body-xs text-foreground-secondary">{meta.destinationNote}</p>
+                <p className="mt-2 text-body-xs text-foreground-secondary">{meta.destinationNote}</p>
             </div>
 
             {/* Optional hypothetical fee comparison */}
-            <div className="mt-3 rounded-card border border-border-default bg-background-page p-3">
+            <div className="mt-3 rounded-sm bg-background-page p-3 ring-1 ring-border-default">
                 <button
                     type="button"
                     onClick={() => setShowCompare((v) => !v)}
@@ -227,7 +231,7 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                                         const n = Number(event.target.value)
                                         void setParams({ fee: Number.isFinite(n) ? Math.min(5, Math.max(0, n)) : 0 })
                                     }}
-                                    className="mt-1 w-full rounded-sm border border-border-default bg-background-default px-2.5 py-1.5 text-body-s text-foreground-primary tabular-nums"
+                                    className={`${CARD_SURFACE} mt-1 w-full rounded-sm px-3 py-2 text-body-s text-foreground-primary tabular-nums`}
                                 />
                             </label>
                             <label className="block">
@@ -244,13 +248,13 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                                         const n = Number(event.target.value)
                                         void setParams({ flat: Number.isFinite(n) ? Math.min(50, Math.max(0, n)) : 0 })
                                     }}
-                                    className="mt-1 w-full rounded-sm border border-border-default bg-background-default px-2.5 py-1.5 text-body-s text-foreground-primary tabular-nums"
+                                    className={`${CARD_SURFACE} mt-1 w-full rounded-sm px-3 py-2 text-body-s text-foreground-primary tabular-nums`}
                                 />
                             </label>
                         </div>
 
                         {result.valid && result.hasComparisonFees && (
-                            <div className="rounded-sm border border-border-default bg-background-default p-3 text-body-s tabular-nums">
+                            <div className={`${CARD_SURFACE} rounded-sm p-3 text-body-s tabular-nums`}>
                                 <div className="flex items-center justify-between">
                                     <span className="text-foreground-secondary">Hypothetical monthly fee saved</span>
                                     <span className="font-semibold text-foreground-primary">
