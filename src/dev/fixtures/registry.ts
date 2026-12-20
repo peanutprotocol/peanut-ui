@@ -951,6 +951,30 @@ const AVENIA_RETURNED_DEPOSIT = {
     },
 }
 
+/**
+ * A R$10 static Pix deposit below the R$20 minimum (TASK-26157): never quoted in USD (`amount: '0.00'`),
+ * so both Activity and the receipt headline show the struck-through BRL amount instead of "$0".
+ */
+const AVENIA_BELOW_MIN_RETURNED_DEPOSIT = {
+    ...aveniaPayableDeposit,
+    uuid: 'fixture-avenia-deposit-below-min',
+    timestamp: new Date('2026-11-17T14:30:00.000Z'),
+    status: 'REFUNDED',
+    amount: '0.00',
+    currency: { amount: '10.00', code: 'BRL' },
+    extraData: {
+        ...aveniaPayableDeposit.extraData,
+        usdAmount: '0.00',
+        pixDeposit: { codePayable: false, expiresAt: null },
+        pixReturned: true,
+        returnReason: { code: 'below_minimum', text: null },
+    },
+}
+
+/** Synthetic zero-amount static EMVCo Pix BR Code (valid TLV and CRC, zero UUID key) for reusable-code fixtures. */
+const DEMO_PIX_REUSABLE_BR_CODE =
+    '00020126580014br.gov.bcb.pix013600000000-0000-0000-0000-0000000000005204000053039865802BR5917Brla Digital Ltda6009Sao Paulo62290525003bGdPNT1A2B3C4D5E6F7A8B630457A7'
+
 /** Merchant Pix codes (valid EMV and CRC): one that leaves the amount to the payer, one with R$42.50, one with R$3. */
 const PIX_QR_OPEN_AMOUNT =
     '00020101021226680014br.gov.bcb.pix2546pix.example.com/qr/v2/cobv/padaria-pao-dourado5204000053039865802BR5924PADARIA PAO DOURADO LTDA6009SAO PAULO62070503***630409BC'
@@ -5416,6 +5440,26 @@ export const FIXTURES: Record<string, Fixture> = {
         }),
     },
     // ---- the Avenia states the Screen Library must show (every changed copy line) ----
+    'pix-deposit-reusable': {
+        route: '/add-money/pix',
+        about: 'Reusable zero-amount Avenia Pix deposit code: QR, copy button, own-CPF note, How it works accordion, and fixed-amount escape.',
+        completeResponses: ['GET /pix/deposit/reusable'],
+        responses: aveniaResponses('enabled', {
+            'GET /pix/deposit/reusable': {
+                available: true,
+                provider: 'avenia',
+                brCode: DEMO_PIX_REUSABLE_BR_CODE,
+                recipientName: 'Brla Digital Ltda',
+                payerCpfMasked: '111.***.***-35',
+                minAmountBrl: '20',
+                blockedBanks: [
+                    { ispb: '00360305', name: 'Caixa' },
+                    { ispb: '01181521', name: 'Sicredi' },
+                    { ispb: '02038232', name: 'Sicoob' },
+                ],
+            },
+        }),
+    },
     'pix-deposit-minimum': {
         route: '/add-money/pix?amount=10&currency=BRL',
         about: 'Avenia Pix deposit under R$20: the amount step says the minimum.',
@@ -5562,6 +5606,25 @@ export const FIXTURES: Record<string, Fixture> = {
         waitFor: '[data-testid="transaction-card"]',
         responses: {
             'GET /users/history': { entries: [AVENIA_RETURNED_DEPOSIT, AVENIA_PAID_DEPOSIT], hasMore: false },
+        },
+    },
+    'pix-deposit-receipt-below-min': {
+        route: `/history?tx=${AVENIA_BELOW_MIN_RETURNED_DEPOSIT.uuid}`,
+        about: 'The receipt of an unquoted below-minimum static Pix deposit: struck-through R$10 headline, Returned badge, below-minimum reason, no "$0".',
+        responses: {
+            'GET /users/history': { entries: [AVENIA_BELOW_MIN_RETURNED_DEPOSIT], hasMore: false },
+            [`GET /history/${AVENIA_BELOW_MIN_RETURNED_DEPOSIT.uuid}`]: AVENIA_BELOW_MIN_RETURNED_DEPOSIT,
+        },
+    },
+    'pix-deposit-below-min-row': {
+        route: '/history',
+        about: 'The Activity row of an unquoted below-minimum static Pix deposit: "Returned to sender" with struck-through R$10, no "$0".',
+        waitFor: '[data-testid="transaction-card"]',
+        responses: {
+            'GET /users/history': {
+                entries: [AVENIA_BELOW_MIN_RETURNED_DEPOSIT, AVENIA_PAID_DEPOSIT],
+                hasMore: false,
+            },
         },
     },
     'pix-setup-verify': {
