@@ -741,13 +741,14 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                 if (handleMantecaError(result.error, result.code)) return
                 if (result.code === API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED) {
                     const targetGeo = result.geo ?? mantecaGeo
-                    if ((result.canRequestLimitIncrease || inAppLimitIncrease.canRequest) && targetGeo) {
-                        setFundOriginBlockedGeo(targetGeo)
-                    }
+                    const canUpload = !!targetGeo && (result.canRequestLimitIncrease || inAppLimitIncrease.canRequest)
+                    if (canUpload) setFundOriginBlockedGeo(targetGeo)
                     setErrorMessage(
-                        result.allOperationsBlocked
-                            ? tLimits('increaseDrawer.allOperationsBlockedError')
-                            : tErrors('mantecaFundOriginRequired'),
+                        !result.allOperationsBlocked
+                            ? tErrors('mantecaFundOriginRequired')
+                            : canUpload
+                              ? tLimits('increaseDrawer.allOperationsBlockedError')
+                              : tErrors('providerRejected'),
                         result.code
                     )
                     return

@@ -1,5 +1,6 @@
 /**
- * A withdrawal whose LOCKED rate takes it over a limit it fits at the indicative rate.
+ * What the amount step says when the price lock is refused: the LOCKED rate takes the amount over a
+ * limit it fits at the indicative rate, or Manteca asks for proof of fund origin.
  * The limits hook, its helpers, the limits card and the amount field are real.
  */
 import React from 'react'
@@ -9,6 +10,7 @@ import { renderWithIntl } from '@/test-utils/intl'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { parseUnits } from 'viem'
 import { SpendRecoveryQuoteReviewError } from '@/hooks/wallet/signSpendRetry'
+import en from '@/i18n/app/messages/en.json'
 import type { MantecaLimit } from '@/interfaces/interfaces'
 import MantecaWithdrawFlow from '../page'
 
@@ -189,4 +191,26 @@ test('a refreshed quote over the cap returns to the amount step with the reason,
     expect(await screen.findByText(CAP_REASON)).toBeInTheDocument()
     expect(continueButton()).toBeDisabled()
     expect(mockSignSpend).toHaveBeenCalledTimes(1)
+})
+
+test.each([
+    ['a refused amount, no upload', false, false, en.errors.mantecaFundOriginRequired],
+    ['a refused amount, upload offered', false, true, en.errors.mantecaFundOriginRequired],
+    ['a refused account, no upload', true, false, en.errors.providerRejected],
+    ['a refused account, upload offered', true, true, en.limits.increaseDrawer.allOperationsBlockedError],
+])('words a fund-origin refusal: %s', async (_case, allOperationsBlocked, canRequestLimitIncrease, copy) => {
+    mockInitiateWithdraw.mockResolvedValue({
+        error: 'MANTECA_FUND_ORIGIN_REQUIRED',
+        code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+        geo: 'AR',
+        allOperationsBlocked,
+        canRequestLimitIncrease,
+    })
+    renderWithIntl(tree())
+    type('100000')
+    await act(async () => fireEvent.click(continueButton()))
+
+    // "contact support" inside the copy is a link, so the text is split across elements
+    expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes(copy))).toBe(true)
+    expect(!!screen.queryByTestId('withdraw-manteca-increase-limits-cta')).toBe(canRequestLimitIncrease)
 })
