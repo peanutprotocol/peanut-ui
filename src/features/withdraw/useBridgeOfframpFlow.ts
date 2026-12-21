@@ -84,6 +84,9 @@ import {
     payoutNoteForRail,
 } from './bank-reference'
 
+/** The API's answer when a key names a transfer that is no longer open, or another request. */
+const IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED'
+
 /** Where a Bridge withdrawal stands, from its OFFRAMP intent. Bridge books it; confirm only adds the hash. */
 function offrampOrderState(status: HistoryIntentStatus | undefined): SendOrderState {
     if (status === 'COMPLETED') return 'completed'
@@ -235,10 +238,10 @@ export function useBridgeOfframpFlow() {
     )
     // One key per withdrawal. A confirm repeated before any deposit left the
     // wallet (a dismissed passkey, a lost answer) gets the same transfer back.
-    // Once a deposit may have left, the next confirm is a new withdrawal, also
-    // for the same amount: a transfer is never funded twice.
+    // Once a deposit may have left, or the API says the key is used up, the
+    // next confirm is a new withdrawal, also for the same amount.
     const submissionKey = useSubmissionKey()
-    const depositsStarted = useRef(0)
+    const keysUsedUp = useRef(0)
     const pendingSend = usePendingChargeSend({
         intent: bankAccount?.bridgeAccountId ? `withdraw-bridge:${bankAccount.bridgeAccountId}` : null,
         walletAddress: address as Hash | undefined,
@@ -582,11 +585,12 @@ export function useBridgeOfframpFlow() {
                     ...createPayload,
                     // the payout is fixed when the transfer is made: a new quote needs a new transfer
                     quotedPayout: bankQuote.quote?.destinationAmount,
-                    depositsStarted: depositsStarted.current,
+                    keysUsedUp: keysUsedUp.current,
                 }),
             })
 
             if (error) {
+                if (code === IDEMPOTENCY_KEY_REUSED) keysUsedUp.current += 1
                 const notUsable = code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE
                 if (notUsable) {
                     setIsBankAccountNotUsable(true)
@@ -619,7 +623,7 @@ export function useBridgeOfframpFlow() {
                     kind: 'FIAT_OFFRAMP',
                     fundsIntentId: data.intentId,
                     onBroadcast: (broadcast) => {
-                        depositsStarted.current += 1
+                        keysUsedUp.current += 1
                         pendingSend.onBroadcast(broadcast)
                     },
                 }

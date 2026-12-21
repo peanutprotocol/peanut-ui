@@ -638,6 +638,18 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
         expect(keys()[1]).not.toBe(keys()[0])
     })
 
+    it('a key the API calls used up is not sent again', async () => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({ error: 'used', code: 'IDEMPOTENCY_KEY_REUSED', status: 409 })
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        await confirm(view)
+
+        expect(keys()).toHaveLength(2)
+        expect(keys()[1]).not.toBe(keys()[0])
+        expect(mockConfirmOfframp).toHaveBeenCalledTimes(1)
+    })
+
     it('a changed request or a new quoted payout gets a new key', async () => {
         armHappyOfframp()
         mockSendMoney.mockRejectedValue(new Error('NotAllowedError'))
