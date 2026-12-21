@@ -32,11 +32,14 @@ export function clampZoom({ scale, x, y }: Zoom, { width, height }: Size): Zoom 
     return { scale: s, x: clamp(x, -maxX, maxX) || 0, y: clamp(y, -maxY, maxY) || 0 }
 }
 
-/** zooms by `factor` and keeps what is under `point` (from the viewport's centre) in its place */
-export function zoomAbout(zoom: Zoom, factor: number, point: Point, size: Size): Zoom {
+/**
+ * zooms by `factor` and keeps what is under `point` (from the viewport's centre) in its place, or moves it to `to`
+ * when the fingers moved there
+ */
+export function zoomAbout(zoom: Zoom, factor: number, point: Point, size: Size, to: Point = point): Zoom {
     const scale = clamp(zoom.scale * factor, ZOOM_MIN, ZOOM_MAX)
     const k = scale / zoom.scale
-    return clampZoom({ scale, x: point.x - (point.x - zoom.x) * k, y: point.y - (point.y - zoom.y) * k }, size)
+    return clampZoom({ scale, x: to.x - (point.x - zoom.x) * k, y: to.y - (point.y - zoom.y) * k }, size)
 }
 
 /**
@@ -79,8 +82,17 @@ export function usePanZoom() {
                 )
             )
         }
+        // the browser reads touch-action once, when a gesture starts: this decides every move, so a second finger
+        // or a zoom that comes mid-gesture still keeps the page from scrolling away with it
+        const onTouchMove = (e: TouchEvent) => {
+            if (e.cancelable && (e.touches.length > 1 || live.current.scale > ZOOM_MIN)) e.preventDefault()
+        }
         el.addEventListener('wheel', onWheel, { passive: false })
-        return () => el.removeEventListener('wheel', onWheel)
+        el.addEventListener('touchmove', onTouchMove, { passive: false })
+        return () => {
+            el.removeEventListener('wheel', onWheel)
+            el.removeEventListener('touchmove', onTouchMove)
+        }
     }, [el])
 
     const onPointerDown = (e: PointerEvent) => {
@@ -107,8 +119,8 @@ export function usePanZoom() {
             const spread = (p: Point) => Math.hypot(p.x - other.x, p.y - other.y)
             if (spread(before) > 0) {
                 dragged.current = Infinity
-                const middle = { x: (now.x + other.x) / 2, y: (now.y + other.y) / 2 }
-                set(zoomAbout(live.current, spread(now) / spread(before), fromCentre(rect, middle), rect))
+                const middle = (p: Point) => fromCentre(rect, { x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 })
+                set(zoomAbout(live.current, spread(now) / spread(before), middle(before), rect, middle(now)))
             }
         }
         pointers.current.set(e.pointerId, now)
@@ -137,8 +149,8 @@ export function usePanZoom() {
             // a mouse drag that starts on an avatar would drag the image: the browser then cancels the
             // pointer and the pan stops after one move
             onDragStart: (e: DragEvent) => e.preventDefault(),
-            // at 1x the page keeps its vertical scroll; zoomed in, every drag pans the layer
-            style: { touchAction: zoom.scale > ZOOM_MIN ? 'none' : 'pan-y' } satisfies CSSProperties,
+            // a one-finger drag at 1x scrolls the page; onTouchMove keeps every other gesture for the layer
+            style: { touchAction: 'pan-y' } satisfies CSSProperties,
         },
         layerStyle: {
             transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`,

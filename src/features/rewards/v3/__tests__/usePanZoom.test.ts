@@ -1,4 +1,6 @@
-import { clampZoom, zoomAbout, ZOOM_MAX, ZOOM_MIN } from '../usePanZoom'
+import { act, renderHook } from '@testing-library/react'
+import type { PointerEvent } from 'react'
+import { clampZoom, usePanZoom, zoomAbout, ZOOM_MAX, ZOOM_MIN } from '../usePanZoom'
 
 const SIZE = { width: 300, height: 200 }
 const REST = { scale: 1, x: 0, y: 0 }
@@ -39,5 +41,51 @@ describe('zoomAbout', () => {
 
     it('a pinch at the centre adds no pan', () => {
         expect(zoomAbout(REST, 1.5, { x: 0, y: 0 }, SIZE)).toEqual({ scale: 1.5, x: 0, y: 0 })
+    })
+})
+
+// TASK-25842
+describe('usePanZoom', () => {
+    const viewport = () => {
+        const el = document.createElement('div')
+        el.getBoundingClientRect = () => ({ left: 0, top: 0, ...SIZE }) as DOMRect
+        const { result } = renderHook(() => usePanZoom())
+        act(() => result.current.viewport.ref(el))
+        const at = (pointerId: number, clientX: number, clientY: number) =>
+            ({ pointerId, clientX, clientY }) as PointerEvent
+        const down = (...p: [number, number, number]) => act(() => result.current.viewport.onPointerDown(at(...p)))
+        const move = (...p: [number, number, number]) => act(() => result.current.viewport.onPointerMove(at(...p)))
+        /** whether the page may still scroll with this touch move */
+        const scrolls = (fingers: number) =>
+            el.dispatchEvent(
+                Object.assign(new Event('touchmove', { cancelable: true }), { touches: Array(fingers).fill({}) })
+            )
+        return { result, down, move, scrolls }
+    }
+
+    it('a pinch keeps what is under each finger there, also while the fingers move', () => {
+        const { result, down, move } = viewport()
+        down(1, 100, 100)
+        down(2, 200, 100)
+        // one finger stays, the other moves away: the midpoint moves with it
+        move(2, 250, 100)
+        const { scale, x } = result.current.zoom
+        expect(scale).toBe(1.5)
+        // the viewport's centre is x = 150. the layer point under a finger: (finger - centre - pan) / scale
+        const under = (finger: number) => (finger - SIZE.width / 2 - x) / scale
+        expect(under(100)).toBeCloseTo(-50)
+        expect(under(250)).toBeCloseTo(50)
+    })
+
+    it('leaves a one-finger drag at 1x to the page, and keeps a pinch and a zoomed-in drag from scrolling it', () => {
+        const { result, down, move, scrolls } = viewport()
+        expect(scrolls(1)).toBe(true)
+        expect(scrolls(2)).toBe(false)
+        down(1, 100, 100)
+        down(2, 200, 100)
+        move(2, 250, 100)
+        expect(scrolls(1)).toBe(false)
+        // the browser reads it once per gesture, so it never changes
+        expect(result.current.viewport.style.touchAction).toBe('pan-y')
     })
 })
