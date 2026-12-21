@@ -7,7 +7,7 @@ import PeanutActionCard from '@/components/Global/PeanutActionCard'
 import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import AmountInput from '@/components/Global/AmountInput'
 import { useTranslations } from 'next-intl'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { minorUnitDigits } from '@/features/deposit-accounts/payerAmount'
 import type { AmountInputSides } from '../requestCurrency'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
@@ -15,6 +15,7 @@ import { useRequestBack } from '@/components/Request/useRequestBack'
 import { BankInstructionsToggle } from './BankInstructionsToggle'
 import { CreateRequestLinkCta } from './CreateRequestLinkCta'
 import { RequestCurrencyPicker } from './RequestCurrencyPicker'
+import { RequestSplitPicker } from './RequestSplitPicker'
 import { useCreateRequestLink } from './useCreateRequestLink'
 import { RequestCreatedView } from './RequestCreatedView'
 
@@ -36,8 +37,11 @@ export const CreateRequestLinkView = () => {
         isUpdatingRequest,
         qrCodeLink,
         bankInstructionsShared,
+        split,
         setBankInstructionsShared,
         handleAmountInputChange,
+        handleAmountTyped,
+        handleSplitPeopleChange,
         handleCurrencyChange,
         handleAttachmentOptionsChange,
         handleTokenAmountSubmit,
@@ -47,6 +51,9 @@ export const CreateRequestLinkView = () => {
     // `setSecondaryAmount` last. They are collected here and handed on once,
     // from that last one, so the hook always reads a matching set.
     const sides = useRef<AmountInputSides>({ primary: '', secondary: '', displayed: '' })
+    // The field stops taking `initialAmount` once the requester typed in it, so
+    // each count picked remounts it with the new amount.
+    const [splitPicks, setSplitPicks] = useState(0)
 
     if (requestId && generatedLink) {
         return (
@@ -76,14 +83,26 @@ export const CreateRequestLinkView = () => {
                     disabled={!!requestId}
                 />
 
+                {split && (
+                    <RequestSplitPicker
+                        {...split}
+                        onChange={(people) => {
+                            handleSplitPeopleChange(people)
+                            setSplitPicks((picks) => picks + 1)
+                        }}
+                        disabled={!!requestId}
+                    />
+                )}
+
                 {/* Keyed on the currency: AmountInput reads its denominations
                     once, so a new currency needs a new input. A non-USD request
                     shows its dollar side as the secondary line, as add-money
                     does; with no rate yet it shows the amount alone. */}
                 <AmountInput
-                    key={currency}
+                    key={`${currency}-${splitPicks}`}
                     className="w-full"
                     initialAmount={requestAmount}
+                    onAmountTyped={handleAmountTyped}
                     setDisplayedAmount={(value) => {
                         sides.current.displayed = value
                     }}

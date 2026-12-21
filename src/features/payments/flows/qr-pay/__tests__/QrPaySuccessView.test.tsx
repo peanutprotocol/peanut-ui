@@ -42,6 +42,7 @@ jest.mock('../usePerkHoldToClaim', () => ({
 }))
 const receipt = { id: 'qp1' }
 jest.mock('../useQrReceipt', () => ({ useQrReceipt: () => receipt }))
+let mockPixKeyOwner: string | null = null
 jest.mock('../QrPayFlowContext', () => ({
     useQrPayFlow: () => ({
         qrPayment: {
@@ -55,15 +56,18 @@ jest.mock('../QrPayFlowContext', () => ({
         usdAmount: '1',
         pointsData: null,
         pointsDivRef: { current: null },
-        pixKeyOwner: null,
-        paidTo: 'Shop',
+        pixKeyOwner: mockPixKeyOwner,
+        paidTo: mockPixKeyOwner ?? 'Shop',
         paidLocalAmount: '1000',
     }),
 }))
 
 import { QrPaySuccessView } from '../views/QrPaySuccessView'
 
-beforeEach(() => jest.clearAllMocks())
+beforeEach(() => {
+    jest.clearAllMocks()
+    mockPixKeyOwner = null
+})
 
 test('a double tap on Split this bill navigates once', () => {
     renderWithIntl(<QrPaySuccessView />)
@@ -71,7 +75,15 @@ test('a double tap on Split this bill navigates once', () => {
     fireEvent.click(split)
     fireEvent.click(split)
     expect(mockPush).toHaveBeenCalledTimes(1)
-    expect(mockPush).toHaveBeenCalledWith('/request?amount=1&merchant=Shop')
+    expect(mockPush).toHaveBeenCalledWith('/request?bill=1&people=2&merchant=Shop')
+})
+
+// A person's name paid by Pix key stays out of the URL (analytics records it)
+test('Split this bill after a Pix key payment leaves the payee name out', () => {
+    mockPixKeyOwner = 'Jane Doe'
+    renderWithIntl(<QrPaySuccessView />)
+    fireEvent.click(screen.getByRole('button', { name: /split this bill/i }))
+    expect(mockPush).toHaveBeenCalledWith('/request?bill=1&people=2')
 })
 
 test('Split this bill records one receipt action tap from the success screen (TASK-24141)', () => {

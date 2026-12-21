@@ -1,21 +1,68 @@
 /**
- * Build the `/request` prefill URL for the "Split this bill" CTA (shown on QR
- * payments and card spends). The request screen reads `amount` + `merchant`
- * from the query to seed a bill-split request.
+ * The "Split this bill" deep link (shown on QR payments and card spends) and
+ * the share math the request screen runs on it (TASK-25900).
  *
- * Two rules baked in (both had real bugs):
+ * The requester already paid the whole bill, so the request asks the others
+ * for their shares only: with N people, one share is the bill / N rounded down
+ * to the cent, and the request is (N - 1) shares. The requester absorbs any
+ * leftover cent. One request covers every friend; a request link already
+ * takes several payers.
+ */
+
+/** The payer and one friend: the count "Split this bill" opens with. */
+export const DEFAULT_SPLIT_PEOPLE = 2
+/** The largest count the request screen offers; a bigger group types the amount. */
+export const MAX_SPLIT_PEOPLE = 10
+
+/**
+ * Build the `/request` deep link for the "Split this bill" CTA. The request
+ * screen reads `bill`, `people` and `merchant` from the query.
+ *
+ * Rules baked in (each had a real bug):
  *  - Omit `merchant` for the "Card payment" fallback (a card spend with no
  *    merchant name) so the request comment isn't "Bill split for Card payment".
  *  - URL-encode the merchant so reserved chars (e.g. "Tigers & Lions") can't
  *    break the query string.
- *  - Strip a leading sign so the prefill can never be negative.
+ *  - Strip a leading sign so the bill can never be negative.
  */
-export function buildSplitBillRequestUrl(amount: number | bigint | string, merchantName?: string | null): string {
+export function buildSplitBillRequestUrl(bill: number | bigint | string, merchantName?: string | null): string {
     const merchantParam =
         merchantName && merchantName !== 'Card payment' ? `&merchant=${encodeURIComponent(merchantName)}` : ''
     // A split request must never carry a negative amount — strip a leading sign
-    // so a stray "-15" can't seed `/request?amount=-15`. Done on the string form
+    // so a stray "-15" can't seed `/request?bill=-15`. Done on the string form
     // to stay exact for bigint/string inputs.
-    const positiveAmount = String(amount).replace(/^-/, '')
-    return `/request?amount=${encodeURIComponent(positiveAmount)}${merchantParam}`
+    const positiveBill = String(bill).replace(/^-/, '')
+    return `/request?bill=${encodeURIComponent(positiveBill)}&people=${DEFAULT_SPLIT_PEOPLE}${merchantParam}`
+}
+
+/** The bill in whole cents, rounded half-up, or null when it is not a positive amount. */
+export function billToCents(bill: string | null): number | null {
+    const match = bill ? /^(\d*)(?:\.(\d*))?$/.exec(bill) : null
+    if (!match) return null
+    const fraction = (match[2] ?? '').padEnd(3, '0')
+    const cents = Number(match[1] || '0') * 100 + Number(fraction.slice(0, 2)) + (Number(fraction[2]) >= 5 ? 1 : 0)
+    return Number.isSafeInteger(cents) && cents > 0 ? cents : null
+}
+
+/** The counts a bill can be split between: 2 up to MAX_SPLIT_PEOPLE, and never so many that a share is 0. */
+export function splitPeopleOptions(billCents: number): number[] {
+    const most = Math.min(MAX_SPLIT_PEOPLE, billCents)
+    return Array.from({ length: Math.max(0, most - 1) }, (_, i) => i + 2)
+}
+
+/** One person's equal share in cents, rounded down: the requester absorbs the leftover cents. */
+export function splitShareCents(billCents: number, people: number): number {
+    return Math.floor(billCents / people)
+}
+
+/** What the request asks for, in cents: the shares of everyone but the requester. */
+export function splitRequestCents(billCents: number, people: number): number {
+    return splitShareCents(billCents, people) * (people - 1)
+}
+
+/** Cents as the text the amount field holds: "15", "15.50". */
+export function centsToAmountText(cents: number): string {
+    const whole = Math.floor(cents / 100)
+    const rest = cents % 100
+    return rest ? `${whole}.${String(rest).padStart(2, '0')}` : String(whole)
 }

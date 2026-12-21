@@ -1597,6 +1597,13 @@
             "triggerLabel": "Moeda da cobrança: {currency}",
             "exactNote": "Quem paga por banco em {currency} vê este valor exato. Os demais veem uma estimativa."
         },
+        "split": {
+            "label": "Dividir entre",
+            "people": "{count, plural, one {# pessoa} other {# pessoas}}",
+            "choose": "Escolher",
+            "triggerLabel": "Dividir entre: {people}",
+            "note": "Conta de ${bill}, ${share} por pessoa"
+        },
         "bankInstructions": {
             "title": "Aceitar transferência bancária",
             "disclosure": "Quem paga vê seu nome completo e seus dados bancários."

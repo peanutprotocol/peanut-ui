@@ -24,6 +24,7 @@ import { calculateSavingsInCents, hasCardMarkupComparison } from '@/utils/qr-pay
 import { formatCurrency } from '@/utils/general.utils'
 import { REFERRAL_SOURCES } from '@/constants/analytics.consts'
 import { trackReceiptAction } from '@/components/TransactionDetails/receipt-action-analytics'
+import { buildSplitBillRequestUrl } from '@/components/TransactionDetails/splitBill.utils'
 import { useQrPayFlow } from '../QrPayFlowContext'
 import { useQrReceipt } from '../useQrReceipt'
 import { usePerkHoldToClaim } from '../usePerkHoldToClaim'
@@ -149,16 +150,11 @@ export function QrPaySuccessView() {
                                         if (splitNavigatedRef.current) return
                                         splitNavigatedRef.current = true
                                         trackReceiptAction('split', 'qr_success', 'QR_PAY')
-                                        // same query-builder shape as withdraw's downstreamQuery —
-                                        // /request seeds its form from these params
                                         // A person's name paid by PIX key stays out of the URL,
                                         // which analytics records and a request can be shared from.
-                                        const params = new URLSearchParams({
-                                            amount: String(usdAmount ?? ''),
-                                            ...(pixKeyOwner ? {} : { merchant: paidTo }),
-                                        })
-                                        const splitBillUrl = `/request?${params.toString()}`
-                                        router.push(splitBillUrl)
+                                        router.push(
+                                            buildSplitBillRequestUrl(usdAmount ?? '', pixKeyOwner ? null : paidTo)
+                                        )
                                     }}
                                     icon="users"
                                     shadowSize="4"
