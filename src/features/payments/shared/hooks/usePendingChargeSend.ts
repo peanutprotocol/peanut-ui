@@ -513,6 +513,8 @@ export function usePendingChargeSend({
                             }
                             continue
                         }
+                        case 'ReadOrder':
+                            continue
                         case 'Wait':
                             await new Promise((resolve) => setTimeout(resolve, RECOVERY_INTERVAL_MS))
                             if (isStale()) return 'cancelled'

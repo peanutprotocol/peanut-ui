@@ -9,8 +9,8 @@ export interface MantecaHistoryRow {
     amount?: string
     currency?: { amount?: string; code?: string }
     recipientAccount?: { identifier?: string; type?: string }
-    /** `refundOf`: on a refund, the id of the withdrawal it gives back; an older API does not send it. */
-    extraData?: { provider?: string; kind?: string; isRefund?: boolean; refundOf?: string }
+    /** `refundedTxHash`: on a refund, the transfer whose money it gives back; an older API does not send it. */
+    extraData?: { provider?: string; kind?: string; isRefund?: boolean; refundedTxHash?: string }
 }
 
 /** What the booked withdrawal says it paid, and to whom. A recovered success has no quote, so it shows these. */
@@ -46,15 +46,11 @@ const CLOSED_MANTECA_STATUSES: ReadonlySet<string> = new Set([
     TransactionIntentStatus.REFUNDED,
 ])
 
-/**
- * The API names a withdrawal that failed after its transfer by that transfer:
- * `failed-<tx hash>:<log index>` (peanut-api-ts src/manteca/failed-intent.ts).
- */
 const isCompletedRefundOf = ({ status, extraData }: MantecaHistoryRow, txHash: string) =>
     extraData?.provider === 'MANTECA' &&
     extraData.isRefund === true &&
     status === TransactionIntentStatus.COMPLETED &&
-    !!extraData.refundOf?.toLowerCase().startsWith(`failed-${txHash.toLowerCase()}:`)
+    extraData.refundedTxHash?.toLowerCase() === txHash.toLowerCase()
 
 /**
  * Pure classification of `/users/history` rows for Manteca withdrawal recovery.

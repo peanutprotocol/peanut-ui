@@ -122,6 +122,12 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
                         order?.state === 'returned'
                     )
 
+                    // The order is read again only with a hash the marker does not hold, so at most once per send.
+                    if (decision.action === 'ReadOrder') {
+                        expect(send.txHash).toBeUndefined()
+                        expect(decision.foundTxHash).toBe(TX_HASH)
+                    }
+
                     // Safety invariant 3: never Wait past the deadline.
                     if (decision.action === 'Wait') {
                         expect(now + RECOVERY_INTERVAL_MS).toBeLessThanOrEqual(deadline)
@@ -162,7 +168,7 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
                 provider: fc.constantFrom('MANTECA', 'BRIDGE', 'RAIN'),
                 kind: fc.constantFrom('OFFRAMP', 'ONRAMP', 'QR_PAYMENT'),
                 isRefund: fc.boolean(),
-                refundOf: fc.constantFrom(undefined, `failed-${TX_HASH}:3`, `failed-0x${'99'.repeat(32)}:3`),
+                refundedTxHash: fc.constantFrom(undefined, TX_HASH, `0x${'99'.repeat(32)}`),
             }),
         })
 
@@ -208,7 +214,8 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
                             r.extraData?.provider === 'MANTECA' &&
                             r.extraData.isRefund &&
                             r.status === TransactionIntentStatus.COMPLETED &&
-                            r.extraData.refundOf === `failed-${txHash}:3`
+                            txHash !== undefined &&
+                            r.extraData.refundedTxHash === txHash
                     )
                     expect(read.state === 'returned').toBe(refunded)
                     if (refunded) return

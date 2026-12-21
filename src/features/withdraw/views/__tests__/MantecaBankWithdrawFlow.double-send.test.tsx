@@ -838,11 +838,11 @@ it('routes USER_OP_RECEIPT_TIMEOUT and MutationResponseTimeoutError to recovery 
 // TASK-24853: Manteca can refuse the order after its USDC arrived. The money comes back by an automatic refund.
 describe('a withdrawal refused after the money arrived', () => {
     const REFUSED_500 = { error: 'Manteca withdraw failed', status: 500 }
-    /** A refund row; the API links it to the withdrawal it gives back. */
-    const refund = (status: string, refundOf?: string) => ({
+    /** A refund row; the API names the transfer whose money it gives back. */
+    const refund = (status: string, refundedTxHash?: string) => ({
         uuid: 'refund-1',
         status,
-        extraData: { provider: 'MANTECA', kind: 'REFUND', isRefund: true, refundOf },
+        extraData: { provider: 'MANTECA', kind: 'REFUND', isRefund: true, refundedTxHash },
     })
     const closedRow = withdrawalTo(DESTINATION, 'CANCELLED')
 
@@ -896,8 +896,8 @@ describe('a withdrawal refused after the money arrived', () => {
 
     it.each([
         ['no refund yet', []],
-        ['a refund still on its way', [refund('PENDING', 'failed-0xfound:3')]],
-        ['the refund of another transfer', [refund('COMPLETED', 'failed-0xother:3')]],
+        ['a refund still on its way', [refund('PENDING', '0xfound')]],
+        ['the refund of another transfer', [refund('COMPLETED', '0xother')]],
         ['a refund an older API does not link', [refund('COMPLETED')]],
     ])('a failed withdrawal keeps the hold: %s', async (_name, refunds) => {
         mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
@@ -912,12 +912,27 @@ describe('a withdrawal refused after the money arrived', () => {
         expect(window.localStorage.getItem(MARKER_KEY)).not.toBeNull()
     })
 
-    it('the completed refund of its transfer ends the hold, and the user can withdraw again', async () => {
-        mockReadUserOpOutcome.mockResolvedValue({ executed: '0xFOUND' })
-        mockHistory.mockReturnValue([closedRow])
+    it.each(['CANCELLED', 'REFUNDED'])(
+        'the completed refund of its transfer ends the hold of a %s withdrawal, and the user can withdraw again',
+        async (status) => {
+            mockReadUserOpOutcome.mockResolvedValue({ executed: '0xFOUND' })
+            mockHistory.mockReturnValue([closedRow])
+            await submitAndLeave()
+
+            mockHistory.mockReturnValue([refund('COMPLETED', '0xfound'), withdrawalTo(DESTINATION, status)])
+            await revisit()
+
+            expectReleased(MARKER_KEY)
+        }
+    )
+
+    // the app was closed before it learned the transfer: the visit that finds it reads the refund too
+    it('that refund ends the hold on the visit that first finds its transfer', async () => {
+        mockReadUserOpOutcome.mockResolvedValue('not-found')
         await submitAndLeave()
 
-        mockHistory.mockReturnValue([refund('COMPLETED', 'failed-0xfound:3'), closedRow])
+        mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
+        mockHistory.mockReturnValue([refund('COMPLETED', '0xfound'), closedRow])
         await revisit()
 
         expectReleased(MARKER_KEY)
@@ -928,7 +943,7 @@ describe('a withdrawal refused after the money arrived', () => {
         await submitAndLeave(new URLSearchParams({ country: 'argentina' }), 'otra.cuenta.peanut')
         window.sessionStorage.clear()
 
-        mockHistory.mockReturnValue([refund('COMPLETED', 'failed-0xfound:3')])
+        mockHistory.mockReturnValue([refund('COMPLETED', '0xfound')])
         await revisit()
 
         expectReleased(NEW_DESTINATION_KEY)
@@ -948,7 +963,17 @@ describe('a withdrawal refused after the money arrived', () => {
             await submitAndLeave()
             expect(window.localStorage.getItem(MARKER_KEY)).not.toBeNull()
 
-            mockHistory.mockReturnValue([refund('COMPLETED', 'failed-0xcard:3'), closedRow])
+            mockHistory.mockReturnValue([refund('COMPLETED', '0xcard'), closedRow])
+            await revisit()
+
+            expectReleased(MARKER_KEY)
+        })
+
+        it('the refund ends the hold on the visit that first finds the card transfer', async () => {
+            ;(rainApi.getWithdrawalStatus as jest.Mock).mockResolvedValue({ state: 'pending', txHash: null })
+            await submitAndLeave()
+            ;(rainApi.getWithdrawalStatus as jest.Mock).mockResolvedValue({ state: 'completed', txHash: '0xcard' })
+            mockHistory.mockReturnValue([refund('COMPLETED', '0xcard'), closedRow])
             await revisit()
 
             expectReleased(MARKER_KEY)
