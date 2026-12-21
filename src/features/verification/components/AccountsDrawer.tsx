@@ -166,7 +166,7 @@ export function AccountsDrawer({
                             >
                                 <Icon name="question-mark" size={16} />
                             </button>,
-                            // before the first Set up: it opens the account at once (Dec 19 China wave)
+                            // read before Set up: an opened account cannot change currency (Dec 19 China wave)
                             model.slotsLeft !== undefined && (
                                 <p
                                     className="text-body-s text-foreground-secondary"

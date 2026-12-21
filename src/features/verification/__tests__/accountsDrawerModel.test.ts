@@ -69,7 +69,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(m.holders).toEqual({ user: ['USD', 'EUR', 'COP'], provider: ['GBP', 'MXN'] })
     })
 
-    // Set up opens the account at once, so the limit is stated before the tap (Dec 19 China wave)
+    // an opened account cannot change currency, so the limit is stated before Set up (Dec 19 China wave)
     it('states the accounts left while a row offers Set up, and nothing at the limit or with claims off', () => {
         expect(model({}).slotsLeft).toBe(2)
         expect(model({ ...holding('ACH_US') }).slotsLeft).toBe(1)
@@ -78,10 +78,11 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(model({ claimsEnabled: false }).slotsLeft).toBeUndefined()
     })
 
-    it('counts an account still in review as a slot taken', () => {
+    it('keeps stating the limit while other currencies are in review: a review holds no slot (Chip, ui#4716)', () => {
         const inReview = e('setting_up', { inReview: true })
-        expect(model({ report: report({ USD: inReview }) }).slotsLeft).toBe(1)
-        expect(model({ report: report({ USD: inReview, EUR: inReview }) }).slotsLeft).toBeUndefined()
+        const m = model({ report: report({ USD: inReview, EUR: inReview }) })
+        expect(m.mine.find((row) => row.currency === 'GBP')?.link).toBe('set-up')
+        expect(m.slotsLeft).toBe(2)
     })
 
     it('lists every bank currency under one heading, USD and EUR first', () => {

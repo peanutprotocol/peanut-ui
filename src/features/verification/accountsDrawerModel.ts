@@ -99,9 +99,9 @@ export interface AccountsDrawerModel {
     /** True when two or more bank rows share `sharedStep`, so the drawer explains one step unlocks them. */
     sharedStepMultiple?: boolean
     /**
-     * Accounts the user can still open (held and pending ones subtracted), while a row offers Set up: the drawer
-     * states the limit before the tap,
-     * because Set up opens the account at once and its currency cannot be changed afterwards (Dec 19 China wave).
+     * Accounts the user can still open, while a row offers Set up: the drawer states the limit before the tap,
+     * because an opened account's currency cannot be changed. Counted as the backend's cap counts: a currency in
+     * review holds no slot until the user opens its account.
      */
     slotsLeft?: number
 }
@@ -243,11 +243,6 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         (row.word === 'getting_ready' || row.word === 'under_review') &&
         waitIsLate(entryOf(report, row.currency).since, input.now)
     const allWords = [...words, ...transfers.map((row) => row.word)]
-    // an account still in review or getting ready takes a slot once it opens, so it is not a slot left
-    const pending = mine.filter(
-        (row) => !heldCurrencies.has(row.currency) && (row.word === 'under_review' || row.word === 'getting_ready')
-    ).length
-    const slotsLeft = limit - slotsHeld - pending
     const hasWorkingBank = words.includes('available')
     const actionMine = mine.filter((row) => row.word === 'action_needed')
     const sharedStepKeys =
@@ -273,6 +268,6 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         hasWorkingBank,
         lateWait: [...mine, ...transfers].some(late),
         ...(sharedStep ? { sharedStep, sharedStepMultiple: actionMine.length > 1 } : {}),
-        ...(slotsLeft > 0 && mine.some((row) => row.link === 'set-up') ? { slotsLeft } : {}),
+        ...(!full && mine.some((row) => row.link === 'set-up') ? { slotsLeft: limit - slotsHeld } : {}),
     }
 }
