@@ -127,7 +127,7 @@ describe('scanned peanut.me links on web', () => {
     })
 })
 
-describe.each([true, false])('scanned peanut.me links that name no page, native=%s', (native) => {
+describe.each([true, false])('scanned peanut.me links that the redirect check refuses, native=%s', (native) => {
     beforeEach(() => {
         mockIsCapacitor.mockReturnValue(native)
     })
@@ -138,6 +138,24 @@ describe.each([true, false])('scanned peanut.me links that name no page, native=
         'https://peanut.me//evil.example/page',
     ])('says the code is not recognized for %s', async (link) => {
         await scan(link)
+        expect(mockPush).not.toHaveBeenCalled()
+        expect(screen.getByText('Unrecognized QR code')).toBeInTheDocument()
+    })
+})
+
+describe('scanned peanut.me/qr links on web', () => {
+    beforeEach(() => {
+        mockIsCapacitor.mockReturnValue(false)
+        mockServerFetch.mockResolvedValue({ json: async () => ({ claimed: false }) })
+    })
+
+    it('opens the claim page of the code, fragment included', async () => {
+        await scan('https://peanut.me/qr/code-1#p=s3cret')
+        expect(mockPush).toHaveBeenCalledWith('/qr/code-1#p=s3cret')
+    })
+
+    it('says the code is not recognized when the path leads off the site', async () => {
+        await scan('https://peanut.me/qr/..//evil.example/page')
         expect(mockPush).not.toHaveBeenCalled()
         expect(screen.getByText('Unrecognized QR code')).toBeInTheDocument()
     })

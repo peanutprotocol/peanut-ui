@@ -321,13 +321,15 @@ export default function QRScannerOverlay() {
                         // WebView lands on a localhost error page. Reuse the deep-link
                         // mapper so a scanned link routes exactly like the same link
                         // opened from a notification or an App Link.
-                        const safePath = sanitizeRedirectURL(deepLinkToNativePath(path) ?? path)
-                        if (!safePath) {
-                            showModal(EModalType.UNRECOGNIZED)
-                            return { success: true }
-                        }
-                        redirectUrl = safePath
+                        redirectUrl = deepLinkToNativePath(path) ?? path
                     }
+
+                    const safePath = sanitizeRedirectURL(redirectUrl)
+                    if (!safePath) {
+                        showModal(EModalType.UNRECOGNIZED)
+                        return { success: true }
+                    }
+                    redirectUrl = safePath
                 }
                 break
             case EQrType.EVM_ADDRESS: {

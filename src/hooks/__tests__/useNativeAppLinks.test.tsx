@@ -395,7 +395,7 @@ describe('launch-url replay guard', () => {
         expect(stashInvite).not.toHaveBeenCalled()
     })
 
-    it('opens home when an invite link names a path that is not an app page', async () => {
+    it('opens home when an invite link names a path that the native shell reserves', async () => {
         setSessionVerified(true)
         launchUrl = 'https://peanut.me/invite?code=alice&redirect_uri=%2F_capacitor_internal_%2Fpage'
 
