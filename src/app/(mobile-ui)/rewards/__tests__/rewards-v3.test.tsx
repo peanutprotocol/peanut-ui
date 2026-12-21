@@ -243,7 +243,7 @@ describe('rewards-v3-example', () => {
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
         const review = within(sheet).getByTestId('rewards-friend-under-review')
         expect(review.textContent).toBe(
-            'We are reviewing this reward. No action needed, and we will notify you once it unlocks.'
+            'We are reviewing this reward. No action needed, and we will notify you once it is ready.'
         )
         expect(review.textContent).not.toMatch(/day|hour/i)
     })

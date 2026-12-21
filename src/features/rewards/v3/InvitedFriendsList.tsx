@@ -87,6 +87,7 @@ export function InvitedFriendsList({
                         title={invited.handle}
                         truncate
                         body={display.line ? renderBody(display.line) : undefined}
+                        bodyWrap
                         trailing={display.badge ? renderBadge(display.badge) : undefined}
                         chevron
                         onClick={() => onSelect(invited)}

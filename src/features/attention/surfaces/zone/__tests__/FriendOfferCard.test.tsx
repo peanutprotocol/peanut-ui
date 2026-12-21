@@ -79,17 +79,17 @@ describe('FriendOfferCard on Home', () => {
         expect(container.querySelector('[style*="width: 64%"]')).toBeInTheDocument()
     })
 
-    it('renders LOCKED tomorrow state with Unlocking badge, tooltip that does not navigate, and 100% bar', () => {
+    it('renders LOCKED tomorrow state with On the way badge, tooltip that does not navigate, and 100% bar', () => {
         const { container } = renderCard(makeOffer({ spentUsd: 100, state: 'LOCKED', unlocksAt: TOMORROW_ISO }))
         expect(screen.getByText('$10 reward')).toBeInTheDocument()
-        expect(screen.getByText('Unlocking')).toBeInTheDocument()
-        expect(screen.getByText('Unlocks tomorrow')).toBeInTheDocument()
+        expect(screen.getByText('On the way')).toBeInTheDocument()
+        expect(screen.getByText('Ready tomorrow')).toBeInTheDocument()
         expect(container.querySelector('[style*="width: 100%"]')).toBeInTheDocument()
 
         // tapping the (i) tooltip opens the explanation without triggering card navigation
         fireEvent.click(screen.getByTestId('home-friend-offer-unlocking-tooltip'))
         expect(screen.getByRole('tooltip')).toHaveTextContent(
-            'Earned — unlocks in about 1 day before you can spend it.'
+            'We are checking this reward. Ready to spend in about 1 day.'
         )
         expect(mockPush).not.toHaveBeenCalled()
     })

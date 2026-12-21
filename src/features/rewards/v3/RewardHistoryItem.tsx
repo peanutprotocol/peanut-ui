@@ -20,9 +20,9 @@ interface RewardHistoryItemProps {
 }
 
 /**
- * one reward: why on the first line, its one badge (with tooltip for unlocking and pending) on the second,
+ * one reward: why on the first line, its one badge (with tooltip for on-the-way and pending) on the second,
  * the amount earned trailing (TransactionCard's shape), and under the amount either the last day to spend it
- * or when it unlocks
+ * or when it is ready
  */
 export function RewardHistoryItem({ row, onExplain, position, 'data-testid': testId }: RewardHistoryItemProps) {
     const t = useReferralOfferTranslations('referralRewards')
@@ -58,7 +58,7 @@ export function RewardHistoryItem({ row, onExplain, position, 'data-testid': tes
             position={position}
             title={title}
             body={
-                <span className="inline-flex items-center gap-1.5">
+                <span className="inline-flex items-center gap-1">
                     <Badge status={badge.status} customText={t(badge.key)} />
                     {tooltipText && (
                         <Tooltip

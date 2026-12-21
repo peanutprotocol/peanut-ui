@@ -19,7 +19,7 @@ interface FriendOfferCardProps {
 
 /**
  * home attention card for an invited friend's $10 back progress: bar-only progress toward the
- * first-spend target, unlocking badge + ds tooltip once reached, or pending review status; tap opens /rewards
+ * first-spend target, on-the-way badge + ds tooltip once reached, or pending review status; tap opens /rewards
  */
 export default function FriendOfferCard({ offer, nowMs, onClose }: FriendOfferCardProps) {
     const t = useReferralOfferTranslations('home.carousel')
@@ -40,7 +40,7 @@ export default function FriendOfferCard({ offer, nowMs, onClose }: FriendOfferCa
         description = t('friendOffer.desc', { day: endDay })
     } else if (offer.state === 'LOCKED') {
         title = (
-            <span className="inline-flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex flex-wrap items-center gap-1">
                 <span>{t('friendOffer.rewardTitle', { reward: rewardText })}</span>
                 <Badge status="pending" customText={tRewards('stateLocked')} />
                 <Tooltip

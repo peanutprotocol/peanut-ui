@@ -185,12 +185,12 @@ describe('rewardBadge', () => {
         expect(catalog[rewardBadge(state).key]).toEqual(expect.any(String))
     })
 
-    it('takes the design.md colours: yellow unlocking, blue pending, green available, grey expired, red refused', () => {
+    it('takes the design.md colours: yellow on the way, blue pending, green available, grey expired, red refused', () => {
         const badge = (state: RewardDisplayState) => {
             const { status, key } = rewardBadge(state)
             return [status, catalog[key]]
         }
-        expect(badge('LOCKED')).toEqual(['pending', 'Unlocking'])
+        expect(badge('LOCKED')).toEqual(['pending', 'On the way'])
         expect(badge('IN_REVIEW')).toEqual(['processing', 'Pending'])
         expect(badge('AVAILABLE')).toEqual(['completed', 'Available'])
         expect(badge('EXPIRING')).toEqual(['completed', 'Available'])
@@ -565,13 +565,28 @@ describe('copy', () => {
         ['es-AR', esAR],
         ['pt-BR', ptBR],
         ['zh-Hans', zhHans],
-    ])('%s has no en dash, em dash or arrow outside approved tooltip copy (handoff 6 dec)', (_locale, messages) => {
-        // unlockingTooltip keeps the approved em dash from the Konrad + Alex UX review
-        const { unlockingTooltip: _unlockingTooltip, ...rest } =
-            (messages as { referralRewards?: Record<string, unknown> }).referralRewards ?? {}
+    ])('%s has no en dash, em dash or arrow (handoff 6 dec)', (_locale, messages) => {
+        const rest = (messages as { referralRewards?: Record<string, unknown> }).referralRewards ?? {}
         const strings = JSON.stringify(rest)
         expect(strings).not.toMatch(/[\u2013\u2014\u2192]/)
     })
+
+    it.each([
+        ['en', en],
+        ['es-419', es419],
+        ['es-AR', esAR],
+        ['pt-BR', ptBR],
+        ['zh-Hans', zhHans],
+    ])(
+        '%s uses warm On the way / Ready copy with zero locked or unlock words in rendered values',
+        (_locale, messages) => {
+            const rest = (messages as { referralRewards?: Record<string, unknown> }).referralRewards ?? {}
+            const values = Object.values(rest)
+                .flatMap((v) => (typeof v === 'string' ? [v] : Object.values(v as Record<string, string>)))
+                .join('\n')
+            expect(values).not.toMatch(/\b(locked|unlock\w*|bloquead\w*|desbloque\w*)\b|解锁|锁定/i)
+        }
+    )
 
     it('drops "Rewards arrive after review." from the screen', () => {
         expect(catalog.afterReview).toBeUndefined()

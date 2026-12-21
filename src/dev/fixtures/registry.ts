@@ -4590,7 +4590,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-ux-clarity': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 UX clarity: plain Earned so far, single-date Navidad season row, smart-sorted friends with plain-English copy and Unlocking badges, pre-sweep and pre-season FriendSheet callout.',
+        about: 'Referral v3 UX clarity: plain Earned so far, single-date Navidad season row, smart-sorted friends with plain-English copy and On the way badges, pre-sweep and pre-season FriendSheet callout.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_UX_CLARITY,
@@ -4613,7 +4613,7 @@ export const FIXTURES: Record<string, Fixture> = {
             },
             {
                 id: 'rewards-v3-ux-sheet-locked',
-                name: 'Rewards UX: FriendSheet with $20 for $100 spent Unlocking + tooltip + Unlocks tomorrow',
+                name: 'Rewards UX: FriendSheet with $20 for $100 spent On the way + tooltip + Ready tomorrow',
                 flow: 'Rewards',
                 route: '/rewards',
                 clickTestIds: ['rewards-friend-ana_b'],
@@ -4629,7 +4629,7 @@ export const FIXTURES: Record<string, Fixture> = {
             },
             {
                 id: 'rewards-v3-ux-sheet-presweep',
-                name: 'Rewards UX: FriendSheet synthetic pre-sweep Unlocking row',
+                name: 'Rewards UX: FriendSheet synthetic pre-sweep On the way row',
                 flow: 'Rewards',
                 route: '/rewards/friends',
                 clickTestIds: ['rewards-friend-elena_mx'],
@@ -4665,7 +4665,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-friend-offer-locked': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /rewards after crossing $100 ($10 unlocking with tooltip, unlocks tomorrow).',
+        about: 'Referral v3 invited friend on /rewards after crossing $100 ($10 on the way with tooltip, ready tomorrow).',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,
@@ -4695,7 +4695,7 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/home',
         balance: INVITE_PROMPT_BALANCE,
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /home with $10 reward Unlocking badge + DS tooltip CarouselCTA.',
+        about: 'Referral v3 invited friend on /home with $10 reward On the way badge + DS tooltip CarouselCTA.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,

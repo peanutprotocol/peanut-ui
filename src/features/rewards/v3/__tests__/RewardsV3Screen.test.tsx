@@ -342,7 +342,7 @@ describe('the season', () => {
         ).toEqual(['$100.00 spent$20.00', '$250.00 spent+$10.00'])
         expect(sheet).toHaveTextContent('Your friend gets $10 back on their first $100 spent on card or QR.')
         expect(sheet).toHaveTextContent('Spend counts until 6 Feb.')
-        expect(sheet).toHaveTextContent('Rewards unlock after 1 day and expire 3 months later.')
+        expect(sheet).toHaveTextContent('Rewards are ready after 1 day and expire 3 months later.')
         expect(sheet).toHaveTextContent('Friends you invited before this season also count for rewards.')
         expect(sheet).toHaveTextContent('Up to 10 friends a year.')
     })
@@ -374,20 +374,20 @@ describe('the season', () => {
 })
 
 describe('the history', () => {
-    it('the earned row opens every reward with tooltips on Unlocking and Pending rows', async () => {
+    it('the earned row opens every reward with tooltips on On the way and Pending rows', async () => {
         await renderScreen(REWARDS_ALL_STATES)
         fireEvent.click(screen.getByTestId('rewards-earned'))
         const sheet = screen.getByTestId('rewards-history-sheet')
         // round 6 X1: exactly one row per badge the design lists
         expect(within(sheet).getAllByTestId(/^rewards-history-sheet-row-/)).toHaveLength(5)
-        for (const word of ['Unlocking', 'Pending', 'Available', 'Expired', 'Not approved'])
+        for (const word of ['On the way', 'Pending', 'Available', 'Expired', 'Not approved'])
             expect(within(sheet).getAllByText(word)).toHaveLength(1)
         expect(within(sheet).queryByText('Spent')).not.toBeInTheDocument()
 
-        // tapping the Unlocking (i) tooltip opens its text without closing the history sheet
+        // tapping the On the way (i) tooltip opens its text without closing the history sheet
         fireEvent.click(screen.getByTestId(`reward-history-tooltip-${id(3)}`))
         expect(screen.getByRole('tooltip')).toHaveTextContent(
-            'Earned — unlocks in about 1 day before you can spend it.'
+            'We are checking this reward. Ready to spend in about 1 day.'
         )
         expect(screen.getByTestId('rewards-history-sheet')).toBeInTheDocument()
         fireEvent.click(screen.getByTestId(`reward-history-tooltip-${id(3)}`))
@@ -407,7 +407,7 @@ describe('the history', () => {
         expect(list.slice(0, 3).map((row) => row.textContent)).toEqual([
             'Paying back on a QR paymentPending$2.50',
             'Invite: miaPending$20.00',
-            'Invite: miaUnlocking$10.00Unlocks tomorrow',
+            'Invite: miaOn the way$10.00Ready tomorrow',
         ])
         expect(list[0]).toHaveClass('rounded-t-sm')
         for (const row of list.slice(1)) expect(row).toHaveClass('border-t-0')
@@ -436,7 +436,7 @@ describe('the history', () => {
         expect(text(5)).toBe('Invite: benAvailable$20.00Expires 4 Mar')
         // expired and refused rows name no date; unlocking shows unlock timing
         expect(text(11)).toBe('Invite: benExpired$10.00')
-        expect(text(3)).toBe('Invite: samUnlocking$20.00Unlocks soon')
+        expect(text(3)).toBe('Invite: samOn the way$20.00Ready soon')
         expect(text(12)).toBe('Invite: tomNot approved$5.00')
     })
 
@@ -568,18 +568,18 @@ describe('the history', () => {
         }
     })
 
-    it('opens How rewards work from an Unlocking row, with the wait from the config and the Pending callout', async () => {
+    it('opens How rewards work from an On the way row, with the wait from the config and the Pending callout', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         fireEvent.click(screen.getByTestId('rewards-earned'))
         fireEvent.click(screen.getByTestId(`rewards-history-sheet-row-${id(3)}`))
         expect(screen.queryByTestId('rewards-history-sheet')).not.toBeInTheDocument()
         const sheet = screen.getByTestId('rewards-how-it-works')
         expect(within(sheet).getAllByRole('listitem')).toHaveLength(4)
-        expect(sheet).toHaveTextContent('Unlocking. Rewards unlock in about 1 day before you can spend them.')
+        expect(sheet).toHaveTextContent('On the way. Rewards are ready to spend in about 1 day.')
         expect(sheet).toHaveTextContent('Spend it on card or QR within 3 months.')
         expect(within(sheet).getByText('Pending')).toBeInTheDocument()
         expect(sheet).toHaveTextContent(
-            'Some rewards need a quick review. No action needed, and we will notify you once they unlock.'
+            'Some rewards need a quick review. No action needed, and we will notify you once they are ready.'
         )
     })
 
@@ -599,11 +599,11 @@ describe('the history', () => {
 })
 
 describe('people invited', () => {
-    it('lists each friend with plain-English step lines and Unlocking/Pending badges, smart-sorted to the top 3', async () => {
+    it('lists each friend with plain-English step lines and On the way/Pending badges, smart-sorted to the top 3', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         const friends = screen.getByTestId('rewards-friends')
         expect(within(friends).getByTestId('rewards-friend-sam')).toHaveTextContent(
-            /^sam\+\$10 more at \$250\$20 unlocking$/
+            /^sam\+\$10 more at \$250\$20 on the way$/
         )
         expect(within(friends).getByTestId('rewards-friend-mia')).toHaveTextContent(/^mia\+\$10 more at \$250Pending$/)
         expect(within(friends).getByTestId('rewards-friend-tom')).toHaveTextContent(
@@ -715,16 +715,16 @@ describe('people invited', () => {
         expect(screen.queryByTestId('rewards-friend-under-review')).not.toBeInTheDocument()
     })
 
-    it('shows "$20 for $100 spent" with Unlocking + DS tooltip + unlock timing, and Next: $250 spent', async () => {
+    it('shows "$20 for $100 spent" with On the way + DS tooltip + ready timing, and Next: $250 spent', async () => {
         await renderScreen(withLocalTomorrowLocked(REWARDS_EXAMPLE))
         fireEvent.click(screen.getByTestId('rewards-friend-sam'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
         expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^sam$/)
         expect(within(sheet).queryByRole('img', { name: 'Active' })).not.toBeInTheDocument()
-        expect(sheet).toHaveTextContent('$20 for $100 spentUnlockingUnlocks tomorrow.')
+        expect(sheet).toHaveTextContent('$20 for $100 spentOn the wayReady tomorrow.')
         fireEvent.click(screen.getByTestId(`friend-sheet-unlocking-tooltip-${id(2)}`))
         expect(screen.getByRole('tooltip')).toHaveTextContent(
-            'Earned — unlocks in about 1 day before you can spend it.'
+            'We are checking this reward. Ready to spend in about 1 day.'
         )
         expect(within(sheet).queryByTestId('rewards-friend-earned')).not.toBeInTheDocument()
         const next = screen.getByTestId('rewards-friend-next-step')
@@ -738,9 +738,9 @@ describe('people invited', () => {
         expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^mia$/)
         expect(sheet).toHaveTextContent('$20 rewardPending')
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
-        expect(sheet).toHaveTextContent('$10 for $250 spentUnlockingUnlocks tomorrow.')
+        expect(sheet).toHaveTextContent('$10 for $250 spentOn the wayReady tomorrow.')
         expect(screen.getByTestId('rewards-friend-under-review')).toHaveTextContent(
-            'We are reviewing this reward. No action needed, and we will notify you once it unlocks.'
+            'We are reviewing this reward. No action needed, and we will notify you once it is ready.'
         )
     })
 
@@ -755,7 +755,7 @@ describe('people invited', () => {
         expect(within(sheet).getByRole('button', { name: 'Share $10 offer' })).toBeInTheDocument()
     })
 
-    it('shows API-backed pre-sweep Unlocking rows (and $30 unlocking in list) when friend crossed steps before daily sweep', async () => {
+    it('shows API-backed pre-sweep On the way rows (and $30 on the way in list) when friend crossed steps before daily sweep', async () => {
         const [, , tom] = REWARDS_EXAMPLE.friends
         const elena = {
             ...tom,
@@ -772,14 +772,14 @@ describe('people invited', () => {
         }
         await renderScreen({ ...REWARDS_EXAMPLE, friends: [elena], rewards: [] })
         expect(screen.getByTestId('rewards-friend-elena_mx')).toHaveTextContent(
-            /^elena_mxAll steps done\$30 unlocking$/
+            /^elena_mxAll steps done\$30 on the way$/
         )
         fireEvent.click(screen.getByTestId('rewards-friend-elena_mx'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
         const preSweepRows = within(sheet).getAllByTestId('rewards-friend-presweep')
         expect(preSweepRows).toHaveLength(2)
-        expect(preSweepRows[0]).toHaveTextContent('$20 for $100 spentUnlockingUnlocks automatically in 1 to 2 days.')
-        expect(preSweepRows[1]).toHaveTextContent('$10 for $250 spentUnlockingUnlocks automatically in 1 to 2 days.')
+        expect(preSweepRows[0]).toHaveTextContent('$20 for $100 spentOn the wayReady to spend in 1 to 2 days.')
+        expect(preSweepRows[1]).toHaveTextContent('$10 for $250 spentOn the wayReady to spend in 1 to 2 days.')
         expect(within(sheet).queryByTestId('rewards-friend-ineligible')).not.toBeInTheDocument()
     })
 
@@ -841,7 +841,7 @@ describe('your circle', () => {
         const circle = screen.getByRole('group', { name: 'Circle of friends' })
         expect(circle.compareDocumentPosition(friends) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(within(friends).getAllByRole('button')).toHaveLength(4)
-        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent(/^sam\+\$10 more at \$250\$20 unlocking$/)
+        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent(/^sam\+\$10 more at \$250\$20 on the way$/)
     })
 
     it('the friend sheet has no Activity or Invited row (Konrad, 8 Dec)', async () => {
@@ -892,7 +892,7 @@ describe('friend-side $10 back card on /rewards', () => {
                 state: 'LOCKED' as const,
                 unlocksAt: TEST_TOMORROW_ISO,
             },
-            ['$10 for $100 spent', 'Unlocking', 'Unlocks tomorrow.'],
+            ['$10 for $100 spent', 'On the way', 'Ready tomorrow.'],
             null,
         ],
         [
@@ -909,7 +909,7 @@ describe('friend-side $10 back card on /rewards', () => {
             [
                 '$10 for $100 spent',
                 'Pending',
-                'We are reviewing this reward. No action needed, and we will notify you once it unlocks.',
+                'We are reviewing this reward. No action needed, and we will notify you once it is ready.',
             ],
             null,
         ],
@@ -921,7 +921,7 @@ describe('friend-side $10 back card on /rewards', () => {
         if (myFriendOffer.state === 'LOCKED') {
             fireEvent.click(screen.getByTestId('friend-offer-unlocking-tooltip'))
             expect(screen.getByRole('tooltip')).toHaveTextContent(
-                'Earned — unlocks in about 1 day before you can spend it.'
+                'We are checking this reward. Ready to spend in about 1 day.'
             )
         }
     })

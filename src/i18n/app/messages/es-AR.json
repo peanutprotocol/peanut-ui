@@ -2621,7 +2621,7 @@
         "chainYou": "vos",
         "nextSeasonBody": "Próximamente",
         "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}.",
-        "howReviewBody": "Algunas recompensas necesitan una revisión rápida. No tenés que hacer nada; te avisaremos cuando se desbloqueen.",
+        "howReviewBody": "Algunas recompensas necesitan una revisión rápida. No tenés que hacer nada; te avisaremos cuando estén listas.",
         "shareFriendOfferText": "¡Hola! No te olvides de que recibís {reward} en tus primeros {spend} gastados con tu Peanut Card o QR antes del {day}.",
         "friendOfferInvitedBy": "Invitación de {inviter} · gastá con tarjeta o QR hasta el {day}"
     },
