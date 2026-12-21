@@ -291,16 +291,6 @@ let nextConfig = {
         .map((o) => o.trim())
         .filter(Boolean),
     images: {
-        // 16.3.1 predates the 16.3.3 fix for GHSA-2xp9-vwfh-vxw4: decoding an
-        // attacker-supplied AVIF through sharp/libheif is RCE. Production is
-        // covered by Vercel's managed optimizer, which has AVIF disabled
-        // platform-side, and the native export is already unoptimized — but a
-        // dev server runs the optimizer in-process, and remotePatterns below
-        // is a wildcard, so any page a developer visits can drive
-        // /_next/image?url=<attacker>.avif. `unoptimized` 404s the endpoint
-        // before the upstream fetch. Drop this line when the release-age floor
-        // allows 16.3.4.
-        unoptimized: process.env.NODE_ENV === 'development',
         remotePatterns: [
             {
                 hostname: '*',

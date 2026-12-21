@@ -51,4 +51,9 @@ jobs:
                   git show "origin/$BASE_REF:package.json" > /tmp/base-package.json
 
             - name: Check min release age
+              # Emergency override: next 16.5.2 (2026-12-15) fixes the Dec 2026
+              # Next.js security advisories. Remove on 2026-12-29, when it clears
+              # the 14-day floor.
+              env:
+                  MIN_RELEASE_AGE_EXCLUDE: next
               run: node scripts/check-min-release-age.mjs --base /tmp/base-package.json
