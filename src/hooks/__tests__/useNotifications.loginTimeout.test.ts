@@ -2,10 +2,10 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 
 // A slow or blocked OneSignal network (common behind the GFW) makes a login
 // step exceed its 3 s budget. That timeout is a transient network condition.
-// It must not read as an identity verification error: that disabled external_id
-// login for the whole document, so the device stayed unlinked and every later
-// sync was skipped, and it raised a raw PushIdentityTimeoutError exception per
-// attempt outside the deduped identity report.
+// It must not read as an identity verification error: that disabled this hook's
+// external_id login for the whole document, so its retry and every later sync
+// were skipped and only AuthProvider's reconcile could still link the device. It
+// also raised a raw PushIdentityTimeoutError outside the deduped identity report.
 
 let loginOutcome: 'timeout' | 'ok' = 'timeout'
 const mockAdapter = {
