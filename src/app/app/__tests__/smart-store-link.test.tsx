@@ -369,6 +369,20 @@ describe('ad landing link (/app with campaign parameters)', () => {
         expect(readSignupAttribution()).toBeNull()
     })
 
+    it.each(['android', 'ios'])('keeps ad click ids out of the marked payload on %s', async (device) => {
+        mockDeviceType = device
+        // Longer than the 512-character Play referrer cap: copied as given, it cost the inviter too.
+        visit(`?${PAYLOAD}&fbclid=${'x'.repeat(600)}&gclid=G1`)
+        renderPage()
+        if (device === 'android') {
+            expect(locationReplace).toHaveBeenCalledWith(`${STORE_URL.android}&referrer=${encodeURIComponent(PAYLOAD)}`)
+            return
+        }
+        fireEvent.click(storeButton(/app store/i))
+        expect(mockCopyClipboardHandoff).toHaveBeenCalledWith(PAYLOAD)
+        await waitFor(() => expect(mockTrackHandoffCreated).toHaveBeenCalledWith('ios'))
+    })
+
     it('inside the app, goes home without building a hand-off', () => {
         mockNative = true
         visit(AD_QUERY)

@@ -1,6 +1,8 @@
 import type { ErrorEvent } from '@sentry/nextjs'
 import {
     beforeSendHandler,
+    beforeSendRouteAwareHandler,
+    beforeSendRouteAwareTransaction,
     cleanSensitiveHeaders,
     crossOriginScriptErrorContext,
     getEventSearchTexts,
@@ -571,6 +573,26 @@ describe('crossOriginScriptErrorContext', () => {
                 braveIos
             )
         ).toBeNull()
+    })
+})
+
+describe('request cookies never reach Sentry (TASK-26214)', () => {
+    // The shape requestDataIntegration builds in Sentry 8.55: the cookies parsed, and the raw header.
+    const request = () => ({
+        url: 'https://peanut.me/home',
+        cookies: { 'jwt-token': 'SESSION', peanut_ad_click: 'CLICK' },
+        headers: { cookie: 'jwt-token=SESSION; peanut_ad_click=CLICK', accept: 'text/html' },
+    })
+
+    it.each([
+        ['error', (event: unknown) => beforeSendRouteAwareHandler(event as ErrorEvent)],
+        ['transaction', (event: unknown) => beforeSendRouteAwareTransaction(event as ErrorEvent)],
+    ])('drops them from an %s', (_kind, send) => {
+        const sent = send({ message: 'boom', request: request() })
+        expect(sent?.request).toEqual({
+            url: 'https://peanut.me/home',
+            headers: { cookie: '[REDACTED]', accept: 'text/html' },
+        })
     })
 })
 
