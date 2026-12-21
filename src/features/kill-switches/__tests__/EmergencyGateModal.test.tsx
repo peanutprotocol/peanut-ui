@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { EmergencyGate } from '../kill-switches.types'
 
-const SUPPORT_MAILTO = 'mailto:support@peanut.me'
+const SUPPORT_MAILTO = 'mailto:help@peanut.me'
 
 // The real opener runs; only the two native plugins and Sentry are stubbed.
 const mockLauncherOpenUrl = jest.fn()
@@ -72,6 +72,6 @@ describe('EmergencyGateModal support', () => {
         render(<EmergencyGateModal gate={freeze} />)
         tapSupport()
         await waitFor(() => expect(mockCaptureException).toHaveBeenCalledWith(error, expect.anything()))
-        expect(screen.getByText('support@peanut.me')).toBeInTheDocument()
+        expect(screen.getByText('help@peanut.me')).toBeInTheDocument()
     })
 })
