@@ -33,7 +33,12 @@ const LEAD = `${SETUP_LEAD_CLASS} text-pretty`
 /** Copy keys under `setupRedesign.passkey` for each full failure screen; `settings` puts Open settings first. */
 type FailureCopy = { title: string; lead: string; steps?: readonly string[]; settings?: boolean; titleClass?: string }
 const FAILURE_COPY: Partial<Record<PasskeyScreenState, FailureCopy>> = {
-    'failed-android': { title: 'failedTitle', lead: 'failedLead', steps: ['android1', 'android2', 'android3'] },
+    'failed-android': {
+        title: 'failedTitle',
+        lead: 'failedLead',
+        steps: ['android1', 'android2', 'android3'],
+        settings: true,
+    },
     'failed-ios': { title: 'failedTitle', lead: 'failedLead', steps: ['ios1', 'ios2', 'ios3'] },
     'second-cancel': {
         title: 'secondCancelTitle',
@@ -206,7 +211,7 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
     } else if (failed) {
         const copy = FAILURE_COPY[state] as FailureCopy
         const passkeyText = (key: string) => t(`passkey.${key}` as Parameters<typeof t>[0])
-        // The pre-check screens send the person to Settings first; Try again checks the phone once more.
+        // These fail until the phone's settings change, so Settings goes first; Try again checks the phone once more.
         const footer: SetupScreenProps['footer'] = copy.settings
             ? {
                   primary: {

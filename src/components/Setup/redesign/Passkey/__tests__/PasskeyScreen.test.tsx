@@ -484,7 +484,7 @@ describe('03 Passkey — failure screens', () => {
         deviceType: 'ios',
     })
 
-    it('C-49 android setup: title, lead, three steps in order, Try again, support; passkey_help:open once per opening', async () => {
+    it('C-49 android setup: title, lead, three steps in order, Open settings before Try again, support; passkey_help:open once per opening', async () => {
         const view = show(androidSetup())
         await flush()
         expect(setupState()).toBe('failed-android')
@@ -492,7 +492,9 @@ describe('03 Passkey — failure screens', () => {
         expect(screen.getByText(loose(P('failedLead')), { normalizer: loose })).toBeInTheDocument()
         expect(screen.getByRole('list').tagName).toBe('OL')
         expect(listItems().map(loose)).toEqual([P('android1'), P('android2'), P('android3')].map(loose))
-        expect(button(msg('setupRedesign.common.retry'))).toBeEnabled()
+        const settings = button(P('openSettings'))
+        const retry = button(msg('setupRedesign.common.retry'))
+        expect(settings.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(bodyText().replace(/\u00a0/g, ' ')).toContain(loose(msg('setupRedesign.common.support')))
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -514,9 +516,12 @@ describe('03 Passkey — failure screens', () => {
         expect(P('ios3')).toMatch(/Face\u00a0ID/)
     })
 
-    it('C-51 on a failed screen: Try again retries, support links out, Back closes the screen and keeps the step', async () => {
+    it('C-51 on the Android setup screen: Open settings opens them, Try again retries, support links out, Back closes the screen and keeps the step', async () => {
         const view = show(androidSetup())
         await flush()
+        fireEvent.click(button(P('openSettings')))
+        expect(mockPasskey.openSettings).toHaveBeenCalledTimes(1)
+        expect(mockPasskey.retryFromHelp).not.toHaveBeenCalled()
         fireEvent.click(button(msg('setupRedesign.common.retry')))
         expect(mockPasskey.retryFromHelp).toHaveBeenCalledTimes(1)
         const support = screen.getByRole('link', {
@@ -527,6 +532,7 @@ describe('03 Passkey — failure screens', () => {
         await back()
         expect(controls()).toEqual([
             'passkey_help:open',
+            'passkey_settings:tap',
             'passkey_help_retry:tap',
             'passkey_help_support:tap',
             'back:tap',

@@ -585,7 +585,7 @@ export function useSignupPasskey(username: string) {
             setIsHelpOpen(false)
             void claim()
         },
-        /** The pre-check screens' "Open settings": the phone's security settings, where a screen lock is set. */
+        /** "Open settings" on the Android screens: the phone's security settings, where a screen lock is set. */
         openSettings: () => {
             void openPasskeySettings().catch((error: unknown) => {
                 Sentry.captureException(error, { tags: { error_type: 'passkey_settings_open_failed' } })
