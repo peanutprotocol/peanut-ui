@@ -78,6 +78,12 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(model({ claimsEnabled: false }).slotsLeft).toBeUndefined()
     })
 
+    it('counts an account still in review as a slot taken', () => {
+        const inReview = e('setting_up', { inReview: true })
+        expect(model({ report: report({ USD: inReview }) }).slotsLeft).toBe(1)
+        expect(model({ report: report({ USD: inReview, EUR: inReview }) }).slotsLeft).toBeUndefined()
+    })
+
     it('lists every bank currency under one heading, USD and EUR first', () => {
         expect(model({}).mine.map((row) => row.currency)).toEqual(['USD', 'EUR', 'GBP', 'MXN', 'COP'])
     })
