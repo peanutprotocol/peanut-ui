@@ -123,8 +123,9 @@ export function AccountsDrawer({
             />
         )
     }
-    const group = (title: ReactNode, rows: ReactNode, trailing?: ReactNode) => (
+    const group = (title: ReactNode, rows: ReactNode, trailing?: ReactNode, intro?: ReactNode) => (
         <Section title={title} trailing={trailing}>
+            {intro}
             <Card position="solo" className="divide-y divide-dashed divide-border-default px-4 py-0">
                 {rows}
             </Card>
@@ -159,13 +160,17 @@ export function AccountsDrawer({
                                 className="relative inline-flex items-center after:absolute after:-inset-3.5"
                             >
                                 <Icon name="question-mark" size={16} />
-                            </button>
+                            </button>,
+                            // before the first Set up: it opens the account at once (Dec 19 China wave)
+                            model.slotsLeft !== undefined && (
+                                <p
+                                    className="text-body-s text-foreground-secondary"
+                                    data-testid="verification-accounts-limit"
+                                >
+                                    {tRoot('depositAccounts.list.accountLimitNotice', { left: model.slotsLeft })}
+                                </p>
+                            )
                         )}
-                    {model.slotsLeft !== undefined && (
-                        <p className="text-body-m text-foreground-secondary" data-testid="verification-accounts-limit">
-                            {tRoot('depositAccounts.list.accountLimitNotice', { left: model.slotsLeft })}
-                        </p>
-                    )}
                     {(model.transfers.length > 0 || model.arsPay || model.pixSend) &&
                         group(t('transfersTitle'), [
                             ...model.transfers.map((row) => (
