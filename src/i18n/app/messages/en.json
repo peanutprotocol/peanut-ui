@@ -1600,9 +1600,8 @@
         "split": {
             "label": "Split between",
             "people": "{count, plural, one {# person} other {# people}}",
-            "choose": "Choose",
-            "triggerLabel": "Split between: {people}",
-            "note": "Bill ${bill}, ${share} each"
+            "shares": "${bill} bill, ${share} each",
+            "partOfBill": "${amount} of the ${bill} bill"
         },
         "bankInstructions": {
             "title": "Accept bank transfer",

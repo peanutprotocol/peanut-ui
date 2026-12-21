@@ -11,10 +11,13 @@ import { normalizeMerchantName } from './transaction-details.utils'
  * takes several payers.
  */
 
-/** The payer and one friend: the count "Split this bill" opens with. */
-export const DEFAULT_SPLIT_PEOPLE = 2
-/** The largest count the request screen offers; a bigger group types the amount. */
-export const MAX_SPLIT_PEOPLE = 10
+/** The payer and one friend: the split a bill opens with. */
+const DEFAULT_SPLIT_PEOPLE = 2
+/**
+ * The largest group with a stop on the slider. The stops for more people sit
+ * under a finger's width apart, so a bigger group types the amount.
+ */
+const MAX_SPLIT_PEOPLE = 5
 
 /** What a receipt calls a payment whose merchant is unknown: a placeholder, not a name. */
 const UNNAMED_MERCHANTS = ['Card payment', 'Merchant']
@@ -43,7 +46,8 @@ function shareableMerchant(merchantName?: string | null): string | null {
 
 /**
  * Build the `/request` deep link for the "Split this bill" CTA. The request
- * screen reads `bill`, `people` and `merchant` from the query.
+ * screen reads `bill` and `merchant` from the query, and adds `amount` once the
+ * requester moves off the opening split.
  *
  * Rules baked in (each had a real bug):
  *  - Omit `merchant` for the "Card payment" and "Merchant" fallbacks so the
@@ -62,22 +66,16 @@ export function buildSplitBillRequestUrl(bill: number | bigint | string, merchan
     // so a stray "-15" can't seed `/request?bill=-15`. Done on the string form
     // to stay exact for bigint/string inputs.
     const positiveBill = String(bill).replace(/^-/, '')
-    return `/request?bill=${encodeURIComponent(positiveBill)}&people=${DEFAULT_SPLIT_PEOPLE}${merchantParam}`
+    return `/request?bill=${encodeURIComponent(positiveBill)}${merchantParam}`
 }
 
-/** The bill in whole cents, rounded half-up, or null when it is not a positive amount. */
-export function billToCents(bill: string | null): number | null {
-    const match = bill ? /^(\d*)(?:\.(\d*))?$/.exec(bill) : null
+/** An amount in whole cents, rounded half-up, or null when it is not a positive amount. */
+export function amountToCents(amount: string | null): number | null {
+    const match = amount ? /^(\d*)(?:\.(\d*))?$/.exec(amount) : null
     if (!match) return null
     const fraction = (match[2] ?? '').padEnd(3, '0')
     const cents = Number(match[1] || '0') * 100 + Number(fraction.slice(0, 2)) + (Number(fraction[2]) >= 5 ? 1 : 0)
     return Number.isSafeInteger(cents) && cents > 0 ? cents : null
-}
-
-/** The counts a bill can be split between: 2 up to MAX_SPLIT_PEOPLE, and never so many that a share is 0. */
-export function splitPeopleOptions(billCents: number): number[] {
-    const most = Math.min(MAX_SPLIT_PEOPLE, billCents)
-    return Array.from({ length: Math.max(0, most - 1) }, (_, i) => i + 2)
 }
 
 /** One person's equal share in cents, rounded down: the requester absorbs the leftover cents. */
@@ -88,6 +86,27 @@ export function splitShareCents(billCents: number, people: number): number {
 /** What the request asks for, in cents: the shares of everyone but the requester. */
 export function splitRequestCents(billCents: number, people: number): number {
     return splitShareCents(billCents, people) * (people - 1)
+}
+
+/** An equal split on the slider: how many people, and what the request then asks for. */
+export interface SplitStop {
+    people: number
+    requestCents: number
+}
+
+/**
+ * The equal splits of a bill, from 2 people up, each asking for more than the
+ * one before. Shares round down, so on a bill of a few cents a larger group
+ * can ask for the same or less: those have no position of their own, and
+ * neither has a split whose share is 0.
+ */
+export function splitStops(billCents: number): SplitStop[] {
+    const stops: SplitStop[] = []
+    for (let people = DEFAULT_SPLIT_PEOPLE; people <= MAX_SPLIT_PEOPLE; people++) {
+        const requestCents = splitRequestCents(billCents, people)
+        if (requestCents > (stops.at(-1)?.requestCents ?? 0)) stops.push({ people, requestCents })
+    }
+    return stops
 }
 
 /** Cents as the text the amount field holds: "15", "15.50". */

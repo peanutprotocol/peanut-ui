@@ -80,7 +80,7 @@ test('a double tap on Split this bill navigates once', () => {
     fireEvent.click(split)
     fireEvent.click(split)
     expect(mockPush).toHaveBeenCalledTimes(1)
-    expect(mockPush).toHaveBeenCalledWith('/request?bill=1&people=2&merchant=Shop')
+    expect(mockPush).toHaveBeenCalledWith('/request?bill=1&merchant=Shop')
 })
 
 // A person's name paid by Pix key stays out of the URL (analytics records it)
@@ -90,7 +90,7 @@ test('Split this bill after a Pix key payment leaves the payee name out', () => 
     mockPaidTo = 'Jane Doe'
     renderWithIntl(<QrPaySuccessView />)
     fireEvent.click(screen.getByRole('button', { name: /split this bill/i }))
-    expect(mockPush).toHaveBeenCalledWith('/request?bill=1&people=2')
+    expect(mockPush).toHaveBeenCalledWith('/request?bill=1')
 })
 
 // the provider names the payee whatever it likes when the owner lookup failed
@@ -99,7 +99,7 @@ test('Split this bill after a Pix key payment with no owner found leaves the pay
     mockPaidTo = 'Jane Doe'
     renderWithIntl(<QrPaySuccessView />)
     fireEvent.click(screen.getByRole('button', { name: /split this bill/i }))
-    expect(mockPush).toHaveBeenCalledWith('/request?bill=1&people=2')
+    expect(mockPush).toHaveBeenCalledWith('/request?bill=1')
 })
 
 test('Split this bill records one receipt action tap from the success screen (TASK-24141)', () => {

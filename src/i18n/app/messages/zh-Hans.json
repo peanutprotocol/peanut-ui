@@ -1600,9 +1600,8 @@
         "split": {
             "label": "分摊人数",
             "people": "{count} 人",
-            "choose": "请选择",
-            "triggerLabel": "分摊人数：{people}",
-            "note": "账单 ${bill}，每人 ${share}"
+            "shares": "账单 ${bill}，每人 ${share}",
+            "partOfBill": "账单 ${bill} 中的 ${amount}"
         },
         "bankInstructions": {
             "title": "接受银行转账",

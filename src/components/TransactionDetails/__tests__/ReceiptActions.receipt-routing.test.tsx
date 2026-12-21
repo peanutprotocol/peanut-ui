@@ -214,13 +214,13 @@ describe('ReceiptActions hierarchy (TASK-22452, TASK-24141)', () => {
 
         expect(screen.getByTestId('more-actions-drawer')).toHaveAttribute('data-open', 'false')
         expect(mockPush).toHaveBeenCalledTimes(1)
-        expect(mockPush).toHaveBeenCalledWith('/request?bill=10&people=2&merchant=recipient')
+        expect(mockPush).toHaveBeenCalledWith('/request?bill=10&merchant=recipient')
     })
 
     test.each([
-        ['a merchant', { userName: 'Corner Cafe' }, '/request?bill=10&people=2&merchant=Corner%20Cafe'],
-        ['a Pix key owner', { userName: 'Jane Doe', nameDetail: 'jane@example.com' }, '/request?bill=10&people=2'],
-        ['a bare key for a name', { userName: '+5511999999999' }, '/request?bill=10&people=2'],
+        ['a merchant', { userName: 'Corner Cafe' }, '/request?bill=10&merchant=Corner%20Cafe'],
+        ['a Pix key owner', { userName: 'Jane Doe', nameDetail: 'jane@example.com' }, '/request?bill=10'],
+        ['a bare key for a name', { userName: '+5511999999999' }, '/request?bill=10'],
     ])('Split this bill on a payment to %s opens the exact link', (_, names, url) => {
         renderActions({ ...transaction('QR_PAY'), ...names }, vm())
         fireEvent.click(screen.getByText('actions.splitBill'))
@@ -265,7 +265,7 @@ describe('ReceiptActions hierarchy (TASK-22452, TASK-24141)', () => {
         expect(menuRows()).toEqual(['more-action-share-pdf', 'more-action-download', 'more-action-support'])
 
         fireEvent.click(split)
-        expect(mockPush).toHaveBeenCalledWith('/request?bill=10&people=2&merchant=recipient')
+        expect(mockPush).toHaveBeenCalledWith('/request?bill=10&merchant=recipient')
     })
 
     test('a receipt waiting for a send or request decision never offers the link', () => {

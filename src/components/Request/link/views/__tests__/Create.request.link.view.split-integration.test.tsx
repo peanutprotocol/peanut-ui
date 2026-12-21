@@ -1,6 +1,6 @@
 /**
- * CreateRequestLinkView with the real hook and the real AmountInput: the split
- * count, the amount field and the url state agree through every edit
+ * CreateRequestLinkView with the real hook and the real AmountInput: the slider,
+ * the amount field, the line below and the url state agree through every edit
  * (TASK-25900). Only the wallet, the session and the network are mocked.
  */
 import { IntlWrapper } from '@/test-utils/intl'
@@ -32,7 +32,8 @@ jest.mock('@/context/loadingStates.context', () => ({
     loadingStateContext: jest.requireActual('react').createContext({ setLoadingState: jest.fn() }),
 }))
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: jest.fn() }) }))
-jest.mock('@/services/requests', () => ({ requestsApi: {} }))
+const mockCreate = jest.fn()
+jest.mock('@/services/requests', () => ({ requestsApi: { create: () => mockCreate() } }))
 jest.mock('@/constants/zerodev.consts', () => ({
     PEANUT_WALLET_CHAIN: { id: 42161 },
     PEANUT_WALLET_TOKEN: '0xusdc',
@@ -47,16 +48,20 @@ jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({
 import { CreateRequestLinkView } from '../Create.request.link.view'
 
 const field = () => screen.getByTestId('amount-input') as HTMLInputElement
-const count = () => screen.getByTestId('request-split-people')
-const pick = async (name: string) => {
-    fireEvent.click(count())
-    await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name }))
-    })
-}
+const slider = () => screen.getByRole('slider', { name: 'Split between' })
+const line = () => screen.getByTestId('request-split').textContent
+const type = (value: string) => fireEvent.change(field(), { target: { value } })
+const press = (key: string) => fireEvent.keyDown(slider(), { key })
+/** field, slider position, what the thumb says, line */
+const state = () => [
+    field().value,
+    Math.round(Number(slider().getAttribute('aria-valuenow'))),
+    slider().getAttribute('aria-valuetext'),
+    line(),
+]
 
-it('keeps the count and the amount in step through typing, picking and a refused paste', async () => {
-    const Url = withNuqsTestingAdapter({ searchParams: '?bill=30&people=2', hasMemory: true })
+const renderView = (searchParams: string) => {
+    const Url = withNuqsTestingAdapter({ searchParams, hasMemory: true })
     render(
         <Url>
             <IntlWrapper>
@@ -64,23 +69,76 @@ it('keeps the count and the amount in step through typing, picking and a refused
             </IntlWrapper>
         </Url>
     )
+}
+
+it('opens at 2 people with a mark at each stop', () => {
+    renderView('?bill=30')
+    expect(state()).toEqual(['15', 50, '2 people', '$30 bill, $15 each'])
+    expect(document.querySelectorAll('[data-slot="slider-stop"]')).toHaveLength(4)
+})
+
+it('the arrow keys go from stop to stop, and the ends are nothing and the whole bill', () => {
+    renderView('?bill=30')
+    press('ArrowRight')
+    expect(state()).toEqual(['20', 67, '3 people', '$30 bill, $10 each'])
+    press('ArrowRight')
+    expect(state()).toEqual(['22.50', 75, '4 people', '$30 bill, $7.50 each'])
+    press('ArrowRight')
+    expect(state()).toEqual(['24', 80, '5 people', '$30 bill, $6 each'])
+    press('ArrowRight')
+    expect(state()).toEqual(['30', 100, '$30', '$30 of the $30 bill'])
+    press('ArrowLeft')
+    expect(state()[2]).toBe('5 people')
+    press('Home')
+    expect(state()).toEqual(['0', 0, '$0', '$0 of the $30 bill'])
+})
+
+it('a stop gives the exact shares of a bill that does not divide', () => {
+    renderView('?bill=10.01')
+    expect(state()).toEqual(['5', 50, '2 people', '$10.01 bill, $5 each'])
+    press('ArrowRight')
+    expect(state()).toEqual(['6.66', 67, '3 people', '$10.01 bill, $3.33 each'])
+})
+
+it('a typed amount moves the slider, from any position', () => {
+    renderView('?bill=30')
+    type('12')
+    expect(state()).toEqual(['12', 40, '$12', '$12 of the $30 bill'])
+    type('21')
+    expect(state()).toEqual(['21', 70, '$21', '$21 of the $30 bill'])
+    // a group of 10
+    type('27')
+    expect(state()).toEqual(['27', 90, '$27', '$27 of the $30 bill'])
+    type('20')
+    expect(state()[2]).toBe('3 people')
+    type('45')
+    expect(state()).toEqual(['45', 100, '$45', '$45 of the $30 bill'])
+    press('ArrowLeft')
+    expect(state()[2]).toBe('5 people')
+})
+
+it('a paste the field refuses names no group', () => {
+    renderView('?bill=30')
+    type('€12')
+    expect(state()).toEqual(['', 0, '$0', '$0 of the $30 bill'])
+    press('ArrowRight')
+    expect(state()[2]).toBe('2 people')
+})
+
+it('locks the field and the slider while the request is being created', async () => {
+    mockCreate.mockReturnValue(new Promise(() => {}))
+    renderView('?bill=30')
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Create request' }))
+    })
+    expect(field()).toBeDisabled()
+    expect(slider()).toHaveAttribute('data-disabled')
+    press('ArrowRight')
     expect(field()).toHaveValue('15')
-    expect(count()).toHaveTextContent('2 people')
+})
 
-    fireEvent.change(field(), { target: { value: '12' } })
-    expect(field()).toHaveValue('12')
-    expect(count()).toHaveTextContent('Choose')
-
-    await pick('3 people')
-    expect(field()).toHaveValue('20')
-    expect(count()).toHaveTextContent('3 people')
-
-    // euros in a dollar field: the field refuses them and empties
-    fireEvent.change(field(), { target: { value: '€12' } })
-    expect(field()).toHaveValue('')
-    expect(count()).toHaveTextContent('Choose')
-
-    await pick('2 people')
-    expect(field()).toHaveValue('15')
-    expect(count()).toHaveTextContent('2 people')
+it('a request that is no split has no slider', () => {
+    renderView('?amount=30')
+    expect(field()).toHaveValue('30')
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument()
 })

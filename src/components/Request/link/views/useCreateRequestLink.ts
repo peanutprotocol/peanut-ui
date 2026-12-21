@@ -32,16 +32,15 @@ import * as Sentry from '@sentry/nextjs'
 import * as peanutInterfaces from '@/interfaces/peanut-sdk-types'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
-import { parseAsInteger, parseAsString, useQueryStates } from 'nuqs'
+import { parseAsString, useQueryStates } from 'nuqs'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { payLinkUrl, shareableUrl } from '@/utils/url.utils'
 import { parseAsAmount } from '@/utils/amount-param'
 import {
-    billToCents,
+    amountToCents,
     centsToAmountText,
-    splitPeopleOptions,
-    splitRequestCents,
     splitShareCents,
+    splitStops,
 } from '@/components/TransactionDetails/splitBill.utils'
 import { requestAmountFromInput, toApiAmount, usdEquivalent, type AmountInputSides } from '../requestCurrency'
 
@@ -63,15 +62,14 @@ export const useCreateRequestLink = () => {
     // read once (a prefilled link); `currency` is the requester's live
     // choice, so a reload or a shared link keeps it. No `currency` means USD,
     // which is what every link made before the field existed means.
-    // `bill` and `people` are the "Split this bill" deep link: the bill the
-    // requester paid and how many people share it (splitBill.utils). The
-    // count is live too, so a reload keeps the selection.
-    const [{ amount: paramsAmount, merchant, currency: paramsCurrency, bill, people }, setQuery] = useQueryStates({
+    // `bill` is the "Split this bill" deep link: the dollar bill the requester
+    // paid (splitBill.utils). While it is there, `amount` follows the field, so
+    // a reload keeps a split picked on the slider or an amount typed over it.
+    const [{ amount: paramsAmount, merchant, currency: paramsCurrency, bill }, setQuery] = useQueryStates({
         amount: parseAsString,
         merchant: parseAsString,
         currency: parseAsString,
         bill: parseAsAmount,
-        people: parseAsInteger,
     })
     const currency = toSupportedExchangeCurrency(paramsCurrency) ?? 'USD'
     // Sanitize amount and limit to 2 decimal places
@@ -80,20 +78,21 @@ export const useCreateRequestLink = () => {
         return formatTokenAmount(paramsAmount, 2) ?? ''
     }, [paramsAmount])
     const merchantComment = merchant ? t('billSplitFor', { merchant }) : null
-    const billCents = useMemo(() => billToCents(bill), [bill])
-    const splitOptions = useMemo(() => (billCents ? splitPeopleOptions(billCents) : []), [billCents])
     // The bill is in dollars, so only a dollar request has a split: in another
-    // currency the same number would ask for a different amount. A count the
-    // bill cannot be split by (a hand-edited url) selects nothing.
-    const splitPeople = currency === 'USD' && people !== null && splitOptions.includes(people) ? people : null
+    // currency the same number would ask for a different amount.
+    const billCents = useMemo(() => (currency === 'USD' ? amountToCents(bill) : null), [bill, currency])
+    const stops = useMemo(() => (billCents ? splitStops(billCents) : []), [billCents])
 
     // Core state
-    // What the requester typed, in `currency`. A split link starts at the
-    // friends' shares; an amount typed over it is not in the url, so a reload
-    // after typing starts empty with no count selected.
-    const [requestAmount, setRequestAmount] = useState<string>(() =>
-        billCents && splitPeople ? centsToAmountText(splitRequestCents(billCents, splitPeople)) : sanitizedAmount
-    )
+    // What the requester typed, in `currency`. A split link opens at the first
+    // stop, and `amount` beside a bill is dollars, never another currency.
+    const [requestAmount, setRequestAmount] = useState<string>(() => {
+        if (!bill) return sanitizedAmount
+        if (!stops.length) return ''
+        if (paramsAmount === null) return centsToAmountText(stops[0].requestCents)
+        const cents = amountToCents(paramsAmount)
+        return cents ? centsToAmountText(cents) : ''
+    })
     // `exchangeRate` is units of `currency` per dollar.
     const { exchangeRate: liveRate } = useExchangeRate({
         sourceCurrency: 'USD',
@@ -256,7 +255,9 @@ export const useCreateRequestLink = () => {
                     chainId: PEANUT_WALLET_CHAIN.id.toString(),
                     // For a non-USD request this is the client's estimate. The
                     // API ignores it and prices `requestedAmount` itself.
-                    tokenAmount: tokenValue || undefined,
+                    // Zero (the slider's left end) is an open request, as the
+                    // created screen says.
+                    tokenAmount: Number(tokenValue) > 0 ? tokenValue : undefined,
                     recipientAddress,
                     tokenAddress: PEANUT_WALLET_TOKEN,
                     tokenDecimals: PEANUT_WALLET_TOKEN_DECIMALS.toString(),
@@ -417,42 +418,31 @@ export const useCreateRequestLink = () => {
             // re-rendered as "100.5", a new FX rate. Treating those as edits
             // dropped the created request off the screen, and the Create button
             // that came back made a duplicate.
-            if (requestId) return
-            // the field can empty without typing (a refused paste): no count is left either
-            if (!value && splitPeople !== null) void setQuery({ people: null })
-            setRequestAmount(value || '')
+            // The same goes while the create is in flight: the screen that
+            // follows shows this amount, not the one the API was sent.
+            if (requestId || isCreatingLink) return
+            const next = value || ''
+            // only a change: the field reports its opening amount too
+            if (stops.length && next !== requestAmount) void setQuery({ amount: next || null })
+            setRequestAmount(next)
         },
-        [requestId, splitPeople, setQuery]
+        [requestId, isCreatingLink, stops, requestAmount, setQuery]
     )
 
-    // A new count sets the amount to the friends' shares, over anything typed.
-    const handleSplitPeopleChange = useCallback(
-        (next: number) => {
-            if (requestId || isCreatingLink || !billCents || !splitOptions.includes(next)) return
-            void setQuery({ people: next })
-            setRequestAmount(centsToAmountText(splitRequestCents(billCents, next)))
-        },
-        [requestId, isCreatingLink, billCents, splitOptions, setQuery]
-    )
-
-    // A typed amount wins over the split: no count is selected any more, so
-    // the row never claims a split the amount no longer is.
-    const handleAmountTyped = useCallback(() => {
-        if (splitPeople !== null) void setQuery({ people: null })
-    }, [splitPeople, setQuery])
-
-    const split = useMemo(
-        () =>
-            billCents && splitOptions.length > 0 && currency === 'USD'
-                ? {
-                      people: splitPeople,
-                      options: splitOptions,
-                      billCents,
-                      shareCents: splitPeople ? splitShareCents(billCents, splitPeople) : null,
-                  }
-                : null,
-        [billCents, splitOptions, splitPeople, currency]
-    )
+    // Everything the split shows is read off the amount, so the count can
+    // never name a split the amount is not.
+    const split = useMemo(() => {
+        if (!billCents || !stops.length) return null
+        const amountCents = amountToCents(requestAmount) ?? 0
+        const people = stops.find((stop) => stop.requestCents === amountCents)?.people ?? null
+        return {
+            billCents,
+            stops,
+            amountCents,
+            people,
+            shareCents: people && splitShareCents(billCents, people),
+        }
+    }, [billCents, stops, requestAmount])
 
     // Both sides of the amount field, for a requester who swapped it to type
     // dollars — see `requestAmountFromInput`.
@@ -469,12 +459,12 @@ export const useCreateRequestLink = () => {
             if (!next || requestId || isCreatingLink) return
             setErrorState({ showError: false, errorMessage: '' })
             if (next === currency) return
-            // The split ends with the dollars it was in, and its amount with
-            // it. A typed amount is the requester's own and stays.
-            if (splitPeople !== null) setRequestAmount('')
-            void setQuery({ currency: next === 'USD' ? null : next, bill: null, people: null })
+            // The bill and every amount set against it are dollars, so they end
+            // with them.
+            if (bill) setRequestAmount('')
+            void setQuery({ currency: next === 'USD' ? null : next, ...(bill && { bill: null, amount: null }) })
         },
-        [requestId, isCreatingLink, currency, splitPeople, setQuery]
+        [requestId, isCreatingLink, currency, bill, setQuery]
     )
 
     // The requester's own account currencies lead the picker: a request in the
@@ -560,8 +550,6 @@ export const useCreateRequestLink = () => {
         setBankInstructionsShared: handleBankInstructionsSharedChange,
         handleRequestAmountChange,
         handleAmountInputChange,
-        handleAmountTyped,
-        handleSplitPeopleChange,
         handleCurrencyChange,
         handleAttachmentOptionsChange,
         handleTokenAmountSubmit,

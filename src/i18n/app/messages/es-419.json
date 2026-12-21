@@ -1600,9 +1600,8 @@
         "split": {
             "label": "Dividir entre",
             "people": "{count, plural, one {# persona} other {# personas}}",
-            "choose": "Elegir",
-            "triggerLabel": "Dividir entre: {people}",
-            "note": "Cuenta de ${bill}, ${share} por persona"
+            "shares": "Cuenta de ${bill}, ${share} por persona",
+            "partOfBill": "${amount} de la cuenta de ${bill}"
         },
         "bankInstructions": {
             "title": "Aceptar transferencia bancaria",

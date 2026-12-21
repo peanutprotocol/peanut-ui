@@ -1,11 +1,11 @@
 'use client'
 
 import { DataRow } from '@/components/0_Bruddle/DataRow'
+import { Icon } from '@/components/Global/Icons/Icon'
 import CurrencySelect from '@/components/LandingPage/CurrencySelect'
 import countryCurrencyMappings, { getFlagUrl } from '@/constants/countryCurrencyMapping'
 import Image from 'next/image'
 import { useLocale, useTranslations } from 'next-intl'
-import { RequestRowTrigger } from './RequestRowTrigger'
 
 /**
  * The currency a request is asked in.
@@ -50,9 +50,11 @@ export function RequestCurrencyPicker({
                         label={t('currency.select')}
                         locale={locale}
                         trigger={
-                            <RequestRowTrigger
+                            <button
+                                type="button"
                                 disabled={disabled}
                                 aria-label={t('currency.triggerLabel', { currency })}
+                                className="flex min-h-11 items-center gap-2 text-body-m-semibold text-foreground-primary focus-visible:outline-[3px] focus-visible:outline-action-focus disabled:text-foreground-secondary"
                             >
                                 {flagCode && (
                                     <Image
@@ -64,7 +66,8 @@ export function RequestCurrencyPicker({
                                     />
                                 )}
                                 {currency}
-                            </RequestRowTrigger>
+                                <Icon name="chevron-down" className="text-foreground-secondary" size={16} />
+                            </button>
                         }
                     />
                 }

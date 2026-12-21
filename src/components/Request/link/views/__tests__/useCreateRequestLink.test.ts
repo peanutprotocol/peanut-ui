@@ -11,11 +11,11 @@ import { createElement, type ReactNode } from 'react'
 const NuqsAdapter = withNuqsTestingAdapter({ searchParams: '' })
 const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(NuqsAdapter, null, createElement(IntlWrapper, null, children))
-// The split-bill CTA opens `?bill=&people=2&merchant=` (buildSplitBillRequestUrl).
+// The split-bill CTA opens `?bill=&merchant=` (buildSplitBillRequestUrl).
 // A dedicated wrapper carries those into the hook via the same nuqs adapter.
 const splitBillWrapper = ({ children }: { children: ReactNode }) =>
     createElement(
-        withNuqsTestingAdapter({ searchParams: '?bill=50&people=2&merchant=Tigers%20%26%20Lions' }),
+        withNuqsTestingAdapter({ searchParams: '?bill=50&merchant=Tigers%20%26%20Lions' }),
         null,
         createElement(IntlWrapper, null, children)
     )
@@ -719,187 +719,117 @@ describe('useCreateRequestLink', () => {
     // TASK-25900: "Split this bill" opens at equal shares. The requester
     // already paid, so the request is the shares of everyone else.
     describe('the split-bill deep link', () => {
-        it('opens at half the bill with two people selected', () => {
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper('?bill=30&people=2&merchant=Corner%20Cafe'),
-            })
+        const open = (search: string, onUrlUpdate?: OnUrlUpdateFunction) =>
+            renderHook(() => useCreateRequestLink(), { wrapper: splitWrapper(search, onUrlUpdate) }).result
+        const lastUrl = (onUrlUpdate: jest.Mock) => onUrlUpdate.mock.lastCall?.[0].queryString
+
+        it('opens at half the bill, the 2 people stop', () => {
+            const result = open('?bill=30&merchant=Corner%20Cafe')
             expect(result.current.requestAmount).toBe('15')
-            expect(result.current.tokenValue).toBe('15')
-            expect(result.current.split).toEqual({
+            expect(result.current.split).toMatchObject({
                 people: 2,
-                options: [2, 3, 4, 5, 6, 7, 8, 9, 10],
                 billCents: 3000,
+                amountCents: 1500,
                 shareCents: 1500,
             })
+            expect(result.current.split?.stops.map((stop) => stop.people)).toEqual([2, 3, 4, 5])
             expect(result.current.attachmentOptions.message).toBe('Bill split for Corner Cafe')
         })
 
-        it('a new count sets the amount and keeps the count in the url', async () => {
+        it('names the group whose share the amount is, and none between stops', async () => {
             const onUrlUpdate = jest.fn()
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper('?bill=30&people=2', onUrlUpdate),
-            })
-            act(() => {
-                result.current.handleSplitPeopleChange(3)
-            })
-            expect(result.current.requestAmount).toBe('20')
+            const result = open('?bill=30', onUrlUpdate)
+            act(() => result.current.handleRequestAmountChange('20'))
             expect(result.current.split).toMatchObject({ people: 3, shareCents: 1000 })
-            await waitFor(() =>
-                expect(onUrlUpdate).toHaveBeenLastCalledWith(
-                    expect.objectContaining({ queryString: '?bill=30&people=3' })
-                )
-            )
+            await waitFor(() => expect(lastUrl(onUrlUpdate)).toBe('?bill=30&amount=20'))
+
+            act(() => result.current.handleRequestAmountChange('12'))
+            expect(result.current.split).toMatchObject({ people: null, shareCents: null, amountCents: 1200 })
+            await waitFor(() => expect(lastUrl(onUrlUpdate)).toBe('?bill=30&amount=12'))
         })
 
-        it('keeps the count across a reload', () => {
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper('?bill=30&people=4'),
-            })
-            expect(result.current.requestAmount).toBe('22.50')
-            expect(result.current.split).toMatchObject({ people: 4, shareCents: 750 })
+        it('the field reporting its opening amount writes no url', async () => {
+            const onUrlUpdate = jest.fn()
+            const result = open('?bill=30', onUrlUpdate)
+            await act(async () => result.current.handleRequestAmountChange('15'))
+            expect(onUrlUpdate).not.toHaveBeenCalled()
         })
 
-        // the requester absorbs the leftover cent
+        it('a request that is no split keeps its amount out of the url', async () => {
+            const onUrlUpdate = jest.fn()
+            const result = open('', onUrlUpdate)
+            await act(async () => result.current.handleRequestAmountChange('15'))
+            expect(onUrlUpdate).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            ['20', '20', 3],
+            ['12', '12', null],
+            ['12.5', '12.50', null],
+            ['1200', '1200', null],
+            ['0', '', null],
+            ['abc', '', null],
+        ])('a reload with amount=%s shows %s', (amount, shown, people) => {
+            const result = open(`?bill=30&amount=${amount}`)
+            expect(result.current.requestAmount).toBe(shown)
+            expect(result.current.split?.people).toBe(people)
+        })
+
         it('rounds a share down to the cent', () => {
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper('?bill=10&people=3'),
-            })
-            expect(result.current.requestAmount).toBe('6.66')
-            expect(result.current.split).toMatchObject({ shareCents: 333 })
+            const result = open('?bill=10&amount=6.66')
+            expect(result.current.split).toMatchObject({ people: 3, shareCents: 333 })
         })
 
-        it('a typed amount clears the count, and a count picked after it wins again', async () => {
-            const onUrlUpdate = jest.fn()
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper('?bill=30&people=2', onUrlUpdate),
-            })
-            act(() => {
-                result.current.handleAmountTyped()
-                result.current.handleRequestAmountChange('12')
-            })
-            expect(result.current.split).toMatchObject({ people: null, shareCents: null })
-            expect(result.current.requestAmount).toBe('12')
-            await waitFor(() =>
-                expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?bill=30' }))
-            )
-
-            act(() => {
-                result.current.handleSplitPeopleChange(2)
-            })
-            expect(result.current.requestAmount).toBe('15')
-            expect(result.current.split).toMatchObject({ people: 2 })
+        // a refused paste empties the field without typing
+        it('names no group over an empty amount', () => {
+            const result = open('?bill=30')
+            act(() => result.current.handleRequestAmountChange(''))
+            expect(result.current.split).toMatchObject({ people: null, amountCents: 0 })
         })
 
-        it('a reload after typing starts empty with no count selected', () => {
-            const { result } = renderHook(() => useCreateRequestLink(), { wrapper: splitWrapper('?bill=30') })
-            expect(result.current.requestAmount).toBe('')
-            expect(result.current.split).toMatchObject({ people: null })
-        })
-
-        it.each(['1', '11', 'two'])('selects nothing for people=%s', (people) => {
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper(`?bill=30&people=${people}`),
-            })
-            expect(result.current.requestAmount).toBe('')
-            expect(result.current.split).toMatchObject({ people: null })
-            act(() => {
-                result.current.handleSplitPeopleChange(11)
-            })
-            expect(result.current.requestAmount).toBe('')
-        })
-
-        // a share under a cent is never offered
-        it('offers a tiny bill only the counts that leave each person a cent', () => {
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper('?bill=0.03&people=2'),
-            })
-            expect(result.current.requestAmount).toBe('0.01')
-            expect(result.current.split).toMatchObject({ options: [2, 3] })
-        })
-
-        it('offers no split for a bill of one cent or a bill that is not an amount', () => {
-            for (const bill of ['0.01', '0', 'abc']) {
-                const { result } = renderHook(() => useCreateRequestLink(), {
-                    wrapper: splitWrapper(`?bill=${bill}&people=2`),
-                })
-                expect(result.current.split).toBeNull()
-                expect(result.current.requestAmount).toBe('')
-            }
-        })
-
-        // the bill is in dollars, so the count has nothing to split in another currency
-        it('offers no split on a request in another currency', () => {
-            mockExchangeRate = 0.8
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper('?bill=30&people=2&currency=EUR'),
-            })
+        it.each(['0.01', '0', 'abc'])('offers no split for bill=%s', (bill) => {
+            const result = open(`?bill=${bill}`)
             expect(result.current.split).toBeNull()
             expect(result.current.requestAmount).toBe('')
+        })
 
-            // back to dollars: no count selected over an empty amount
+        // the bill is in dollars: the same number would ask for another amount
+        it.each(['?bill=30&currency=EUR', '?bill=30&amount=20&currency=EUR'])('leaves no dollars in %s', (search) => {
+            mockExchangeRate = 0.8
+            const result = open(search)
+            expect(result.current.split).toBeNull()
+            expect(result.current.requestAmount).toBe('')
+        })
+
+        it.each(['?bill=30', '?bill=30&amount=12'])('a currency switch ends the split of %s', async (search) => {
+            mockExchangeRate = 0.8
+            const onUrlUpdate = jest.fn()
+            const result = open(search, onUrlUpdate)
             act(() => result.current.handleCurrencyChange('USD'))
-            expect(result.current.split).toBeNull()
-            expect(result.current.requestAmount).toBe('')
-        })
+            expect(result.current.split).not.toBeNull()
 
-        it('a switch to another currency ends the split and its amount', async () => {
-            mockExchangeRate = 0.8
-            const onUrlUpdate = jest.fn()
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper('?bill=30&people=2', onUrlUpdate),
-            })
             act(() => result.current.handleCurrencyChange('EUR'))
             expect(result.current.currency).toBe('EUR')
             expect(result.current.split).toBeNull()
             expect(result.current.requestAmount).toBe('')
-            await waitFor(() =>
-                expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?currency=EUR' }))
-            )
+            await waitFor(() => expect(lastUrl(onUrlUpdate)).toBe('?currency=EUR'))
         })
 
-        it('a switch keeps an amount typed over the split, and choosing dollars again keeps the split', () => {
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper('?bill=30&people=2'),
-            })
-            act(() => result.current.handleCurrencyChange('USD'))
-            expect(result.current.split).toMatchObject({ people: 2 })
-            expect(result.current.requestAmount).toBe('15')
-
-            act(() => {
-                result.current.handleAmountTyped()
-                result.current.handleRequestAmountChange('12')
-            })
-            act(() => result.current.handleCurrencyChange('EUR'))
-            expect(result.current.split).toBeNull()
-            expect(result.current.requestAmount).toBe('12')
-        })
-
-        it('clears the count when the amount empties without typing', () => {
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper('?bill=30&people=2'),
-            })
-            act(() => result.current.handleRequestAmountChange(''))
-            expect(result.current.split).toMatchObject({ people: null })
-        })
-
-        it('changes neither the count nor the currency while the create is in flight', async () => {
+        it('changes neither the amount nor the currency while the create is in flight', async () => {
             let answer: (value: unknown) => void = () => {}
             apiCreate.mockReturnValue(new Promise((resolve) => (answer = resolve)))
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper('?bill=30&people=2'),
-            })
+            const result = open('?bill=30')
             let created: Promise<unknown> = Promise.resolve()
             act(() => {
                 created = result.current.generateLink()
             })
             expect(result.current.isCreatingLink).toBe(true)
             act(() => {
-                result.current.handleSplitPeopleChange(3)
+                result.current.handleRequestAmountChange('20')
                 result.current.handleCurrencyChange('EUR')
             })
             expect(result.current.requestAmount).toBe('15')
             expect(result.current.currency).toBe('USD')
-            expect(result.current.split).toMatchObject({ people: 2 })
             await act(async () => {
                 answer({ uuid: 'req-1' })
                 await created
@@ -907,18 +837,20 @@ describe('useCreateRequestLink', () => {
         })
 
         it('creates the request for the friends’ shares', async () => {
-            const { result } = renderHook(() => useCreateRequestLink(), {
-                wrapper: splitWrapper('?bill=30&people=3'),
-            })
+            const result = open('?bill=30&amount=20')
             await act(async () => {
                 await result.current.generateLink()
             })
             expect(apiCreate).toHaveBeenCalledWith(expect.objectContaining({ tokenAmount: '20' }))
-            // the count is part of what the request was created with
-            act(() => {
-                result.current.handleSplitPeopleChange(2)
+        })
+
+        it('creates an open request at the left end of the slider', async () => {
+            const result = open('?bill=30')
+            act(() => result.current.handleRequestAmountChange('0'))
+            await act(async () => {
+                await result.current.generateLink()
             })
-            expect(result.current.requestAmount).toBe('20')
+            expect(apiCreate.mock.calls[0][0].tokenAmount).toBeUndefined()
         })
     })
 })
