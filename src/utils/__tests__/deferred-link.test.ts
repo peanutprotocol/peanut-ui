@@ -627,6 +627,31 @@ describe('buildDeferredPayload / parseDeferredPayload round-trip', () => {
         expect(playStoreUrlWithReferrer('x'.repeat(MAX_PLAY_REFERRER_LENGTH + 1))).not.toContain('&referrer=')
     })
 
+    it('trims a payload the Play referrer cannot hold instead of dropping the inviter and the badge campaign', () => {
+        const tag = 'x'.repeat(128)
+        stashInvite('alice', EInviteType.DIRECT)
+        saveToCookie('campaignTag', 'nita')
+        saveToCookie(SIGNUP_ATTRIBUTION_COOKIE, {
+            schemaVersion: '1',
+            journeyId: '33333333-3333-4333-8333-333333333333',
+            platform: 'web',
+            analyticsState: 'enabled',
+            captureMethod: 'browser',
+            firstTouch: { occurredAt: new Date().toISOString(), utmSource: 'meta', utmCampaign: 'launch' },
+            lastTouch: { occurredAt: new Date().toISOString(), utmSource: tag, utmContent: tag, referrerHost: tag },
+        })
+        const referrerOf = (payload: string) => new URL(playStoreUrlWithReferrer(payload)).searchParams.get('referrer')!
+
+        // the uncapped iOS hand-off, opened on Android
+        const uncapped = referrerOf(buildDeferredPayload('/home', undefined, 'ios'))
+        expect(encodeURIComponent(uncapped).length).toBeLessThanOrEqual(MAX_PLAY_REFERRER_LENGTH)
+        expect(parseDeferredPayload(uncapped)).toMatchObject({ invite: 'alice', badgeCampaigns: ['nita'] })
+
+        // a tag we never write goes before anything the app reads
+        const tagged = referrerOf(`pnutdl=1&invite=alice&dest=%2Fsend&utm_id=${'x'.repeat(MAX_PLAY_REFERRER_LENGTH)}`)
+        expect(parseDeferredPayload(tagged)).toEqual({ invite: 'alice', dest: '/send' })
+    })
+
     it('round-trips a full payload including an encoded dest with query', () => {
         window.history.replaceState({}, '', '/es-419/some-page')
         stashInvite('abc123', EInviteType.DIRECT)

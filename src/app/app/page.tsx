@@ -34,6 +34,7 @@ import {
 } from '@/utils/deferred-link'
 import { storeForDevice, storeIcon, trackStoreClick } from '@/utils/migration.utils'
 import { captureSignupAttribution, hasMarketingTouch } from '@/utils/signup-attribution'
+import { stripAdClickIds } from '@/utils/ad-click-id-privacy'
 import { parseMarketingQrHandoff } from '@/features/marketing-qr/contract'
 import { marketingQrAnalyticsAllowed } from '@/features/marketing-qr/consent'
 import { bootstrapTrackedLinkEntry } from '@/features/tracked-links/bootstrap'
@@ -98,7 +99,7 @@ export default function SmartStoreRedirect() {
                     // Registered QR links still offer the stores when a handoff cannot be built.
                 }
             }
-        } else if (parsed) setPayload(new URLSearchParams(search).toString())
+        } else if (parsed) setPayload(new URLSearchParams(stripAdClickIds(search)).toString())
         else if (!isNativeBridge() && marketingQrAnalyticsAllowed() && hasMarketingTouch()) {
             // Without a hand-off, an ad campaign in utm_* never reaches the installed app.
             try {

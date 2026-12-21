@@ -125,6 +125,22 @@ describe('/app smart store link', () => {
         expect(mockTrackHandoffCreated).toHaveBeenCalledWith('android')
     })
 
+    it.each(['android', 'ios'] as const)(
+        'keeps the inviter and drops the click id an ad platform added to the link on %s',
+        (device) => {
+            mockDeviceType = device
+            // a real fbclid is long enough to push the hand-off past the Play limit
+            visit(`?fbclid=${'x'.repeat(480)}&${PAYLOAD}&twclid=TW_1`)
+            renderPage()
+            if (device === 'ios') {
+                fireEvent.click(storeButton(/app store/i))
+                expect(mockCopyClipboardHandoff).toHaveBeenCalledWith(PAYLOAD)
+                return
+            }
+            expect(locationReplace).toHaveBeenCalledWith(`${STORE_URL.android}&referrer=${encodeURIComponent(PAYLOAD)}`)
+        }
+    )
+
     /*
      * DEFERRED_LINK_HANDOFF_CREATED is the denominator for
      * DEFERRED_LINK_RESTORED. The auto-redirect counts one; when the store

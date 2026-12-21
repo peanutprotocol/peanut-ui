@@ -381,6 +381,11 @@ export function buildDeferredPayload(
     if (touch?.utmMedium) params.set('utm_medium', touch.utmMedium)
     params.set('utm_campaign', touch?.utmCampaign ?? 'web')
 
+    return fitPlayReferrer(params, attribution)
+}
+
+/** Drops the least important fields until the encoded payload fits the Play referrer; referral identities go last. */
+function fitPlayReferrer(params: URLSearchParams, attribution: SignupAttributionContext | null): string {
     if (encodeURIComponent(params.toString()).length > MAX_PLAY_REFERRER_LENGTH) {
         // A destination can be reopened from the original link. Preserve
         // referral and badge identities before optional marketing evidence.
@@ -433,11 +438,34 @@ export function buildDeferredPayload(
     return params.toString()
 }
 
-/** play store listing url with the payload riding the install referrer. */
+// every field buildDeferredPayload writes
+const PAYLOAD_PARAMS: ReadonlySet<string> = new Set([
+    MARKER,
+    'lang',
+    'invite',
+    'acq_invite',
+    BADGE_CAMPAIGN_QUERY_PARAM,
+    'tl',
+    ATTRIBUTION_PARAM,
+    WEB_ANALYTICS_ID_PARAM,
+    'dest',
+    'utm_source',
+    'utm_medium',
+    'utm_campaign',
+])
+
+/**
+ * play store listing url with the payload riding the install referrer. a payload read from a shared link can exceed
+ * the limit (tags another site added, an uncapped iOS hand-off): it is trimmed, so the inviter still crosses.
+ */
 export function playStoreUrlWithReferrer(payload: string): string {
-    const encoded = encodeURIComponent(payload)
-    if (encoded.length > MAX_PLAY_REFERRER_LENGTH) return PLAY_STORE_URL
-    return `${PLAY_STORE_URL}&referrer=${encoded}`
+    let referrer = payload
+    if (encodeURIComponent(payload).length > MAX_PLAY_REFERRER_LENGTH) {
+        const params = new URLSearchParams(payload)
+        for (const key of [...params.keys()]) if (!PAYLOAD_PARAMS.has(key)) params.delete(key)
+        referrer = fitPlayReferrer(params, parseAttributionHandoff(params.get(ATTRIBUTION_PARAM)))
+    }
+    return referrer ? `${PLAY_STORE_URL}&referrer=${encodeURIComponent(referrer)}` : PLAY_STORE_URL
 }
 
 // when the store tap wrote the clipboard hand-off, in epoch seconds
