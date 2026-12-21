@@ -114,26 +114,27 @@ describe('balance utils', () => {
         })
     })
 
-    // TASK-25750: the wallet read decides, because an older read still holds the money
+    // TASK-25750: a wallet balance from before the top-up landed still holds the money
     describe('inTransitCentsToShow', () => {
-        const overviewReadAt = 100_000
-        const inTransit = { inTransitToCollateralCents: 5000, inTransitLandedMsAgo: 3000 } // landed at 97_000
+        // the wallet held $62.345678 and $50 of it moved to the card
+        const inTransit = { inTransitToCollateralCents: 5000, inTransitWalletCents: 1234 }
 
         it.each([
-            ['read after the top-up landed', 97_000, 5000],
-            ['read before the top-up landed', 96_999, 0],
-            ['never read', 0, 0],
-        ])('wallet %s → %s', (_, walletReadAt, expected) => {
-            expect(inTransitCentsToShow(inTransit, walletReadAt, overviewReadAt)).toBe(expected)
+            ['after the top-up', 12_345_678n, 5000],
+            ['before the top-up', 62_345_678n, 0],
+            ['after the top-up and a $10 payment', 2_345_678n, 5000],
+            ['after the top-up and a $10 deposit', 22_345_678n, 4000],
+        ])('wallet %s', (_, walletBalance, expected) => {
+            expect(inTransitCentsToShow(inTransit, walletBalance)).toBe(expected)
         })
 
         it.each([
             ['no card balance', null],
             ['an API that does not send the figure', {}],
-            ['an amount without an age', { inTransitToCollateralCents: 5000 }],
+            ['an amount without the wallet at landing', { inTransitToCollateralCents: 5000 }],
             ['nothing in transit', { inTransitToCollateralCents: 0 }],
         ])('adds nothing for %s', (_, cardBalance) => {
-            expect(inTransitCentsToShow(cardBalance, overviewReadAt, overviewReadAt)).toBe(0)
+            expect(inTransitCentsToShow(cardBalance, 0n)).toBe(0)
         })
     })
 

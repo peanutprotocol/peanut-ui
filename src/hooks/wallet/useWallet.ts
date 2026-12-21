@@ -277,11 +277,11 @@ export const useWallet = () => {
 
     // The spendable total plus a card top-up on its way to Rain, for Home only.
     // Summed in cents before the clamp: a top-up pays a card debt first.
-    const inTransitCents = inTransitCentsToShow(rainOverview?.balance, smartDataUpdatedAt, rainDataUpdatedAt)
     const rawTotalBalance = useMemo(() => {
         if (balance === undefined) return undefined
-        return computeAvailableSpendable(balance, (rainOverview?.balance?.spendingPower ?? 0) + inTransitCents)
-    }, [balance, rainOverview?.balance?.spendingPower, inTransitCents])
+        const card = rainOverview?.balance
+        return computeAvailableSpendable(balance, (card?.spendingPower ?? 0) + inTransitCentsToShow(card, balance))
+    }, [balance, rainOverview?.balance])
 
     // `/rain/cards` supplies BOTH Rain terms of the sum, so until it has answered
     // once, `rainCentsToUsdcUnits(undefined)` folds them to 0n — and a failed
@@ -345,10 +345,11 @@ export const useWallet = () => {
                 ? prev
                 : { owner: userId, value: rawSpendableBalance, total: rawTotalBalance }
         )
+        // the spendable amount, not the total: payment screens fall back to this cache too
         const persisted = persistedSpendableRef.current
-        if (persisted !== undefined && persisted.owner === userId && persisted.value === rawTotalBalance) return
-        persistedSpendableRef.current = { owner: userId, value: rawTotalBalance }
-        writeLastKnownSpendable(userId, rawTotalBalance)
+        if (persisted !== undefined && persisted.owner === userId && persisted.value === rawSpendableBalance) return
+        persistedSpendableRef.current = { owner: userId, value: rawSpendableBalance }
+        writeLastKnownSpendable(userId, rawSpendableBalance)
     }, [anyFetching, isRainReady, rawSpendableBalance, rawTotalBalance, userId, demoMode, hasReadError])
 
     // The spendable amount and the total resolve from the same inputs, so they

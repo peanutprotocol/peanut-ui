@@ -153,18 +153,19 @@ export const computeAvailableSpendable = (
  * total drops for a few seconds (TASK-25750). Never part of a gate or a fill
  * amount: nothing can spend it until Rain counts it.
  *
- * A wallet balance read before the top-up landed still holds the money, and
- * adding it would count it twice, so only a later read adds it. Both read times
- * are this device's; the API sends an age because the device clock can be off.
+ * A wallet balance from before the top-up landed still holds the money: an old
+ * read, or a new read from a node that is behind. The time of a read cannot tell
+ * them apart, so the amount does: wallet plus transit stays at or below what the
+ * two held when the top-up landed.
  */
 export const inTransitCentsToShow = (
-    cardBalance: { inTransitToCollateralCents?: number; inTransitLandedMsAgo?: number } | null | undefined,
-    walletReadAt: number,
-    overviewReadAt: number
+    cardBalance: { inTransitToCollateralCents?: number; inTransitWalletCents?: number } | null | undefined,
+    walletBalance: bigint
 ): number => {
-    const { inTransitToCollateralCents: cents, inTransitLandedMsAgo: landedMsAgo } = cardBalance ?? {}
-    if (!cents || landedMsAgo === undefined) return 0
-    return walletReadAt >= overviewReadAt - landedMsAgo ? cents : 0
+    const { inTransitToCollateralCents: cents, inTransitWalletCents: landedWalletCents } = cardBalance ?? {}
+    if (!cents || landedWalletCents === undefined) return 0
+    const walletCents = Number(walletBalance / BigInt(10 ** (PEANUT_WALLET_TOKEN_DECIMALS - 2)))
+    return Math.min(cents, Math.max(0, landedWalletCents + cents - walletCents))
 }
 
 /**
