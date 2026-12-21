@@ -27,6 +27,7 @@ import { isCeremonyGuardError } from '@/utils/passkeyCeremony.utils'
 import { latestCeremony } from '@/utils/webauthn-ceremony-telemetry'
 import { useAccountRestore } from './useAccountRestore'
 import { useSignupControl } from './useSignupControl'
+import { releaseUsernameReservation } from './username-reservation'
 import {
     PASSKEY_NOT_SAVED_HELP,
     WebAuthnErrorName,
@@ -602,6 +603,8 @@ export function useSignupPasskey(username: string) {
             try {
                 await openExternalUrl(keepWebSignupUrl())
                 setProviderUnsupportedPlatform(null)
+                // The browser has its own hold token, so this app's hold would refuse the person their own username.
+                void releaseUsernameReservation()
             } catch (error) {
                 // The drawer stays open, so retry and support still work.
                 Sentry.captureException(error, { tags: { error_type: 'passkey_provider_browser_open_failed' } })
