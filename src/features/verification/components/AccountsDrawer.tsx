@@ -67,6 +67,9 @@ export function AccountsDrawer({
 
     const allRows = [...model.mine, ...model.transfers]
     const isUnderReview = allRows.some((row) => row.word === 'under_review')
+    // the bank wording and the deletion note are about a bank account in review, not a transfer (ARS, BRL)
+    const bankUnderReview = model.mine.some((row) => row.word === 'under_review')
+    const reviewLine = bankUnderReview ? t('bankReviewing') : t('reviewing')
     const workingRouteLeads = model.otherWays && !model.hasWorkingBank && !!workingRoute
     const showsSharedStepCta = !workingRouteLeads && !!model.sharedStep
 
@@ -139,7 +142,9 @@ export function AccountsDrawer({
     const waitMessage = model.lateWait
         ? null
         : isUnderReview
-          ? `${wait(t('bankReviewing'))} ${reviewDeleteNote}`
+          ? bankUnderReview
+              ? `${wait(reviewLine)} ${reviewDeleteNote}`
+              : wait(reviewLine)
           : allRows.some((row) => row.word === 'getting_ready')
             ? wait(t('settingUp'))
             : null
@@ -199,7 +204,9 @@ export function AccountsDrawer({
                     {model.lateWait && (
                         <p className="text-body-m text-foreground-primary">
                             {isUnderReview
-                                ? `${t('bankReviewing')} ${tRoot('verification.late.body')} ${reviewDeleteNote}`
+                                ? [reviewLine, tRoot('verification.late.body'), bankUnderReview && reviewDeleteNote]
+                                      .filter(Boolean)
+                                      .join(' ')
                                 : tRoot('verification.late.body')}
                         </p>
                     )}

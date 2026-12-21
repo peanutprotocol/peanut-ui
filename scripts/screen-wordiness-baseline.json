@@ -99,7 +99,7 @@
         "features/rates-fees/RatesAndFeesScreen.tsx": 105,
         "features/rewards/v3/RewardsHowItWorksSheet.tsx": 66,
         "features/verification/components/AccountDrawer.tsx": 92,
-        "features/verification/components/AccountsDrawer.tsx": 118,
+        "features/verification/components/AccountsDrawer.tsx": 124,
         "features/verification/components/CardDrawer.tsx": 76,
         "features/verification/components/QrPaymentsDrawer.tsx": 64,
         "features/withdraw/views/BridgeBankWithdrawView.tsx": 231,

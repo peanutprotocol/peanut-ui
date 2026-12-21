@@ -223,6 +223,14 @@ export function AccountsHubList({
             <AccountCounter used={slotsHeld} cap={accountLimit} />
         ) : undefined
 
+    // Before each pick, above the rows it is about: an opened account's currency cannot be changed (Dec 19 China wave)
+    const limitNotice =
+        counter && accountLimit !== undefined && !atLimit ? (
+            <p className="text-body-s text-foreground-secondary" data-testid="account-limit-notice">
+                {t('list.accountLimitNotice', { left: accountLimit - slotsHeld })}
+            </p>
+        ) : null
+
     // the loaded rows' own shape, so the swap does not jump (design.md, skeletons)
     const skeletonRows = (count: number) =>
         Array.from({ length: count }, (_, index) => (
@@ -362,6 +370,7 @@ export function AccountsHubList({
 
             {!isLoading && shownHeld.length > 0 && (
                 <Section title={t('list.heldTitle')} trailing={counter} data-testid="virtual-accounts">
+                    {showFold && limitNotice}
                     {showFold ? (
                         // one card: the held rows, then the fold as its last item
                         <Accordion type="single" collapsible>
@@ -391,12 +400,7 @@ export function AccountsHubList({
                     trailing={shownHeld.length === 0 ? counter : undefined}
                     data-testid="open-virtual-accounts"
                 >
-                    {/* before the first pick: an opened account's currency cannot be changed (Dec 19 China wave) */}
-                    {counter && accountLimit !== undefined && !atLimit && (
-                        <p className="text-body-s text-foreground-secondary" data-testid="account-limit-notice">
-                            {t('list.accountLimitNotice', { left: accountLimit - slotsHeld })}
-                        </p>
-                    )}
+                    {limitNotice}
                     {openRows(false)}
                 </Section>
             )}

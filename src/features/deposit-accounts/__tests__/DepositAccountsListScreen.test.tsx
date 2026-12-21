@@ -1483,6 +1483,14 @@ describe('the account counter', () => {
         ).toHaveTextContent('You can open 2 bank accounts, and you can’t change their currencies later.')
     })
 
+    it('states the last slot above the folded rows once one account is held (Chip, ui#4716)', () => {
+        list(false, { accounts: holding })
+        const held = within(screen.getByTestId('virtual-accounts'))
+        expect(held.getByTestId('account-limit-notice')).toHaveTextContent(
+            'You can open 1 more bank account, and you can’t change its currency later.'
+        )
+    })
+
     it('keeps one count when search hides the held section', () => {
         list(false, { accounts: holding, accountLimit: 4 })
         search('gbp')

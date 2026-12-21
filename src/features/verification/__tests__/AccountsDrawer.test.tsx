@@ -83,6 +83,18 @@ describe('a wait of over a week', () => {
     })
 })
 
+describe('a transfer in review (Chip, ui#4716)', () => {
+    it('keeps the generic review line, with no bank wording or deletion note', () => {
+        const ars = { corridor: 'BANK_TRANSFER_AR' as const, currency: 'ARS', word: 'under_review' as const }
+        renderDrawer(model([], { transfers: [ars] }))
+        const wait = screen.getByTestId('verification-accounts-wait')
+        expect(wait).toHaveTextContent(
+            `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`
+        )
+        expect(wait).not.toHaveTextContent(messages.depositAccounts.gate.reviewDeleteNote)
+    })
+})
+
 describe('the account limit before Set up (Dec 19 China wave)', () => {
     const notSetUp: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_set_up', link: 'set-up' }
 
