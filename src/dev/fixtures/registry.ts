@@ -7057,6 +7057,29 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     send: { route: '/send', about: 'Send: the method picker — link, contacts, bank or Mercado Pago.' },
     request: { route: '/request', about: 'Request money: amount entry.' },
+    'request-split-bill': {
+        route: '/request?bill=30&people=2&merchant=Corner%20Cafe',
+        about: 'Split this bill: the request opens at half the $30 bill with 2 people selected (TASK-25900).',
+        capture: { expectSelector: '[data-testid="request-split-people"]' },
+    },
+    'request-split-bill-people': {
+        route: '/request?bill=30&people=2&merchant=Corner%20Cafe',
+        about: 'Split this bill: the people drawer, 2 to 10 people.',
+        capture: { actions: [{ clickSelector: '[data-testid="request-split-people"]' }], expectSelector: OPEN_DIALOG },
+    },
+    'request-split-bill-three': {
+        route: '/request?bill=10&people=3&merchant=Corner%20Cafe',
+        about: 'Split a $10 bill between 3 people: $3.33 each, the request asks the two friends for $6.66.',
+        capture: { expectSelector: '[data-testid="request-split-people"]' },
+    },
+    'request-split-bill-typed': {
+        route: '/request?bill=30&people=2&merchant=Corner%20Cafe',
+        about: 'Split this bill after the requester typed an amount: no count is selected, the row asks for one.',
+        capture: {
+            actions: [{ fill: { selector: '[data-testid="amount-input"]', value: '12' } }],
+            expectSelector: '[data-testid="request-split-people"]',
+        },
+    },
     'request-contact-blocked': {
         route: '/request?recipient=alice',
         about: 'Addressed request blocked for a user without a prior money transfer.',
