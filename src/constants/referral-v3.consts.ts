@@ -13,62 +13,11 @@ export const REFERRAL_V3_FRIEND_REWARD_USD = 10
 export const REFERRAL_V3_FRIEND_SPEND_USD = 100
 export const REFERRAL_V3_INVITER_FIRST_STEP_USD = 20
 
-// decided 11 dec 2026 (konrad): the sharer's share text names the friend's offer when the sharer lives in a
-// step market: latin america, the us or the eu, the api's REFERRAL_MARKET_COUNTRIES
-// (peanut-api-ts src/rewards/referral-v3.config.ts). the uk (GB) is in none.
-// the friend's own surfaces (invite page, sign-up invite step) never read this: the api owns the friend's market
-// (referralOfferEligible, by the friend's residence answer or ip; kush, 4 dec)
-export const REFERRAL_V3_SHARER_OFFER_COUNTRIES: readonly string[] = [
-    // latin america
-    'AR',
-    'BO',
-    'BR',
-    'CL',
-    'CO',
-    'CR',
-    'DO',
-    'EC',
-    'GT',
-    'HN',
-    'MX',
-    'NI',
-    'PA',
-    'PE',
-    'PY',
-    'SV',
-    'UY',
-    'VE',
-    // the us
-    'US',
-    // the 27 eu members
-    'AT',
-    'BE',
-    'BG',
-    'HR',
-    'CY',
-    'CZ',
-    'DK',
-    'EE',
-    'FI',
-    'FR',
-    'DE',
-    'GR',
-    'HU',
-    'IE',
-    'IT',
-    'LV',
-    'LT',
-    'LU',
-    'MT',
-    'NL',
-    'PL',
-    'PT',
-    'RO',
-    'SK',
-    'SI',
-    'ES',
-    'SE',
-]
+// decided 21 dec 2026 (konrad, TASK-26210): referral v3 is global on card and qr spend; only the uk (GB)
+// is excluded, matching peanut-api-ts REFERRAL_EXCLUDED_COUNTRIES (src/rewards/referral-v3.config.ts).
+// the friend's own surfaces (invite page, sign-up invite step) never read this: the api owns
+// referralOfferEligible (by the friend's residence answer or ip; kush, 4 dec)
+export const REFERRAL_V3_EXCLUDED_COUNTRIES: readonly string[] = ['GB']
 
 // the "How rewards work" sheet reads these; both are still open, so the copy follows the config.
 // mirrors of the api's REFERRAL_REWARD_UNLOCK_DELAY_DAYS and REWARD_EXPIRY_MONTHS (src/rewards/referral-v3.config.ts):

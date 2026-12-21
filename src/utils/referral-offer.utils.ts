@@ -1,9 +1,9 @@
 import {
+    REFERRAL_V3_EXCLUDED_COUNTRIES,
     REFERRAL_V3_FRIEND_REWARD_USD,
     REFERRAL_V3_FRIEND_SPEND_USD,
     REFERRAL_V3_INVITER_FIRST_STEP_USD,
     REFERRAL_V3_OFFER_STOPPED,
-    REFERRAL_V3_SHARER_OFFER_COUNTRIES,
     REFERRAL_V3_SIGNUP_BEFORE,
     REFERRAL_V3_SIGNUP_FROM,
 } from '@/constants/referral-v3.consts'
@@ -20,18 +20,19 @@ export function referralOfferOpen(offerLive: boolean, now: Date = new Date()): b
     return time >= SIGNUP_FROM_MS && time < SIGNUP_BEFORE_MS
 }
 
-// share text reaches a friend whose country is unknown, so the sharer's own residence decides;
-// geo observations never count as residence
+// any non-uk sharer with a verified or declared residence sees the referral offer (TASK-26210);
+// missing residence fails closed so unverified uk users do not see uk-prohibited promo text,
+// and geo observations never count as residence
 export function sharerSeesReferralOffer(
     residence: ResidenceProfile | null | undefined,
     offerLive: boolean,
     now: Date = new Date()
 ): boolean {
-    const country = residence?.verified?.country || residence?.declared?.country
+    const country = residence?.verified?.country?.trim() || residence?.declared?.country?.trim()
     return (
         referralOfferOpen(offerLive, now) &&
         !!country &&
-        REFERRAL_V3_SHARER_OFFER_COUNTRIES.includes(country.trim().toUpperCase())
+        !REFERRAL_V3_EXCLUDED_COUNTRIES.includes(country.toUpperCase())
     )
 }
 
