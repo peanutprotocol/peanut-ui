@@ -7,7 +7,7 @@
 import type { StaticImageData } from 'next/image'
 import type { MascotPose } from '@/components/Global/PeanutMascot/PeanutMascot.types'
 import { LOGO, LOGO_LOCKUP, WORDMARK } from '@/assets/brand'
-import { PEANUTMAN_MOBILE, PEANUT_SITTING, PEANUT_SITTING_SANTA, SANTA_HAT } from '@/assets/mascot'
+import { PEANUTMAN_MOBILE, PEANUTMAN_PFP_SANTA, PEANUT_SITTING, PEANUT_SITTING_SANTA, SANTA_HAT } from '@/assets/mascot'
 import { EASTER_EGG_COUNTRIES } from '@/components/Global/EasterEggDrawer/easter-egg-countries.consts'
 import { RESIDENCE_STICKERS, residenceStickerSrc } from '@/components/Setup/components/residence-stickers.consts'
 import { LETTERS, avatarSrc } from '@/components/Avatar/avatar.utils'
@@ -106,7 +106,13 @@ export const MASCOT_STILL_ENTRIES: ArtEntry[] = [
         label: 'peanut-sitting-santa',
         asset: PEANUT_SITTING_SANTA,
         path: 'assets/mascot/peanut-sitting-santa.webp',
-        usedIn: 'PEANUT_SITTING_SANTA: the Navidad offer card on Rewards (TASK-25297), seated on the card top edge. Generated with the image-gen skill from PEANUT_SITTING (no CSS composition); provided by Konrad (8 Dec).',
+        usedIn: 'PEANUT_SITTING_SANTA: the Navidad offer card on Rewards (TASK-25297) and SeatedSantaEdge (active Rewards balance card, Send Link Created card, and public receipt card during the christmas window). Generated with the image-gen skill from PEANUT_SITTING (no CSS composition); provided by Konrad (8 Dec).',
+    },
+    {
+        label: 'peanut-pfp-santa',
+        asset: PEANUTMAN_PFP_SANTA,
+        path: 'assets/mascot/peanut-pfp-santa.webp',
+        usedIn: 'PEANUTMAN_PFP_SANTA: borderless qr center emblem in QRCodeWrapper during the christmas window (15 Dec 2026 – 7 Jan 2027).',
     },
 ]
 

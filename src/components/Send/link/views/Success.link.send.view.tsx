@@ -22,6 +22,8 @@ import { useToast } from '@/components/0_Bruddle/Toast'
 import { TRANSACTIONS } from '@/constants/query.consts'
 import { captureShareEvent } from '@/utils/share-events.utils'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import { useChristmasThemeActive } from '@/features/seasonal/useChristmasThemeActive'
+import { SeatedSantaEdge } from '@/features/seasonal/SeatedSantaEdge'
 
 const LinkSendSuccessView = () => {
     const t = useTranslations('send')
@@ -38,6 +40,7 @@ const LinkSendSuccessView = () => {
     const friendly = useFriendlyError()
     const [isLoading, setIsLoading] = useState<boolean>(false)
     const [showCancelLinkDrawer, setShowCancelLinkDrawer] = useState(false)
+    const christmasActive = useChristmasThemeActive()
 
     const [cancelStatus, setCancelStatus] = useState<'idle' | 'cancelling' | 'cancelled'>('idle')
     const cancelLinkText =
@@ -65,12 +68,16 @@ const LinkSendSuccessView = () => {
             />
             <div className="my-auto flex flex-grow flex-col justify-center gap-4 md:my-0">
                 {link && (
-                    <SuccessViewDetailsCard
-                        title={t('link.linkCreated')}
-                        amountDisplay={tokenValue}
-                        description={attachmentOptions.message}
-                        status={'completed'}
-                    />
+                    <SeatedSantaEdge enabled={christmasActive}>
+                        <SuccessViewDetailsCard
+                            title={t('link.linkCreated')}
+                            amountDisplay={tokenValue}
+                            description={attachmentOptions.message}
+                            status={'completed'}
+                            // extra top padding keeps santa's dangling feet clear of the title and status pill
+                            className={christmasActive ? 'pt-16' : undefined}
+                        />
+                    </SeatedSantaEdge>
                 )}
 
                 {link && <QRCodeWrapper url={link} />}
