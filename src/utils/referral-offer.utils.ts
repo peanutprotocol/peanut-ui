@@ -8,6 +8,7 @@ import {
     REFERRAL_V3_SIGNUP_FROM,
 } from '@/constants/referral-v3.consts'
 import type { ResidenceProfile } from '@/interfaces/interfaces'
+import { normalizeCountrySignal } from '@/utils/country-signal'
 
 const SIGNUP_FROM_MS = Date.parse(REFERRAL_V3_SIGNUP_FROM)
 const SIGNUP_BEFORE_MS = Date.parse(REFERRAL_V3_SIGNUP_BEFORE)
@@ -20,19 +21,21 @@ export function referralOfferOpen(offerLive: boolean, now: Date = new Date()): b
     return time >= SIGNUP_FROM_MS && time < SIGNUP_BEFORE_MS
 }
 
-// any non-uk sharer with a verified or declared residence sees the referral offer (TASK-26210);
-// missing residence fails closed so unverified uk users do not see uk-prohibited promo text,
-// and geo observations never count as residence
+// any non-uk sharer with a valid iso-2 verified or declared residence sees the referral offer (TASK-26210);
+// missing, sentinel (XX/ZZ), malformed, or UK codes fail closed so unverified uk users do not see
+// uk-prohibited promo text, and geo observations never count as residence
 export function sharerSeesReferralOffer(
     residence: ResidenceProfile | null | undefined,
     offerLive: boolean,
     now: Date = new Date()
 ): boolean {
-    const country = residence?.verified?.country?.trim() || residence?.declared?.country?.trim()
+    const country =
+        normalizeCountrySignal(residence?.verified?.country) ?? normalizeCountrySignal(residence?.declared?.country)
     return (
         referralOfferOpen(offerLive, now) &&
         !!country &&
-        !REFERRAL_V3_EXCLUDED_COUNTRIES.includes(country.toUpperCase())
+        country !== 'UK' &&
+        !REFERRAL_V3_EXCLUDED_COUNTRIES.includes(country)
     )
 }
 
