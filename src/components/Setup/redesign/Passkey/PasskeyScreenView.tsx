@@ -218,6 +218,7 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
                       testId: 'passkey-open-settings',
                   },
                   secondary: retryButton,
+                  below: support,
               }
             : { primary: retryButton, slot: support }
         screen = {

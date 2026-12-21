@@ -668,7 +668,7 @@ describe('03 Passkey — failure screens', () => {
         ['screen-lock', 'check-screen-lock', 'screenLock'],
         ['no-provider', 'check-no-provider', 'noProvider'],
     ] as const)(
-        'TASK-25047 %s pre-check: Open settings first, three steps, Try again re-checks',
+        'TASK-25047 %s pre-check: Open settings first, three steps, Try again re-checks, support links out',
         async (helpReason, state, prefix) => {
             show({ helpReason, isHelpOpen: true, deviceType: 'android' })
             await flush()
@@ -682,7 +682,18 @@ describe('03 Passkey — failure screens', () => {
             expect(mockPasskey.openSettings).toHaveBeenCalledTimes(1)
             fireEvent.click(retry)
             expect(mockPasskey.retryFromHelp).toHaveBeenCalledTimes(1)
-            expect(controls()).toEqual(['passkey_help:open', 'passkey_settings:tap', 'passkey_help_retry:tap'])
+            const support = screen.getByRole('link', {
+                name: exact(loose(tagText('setupRedesign.common.support', 'link'))),
+            })
+            expect(retry.compareDocumentPosition(support) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+            expect(support).toHaveAttribute('href', 'https://peanut.me/support')
+            fireEvent.click(support)
+            expect(controls()).toEqual([
+                'passkey_help:open',
+                'passkey_settings:tap',
+                'passkey_help_retry:tap',
+                'passkey_help_support:tap',
+            ])
         }
     )
 
