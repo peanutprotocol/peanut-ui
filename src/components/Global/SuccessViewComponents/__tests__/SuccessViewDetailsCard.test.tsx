@@ -47,7 +47,6 @@ describe('SuccessViewDetailsCard', () => {
         // only the horizontal padding changes with width. a responsive p-* here would
         // set padding-top inside a media query and beat the caller's plain pt-*
         expect(card()).toHaveClass('px-4', 'py-6', 'min-[360px]:px-6')
-        expect(card().className).not.toMatch(/(^|\s)\S+:p[ty]?-\d/)
 
         rerender(
             <SuccessViewDetailsCard

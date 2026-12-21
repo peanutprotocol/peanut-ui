@@ -62,7 +62,8 @@ const LinkSendSuccessView = () => {
         <div
             className={twMerge(
                 'space-y-8 flex w-full flex-col justify-start',
-                // with santa on the card, a short screen needs the tighter gap to keep both buttons above the bottom nav
+                // with santa on the card, a short screen needs the tighter gaps (here and on the two
+                // stacks below) to keep both buttons above the bottom nav
                 christmasActive && '[@media_screen_and_(max-height:740px)]:space-y-4'
             )}
         >
@@ -73,7 +74,12 @@ const LinkSendSuccessView = () => {
                 // flashed before home (TASK-23929); the unmount cleanup resets it
                 onPrev={leaveToHome}
             />
-            <div className="my-auto flex flex-grow flex-col justify-center gap-4 md:my-0">
+            <div
+                className={twMerge(
+                    'my-auto flex flex-grow flex-col justify-center gap-4 md:my-0',
+                    christmasActive && '[@media_screen_and_(max-height:740px)]:gap-3'
+                )}
+            >
                 {link && (
                     <SeatedSantaEdge enabled={christmasActive}>
                         <SuccessViewDetailsCard
@@ -93,7 +99,12 @@ const LinkSendSuccessView = () => {
                 {link && <QRCodeWrapper url={link} />}
 
                 {link && (
-                    <div className="flex w-full flex-col items-center justify-center gap-4">
+                    <div
+                        className={twMerge(
+                            'flex w-full flex-col items-center justify-center gap-4',
+                            christmasActive && '[@media_screen_and_(max-height:740px)]:gap-3'
+                        )}
+                    >
                         <ShareButton
                             url={link}
                             title={t('link.shareLink')}

@@ -34,7 +34,7 @@ export const SuccessViewDetailsCard: React.FC<SuccessViewDetailsCardProps> = ({
                         <h1 className="text-heading-card">{title}</h1>
                         {status && <Badge status={status} className="shrink-0" />}
                     </div>
-                    {/* no space after the $ and no wrap: "$ 25.00" broke onto two lines at 320px */}
+                    {/* no space after the $: a space is a break point, and the amount must stay on one line */}
                     {amountDisplay && (
                         <h2 className="text-heading-l whitespace-nowrap tabular-nums">${amountDisplay}</h2>
                     )}
