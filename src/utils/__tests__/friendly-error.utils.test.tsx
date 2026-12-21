@@ -100,6 +100,31 @@ describe('friendlyError', () => {
         expect(friendlyError(settling)).toEqual({ kind: 'code', code: 'passkeySettling' })
     })
 
+    test('a passkey ceremony that timed out gets retry copy, not the support fallback', () => {
+        // Verbatim from prod (Android crypto withdrawal, 2026-12-20): the native
+        // sheet never called back and the guard timed out after 180 s.
+        const guardTimeout = Object.assign(new Error('passkey ceremony did not settle within 180001ms'), {
+            name: 'CeremonyTimeoutError',
+        })
+        // The Android controller's own timeouts carry the same name.
+        const controllerTimeout = Object.assign(new Error('Passkey request timed out'), {
+            name: 'CeremonyTimeoutError',
+        })
+        const expired = Object.assign(new Error('Passkey flow has expired'), { name: 'CeremonyTimeoutError' })
+        for (const timeout of [guardTimeout, controllerTimeout, expired]) {
+            expect(friendlyError(timeout)).toEqual({ kind: 'code', code: 'passkeyNotCompleted' })
+            expect(friendlyError(new Error('sign failed', { cause: timeout }))).toEqual({
+                kind: 'code',
+                code: 'passkeyNotCompleted',
+            })
+        }
+        // A signing wrapper that keeps the text but drops the name.
+        expect(friendlyError(new Error('Signing failed: passkey ceremony did not settle within 60000ms'))).toEqual({
+            kind: 'code',
+            code: 'passkeyNotCompleted',
+        })
+    })
+
     test('unknown errors still fall through to the support-fallback code', () => {
         expect(friendlyError(new Error('something nobody mapped'))).toEqual({ kind: 'code', code: 'genericSupport' })
     })

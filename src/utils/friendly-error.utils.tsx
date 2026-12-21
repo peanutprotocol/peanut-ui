@@ -285,6 +285,10 @@ const classifyError = (error: unknown): FriendlyError => {
     // Native still holds an abandoned Android passkey request after the bounded wait and one retry.
     if (name === 'PasskeyCleanupPendingError') return code('passkeyStillOpen')
     if (name === 'PasskeyRequestSettlingError') return code('passkeySettling')
+    // The passkey sheet never settled (on Android, Credential Manager can stay silent for 180 s). Retrying
+    // can work, so this is not a "contact support" bug. Signing wrappers keep the guard's text and drop the name.
+    if (name === 'CeremonyTimeoutError' || text.includes('passkey ceremony did not settle'))
+        return code('passkeyNotCompleted')
     // iOS Safari's NotAllowedError copy when the passkey ceremony never
     // completes. Third-party credential providers (1Password) can wedge and
     // refuse every assertion until unlocked or the device restarts
