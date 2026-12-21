@@ -49,24 +49,31 @@ jest.mock('@/components/Global/SuccessViewComponents/SuccessViewDetailsCard', ()
 
 import LinkSendSuccessView from '../Success.link.send.view'
 
+const SHORT_SCREEN = '[@media_screen_and_(max-height:740px)]'
+
 describe('LinkSendSuccessView — christmas seated santa', () => {
     afterEach(() => {
         jest.restoreAllMocks()
     })
 
-    it('seats santa on the details card with pt-16 during the christmas window', () => {
+    it('seats santa on the details card with pt-16, and the short-screen spacing, during the christmas window', () => {
         jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-25T12:00:00Z'))
-        render(<LinkSendSuccessView />)
+        const { container } = render(<LinkSendSuccessView />)
 
         expect(screen.getByTestId('seated-santa-edge')).toBeInTheDocument()
-        expect(screen.getByTestId('success-details-card')).toHaveClass('pt-16')
+        expect(screen.getByTestId('success-details-card')).toHaveClass('pt-16', `${SHORT_SCREEN}:pt-10`)
+        // the tighter page gap is what keeps Cancel link above the bottom nav on an iphone se
+        expect(container.firstChild).toHaveClass('space-y-8', `${SHORT_SCREEN}:space-y-4`)
     })
 
     it('omits santa and extra padding outside the christmas window', () => {
         jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-10T12:00:00Z'))
-        render(<LinkSendSuccessView />)
+        const { container } = render(<LinkSendSuccessView />)
 
         expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
         expect(screen.getByTestId('success-details-card')).not.toHaveClass('pt-16')
+        expect(screen.getByTestId('success-details-card')).not.toHaveClass(`${SHORT_SCREEN}:pt-10`)
+        expect(container.firstChild).toHaveClass('space-y-8')
+        expect(container.firstChild).not.toHaveClass(`${SHORT_SCREEN}:space-y-4`)
     })
 })

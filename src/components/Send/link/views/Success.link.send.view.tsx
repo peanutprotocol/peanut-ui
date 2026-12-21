@@ -24,6 +24,7 @@ import { captureShareEvent } from '@/utils/share-events.utils'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useChristmasThemeActive } from '@/features/seasonal/useChristmasThemeActive'
 import { SeatedSantaEdge } from '@/features/seasonal/SeatedSantaEdge'
+import { twMerge } from '@/utils/tw'
 
 const LinkSendSuccessView = () => {
     const t = useTranslations('send')
@@ -58,7 +59,13 @@ const LinkSendSuccessView = () => {
     }, [resetLinkSendFlow])
 
     return (
-        <div className="space-y-8 flex w-full flex-col justify-start">
+        <div
+            className={twMerge(
+                'space-y-8 flex w-full flex-col justify-start',
+                // with santa on the card, a short screen needs the tighter gap to keep both buttons above the bottom nav
+                christmasActive && '[@media_screen_and_(max-height:740px)]:space-y-4'
+            )}
+        >
             <NavHeader
                 icon="cancel"
                 title={tNav('send')}
@@ -74,8 +81,11 @@ const LinkSendSuccessView = () => {
                             amountDisplay={tokenValue}
                             description={attachmentOptions.message}
                             status={'completed'}
-                            // extra top padding keeps santa's dangling feet clear of the title and status pill
-                            className={christmasActive ? 'pt-16' : undefined}
+                            // extra top padding keeps santa's dangling feet clear of the title and status pill;
+                            // the short-screen santa is smaller, so its feet need less
+                            className={
+                                christmasActive ? 'pt-16 [@media_screen_and_(max-height:740px)]:pt-10' : undefined
+                            }
                         />
                     </SeatedSantaEdge>
                 )}
