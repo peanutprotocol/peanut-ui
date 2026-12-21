@@ -82,4 +82,38 @@ describe('useChristmasThemeActive hydration safety', () => {
         expect(onRecoverableError).not.toHaveBeenCalled()
         expect(container.querySelector('[data-testid="seated-santa-edge"]')).toBeNull()
     })
+
+    it('turns off seated santa automatically on an open page once the cutoff passes', async () => {
+        const cutoffMs = Date.parse(CHRISTMAS_THEME_BEFORE)
+        jest.useFakeTimers({ now: cutoffMs - 5_000 })
+        try {
+            const onRecoverableError = jest.fn()
+            container.innerHTML = renderToString(
+                <SeatedSantaEdge>
+                    <div data-testid="hero-card">card</div>
+                </SeatedSantaEdge>
+            )
+
+            await act(async () => {
+                root = hydrateRoot(
+                    container,
+                    <SeatedSantaEdge>
+                        <div data-testid="hero-card">card</div>
+                    </SeatedSantaEdge>,
+                    { onRecoverableError }
+                )
+            })
+
+            expect(onRecoverableError).not.toHaveBeenCalled()
+            expect(container.querySelector('[data-testid="seated-santa-edge"]')).not.toBeNull()
+
+            await act(async () => {
+                jest.advanceTimersByTime(5_000)
+            })
+
+            expect(container.querySelector('[data-testid="seated-santa-edge"]')).toBeNull()
+        } finally {
+            jest.useRealTimers()
+        }
+    })
 })
