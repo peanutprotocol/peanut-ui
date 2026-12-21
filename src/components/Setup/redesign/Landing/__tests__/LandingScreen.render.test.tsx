@@ -103,19 +103,17 @@ describe('01 Landing — render and copy', () => {
         for (const string of strings) expect(text).not.toContain(loose(string))
     })
 
-    it('P1-04 en and es-AR hold the 5 landing keys with the exact strings; es-419 and pt-BR hold the same keys', () => {
+    it('P1-04 all locales have the landing keys and no money card', () => {
         // F's catalog names: `cta` is the mock's landing.cta (Sign up), `loginBtn` its landing.loginBtn (Log in).
         const expected: Record<'en' | 'es-AR', Record<string, string>> = {
             en: {
                 title: 'Get paid from the US and Europe.',
-                sub: 'Receive from abroad. Pay by QR in Argentina and Brazil, or anywhere Visa is accepted.',
                 cta: 'Sign up',
                 loginBtn: 'Log in',
                 recover: 'Need to recover a Peanut account?',
             },
             'es-AR': {
                 title: 'Cobrá desde EE. UU. y Europa.',
-                sub: 'Recibí desde el exterior. Pagá con QR en Argentina y Brasil, o donde acepten Visa.',
                 cta: 'Registrate',
                 loginBtn: 'Iniciá sesión',
                 recover: '¿Necesitás recuperar la cuenta de Peanut?',
@@ -124,7 +122,7 @@ describe('01 Landing — render and copy', () => {
         for (const locale of ['en', 'es-AR'] as const) {
             expect(rawMessage('setupRedesign.landing', locale)).toEqual(expect.objectContaining(expected[locale]))
         }
-        for (const locale of ['es-419', 'pt-BR'] as const) {
+        for (const locale of ['es-419', 'pt-BR', 'zh-Hans'] as const) {
             for (const key of Object.keys(expected.en)) {
                 const value = rawMessage(`setupRedesign.landing.${key}`, locale)
                 expect({ locale, key, type: typeof value }).toEqual({ locale, key, type: 'string' })
@@ -135,7 +133,17 @@ describe('01 Landing — render and copy', () => {
             expect(rawMessage('setupRedesign.landing.cardReceived', locale)).toBeUndefined()
             expect(rawMessage('setupRedesign.landing.cardAmount', locale)).toBeUndefined()
         }
-        expect(Object.keys(CATALOGS)).toHaveLength(4)
+    })
+
+    it.each([
+        ['en', 'Pay by QR in Argentina and Brazil. If approved, pay wherever Visa is accepted.'],
+        ['es-AR', 'QR en Argentina y Brasil. Si te aprueban, pagá donde acepten Visa.'],
+        ['es-419', 'QR en Argentina y Brasil. Si te aprueban, paga donde acepten Visa.'],
+        ['pt-BR', 'QR na Argentina e no Brasil. Com aprovação, pague onde aceitam Visa.'],
+        ['zh-Hans', '在阿根廷和巴西扫码支付。申卡获批后，可在接受 Visa 的商户刷卡。'],
+    ] as const)('keeps the QR markets separate from the card approval condition (%s)', (locale, sub) => {
+        renderInShell('landing', <LandingScreen />, { locale })
+        expect(within(panel()).getByText(exactly(sub))).toBeInTheDocument()
     })
 
     it('P1-05 no state of the landing shows "no password", "Example", "UK" or their Spanish forms', async () => {
