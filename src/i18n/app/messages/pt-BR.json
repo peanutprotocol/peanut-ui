@@ -3216,7 +3216,7 @@
             "rewards": "Ganhe US$ {targetUsd} em recompensas.",
             "identityVerification": "Conclua a verificação de identidade.",
             "cardPurchase": "Faça sua primeira compra com o Peanut Card.",
-            "cardSpend": "Gaste US$ {targetUsd, number} com o Peanut Card.",
+            "cardSpend": "Gaste US$ {amount} com o Peanut Card.",
             "ensPayment": "Envie ou receba um pagamento usando um nome ENS.",
             "campaign": "Participe de uma campanha ou evento elegível do Peanut.",
             "specialRecognition": "Conquiste este selo por um marco, contribuição ou reconhecimento especial no Peanut."

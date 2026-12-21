@@ -85,7 +85,8 @@ describe('Badges gallery', () => {
     it.each<[AppLocale, number, string]>([
         ['en', 1000, 'Spend $1,000 with the Peanut Card.'],
         ['en', 10_000, 'Spend $10,000 with the Peanut Card.'],
-        ['es-419', 10_000, 'Gasta USD 10,000 con la Peanut Card.'],
+        ['es-419', 1000, 'Gasta USD 1.000 con la Peanut Card.'],
+        ['es-419', 10_000, 'Gasta USD 10.000 con la Peanut Card.'],
         ['es-AR', 10_000, 'Gastá USD 10.000 con la Peanut Card.'],
         ['pt-BR', 10_000, 'Gaste US$ 10.000 com o Peanut Card.'],
         ['zh-Hans', 10_000, '使用 Peanut Card 消费 $10,000。'],

@@ -3216,7 +3216,7 @@
             "rewards": "Earn ${targetUsd} in rewards.",
             "identityVerification": "Complete identity verification.",
             "cardPurchase": "Make your first purchase with the Peanut Card.",
-            "cardSpend": "Spend ${targetUsd, number} with the Peanut Card.",
+            "cardSpend": "Spend ${amount} with the Peanut Card.",
             "ensPayment": "Send or receive a payment using an ENS name.",
             "campaign": "Join an eligible Peanut campaign or event.",
             "specialRecognition": "Earn this through a Peanut milestone, contribution, or special recognition."

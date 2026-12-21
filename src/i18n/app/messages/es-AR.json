@@ -1618,7 +1618,7 @@
         "unlock": {
             "identityVerification": "Completá la verificación de identidad.",
             "cardPurchase": "Hacé tu primera compra con la Peanut Card.",
-            "cardSpend": "Gastá USD {targetUsd, number} con la Peanut Card.",
+            "cardSpend": "Gastá USD {amount} con la Peanut Card.",
             "ensPayment": "Enviá o recibí un pago usando un nombre ENS."
         }
     },
