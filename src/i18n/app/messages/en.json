@@ -5047,6 +5047,9 @@
             "CARD_SPENT_1K": {
                 "stack": "Spender Stack"
             },
+            "CARD_SPENT_10K": {
+                "bag": "Money Bag"
+            },
             "DEVCONNECT_BA_2025": {
                 "sun": "Devconnect Sun"
             },

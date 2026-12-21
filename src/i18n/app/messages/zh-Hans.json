@@ -5047,6 +5047,9 @@
             "CARD_SPENT_1K": {
                 "stack": "消费达人系列"
             },
+            "CARD_SPENT_10K": {
+                "bag": "钱袋"
+            },
             "DEVCONNECT_BA_2025": {
                 "sun": "Devconnect 太阳"
             },

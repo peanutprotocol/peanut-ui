@@ -5047,6 +5047,9 @@
             "CARD_SPENT_1K": {
                 "stack": "Pilha do gastador"
             },
+            "CARD_SPENT_10K": {
+                "bag": "Saco de dinheiro"
+            },
             "DEVCONNECT_BA_2025": {
                 "sun": "Sol da Devconnect"
             },
