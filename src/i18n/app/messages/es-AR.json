@@ -1300,14 +1300,13 @@
             "navTitle": "Obtener tarjeta",
             "lookingUpTitle": "Te estamos buscando…",
             "lookingUpBody": "Nos estamos ubicando.",
-            "availableTitle": "Ya estás adentro. Falta un paso.",
-            "fundingBody": "Necesitás al menos USD 10 en tu saldo de Peanut para obtener tu tarjeta. La tarjeta es gratis y el dinero sigue siendo tuyo para gastarlo con ella.",
-            "fundedBody": "Tu saldo ya alcanza. Continuá para pedir tu tarjeta.",
+            "availableTitle": "Continuá con tu solicitud de tarjeta",
+            "fundingBody": "Cuando tu saldo llegue a USD 10, podés seguir con tu solicitud. La aprobación depende de la revisión del emisor.",
             "addFunds": "Agregar dinero",
             "issuedTitle": "Conocé tu Peanut Card.",
             "issuedBody": "Está lista para pagos en línea y sin contacto.",
             "viewCard": "Ver tarjeta",
-            "fundingBodyGap": "Tu tarjeta necesita {minimum} en tu saldo. Tenés {balance}, así que agregá {gap}. El dinero sigue siendo tuyo."
+            "fundingBodyGap": "Tenés {balance}. Agregá {gap} para llegar a {minimum}. El dinero sigue siendo tuyo. El emisor aún debe aprobar tu solicitud."
         },
         "addressStep": {
             "required": "Para continuar con la solicitud de tu tarjeta, agregá tu dirección de residencia.",
@@ -2469,6 +2468,7 @@
             "timedOutBody": "No se cobró nada. Probá de nuevo en un momento o elegí otra moneda.",
             "revokedBody": "Lo que manden a esos datos vuelve a quien lo envió. Avisale a quien te paga que deje de usarlos y escribí a soporte para reemplazarlos.",
             "topUpCta": "Ingresar {currency} de otra forma",
+            "achPushOnly": "Enviá el dinero desde tu banco o app (push). Otras apps no pueden usar estos datos para retirar dinero por ACH (pull).",
             "residenceCta": "Actualizar residencia",
             "qrPayCta": "Pagá un código QR"
         },
