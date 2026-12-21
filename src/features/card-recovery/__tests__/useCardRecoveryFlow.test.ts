@@ -2,6 +2,7 @@
  * @jest-environment jsdom
  */
 import { act, renderHook, waitFor } from '@testing-library/react'
+import { ApiError } from '@/services/api-error'
 import { rainApi } from '@/services/rain'
 import { useCardRecoveryFlow } from '../useCardRecoveryFlow'
 
@@ -99,5 +100,18 @@ describe('useCardRecoveryFlow', () => {
         })
         expect(result.current.step).toBe('preview')
         expect(result.current.error).toBe('nope')
+    })
+
+    it('names a refused passkey signature in our own copy', async () => {
+        mockGetPreview.mockResolvedValue(validPreview)
+        mockPrepare.mockResolvedValue(prep)
+        mockSubmit.mockRejectedValue(new ApiError('refused', { status: 400, code: 'WITHDRAWAL_SIGNATURE_REJECTED' }))
+        const { result } = renderHook(() => useCardRecoveryFlow())
+        await waitFor(() => expect(result.current.preview).toEqual(validPreview))
+        await act(async () => {
+            await result.current.handleRecover()
+        })
+        expect(result.current.step).toBe('preview')
+        expect(result.current.error).toBe('withdrawalSignatureRejected')
     })
 })

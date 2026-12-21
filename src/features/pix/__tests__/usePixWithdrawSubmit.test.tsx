@@ -682,6 +682,23 @@ describe('usePixWithdrawSubmit', () => {
             expect(pendingMark()).toBeNull()
         })
 
+        it('says the passkey signature was refused, not that Pix is unavailable, when the card withdrawal was', async () => {
+            mockInit.mockResolvedValue(transferInit())
+            mockSignSpend.mockResolvedValue({ strategy: 'collateral-only', rainWithdrawal: { preparationId: 'p1' } })
+            mockSubmitTransfer.mockRejectedValue(
+                new ApiError('refused', { status: 400, code: 'WITHDRAWAL_SIGNATURE_REJECTED' })
+            )
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+
+            expect(result.current.phase).toBe('idle')
+            expect(result.current.error).toBe('withdrawalSignatureRejected')
+            expect(pendingMark()).toBeNull()
+        })
+
         it('reads a submit whose answer was lost, or failed after the broadcast, as not confirmed, and keeps the mark', async () => {
             for (const failure of [
                 new ApiError('Pix is not available right now.', { status: 502, code: 'PROVIDER_UNAVAILABLE' }),

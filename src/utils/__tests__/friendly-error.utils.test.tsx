@@ -183,6 +183,7 @@ describe('friendly error copy catalog', () => {
         'sessionExpired',
         'genericSupport',
         'staleCardApproval',
+        'withdrawalSignatureRejected',
         'rainInsufficientCollateral',
         'rainCooldownRetryShortly',
         'cardRateLimited',
@@ -339,6 +340,23 @@ describe('backend wire codes', () => {
         expect(result.current(err)).toBe(
             'Este valor está abaixo do mínimo para esta rede. Tente um valor maior ou outra rede.'
         )
+    })
+
+    test('a refused withdrawal signature maps to localized copy, not the English backend sentence', async () => {
+        const err = new ApiError('The passkey signature could not be verified. No money moved. Try again', {
+            status: 400,
+            code: 'WITHDRAWAL_SIGNATURE_REJECTED',
+        })
+        expect(friendlyError(err)).toEqual({ kind: 'code', code: 'withdrawalSignatureRejected' })
+        for (const locale of APP_LOCALES) {
+            expect((await loadMessages(locale)).errors.withdrawalSignatureRejected).toMatch(CONTACT_SUPPORT_PHRASE)
+        }
+    })
+
+    // An API that predates the code sends only this prose: it stays as it was.
+    test('a refused withdrawal signature without the code keeps the backend prose', () => {
+        const err = new ApiError('Invalid admin signature', { status: 400 })
+        expect(friendlyError(err)).toEqual({ kind: 'text', text: 'Invalid admin signature' })
     })
 
     test('a wire-coded stale approval maps to localized copy instead of passthrough', () => {

@@ -1131,6 +1131,9 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     setErrorMessage(tCommon('ownAccountOnly'))
                 } else if (result.code === API_ERROR_CODES.USER_OP_REVERTED) {
                     setErrorMessage(toFriendlyError(result), 'userOpReverted')
+                } else if (result.code === API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED) {
+                    // Refused before anything was sent: Withdraw stays on and signs again.
+                    setErrorMessage(tErrors('withdrawalSignatureRejected'), 'paymentNotSent')
                 } else {
                     setErrorMessage(result.message ?? result.error)
                 }

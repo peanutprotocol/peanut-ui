@@ -1470,7 +1470,13 @@ export function useQrPayFlowController(
             const errorMsg = (error as Error).message || 'Could not complete payment'
 
             // Handle specific error cases
-            if (errorMsg.toLowerCase().includes('nonce')) {
+            if (wireErrorCode(error) === API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED) {
+                // Refused before anything was sent or ordered: Pay stays on and signs again.
+                submittedPaymentRef.current = false
+                setMantecaSigningStarted(false)
+                setErrorMessage(tErrors('withdrawalSignatureRejected'), 'signRetryable')
+                finishAttempt('failed')
+            } else if (errorMsg.toLowerCase().includes('nonce')) {
                 setErrorMessage(t('errors.accountStateChanged'))
                 finishAttempt('failed')
             } else if (errorMsg.toLowerCase().includes('expired') || errorMsg.toLowerCase().includes('stale')) {

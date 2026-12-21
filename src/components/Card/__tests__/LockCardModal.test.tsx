@@ -666,6 +666,26 @@ describe('CancelCardModal: the cancel waits for the card balance', () => {
         expect(mockCancelCard).toHaveBeenLastCalledWith('card-1', { verifiedWithdrawal: RAIN_WITHDRAWAL })
     })
 
+    it('WITHDRAWAL_SIGNATURE_REJECTED: says so in our own words, and the retry signs again', async () => {
+        setup(OVERVIEW)
+        mockCancelCard
+            .mockRejectedValueOnce(refusal('WITHDRAWAL_SIGNATURE_REJECTED', 400))
+            .mockResolvedValue(stopped('not_applicable'))
+        renderCancel()
+        fireEvent.click(slide())
+
+        expect(
+            await screen.findByText(
+                'The passkey signature could not be verified. No money moved. Try again, and contact support if it happens again.'
+            )
+        ).toBeInTheDocument()
+        expect(screen.queryByText(BACKEND_SENTENCE)).not.toBeInTheDocument()
+
+        fireEvent.click(slide())
+        expect(await screen.findByText('Card canceled')).toBeInTheDocument()
+        expect(mockSignSpend).toHaveBeenCalledTimes(2)
+    })
+
     it('a wait with no time from the backend invents no countdown and does not hold the slide', async () => {
         setup({ balance: { spendingPower: 0 } })
         mockCancelCard.mockRejectedValueOnce(refusal('CARD_RETURN_BLOCKED', 409))
