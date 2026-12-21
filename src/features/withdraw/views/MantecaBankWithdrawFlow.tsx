@@ -94,7 +94,7 @@ import {
 } from '@/constants/manteca.consts'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { TRANSACTIONS } from '@/constants/query.consts'
-import { useLimitsValidation } from '@/features/limits/hooks/useLimitsValidation'
+import { useLimitsValidation, type LimitCheckAmount } from '@/features/limits/hooks/useLimitsValidation'
 import { useMantecaLimitIncrease } from '@/hooks/useMantecaLimitIncrease'
 import { useVerificationDrawer } from '@/features/verification/verificationDrawerParams'
 import { MIN_MANTECA_WITHDRAW_AMOUNT } from '@/constants/payment.consts'
@@ -149,6 +149,14 @@ const withdrawalOrderId = (artifact: SignedSpendArtifact, priceLockCode: string)
         : artifact.strategy === 'mixed'
           ? artifact.rainPreparationId
           : priceLockCode
+
+/** What a price lock moves, for the limits check: its USDC is what leaves, not a conversion of the bank amount. */
+const lockedAmounts = (lock: WithdrawPriceLock): LimitCheckAmount => ({
+    amount: lock.usdAmount,
+    localAmount: lock.fiatAmount,
+    exchangeRate: parseFloat(lock.price),
+    isUsdExact: true,
+})
 
 /** What leaves this device with a signed withdrawal, so recovery can look it up. */
 function withdrawalBroadcast(artifact: SignedSpendArtifact): SpendBroadcast {
@@ -256,6 +264,13 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     const [unaffordableQuote, setUnaffordableQuote] = useState<{
         request: WithdrawInitRequest
         usdAmount: string
+    } | null>(null)
+    // A lock over the user's limits, and the request that minted it: the locked
+    // rate can take an amount over a cap that it fits at the indicative rate.
+    // Dropped and explained on the amount step the same way.
+    const [overLimitQuote, setOverLimitQuote] = useState<{
+        request: WithdrawInitRequest
+        lock: WithdrawPriceLock
     } | null>(null)
     // Neutral notice shown on review after a controller-rotation re-quote.
     const [quoteUpdatedNotice, setQuoteUpdatedNotice] = useState<string | null>(null)
@@ -500,17 +515,36 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         }
     }, [step])
 
+    // The lock request Continue would send for the amount on screen.
+    const requestOnScreen = useMemo(
+        () =>
+            usdAmount && currencyCode
+                ? mantecaWithdrawInitRequest({ usdAmount, currencyAmount, currency: currencyCode, amountEnteredIn })
+                : null,
+        [usdAmount, currencyAmount, currencyCode, amountEnteredIn]
+    )
+
     // validates withdrawal against user's limits — use locked quote values ONLY while on review (R2-F31),
+    // or while the amount on screen is the one whose lock went over a limit,
     // passing local amount + sell rate so USD per-tx caps and local-currency limits never mix units
-    const activeLock = step === 'review' ? priceLock : null
-    const lockedRate = activeLock ? parseFloat(activeLock.price) : undefined
+    const overLimitLock =
+        overLimitQuote && requestOnScreen && sameWithdrawInitRequest(overLimitQuote.request, requestOnScreen)
+            ? overLimitQuote.lock
+            : null
+    const checkedLock = step === 'review' ? priceLock : overLimitLock
     const limitsValidation = useLimitsValidation({
         flowType: 'offramp',
-        amount: activeLock?.usdAmount ?? usdAmount,
-        localAmount: activeLock?.fiatAmount ?? currencyAmount,
         currency: selectedCountry?.currency,
-        exchangeRate: lockedRate && Number.isFinite(lockedRate) ? lockedRate : currencyPrice?.sell,
+        ...(checkedLock
+            ? lockedAmounts(checkedLock)
+            : {
+                  amount: usdAmount,
+                  localAmount: currencyAmount,
+                  exchangeRate: currencyPrice?.sell,
+                  isUsdExact: amountEnteredIn === 'usd',
+              }),
     })
+    const { validateAmount } = limitsValidation
     const mantecaGeo = selectedCountry?.id === 'AR' ? 'AR' : selectedCountry?.id === 'BR' ? 'BR' : null
     const inAppLimitIncrease = useMantecaLimitIncrease({
         geo: mantecaGeo,
@@ -696,18 +730,12 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
 
         // lock the price before showing review screen
         // this ensures user sees the exact amount they'll receive
-        if (!usdAmount || !currencyCode) return
+        if (!requestOnScreen) return
 
-        const initRequest = mantecaWithdrawInitRequest({
-            usdAmount,
-            currencyAmount,
-            currency: currencyCode,
-            amountEnteredIn,
-        })
         setIsLockingPrice(true)
         setFundOriginBlockedGeo(null)
         try {
-            const result = await mantecaApi.initiateWithdraw(initRequest)
+            const result = await mantecaApi.initiateWithdraw(requestOnScreen)
 
             if (result.error) {
                 if (handleMantecaError(result.error, result.code)) return
@@ -735,18 +763,24 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
             }
 
             if (result.data) {
+                // Over a limit adding money cannot help, so this comes before the balance.
+                if (validateAmount(lockedAmounts(result.data)).isBlocking) {
+                    setOverLimitQuote({ request: requestOnScreen, lock: result.data })
+                    return
+                }
+                setOverLimitQuote(null)
                 // A typed local amount is priced at the locked rate, which can
                 // be worse than the rate this screen converts with, so the lock
                 // can need more USDC than the balance. Drop it and let the
                 // amount step say so.
                 if (!isAmountWithinBalance(result.data.usdAmount, balance)) {
-                    setUnaffordableQuote({ request: initRequest, usdAmount: result.data.usdAmount })
+                    setUnaffordableQuote({ request: requestOnScreen, usdAmount: result.data.usdAmount })
                     return
                 }
                 setUnaffordableQuote(null)
                 // The field keeps the amount the user entered; review shows
                 // the lock's amounts.
-                setWithdrawInitRequest(initRequest)
+                setWithdrawInitRequest(requestOnScreen)
                 setPriceLock(receiveLock(result.data))
                 void stepper.goTo('review')
             }
@@ -769,9 +803,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         countryConfig?.needsBankCode,
         countryConfig?.needsAccountType,
         usdAmount,
-        currencyCode,
-        currencyAmount,
-        amountEnteredIn,
+        requestOnScreen,
         isAmountWithinLiveBalance,
         isUserMantecaKycApprovedForCountry,
         inAppLimitIncrease.canRequest,
@@ -787,6 +819,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         balanceErrorMessage,
         limitsValidation.isLoading,
         limitsValidation.isBlocking,
+        validateAmount,
         stepper,
         t,
         tErrors,
@@ -874,6 +907,10 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
             limitsValidation.isLoading ||
             limitsValidation.isBlocking
         ) {
+            // a limit that changed on review, or a refreshed quote: the amount step says why
+            if (limitsValidation.isBlocking && withdrawInitRequest) {
+                setOverLimitQuote({ request: withdrawInitRequest, lock: priceLock })
+            }
             void stepper.goTo('amount')
             return
         }
@@ -1216,6 +1253,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         setAmountEnteredIn('local')
         setWithdrawInitRequest(null)
         setUnaffordableQuote(null)
+        setOverLimitQuote(null)
         setDestinationAddress(paramAddress ?? '')
         setSelectedBank(null)
         setAccountType(null)
@@ -1252,16 +1290,8 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         // screen would send the same request: any other amount gets a new lock.
         const unaffordable =
             unaffordableQuote !== null &&
-            !!currencyCode &&
-            sameWithdrawInitRequest(
-                unaffordableQuote.request,
-                mantecaWithdrawInitRequest({
-                    usdAmount,
-                    currencyAmount,
-                    currency: currencyCode,
-                    amountEnteredIn,
-                })
-            ) &&
+            requestOnScreen !== null &&
+            sameWithdrawInitRequest(unaffordableQuote.request, requestOnScreen) &&
             !isAmountWithinBalance(unaffordableQuote.usdAmount, balance)
         // only check min amount and balance here - max amount is handled by limits validation
         if (paymentAmount < parseUnits(MIN_MANTECA_WITHDRAW_AMOUNT.toString(), PEANUT_WALLET_TOKEN_DECIMALS)) {
@@ -1278,8 +1308,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         currencyAmount,
         balance,
         unaffordableQuote,
-        currencyCode,
-        amountEnteredIn,
+        requestOnScreen,
         hasPendingTransactions,
         isLoading,
         t,

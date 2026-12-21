@@ -145,6 +145,7 @@ jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
             isBlocking: mockLimitsBlocking,
             currency: 'ARS',
             servedByAvenia: false,
+            validateAmount: () => ({ isBlocking: false }),
         }
     },
 }))
