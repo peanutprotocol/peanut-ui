@@ -643,10 +643,12 @@ function isSumsubCrumb(crumb: { category?: string; message?: string; data?: unkn
 }
 
 /**
- * Clean sensitive headers, extras, request data, and breadcrumbs from events
- * before they leave the browser.
+ * Clean request cookies, sensitive headers, extras, request data, and breadcrumbs
+ * from an event before it is sent.
  */
-export function cleanSensitiveHeaders(event: ErrorEvent): void {
+export function cleanSensitiveHeaders(event: Pick<ErrorEvent, 'request' | 'extra' | 'contexts' | 'breadcrumbs'>): void {
+    // the server SDK also parses the Cookie header into this field, session token and ad click id included
+    if (event.request) delete event.request.cookies
     if (event.request?.headers) {
         for (const key of Object.keys(event.request.headers)) {
             if (SENSITIVE_HEADERS.includes(key.toLowerCase())) {
@@ -740,5 +742,7 @@ export function beforeSendRouteAwareHandler(event: ErrorEvent): ErrorEvent | nul
 }
 
 export function beforeSendRouteAwareTransaction<T extends RoutableSentryEvent>(event: T): T | null {
-    return isPrivateDataSentryEvent(event) ? null : redactSentryTelemetry(event)
+    if (isPrivateDataSentryEvent(event)) return null
+    cleanSensitiveHeaders(event)
+    return redactSentryTelemetry(event)
 }

@@ -50,6 +50,9 @@ describe('stripAdClickIds', () => {
             'Request failed at https://peanut.me/pay?fbclid=FB123&utm_source=meta (500)',
             'Request failed at https://peanut.me/pay?utm_source=meta (500)',
         ],
+        // Sentry's server request.query_string has no leading `?`
+        ['fbclid=FB123&twclid=TW999&utm_source=meta', 'utm_source=meta'],
+        ['fbclid=FB123', ''],
     ])('strips ad click IDs while keeping campaign tags and paths: %s', (input, expected) => {
         expect(stripAdClickIds(input)).toBe(expected)
     })
@@ -64,6 +67,7 @@ describe('stripAdClickIds', () => {
         'https://peanut.me/home?utm_source=twitter&utm_medium=cpc&utm_campaign=payday',
         'https://peanut.me/invite?not_fbclid=keep&my_twclid=keep',
         'stripped fbclid from URL in prose',
+        'not_fbclid=keep&utm_source=x',
         '/claim?c=42161&v=v4.4&i=552',
     ])('leaves unrelated URLs and prose untouched: %s', (input) => {
         expect(stripAdClickIds(input)).toBe(input)

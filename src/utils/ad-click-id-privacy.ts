@@ -29,9 +29,9 @@ const CLICK_ID_SET: ReadonlySet<string> = new Set(AD_CLICK_ID_PARAMS)
 const CLICK_ID_PATTERN = AD_CLICK_ID_PARAMS.join('|')
 const CLICK_ID_HINT = new RegExp(`(?:${CLICK_ID_PATTERN})`, 'i')
 
-// Matches a raw query parameter (`?fbclid=…` or `&fbclid=…`), preserving whether `?`
-// started the query so a following `&` promotes cleanly back to `?`.
-const RAW_CLICK_ID_PARAM = new RegExp(`([?&])(?:${CLICK_ID_PATTERN})=[^\\s"'<>&#]*(&?)`, 'gi')
+// Matches a raw query parameter (`?fbclid=…`, `&fbclid=…`, or first in a bare query string, as Sentry
+// sends it), preserving whether `?` started the query so a following `&` promotes cleanly back to `?`.
+const RAW_CLICK_ID_PARAM = new RegExp(`(^|[?&])(?:${CLICK_ID_PATTERN})=[^\\s"'<>&#]*(&?)`, 'gi')
 // Matches percent-encoded query params (`%3Ffbclid%3D…`, `%26twclid%3D…`, including double-encoded `%253F…`).
 const ENCODED_CLICK_ID_PARAM = new RegExp(
     `(%(?:25)*(?:3f|26))(?:${CLICK_ID_PATTERN})%(?:25)*3d[^\\s"'<>&%]*(?:%(?:(?!(?:25)*(?:26|23))[0-9a-f]{2})[^\\s"'<>&%]*)*(%(?:25)*26)?`,
@@ -57,7 +57,7 @@ export function stripAdClickIds(value: string): string {
     while (next !== prev) {
         prev = next
         next = next.replace(RAW_CLICK_ID_PARAM, (_match, prefix: string, trailingAmp: string) =>
-            prefix === '?' ? (trailingAmp ? '?' : '') : trailingAmp ? '&' : ''
+            trailingAmp ? prefix : ''
         )
         next = next.replace(ENCODED_CLICK_ID_PARAM, (_match, prefix: string, trailingAmp: string | undefined) => {
             const isQuestion = /3f$/i.test(prefix)

@@ -1,6 +1,7 @@
 import type { ErrorEvent } from '@sentry/nextjs'
 import {
     beforeSendHandler,
+    beforeSendRouteAwareTransaction,
     cleanSensitiveHeaders,
     crossOriginScriptErrorContext,
     getEventSearchTexts,
@@ -571,6 +572,36 @@ describe('crossOriginScriptErrorContext', () => {
                 braveIos
             )
         ).toBeNull()
+    })
+})
+
+describe('request cookies and credential headers (TASK-26214)', () => {
+    // what Sentry 8.55 requestDataIntegration attaches on the server and at the edge
+    const request = () => ({
+        url: 'https://peanut.me/home',
+        method: 'GET',
+        query_string: 'fbclid=FB_CLICK&utm_source=meta',
+        cookies: { 'jwt-token': 'SESSION_JWT', peanut_ad_click: 'CLICK_COOKIE' },
+        headers: {
+            cookie: 'jwt-token=SESSION_JWT; peanut_ad_click=CLICK_COOKIE',
+            authorization: 'Bearer SESSION_JWT',
+            accept: 'text/html',
+        },
+    })
+    const cleaned = {
+        url: 'https://peanut.me/home',
+        method: 'GET',
+        query_string: 'utm_source=meta',
+        headers: { cookie: '[REDACTED]', authorization: '[REDACTED]', accept: 'text/html' },
+    }
+
+    it('never sends them with an error', () => {
+        expect(beforeSendHandler({ type: undefined, message: 'boom', request: request() })?.request).toEqual(cleaned)
+    })
+
+    it('never sends them with a server or edge transaction', () => {
+        const transaction = { type: 'transaction' as const, transaction: 'GET /home', request: request() }
+        expect(beforeSendRouteAwareTransaction(transaction)?.request).toEqual(cleaned)
     })
 })
 
