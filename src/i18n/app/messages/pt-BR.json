@@ -1287,6 +1287,7 @@
             "refusedPassport": "Não conseguimos verificar documentos de identidade deste país: {nationality}. Use seu cartão de residência ({residence}).",
             "compareTitle": "Escolha só um país.",
             "compareRule": "Tem autorização de residência? Escolha esse país. Se não, escolha o que emitiu seu documento.",
+            "confirmNationality": "Você mora neste país: {country}?",
             "itemPix": "Pagamentos e transferências Pix",
             "itemArQr": "Pagamentos QR e transferências próprias",
             "itemBankAccount": "Conta bancária: {currencies}",

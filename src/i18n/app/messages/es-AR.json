@@ -775,6 +775,7 @@
             "refusedPassport": "No podemos verificar documentos de identidad de {nationality}. Usá tu tarjeta de residencia de {residence}.",
             "compareTitle": "Elegí un solo país.",
             "compareRule": "¿Tenés permiso de residencia? Elegí ese país. Si no, elegí el que emitió tu documento.",
+            "confirmNationality": "¿Vivís en {country}?",
             "itemPix": "Pagos y transferencias Pix",
             "itemArQr": "Pagos QR y transferencias propias",
             "itemBankAccount": "Cuenta bancaria: {currencies}",

@@ -121,6 +121,9 @@ const OLD_HINT = { en: 'Tap a country to change it.', 'es-AR': 'Tocá un país p
 const labelOf = (iso2: string, locale: AppLocale = 'en') =>
     buildResidenceCountryOptions(locale).find((o) => o.value === iso2)!.label
 
+/** Answers "You live in {country}?", which a tap on the nationality opens (TASK-26203). */
+const confirmNationality = () => fireEvent.click(screen.getByTestId('setup-residence-confirm-nationality'))
+
 /** The sentence with both pill labels filled in, as visible text (slot tags or placeholders). */
 function sentence(residence: string, nationality: string, locale: AppLocale = 'en') {
     return rawCopy(`${K}.sentence`, locale)
@@ -724,7 +727,8 @@ describe('07 Residence: compare view', () => {
         })
         capture.mockClear()
         fireEvent.click(view.selectButton('BR'))
-        expect(controls()).toEqual(['compare_choice:tap:nationality'])
+        confirmNationality()
+        expect(controls()).toEqual(['compare_choice:tap:nationality', 'nationality_as_residence:tap'])
         expect(view.flow().residenceCountry).toBe('BR')
         expect(view.flow().nationalityCountry).toBe('BR')
         expect(events(ANALYTICS_EVENTS.SIGNUP_RESIDENCE_SELECTED)).toEqual([
@@ -733,6 +737,44 @@ describe('07 Residence: compare view', () => {
         expect(seenAtNext).toEqual(['BR'])
         expect(mockUpdateUserById).toHaveBeenCalledWith({ userId: 'user-1', residenceCountry: 'BR', nationality: 'BR' })
     })
+
+    it.each(['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'] as const)(
+        'TASK-26203 a tap on the nationality asks if the user lives there and saves nothing yet (%s)',
+        (locale) => {
+            const view = openCompare({ residenceCountry: 'PT', nationalityCountry: 'BR' }, locale)
+            fireEvent.click(view.selectButton('BR'))
+            expect(
+                screen.getByText(textMatch(copy(`${K}.confirmNationality`, { country: labelOf('BR', locale) }, locale)))
+            ).toBeInTheDocument()
+            expect(view.flow().residenceCountry).toBe('PT')
+            expect(events(ANALYTICS_EVENTS.SIGNUP_RESIDENCE_SELECTED)).toEqual([])
+            expect(mockUpdateUserById).not.toHaveBeenCalled()
+            expect(mockHandleNext).not.toHaveBeenCalled()
+        }
+    )
+
+    it.each(['Cancel', 'hardware Back'])(
+        'TASK-26203 %s on the question keeps the residence and stays on compare, where the residence still saves',
+        async (way) => {
+            const view = openCompare({ residenceCountry: 'PT', nationalityCountry: 'BR' })
+            fireEvent.click(view.selectButton('BR'))
+            if (way === 'Cancel') fireEvent.click(screen.getByRole('button', { name: copyRx('common.cancel') }))
+            else act(() => void dispatchBackPress())
+            await waitFor(() => expect(screen.queryByTestId('setup-residence-confirm-nationality')).toBeNull())
+            expect(controls()).toContain('nationality_as_residence:dismiss')
+            expect(controls()).not.toContain('residence_compare:dismiss')
+            expect(setupState(view.container)).toBe('compare')
+            expect(view.flow().residenceCountry).toBe('PT')
+            expect(mockHandleNext).not.toHaveBeenCalled()
+
+            fireEvent.click(view.selectButton('PT'))
+            expect(mockUpdateUserById).toHaveBeenCalledWith({
+                userId: 'user-1',
+                residenceCountry: 'PT',
+                nationality: 'BR',
+            })
+        }
+    )
 
     it('P3-32 picking the residence keeps it and saves the nationality beside it', () => {
         const view = openCompare({ residenceCountry: 'PT', nationalityCountry: 'BR' })
@@ -868,6 +910,7 @@ describe('07 Residence: dev cases kept', () => {
         const view = render({ residenceCountry: 'PT', nationalityCountry: 'JP' })
         fireEvent.click(view.continueButton())
         fireEvent.click(view.selectButton('JP'))
+        confirmNationality()
         expect(OUTCOMES.flatMap((name) => events(name))).toHaveLength(1)
         expect(events(ANALYTICS_EVENTS.SIGNUP_RESIDENCE_PARTIAL_SHOWN)).toEqual([
             expect.objectContaining({ residence_country: 'JP', restriction_type: 'banking' }),

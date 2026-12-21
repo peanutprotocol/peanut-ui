@@ -1287,6 +1287,7 @@
             "refusedPassport": "我们无法验证{nationality}签发的证件。请使用{residence}签发的居留证。",
             "compareTitle": "请选择一个国家或地区",
             "compareRule": "如持有居留证，请选择签发居留证的国家或地区。否则，请选择身份证件的签发国家或地区。",
+            "confirmNationality": "目前住在{country}吗？",
             "itemPix": "Pix 付款和转账",
             "itemArQr": "扫码付款和本人账户间转账",
             "itemBankAccount": "银行账户：{currencies}",

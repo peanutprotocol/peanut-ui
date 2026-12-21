@@ -1287,6 +1287,7 @@
             "refusedPassport": "We can’t verify IDs from {nationality}. Use your residence card from {residence}.",
             "compareTitle": "Pick one country.",
             "compareRule": "Have a residence permit? Pick that country. If not, pick the one that issued your ID.",
+            "confirmNationality": "You live in {country}?",
             "itemPix": "Pix payments and transfers",
             "itemArQr": "QR payments and own-account transfers",
             "itemBankAccount": "Bank account: {currencies}",

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { ResidenceHero } from '@/components/Setup/components/ResidenceHero'
 import type { StepComponentProps } from '@/components/Setup/Setup.types'
+import ActionModal from '@/components/Global/ActionModal'
 import { StarDoodles, type StarSpec } from '@/components/Setup/redesign/shell/StarDoodles'
 import { SetupScreen } from '@/components/Setup/redesign/shell/SetupScreen'
 import type { SetupStageSize } from '@/components/Setup/redesign/shell/shell.types'
@@ -43,13 +44,14 @@ const COMPARE_STARS: readonly StarSpec[] = [
 
 /**
  * 07 Residence (step `residence`): "My residence is in [X], my nationality is [Y]." in the white panel, dev's country-sticker hero on
- * the stage. A different nationality opens the compare view, which sets Peanut up for the country picked. Behaviour,
- * saves and analytics as dev's Residence view.
+ * the stage. A different nationality opens the compare view, which sets Peanut up for the country picked; picking the
+ * nationality asks first if the user lives there. Behaviour, saves and analytics as dev's Residence view.
  */
 export function ResidenceScreen(_props: StepComponentProps) {
     const t = useTranslations('setupRedesign')
     const tPayments = useTranslations('profile.unlockPayments')
     const tWrapper = useTranslations('setup.wrapper')
+    const tCommon = useTranslations('common')
     const locale = useLocale()
     const { residenceCountry, setResidenceCountry, nationalityCountry, setNationalityCountry, onFinish } =
         useSetupFlowContext()
@@ -60,6 +62,7 @@ export function ResidenceScreen(_props: StepComponentProps) {
     const { track, trackError } = useSignupControl()
     const device = useShellDevice()
     const [view, setView] = useState<'sentence' | 'compare'>('sentence')
+    const [confirmingNationality, setConfirmingNationality] = useState(false)
     const [residenceSheet, setResidenceSheet] = useState<Sheet>(null)
     const [nationalitySheet, setNationalitySheet] = useState<Sheet>(null)
 
@@ -164,14 +167,31 @@ export function ResidenceScreen(_props: StepComponentProps) {
         } else continueWith(residence)
     }
 
-    // Picking the nationality country sets Peanut up there; the nationality answer stays.
-    const onChoose = (country: string) => {
-        track('compare_choice', 'tap', country === residence ? 'residence' : 'nationality')
+    const setUpIn = (country: string) => {
         if (country !== residenceCountry) {
             wasPrefilledRef.current = false
             setResidenceCountry(country)
         }
         continueWith(country)
+    }
+
+    // The nationality replaces the residence just given, and after the first approval only support can change a
+    // residence: ask before it is saved (TASK-26203).
+    const onChoose = (country: string) => {
+        track('compare_choice', 'tap', country === residence ? 'residence' : 'nationality')
+        if (country === residence) setUpIn(country)
+        else setConfirmingNationality(true)
+    }
+
+    const onConfirmNationality = () => {
+        track('nationality_as_residence', 'tap')
+        setConfirmingNationality(false)
+        setUpIn(nationality)
+    }
+
+    const onDismissNationality = () => {
+        track('nationality_as_residence', 'dismiss')
+        setConfirmingNationality(false)
     }
 
     const sheet = residenceSheet ?? nationalitySheet
@@ -220,6 +240,20 @@ export function ResidenceScreen(_props: StepComponentProps) {
                 footer={{ primary: selectButton(residence), secondary: selectButton(nationality) }}
             >
                 <ResidenceCompareView columns={compare.columns} labelOf={labelOf} currencyNote={compare.currencyNote} />
+                <ActionModal
+                    visible={confirmingNationality}
+                    onClose={onDismissNationality}
+                    title={t('residence.confirmNationality', { country: labelOf(nationality) })}
+                    ctas={[
+                        {
+                            text: tCommon('confirm'),
+                            onClick: onConfirmNationality,
+                            disabled: advancing,
+                            'data-testid': 'setup-residence-confirm-nationality',
+                        },
+                    ]}
+                    tertiaryCta={{ text: tCommon('cancel'), onClick: onDismissNationality }}
+                />
             </SetupScreen>
         )
 

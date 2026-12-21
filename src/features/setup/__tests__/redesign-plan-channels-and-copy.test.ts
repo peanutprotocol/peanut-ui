@@ -65,6 +65,7 @@ const P3_KEYS = [
     'residence.refusedPassport',
     'residence.compareTitle',
     'residence.compareRule',
+    'residence.confirmNationality',
     'residence.itemPix',
     'residence.itemArQr',
     'residence.itemBankAccount',
