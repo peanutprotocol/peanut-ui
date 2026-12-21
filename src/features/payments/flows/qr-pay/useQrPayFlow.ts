@@ -105,7 +105,7 @@ import type { ProviderId } from '@/types/provider.types'
 import { usePixPayment, type PixPayOutcome } from './usePixPayment'
 import { pixPaidPerk, withPayback, type PaidReward } from './paidReward'
 import { rewardsSpendUsd } from '@/features/rewards/v3/rewardsView'
-import { useRewards } from '@/features/rewards/v3/useRewards'
+import { rewardsQueryOptions, useRewards } from '@/features/rewards/v3/useRewards'
 import { useRewardsV3ScreenFrom } from '@/features/rewards/v3/useRewardsV3Screen'
 import { useQrPayRoute } from './useQrPayRoute'
 import { setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
@@ -343,6 +343,12 @@ export function useQrPayFlowController(
     // when the flow opens: a balance cached as $0 minutes ago would otherwise hide a payback earned since
     const { data: rewards } = useRewards({ refresh: true }).query
     const hasRewardsToSpend = useRewardsV3ScreenFrom(rewards) && !!rewards && rewardsSpendUsd(rewards) > 0
+    // the payback itself can empty the balance, and a refocus reads it again: once a payment may exist, a balance
+    // that drops to $0 no longer stops the wait for its payback
+    const [mayGetPayback, setMayGetPayback] = useState(false)
+    useEffect(() => {
+        setMayGetPayback((had) => hasRewardsToSpend || (paymentMayExist && had))
+    }, [hasRewardsToSpend, paymentMayExist])
     // the paid payment's entry: what left the wallet after a reload, and the receipt
     const { data: pixPayEntry } = useHistoryEntry(pixPayment.intentId, 'QR_PAY', {
         enabled: isPixPay && pixPayOutcome === 'paid',
@@ -1838,10 +1844,16 @@ export function useQrPayFlowController(
     // the success screen waits a short while for it. A read only; it never gates the payback. A user
     // with no Rewards to spend cannot get one, so their payment reads nothing more.
     const { data: paybackEntry } = useHistoryEntry(isPixPay ? pixPayment.intentId : qrPayment?.id, 'QR_PAY', {
-        enabled: isSuccess && !perkReward?.perk?.eligible && hasRewardsToSpend,
+        enabled: isSuccess && !perkReward?.perk?.eligible && mayGetPayback,
         awaitPayback: true,
     })
     const paidBack = paybackEntry?.extraData?.rewardsPaidBack
+    // the payback spent Rewards: Home would show the old balance for up to 5 minutes
+    const hasPayback = !!paidBack
+    const userId = user?.user.userId
+    useEffect(() => {
+        if (hasPayback) void queryClient.invalidateQueries({ queryKey: rewardsQueryOptions(userId).queryKey })
+    }, [hasPayback, queryClient, userId])
     const paidReward = useMemo(
         () => withPayback(perkReward, paidBack, paybackRevealed),
         [perkReward, paidBack, paybackRevealed]

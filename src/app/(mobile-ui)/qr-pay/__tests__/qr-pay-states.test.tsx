@@ -13,7 +13,7 @@ import { render, screen, fireEvent, waitFor, act, within } from '@testing-librar
 import { IntlWrapper } from '@/test-utils/intl'
 import en from '@/i18n/app/messages/en.json'
 import { PAYMENT_LOADING_WORD_KEYS } from '@/components/Global/Loading/words'
-import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, QueryObserver, onlineManager } from '@tanstack/react-query'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { parseUnits } from 'viem'
 import { MANTECA_QR_DEPOSIT_ADDRESS_AR } from '@/constants/manteca.consts'
@@ -383,6 +383,7 @@ jest.mock('@/hooks/useHistoryEntry', () => ({
 const REWARDS_TO_SPEND = { rewardsV3Screen: true, balance: { availableUsd: 5 }, legacyPendingUsd: 0 }
 let mockRewards: typeof REWARDS_TO_SPEND | undefined = REWARDS_TO_SPEND
 jest.mock('@/features/rewards/v3/useRewards', () => ({
+    rewardsQueryOptions: jest.requireActual('@/features/rewards/v3/useRewards').rewardsQueryOptions,
     useRewards: () => ({ query: { data: mockRewards } }),
 }))
 // the real hook, with every reward the success view hands it kept for the tests
@@ -717,12 +718,14 @@ jest.mock('@/context/loadingStates.context', () => ({
     }),
 }))
 
+// the client of the last render, for a test that reads the cache next to the flow
+let queryClient: QueryClient
 function renderQrPay(params: Record<string, string> = {}) {
     // the page reads ?qrCode/?t/?type through nuqs — the testing adapter is
     // the URL (setSearchParams keeps the legacy useSearchParams mock in sync
     // for anything else that still reads it)
     setSearchParams(params)
-    const queryClient = createQueryClient()
+    queryClient = createQueryClient()
     const { loadingStateContext } = require('@/context/loadingStates.context')
 
     const LoadingProvider = ({ children }: { children: React.ReactNode }) => {
@@ -1663,7 +1666,8 @@ describe('GROUP 3: Processing States', () => {
 // GROUP 4: Success States
 // ============================================================
 describe('GROUP 4: Success States', () => {
-    async function completeMantecaPayment(qrPaymentOverrides: Record<string, any> = {}) {
+    // `onPay` runs while the payment is sent, before its answer
+    async function completeMantecaPayment(qrPaymentOverrides: Record<string, any> = {}, onPay?: () => void) {
         const baseQrPayment = {
             id: 'qp1',
             externalId: 'ext1',
@@ -1684,7 +1688,10 @@ describe('GROUP 4: Success States', () => {
             },
             ...qrPaymentOverrides,
         }
-        mockMantecaApi.completeQrPaymentWithSignedTx.mockResolvedValue(baseQrPayment)
+        mockMantecaApi.completeQrPaymentWithSignedTx.mockImplementation(async () => {
+            onPay?.()
+            return baseQrPayment
+        })
 
         renderQrPay({ qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' })
 
@@ -1801,6 +1808,47 @@ describe('GROUP 4: Success States', () => {
                 )
             }
         )
+
+        // TASK-25842: the payback spends the balance, and a refocus reads it again as $0
+        test('a balance that drops to $0 once the payment is sent keeps the payback reveal', async () => {
+            mockSettledEntry = {
+                status: 'COMPLETED',
+                extraData: { rewardsPaidBack: { amountUsd: 5, state: 'PENDING' } },
+            }
+            await completeMantecaPayment({}, () => {
+                mockRewards = { ...REWARDS_TO_SPEND, balance: { availableUsd: 0 } }
+            })
+
+            await waitFor(() => expect(screen.getByText('You earned a reward!')).toBeInTheDocument())
+        })
+
+        // TASK-25842: Home keeps its rewards answer for 5 minutes, so the payback must drop it
+        test.each([
+            [
+                'a payback reads the rewards balance again',
+                { rewardsPaidBack: { amountUsd: 0.89, state: 'PENDING' as const } },
+                'You earned a reward!',
+                1,
+            ],
+            ['a payment with no payback leaves it cached', {}, 'Split this bill', 0],
+        ])('%s', async (_what, extraData, shown, reads) => {
+            const getRewards = jest.fn(async () => REWARDS_TO_SPEND)
+            let unsubscribe = () => {}
+            mockSettledEntry = { status: 'COMPLETED', extraData }
+            await completeMantecaPayment({}, () => {
+                // Home's answer, still fresh
+                queryClient.setQueryData(['rewards', undefined], REWARDS_TO_SPEND)
+                unsubscribe = new QueryObserver(queryClient, {
+                    queryKey: ['rewards', undefined],
+                    queryFn: getRewards,
+                    staleTime: Infinity,
+                }).subscribe(() => {})
+            })
+
+            await waitFor(() => expect(screen.getByText(shown)).toBeInTheDocument())
+            await waitFor(() => expect(getRewards).toHaveBeenCalledTimes(reads))
+            unsubscribe()
+        })
 
         test('shows no reward and no amount before the API reports a payback', async () => {
             mockSettledEntry = { status: 'COMPLETED', extraData: {} }
