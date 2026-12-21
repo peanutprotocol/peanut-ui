@@ -32,12 +32,27 @@ import { decideRecovery, RECOVERY_INTERVAL_MS } from '../utils/decide-recovery'
  *   order again (and books the hash, where the flow books it). Past the wait
  *   window of a `newOrderPerSend` flow, Pay comes back for a new order.
  * - `not-sent`: proven that nothing moved; Pay is offered again.
+ * - `returned`: the money moved, the order closed and the money is back; Pay is offered again.
  * - `in-flight`: a send may still land; the confirming screen shows and Pay stays off.
  * - `unconfirmed`: past the wait window with no proof either way; Pay is
  *   offered again with the "could not be confirmed" error.
  * - `cancelled`: the screen was left; the next visit resumes.
  */
-export type PendingSendOutcome = 'completed' | 'sent' | 'not-sent' | 'in-flight' | 'unconfirmed' | 'cancelled'
+export type PendingSendOutcome =
+    | 'completed'
+    | 'sent'
+    | 'not-sent'
+    | 'returned'
+    | 'in-flight'
+    | 'unconfirmed'
+    | 'cancelled'
+
+/** The outcomes that offer Pay again, and what the screen says with it. */
+const PAY_AGAIN_MESSAGES = {
+    'not-sent': 'errors.paymentNotSent',
+    returned: 'errors.paymentReturned',
+    unconfirmed: 'errors.externalPaymentNotConfirmed',
+} as const
 
 const RECOVERY_WINDOW_MS = 60_000
 
@@ -128,10 +143,11 @@ interface PendingChargeSendOptions {
  *    `recover`, never back to the amount screen.
  * 3. `recover` reads the order and the chain until the send is final; each
  *    round's decision is `decideRecovery`, named after the model's actions. Pay
- *    comes back when it is proven that nothing moved; a failed read proves
- *    nothing. The marker goes then, once the order is booked, or, past the
- *    wait window with no proof and no known transfer, with the "could not be
- *    confirmed" error. A known transfer keeps the marker at any age.
+ *    comes back when it is proven that nothing moved or that the money is
+ *    back; a failed read proves nothing. The marker goes then, once the order
+ *    is booked, or, past the wait window with no proof and no known transfer,
+ *    with the "could not be confirmed" error. A known transfer that did not
+ *    come back keeps the marker at any age.
  * 4. While a marker exists, `isPending` keeps Pay off, and a reload resumes
  *    the recovery. Another tab's unsent claim keeps it off for its lease only.
  */
@@ -371,27 +387,26 @@ export function usePendingChargeSend({
     // `markerKey` is the intent's key, or one of its kept sends (keptSendKey).
     const recoverFrom = useCallback(
         async (markerKey: string | null): Promise<PendingSendOutcome> => {
-            // A booked order, proof that nothing moved, or the end of the wait
-            // window with no known transfer ends the guard. `sent` keeps it: the
-            // order may still book it, and Pay again could send it twice.
+            // A booked order, proof that nothing moved or that the money is
+            // back, or the end of the wait window with no known transfer ends
+            // the guard. `sent` keeps it: the order may still book it, and Pay
+            // again could send it twice.
             const finish = (
                 outcome: Exclude<PendingSendOutcome, 'cancelled'>,
                 txHash?: Hash,
-                ends = outcome === 'completed' || outcome === 'not-sent' || outcome === 'unconfirmed'
+                ends = outcome === 'completed' ||
+                    outcome === 'not-sent' ||
+                    outcome === 'returned' ||
+                    outcome === 'unconfirmed'
             ) => {
                 inFlightUnknownFlag.current = false
                 const keepsUnknown = outcome === 'sent' || outcome === 'in-flight'
                 unknownFlagEpoch.current = keepsUnknown ? keyEpoch.current : null
                 if (markerKey && ends) writePendingChargeSend(markerKey, null)
                 if (ends) postSendKeys.current.delete(slotKey)
-                if (outcome === 'not-sent' || outcome === 'unconfirmed') {
+                if (outcome === 'not-sent' || outcome === 'returned' || outcome === 'unconfirmed') {
                     setIsPaymentStatusUnknown?.(false)
-                    setError({
-                        showError: true,
-                        errorMessage: t(
-                            outcome === 'not-sent' ? 'errors.paymentNotSent' : 'errors.externalPaymentNotConfirmed'
-                        ),
-                    })
+                    setError({ showError: true, errorMessage: t(PAY_AGAIN_MESSAGES[outcome]) })
                     setCurrentView('INITIAL')
                 } else {
                     if (txHash) setTxHash?.(txHash)

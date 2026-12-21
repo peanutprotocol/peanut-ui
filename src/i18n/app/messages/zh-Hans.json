@@ -1705,6 +1705,7 @@
             "requestClosedTitle": "此请求已关闭",
             "externalPaymentNotConfirmed": "无法确认这笔付款。如果资金已从你的钱包转出，请联系客服。",
             "paymentNotSent": "这笔付款未完成，资金未从你的钱包转出。你可以重试。",
+            "paymentReturned": "这笔付款未成功。款项已退回你的余额。你可以重试。",
             "requestTokenNotAccepted": "不支持 {symbol}。请向发送方索取 USDC 或 USDT 链接。",
             "requestTokenRetired": "此请求已无法支付。请索取一个新的 USDC 请求。"
         },
@@ -2766,7 +2767,10 @@
             "unexpected": "提现意外失败。如果问题持续，请联系客服",
             "completeAccountSetup": "请完成账户设置。前往“设置”更新你的个人资料。",
             "minWithdrawAmount": "提现金额不得低于 {amount} 美元",
-            "feeExceedsAmount": "网络手续费高于本次提现金额。请输入更大金额或选择更便宜的网络。"
+            "feeExceedsAmount": "网络手续费高于本次提现金额。请输入更大金额或选择更便宜的网络。",
+            "refusedCurrency": "提现币种与此账户不符。款项正在退回你的余额。",
+            "refusedTaxId": "你只能提现到本人名下的银行账户。款项正在退回你的余额。",
+            "refused": "我们的支付合作伙伴无法接受这笔提现。款项正在退回你的余额。"
         },
         "resolvesTo": "解析为",
         "withdrawToBank": "添加新的银行账户",

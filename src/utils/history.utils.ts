@@ -285,6 +285,8 @@ export interface HistoryEntryExtraData {
      *  `mapGenericIntent` projector; the FE also derives defensively from the
      *  wire amount so this works before the BE change ships. */
     isRefund?: boolean
+    /** On a Manteca refund, owner only: the `uuid` of the row whose money it gives back. */
+    refundOf?: string
     rainTransactionId?: string | null
     cardAuthAmount?: string | null
     cardSettledAmount?: string | null

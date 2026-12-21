@@ -1705,6 +1705,7 @@
             "requestClosedTitle": "Esta cobrança está encerrada",
             "externalPaymentNotConfirmed": "Não foi possível confirmar este pagamento. Se o dinheiro saiu da sua carteira, fale com o suporte.",
             "paymentNotSent": "Este pagamento não foi concluído e nenhum dinheiro saiu da sua carteira. Você pode tentar de novo.",
+            "paymentReturned": "Este pagamento não foi concluído. O dinheiro voltou para o seu saldo. Você pode tentar de novo.",
             "requestTokenNotAccepted": "{symbol} não é aceito. Peça a quem enviou um link em USDC ou USDT.",
             "requestTokenRetired": "Esta cobrança não pode mais ser paga. Peça uma nova em USDC."
         },
@@ -2766,7 +2767,10 @@
             "unexpected": "O saque falhou inesperadamente. Se o problema continuar, fale com o suporte",
             "completeAccountSetup": "Complete a configuração da sua conta. Vá em Configurações para atualizar seu perfil.",
             "minWithdrawAmount": "O valor do saque precisa ser de pelo menos USD {amount}",
-            "feeExceedsAmount": "A taxa de rede é maior que este saque. Informe um valor maior ou escolha uma rede mais barata."
+            "feeExceedsAmount": "A taxa de rede é maior que este saque. Informe um valor maior ou escolha uma rede mais barata.",
+            "refusedCurrency": "A moeda do saque não corresponde a esta conta. O dinheiro está voltando para o seu saldo.",
+            "refusedTaxId": "Você só pode sacar para contas no seu nome. O dinheiro está voltando para o seu saldo.",
+            "refused": "Nosso parceiro de pagamentos não pôde aceitar este saque. O dinheiro está voltando para o seu saldo."
         },
         "resolvesTo": "resolve para",
         "withdrawToBank": "Adicionar nova conta bancária",

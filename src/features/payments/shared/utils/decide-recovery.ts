@@ -27,7 +27,8 @@ export interface RecoveryRead {
 /**
  * What recovery does next. The names are the model's actions; `ReadUserOps`
  * and `Wait` are steps inside one model action.
- * - `Recover`: proof. The order is booked (`completed`), or nothing moved (`not-sent`).
+ * - `Recover`: proof. The order is booked (`completed`), nothing moved (`not-sent`), or
+ *   the order's owner gave the money back (`returned`).
  * - `RecoverRecord`: money moved and the order is unbooked: book the hash.
  * - `RecoverTimeout`: the deadline passed, money moved into a closed order, or
  *   money moved and the wait window passed: the confirming screen shows and
@@ -44,7 +45,7 @@ export interface RecoveryRead {
  */
 export type RecoveryAction = (
     | { action: 'Recover'; outcome: 'completed'; txHash?: Hash }
-    | { action: 'Recover'; outcome: 'not-sent'; txHash?: undefined }
+    | { action: 'Recover'; outcome: 'not-sent' | 'returned'; txHash?: undefined }
     | { action: 'RecoverRecord'; txHash: Hash }
     | { action: 'RecoverTimeout'; outcome: 'sent'; txHash: Hash }
     | { action: 'RecoverTimeout'; outcome: 'in-flight'; txHash?: undefined }
@@ -81,6 +82,8 @@ export function decideRecovery({
 }: RecoveryRead): RecoveryAction {
     if (order?.state === 'completed')
         return { action: 'Recover', outcome: 'completed', txHash: send.txHash ?? order.txHash }
+    // the transfer is undone, so Pay again repeats nothing, whatever the chain says of it
+    if (order?.state === 'returned') return { action: 'Recover', outcome: 'returned' }
 
     let txHash = send.txHash
     let foundTxHash: Hash | undefined

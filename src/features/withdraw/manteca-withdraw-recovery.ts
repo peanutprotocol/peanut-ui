@@ -9,7 +9,8 @@ export interface MantecaHistoryRow {
     amount?: string
     currency?: { amount?: string; code?: string }
     recipientAccount?: { identifier?: string; type?: string }
-    extraData?: { provider?: string; kind?: string; isRefund?: boolean }
+    /** `refundOf`: on a refund, the id of the withdrawal it gives back; an older API does not send it. */
+    extraData?: { provider?: string; kind?: string; isRefund?: boolean; refundOf?: string }
 }
 
 /** What the booked withdrawal says it paid, and to whom. A recovered success has no quote, so it shows these. */
@@ -46,6 +47,16 @@ const CLOSED_MANTECA_STATUSES: ReadonlySet<string> = new Set([
 ])
 
 /**
+ * The API names a withdrawal that failed after its transfer by that transfer:
+ * `failed-<tx hash>:<log index>` (peanut-api-ts src/manteca/failed-intent.ts).
+ */
+const isCompletedRefundOf = ({ status, extraData }: MantecaHistoryRow, txHash: string) =>
+    extraData?.provider === 'MANTECA' &&
+    extraData.isRefund === true &&
+    status === TransactionIntentStatus.COMPLETED &&
+    !!extraData.refundOf?.toLowerCase().startsWith(`failed-${txHash.toLowerCase()}:`)
+
+/**
  * Pure classification of `/users/history` rows for Manteca withdrawal recovery.
  *
  * When `destination` is `null` (an unsaved destination or a deleted saved
@@ -54,12 +65,18 @@ const CLOSED_MANTECA_STATUSES: ReadonlySet<string> = new Set([
  * completed withdrawal never clears this guard or renders as this send's
  * success (chain `ReadUserOps` / Rain preparation status still prove
  * `not-sent` when nothing moved).
+ *
+ * The completed refund of this send's own transfer (`txHash`) says `returned`,
+ * whatever the destination. A closed row alone never does: it does not say
+ * where the money is, and its order may still exist.
  */
 export function classifyMantecaHistoryEntries(
     entries: readonly MantecaHistoryRow[],
     destination: string | null,
-    showBooked: (booked: BookedMantecaWithdrawal) => void
+    showBooked: (booked: BookedMantecaWithdrawal) => void,
+    txHash?: string
 ): SendOrderRead {
+    if (txHash && entries.some((row) => isCompletedRefundOf(row, txHash))) return { state: 'returned' }
     if (destination === null) return { state: 'settling' }
     const withdrawals = entries.filter(
         (row) =>
@@ -75,6 +92,24 @@ export function classifyMantecaHistoryEntries(
     }
     return status !== undefined && CLOSED_MANTECA_STATUSES.has(status) ? { state: 'closed' } : { state: 'settling' }
 }
+
+/**
+ * What the user reads when Manteca refused the withdrawal after its USDC arrived
+ * (peanut-api-ts src/manteca/order-evidence.ts, `refusedWithdrawCode`). The API
+ * sends these codes only when no order exists and the refund is on record, so the
+ * answer is final although the money moved.
+ */
+const REFUSED_AFTER_FUNDING: ReadonlyMap<
+    string | undefined,
+    'errors.refusedCurrency' | 'errors.refusedTaxId' | 'errors.refused'
+> = new Map([
+    [API_ERROR_CODES.MANTECA_WITHDRAW_REFUSED_CURRENCY, 'errors.refusedCurrency'],
+    [API_ERROR_CODES.MANTECA_WITHDRAW_REFUSED_TAX_ID, 'errors.refusedTaxId'],
+    [API_ERROR_CODES.MANTECA_WITHDRAW_REFUSED, 'errors.refused'],
+])
+
+/** The `withdraw` message of a refusal after funding; undefined for any other answer. */
+export const refusedAfterFundingMessage = (code: string | undefined) => REFUSED_AFTER_FUNDING.get(code)
 
 /**
  * 5xx responses from `complete-with-signed-tx` proven to occur before broadcast
@@ -136,14 +171,18 @@ export function isSubmitStillConfirming(answer: { code?: string; error?: string 
  * signed UserOp / funding leg may have moved on-chain and recovery must take
  * over instead of clearing the pay guard.
  *
- * Fails closed on `408` and any `5xx` not proven pre-broadcast / reverted.
+ * Fails closed on `408` and any `5xx` that is neither proven pre-broadcast /
+ * reverted nor a refusal with its refund on record.
  * Any other 4xx is a refusal before anything moved, so it stays final.
  */
 export function isAmbiguousMantecaSubmitResult(result: { error?: string; code?: string; status?: number }): boolean {
     return (
         result.error === 'Unexpected error' ||
         result.status === 408 ||
-        (result.status !== undefined && result.status >= 500 && !isDefinitePreBroadcast5xx(result)) ||
+        (result.status !== undefined &&
+            result.status >= 500 &&
+            !isDefinitePreBroadcast5xx(result) &&
+            !REFUSED_AFTER_FUNDING.has(result.code)) ||
         isSubmitStillConfirming(result) ||
         result.code === 'USER_OP_RECEIPT_TIMEOUT'
     )

@@ -49,6 +49,13 @@ const rows: Row[] = [
         { action: 'Recover', outcome: 'completed', txHash: undefined },
     ],
 
+    // Recover: the order closed and its transfer came back
+    [
+        'returned order with a known transfer, past the wait window: Pay again',
+        { send: send({ txHash: SENT }), order: { state: 'returned' }, now: STARTED + DAY_MS + 1 },
+        { action: 'Recover', outcome: 'returned' },
+    ],
+
     // ReadUserOps: no hash known yet
     ['no hash, order unbooked', { send: send(), order: { state: 'unbooked' } }, { action: 'ReadUserOps' }],
     ['no hash, the order read failed', { send: send(), order: null }, { action: 'ReadUserOps' }],
