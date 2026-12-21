@@ -379,6 +379,8 @@ export type TRequestHistory = {
 
 // offramp service types
 export interface TCreateOfframpRequest {
+    /** The API answers a resend with the same key with the transfer it already made (see useSubmissionKey). */
+    idempotencyKey?: string
     developer_fee?: string
     onBehalfOf?: string
     userId?: string
