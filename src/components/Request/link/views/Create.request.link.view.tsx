@@ -75,24 +75,26 @@ export const CreateRequestLinkView = () => {
                 {/* board order (17831:78719): card, amount, helper note, qr, message, cta */}
                 <PeanutActionCard type="request" />
 
-                <RequestCurrencyPicker
-                    currency={currency}
-                    onChange={handleCurrencyChange}
-                    accountCurrencies={accountCurrencies}
-                    bankPayable={bankInstructionsShared}
-                    disabled={!!requestId}
-                />
-
-                {split && (
-                    <RequestSplitPicker
-                        {...split}
-                        onChange={(people) => {
-                            handleSplitPeopleChange(people)
-                            setSplitPicks((picks) => picks + 1)
-                        }}
+                {/* the request's choices sit together, row under row */}
+                <div className="flex w-full flex-col">
+                    <RequestCurrencyPicker
+                        currency={currency}
+                        onChange={handleCurrencyChange}
+                        accountCurrencies={accountCurrencies}
+                        bankPayable={bankInstructionsShared}
                         disabled={!!requestId}
                     />
-                )}
+                    {split && (
+                        <RequestSplitPicker
+                            {...split}
+                            onChange={(people) => {
+                                handleSplitPeopleChange(people)
+                                setSplitPicks((picks) => picks + 1)
+                            }}
+                            disabled={!!requestId}
+                        />
+                    )}
+                </div>
 
                 {/* Keyed on the currency: AmountInput reads its denominations
                     once, so a new currency needs a new input. A non-USD request
