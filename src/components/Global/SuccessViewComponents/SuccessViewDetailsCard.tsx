@@ -1,6 +1,7 @@
 import { Card } from '@/components/0_Bruddle/Card'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
+import { twMerge } from '@/utils/tw'
 import { useTranslations } from 'next-intl'
 import React from 'react'
 import Badge, { type StatusType } from '../Badges/Badge'
@@ -10,6 +11,7 @@ interface SuccessViewDetailsCardProps {
     amountDisplay?: string
     description?: string
     status?: StatusType
+    className?: string
 }
 
 export const SuccessViewDetailsCard: React.FC<SuccessViewDetailsCardProps> = ({
@@ -17,10 +19,11 @@ export const SuccessViewDetailsCard: React.FC<SuccessViewDetailsCardProps> = ({
     amountDisplay,
     description,
     status = 'completed',
+    className,
 }) => {
     const t = useTranslations('global')
     return (
-        <Card className="p-6">
+        <Card className={twMerge('p-6', className)}>
             <div className="flex items-start justify-between">
                 {/* Left side: Icon, Amount, Description */}
                 <div className="flex items-center gap-3">

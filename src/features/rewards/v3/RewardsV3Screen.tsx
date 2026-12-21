@@ -26,6 +26,9 @@ import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
 import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
+import { useChristmasThemeActive } from '@/features/seasonal/useChristmasThemeActive'
+import { SeatedSantaEdge } from '@/features/seasonal/SeatedSantaEdge'
+import { twMerge } from '@/utils/tw'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { LastSeasonSheet } from './LastSeasonSheet'
@@ -66,6 +69,7 @@ export function RewardsV3Screen() {
     const { triggerHaptic } = useAppHaptic()
     const { user } = useAuth()
     const { isIOSNative } = useNativePlatform()
+    const christmasActive = useChristmasThemeActive()
     const onBack = useSafeBack('/home')
     const [inviteOpen, setInviteOpen] = useState(false)
     const [historyOpen, setHistoryOpen] = useState(false)
@@ -144,53 +148,61 @@ export function RewardsV3Screen() {
                         </div>
                     ) : (
                         <div className="flex flex-col gap-4">
-                            <Card
-                                className="flex flex-col items-center gap-4 p-6 text-center"
-                                data-testid="rewards-balance"
-                            >
-                                {empty ? (
-                                    <div className="flex flex-col items-center gap-1" data-testid="rewards-offer">
-                                        <p className="text-heading-s text-foreground-primary">
-                                            {t('offerNoneHeading')}
-                                        </p>
-                                        <p className="text-body-s text-foreground-secondary">{t('offerNone')}</p>
-                                    </div>
-                                ) : (
-                                    showMoney && (
-                                        <div className="flex flex-col items-center gap-1">
-                                            {/* the amount leads, the text goes under it (Konrad's review, 8 Dec) */}
-                                            <p className="text-heading-xl text-foreground-primary">{money(spendUsd)}</p>
-                                            <p className="text-body-s text-foreground-secondary">{t('toSpend')}</p>
-                                            {expiry && (
-                                                <p
-                                                    className="text-body-s text-foreground-secondary"
-                                                    data-testid="rewards-expiry"
-                                                >
-                                                    {/* one message, since the reader sees one of the two lines */}
-                                                    {t('expires', {
-                                                        part: expiry.amountUsd === spendUsd ? 'all' : 'some',
-                                                        amount: money(expiry.amountUsd),
-                                                        day: lastUsableDay(expiry.at),
-                                                    })}
-                                                </p>
-                                            )}
+                            <SeatedSantaEdge enabled={christmasActive}>
+                                <Card
+                                    className={twMerge(
+                                        'flex flex-col items-center gap-4 p-6 text-center',
+                                        // extra top padding keeps santa's dangling feet clear of the balance amount
+                                        christmasActive && 'pt-16'
+                                    )}
+                                    data-testid="rewards-balance"
+                                >
+                                    {empty ? (
+                                        <div className="flex flex-col items-center gap-1" data-testid="rewards-offer">
+                                            <p className="text-heading-s text-foreground-primary">
+                                                {t('offerNoneHeading')}
+                                            </p>
+                                            <p className="text-body-s text-foreground-secondary">{t('offerNone')}</p>
                                         </div>
-                                    )
-                                )}
-                                <Button variant="primary" className="w-full" onClick={() => setInviteOpen(true)}>
-                                    {t('inviteFriends')}
-                                </Button>
-                                {/* a user with a balance had no way to the explainer. its sheet is all money */}
-                                {!empty && showMoney && (
-                                    <LinkButton
-                                        className="mt-2"
-                                        onClick={() => setHowItWorksOpen(true)}
-                                        data-testid="rewards-how-it-works-link"
-                                    >
-                                        {t('howTitle')}
-                                    </LinkButton>
-                                )}
-                            </Card>
+                                    ) : (
+                                        showMoney && (
+                                            <div className="flex flex-col items-center gap-1">
+                                                {/* the amount leads, the text goes under it (Konrad's review, 8 Dec) */}
+                                                <p className="text-heading-xl text-foreground-primary">
+                                                    {money(spendUsd)}
+                                                </p>
+                                                <p className="text-body-s text-foreground-secondary">{t('toSpend')}</p>
+                                                {expiry && (
+                                                    <p
+                                                        className="text-body-s text-foreground-secondary"
+                                                        data-testid="rewards-expiry"
+                                                    >
+                                                        {/* one message, since the reader sees one of the two lines */}
+                                                        {t('expires', {
+                                                            part: expiry.amountUsd === spendUsd ? 'all' : 'some',
+                                                            amount: money(expiry.amountUsd),
+                                                            day: lastUsableDay(expiry.at),
+                                                        })}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )
+                                    )}
+                                    <Button variant="primary" className="w-full" onClick={() => setInviteOpen(true)}>
+                                        {t('inviteFriends')}
+                                    </Button>
+                                    {/* a user with a balance had no way to the explainer. its sheet is all money */}
+                                    {!empty && showMoney && (
+                                        <LinkButton
+                                            className="mt-2"
+                                            onClick={() => setHowItWorksOpen(true)}
+                                            data-testid="rewards-how-it-works-link"
+                                        >
+                                            {t('howTitle')}
+                                        </LinkButton>
+                                    )}
+                                </Card>
+                            </SeatedSantaEdge>
                             {/* everything peanut ever paid the user; its tap opens the history (decision D2) */}
                             {!empty && showMoney && (data.earnedSoFarUsd > 0 || openHistory) && (
                                 <ListItem

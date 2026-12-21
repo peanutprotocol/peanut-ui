@@ -174,6 +174,23 @@ describe('the balance card', () => {
         await renderScreen(REWARDS_LEGACY)
         expect(screen.getByTestId('rewards-expiry')).toHaveTextContent(/^\$12\.40 expires 30 Dec$/)
     })
+
+    it('seats santa on the active balance card during the christmas window and adds top padding', async () => {
+        const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
+        expect(screen.getByTestId('seated-santa-edge')).toBeInTheDocument()
+        expect(card).toHaveClass('pt-16')
+    })
+
+    it('omits seated santa on the active balance card outside the christmas window', async () => {
+        jest.setSystemTime(new Date('2027-01-10T12:00:00.000Z'))
+        try {
+            const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
+            expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
+            expect(card).not.toHaveClass('pt-16')
+        } finally {
+            jest.setSystemTime(new Date('2026-12-15T12:00:00.000Z'))
+        }
+    })
 })
 
 // decisions D2, D15, D7: the headline is what is left to spend, "Earned so far" opens a history that adds up to it
