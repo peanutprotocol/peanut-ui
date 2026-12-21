@@ -12,6 +12,7 @@ import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
 import type { SignupPasskey } from '@/features/setup/useSignupPasskey'
 import { useBackHandler } from '@/hooks/useBackHandler'
+import { DeviceType } from '@/hooks/useGetDeviceType'
 import { useSetupFlow } from '@/hooks/useSetupFlow'
 import { notifyHaptic } from '@/utils/haptics'
 import { setPasskeyStepState, setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
@@ -151,6 +152,9 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
             onSupport={() => track(failed ? 'passkey_help_support' : 'passkey_provider_support', 'tap')}
         />
     )
+    const googlePasswordManagerSteps = (
+        <PasskeySteps steps={[t('passkey.cannot1'), t('passkey.cannot2')]} firstDelay={0.2} />
+    )
     const retryButton = { label: t('common.retry'), icon: 'retry' as const, onClick: retry, testId: 'passkey-retry' }
 
     let screen: Omit<SetupScreenProps, 'ground' | 'state'>
@@ -266,7 +270,7 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
             },
         }
         // dev dropped the "browser didn't open" box (TASK-24967); a failed open goes to Sentry, the buttons stay
-        body = <PasskeySteps steps={[t('passkey.cannot1'), t('passkey.cannot2')]} firstDelay={0.2} />
+        body = googlePasswordManagerSteps
     } else if (state === 'cannot-create-other') {
         screen = {
             stage: sm ? 'compact' : 'std',
@@ -276,7 +280,13 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
             art: <PasskeyFailureArt state={state} />,
             footer: { primary: retryButton, slot: support },
         }
-        body = <p className={LEAD}>{t('passkey.cannotOther')}</p>
+        // the steps name Android's own Settings page, so an iPhone or a computer keeps the general line
+        body =
+            passkey.deviceType === DeviceType.ANDROID ? (
+                googlePasswordManagerSteps
+            ) : (
+                <p className={LEAD}>{t('passkey.cannotOther')}</p>
+            )
     } else {
         screen = {
             stage: 'std',

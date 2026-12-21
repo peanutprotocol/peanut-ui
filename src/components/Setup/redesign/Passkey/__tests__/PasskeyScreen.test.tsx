@@ -607,17 +607,27 @@ describe('03 Passkey — failure screens', () => {
         expect(mockSetScreenId).not.toHaveBeenCalled()
     })
 
-    it('C-55 cannot-create-other: one lead, Try again, support; no browser button', async () => {
-        show({ isProviderUnsupportedOpen: true, providerUnsupportedPlatform: 'other', deviceType: 'ios' })
-        await flush()
-        expect(setupState()).toBe('cannot-create-other')
-        expect(screen.getByText(loose(P('cannotOther')), { normalizer: loose })).toBeInTheDocument()
-        expect(button(msg('setupRedesign.common.retry'))).toBeEnabled()
-        expect(
-            screen.getByRole('link', { name: exact(loose(tagText('setupRedesign.common.support', 'link'))) })
-        ).toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: exact(loose(P('browser'))) })).not.toBeInTheDocument()
-    })
+    it.each([
+        ['ios', ['cannotOther'], []],
+        ['web', ['cannotOther'], []],
+        ['android', [], ['cannot1', 'cannot2']],
+    ] as const)(
+        'C-55 cannot-create-other on %s: lead %j, steps %j, Try again, support; no browser button',
+        async (deviceType, lead, steps) => {
+            show({ isProviderUnsupportedOpen: true, providerUnsupportedPlatform: 'other', deviceType })
+            await flush()
+            expect(setupState()).toBe('cannot-create-other')
+            expect(screen.queryAllByText(loose(P('cannotOther')), { normalizer: loose })).toHaveLength(lead.length)
+            expect(screen.queryAllByRole('listitem').map((item) => loose(item.textContent ?? ''))).toEqual(
+                steps.map((key) => loose(P(key)))
+            )
+            expect(button(msg('setupRedesign.common.retry'))).toBeEnabled()
+            expect(
+                screen.getByRole('link', { name: exact(loose(tagText('setupRedesign.common.support', 'link'))) })
+            ).toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: exact(loose(P('browser'))) })).not.toBeInTheDocument()
+        }
+    )
 
     it.each([
         ['failed-android', androidSetup],
