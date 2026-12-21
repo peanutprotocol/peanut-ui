@@ -32,6 +32,44 @@ describe('buildSplitBillRequestUrl', () => {
         expect(buildSplitBillRequestUrl(8, '')).toBe('/request?bill=8&people=2')
     })
 
+    test('omits the "Merchant" fallback', () => {
+        expect(buildSplitBillRequestUrl(8, 'Merchant')).toBe('/request?bill=8&people=2')
+    })
+
+    // a url reaches analytics and request logs; a cut form is the first 25 characters
+    test.each([
+        '11144477735',
+        '111.444.777-35',
+        '***.444.777-**',
+        '12345678000195',
+        '12.345.678/0001-95',
+        '+5511999999999',
+        '5511999999999',
+        '11 99999-9999',
+        '(11) 99999-9999',
+        'someone@example.com',
+        'SOMEONE@EXAMPLE.COM',
+        'a.long.address@example.com'.slice(0, 25),
+        'a.very.long.address.of.someone@example.com'.slice(0, 25),
+        '123e4567-e89b-42d3-a456-426614174000',
+        '123e4567-e89b-42d3-a456-426614174000'.slice(0, 25),
+    ])('omits a merchant that is a payment key: %s', (key) => {
+        expect(buildSplitBillRequestUrl(8, key)).toBe('/request?bill=8&people=2')
+    })
+
+    test.each(['7-Eleven', 'Store 24', '1882', 'Bar @ Home', 'Corner Cafe And Restaurant Ltd'])(
+        'keeps a merchant that only resembles one: %s',
+        (name) => {
+            expect(buildSplitBillRequestUrl(8, name)).toBe(
+                `/request?bill=8&people=2&merchant=${encodeURIComponent(name)}`
+            )
+        }
+    )
+
+    test('writes an all-caps merchant as the receipt does', () => {
+        expect(buildSplitBillRequestUrl(8, 'CORNER CAFE')).toBe('/request?bill=8&people=2&merchant=Corner%20Cafe')
+    })
+
     test('strips a leading minus so the bill is never negative', () => {
         expect(buildSplitBillRequestUrl(-15, 'Cafe Tortoni')).toBe('/request?bill=15&people=2&merchant=Cafe%20Tortoni')
         expect(buildSplitBillRequestUrl('-12.5')).toBe('/request?bill=12.5&people=2')

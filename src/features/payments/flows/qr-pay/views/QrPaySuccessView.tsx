@@ -48,6 +48,7 @@ export function QrPaySuccessView() {
         pointsData,
         pointsDivRef,
         pixKeyOwner,
+        pixKeyLabel,
         paidTo,
         paidLocalAmount,
     } = useQrPayFlow()
@@ -150,10 +151,14 @@ export function QrPaySuccessView() {
                                         if (splitNavigatedRef.current) return
                                         splitNavigatedRef.current = true
                                         trackReceiptAction('split', 'qr_success', 'QR_PAY')
-                                        // A person's name paid by PIX key stays out of the URL,
-                                        // which analytics records and a request can be shared from.
+                                        // A payment to a PIX key names a person, or the key itself when
+                                        // the owner lookup failed. Both stay out of the URL, which
+                                        // analytics records.
                                         router.push(
-                                            buildSplitBillRequestUrl(usdAmount ?? '', pixKeyOwner ? null : paidTo)
+                                            buildSplitBillRequestUrl(
+                                                usdAmount ?? '',
+                                                pixKeyOwner || pixKeyLabel ? null : paidTo
+                                            )
                                         )
                                     }}
                                     icon="users"

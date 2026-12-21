@@ -91,7 +91,7 @@ export const CreateRequestLinkView = () => {
                                 handleSplitPeopleChange(people)
                                 setSplitPicks((picks) => picks + 1)
                             }}
-                            disabled={!!requestId}
+                            disabled={!!requestId || isCreatingLink}
                         />
                     )}
                 </div>

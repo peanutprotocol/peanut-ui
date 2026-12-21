@@ -262,7 +262,9 @@ export function ReceiptActions({
 
     const handleSplitBill = (placement: ReceiptActionPlacement) => {
         trackReceiptAction('split', placement, kind)
-        router.push(buildSplitBillRequestUrl(transaction.amount, transaction.userName))
+        // `nameDetail` is the Pix key beside its owner's name: a person's name stays out of the URL
+        const merchant = transaction.nameDetail ? null : transaction.userName
+        router.push(buildSplitBillRequestUrl(transaction.amount, merchant))
     }
     const handleSharePdf = (placement: ReceiptActionPlacement) => {
         trackReceiptAction('share_pdf', placement, kind)

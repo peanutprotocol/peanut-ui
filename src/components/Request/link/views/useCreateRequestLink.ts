@@ -82,8 +82,10 @@ export const useCreateRequestLink = () => {
     const merchantComment = merchant ? t('billSplitFor', { merchant }) : null
     const billCents = useMemo(() => billToCents(bill), [bill])
     const splitOptions = useMemo(() => (billCents ? splitPeopleOptions(billCents) : []), [billCents])
-    // a count the bill cannot be split by (a hand-edited url) selects nothing
-    const splitPeople = people !== null && splitOptions.includes(people) ? people : null
+    // The bill is in dollars, so only a dollar request has a split: in another
+    // currency the same number would ask for a different amount. A count the
+    // bill cannot be split by (a hand-edited url) selects nothing.
+    const splitPeople = currency === 'USD' && people !== null && splitOptions.includes(people) ? people : null
 
     // Core state
     // What the requester typed, in `currency`. A split link starts at the
@@ -416,19 +418,21 @@ export const useCreateRequestLink = () => {
             // dropped the created request off the screen, and the Create button
             // that came back made a duplicate.
             if (requestId) return
+            // the field can empty without typing (a refused paste): no count is left either
+            if (!value && splitPeople !== null) void setQuery({ people: null })
             setRequestAmount(value || '')
         },
-        [requestId]
+        [requestId, splitPeople, setQuery]
     )
 
     // A new count sets the amount to the friends' shares, over anything typed.
     const handleSplitPeopleChange = useCallback(
         (next: number) => {
-            if (requestId || !billCents || !splitOptions.includes(next)) return
+            if (requestId || isCreatingLink || !billCents || !splitOptions.includes(next)) return
             void setQuery({ people: next })
             setRequestAmount(centsToAmountText(splitRequestCents(billCents, next)))
         },
-        [requestId, billCents, splitOptions, setQuery]
+        [requestId, isCreatingLink, billCents, splitOptions, setQuery]
     )
 
     // A typed amount wins over the split: no count is selected any more, so
@@ -437,7 +441,6 @@ export const useCreateRequestLink = () => {
         if (splitPeople !== null) void setQuery({ people: null })
     }, [splitPeople, setQuery])
 
-    // The bill is in dollars, so the split is offered on a dollar request only.
     const split = useMemo(
         () =>
             billCents && splitOptions.length > 0 && currency === 'USD'
@@ -462,12 +465,16 @@ export const useCreateRequestLink = () => {
         (value: string) => {
             const next = toSupportedExchangeCurrency(value)
             // The currency is part of what the request is created with, like
-            // the amount: it cannot change once the request exists.
-            if (!next || requestId) return
-            setQuery({ currency: next === 'USD' ? null : next })
+            // the amount: it cannot change once the create is under way.
+            if (!next || requestId || isCreatingLink) return
             setErrorState({ showError: false, errorMessage: '' })
+            if (next === currency) return
+            // The split ends with the dollars it was in, and its amount with
+            // it. A typed amount is the requester's own and stays.
+            if (splitPeople !== null) setRequestAmount('')
+            void setQuery({ currency: next === 'USD' ? null : next, bill: null, people: null })
         },
-        [requestId, setQuery]
+        [requestId, isCreatingLink, currency, splitPeople, setQuery]
     )
 
     // The requester's own account currencies lead the picker: a request in the

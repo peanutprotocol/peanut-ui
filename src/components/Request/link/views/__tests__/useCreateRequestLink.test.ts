@@ -834,6 +834,76 @@ describe('useCreateRequestLink', () => {
                 wrapper: splitWrapper('?bill=30&people=2&currency=EUR'),
             })
             expect(result.current.split).toBeNull()
+            expect(result.current.requestAmount).toBe('')
+
+            // back to dollars: no count selected over an empty amount
+            act(() => result.current.handleCurrencyChange('USD'))
+            expect(result.current.split).toBeNull()
+            expect(result.current.requestAmount).toBe('')
+        })
+
+        it('a switch to another currency ends the split and its amount', async () => {
+            mockExchangeRate = 0.8
+            const onUrlUpdate = jest.fn()
+            const { result } = renderHook(() => useCreateRequestLink(), {
+                wrapper: splitWrapper('?bill=30&people=2', onUrlUpdate),
+            })
+            act(() => result.current.handleCurrencyChange('EUR'))
+            expect(result.current.currency).toBe('EUR')
+            expect(result.current.split).toBeNull()
+            expect(result.current.requestAmount).toBe('')
+            await waitFor(() =>
+                expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?currency=EUR' }))
+            )
+        })
+
+        it('a switch keeps an amount typed over the split, and choosing dollars again keeps the split', () => {
+            const { result } = renderHook(() => useCreateRequestLink(), {
+                wrapper: splitWrapper('?bill=30&people=2'),
+            })
+            act(() => result.current.handleCurrencyChange('USD'))
+            expect(result.current.split).toMatchObject({ people: 2 })
+            expect(result.current.requestAmount).toBe('15')
+
+            act(() => {
+                result.current.handleAmountTyped()
+                result.current.handleRequestAmountChange('12')
+            })
+            act(() => result.current.handleCurrencyChange('EUR'))
+            expect(result.current.split).toBeNull()
+            expect(result.current.requestAmount).toBe('12')
+        })
+
+        it('clears the count when the amount empties without typing', () => {
+            const { result } = renderHook(() => useCreateRequestLink(), {
+                wrapper: splitWrapper('?bill=30&people=2'),
+            })
+            act(() => result.current.handleRequestAmountChange(''))
+            expect(result.current.split).toMatchObject({ people: null })
+        })
+
+        it('changes neither the count nor the currency while the create is in flight', async () => {
+            let answer: (value: unknown) => void = () => {}
+            apiCreate.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+            const { result } = renderHook(() => useCreateRequestLink(), {
+                wrapper: splitWrapper('?bill=30&people=2'),
+            })
+            let created: Promise<unknown> = Promise.resolve()
+            act(() => {
+                created = result.current.generateLink()
+            })
+            expect(result.current.isCreatingLink).toBe(true)
+            act(() => {
+                result.current.handleSplitPeopleChange(3)
+                result.current.handleCurrencyChange('EUR')
+            })
+            expect(result.current.requestAmount).toBe('15')
+            expect(result.current.currency).toBe('USD')
+            expect(result.current.split).toMatchObject({ people: 2 })
+            await act(async () => {
+                answer({ uuid: 'req-1' })
+                await created
+            })
         })
 
         it('creates the request for the friends’ shares', async () => {

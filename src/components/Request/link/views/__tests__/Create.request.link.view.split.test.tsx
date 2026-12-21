@@ -81,6 +81,11 @@ describe('CreateRequestLinkView — split this bill', () => {
         expect(screen.queryByText('Split between')).not.toBeInTheDocument()
     })
 
+    it('locks the count while the request is being created', () => {
+        renderView({ isCreatingLink: true })
+        expect(screen.getByRole('button', { name: 'Split between: 2 people' })).toBeDisabled()
+    })
+
     it('tells the hook when the requester types an amount', () => {
         const handleAmountTyped = jest.fn()
         renderView({ handleAmountTyped })

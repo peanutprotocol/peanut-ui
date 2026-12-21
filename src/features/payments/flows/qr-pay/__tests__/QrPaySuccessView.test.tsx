@@ -42,7 +42,9 @@ jest.mock('../usePerkHoldToClaim', () => ({
 }))
 const receipt = { id: 'qp1' }
 jest.mock('../useQrReceipt', () => ({ useQrReceipt: () => receipt }))
-let mockPixKeyOwner: string | null = null
+let mockPixKeyOwner: { name: string } | null = null
+let mockPixKeyLabel: string | null = null
+let mockPaidTo = 'Shop'
 jest.mock('../QrPayFlowContext', () => ({
     useQrPayFlow: () => ({
         qrPayment: {
@@ -57,7 +59,8 @@ jest.mock('../QrPayFlowContext', () => ({
         pointsData: null,
         pointsDivRef: { current: null },
         pixKeyOwner: mockPixKeyOwner,
-        paidTo: mockPixKeyOwner ?? 'Shop',
+        pixKeyLabel: mockPixKeyLabel,
+        paidTo: mockPaidTo,
         paidLocalAmount: '1000',
     }),
 }))
@@ -67,6 +70,8 @@ import { QrPaySuccessView } from '../views/QrPaySuccessView'
 beforeEach(() => {
     jest.clearAllMocks()
     mockPixKeyOwner = null
+    mockPixKeyLabel = null
+    mockPaidTo = 'Shop'
 })
 
 test('a double tap on Split this bill navigates once', () => {
@@ -80,7 +85,18 @@ test('a double tap on Split this bill navigates once', () => {
 
 // A person's name paid by Pix key stays out of the URL (analytics records it)
 test('Split this bill after a Pix key payment leaves the payee name out', () => {
-    mockPixKeyOwner = 'Jane Doe'
+    mockPixKeyOwner = { name: 'Jane Doe' }
+    mockPixKeyLabel = 'jane@example.com'
+    mockPaidTo = 'Jane Doe'
+    renderWithIntl(<QrPaySuccessView />)
+    fireEvent.click(screen.getByRole('button', { name: /split this bill/i }))
+    expect(mockPush).toHaveBeenCalledWith('/request?bill=1&people=2')
+})
+
+// the provider names the payee whatever it likes when the owner lookup failed
+test('Split this bill after a Pix key payment with no owner found leaves the payee out', () => {
+    mockPixKeyLabel = 'jane@example.com'
+    mockPaidTo = 'Jane Doe'
     renderWithIntl(<QrPaySuccessView />)
     fireEvent.click(screen.getByRole('button', { name: /split this bill/i }))
     expect(mockPush).toHaveBeenCalledWith('/request?bill=1&people=2')
