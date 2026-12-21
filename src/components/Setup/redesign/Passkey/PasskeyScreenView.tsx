@@ -88,12 +88,15 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
             ? t('passkey.cancelled')
             : (passkey.inlineError ?? passkey.preflightWarning)
 
-    // dev Views/Passkey.tsx: one `passkey_help:open` per opening, for the full screens and the drawer alike
-    const helpWasOpen = useRef(false)
+    // One `open` per opening, for the full screens and the drawer alike. The value names the screen; the drawer
+    // shows over the default state, so it sends its help reason.
+    const openHelp = failed || cannot ? state : helpDrawer ? (passkey.helpReason ?? state) : null
+    const lastOpenHelp = useRef<string | null>(null)
     useEffect(() => {
-        if (passkey.isHelpOpen && !helpWasOpen.current) track('passkey_help', 'open')
-        helpWasOpen.current = passkey.isHelpOpen
-    }, [passkey.isHelpOpen, track])
+        if (openHelp && openHelp !== lastOpenHelp.current)
+            track(cannot ? 'passkey_provider' : 'passkey_help', 'open', openHelp)
+        lastOpenHelp.current = openHelp
+    }, [openHelp, cannot, track])
 
     useEffect(() => {
         if (state === 'error-inline' || state === 'taken' || failed || cannot) notifyHaptic('error')

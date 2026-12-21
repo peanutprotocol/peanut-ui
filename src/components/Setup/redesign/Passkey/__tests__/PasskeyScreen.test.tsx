@@ -499,12 +499,12 @@ describe('03 Passkey — failure screens', () => {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
         view.rerenderInShell(<PasskeyScreen />)
-        expect(controls()).toEqual(['passkey_help:open'])
+        expect(controls()).toEqual(['passkey_help:open:failed-android'])
         Object.assign(mockPasskey, { isHelpOpen: false, helpReason: null, helpErrorName: null })
         view.rerenderInShell(<PasskeyScreen />)
         Object.assign(mockPasskey, androidSetup())
         view.rerenderInShell(<PasskeyScreen />)
-        expect(controls()).toEqual(['passkey_help:open', 'passkey_help:open'])
+        expect(controls()).toEqual(['passkey_help:open:failed-android', 'passkey_help:open:failed-android'])
     })
 
     it('C-50 iOS not saved: the three iOS steps, verbatim with their no-break spaces', async () => {
@@ -531,7 +531,7 @@ describe('03 Passkey — failure screens', () => {
         fireEvent.click(support)
         await back()
         expect(controls()).toEqual([
-            'passkey_help:open',
+            'passkey_help:open:failed-android',
             'passkey_settings:tap',
             'passkey_help_retry:tap',
             'passkey_help_support:tap',
@@ -564,7 +564,7 @@ describe('03 Passkey — failure screens', () => {
             fireEvent.keyDown(dialog, { key: 'Escape' })
             await waitFor(() => expect(controls()).toContain('passkey_help:dismiss'))
             expect(controls()).toEqual([
-                'passkey_help:open',
+                `passkey_help:open:${helpReason}`,
                 'passkey_help_retry:tap',
                 'passkey_help_support:tap',
                 'passkey_help:dismiss',
@@ -595,6 +595,7 @@ describe('03 Passkey — failure screens', () => {
         )
         await back()
         expect(controls()).toEqual([
+            'passkey_provider:open:cannot-create',
             'passkey_provider_retry:tap',
             'passkey_provider_web_signup:tap',
             'passkey_provider_support:tap',
@@ -617,6 +618,7 @@ describe('03 Passkey — failure screens', () => {
             show({ isProviderUnsupportedOpen: true, providerUnsupportedPlatform: 'other', deviceType })
             await flush()
             expect(setupState()).toBe('cannot-create-other')
+            expect(controls()).toEqual(['passkey_provider:open:cannot-create-other'])
             expect(screen.queryAllByText(loose(P('cannotOther')), { normalizer: loose })).toHaveLength(lead.length)
             expect(screen.queryAllByRole('listitem').map((item) => loose(item.textContent ?? ''))).toEqual(
                 steps.map((key) => loose(P(key)))
@@ -663,6 +665,7 @@ describe('03 Passkey — failure screens', () => {
             show({ helpReason, isHelpOpen: true, deviceType: 'android' })
             await flush()
             expect(setupState()).toBe(state)
+            expect(controls()).toEqual([`passkey_help:open:${state}`])
             expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(loose(P(title)))
             expect(screen.getByText(loose(P(lead)), { normalizer: loose })).toBeInTheDocument()
             expect(screen.queryAllByRole('listitem').map((item) => loose(item.textContent ?? ''))).toEqual(
@@ -705,7 +708,7 @@ describe('03 Passkey — failure screens', () => {
             expect(support).toHaveAttribute('href', 'https://peanut.me/support')
             fireEvent.click(support)
             expect(controls()).toEqual([
-                'passkey_help:open',
+                `passkey_help:open:${state}`,
                 'passkey_settings:tap',
                 'passkey_help_retry:tap',
                 'passkey_help_support:tap',
@@ -717,6 +720,7 @@ describe('03 Passkey — failure screens', () => {
         show({ ...cannot(), usernameTaken: true })
         await flush()
         expect(setupState()).toBe('taken')
+        expect(controls()).toEqual([])
         expect(screen.queryByRole('button', { name: exact(loose(P('browser'))) })).not.toBeInTheDocument()
     })
 })
