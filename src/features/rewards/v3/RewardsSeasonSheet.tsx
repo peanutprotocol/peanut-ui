@@ -16,7 +16,6 @@ import {
 } from '@/constants/referral-v3.consts'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import type { RewardsSeason } from '@/services/rewards'
-import { seasonStartDate } from './rewardsView'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface RewardsSeasonSheetProps {
@@ -26,7 +25,7 @@ interface RewardsSeasonSheetProps {
 }
 
 /**
- * the running season: its date window, what each step pays the inviter (every step GET /rewards sends, the
+ * the running season: until when to invite, what each step pays the inviter (every step GET /rewards sends, the
  * first in full and each later one as "+"), and the friend's side. no terms link yet: the season terms do not
  * exist (TASK-25702), and the general terms still describe the old revenue share
  */
@@ -34,15 +33,6 @@ export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheet
     const t = useReferralOfferTranslations('referralRewards')
     const { money, compactMoney, calendarDay } = useRewardsFormat()
     const title = t('seasonTitle', { name: season.name })
-    const earlierFriendsBullet =
-        season.steps.length >= 2
-            ? t('seasonEarlierFriends', {
-                  firstSpend: compactMoney(season.steps[0].spendUsd),
-                  secondSpend: compactMoney(season.steps[1].spendUsd),
-              })
-            : t('seasonEarlierFriendsSingle', {
-                  spend: compactMoney(season.steps[0]?.spendUsd ?? REFERRAL_V3_FRIEND_SPEND_USD),
-              })
 
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -53,10 +43,7 @@ export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheet
                         <TitleBlock
                             align="center"
                             title={title}
-                            description={t('seasonSheetBody', {
-                                startDay: calendarDay(seasonStartDate(season)),
-                                endDay: calendarDay(season.endDate),
-                            })}
+                            description={t('seasonSheetBody', { day: calendarDay(season.endDate) })}
                         />
                     </div>
                     <Section title={t('seasonStepsTitle')}>
@@ -85,7 +72,7 @@ export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheet
                                 days: REFERRAL_V3_UNLOCK_WAIT_DAYS,
                                 months: REFERRAL_V3_REWARD_LIFE_MONTHS,
                             }),
-                            earlierFriendsBullet,
+                            t('seasonEarlierFriends'),
                             t('seasonEligibilityNote'),
                         ]}
                     />

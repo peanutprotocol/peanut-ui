@@ -4590,7 +4590,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-ux-clarity': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 UX clarity: $0 available + $20 locked unlocking tomorrow under Earned so far, 1-line Navidad season row, smart-sorted friends with badges, pre-sweep and all 5 ineligible FriendSheet callouts.',
+        about: 'Referral v3 UX clarity: plain Earned so far, single-date Navidad season row, smart-sorted friends with plain-English copy and Unlocking badges, pre-sweep and pre-season FriendSheet callout.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_UX_CLARITY,
@@ -4606,14 +4606,14 @@ export const FIXTURES: Record<string, Fixture> = {
         views: [
             {
                 id: 'rewards-v3-ux-friends',
-                name: 'Rewards UX: People invited smart-sorted list + Invite friends CTA',
+                name: 'Rewards UX: People invited unified smart-sorted list',
                 flow: 'Rewards',
                 route: '/rewards/friends',
-                expectSelector: '[data-testid="rewards-friend-nico_uy"]',
+                expectSelector: '[data-testid="rewards-friend-maria_b"]',
             },
             {
                 id: 'rewards-v3-ux-sheet-locked',
-                name: 'Rewards UX: FriendSheet with $20 for $100 spent Locked + Unlocks tomorrow',
+                name: 'Rewards UX: FriendSheet with $20 for $100 spent Unlocking + tooltip + Unlocks tomorrow',
                 flow: 'Rewards',
                 route: '/rewards',
                 clickTestIds: ['rewards-friend-ana_b'],
@@ -4629,7 +4629,7 @@ export const FIXTURES: Record<string, Fixture> = {
             },
             {
                 id: 'rewards-v3-ux-sheet-presweep',
-                name: 'Rewards UX: FriendSheet synthetic pre-sweep Locked row',
+                name: 'Rewards UX: FriendSheet synthetic pre-sweep Unlocking row',
                 flow: 'Rewards',
                 route: '/rewards/friends',
                 clickTestIds: ['rewards-friend-elena_mx'],
@@ -4648,7 +4648,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-friend-offer': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /rewards with $64 / $100 progress card below the offer card.',
+        about: 'Referral v3 invited friend on /rewards with bar-only $10 back progress card below the offer card.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
@@ -4665,7 +4665,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-friend-offer-locked': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /rewards after crossing $100 ($10 locked, unlocks tomorrow).',
+        about: 'Referral v3 invited friend on /rewards after crossing $100 ($10 unlocking with tooltip, unlocks tomorrow).',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,
@@ -4683,10 +4683,22 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/home',
         balance: INVITE_PROMPT_BALANCE,
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /home with $10 back on first $100 progress CarouselCTA.',
+        about: 'Referral v3 invited friend on /home with bar-only $10 back on first $100 CarouselCTA.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-friend-offer-home-locked': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invited friend on /home with $10 reward Unlocking badge + DS tooltip CarouselCTA.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,
             'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
         },
         completeResponses: ['GET /rewards'],

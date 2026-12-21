@@ -634,15 +634,11 @@ const DIEGO_ID = '00000000-0000-4000-8000-000000000213'
 const ELENA_ID = '00000000-0000-4000-8000-000000000214'
 const CAMILA_ID = '00000000-0000-4000-8000-000000000215'
 const MARIA_ID = '00000000-0000-4000-8000-000000000216'
-const LIAM_ID = '00000000-0000-4000-8000-000000000217'
-const SOFIA_ID = '00000000-0000-4000-8000-000000000218'
-const MATEO_ID = '00000000-0000-4000-8000-000000000219'
-const NICO_ID = '00000000-0000-4000-8000-000000000220'
 
 /**
- * referrals v3 UX clarity fixture covering every approved state: $0 available + $20 locked unlocking tomorrow,
- * 1-line season row, smart-sorted friends (locked, active progress, signed up, pre-sweep, all done, and all 5
- * ineligible reasons)
+ * referrals v3 UX clarity fixture covering every finalized state: $0 available + $20 unlocking tomorrow,
+ * single-date season row, smart-sorted friends (unlocking, active progress, signed up, pre-sweep, all done,
+ * and pre-season passed)
  */
 export const REWARDS_UX_CLARITY: RewardsResponse = {
     balance: { availableUsd: 0, lockedUsd: 20, inReviewUsd: 0, nextExpiry: null },
@@ -745,58 +741,6 @@ export const REWARDS_UX_CLARITY: RewardsResponse = {
             inReview: false,
             invitedCount: 0,
             eligibility: 'ELIGIBLE',
-        },
-        {
-            id: LIAM_ID,
-            handle: 'liam_uk',
-            avatarKey: null,
-            status: 'ACTIVE',
-            spendBand: 'FROM_100_TO_10K',
-            earnedUsd: 0,
-            nextStep: null,
-            allStepsDone: false,
-            inReview: false,
-            invitedCount: 0,
-            eligibility: 'UNSUPPORTED_REGION',
-        },
-        {
-            id: SOFIA_ID,
-            handle: 'sofia_ar',
-            avatarKey: null,
-            status: 'SIGNED_UP',
-            spendBand: 'UNDER_100',
-            earnedUsd: 0,
-            nextStep: null,
-            allStepsDone: false,
-            inReview: false,
-            invitedCount: 0,
-            eligibility: 'PAID_FRIEND_LIMIT',
-        },
-        {
-            id: MATEO_ID,
-            handle: 'mateo_cl',
-            avatarKey: null,
-            status: 'SIGNED_UP',
-            spendBand: 'UNDER_100',
-            earnedUsd: 0,
-            nextStep: null,
-            allStepsDone: false,
-            inReview: false,
-            invitedCount: 0,
-            eligibility: 'SPEND_WINDOW_CLOSED',
-        },
-        {
-            id: NICO_ID,
-            handle: 'nico_uy',
-            avatarKey: null,
-            status: 'SIGNED_UP',
-            spendBand: 'UNDER_100',
-            earnedUsd: 0,
-            nextStep: null,
-            allStepsDone: false,
-            inReview: false,
-            invitedCount: 0,
-            eligibility: 'NOT_ELIGIBLE',
         },
     ],
     season: { ...REWARDS_EXAMPLE.season!, startDate: '2026-11-30' },

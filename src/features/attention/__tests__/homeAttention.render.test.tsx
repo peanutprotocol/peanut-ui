@@ -299,7 +299,7 @@ describe('friend-side $10 back card in Home attention zone', () => {
         mockState = state({ activated: true, invitesSent: 0, myFriendOffer: offer })
         await mount()
         expect(screen.getByText('$10 back on first $100')).toBeInTheDocument()
-        expect(screen.getByText('Spend $36 more on card or QR by 6 Feb')).toBeInTheDocument()
+        expect(screen.getByText('Spend on card or QR by 6 Feb')).toBeInTheDocument()
         expect(screen.queryByTestId('zone-invite')).not.toBeInTheDocument()
 
         await act(async () => {

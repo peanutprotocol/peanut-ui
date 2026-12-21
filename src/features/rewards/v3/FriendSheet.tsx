@@ -1,6 +1,6 @@
 'use client'
 
-import { Callout, type CalloutPriority } from '@/components/0_Bruddle/Callout'
+import { Callout } from '@/components/0_Bruddle/Callout'
 import { Card } from '@/components/0_Bruddle/Card'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
@@ -8,6 +8,7 @@ import ProgressBar from '@/components/0_Bruddle/ProgressBar'
 import Badge from '@/components/Global/Badges/Badge'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import ShareButton from '@/components/Global/ShareButton'
+import { RewardDisplayState } from '@/constants/api-enums.generated'
 import {
     REFERRAL_V3_FRIEND_REWARD_USD,
     REFERRAL_V3_FRIEND_SPEND_USD,
@@ -18,15 +19,7 @@ import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslatio
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend, Reward, RewardsSeason } from '@/services/rewards'
 import { profileUrl } from '@/utils/native-routes'
-import {
-    friendFacts,
-    friendRingProgress,
-    friendSheetModel,
-    friendSheetSubtitleKey,
-    rewardBadge,
-    unlockTiming,
-    type FriendSheetModel,
-} from './rewardsView'
+import { friendRingProgress, friendSheetModel, rewardBadge, unlockTiming } from './rewardsView'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
 import { useRewardsFormat } from './useRewardsFormat'
 
@@ -39,49 +32,25 @@ interface FriendSheetProps {
     onClose: () => void
 }
 
-const INELIGIBLE_PRIORITY: Record<NonNullable<FriendSheetModel['ineligible']>, CalloutPriority> = {
-    PRE_SEASON_PASSED: 'info',
-    UNSUPPORTED_REGION: 'error',
-    PAID_FRIEND_LIMIT: 'success',
-    SPEND_WINDOW_CLOSED: 'attention',
-    NOT_ELIGIBLE: 'error',
-}
-
 /**
- * one friend: a row with avatar, name and clear activity/spend subtitle opening the friend's profile,
- * then either milestone rows (earned/locked/pre-sweep/pending + next step + then step), or a semantic
- * callout explaining why the friend is not eligible for rewards this season. eligible <$100 friends also
- * get a 1-tap Share $10 offer button
+ * one friend: a clean header row opening the friend's profile, then either milestone rows
+ * (earned/unlocking/pre-sweep/pending + next step + then step), or a pre-season ineligible callout.
+ * eligible <$100 friends also get a 1-tap Share $10 offer button
  */
 export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, onClose }: FriendSheetProps) {
     const t = useReferralOfferTranslations('referralRewards')
     const router = useRouter()
     const { compactMoney, calendarDay, localCalendarDay } = useRewardsFormat()
-    const facts = friendFacts(showMoney, offerStopped)
     const model = friend ? friendSheetModel(friend, rewards, season, showMoney, offerStopped) : null
     const nowMs = Date.now()
     const spendEndDay = calendarDay(season?.spendEndDate ?? REFERRAL_V3_SPEND_END_DATE)
+    const maxSpendUsd = season?.steps[season.steps.length - 1]?.spendUsd ?? 250
 
     const renderUnlockSentence = (unlocksAt: string | null) => {
         const timing = unlockTiming(unlocksAt, nowMs)
         if (timing.kind === 'tomorrow') return t('unlocksTomorrowPeriod')
         if (timing.kind === 'day') return t('unlocksOnDayPeriod', { day: localCalendarDay(timing.at) })
         return t('unlocksSoonPeriod')
-    }
-
-    const renderIneligibleText = (reason: NonNullable<FriendSheetModel['ineligible']>) => {
-        if (reason === 'PRE_SEASON_PASSED') {
-            const maxSpendUsd = season?.steps[season.steps.length - 1]?.spendUsd ?? 250
-            return t('ineligiblePreSeason', { maxSpend: compactMoney(maxSpendUsd) })
-        }
-        if (reason === 'UNSUPPORTED_REGION') return t('ineligibleRegion')
-        if (reason === 'PAID_FRIEND_LIMIT') {
-            return t('ineligiblePaidLimit', { friendReward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD) })
-        }
-        if (reason === 'SPEND_WINDOW_CLOSED') {
-            return t('ineligibleWindowClosed', { day: spendEndDay })
-        }
-        return t('ineligibleOther')
     }
 
     return (
@@ -97,12 +66,11 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                         avatarKey: friend.avatarKey,
                                     })}
                                     progress={friendRingProgress(friend, showMoney, offerStopped)}
-                                    activeLabel={friend.status === 'ACTIVE' ? t('statusActive') : null}
+                                    activeLabel={null}
                                 />
                             }
                             title={friend.handle}
                             truncate
-                            body={t(friendSheetSubtitleKey(friend, facts.spendBand))}
                             chevron
                             // the drawer closes first, so it is not open over the profile or on the way back
                             onClick={() => {
@@ -115,6 +83,7 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                             <Card className="w-full divide-y divide-dashed divide-border-default px-4 py-0">
                                 {model.rewardRows.map((row) => {
                                     const badge = rewardBadge(row.state, row.partlySpent)
+                                    const isUnlocking = row.state === RewardDisplayState.LOCKED
                                     const labelText =
                                         row.stepSpendUsd !== null
                                             ? t('stepMilestoneForSpent', {
@@ -130,6 +99,10 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                                     <span className="text-label-l text-foreground-primary">
                                                         {labelText}
                                                     </span>
+                                                }
+                                                moreInfoText={isUnlocking ? t('unlockingTooltip') : undefined}
+                                                moreInfoTestId={
+                                                    isUnlocking ? `friend-sheet-unlocking-tooltip-${row.id}` : undefined
                                                 }
                                                 value={<Badge status={badge.status} customText={t(badge.key)} />}
                                             />
@@ -153,6 +126,8 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                                     })}
                                                 </span>
                                             }
+                                            moreInfoText={t('unlockingTooltip')}
+                                            moreInfoTestId={`friend-sheet-presweep-tooltip-${step.spendUsd}`}
                                             value={<Badge status="pending" customText={t('stateLocked')} />}
                                         />
                                         <p className="text-body-xs text-foreground-secondary">
@@ -211,12 +186,9 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                 )}
                             </Card>
                         )}
-                        {model.ineligible && (
-                            <Callout
-                                priority={INELIGIBLE_PRIORITY[model.ineligible]}
-                                data-testid="rewards-friend-ineligible"
-                            >
-                                {renderIneligibleText(model.ineligible)}
+                        {model.ineligible === 'PRE_SEASON_PASSED' && (
+                            <Callout priority="info" data-testid="rewards-friend-ineligible">
+                                {t('ineligiblePreSeason', { maxSpend: compactMoney(maxSpendUsd) })}
                             </Callout>
                         )}
                         {model.showUnderReviewCallout && (

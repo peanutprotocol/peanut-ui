@@ -1,8 +1,11 @@
 'use client'
 
+import { useId } from 'react'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { type CardPosition } from '@/components/Global/Card/card.utils'
 import Badge from '@/components/Global/Badges/Badge'
+import { Icon } from '@/components/Global/Icons/Icon'
+import { Tooltip } from '@/components/Tooltip'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { rewardBadge, rewardExplainer, unlockTiming, type RewardHistoryRow } from './rewardsView'
 import { useRewardsFormat } from './useRewardsFormat'
@@ -17,16 +20,20 @@ interface RewardHistoryItemProps {
 }
 
 /**
- * one reward: why on the first line, its one badge alone on the second, the amount earned trailing
- * (TransactionCard's shape), and under the amount either the last day to spend it or when it unlocks
+ * one reward: why on the first line, its one badge (with tooltip for unlocking and pending) on the second,
+ * the amount earned trailing (TransactionCard's shape), and under the amount either the last day to spend it
+ * or when it unlocks
  */
 export function RewardHistoryItem({ row, onExplain, position, 'data-testid': testId }: RewardHistoryItemProps) {
     const t = useReferralOfferTranslations('referralRewards')
     const { money, localCalendarDay, lastUsableDay } = useRewardsFormat()
+    const tooltipId = useId()
     const badge = rewardBadge(row.state, row.partlySpent)
     const explainer = rewardExplainer(row.state)
     const title =
         row.reason.key === 'reasonInvite' ? t(row.reason.key, { handle: row.reason.handle }) : t(row.reason.key)
+    const tooltipText =
+        row.state === 'LOCKED' ? t('unlockingTooltip') : row.state === 'IN_REVIEW' ? t('pendingTooltip') : null
 
     let trailingSublabel: string | null = null
     if (row.expiresAt) {
@@ -50,7 +57,29 @@ export function RewardHistoryItem({ row, onExplain, position, 'data-testid': tes
             data-testid={testId}
             position={position}
             title={title}
-            body={<Badge status={badge.status} customText={t(badge.key)} />}
+            body={
+                <span className="inline-flex items-center gap-1.5">
+                    <Badge status={badge.status} customText={t(badge.key)} />
+                    {tooltipText && (
+                        <Tooltip
+                            content={tooltipText}
+                            position="top"
+                            triggerTestId={`reward-history-tooltip-${row.id}`}
+                            id={tooltipId}
+                        >
+                            {/* 16px icon stays visually compact; pseudo-element expands hit area to 44x44px */}
+                            <button
+                                type="button"
+                                aria-label={t(badge.key)}
+                                aria-describedby={tooltipId}
+                                className="relative inline-flex items-center justify-center rounded-sm text-foreground-primary after:absolute after:-inset-3.5 focus-visible:outline-[3px] focus-visible:outline-action-focus"
+                            >
+                                <Icon name="info" size={16} />
+                            </button>
+                        </Tooltip>
+                    )}
+                </span>
+            }
             trailing={
                 <div className="flex flex-col items-end">
                     <span className="text-body-m-semibold">{money(row.amountUsd)}</span>

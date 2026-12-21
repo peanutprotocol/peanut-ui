@@ -40,7 +40,7 @@ import { RewardsSeasonSheet } from './RewardsSeasonSheet'
 import {
     balanceExpiry,
     earnedLastSeasonRow,
-    earnedSoFarSubtitle,
+    previewInvitedFriends,
     REWARDS_FRIENDS_PREVIEW,
     rewardHistoryRows,
     rewardsEmpty,
@@ -63,7 +63,7 @@ const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFrien
 export function RewardsV3Screen() {
     const t = useReferralOfferTranslations('referralRewards')
     const offerLive = useReferralOfferForMe()
-    const { money, compactMoney, localCalendarDay, lastUsableDay } = useRewardsFormat()
+    const { money, lastUsableDay } = useRewardsFormat()
     const modals = useModalsContextOptional()
     const { triggerHaptic } = useAppHaptic()
     const { user } = useAuth()
@@ -99,28 +99,20 @@ export function RewardsV3Screen() {
     // the empty card shows the offer only where it runs: the sharer's own market, as the share text decides
     const showsOffer = showMoney && !offerStopped && sharerSeesReferralOffer(user?.residence, offerLive)
     const offerCard = empty && showsOffer ? data.season : null
-    const earnedSubtitle = earnedSoFarSubtitle(data.balance, data.rewards, Date.now())
-    const earnedSubtitleText = earnedSubtitle
-        ? earnedSubtitle.key === 'earnedUnlocksDay'
-            ? t('earnedUnlocksDay', {
-                  amount: compactMoney(earnedSubtitle.amountUsd),
-                  day: localCalendarDay(earnedSubtitle.at),
-              })
-            : t(earnedSubtitle.key, { amount: compactMoney(earnedSubtitle.amountUsd) })
-        : undefined
     const showEarnedRow =
         !empty &&
         showMoney &&
         (data.earnedSoFarUsd > 0 || data.balance.lockedUsd > 0 || data.balance.inReviewUsd > 0 || !!openHistory)
     const sortedFriends =
         showMoney && !noSteps ? sortInvitedFriends(data.friends, data.rewards, data.season?.id) : data.friends
+    const previewFriends =
+        showMoney && !noSteps ? previewInvitedFriends(sortedFriends) : sortedFriends.slice(0, REWARDS_FRIENDS_PREVIEW)
     const myFriendOffer = showMoney && !offerStopped ? (data.myFriendOffer ?? null) : null
     // the season sheet is all money, so ios gets the row without it
     const seasonRow = (
         <RewardsSeasonRow
             season={data.season}
             offerStopped={offerStopped}
-            showsOffer={showsOffer}
             onOpen={showMoney ? () => setSeasonOpen(true) : undefined}
         />
     )
@@ -218,7 +210,6 @@ export function RewardsV3Screen() {
                                     data-testid="rewards-earned"
                                     leading={<IconBubble {...CONCEPT_ICONS.rewards} size="s" />}
                                     title={t('earnedSoFar')}
-                                    body={earnedSubtitleText}
                                     trailing={
                                         <span className="text-body-m-semibold">{money(data.earnedSoFarUsd)}</span>
                                     }
@@ -248,9 +239,10 @@ export function RewardsV3Screen() {
                                 </span>
                             </Link>
                             <InvitedFriendsList
-                                friends={sortedFriends.slice(0, REWARDS_FRIENDS_PREVIEW)}
+                                friends={previewFriends}
                                 rewards={data.rewards}
                                 seasonId={data.season?.id}
+                                seasonSteps={data.season?.steps}
                                 showMoney={showMoney}
                                 offerStopped={noSteps}
                                 onSelect={setFriend}

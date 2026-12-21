@@ -5,7 +5,7 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import Badge from '@/components/Global/Badges/Badge'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { personFrom } from '@/lib/person/person'
-import type { InvitedFriend, Reward } from '@/services/rewards'
+import type { InvitedFriend, Reward, RewardsSeason } from '@/services/rewards'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
 import {
     friendRewardTotals,
@@ -21,6 +21,7 @@ interface InvitedFriendsListProps {
     friends: InvitedFriend[]
     rewards?: Reward[]
     seasonId?: string
+    seasonSteps?: RewardsSeason['steps']
     showMoney: boolean
     offerStopped: boolean
     /** each row says only the friend's activity ("Active", "Signed up", "Dormant"), as Your circle's list does */
@@ -29,13 +30,14 @@ interface InvitedFriendsListProps {
 }
 
 /**
- * the people invited rows: each friend's next step and compact status badge while the offer runs (activity once
- * it stops, and on ios), with the ring toward that step and the active dot on the avatar; a tap opens FriendSheet
+ * the people invited rows: each friend's plain-english next step and compact status badge while the offer runs
+ * (activity once it stops, and on ios), with the ring toward that step; a tap opens FriendSheet
  */
 export function InvitedFriendsList({
     friends,
     rewards = [],
     seasonId,
+    seasonSteps,
     showMoney,
     offerStopped,
     statusLine,
@@ -45,7 +47,7 @@ export function InvitedFriendsList({
     const { compactMoney } = useRewardsFormat()
 
     const renderBody = (line: FriendRowDisplayLine) => {
-        if (line.key === 'friendNext' || line.key === 'friendStepCompact') {
+        if (line.key === 'friendFirstStep' || line.key === 'friendLaterStep') {
             return t(line.key, {
                 spend: compactMoney(line.spendUsd),
                 reward: compactMoney(line.inviterRewardUsd),
@@ -56,8 +58,8 @@ export function InvitedFriendsList({
 
     const renderBadge = (badge: FriendRowBadge) => {
         const text =
-            badge.key === 'friendBadgeLocked'
-                ? t('friendBadgeLocked', { amount: compactMoney(badge.amountUsd) })
+            badge.key === 'friendBadgeUnlocking'
+                ? t('friendBadgeUnlocking', { amount: compactMoney(badge.amountUsd) })
                 : badge.key === 'earnedAmount'
                   ? compactMoney(badge.amountUsd)
                   : t(badge.key)
@@ -70,7 +72,7 @@ export function InvitedFriendsList({
                 const totals = friendRewardTotals(invited.id, rewards, seasonId)
                 const display = statusLine
                     ? { line: { key: friendStatusKey(invited.status) } as FriendRowDisplayLine, badge: null }
-                    : friendRowDisplay(invited, totals, showMoney, offerStopped)
+                    : friendRowDisplay(invited, totals, showMoney, offerStopped, seasonSteps)
                 return (
                     <ListItem
                         key={invited.id}
@@ -79,12 +81,12 @@ export function InvitedFriendsList({
                             <FriendProgressAvatar
                                 person={personFrom({ username: invited.handle, avatarKey: invited.avatarKey })}
                                 progress={friendRingProgress(invited, showMoney, offerStopped)}
-                                activeLabel={invited.status === 'ACTIVE' ? t('statusActive') : null}
+                                activeLabel={null}
                             />
                         }
                         title={invited.handle}
                         truncate
-                        body={renderBody(display.line)}
+                        body={display.line ? renderBody(display.line) : undefined}
                         trailing={display.badge ? renderBadge(display.badge) : undefined}
                         chevron
                         onClick={() => onSelect(invited)}

@@ -147,7 +147,11 @@ const CarouselCTA = ({
             {/* Content */}
             <div className="flex w-[80%] flex-col">
                 {/* the close button sits over the top-right corner; a title long enough to reach it wraps first */}
-                <p className={twMerge('font-medium', onClose && 'pr-6')}>{title}</p>
+                {typeof title === 'string' ? (
+                    <p className={twMerge('font-medium', onClose && 'pr-6')}>{title}</p>
+                ) : (
+                    <div className={twMerge('font-medium', onClose && 'pr-6')}>{title}</div>
+                )}
                 <p className="text-body-xs text-foreground-secondary">{description}</p>
                 {progress !== undefined && (
                     <div

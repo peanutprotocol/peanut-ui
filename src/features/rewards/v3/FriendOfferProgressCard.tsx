@@ -14,17 +14,16 @@ interface FriendOfferProgressCardProps {
 }
 
 /**
- * friend-side $10 back progress on /rewards: shows spend progress toward the first-spend target,
- * locked unlock timing once reached, or review status when held
+ * friend-side $10 back progress on /rewards: shows bar-only progress toward the first-spend target,
+ * unlocking state with ds tooltip once reached, or review status when held
  */
 export function FriendOfferProgressCard({ offer }: FriendOfferProgressCardProps) {
     const t = useReferralOfferTranslations('referralRewards')
     const { compactMoney, calendarDay, localCalendarDay } = useRewardsFormat()
-    const { spentUsd, targetUsd, percent, timing } = friendOfferProgress(offer, Date.now())
+    const { targetUsd, percent, timing } = friendOfferProgress(offer, Date.now())
 
     const rewardText = compactMoney(offer.rewardUsd)
     const targetText = compactMoney(targetUsd)
-    const spentText = compactMoney(spentUsd)
 
     let subtext: string
     if (offer.state === 'IN_PROGRESS') {
@@ -47,15 +46,9 @@ export function FriendOfferProgressCard({ offer }: FriendOfferProgressCardProps)
         <Card className="w-full px-4 py-0" data-testid="rewards-friend-offer">
             <div className="pb-3">
                 {offer.state === 'IN_PROGRESS' ? (
-                    <DataRow
-                        wrapLabel
-                        label={
-                            <span className="text-body-m-semibold text-foreground-primary">
-                                {t('friendOfferTitle', { reward: rewardText, target: targetText })}
-                            </span>
-                        }
-                        value={t('friendOfferProgressAmount', { spent: spentText, target: targetText })}
-                    />
+                    <p className="py-3 text-body-m-semibold text-foreground-primary">
+                        {t('friendOfferTitle', { reward: rewardText, target: targetText })}
+                    </p>
                 ) : (
                     <DataRow
                         wrapLabel
@@ -64,6 +57,8 @@ export function FriendOfferProgressCard({ offer }: FriendOfferProgressCardProps)
                                 {t('stepMilestoneForSpent', { reward: rewardText, spend: targetText })}
                             </span>
                         }
+                        moreInfoText={offer.state === 'LOCKED' ? t('unlockingTooltip') : undefined}
+                        moreInfoTestId={offer.state === 'LOCKED' ? 'friend-offer-unlocking-tooltip' : undefined}
                         value={
                             <Badge
                                 status={offer.state === 'LOCKED' ? 'pending' : 'processing'}
