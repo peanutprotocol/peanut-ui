@@ -30,6 +30,24 @@ afterAll(() => {
 })
 
 describe('/c/<username>', () => {
+    it('serves the OG Owls campaign without treating the slug as a creator or letting query values choose the inviter', async () => {
+        const { default: CreatorPageRoute, generateMetadata } = await import('@/app/c/[username]/page')
+        const { OgOwlsPage } = await import('../pages/og-owls/OgOwlsPage')
+        const request = {
+            ...params('og-owls'),
+            searchParams: Promise.resolve({ code: 'other', utm_content: 'thread-2' }),
+        }
+        const element = await CreatorPageRoute(request)
+        expect(element.type).toBe(OgOwlsPage)
+        expect(element.props.invite).toBe(
+            '/invite?code=squirrel&badge_campaign=og-owls&utm_source=twitter&utm_medium=social&utm_campaign=og-owls&utm_content=thread-2'
+        )
+        expect(await generateMetadata(request)).toMatchObject({
+            title: 'Dear OG Owl · Peanut',
+            robots: { index: false, follow: false },
+        })
+    })
+
     it('renders the page of a creator with an experiment, the variant the cookie names', async () => {
         const { default: CreatorPageRoute } = await import('@/app/c/[username]/page')
         const { CREATOR_PAGE_COMPONENTS } = await import('../page-components')
@@ -55,6 +73,7 @@ describe('/c/<username>', () => {
         ['an encoded right-to-left override', '%E2%80%AEevil'],
         ['a query in the segment', 'a%26b%3Dc'],
         ['broken percent-encoding', 'abc%'],
+        ['another hyphenated slug', 'og-owls-2'],
         ['a name too short for a username', 'ab'],
     ])('is a 404 for %s, never a redirect', async (_case, segment) => {
         const { default: CreatorPageRoute } = await import('@/app/c/[username]/page')
