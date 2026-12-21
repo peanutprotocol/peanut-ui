@@ -5190,7 +5190,8 @@
             "errorTitle": "We could not load the accounts",
             "errorBody": "Your accounts are fine. Check the connection and try again.",
             "errorRetry": "Try again",
-            "badgeUnderReview": "Under review"
+            "badgeUnderReview": "Under review",
+            "accountLimitNotice": "{left, plural, one {You can open # more bank account, and you can’t change its currency later.} other {You can open # bank accounts, and you can’t change their currencies later.}}"
         },
         "claim": {
             "heading": "Get paid in {currency}",
@@ -5335,7 +5336,7 @@
             "limitBody": "You can’t open another bank account right now. Your existing accounts are unaffected.",
             "limitBodyHeld": "That is your current limit. Add money with one of them.",
             "reviewTitle": "We're creating the {currency} account",
-            "reviewBody": "This usually takes a few minutes, but in some cases it can take longer. We'll let you know when it's ready.",
+            "reviewBody": "This usually takes a few minutes, but it can take longer, sometimes several business days. We’ll let you know when it’s ready.",
             "reviewCta": "Back to Add money",
             "blockedBody": "We could not open this account, and nothing in the app can fix it. Contact support and we will look into it.",
             "finishReviewTitle": "One more check for the {currency} account",
@@ -5354,7 +5355,8 @@
             "addressRetryCta": "Send again",
             "addressReviewTitle": "We are checking the address",
             "addressReviewBody": "Nothing for you to do. {currency} accounts open once it is approved, and this page updates by itself.",
-            "addressSent": "Home address sent for checking"
+            "addressSent": "Home address sent for checking",
+            "reviewDeleteNote": "Deleting your account won’t speed this up."
         },
         "senderLimit": {
             "businessOnly": {
@@ -5760,7 +5762,8 @@
             "bankTitle": "Bank transfer",
             "afterIdCheck": "This opens after the ID check.",
             "afterIdRefused": "The documents were not accepted, so this cannot be set up.",
-            "sharedStepBody": "One step unlocks these accounts."
+            "sharedStepBody": "One step unlocks these accounts.",
+            "bankReviewing": "Our provider is reviewing the request. Some reviews take several business days, and we’ll let you know when it’s done."
         },
         "actionSummary": {
             "answerQuestions": "Answer questions",

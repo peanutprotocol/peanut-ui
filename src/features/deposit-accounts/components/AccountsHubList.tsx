@@ -391,6 +391,12 @@ export function AccountsHubList({
                     trailing={shownHeld.length === 0 ? counter : undefined}
                     data-testid="open-virtual-accounts"
                 >
+                    {/* before the first pick: an opened account's currency cannot be changed (Dec 19 China wave) */}
+                    {counter && accountLimit !== undefined && !atLimit && (
+                        <p className="text-body-s text-foreground-secondary" data-testid="account-limit-notice">
+                            {t('list.accountLimitNotice', { left: accountLimit - slotsHeld })}
+                        </p>
+                    )}
                     {openRows(false)}
                 </Section>
             )}

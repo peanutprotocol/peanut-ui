@@ -98,6 +98,11 @@ export interface AccountsDrawerModel {
     sharedStep?: AccountRow
     /** True when two or more bank rows share `sharedStep`, so the drawer explains one step unlocks them. */
     sharedStepMultiple?: boolean
+    /**
+     * Accounts the user can still open, while a row offers Set up: the drawer states the limit before the tap,
+     * because Set up opens the account at once and its currency cannot be changed afterwards (Dec 19 China wave).
+     */
+    slotsLeft?: number
 }
 
 export interface AccountsDrawerInput {
@@ -262,5 +267,6 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         hasWorkingBank,
         lateWait: [...mine, ...transfers].some(late),
         ...(sharedStep ? { sharedStep, sharedStepMultiple: actionMine.length > 1 } : {}),
+        ...(!full && mine.some((row) => row.link === 'set-up') ? { slotsLeft: limit - slotsHeld } : {}),
     }
 }

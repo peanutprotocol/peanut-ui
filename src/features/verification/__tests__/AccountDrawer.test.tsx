@@ -121,7 +121,10 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
 
     it.each([
         ['getting_ready', `${messages.verification.drawers.settingUp} ${messages.verification.drawers.nothingToDo}`],
-        ['under_review', `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`],
+        [
+            'under_review',
+            `${messages.verification.drawers.bankReviewing} ${messages.verification.drawers.nothingToDo} ${messages.depositAccounts.gate.reviewDeleteNote}`,
+        ],
     ] as const)('%s on day 6 says there is nothing to do and offers no support', (word, expected) => {
         const { drawer } = renderWait(word, 6)
         expect(drawer).toHaveTextContent(expected)
@@ -131,7 +134,7 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
 
     it.each([
         ['getting_ready', messages.verification.drawers.settingUp],
-        ['under_review', messages.verification.drawers.reviewing],
+        ['under_review', messages.verification.drawers.bankReviewing],
     ] as const)('%s on day 8 says it is late and links to support', (word, line) => {
         const { drawer, onContactSupport } = renderWait(word, 8)
         expect(drawer).toHaveTextContent(`${line} ${messages.verification.late.body}`)
@@ -187,7 +190,9 @@ describe('working route and accept-terms CTA (Release 172)', () => {
 
     it('leads with the working route on an under_review account, without "Nothing to do for now."', () => {
         const { drawer, onOpenWorking } = renderReview(2)
-        expect(drawer).toHaveTextContent(messages.verification.drawers.reviewing)
+        expect(drawer).toHaveTextContent(
+            `${messages.verification.drawers.bankReviewing} ${messages.depositAccounts.gate.reviewDeleteNote}`
+        )
         expect(drawer).not.toHaveTextContent(messages.verification.drawers.nothingToDo)
         expect(screen.queryByRole('button', { name: messages.common.gotIt })).toBeNull()
         const cta = screen.getByTestId('account-drawer-working-route')
@@ -199,7 +204,7 @@ describe('working route and accept-terms CTA (Release 172)', () => {
     it('keeps the late support link beside the working route on a review over a week old', () => {
         const { drawer, onContactSupport } = renderReview(9)
         expect(drawer).toHaveTextContent(
-            `${messages.verification.drawers.reviewing} ${messages.verification.late.body}`
+            `${messages.verification.drawers.bankReviewing} ${messages.verification.late.body}`
         )
         const route = screen.getByTestId('account-drawer-working-route')
         const support = screen.getByRole('button', { name: messages.verification.late.messageUs })

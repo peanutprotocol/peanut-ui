@@ -133,10 +133,12 @@ export function AccountsDrawer({
 
     // with the working route as the button, "Nothing to do for now." would contradict it
     const wait = (sentence: string) => (workingRouteLeads ? sentence : `${sentence} ${t('nothingToDo')}`)
+    // A review can take days, and people deleted their account to retry it (Dec 19 China wave)
+    const reviewDeleteNote = tRoot('depositAccounts.gate.reviewDeleteNote')
     const waitMessage = model.lateWait
         ? null
         : isUnderReview
-          ? wait(t('reviewing'))
+          ? `${wait(t('bankReviewing'))} ${reviewDeleteNote}`
           : allRows.some((row) => row.word === 'getting_ready')
             ? wait(t('settingUp'))
             : null
@@ -159,6 +161,11 @@ export function AccountsDrawer({
                                 <Icon name="question-mark" size={16} />
                             </button>
                         )}
+                    {model.slotsLeft !== undefined && (
+                        <p className="text-body-m text-foreground-secondary" data-testid="verification-accounts-limit">
+                            {tRoot('depositAccounts.list.accountLimitNotice', { left: model.slotsLeft })}
+                        </p>
+                    )}
                     {(model.transfers.length > 0 || model.arsPay || model.pixSend) &&
                         group(t('transfersTitle'), [
                             ...model.transfers.map((row) => (
@@ -187,7 +194,7 @@ export function AccountsDrawer({
                     {model.lateWait && (
                         <p className="text-body-m text-foreground-primary">
                             {isUnderReview
-                                ? `${t('reviewing')} ${tRoot('verification.late.body')}`
+                                ? `${t('bankReviewing')} ${tRoot('verification.late.body')} ${reviewDeleteNote}`
                                 : tRoot('verification.late.body')}
                         </p>
                     )}

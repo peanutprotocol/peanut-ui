@@ -1475,6 +1475,14 @@ describe('the account counter', () => {
         expect(open.queryByText(LIST.oneTimeTransfer)).toBeNull()
     })
 
+    // the first pick cannot be undone, so the limit is stated before it (Dec 19 China wave)
+    it('states the limit and that a currency cannot be changed before the first pick', () => {
+        list(false, { accountLimit: 2 })
+        expect(
+            within(screen.getByTestId('open-virtual-accounts')).getByTestId('account-limit-notice')
+        ).toHaveTextContent('You can open 2 bank accounts, and you can’t change their currencies later.')
+    })
+
     it('keeps one count when search hides the held section', () => {
         list(false, { accounts: holding, accountLimit: 4 })
         search('gbp')

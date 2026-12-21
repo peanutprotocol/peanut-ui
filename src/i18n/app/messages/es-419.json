@@ -5190,7 +5190,8 @@
             "errorTitle": "No pudimos cargar las cuentas",
             "errorBody": "Tus cuentas están bien. Revisa la conexión e inténtalo de nuevo.",
             "errorRetry": "Intentar de nuevo",
-            "badgeUnderReview": "En revisión"
+            "badgeUnderReview": "En revisión",
+            "accountLimitNotice": "{left, plural, one {Puedes abrir # cuenta bancaria más, y después no podrás cambiar su moneda.} other {Puedes abrir # cuentas bancarias, y después no podrás cambiar sus monedas.}}"
         },
         "claim": {
             "heading": "Recibe pagos en {currency}",
@@ -5335,7 +5336,7 @@
             "limitBody": "Por ahora no puedes abrir otra cuenta bancaria. Tus cuentas actuales no se ven afectadas.",
             "limitBodyHeld": "Ese es tu límite actual. Agrega dinero con una de ellas.",
             "reviewTitle": "Estamos creando la cuenta en {currency}",
-            "reviewBody": "Suele tardar unos minutos, pero en algunos casos puede tardar más. Te avisamos cuando esté lista.",
+            "reviewBody": "Suele tardar unos minutos, pero puede tardar más, a veces varios días hábiles. Te avisamos cuando esté lista.",
             "reviewCta": "Volver a Agregar dinero",
             "blockedBody": "No pudimos abrir esta cuenta y no es algo que puedas resolver desde la app. Contacta a soporte y lo revisamos.",
             "finishReviewTitle": "Una revisión más para la cuenta en {currency}",
@@ -5354,7 +5355,8 @@
             "addressRetryCta": "Enviar de nuevo",
             "addressReviewTitle": "Estamos revisando el domicilio",
             "addressReviewBody": "No tienes que hacer nada. Las cuentas en {currency} se abren cuando esté aprobado, y esta página se actualiza sola.",
-            "addressSent": "Domicilio enviado para revisión"
+            "addressSent": "Domicilio enviado para revisión",
+            "reviewDeleteNote": "Eliminar tu cuenta no lo acelera."
         },
         "senderLimit": {
             "businessOnly": {
@@ -5760,7 +5762,8 @@
             "bankTitle": "Transferencia bancaria",
             "afterIdCheck": "Se habilita después de la verificación de identidad.",
             "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar.",
-            "sharedStepBody": "Un solo paso habilita estas cuentas."
+            "sharedStepBody": "Un solo paso habilita estas cuentas.",
+            "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te avisaremos cuando termine."
         },
         "actionSummary": {
             "answerQuestions": "Responder preguntas",

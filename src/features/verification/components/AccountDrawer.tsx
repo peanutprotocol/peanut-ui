@@ -94,7 +94,14 @@ export function AccountDrawer({
           : null
     const body = {
         getting_ready: `${t('settingUp')} ${wait}`,
-        under_review: reviewOffersRoute && !late ? t('reviewing') : `${t('reviewing')} ${wait}`,
+        under_review: [
+            t('bankReviewing'),
+            reviewOffersRoute && !late ? null : wait,
+            // a review can take days, and people deleted their account to retry it (Dec 19 China wave)
+            tRoot('depositAccounts.gate.reviewDeleteNote'),
+        ]
+            .filter(Boolean)
+            .join(' '),
         action_needed: stepBody,
         not_approved: t('refusedBody'),
         // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget

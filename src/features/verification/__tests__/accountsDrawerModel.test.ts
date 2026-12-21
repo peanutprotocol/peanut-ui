@@ -69,6 +69,15 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(m.holders).toEqual({ user: ['USD', 'EUR', 'COP'], provider: ['GBP', 'MXN'] })
     })
 
+    // Set up opens the account at once, so the limit is stated before the tap (Dec 19 China wave)
+    it('states the accounts left while a row offers Set up, and nothing at the limit or with claims off', () => {
+        expect(model({}).slotsLeft).toBe(2)
+        expect(model({ ...holding('ACH_US') }).slotsLeft).toBe(1)
+        expect(model({ ...holding('ACH_US'), accountLimit: 4 }).slotsLeft).toBe(3)
+        expect(model({ ...holding('ACH_US', 'SEPA_EU'), accountLimit: 2 }).slotsLeft).toBeUndefined()
+        expect(model({ claimsEnabled: false }).slotsLeft).toBeUndefined()
+    })
+
     it('lists every bank currency under one heading, USD and EUR first', () => {
         expect(model({}).mine.map((row) => row.currency)).toEqual(['USD', 'EUR', 'GBP', 'MXN', 'COP'])
     })
