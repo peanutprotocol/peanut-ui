@@ -10,6 +10,9 @@ const LOCALE_PREFIXES = new Set(SUPPORTED_LOCALES.map((locale) => locale.toLower
  *  mounts. Without it every visitor there would get the guest store hand-off. */
 const ROOT_MARKETING_PATHS: ReadonlySet<string> = new Set([
     '/lp',
+    '/tools/argentina-tourist-payment-calculator',
+    '/tools/brazil-pix-tourist-calculator',
+    '/tools/freelancer-usd-salary-calculator',
     ...Object.values(STAR_LP_ROUTES).filter((route) => route !== STAR_LP_ROUTES.peanutCard),
 ])
 
