@@ -5700,6 +5700,7 @@
         "friendAllStepsDone": "所有步骤已完成",
         "friendNextLabel": "下一步：消费 {spend}",
         "friendNextProgress": "距下一步的进度为 {percent}%",
+        "friendAccountClosed": "此账户已关闭",
         "emptyTitle": "和朋友一起更好",
         "emptyOffer": "{season} 活动期间，邀请好友达成消费目标，好友可获 {reward}，你可获 {inviterReward}。",
         "emptyInvitedOffer": "{inviter} 邀请了你。{season} 活动期间，邀请好友达成消费目标，好友可获 {reward}，你可获 {inviterReward}。",

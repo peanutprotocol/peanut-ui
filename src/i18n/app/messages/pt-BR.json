@@ -5700,6 +5700,7 @@
         "friendAllStepsDone": "Todos os passos concluídos",
         "friendNextLabel": "Próximo: {spend} gastos",
         "friendNextProgress": "{percent}% do caminho até o próximo passo",
+        "friendAccountClosed": "Esta conta está encerrada",
         "emptyTitle": "Melhor com amigos",
         "emptyOffer": "Dê {reward} de volta e ganhe {inviterReward} na temporada {season}.",
         "emptyInvitedOffer": "{inviter} convidou você. Dê {reward} de volta e ganhe {inviterReward} na temporada {season}.",

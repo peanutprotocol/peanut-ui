@@ -682,6 +682,20 @@ describe('people invited', () => {
         expect(screen.queryByTestId('rewards-friend-under-review')).not.toBeInTheDocument()
     })
 
+    // TASK-23131: the profile lookup hides a deactivated account, so its link would say "unknown"
+    it('a friend whose account is closed keeps the earned amount, and the row says so and opens nothing', async () => {
+        await renderFriends({
+            ...REWARDS_EXAMPLE,
+            friends: REWARDS_EXAMPLE.friends.map((f) => (f.handle === 'ben' ? { ...f, profileAvailable: false } : f)),
+        })
+        fireEvent.click(screen.getByTestId('rewards-friend-ben'))
+        const sheet = screen.getByTestId('rewards-friend-sheet')
+        expect(sheet).toHaveTextContent(/^benThis account is closedYou earned \$1,050.00 from ben this season$/)
+        expect(within(sheet).queryByRole('button', { name: /ben/ })).not.toBeInTheDocument()
+        fireEvent.click(within(sheet).getByTestId('rewards-friend-profile'))
+        expect(screen.getByTestId('rewards-friend-sheet')).toBeInTheDocument()
+    })
+
     it('shows the name and spend band beside the avatar, the next step with its bar first, then a locked reward as "$20.00 reward" with On the way', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         fireEvent.click(screen.getByTestId('rewards-friend-sam'))

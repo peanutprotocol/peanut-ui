@@ -32175,6 +32175,7 @@
 												"progress": 0.5,
 												"spendUsd": 250
 											},
+											"profileAvailable": true,
 											"spendBand": "FROM_100_TO_10K",
 											"status": "ACTIVE"
 										},
@@ -32191,6 +32192,7 @@
 												"progress": 0.3,
 												"spendUsd": 250
 											},
+											"profileAvailable": true,
 											"spendBand": "FROM_100_TO_10K",
 											"status": "ACTIVE"
 										},
@@ -32207,6 +32209,7 @@
 												"progress": 0,
 												"spendUsd": 100
 											},
+											"profileAvailable": true,
 											"spendBand": "UNDER_100",
 											"status": "SIGNED_UP"
 										},
@@ -32219,6 +32222,7 @@
 											"inReview": false,
 											"invitedCount": 1,
 											"nextStep": null,
+											"profileAvailable": true,
 											"spendBand": "FROM_10K",
 											"status": "DORMANT"
 										}
@@ -32524,6 +32528,10 @@
 															}
 														],
 														"description": "The friend's next step, as the step sweep would pay it. Null when no further step pays the inviter for this friend: every step done, the spend window closed, a market outside the programme or stopped, or the 10-paid-friend limit."
+													},
+													"profileAvailable": {
+														"description": "False when the friend's account is deactivated: their profile no longer opens. Missing means true.",
+														"type": "boolean"
 													},
 													"spendBand": {
 														"enum": [

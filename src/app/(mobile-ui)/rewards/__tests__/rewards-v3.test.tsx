@@ -329,6 +329,7 @@ describe('rewards-v3 fixture views', () => {
             'rewards-v3-your-circle',
             'rewards-v3-your-circle-list',
             'rewards-v3-friends-page',
+            'rewards-v3-friend-closed-sheet',
             'rewards-v3-legacy-history-sheet',
         ])
     })
@@ -399,6 +400,19 @@ describe('circle of friends on /rewards/friends', () => {
         expect(screen.queryByTestId('rewards-friend-sheet')).not.toBeInTheDocument()
     })
 
+    // an older api sends no field: the profile opens as before
+    it.each([
+        [true, ['/sam']],
+        [undefined, ['/sam']],
+        [false, []],
+    ])('profileAvailable %s: a tap on the sheet row opens %j', async (profileAvailable, opened) => {
+        const friends = REWARDS_EXAMPLE.friends.map((f) => (f.handle === 'sam' ? { ...f, profileAvailable } : f))
+        renderRoute({ ...REWARDS_EXAMPLE, friends }, RewardsFriendsRoute)
+        fireEvent.click(await screen.findByTestId('rewards-circle-friend-sam'))
+        fireEvent.click(within(await screen.findByTestId('rewards-friend-sheet')).getByTestId('rewards-friend-profile'))
+        expect(mockPush.mock.calls.map(([path]) => path)).toEqual(opened)
+    })
+
     it('with 220 friends says how many the circle shows, 8px under it, and titles the full list', async () => {
         renderRoute(REWARDS_CIRCLE_CROWDED, RewardsFriendsRoute)
         const caption = await screen.findByTestId('rewards-circle-newest')
@@ -446,14 +460,13 @@ describe('Your circle on /rewards/friends/circle', () => {
         const viewport = screen.getByTestId('rewards-circle-zoom')
         expect(viewport).toContainElement(circle)
         expect(viewport).toHaveClass('overflow-hidden')
-        // at rest the page keeps its scroll
+        // a one-finger drag at rest keeps scrolling the page; usePanZoom.test.ts covers the other gestures
         expect(viewport.style.touchAction).toBe('pan-y')
         expect(viewport).not.toContainElement(screen.getByTestId('rewards-circle-legend'))
         expect(viewport.parentElement).toContainElement(screen.getByTestId('rewards-circle-legend'))
-        // a ctrl + wheel (the trackpad pinch) zooms in, and then every drag pans the circle
+        // a ctrl + wheel (the trackpad pinch) zooms in
         fireEvent.wheel(viewport, { deltaY: -50, ctrlKey: true })
         expect((viewport.firstElementChild as HTMLElement).style.transform).toMatch(/scale\(1\.6/)
-        expect(viewport.style.touchAction).toBe('none')
         // a mouse drag that starts on an avatar pans the circle: the browser does not drag the image away
         const avatar = within(viewport).getAllByRole('button')[0]
         const drag = createEvent.dragStart(avatar)

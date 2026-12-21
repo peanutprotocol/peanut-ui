@@ -44,6 +44,7 @@ import {
 import {
     REWARDS_SCREEN_DEFAULT,
     REWARDS_FIRST_FRIEND_REWARD,
+    REWARDS_FRIEND_CLOSED,
     REWARDS_FRIEND_STEP,
     REWARDS_ALL_STATES_REFUSED_UNSPENT,
     REWARDS_CIRCLE_BUSY,
@@ -4535,6 +4536,22 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Referral v3 Rewards with one friend whose first $20 is under review and nothing spendable yet.',
         responses: { 'GET /rewards': REWARDS_ONE_IN_REVIEW },
         completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-friend-closed': {
+        route: '/rewards/friends',
+        about: 'Referral v3 People invited with one friend whose account is closed: he stays in the list, and his profile does not open.',
+        responses: { 'GET /rewards': REWARDS_FRIEND_CLOSED },
+        completeResponses: ['GET /rewards'],
+        views: [
+            {
+                id: 'rewards-v3-friend-closed-sheet',
+                name: 'Rewards: the sheet of a friend whose account is closed',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                clickTestIds: ['rewards-circle-friend-ben'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+        ],
     },
     'rewards-v3-legacy': {
         route: '/rewards',

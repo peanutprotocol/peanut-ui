@@ -16300,6 +16300,7 @@ export interface paths {
                          *             "progress": 0.5,
                          *             "spendUsd": 250
                          *           },
+                         *           "profileAvailable": true,
                          *           "spendBand": "FROM_100_TO_10K",
                          *           "status": "ACTIVE"
                          *         },
@@ -16316,6 +16317,7 @@ export interface paths {
                          *             "progress": 0.3,
                          *             "spendUsd": 250
                          *           },
+                         *           "profileAvailable": true,
                          *           "spendBand": "FROM_100_TO_10K",
                          *           "status": "ACTIVE"
                          *         },
@@ -16332,6 +16334,7 @@ export interface paths {
                          *             "progress": 0,
                          *             "spendUsd": 100
                          *           },
+                         *           "profileAvailable": true,
                          *           "spendBand": "UNDER_100",
                          *           "status": "SIGNED_UP"
                          *         },
@@ -16344,6 +16347,7 @@ export interface paths {
                          *           "inReview": false,
                          *           "invitedCount": 1,
                          *           "nextStep": null,
+                         *           "profileAvailable": true,
                          *           "spendBand": "FROM_10K",
                          *           "status": "DORMANT"
                          *         }
@@ -16558,6 +16562,8 @@ export interface paths {
                                     /** @description The friend's lifetime card and QR spend that reaches the step. */
                                     spendUsd: number;
                                 } | null;
+                                /** @description False when the friend's account is deactivated: their profile no longer opens. Missing means true. */
+                                profileAvailable?: boolean;
                                 /** @enum {string} */
                                 spendBand: "UNDER_100" | "FROM_100_TO_10K" | "FROM_10K";
                                 /** @enum {string} */

@@ -97,6 +97,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
         {
             id: SAM,
             handle: 'sam',
+            profileAvailable: true,
             avatarKey: null,
             status: 'ACTIVE',
             spendBand: 'FROM_100_TO_10K',
@@ -109,6 +110,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
         {
             id: MIA,
             handle: 'mia',
+            profileAvailable: true,
             avatarKey: null,
             status: 'ACTIVE',
             spendBand: 'FROM_100_TO_10K',
@@ -121,6 +123,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
         {
             id: TOM,
             handle: 'tom',
+            profileAvailable: true,
             avatarKey: null,
             status: 'SIGNED_UP',
             spendBand: 'UNDER_100',
@@ -133,6 +136,7 @@ export const REWARDS_EXAMPLE: RewardsResponse = {
         {
             id: BEN,
             handle: 'ben',
+            profileAvailable: true,
             avatarKey: null,
             status: 'DORMANT',
             spendBand: 'FROM_10K',
@@ -543,6 +547,12 @@ export const REWARDS_FRIEND_STEP: RewardsResponse = {
     rewardsV3Screen: true,
     offerStopped: false,
     paybacks: [],
+}
+
+/** ben's account is closed: he stays in the list with what he earned the inviter, and his profile opens nowhere */
+export const REWARDS_FRIEND_CLOSED: RewardsResponse = {
+    ...REWARDS_SCREEN_DEFAULT,
+    friends: REWARDS_SCREEN_DEFAULT.friends.map((f) => (f.id === BEN ? { ...f, profileAvailable: false } : f)),
 }
 
 /** "Circle of friends" with friends who invited nobody yet: the centre and the four friends, no further dots */

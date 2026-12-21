@@ -33,7 +33,8 @@ interface FriendSheetProps {
 
 /**
  * one friend: a row with the avatar, the name and the spend band (the activity without money) that opens the friend's
- * profile, then one card with the next step and its bar first, what the inviter earned, and what still waits
+ * profile, then one card with the next step and its bar first, what the inviter earned, and what still waits.
+ * a friend whose account is closed keeps the card; their row says so and opens nothing
  */
 export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }: FriendSheetProps) {
     const t = useReferralOfferTranslations('referralRewards')
@@ -47,6 +48,8 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
     const inReviewUsd = showMoney && friend?.inReview ? (totals?.inReviewUsd ?? 0) : 0
     // ios and a stopped offer can leave nothing to list: then no empty card
     const hasCard = !!next || earnedUsd > 0 || onTheWayUsd > 0 || inReviewUsd > 0
+    // an older api sends no field: only an explicit false means the profile no longer opens
+    const isClosed = friend?.profileAvailable === false
 
     return (
         <Drawer open={!!friend} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -67,14 +70,22 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
                             title={friend.handle}
                             truncate
                             body={
-                                facts.spendBand ? t(spendBandKey(friend.spendBand)) : t(friendStatusKey(friend.status))
+                                isClosed
+                                    ? t('friendAccountClosed')
+                                    : facts.spendBand
+                                      ? t(spendBandKey(friend.spendBand))
+                                      : t(friendStatusKey(friend.status))
                             }
-                            chevron
+                            chevron={!isClosed}
                             // the drawer closes first, so it is not open over the profile or on the way back
-                            onClick={() => {
-                                onClose()
-                                router.push(profileUrl(friend.handle))
-                            }}
+                            onClick={
+                                isClosed
+                                    ? undefined
+                                    : () => {
+                                          onClose()
+                                          router.push(profileUrl(friend.handle))
+                                      }
+                            }
                             data-testid="rewards-friend-profile"
                         />
                         {hasCard && (
