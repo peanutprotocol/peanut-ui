@@ -1309,8 +1309,8 @@
             "fundingBodyGap": "Tenés {balance}. Agregá {gap} para llegar a {minimum}. El dinero sigue siendo tuyo. El emisor aún debe aprobar tu solicitud."
         },
         "addressStep": {
-            "required": "Para continuar con la solicitud de tu tarjeta, agregá tu dirección de residencia.",
-            "rejected": "Revisá tu dirección de residencia y enviala de nuevo para continuar con la solicitud de tu tarjeta.",
+            "required": "Para continuar con la solicitud de tu tarjeta, agregá tu dirección de residencia. Elegí el país o la región donde vivís ahora, no tu nacionalidad.",
+            "rejected": "Revisá tu dirección de residencia y enviala de nuevo para continuar con la solicitud de tu tarjeta. Elegí el país o la región donde vivís ahora, no tu nacionalidad.",
             "in_review": "Estamos revisando tu dirección. Podrás continuar con la solicitud de tu tarjeta cuando sea aceptada.",
             "unavailable": "No pudimos cargar el paso de dirección. Intentá de nuevo."
         },
@@ -2313,6 +2313,10 @@
         "savedDestinations": {
             "editFailed": "No pudimos guardar el nombre. Intentá de nuevo."
         },
+        "walletSecurity": {
+            "body": "Tenemos que actualizar la seguridad de tu billetera antes de seguir. Confirmá con tu passkey. Solo lleva unos segundos y es gratis.",
+            "error": "No pudimos confirmar la actualización. Revisá tu conexión y volvé a intentarlo."
+        },
         "reConsent": {
             "whatChanged": "Agregamos a Avenia como nuestro socio de Pix en Brasil. Leé más en los documentos de abajo.",
             "saveError": "No pudimos guardar tu aceptación. Intentá de nuevo."
@@ -2493,8 +2497,8 @@
             "finishReviewBody": "Tu identidad ya está verificada. Las cuentas en {currency} necesitan una revisión extra de nuestro socio de pagos. Se abre en su página, y esta pantalla se actualiza cuando volvés.",
             "topUpCta": "Agregar desde un banco",
             "limitBodyTopUp": "Por ahora no podés abrir otra cuenta. Podés seguir agregando dinero con una transferencia desde tu propio banco.",
-            "addressBody": "Tu identidad está verificada. Para abrir cuentas en {currency}, necesitamos tu domicilio. Lo agregás una vez y lo revisamos.",
-            "addressRetryBody": "Revisá tu domicilio y envialo de nuevo. Las cuentas en {currency} se abren cuando esté aprobado.",
+            "addressBody": "Tu identidad está verificada. Para abrir cuentas en {currency}, necesitamos tu domicilio. Lo agregás una vez y lo revisamos. Elegí el país o la región donde vivís ahora, no tu nacionalidad.",
+            "addressRetryBody": "Revisá tu domicilio y envialo de nuevo. Elegí el país o la región donde vivís ahora, no tu nacionalidad. Las cuentas en {currency} se abren cuando el domicilio esté aprobado.",
             "addressReviewBody": "No tenés que hacer nada. Las cuentas en {currency} se abren cuando esté aprobado, y esta página se actualiza sola."
         },
         "senderLimit": {
