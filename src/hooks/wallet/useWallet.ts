@@ -14,6 +14,7 @@ import { useSendMoney as useSendMoneyMutation } from './useSendMoney'
 import { useRainCardOverview, RAIN_CARD_OVERVIEW_QUERY_KEY } from '../useRainCardOverview'
 import {
     computeAvailableSpendable,
+    inTransitCentsToShow,
     rainCentsToUsdcUnits,
     isAmountWithinBalance,
     isRainBalanceKnown,
@@ -27,7 +28,7 @@ import { isDemoMode } from '@/utils/demo'
 import { peekActiveFixture } from '@/dev/fixtures/active'
 import { useDemoBalanceUnits } from '@/utils/demo-balance'
 import { readLastKnownSpendable, writeLastKnownSpendable } from './lastKnownSpendable'
-import { resolveSpendableBalanceState } from './spendableBalanceState'
+import { resolveSpendableBalanceState, type SpendableBalanceState } from './spendableBalanceState'
 
 type OwnedSpendable = { owner: string | undefined; value: bigint }
 
@@ -265,14 +266,22 @@ export const useWallet = () => {
     // consider balance as fetching until: wallet address is known and query has resolved
     const isBalanceLoading = demoMode ? false : !balanceAddress || isFetchingBalance
 
-    // Total spendable balance: smart-account balance + Rain collateral. What we
-    // show, what useSpendBundle can route this instant, and what every
-    // affordability gate runs on.
+    // Total spendable balance: smart-account balance + Rain collateral. What the
+    // payment screens show, what useSpendBundle can route this instant, and what
+    // every affordability gate runs on.
     const availableSpendableBalance = useMemo(() => {
         if (balance === undefined) return undefined
         return computeAvailableSpendable(balance, rainOverview?.balance?.spendingPower)
     }, [balance, rainOverview?.balance?.spendingPower])
     const rawSpendableBalance = availableSpendableBalance
+
+    // The spendable total plus a card top-up on its way to Rain, for Home only.
+    // Summed in cents before the clamp: a top-up pays a card debt first.
+    const inTransitCents = inTransitCentsToShow(rainOverview?.balance, smartDataUpdatedAt, rainDataUpdatedAt)
+    const rawTotalBalance = useMemo(() => {
+        if (balance === undefined) return undefined
+        return computeAvailableSpendable(balance, (rainOverview?.balance?.spendingPower ?? 0) + inTransitCents)
+    }, [balance, rainOverview?.balance?.spendingPower, inTransitCents])
 
     // `/rain/cards` supplies BOTH Rain terms of the sum, so until it has answered
     // once, `rainCentsToUsdcUnits(undefined)` folds them to 0n — and a failed
@@ -298,10 +307,10 @@ export const useWallet = () => {
     // Every in-memory hold is tagged with the user it belongs to: on an account
     // switch the previous user's number must neither paint for the next user nor
     // (via an equal total) suppress their cache write.
-    const [stableSpendable, setStableSpendable] = useState<OwnedSpendable | undefined>(undefined)
+    const [stableSpendable, setStableSpendable] = useState<(OwnedSpendable & { total: bigint }) | undefined>(undefined)
 
     const userId = user?.user?.userId
-    const stableForUser = stableSpendable?.owner === userId ? stableSpendable?.value : undefined
+    const stableForUser = stableSpendable?.owner === userId ? stableSpendable : undefined
     const [lastKnownSpendable, setLastKnownSpendable] = useState<OwnedSpendable | undefined>(undefined)
     useEffect(() => {
         const value = readLastKnownSpendable(userId)
@@ -326,36 +335,54 @@ export const useWallet = () => {
     const hasReadError = !demoMode && (smartReadFailed || rainReadFailed)
     const isRetryingBalance = anyFetching || Boolean(isSmartQueryFetching) || Boolean(isRainQueryFetching)
     useEffect(() => {
-        if (anyFetching || !isRainReady || rawSpendableBalance === undefined || demoMode || hasReadError) return
+        if (anyFetching || !isRainReady || demoMode || hasReadError) return
+        if (rawSpendableBalance === undefined || rawTotalBalance === undefined) return
         setStableSpendable((prev) =>
-            prev !== undefined && prev.owner === userId && prev.value === rawSpendableBalance
+            prev !== undefined &&
+            prev.owner === userId &&
+            prev.value === rawSpendableBalance &&
+            prev.total === rawTotalBalance
                 ? prev
-                : { owner: userId, value: rawSpendableBalance }
+                : { owner: userId, value: rawSpendableBalance, total: rawTotalBalance }
         )
         const persisted = persistedSpendableRef.current
-        if (persisted !== undefined && persisted.owner === userId && persisted.value === rawSpendableBalance) return
-        persistedSpendableRef.current = { owner: userId, value: rawSpendableBalance }
-        writeLastKnownSpendable(userId, rawSpendableBalance)
-    }, [anyFetching, isRainReady, rawSpendableBalance, userId, demoMode, hasReadError])
+        if (persisted !== undefined && persisted.owner === userId && persisted.value === rawTotalBalance) return
+        persistedSpendableRef.current = { owner: userId, value: rawTotalBalance }
+        writeLastKnownSpendable(userId, rawTotalBalance)
+    }, [anyFetching, isRainReady, rawSpendableBalance, rawTotalBalance, userId, demoMode, hasReadError])
 
-    const spendableBalanceState = useMemo(
-        () =>
+    // The spendable amount and the total resolve from the same inputs, so they
+    // always carry the same status and each holds its own both-settled value.
+    const [spendableBalanceState, totalBalanceState] = useMemo(() => {
+        const resolve = (liveTotal: bigint | undefined, stableTotal: bigint | undefined) =>
             resolveSpendableBalanceState({
                 demoMode,
-                liveTotal: rawSpendableBalance,
+                liveTotal,
                 isRainKnown: isRainReady,
                 hasReadError,
-                stableTotal: stableForUser,
+                stableTotal,
                 lastKnownTotal: lastKnownForUser,
                 isRetrying: isRetryingBalance,
-            }),
-        [demoMode, rawSpendableBalance, isRainReady, hasReadError, stableForUser, lastKnownForUser, isRetryingBalance]
-    )
+            })
+        return [
+            resolve(rawSpendableBalance, stableForUser?.value),
+            resolve(rawTotalBalance, stableForUser?.total),
+        ] as const
+    }, [
+        demoMode,
+        rawSpendableBalance,
+        rawTotalBalance,
+        isRainReady,
+        hasReadError,
+        stableForUser,
+        lastKnownForUser,
+        isRetryingBalance,
+    ])
 
-    const spendableBalance =
-        spendableBalanceState.status === 'ready' || spendableBalanceState.status === 'stale'
-            ? spendableBalanceState.amount
-            : undefined
+    const amountOf = (state: SpendableBalanceState) =>
+        state.status === 'ready' || state.status === 'stale' ? state.amount : undefined
+    const spendableBalance = amountOf(spendableBalanceState)
+    const totalBalance = amountOf(totalBalanceState)
     const isSpendableBalanceLoading = spendableBalanceState.status === 'loading'
     const isSpendableBalanceStale = spendableBalanceState.status === 'stale'
     const isSpendableBalanceUnavailable = spendableBalanceState.status === 'unavailable'
@@ -414,6 +441,8 @@ export const useWallet = () => {
         address: isAddressReady ? address : undefined, // populate address only if it is validated and matches the user's wallet address
         balance,
         spendableBalance,
+        /** what Home shows: `spendableBalance` plus a card top-up in transit. Never gate or fill a payment with it */
+        totalBalance,
         spendableBalanceDecimal,
         /** the LIVE spendable total that `hasSufficientSpendableBalance` gates on; undefined until both terms read */
         availableSpendableBalance,

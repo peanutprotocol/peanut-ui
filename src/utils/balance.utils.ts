@@ -139,13 +139,33 @@ export const cardBalanceDueCents = (spendingPowerCents: number | null | undefine
 /**
  * Available-now spendable balance, as a USDC base-unit bigint (6dp) — the
  * smart-account balance plus Rain collateral `spendingPower`. This is what
- * `useSpendBundle` can actually route through right now, and the total the
- * wallet displays (see `useWallet`).
+ * `useSpendBundle` can actually route through right now. Home shows this plus
+ * money in transit to the card (see `totalBalance` in `useWallet`).
  */
 export const computeAvailableSpendable = (
     smartBalance: bigint,
     spendingPowerCents: number | null | undefined
 ): bigint => smartBalance + rainCentsToUsdcUnits(spendingPowerCents)
+
+/**
+ * Card top-up money to add to the total Home shows, in cents. It left the
+ * wallet and Rain's `spendingPower` does not hold it yet, so without it the
+ * total drops for a few seconds (TASK-25750). Never part of a gate or a fill
+ * amount: nothing can spend it until Rain counts it.
+ *
+ * A wallet balance read before the top-up landed still holds the money, and
+ * adding it would count it twice, so only a later read adds it. Both read times
+ * are this device's; the API sends an age because the device clock can be off.
+ */
+export const inTransitCentsToShow = (
+    cardBalance: { inTransitToCollateralCents?: number; inTransitLandedMsAgo?: number } | null | undefined,
+    walletReadAt: number,
+    overviewReadAt: number
+): number => {
+    const { inTransitToCollateralCents: cents, inTransitLandedMsAgo: landedMsAgo } = cardBalance ?? {}
+    if (!cents || landedMsAgo === undefined) return 0
+    return walletReadAt >= overviewReadAt - landedMsAgo ? cents : 0
+}
 
 /**
  * Is the Rain half of the balance an ANSWER, or merely absent?

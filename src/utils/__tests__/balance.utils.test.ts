@@ -1,6 +1,7 @@
 import {
     cardBalanceDueCents,
     computeAvailableSpendable,
+    inTransitCentsToShow,
     isAmountWithinBalance,
     isRainBalanceKnown,
     isValidSendAmount,
@@ -110,6 +111,29 @@ describe('balance utils', () => {
 
         it.each([[null], [undefined], [0]])('returns smart-only when spendingPower is %s', (cents) => {
             expect(computeAvailableSpendable(1_000_000n, cents)).toBe(1_000_000n)
+        })
+    })
+
+    // TASK-25750: the wallet read decides, because an older read still holds the money
+    describe('inTransitCentsToShow', () => {
+        const overviewReadAt = 100_000
+        const inTransit = { inTransitToCollateralCents: 5000, inTransitLandedMsAgo: 3000 } // landed at 97_000
+
+        it.each([
+            ['read after the top-up landed', 97_000, 5000],
+            ['read before the top-up landed', 96_999, 0],
+            ['never read', 0, 0],
+        ])('wallet %s → %s', (_, walletReadAt, expected) => {
+            expect(inTransitCentsToShow(inTransit, walletReadAt, overviewReadAt)).toBe(expected)
+        })
+
+        it.each([
+            ['no card balance', null],
+            ['an API that does not send the figure', {}],
+            ['an amount without an age', { inTransitToCollateralCents: 5000 }],
+            ['nothing in transit', { inTransitToCollateralCents: 0 }],
+        ])('adds nothing for %s', (_, cardBalance) => {
+            expect(inTransitCentsToShow(cardBalance, overviewReadAt, overviewReadAt)).toBe(0)
         })
     })
 
