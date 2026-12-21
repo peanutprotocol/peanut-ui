@@ -11,7 +11,7 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
  * error page instead of opening the payment in the native app.
  */
 import React from 'react'
-import { render, act } from '@testing-library/react'
+import { render, act, screen } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { isCapacitor } from '@/utils/capacitor'
 import type { QRScanHandler } from '@/components/Global/QRScanner/useQRScanner'
@@ -46,7 +46,16 @@ jest.mock('next/navigation', () => ({
     usePathname: () => '/home',
     useSearchParams: () => new URLSearchParams(),
 }))
-jest.mock('@/components/Global/Modal', () => ({ __esModule: true, default: () => null }))
+jest.mock('@/components/Global/Modal', () => ({
+    __esModule: true,
+    default: ({ title, visible, children }: { title?: string; visible: boolean; children: React.ReactNode }) =>
+        visible ? (
+            <div>
+                <h1>{title}</h1>
+                {children}
+            </div>
+        ) : null,
+}))
 jest.mock('@/components/Global/QRBottomDrawer', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Global/QRScanner', () => ({
     __esModule: true,
@@ -115,6 +124,22 @@ describe('scanned peanut.me links on web', () => {
     it('keeps the catch-all recipient path that the web route serves', async () => {
         await scan('https://peanut.me/alice/10USDC?id=req-123')
         expect(mockPush).toHaveBeenCalledWith('/alice/10USDC?id=req-123')
+    })
+})
+
+describe.each([true, false])('scanned peanut.me links that name no page, native=%s', (native) => {
+    beforeEach(() => {
+        mockIsCapacitor.mockReturnValue(native)
+    })
+
+    it.each([
+        'https://peanut.me/_capacitor_internal_/page',
+        'https://peanut.me/%5Fcapacitor_internal_/page',
+        'https://peanut.me//evil.example/page',
+    ])('says the code is not recognized for %s', async (link) => {
+        await scan(link)
+        expect(mockPush).not.toHaveBeenCalled()
+        expect(screen.getByText('Unrecognized QR code')).toBeInTheDocument()
     })
 })
 

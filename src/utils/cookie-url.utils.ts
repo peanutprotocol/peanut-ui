@@ -96,6 +96,8 @@ export const sanitizeRedirectURL = (redirectUrl: string, browserOrigin?: string 
         const decodedPath = decodeURIComponent(u.pathname)
         if (!decodedPath.startsWith('/') || /^\/[\\/]/.test(decodedPath)) return null
         if (new URL(decodedPath, origin).origin !== origin) return null
+        // The native shell reserves these paths for itself and matches them decoded; no page lives there.
+        if (decodedPath.startsWith('/_capacitor_')) return null
         return u.pathname + u.search + u.hash
     } catch {
         return null
