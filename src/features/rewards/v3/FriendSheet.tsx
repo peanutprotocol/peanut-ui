@@ -64,7 +64,7 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
                                         avatarKey: friend.avatarKey,
                                     })}
                                     progress={friendRingProgress(friend, showMoney, offerStopped)}
-                                    activeLabel={friend.status === 'ACTIVE' ? t('statusActive') : null}
+                                    activeLabel={!isClosed && friend.status === 'ACTIVE' ? t('statusActive') : null}
                                 />
                             }
                             title={friend.handle}

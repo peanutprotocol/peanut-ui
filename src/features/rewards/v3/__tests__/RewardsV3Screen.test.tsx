@@ -696,6 +696,20 @@ describe('people invited', () => {
         expect(screen.getByTestId('rewards-friend-sheet')).toBeInTheDocument()
     })
 
+    // the api keeps ACTIVE for 30 days after the last spend, also when the account is closed in between
+    it.each([
+        [true, 1],
+        [false, 0],
+    ])('an ACTIVE friend with profileAvailable %s has %i active dots on the sheet', async (profileAvailable, dots) => {
+        await renderFriends({
+            ...REWARDS_EXAMPLE,
+            friends: REWARDS_EXAMPLE.friends.map((f) => (f.handle === 'sam' ? { ...f, profileAvailable } : f)),
+        })
+        fireEvent.click(screen.getByTestId('rewards-friend-sam'))
+        const sheet = screen.getByTestId('rewards-friend-sheet')
+        expect(within(sheet).queryAllByRole('img', { name: 'Active' })).toHaveLength(dots)
+    })
+
     it('shows the name and spend band beside the avatar, the next step with its bar first, then a locked reward as "$20.00 reward" with On the way', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         fireEvent.click(screen.getByTestId('rewards-friend-sam'))
