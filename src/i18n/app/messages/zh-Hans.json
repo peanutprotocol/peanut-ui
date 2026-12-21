@@ -3216,7 +3216,7 @@
             "rewards": "赚取 ${targetUsd} 奖励。",
             "identityVerification": "完成身份验证。",
             "cardPurchase": "使用 Peanut Card 完成首笔消费。",
-            "cardSpend": "使用 Peanut Card 消费 ${targetUsd}。",
+            "cardSpend": "使用 Peanut Card 消费 ${targetUsd, number}。",
             "ensPayment": "使用 ENS 名称发送或接收一笔付款。",
             "campaign": "参加符合条件的 Peanut 活动。",
             "specialRecognition": "通过 Peanut 里程碑、贡献或特别表彰获得此徽章。"
@@ -5046,6 +5046,9 @@
             },
             "CARD_SPENT_1K": {
                 "stack": "消费达人系列"
+            },
+            "CARD_SPENT_10K": {
+                "bag": "钱袋"
             },
             "DEVCONNECT_BA_2025": {
                 "sun": "Devconnect 太阳"

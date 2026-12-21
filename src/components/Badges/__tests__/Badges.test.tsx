@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { NextIntlClientProvider } from 'next-intl'
+import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl'
 import { Badges } from '../index'
 import en from '@/i18n/app/messages/en.json'
+import { loadMessages } from '@/i18n/app/messages'
 import type { BadgeCatalogEntry } from '@/services/badges'
 import type { AppLocale } from '@/i18n/app/config'
 
@@ -48,9 +49,9 @@ jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: (
 jest.mock('../BadgeImage', () => ({ BadgeImage: () => null }))
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
-const tree = (queryClient: QueryClient, locale: AppLocale) => (
+const tree = (queryClient: QueryClient, locale: AppLocale, messages: AbstractIntlMessages = en) => (
     <QueryClientProvider client={queryClient}>
-        <NextIntlClientProvider locale={locale} messages={en}>
+        <NextIntlClientProvider locale={locale} messages={messages}>
             <Badges />
         </NextIntlClientProvider>
     </QueryClientProvider>
@@ -79,6 +80,23 @@ describe('Badges gallery', () => {
         // a hint, not something to earn: nothing to press
         expect(within(tiles[3] as HTMLElement).queryByRole('button')).toBeNull()
         expect(tiles[3].tagName).not.toBe('BUTTON')
+    })
+
+    it.each<[AppLocale, number, string]>([
+        ['en', 1000, 'Spend $1,000 with the Peanut Card.'],
+        ['en', 10_000, 'Spend $10,000 with the Peanut Card.'],
+        ['es-419', 10_000, 'Gasta USD 10,000 con la Peanut Card.'],
+        ['es-AR', 10_000, 'Gastá USD 10.000 con la Peanut Card.'],
+        ['pt-BR', 10_000, 'Gaste US$ 10.000 com o Peanut Card.'],
+        ['zh-Hans', 10_000, '使用 Peanut Card 消费 $10,000。'],
+    ])('%s: a locked card spend badge groups the digits of %i', async (locale, targetUsd, text) => {
+        const badge = { ...catalog[0], name: 'Spend badge', unlock: { kind: 'card_spend' as const, targetUsd } }
+        mockGetBadgeCatalog.mockResolvedValueOnce([badge])
+        render(tree(client(), locale, await loadMessages(locale)))
+
+        fireEvent.click(await screen.findByRole('button', { name: /^Spend badge/ }))
+
+        expect(await screen.findByText(text)).toBeInTheDocument()
     })
 
     it('refetches the api-localized catalog after a language switch', async () => {
