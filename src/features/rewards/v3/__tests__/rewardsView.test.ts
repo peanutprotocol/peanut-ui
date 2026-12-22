@@ -1116,7 +1116,10 @@ describe('rewards v3 ux clarity helpers', () => {
         expect(signedUp.pendingSteps).toEqual([])
         expect(signedUp.ineligible).toBeNull()
         // no $10 offer to share where the sharer's country may not see it
-        expect(friendSheetModel(tom, [], season, true, false, false).showShareOffer).toBe(false)
+        expect(friendSheetModel(tom, [], season, true, false, false)).toMatchObject({
+            showShareOffer: false,
+            thenStep: null,
+        })
 
         // spending toward $100 (state 2): keeps showShareOffer true and headerLineKey spendUnder100
         const spendingUnder100 = friendSheetModel(

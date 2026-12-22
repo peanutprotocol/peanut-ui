@@ -266,7 +266,8 @@ export default function FundingSetupPrompt({ onActed, onSnoozed }: AskSurfacePro
         finishingReturn || errorForThisCard || stalled || onCardPage
             ? {
                   text: tCommon('skipForNow'),
-                  disabled: busy,
+                  // waiting for the provider is no reason to keep Freeze and PIN covered; a submission is
+                  disabled: onCardPage ? isSubmitting : busy,
                   onClick: () => {
                       if (onCardPage && cardId) {
                           setFundingPromptHold(cardId, { skippedOnCardPage: true })
