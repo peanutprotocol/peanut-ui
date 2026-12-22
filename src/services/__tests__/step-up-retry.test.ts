@@ -9,13 +9,19 @@ import { startAuthentication } from '@simplewebauthn/browser'
 import { addBankAccount } from '@/app/actions/users'
 import { rainApi } from '../rain'
 import { clearStepUpToken, primeStepUpToken } from '../step-up'
+import { getCachedStepUpToken } from '../step-up-cache'
 
 const mockApiFetch = jest.fn()
 jest.mock('@/utils/api-fetch', () => ({
     apiFetch: (...args: unknown[]) => mockApiFetch(...args),
     serverFetch: (...args: unknown[]) => mockApiFetch(...args),
 }))
-jest.mock('@/utils/auth-token', () => ({ getAuthToken: () => 'jwt-abc' }))
+let mockSessionEpoch = 0
+jest.mock('@/utils/auth-token', () => ({
+    getAuthToken: () => 'jwt-abc',
+    getClearEpoch: () => mockSessionEpoch,
+    tokenUserId: () => 'user-1',
+}))
 jest.mock('@/utils/capacitor', () => ({ isCapacitor: () => false, getNativeRpId: () => 'peanut.me' }))
 jest.mock('@/utils/webauthn-ceremony-telemetry', () => ({
     withCeremonyPurpose: jest.fn((_purpose: string, fn: () => Promise<unknown>) => fn()),
@@ -141,4 +147,86 @@ it('keeps a newer proof that another request obtained meanwhile', async () => {
     await rainApi.getCardDetails('card-1')
     expect(proofs).toEqual(['stale', 'newer'])
     expect(mockedAuth).not.toHaveBeenCalled()
+})
+
+describe('concurrent requests share one passkey prompt', () => {
+    /** The gated route refuses `stale` and accepts any other proof. The prompt stays open until settled. */
+    function openPrompt() {
+        const proofs: string[] = []
+        mockApiFetch.mockImplementation(async (path: string, init: { headers?: Record<string, string> }) => {
+            if (path === '/auth/step-up/options') return json({ challenge: 'abc' })
+            if (path === '/auth/step-up/verify') return json({ token: 'fresh', expiresIn: 300 })
+            const proof = init.headers!['x-step-up-token']
+            proofs.push(proof)
+            if (proof === 'stale') return rejected()
+            return json(path === '/users/accounts' ? savedAccount : { last4: '4242' })
+        })
+        let complete!: () => void
+        let cancel!: () => void
+        mockedAuth.mockImplementationOnce(
+            () =>
+                new Promise((resolve, reject) => {
+                    complete = () => resolve({ id: 'cred' } as never)
+                    cancel = () => reject(Object.assign(new Error('cancelled'), { name: 'NotAllowedError' }))
+                })
+        )
+        return { proofs, complete: () => complete(), cancel: () => cancel() }
+    }
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+    it('two overlapping refusals open one prompt, and both requests succeed', async () => {
+        const prompt = openPrompt()
+        const card = rainApi.getCardDetails('card-1')
+        const bank = addBankAccount(bankPayload)
+        await settle()
+        prompt.complete()
+        await expect(card).resolves.toEqual({ last4: '4242' })
+        await expect(bank).resolves.toMatchObject({ data: { id: 'account-1' } })
+        expect(prompt.proofs).toEqual(['stale', 'stale', 'fresh', 'fresh'])
+        expect(mockedAuth).toHaveBeenCalledTimes(1)
+    })
+
+    it('a request that starts while the prompt is open waits for it', async () => {
+        const prompt = openPrompt()
+        const first = rainApi.getCardDetails('card-1')
+        await settle()
+        const late = rainApi.getCardDetails('card-1')
+        await settle()
+        prompt.complete()
+        await Promise.all([first, late])
+        expect(prompt.proofs).toEqual(['stale', 'fresh', 'fresh'])
+        expect(mockedAuth).toHaveBeenCalledTimes(1)
+    })
+
+    it('a cancel fails both once, and a later request starts a new prompt', async () => {
+        const prompt = openPrompt()
+        const card = rainApi.getCardDetails('card-1')
+        const bank = addBankAccount(bankPayload)
+        const cardFails = expect(card).rejects.toMatchObject({ name: 'NotAllowedError' })
+        await settle()
+        prompt.cancel()
+        await cardFails
+        await expect(bank).resolves.toEqual({ error: 'cancelled' })
+        expect(prompt.proofs).toEqual(['stale', 'stale'])
+        expect(mockedAuth).toHaveBeenCalledTimes(1)
+
+        await expect(rainApi.getCardDetails('card-1')).resolves.toEqual({ last4: '4242' })
+        expect(prompt.proofs).toEqual(['stale', 'stale', 'fresh'])
+        expect(mockedAuth).toHaveBeenCalledTimes(2)
+    })
+
+    it.each([
+        ['logout', () => clearStepUpToken()],
+        ['a session that ends another way', () => void mockSessionEpoch++],
+    ])('%s while the prompt is open drops the proof and sends nothing again', async (_name, endSession) => {
+        const prompt = openPrompt()
+        const card = rainApi.getCardDetails('card-1')
+        const cardFails = expect(card).rejects.toMatchObject({ name: 'StepUpError' })
+        await settle()
+        endSession()
+        prompt.complete()
+        await cardFails
+        expect(prompt.proofs).toEqual(['stale'])
+        expect(getCachedStepUpToken()).toBeNull()
+    })
 })
