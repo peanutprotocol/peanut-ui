@@ -52,11 +52,11 @@ function InvitePageContent() {
         () => window.location.origin,
         () => null
     )
-    const isInAppBrowser = useHydrationSnapshot(isLikelyWebview, () => true)
     const t = useTranslations('invites')
     const offerLive = useReferralOfferLive()
     const tSetup = useTranslations('setup')
     const tMigration = useTranslations('migration')
+    const tLanding = useTranslations('setupRedesign.landing')
     const toast = useToast()
     const searchParams = useSearchParams()
     // trim trailing '?' from invite code to handle qr codes with ? at the end
@@ -115,7 +115,7 @@ function InvitePageContent() {
     const inviterUsername = inviteCodeData?.onboardingResolved ? inviteCodeData.username : ''
     const { data: inviterProfile } = useQuery({
         ...personQuery(inviterUsername),
-        enabled: !!badgeCode && !!inviterUsername,
+        enabled: !!badgeCode && !!inviterUsername && !inviteCodeData?.isSystemInvite,
     })
 
     // Invalid invite code (only reachable when an invite code was supplied).
@@ -410,19 +410,26 @@ function InvitePageContent() {
     // is the reason to sign up, and there is no inviter to name. The FE no longer
     // classifies skip-vs-vanity — the backend owns that — so both collapse here.
     const isBadgeCampaignOnly = hasAcquisitionBadgeCampaigns && !hasValidInvite
+    // our own pages link here with the company code: no person invited this visitor, so the page names nobody
+    const isSystemInvite = hasValidInvite && inviteCodeData?.isSystemInvite === true
     const title = isBadgeCampaignOnly
         ? t('vanityTitle')
-        : t('inviterTitle', { username: inviteCodeData?.username ?? '' })
+        : isSystemInvite
+          ? tMigration('qr.title')
+          : t('inviterTitle', { username: inviteCodeData?.username ?? '' })
     // no country is sent, so the api decides the visitor's market by the request's ip. the global switch stays: in the
     // team phase (TASK-25295) it is off, because a visitor has no account on the team list and would earn nothing
     const showsOffer =
         !isBadgeCampaignOnly && inviteCodeData?.referralOfferEligible === true && referralOfferOpen(offerLive)
-    const sharedBadge = isBadgeCampaignOnly ? null : findSharedBadge(inviterProfile?.badges, badgeCode)
+    const sharedBadge =
+        isBadgeCampaignOnly || isSystemInvite ? null : findSharedBadge(inviterProfile?.badges, badgeCode)
     const description = isBadgeCampaignOnly
         ? t('vanityDescription')
-        : showsOffer
-          ? t('offerLine', referralOfferValues())
-          : t('inviterDescription')
+        : isSystemInvite
+          ? tLanding('sub')
+          : showsOffer
+            ? t('offerLine', referralOfferValues())
+            : t('inviterDescription')
     // A web guest's tap opens the store, so the buttons match the web landing: the phone's
     // store leads and Log in is a text link. A computer gets the QR modal behind Download.
     const opensStore = handoffActive && !user?.user
@@ -460,7 +467,7 @@ function InvitePageContent() {
                         <h1 className="text-heading-xs break-words text-foreground-primary">{title}</h1>
                         <p className="text-body-m">{description}</p>
                         {/* the app asks for the inviter after install; iOS no longer reads the link at launch */}
-                        {store === 'ios' && !isBadgeCampaignOnly && inviterUsername && (
+                        {store === 'ios' && !isBadgeCampaignOnly && !isSystemInvite && inviterUsername && (
                             <p className="text-body-xs text-foreground-secondary">
                                 {t('iosTypeInviter', { username: inviterUsername })}
                             </p>
@@ -503,10 +510,9 @@ function InvitePageContent() {
             </div>
             {storeHandoffModal}
             <LoginRecoveryDrawer {...recoveryDrawer} />
-            {/* Outside in-app browsers the modal still raises its own no-passkey notice, as before. */}
-            {(showsBrowserNotice || !isInAppBrowser) && (
-                <UnsupportedBrowserModal visible={showsBrowserNotice} onDismiss={() => setShowsBrowserNotice(false)} />
-            )}
+            {/* mounted on a log-in tap only: left mounted, it covers the store button with a no-passkey notice in
+                webviews that isLikelyWebview does not know, and the store needs no passkey */}
+            {showsBrowserNotice && <UnsupportedBrowserModal visible onDismiss={() => setShowsBrowserNotice(false)} />}
         </InvitesPageLayout>
     )
 }

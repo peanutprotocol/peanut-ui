@@ -9,11 +9,18 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import { ProductSplitHero } from '@/components/Marketing/ProductSplitHero'
 import { StarLpCta } from '@/components/Marketing/StarLp/StarLpCta'
 import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
+import type { ToolLocale } from '@/lib/seo/tools.types'
 import { parseAsAmount } from '@/utils/amount-param'
 import { formatAmountNumber, formatFiatRate } from '@/utils/currency'
-import { calculateFreelancerSalaryComparison, type SalaryCorridor } from './salary-calculator.utils'
+import {
+    calculateFreelancerSalaryComparison,
+    parseFreelancerAmountInput,
+    type SalaryCorridor,
+} from './salary-calculator.utils'
+import { FREELANCER_CALCULATOR_COPY } from './toolsCopy'
 
 export interface FreelancerSalaryCalculatorProps {
+    locale?: ToolLocale
     /** Live indicative local currency units per 1 USD (null falls back to illustrative rate). */
     rates: Record<SalaryCorridor, number | null>
     fallbackRates: Record<SalaryCorridor, number>
@@ -22,28 +29,10 @@ export interface FreelancerSalaryCalculatorProps {
 const CORRIDORS: readonly SalaryCorridor[] = ['ARS', 'BRL', 'EUR']
 const USD_PRESETS = [1500, 3000, 5000] as const
 
-const CORRIDOR_META: Record<
-    SalaryCorridor,
-    { label: string; symbol: string; decimals: number; destinationNote: string }
-> = {
-    ARS: {
-        label: 'Argentina (ARS)',
-        symbol: 'AR$',
-        decimals: 0,
-        destinationNote: 'Indicative digital dollar to peso conversion in Argentina.',
-    },
-    BRL: {
-        label: 'Brazil (BRL)',
-        symbol: 'R$',
-        decimals: 2,
-        destinationNote: 'Indicative digital dollar to Brazilian real conversion.',
-    },
-    EUR: {
-        label: 'Europe (EUR)',
-        symbol: '€',
-        decimals: 2,
-        destinationNote: 'Indicative digital dollar to euro SEPA bank payout.',
-    },
+const CORRIDOR_FORMAT: Record<SalaryCorridor, { symbol: string; decimals: number }> = {
+    ARS: { symbol: 'AR$', decimals: 0 },
+    BRL: { symbol: 'R$', decimals: 2 },
+    EUR: { symbol: '€', decimals: 2 },
 }
 
 function StepPill({ text }: { text: string }) {
@@ -54,7 +43,12 @@ function StepPill({ text }: { text: string }) {
     )
 }
 
-export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerSalaryCalculatorProps) {
+export function FreelancerSalaryCalculator({ locale = 'en', rates, fallbackRates }: FreelancerSalaryCalculatorProps) {
+    const copy = FREELANCER_CALCULATOR_COPY[locale]
+    const useDecimalComma = locale === 'pt-br' || locale === 'es-ar'
+    // content/use-cases/remote-workers and content/help/get-paid publish en, es-419, and pt-br (no es-ar).
+    const guideLocale = locale === 'es-ar' ? 'es-419' : locale
+
     const [params, setParams] = useQueryStates(
         {
             amount: parseAsAmount.withDefault('3000'),
@@ -64,10 +58,11 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
         },
         { shallow: true, history: 'replace' }
     )
+    const [amountDraft, setAmountDraft] = useState<string | null>(null)
     const [showCompare, setShowCompare] = useState(params.fee > 0 || params.flat > 0)
 
     const corridor = params.corridor
-    const meta = CORRIDOR_META[corridor]
+    const format = CORRIDOR_FORMAT[corridor]
     const liveRate = rates[corridor]
     const effectiveRate = liveRate ?? fallbackRates[corridor]
     const isLive = liveRate !== null
@@ -89,7 +84,7 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
     const tool = (
         <Card shadowSize="8" className="rounded-card border-2 p-4 sm:p-6">
             {/* Corridor switcher */}
-            <div role="tablist" aria-label="Destination currency" className="grid grid-cols-3 gap-2">
+            <div role="tablist" aria-label={copy.corridorAriaLabel} className="grid grid-cols-3 gap-2">
                 {CORRIDORS.map((code) => {
                     const active = code === corridor
                     const flag = getCurrencyFlagUrl(code)
@@ -118,19 +113,24 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                 className={`${CARD_SURFACE} mt-4 flex cursor-text items-center justify-between gap-3 rounded-sm px-4 py-3 focus-within:border-transparent focus-within:outline-[3px] focus-within:outline-action-focus`}
             >
                 <span className="min-w-0 flex-1">
-                    <span className="block text-body-s text-foreground-secondary">Monthly US invoice / salary</span>
+                    <span className="block text-body-s text-foreground-secondary">{copy.invoiceInputLabel}</span>
                     <input
                         type="text"
                         autoComplete="off"
                         inputMode="decimal"
                         placeholder="3000"
-                        aria-label="Monthly salary in USD"
-                        value={params.amount}
+                        aria-label={copy.invoiceAriaLabel}
+                        value={amountDraft ?? (useDecimalComma ? params.amount.replace('.', ',') : params.amount)}
                         onChange={(event) => {
-                            const raw = event.target.value.replaceAll(',', '').trim()
-                            if (!/^\d{0,9}(?:\.\d{0,2})?$/.test(raw)) return
-                            void setParams({ amount: raw })
+                            const nextDraft = event.target.value
+                            if (!/^[\d.,\s]{0,16}$/.test(nextDraft)) return
+                            const normalized = parseFreelancerAmountInput(nextDraft, useDecimalComma)
+                            setAmountDraft(nextDraft)
+                            if (normalized !== null) {
+                                void setParams({ amount: normalized === '.' ? '' : normalized })
+                            }
                         }}
+                        onBlur={() => setAmountDraft(null)}
                         className="mt-1 block h-10 w-full min-w-0 bg-transparent text-heading-m text-foreground-primary tabular-nums outline-none sm:text-heading-l"
                     />
                 </span>
@@ -149,7 +149,10 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                             key={preset}
                             type="button"
                             aria-pressed={active}
-                            onClick={() => void setParams({ amount: String(preset) })}
+                            onClick={() => {
+                                setAmountDraft(null)
+                                void setParams({ amount: String(preset) })
+                            }}
                             className={`h-9 rounded-full border border-border-default px-3 text-label-l text-foreground-primary tabular-nums transition-colors duration-instant active:translate-y-0.5 ${
                                 active
                                     ? 'bg-background-selection'
@@ -165,10 +168,10 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
             {/* Indicative rate strip */}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-body-s text-foreground-secondary tabular-nums">
                 <span>
-                    {isLive ? 'Indicative rate: ' : 'Illustrative rate: '}1 USD = {formatFiatRate(effectiveRate)}{' '}
-                    {corridor}
+                    {isLive ? copy.indicativeRatePrefix : copy.illustrativeRatePrefix}1 USD ={' '}
+                    {formatFiatRate(effectiveRate)} {corridor}
                 </span>
-                <span className="text-body-xs">US ACH receive: $0 Peanut fee</span>
+                <span className="text-body-xs">{copy.achReceiveNote}</span>
             </div>
 
             {/* Peanut result card */}
@@ -178,9 +181,9 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                 className="mt-4 rounded-sm bg-background-page p-4 ring-1 ring-border-default"
             >
                 <div className="flex items-center justify-between gap-2">
-                    <span className="text-body-s-semibold text-foreground-primary">You keep in Peanut</span>
+                    <span className="text-body-s-semibold text-foreground-primary">{copy.youKeepInPeanut}</span>
                     <span className="text-body-xs-semibold rounded-full bg-gray-950 px-2 py-1 text-foreground-inverse">
-                        $0 ACH fee
+                        {copy.achFeeBadge}
                     </span>
                 </div>
                 <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
@@ -192,14 +195,14 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                             <Image src={localFlag} width={16} height={16} alt="" className="size-4 rounded-full" />
                         )}
                         <span>
-                            ≈ {meta.symbol}
+                            ≈ {format.symbol}
                             {result.valid
-                                ? formatAmountNumber(result.peanutLocalAmount, meta.decimals, meta.decimals)
+                                ? formatAmountNumber(result.peanutLocalAmount, format.decimals, format.decimals)
                                 : '0'}
                         </span>
                     </span>
                 </div>
-                <p className="mt-2 text-body-xs text-foreground-secondary">{meta.destinationNote}</p>
+                <p className="mt-2 text-body-xs text-foreground-secondary">{copy.corridorNotes[corridor]}</p>
             </div>
 
             {/* Optional hypothetical fee comparison */}
@@ -210,7 +213,7 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                     aria-expanded={showCompare}
                     className="flex w-full items-center justify-between text-left text-body-s-semibold text-foreground-primary"
                 >
-                    <span>Compare against a hypothetical platform fee</span>
+                    <span>{copy.compareToggleLabel}</span>
                     <Icon name={showCompare ? 'chevron-up' : 'chevron-down'} size={16} />
                 </button>
 
@@ -219,7 +222,7 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                         <div className="grid grid-cols-2 gap-3">
                             <label className="block">
                                 <span className="block text-body-xs text-foreground-secondary">
-                                    Platform % fee (0–5%)
+                                    {copy.platformPctFeeLabel}
                                 </span>
                                 <input
                                     type="number"
@@ -236,7 +239,7 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                             </label>
                             <label className="block">
                                 <span className="block text-body-xs text-foreground-secondary">
-                                    Flat USD fee ($0–$50)
+                                    {copy.flatUsdFeeLabel}
                                 </span>
                                 <input
                                     type="number"
@@ -256,15 +259,17 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                         {result.valid && result.hasComparisonFees && (
                             <div className={`${CARD_SURFACE} rounded-sm p-3 text-body-s tabular-nums`}>
                                 <div className="flex items-center justify-between">
-                                    <span className="text-foreground-secondary">Hypothetical monthly fee saved</span>
+                                    <span className="text-foreground-secondary">{copy.hypotheticalMonthlySaved}</span>
                                     <span className="font-semibold text-foreground-primary">
-                                        ${formatAmountNumber(result.monthlyUsdSaved, 2, 2)}/mo
+                                        ${formatAmountNumber(result.monthlyUsdSaved, 2, 2)}
+                                        {copy.perMonthSuffix}
                                     </span>
                                 </div>
                                 <div className="mt-1 flex items-center justify-between">
-                                    <span className="text-foreground-secondary">Over 12 months</span>
+                                    <span className="text-foreground-secondary">{copy.over12Months}</span>
                                     <span className="font-semibold text-foreground-primary">
-                                        ${formatAmountNumber(result.annualUsdSaved, 2, 2)}/yr
+                                        ${formatAmountNumber(result.annualUsdSaved, 2, 2)}
+                                        {copy.perYearSuffix}
                                     </span>
                                 </div>
                             </div>
@@ -276,22 +281,22 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
             {/* Primary CTA */}
             <div className="mt-4">
                 <StarLpCta ground="white" qrPlacement="hero" className="w-full">
-                    Get Peanut <Icon name="arrow-up-right" size={24} />
+                    {copy.ctaLabel} <Icon name="arrow-up-right" size={24} />
                 </StarLpCta>
             </div>
 
             <div className="mt-4 text-body-xs text-foreground-secondary">
-                <p>Peanut is not a bank. Accounts may not be available where you live.</p>
-                <p>Rates are indicative. Check the final quote in the app before confirming.</p>
+                <p>{copy.footerNotABank}</p>
+                <p>{copy.footerIndicativeRates}</p>
             </div>
         </Card>
     )
 
     const steps = (
         <div className="flex flex-wrap items-center gap-2">
-            <StepPill text="US account in your name" />
-            <StepPill text="$0 Peanut ACH fee" />
-            <StepPill text="Self-custody USD" />
+            <StepPill text={copy.steps[0]} />
+            <StepPill text={copy.steps[1]} />
+            <StepPill text={copy.steps[2]} />
         </div>
     )
 
@@ -302,27 +307,24 @@ export function FreelancerSalaryCalculator({ rates, fallbackRates }: FreelancerS
                 backHref="/us-europe-accounts"
                 headline={
                     <span className="font-roboto-flex-extrabold block text-heading-m text-foreground-primary xs:text-headingSmall">
-                        <span className="block">Keep more of your</span>
-                        <span className="block">USD salary.</span>
+                        <span className="block">{copy.headlineLines[0]}</span>
+                        <span className="block">{copy.headlineLines[1]}</span>
                     </span>
                 }
-                lead="Receive US ACH payments in your name with $0 Peanut receive fees, hold digital dollars, or estimate local payouts in ARS, BRL, or EUR."
+                lead={copy.lead}
                 steps={steps}
                 tool={tool}
             />
 
-            <nav
-                aria-label="Remote worker payment guides"
-                className="flex flex-wrap justify-center gap-x-6 gap-y-8 px-4 pt-8"
-            >
+            <nav aria-label={copy.navAriaLabel} className="flex flex-wrap justify-center gap-x-6 gap-y-8 px-4 pt-8">
                 <LinkButton href="/us-europe-accounts" icon>
-                    How US &amp; Europe accounts work
+                    {copy.accountsGuideLabel}
                 </LinkButton>
-                <LinkButton href="/en/use-cases/remote-workers" icon>
-                    Full guide for remote workers
+                <LinkButton href={`/${guideLocale}/use-cases/remote-workers`} icon>
+                    {copy.remoteWorkersGuideLabel}
                 </LinkButton>
-                <LinkButton href="/en/help/get-paid" icon>
-                    Who can pay into your account
+                <LinkButton href={`/${guideLocale}/help/get-paid`} icon>
+                    {copy.getPaidGuideLabel}
                 </LinkButton>
             </nav>
         </>

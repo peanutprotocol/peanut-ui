@@ -100,8 +100,6 @@ export interface SpecRules {
     /** Push waits these out in the residence time zone, as minutes of the day (email may go). */
     quietHours: { fromMinute: number; untilMinute: number }
     freshnessDays: number
-    /** Weeks-worth of silence (in days) before a formerly-transacting user is win_back-eligible. */
-    dormancyDays: number
     holdoutFraction: number
     maxSendsPerCycle: number
     maxSendsPerDay: number

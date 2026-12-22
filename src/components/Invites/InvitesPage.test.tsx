@@ -59,6 +59,7 @@ let mockQueryResult: {
             destination?: 'offramp_migration' | 'normal_app'
         }
         referralOfferEligible?: boolean
+        isSystemInvite?: boolean
     }
     isLoading: boolean
     isError: boolean
@@ -192,9 +193,16 @@ jest.mock('../Payment/Views/Error.validation.view', () => ({
         </div>
     ),
 }))
+// like the real modal: mounted without `visible`, it still raises its own notice where passkeys are missing
+let mockPasskeysMissing = false
 jest.mock('../Global/UnsupportedBrowserModal', () => ({
     __esModule: true,
-    default: ({ visible }: { visible?: boolean }) => (visible ? <div role="dialog">Open in your browser</div> : null),
+    default: ({ visible }: { visible?: boolean }) =>
+        visible ? (
+            <div role="dialog">Open in your browser</div>
+        ) : mockPasskeysMissing ? (
+            <div role="dialog">Passkeys are not available</div>
+        ) : null,
 }))
 let mockIsWebview = false
 jest.mock('@/components/Setup/Setup.utils', () => ({
@@ -650,7 +658,8 @@ describe('invite and badge campaign routing boundaries', () => {
             success: true,
             attributionResolved: true,
             onboardingResolved: true,
-            username: 'peanut',
+            username: 'squirrel',
+            isSystemInvite: true,
             legacyAcquisition: {
                 campaignTag: 'arbiverseinvitesyou',
                 fallback: 'normal_app',
@@ -660,7 +669,8 @@ describe('invite and badge campaign routing boundaries', () => {
 
         render(<InvitesPage />)
 
-        expect(await screen.findByText('peanut invited you to Peanut')).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: 'Get the Peanut app' })).toBeInTheDocument()
+        expect(screen.queryByText(/invited you/i)).not.toBeInTheDocument()
         expect(screen.queryByText('Claim your badge')).not.toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'Create your wallet' }))
 
@@ -668,6 +678,95 @@ describe('invite and badge campaign routing boundaries', () => {
         // utm values stopped being badge identities (TASK-21226); nothing queues
         expect(mockQueuePendingBadgeCampaigns).not.toHaveBeenCalled()
         expect(mockPush).toHaveBeenCalledWith('/setup?step=signup')
+    })
+
+    it('names nobody for the company code on iOS, promises no friend offer, and hands off the same code', async () => {
+        const posthog = jest.requireMock('posthog-js') as { capture: jest.Mock }
+        mockHandoffActive = true
+        mockDeviceType = 'ios'
+        mockAuth.user = null
+        mockSearch = 'code=SQUIRRELINVITESYOU&utm_source=countries&utm_medium=content&utm_campaign=argentina'
+        mockQueryResult.data = {
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            username: 'squirrel',
+            isSystemInvite: true,
+            referralOfferEligible: true,
+        }
+        mockInterceptGuestCta.mockReturnValue(true)
+
+        try {
+            render(<InvitesPage />)
+            const store = await screen.findByRole('button', { name: 'App Store' })
+            expect(screen.queryByText(/squirrel/i)).toBeNull()
+            expect(screen.queryByText(/back when you spend/i)).toBeNull()
+
+            fireEvent.click(store)
+            expect(mockStashAcquisitionInvite).toHaveBeenCalledWith('squirrelinvitesyou')
+            expect(mockStashInvite).toHaveBeenCalledWith('squirrelinvitesyou', 'PAYMENT_LINK')
+            expect(mockInterceptGuestCta).toHaveBeenCalledWith({ invite: 'squirrelinvitesyou', dest: undefined })
+            for (const event of ['invite_page_viewed', 'invite_claim_clicked']) {
+                expect(posthog.capture).toHaveBeenCalledWith(
+                    event,
+                    expect.objectContaining({ invite_code: 'squirrelinvitesyou', inviter_username: 'squirrel' })
+                )
+            }
+        } finally {
+            mockHandoffActive = false
+            mockDeviceType = 'web'
+        }
+    })
+
+    it('shows no badge row for the company code, even for a badge the account holds', async () => {
+        mockAuth.user = null
+        mockSearch = 'code=squirrel&badge=beta_tester'
+        mockQueryResult.data = {
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            username: 'squirrel',
+            isSystemInvite: true,
+        }
+        mockOtherQueryData.person = {
+            username: 'squirrel',
+            badges: [
+                {
+                    code: 'BETA_TESTER',
+                    name: 'Beta Tester',
+                    iconUrl: `${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`,
+                },
+            ],
+        }
+
+        render(<InvitesPage />)
+
+        expect(await screen.findByRole('heading', { name: 'Get the Peanut app' })).toBeInTheDocument()
+        expect(screen.queryByTestId('shared-badge-row')).not.toBeInTheDocument()
+    })
+
+    it('never covers the store button with a passkey notice in a webview that no signature matches', async () => {
+        mockPasskeysMissing = true
+        mockHandoffActive = true
+        mockDeviceType = 'ios'
+        mockAuth.user = null
+        mockSearch = 'code=alice'
+        mockQueryResult.data = {
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            username: 'alice',
+        }
+
+        try {
+            render(<InvitesPage />)
+            expect(await screen.findByRole('button', { name: 'App Store' })).toBeInTheDocument()
+            expect(screen.queryByRole('dialog')).toBeNull()
+        } finally {
+            mockPasskeysMissing = false
+            mockHandoffActive = false
+            mockDeviceType = 'web'
+        }
     })
 
     it('ignores analytics UTM while a typed system acquisition follows the normal fallback', async () => {

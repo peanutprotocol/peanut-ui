@@ -136,12 +136,12 @@ describe('01 Landing — render and copy', () => {
     })
 
     it.each([
-        ['en', 'Pay by QR in Argentina and Brazil. If approved, pay wherever Visa is accepted.'],
-        ['es-AR', 'QR en Argentina y Brasil. Si te aprueban, pagá donde acepten Visa.'],
-        ['es-419', 'QR en Argentina y Brasil. Si te aprueban, paga donde acepten Visa.'],
-        ['pt-BR', 'QR na Argentina e no Brasil. Com aprovação, pague onde aceitam Visa.'],
-        ['zh-Hans', '在阿根廷和巴西扫码支付。申卡获批后，可在接受 Visa 的商户刷卡。'],
-    ] as const)('keeps the QR markets separate from the card approval condition (%s)', (locale, sub) => {
+        ['en', 'Receive from abroad. Pay by QR in Argentina and Brazil, or anywhere Visa is accepted.'],
+        ['es-AR', 'Recibí desde el exterior. Pagá con QR en Argentina y Brasil, o donde acepten Visa.'],
+        ['es-419', 'Recibe desde el exterior. Paga con QR en Argentina y Brasil, o donde se acepte Visa.'],
+        ['pt-BR', 'Receba do exterior. Pague com QR na Argentina e no Brasil, ou onde a Visa é aceita.'],
+        ['zh-Hans', '接收境外付款，在阿根廷和巴西扫码支付，或在接受 Visa 的地方刷卡消费。'],
+    ] as const)('shows the subtitle (%s)', (locale, sub) => {
         renderInShell('landing', <LandingScreen />, { locale })
         expect(within(panel()).getByText(exactly(sub))).toBeInTheDocument()
     })

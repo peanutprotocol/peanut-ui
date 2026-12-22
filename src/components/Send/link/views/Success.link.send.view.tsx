@@ -24,6 +24,7 @@ import { captureShareEvent } from '@/utils/share-events.utils'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useChristmasThemeActive } from '@/features/seasonal/useChristmasThemeActive'
 import { SeatedSantaEdge } from '@/features/seasonal/SeatedSantaEdge'
+import { twMerge } from '@/utils/tw'
 
 const LinkSendSuccessView = () => {
     const t = useTranslations('send')
@@ -58,7 +59,14 @@ const LinkSendSuccessView = () => {
     }, [resetLinkSendFlow])
 
     return (
-        <div className="space-y-8 flex w-full flex-col justify-start">
+        <div
+            className={twMerge(
+                'flex w-full flex-col justify-start gap-8',
+                // with santa on the card, a short screen needs the tighter gaps (here and on the two
+                // stacks below) to keep both buttons above the bottom nav
+                christmasActive && '[@media_screen_and_(max-height:740px)]:gap-4'
+            )}
+        >
             <NavHeader
                 icon="cancel"
                 title={tNav('send')}
@@ -66,7 +74,12 @@ const LinkSendSuccessView = () => {
                 // flashed before home (TASK-23929); the unmount cleanup resets it
                 onPrev={leaveToHome}
             />
-            <div className="my-auto flex flex-grow flex-col justify-center gap-4 md:my-0">
+            <div
+                className={twMerge(
+                    'my-auto flex flex-grow flex-col justify-center gap-4 md:my-0',
+                    christmasActive && '[@media_screen_and_(max-height:740px)]:gap-3'
+                )}
+            >
                 {link && (
                     <SeatedSantaEdge enabled={christmasActive}>
                         <SuccessViewDetailsCard
@@ -74,8 +87,11 @@ const LinkSendSuccessView = () => {
                             amountDisplay={tokenValue}
                             description={attachmentOptions.message}
                             status={'completed'}
-                            // extra top padding keeps santa's dangling feet clear of the title and status pill
-                            className={christmasActive ? 'pt-16' : undefined}
+                            // extra top padding keeps santa's dangling feet clear of the title and status pill;
+                            // the short-screen santa is smaller, so its feet need less
+                            className={
+                                christmasActive ? 'pt-16 [@media_screen_and_(max-height:740px)]:pt-10' : undefined
+                            }
                         />
                     </SeatedSantaEdge>
                 )}
@@ -83,7 +99,12 @@ const LinkSendSuccessView = () => {
                 {link && <QRCodeWrapper url={link} />}
 
                 {link && (
-                    <div className="flex w-full flex-col items-center justify-center gap-4">
+                    <div
+                        className={twMerge(
+                            'flex w-full flex-col items-center justify-center gap-4',
+                            christmasActive && '[@media_screen_and_(max-height:740px)]:gap-3'
+                        )}
+                    >
                         <ShareButton
                             url={link}
                             title={t('link.shareLink')}

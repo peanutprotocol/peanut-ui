@@ -32,6 +32,7 @@ export function RewardsSeasonRow({ season, offerStopped, onOpen }: RewardsSeason
             />
         )
     }
+
     return (
         <ListItem
             data-testid="rewards-season"

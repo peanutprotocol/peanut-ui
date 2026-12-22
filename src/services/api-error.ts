@@ -23,6 +23,10 @@ export const API_ERROR_CODES = {
     WITHDRAWAL_COOLDOWN_ACTIVE: WireCode.WITHDRAWAL_COOLDOWN_ACTIVE,
     WITHDRAWAL_SIGNATURE_COOLDOWN: WireCode.WITHDRAWAL_SIGNATURE_COOLDOWN,
     WITHDRAWAL_SIGNATURE_EXPIRED: WireCode.WITHDRAWAL_SIGNATURE_EXPIRED,
+    /** The passkey signature over a card withdrawal does not verify against the
+     *  wallet. Refused before any order and before any send: no money moved, and
+     *  a retry signs a new withdrawal. */
+    WITHDRAWAL_SIGNATURE_REJECTED: WireCode.WITHDRAWAL_SIGNATURE_REJECTED,
     WITHDRAWAL_SUBMISSION_FAILED: WireCode.WITHDRAWAL_SUBMISSION_FAILED,
     /** A withdrawal for this user was sent and has not settled yet. Do not send
      *  it (or another one) again until it has. */
@@ -71,6 +75,12 @@ export const API_ERROR_CODES = {
      *  `availableLimit` and `limitCurrency` carry the remaining cap when it
      *  explains the refusal. */
     MANTECA_FUND_ORIGIN_REQUIRED: WireCode.MANTECA_FUND_ORIGIN_REQUIRED,
+    /** Manteca refused a bank withdrawal after its USDC arrived: no order
+     *  exists and the refund is on record. Sent on the submit's 500; a 500
+     *  without one of these says nothing about the order. */
+    MANTECA_WITHDRAW_REFUSED_CURRENCY: WireCode.MANTECA_WITHDRAW_REFUSED_CURRENCY,
+    MANTECA_WITHDRAW_REFUSED_TAX_ID: WireCode.MANTECA_WITHDRAW_REFUSED_TAX_ID,
+    MANTECA_WITHDRAW_REFUSED: WireCode.MANTECA_WITHDRAW_REFUSED,
     /** The provider refused a Manteca deposit or withdrawal for a reason of the
      *  user's account (a document it still needs, a bank account it does not
      *  accept). Sent with 422 before any money moved. Deterministic: a retry

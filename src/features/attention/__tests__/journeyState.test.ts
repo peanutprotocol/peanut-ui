@@ -213,3 +213,22 @@ describe('summarizeHistory', () => {
         ).toBeUndefined()
     })
 })
+
+describe('myFriendOffer offerStopped gating', () => {
+    const offer = {
+        inviterHandle: 'kush',
+        spentUsd: 40,
+        targetUsd: 100,
+        rewardUsd: 10,
+        spendEndDate: '2027-02-06',
+        state: 'IN_PROGRESS' as const,
+        unlocksAt: null,
+    }
+
+    test('hides myFriendOffer when rewardsOfferStopped is true', () => {
+        expect(buildJourneyState({ ...base, myFriendOffer: offer, rewardsOfferStopped: false }).myFriendOffer).toEqual(
+            offer
+        )
+        expect(buildJourneyState({ ...base, myFriendOffer: offer, rewardsOfferStopped: true }).myFriendOffer).toBeNull()
+    })
+})
