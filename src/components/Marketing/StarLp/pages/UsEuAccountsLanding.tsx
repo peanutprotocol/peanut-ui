@@ -117,7 +117,7 @@ export async function UsEuAccountsLanding() {
 
             <TrustBand text={STAR_LP_TRUST_LINE} />
 
-            <StarLpFaq items={FAQ} footnote={FOOTNOTE} />
+            <StarLpFaq items={FAQ} inLanguage="en" footnote={FOOTNOTE} />
 
             <StarLpMarquee between={['cream', 'pink']} ground="sky" words={FAQ_SEAM} />
 

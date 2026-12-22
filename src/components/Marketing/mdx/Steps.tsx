@@ -6,6 +6,7 @@ import { CloudsCss } from '@/components/LandingPage/CloudsCss'
 import { Stars } from './Stars'
 import { getTranslations } from '@/i18n'
 import { DEFAULT_LOCALE, type Locale } from '@/i18n/types'
+import { BASE_URL } from '@/constants/general.consts'
 import { PROSE_WIDTH } from '../constants'
 
 interface StepProps {
@@ -57,10 +58,13 @@ export function Steps({ title, children, locale = DEFAULT_LOCALE }: StepsProps) 
 
     if (steps.length === 0) return null
 
+    const baseUrl = BASE_URL || 'https://peanut.me'
     const howToSchema = {
         '@context': 'https://schema.org',
         '@type': 'HowTo',
         name: heading,
+        inLanguage: locale,
+        publisher: { '@id': `${baseUrl}/#organization` },
         step: steps.map((step, i) => ({
             '@type': 'HowToStep',
             position: i + 1,
