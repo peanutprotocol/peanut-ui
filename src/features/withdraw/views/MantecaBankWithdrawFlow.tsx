@@ -273,8 +273,15 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     // Dropped and explained on the amount step the same way.
     const [overLimitQuote, setOverLimitQuote] = useState<{
         request: WithdrawInitRequest
-        lock: WithdrawPriceLock
+        lock: ReceivedLock<WithdrawPriceLock>
     } | null>(null)
+    // An expired quote says nothing about today's rate, so the same amount may ask for a new one.
+    useEffect(() => {
+        const deadline = overLimitQuote?.lock.deadline
+        if (deadline === undefined) return
+        const timer = setTimeout(() => setOverLimitQuote(null), Math.max(0, deadline - Date.now()))
+        return () => clearTimeout(timer)
+    }, [overLimitQuote])
     // Neutral notice shown on review after a controller-rotation re-quote.
     const [quoteUpdatedNotice, setQuoteUpdatedNotice] = useState<string | null>(null)
     /** The replacement quote could not be minted: the review control retries the
@@ -769,7 +776,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
             if (result.data) {
                 // Over a limit adding money cannot help, so this comes before the balance.
                 if (validateAmount(lockedAmounts(result.data)).isBlocking) {
-                    setOverLimitQuote({ request: requestOnScreen, lock: result.data })
+                    setOverLimitQuote({ request: requestOnScreen, lock: receiveLock(result.data) })
                     return
                 }
                 setOverLimitQuote(null)
