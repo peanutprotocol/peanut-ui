@@ -87,6 +87,8 @@ export default async function BlogPostPageLocalized({ params }: PageProps) {
     const baseUrl = BASE_URL || 'https://peanut.me'
     const canonicalUrl = `${baseUrl}/${contentLocale}/blog/${slug}`
     const article = contentArticleMetadata(post, `/${contentLocale}/blog/${slug}`)
+    const authorName = post.frontmatter.author?.trim()
+    const isPeanutAuthor = !authorName || authorName.toLowerCase() === 'peanut'
     const blogPostSchema = article && {
         '@context': 'https://schema.org',
         '@type': article.schemaType,
@@ -96,12 +98,17 @@ export default async function BlogPostPageLocalized({ params }: PageProps) {
         ...(article.datePublished ? { datePublished: article.datePublished } : {}),
         ...(article.dateModified ? { dateModified: article.dateModified } : {}),
         inLanguage: contentLocale,
-        author: {
-            '@type': 'Organization',
-            '@id': `${baseUrl}/#organization`,
-            name: post.frontmatter.author ?? 'Peanut',
-            url: baseUrl,
-        },
+        author: isPeanutAuthor
+            ? {
+                  '@type': 'Organization',
+                  '@id': `${baseUrl}/#organization`,
+                  name: 'Peanut',
+                  url: baseUrl,
+              }
+            : {
+                  '@type': 'Person',
+                  name: authorName,
+              },
         publisher: {
             '@type': 'Organization',
             '@id': `${baseUrl}/#organization`,
