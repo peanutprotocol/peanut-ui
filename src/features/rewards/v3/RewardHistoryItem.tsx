@@ -7,7 +7,7 @@ import Badge from '@/components/Global/Badges/Badge'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { Tooltip } from '@/components/Tooltip'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
-import { rewardBadge, rewardExplainer, unlockTiming, type RewardHistoryRow } from './rewardsView'
+import { rewardBadge, rewardExplainer, type RewardHistoryRow } from './rewardsView'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface RewardHistoryItemProps {
@@ -21,36 +21,26 @@ interface RewardHistoryItemProps {
 
 /**
  * one reward: why on the first line, its one badge (with tooltip for on-the-way and pending) on the second,
- * the amount earned trailing (TransactionCard's shape), and under the amount either the last day to spend it
- * or when it is ready
+ * the amount earned trailing (TransactionCard's shape), and under the amount the last day to spend it
  */
 export function RewardHistoryItem({ row, onExplain, position, 'data-testid': testId }: RewardHistoryItemProps) {
     const t = useReferralOfferTranslations('referralRewards')
-    const { money, localCalendarDay, lastUsableDay } = useRewardsFormat()
+    const { money, lastUsableDay } = useRewardsFormat()
     const tooltipId = useId()
     const badge = rewardBadge(row.state, row.partlySpent)
     const explainer = rewardExplainer(row.state)
     const title =
         row.reason.key === 'reasonInvite' ? t(row.reason.key, { handle: row.reason.handle }) : t(row.reason.key)
     const tooltipText =
-        row.state === 'LOCKED' ? t('unlockingTooltip') : row.state === 'IN_REVIEW' ? t('pendingTooltip') : null
+        row.state === 'LOCKED' ? t('unlockingTooltip') : row.state === 'IN_REVIEW' ? t('underReviewBody') : null
 
-    let trailingSublabel: string | null = null
-    if (row.expiresAt) {
-        trailingSublabel = t('expires', {
-            part: 'all',
-            amount: money(row.amountUsd),
-            day: lastUsableDay(row.expiresAt),
-        })
-    } else if (row.unlocksAt) {
-        const timing = unlockTiming(row.unlocksAt, Date.now())
-        trailingSublabel =
-            timing.kind === 'tomorrow'
-                ? t('unlocksTomorrow')
-                : timing.kind === 'day'
-                  ? t('unlocksOnDay', { day: localCalendarDay(timing.at) })
-                  : t('unlocksSoon')
-    }
+    const trailingSublabel = row.expiresAt
+        ? t('expires', {
+              part: 'all',
+              amount: money(row.amountUsd),
+              day: lastUsableDay(row.expiresAt),
+          })
+        : null
 
     return (
         <ListItem

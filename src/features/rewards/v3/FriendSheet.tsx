@@ -19,7 +19,7 @@ import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslatio
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend, Reward, RewardsSeason } from '@/services/rewards'
 import { profileUrl } from '@/utils/native-routes'
-import { friendRingProgress, friendSheetModel, rewardBadge, unlockTiming } from './rewardsView'
+import { friendRingProgress, friendSheetModel, rewardBadge } from './rewardsView'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
 import { useRewardsFormat } from './useRewardsFormat'
 
@@ -33,24 +33,26 @@ interface FriendSheetProps {
 }
 
 /**
- * one friend: a clean header row opening the friend's profile, then either milestone rows
- * (earned/unlocking/pre-sweep/pending + next step + then step), or a pre-season ineligible callout.
- * eligible <$100 friends also get a 1-tap Share $10 offer button
+ * one friend: header row opening the friend's profile, one dashed card of step rows with the same label
+ * in every state (badges once earned, progress bar and helper on the active step, total only when all
+ * rewards are ready), or the pre-season ineligible callout. eligible <$100 friends get Share $10 offer
  */
 export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, onClose }: FriendSheetProps) {
     const t = useReferralOfferTranslations('referralRewards')
     const router = useRouter()
-    const { compactMoney, calendarDay, localCalendarDay } = useRewardsFormat()
+    const { compactMoney, calendarDay } = useRewardsFormat()
     const model = friend ? friendSheetModel(friend, rewards, season, showMoney, offerStopped) : null
-    const nowMs = Date.now()
     const spendEndDay = calendarDay(season?.spendEndDate ?? REFERRAL_V3_SPEND_END_DATE)
     const maxSpendUsd = season?.steps[season.steps.length - 1]?.spendUsd ?? 250
 
-    const renderUnlockSentence = (unlocksAt: string | null) => {
-        const timing = unlockTiming(unlocksAt, nowMs)
-        if (timing.kind === 'tomorrow') return t('unlocksTomorrowPeriod')
-        if (timing.kind === 'day') return t('unlocksOnDayPeriod', { day: localCalendarDay(timing.at) })
-        return t('unlocksSoonPeriod')
+    // one label per step in every state; a later step carries the plus the season sheet uses
+    const stepLabel = (spendUsd: number, rewardUsd: number) => {
+        const later = (season?.steps.findIndex((step) => step.spendUsd === spendUsd) ?? -1) > 0
+        const reward = compactMoney(rewardUsd)
+        return t('stepMilestoneForSpent', {
+            reward: later ? t('stepRewardMore', { reward }) : reward,
+            spend: compactMoney(spendUsd),
+        })
     }
 
     return (
@@ -70,6 +72,8 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                 />
                             }
                             title={friend.handle}
+                            body={model.headerLineKey ? t(model.headerLineKey) : undefined}
+                            bodyWrap
                             truncate
                             chevron
                             // the drawer closes first, so it is not open over the profile or on the way back
@@ -86,64 +90,53 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                     const isUnlocking = row.state === RewardDisplayState.LOCKED
                                     const labelText =
                                         row.stepSpendUsd !== null
-                                            ? t('stepMilestoneForSpent', {
-                                                  reward: compactMoney(row.amountUsd),
-                                                  spend: compactMoney(row.stepSpendUsd),
-                                              })
+                                            ? stepLabel(row.stepSpendUsd, row.amountUsd)
                                             : t('rewardAmount', { amount: compactMoney(row.amountUsd) })
                                     return (
-                                        <div key={row.id} className={row.unlocksAt ? 'pb-3' : undefined}>
-                                            <DataRow
-                                                wrapLabel
-                                                label={
-                                                    <span className="text-label-l text-foreground-primary">
-                                                        {labelText}
-                                                    </span>
-                                                }
-                                                moreInfoText={isUnlocking ? t('unlockingTooltip') : undefined}
-                                                moreInfoTestId={
-                                                    isUnlocking ? `friend-sheet-unlocking-tooltip-${row.id}` : undefined
-                                                }
-                                                value={<Badge status={badge.status} customText={t(badge.key)} />}
-                                            />
-                                            {row.unlocksAt && (
-                                                <p className="text-body-xs text-foreground-secondary">
-                                                    {renderUnlockSentence(row.unlocksAt)}
-                                                </p>
-                                            )}
-                                        </div>
+                                        <DataRow
+                                            key={row.id}
+                                            wrapLabel
+                                            label={
+                                                <span className="text-label-l text-foreground-primary">
+                                                    {labelText}
+                                                </span>
+                                            }
+                                            moreInfoText={isUnlocking ? t('unlockingTooltip') : undefined}
+                                            moreInfoTestId={
+                                                isUnlocking ? `friend-sheet-unlocking-tooltip-${row.id}` : undefined
+                                            }
+                                            value={<Badge status={badge.status} customText={t(badge.key)} />}
+                                        />
                                     )
                                 })}
                                 {model.pendingSteps.map((step) => (
-                                    <div key={step.spendUsd} className="pb-3" data-testid="rewards-friend-presweep">
+                                    <div key={step.spendUsd} data-testid="rewards-friend-presweep">
                                         <DataRow
                                             wrapLabel
                                             label={
                                                 <span className="text-label-l text-foreground-primary">
-                                                    {t('stepMilestoneForSpent', {
-                                                        reward: compactMoney(step.inviterRewardUsd),
-                                                        spend: compactMoney(step.spendUsd),
-                                                    })}
+                                                    {stepLabel(step.spendUsd, step.inviterRewardUsd)}
                                                 </span>
                                             }
                                             moreInfoText={t('unlockingTooltip')}
                                             moreInfoTestId={`friend-sheet-presweep-tooltip-${step.spendUsd}`}
                                             value={<Badge status="pending" customText={t('stateLocked')} />}
                                         />
-                                        <p className="text-body-xs text-foreground-secondary">
-                                            {t('unlocksIn1To2Days')}
-                                        </p>
                                     </div>
                                 ))}
                                 {model.nextStep && (
                                     <div className="pb-3" data-testid="rewards-friend-next-step">
                                         <DataRow
-                                            label={t('friendNextLabel', {
-                                                spend: compactMoney(model.nextStep.spendUsd),
-                                            })}
-                                            value={t('stepRewardMore', {
-                                                reward: compactMoney(model.nextStep.inviterRewardUsd),
-                                            })}
+                                            wrapLabel
+                                            label={
+                                                <span className="text-label-l text-foreground-primary">
+                                                    {stepLabel(
+                                                        model.nextStep.spendUsd,
+                                                        model.nextStep.inviterRewardUsd
+                                                    )}
+                                                </span>
+                                            }
+                                            value={null}
                                         />
                                         <div
                                             role="progressbar"
@@ -159,21 +152,24 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                                 fillClassName="bg-action-primary"
                                             />
                                         </div>
-                                        {model.nextStep.progress === 0 && model.showShareOffer && (
-                                            <p className="mt-2 text-body-xs text-foreground-secondary">
-                                                {t('friendFirstStepHelper', {
-                                                    friendReward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
-                                                })}
-                                            </p>
-                                        )}
+                                        <p className="mt-2 text-body-xs text-foreground-secondary">
+                                            {model.showShareOffer
+                                                ? t('friendFirstStepHelper', {
+                                                      friendReward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
+                                                  })
+                                                : t('friendLaterStepHelper')}
+                                        </p>
                                     </div>
                                 )}
                                 {model.thenStep && (
                                     <DataRow
-                                        label={t('friendThenLabel', { spend: compactMoney(model.thenStep.spendUsd) })}
-                                        value={t('stepRewardMore', {
-                                            reward: compactMoney(model.thenStep.inviterRewardUsd),
-                                        })}
+                                        wrapLabel
+                                        label={
+                                            <span className="text-label-l text-foreground-primary">
+                                                {stepLabel(model.thenStep.spendUsd, model.thenStep.inviterRewardUsd)}
+                                            </span>
+                                        }
+                                        value={null}
                                     />
                                 )}
                                 {model.earnedSummaryUsd > 0 && (

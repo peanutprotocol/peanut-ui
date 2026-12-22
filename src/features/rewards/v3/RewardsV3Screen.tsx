@@ -258,7 +258,6 @@ export function RewardsV3Screen() {
                                 friends={previewFriends}
                                 rewards={data.rewards}
                                 seasonId={data.season?.id}
-                                seasonSteps={data.season?.steps}
                                 showMoney={showMoney}
                                 offerStopped={noSteps}
                                 onSelect={setFriend}

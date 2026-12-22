@@ -100,7 +100,6 @@ export function RewardsFriendsScreen() {
                                 friends={sortedFriends}
                                 rewards={data.rewards}
                                 seasonId={data.season?.id}
-                                seasonSteps={data.season?.steps}
                                 showMoney={showMoney}
                                 offerStopped={offerStopped}
                                 onSelect={setFriend}

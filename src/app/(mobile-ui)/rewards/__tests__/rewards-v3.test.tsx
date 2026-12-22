@@ -138,7 +138,7 @@ describe('rewards-v3-example', () => {
         expect(within(balance).getByText('To spend on card or QR')).toBeInTheDocument()
         expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until 7 Jan')
 
-        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('+$10 more at $250')
+        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Spent $100 or more')
         expect(screen.getByTestId('rewards-friend-mia')).toBeInTheDocument()
         expect(screen.getByTestId('rewards-friend-tom')).toBeInTheDocument()
         expect(screen.queryByTestId('rewards-friend-ben')).not.toBeInTheDocument()
@@ -166,12 +166,12 @@ describe('rewards-v3-example', () => {
         expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     })
 
-    it('opens the friend sheet with clean header and each fact once', async () => {
+    it('opens the friend sheet with status header and each fact once', async () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         fireEvent.click(await screen.findByTestId('rewards-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^sam$/)
-        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250 spent+$10')
+        expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^samSpent \$100 or more$/)
+        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('+$10 for $250 spent')
         // the avatar wears the same ring as the row, without a green active dot
         expect(within(sheet).getByTestId('friend-progress-ring')).toBeInTheDocument()
         expect(within(sheet).queryByRole('img', { name: 'Active' })).not.toBeInTheDocument()
@@ -185,7 +185,7 @@ describe('rewards-v3-example', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         fireEvent.click(await screen.findByTestId('rewards-friend-mia'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^mia$/)
+        expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^miaSpent \$100 or more$/)
         expect(within(sheet).getByText('$20 reward')).toBeInTheDocument()
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
         const review = within(sheet).getByTestId('rewards-friend-under-review')
@@ -225,7 +225,7 @@ describe('rewards-v3-example', () => {
         expect(within(balance).getByText('$30.00')).toBeInTheDocument()
         expect(within(balance).getByTestId('rewards-expiry')).toHaveTextContent('$20.00 expires 4 Mar')
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent('Earned so far$113.18')
-        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('+$10 more at $250')
+        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Spent $100 or more')
     })
 
     it('with the ios money switch off shows handle, status and the "Pending" badge only: no dollars, band or next step', async () => {
@@ -393,7 +393,7 @@ describe('circle of friends on /rewards/friends', () => {
         renderRoute(REWARDS_EXAMPLE, RewardsFriendsRoute)
         fireEvent.click(await screen.findByTestId('rewards-circle-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^sam$/)
+        expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^samSpent \$100 or more$/)
         expect(sheet).toHaveTextContent('$20 for $100 spent')
     })
 
@@ -597,12 +597,12 @@ describe('rewards-v3-new-inviter', () => {
 })
 
 describe('rewards-v3-in-review', () => {
-    it('keeps the balance card free of Pending while surfacing Pending on the friend row and in history', async () => {
+    it('keeps the balance card and friend row free of Pending while surfacing Pending in history', async () => {
         renderRoute(REWARDS_ONE_IN_REVIEW)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$0.00')).toBeInTheDocument()
         expect(within(balance).queryByText('Pending')).not.toBeInTheDocument()
-        expect(within(screen.getByTestId('rewards-friend-mia')).getByText('Pending')).toBeInTheDocument()
+        expect(within(screen.getByTestId('rewards-friend-mia')).queryByText('Pending')).not.toBeInTheDocument()
         fireEvent.click(screen.getByTestId('rewards-earned'))
         expect(within(await screen.findByTestId('rewards-history-sheet')).getAllByText('Pending')).toHaveLength(1)
     })
@@ -748,7 +748,7 @@ describe('/rewards/friends', () => {
         renderRoute(REWARDS_SCREEN_DEFAULT, RewardsFriendsRoute)
         fireEvent.click(await screen.findByTestId('rewards-friend-sam'))
         const sheet = await screen.findByTestId('rewards-friend-sheet')
-        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('Next: $250 spent+$10')
+        expect(within(sheet).getByTestId('rewards-friend-next-step')).toHaveTextContent('+$10 for $250 spent')
     })
 
     it('reads the GET /rewards answer rewards already cached, with no loader and no second fetch', async () => {

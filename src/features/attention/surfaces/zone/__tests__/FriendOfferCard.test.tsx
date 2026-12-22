@@ -88,9 +88,7 @@ describe('FriendOfferCard on Home', () => {
 
         // tapping the (i) tooltip opens the explanation without triggering card navigation
         fireEvent.click(screen.getByTestId('home-friend-offer-unlocking-tooltip'))
-        expect(screen.getByRole('tooltip')).toHaveTextContent(
-            'We are checking this reward. Ready to spend in about 1 day.'
-        )
+        expect(screen.getByRole('tooltip')).toHaveTextContent('Rewards take about 1 day before you can spend them.')
         expect(mockPush).not.toHaveBeenCalled()
     })
 
