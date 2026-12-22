@@ -164,11 +164,11 @@ export const TOOL_METADATA_COPY: Record<ToolSlug, Record<ToolLocale, ToolMetaCop
             breadcrumbName: 'Brazil Pix Tourist Calculator',
         },
         'es-419': {
-            title: 'Calculadora de Pix para turistas en Brasil (tasa BRL/USD, sin CPF) | Peanut',
+            title: 'Calculadora de Pix para turistas en Brasil (tipo de cambio BRL/USD, sin CPF) | Peanut',
             description: 'Ingresa un precio en reales para estimar un pago con Pix en Brasil con Peanut. Sin CPF.',
             ogTitle: 'Calculadora de Pix en Brasil',
             ogSubtitle: 'Calcula cuánto cuesta en dólares un pago con Pix en reales, sin CPF.',
-            schemaName: 'Calculadora de Pix para turistas en Brasil (tasa BRL/USD, sin CPF)',
+            schemaName: 'Calculadora de Pix para turistas en Brasil (tipo de cambio BRL/USD, sin CPF)',
             schemaDescription: 'Estima el costo en dólares de un pago con Pix en reales en Brasil con Peanut.',
             breadcrumbName: 'Calculadora de Pix en Brasil',
         },
@@ -182,11 +182,12 @@ export const TOOL_METADATA_COPY: Record<ToolSlug, Record<ToolLocale, ToolMetaCop
             breadcrumbName: 'Calculadora de Pix en Brasil',
         },
         'pt-br': {
-            title: 'Calculadora de Pix para turistas no Brasil (cotação BRL/USD, sem CPF) | Peanut',
-            description: 'Digite um valor em reais para estimar um pagamento via Pix no Brasil com o Peanut. Sem CPF.',
+            title: 'Calculadora de Pix para estrangeiros no Brasil (cotação BRL/USD) | Peanut',
+            description:
+                'Digite um valor em reais para estimar um pagamento via Pix para estrangeiros no Brasil com o Peanut.',
             ogTitle: 'Calculadora de Pix no Brasil',
-            ogSubtitle: 'Veja quanto custa em dólares um pagamento via Pix em reais, sem precisar de CPF.',
-            schemaName: 'Calculadora de Pix para turistas no Brasil (cotação BRL/USD, sem CPF)',
+            ogSubtitle: 'Veja quanto custa em dólares pagar Pix com seu passaporte no Brasil.',
+            schemaName: 'Calculadora de Pix para estrangeiros no Brasil (cotação BRL/USD)',
             schemaDescription: 'Estime o custo em dólares de um pagamento via Pix em reais no Brasil com o Peanut.',
             breadcrumbName: 'Calculadora de Pix no Brasil',
         },
@@ -331,7 +332,7 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         navAriaLabel: 'Guías de pago en Argentina',
         qrGuideLabel: 'Cómo funcionan los pagos con QR',
         travelerGuideLabel: 'Guía completa para viajeros',
-        faqHeading: 'Preguntas frecuentes.',
+        faqHeading: 'FAQ.',
         faqs: [
             {
                 id: 'how-it-works',
@@ -386,7 +387,7 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         navAriaLabel: 'Guías de pago en Argentina',
         qrGuideLabel: 'Cómo funcionan los pagos con QR',
         travelerGuideLabel: 'Guía completa para viajeros',
-        faqHeading: 'Preguntas frecuentes.',
+        faqHeading: 'FAQ.',
         faqs: [
             {
                 id: 'how-it-works',
@@ -441,11 +442,11 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         navAriaLabel: 'Guias de pagamento na Argentina',
         qrGuideLabel: 'Como funcionam os pagamentos por QR',
         travelerGuideLabel: 'Guia completo para viajantes',
-        faqHeading: 'Perguntas frequentes.',
+        faqHeading: 'FAQ.',
         faqs: [
             {
                 id: 'how-it-works',
-                question: 'Posso pagar sem DNI?',
+                question: 'Posso pagar com meu passaporte na Argentina?',
                 answer: 'Sim. Verifique sua conta com passaporte e uma selfie, adicione dólares no Peanut e escaneie o código QR do Mercado Pago do estabelecimento.',
             },
             {
@@ -477,7 +478,7 @@ export const BRAZIL_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy> =
             {
                 id: 'no-cpf',
                 question: 'Can I pay without a CPF?',
-                answer: 'Yes. Verify with your passport and a selfie, then add dollars to Peanut.',
+                answer: 'Yes, if you live outside Brazil. Verify with your passport and a selfie, then add dollars to Peanut.',
             },
             {
                 id: 'pix',
@@ -506,7 +507,7 @@ export const BRAZIL_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy> =
             {
                 id: 'no-cpf',
                 question: '¿Puedo pagar sin CPF?',
-                answer: 'Sí. Verifica tu cuenta con tu pasaporte y una selfie, y agrega dólares a Peanut.',
+                answer: 'Sí, si vives fuera de Brasil. Verifica tu cuenta con tu pasaporte y una selfie, y agrega dólares a Peanut.',
             },
             {
                 id: 'pix',
@@ -535,7 +536,7 @@ export const BRAZIL_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy> =
             {
                 id: 'no-cpf',
                 question: '¿Puedo pagar sin CPF?',
-                answer: 'Sí. Verificá tu cuenta con tu pasaporte y una selfie, y cargá dólares en Peanut.',
+                answer: 'Sí, si vivís fuera de Brasil. Verificá tu cuenta con tu pasaporte y una selfie, y cargá dólares en Peanut.',
             },
             {
                 id: 'pix',
@@ -554,17 +555,17 @@ export const BRAZIL_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy> =
         ...ARGENTINA_CALCULATOR_COPY['pt-br'],
         country: 'Brasil',
         headlineLines: ['Pague como local', 'no Brasil.'],
-        leadLive: 'Escaneie códigos QR Pix no Brasil — sem precisar de CPF.',
-        leadFallback: 'Estime pagamentos via QR Pix no Brasil — sem precisar de CPF.',
+        leadLive: 'Escaneie códigos QR Pix com seu passaporte no Brasil.',
+        leadFallback: 'Estime pagamentos via QR Pix para estrangeiros no Brasil.',
         firstStep: 'Escaneie o QR Pix',
-        thirdStepFallback: 'Sem CPF',
+        thirdStepFallback: 'Com seu passaporte',
         navAriaLabel: 'Guias de pagamento no Brasil',
         qrGuideLabel: 'Como funciona o Pix',
         faqs: [
             {
                 id: 'no-cpf',
-                question: 'Posso pagar sem CPF?',
-                answer: 'Sim. Verifique sua conta com passaporte e uma selfie e adicione dólares ao Peanut.',
+                question: 'Posso pagar Pix com meu passaporte?',
+                answer: 'Sim, se você mora fora do Brasil. Verifique sua conta com passaporte e uma selfie e adicione dólares ao Peanut.',
             },
             {
                 id: 'pix',
@@ -665,7 +666,7 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
         accountsGuideLabel: 'Cómo funcionan las cuentas de EE. UU. y Europa',
         remoteWorkersGuideLabel: 'Guía completa para trabajadores remotos',
         getPaidGuideLabel: 'Quién puede pagar en tu cuenta',
-        faqHeading: 'Preguntas frecuentes.',
+        faqHeading: 'FAQ.',
         faqs: [
             {
                 id: 'us-account-name',
@@ -687,8 +688,8 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
     },
     'es-ar': {
         headlineLines: ['Quedate con más de tu', 'sueldo en USD.'],
-        lead: 'Recibí pagos ACH en EE. UU. a tu nombre con $0 de comisión de Peanut, guardá dólares digitales o estimá retiros locales en ARS, BRL o EUR.',
-        steps: ['Cuenta en EE. UU. a tu nombre', '$0 comisión ACH de Peanut', 'USD en autocustodia'],
+        lead: 'Recibí pagos ACH en EE. UU. a tu nombre con 0 USD de comisión de Peanut, guardá dólares digitales o estimá retiros locales en ARS, BRL o EUR.',
+        steps: ['Cuenta en EE. UU. a tu nombre', '0 USD comisión ACH de Peanut', 'USD en autocustodia'],
         corridorAriaLabel: 'Moneda de destino',
         corridorNotes: {
             ARS: 'Conversión indicativa de dólares digitales a pesos en Argentina.',
@@ -699,12 +700,12 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
         invoiceAriaLabel: 'Sueldo mensual en USD',
         indicativeRatePrefix: 'Cotización indicativa: ',
         illustrativeRatePrefix: 'Cotización ilustrativa: ',
-        achReceiveNote: 'Cobro ACH en EE. UU.: $0 comisión de Peanut',
+        achReceiveNote: 'Cobro ACH en EE. UU.: 0 USD comisión de Peanut',
         youKeepInPeanut: 'Te queda en Peanut',
-        achFeeBadge: '$0 comisión ACH',
+        achFeeBadge: '0 USD comisión ACH',
         compareToggleLabel: 'Compará con una comisión hipotética de otra plataforma',
         platformPctFeeLabel: 'Comisión % de plataforma (0–5%)',
-        flatUsdFeeLabel: 'Comisión fija en USD ($0–$50)',
+        flatUsdFeeLabel: 'Comisión fija en USD (0–50 USD)',
         hypotheticalMonthlySaved: 'Comisión mensual hipotética ahorrada',
         over12Months: 'En 12 meses',
         perMonthSuffix: '/mes',
@@ -717,17 +718,17 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
         accountsGuideLabel: 'Cómo funcionan las cuentas de EE. UU. y Europa',
         remoteWorkersGuideLabel: 'Guía completa para trabajadores remotos',
         getPaidGuideLabel: 'Quién puede pagar en tu cuenta',
-        faqHeading: 'Preguntas frecuentes.',
+        faqHeading: 'FAQ.',
         faqs: [
             {
                 id: 'us-account-name',
                 question: '¿Puedo recibir USD de clientes en EE. UU. o plataformas como Deel, Upwork o Gusto?',
-                answer: 'Sí. Los usuarios verificados elegibles pueden abrir datos bancarios en EE. UU. a su nombre y recibir USD por ACH o transferencia doméstica (wire) de empleadores, empresas y plataformas de nómina sin tope ($0 de comisión de Peanut al recibir). Los pagos de otra persona física están limitados a menos de $4,000 por pago (familiares con el mismo apellido no tienen tope). Quienes residen en Texas solo pueden depositar desde su propia cuenta bancaria.',
+                answer: 'Sí. Los usuarios verificados elegibles pueden abrir datos bancarios en EE. UU. a su nombre y recibir USD por ACH o transferencia doméstica (wire) de empleadores, empresas y plataformas de nómina sin tope (0 USD de comisión de Peanut al recibir). Los pagos de otra persona física están limitados a menos de 4.000 USD por pago (familiares con el mismo apellido no tienen tope). Quienes residen en Texas solo pueden depositar desde su propia cuenta bancaria.',
             },
             {
                 id: 'fees',
                 question: '¿Qué comisiones cobra Peanut al recibir sueldos en USD?',
-                answer: 'Peanut no cobra comisión de apertura ni mantenimiento mensual, y cobra $0 por recibir USD vía ACH o transferencia entrante (wire). El remitente o un banco intermediario puede cobrar su propia comisión. Los retiros con cambio de moneda incluyen un pequeño margen en la cotización mostrada antes de confirmar.',
+                answer: 'Peanut no cobra comisión de apertura ni mantenimiento mensual, y cobra 0 USD por recibir USD vía ACH o transferencia entrante (wire). El remitente o un banco intermediario puede cobrar su propia comisión. Los retiros con cambio de moneda incluyen un pequeño margen en la cotización mostrada antes de confirmar.',
             },
             {
                 id: 'withdrawal-options',
@@ -768,7 +769,7 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
         accountsGuideLabel: 'Como funcionam as contas dos EUA e Europa',
         remoteWorkersGuideLabel: 'Guia completo para trabalhadores remotos',
         getPaidGuideLabel: 'Quem pode pagar na sua conta',
-        faqHeading: 'Perguntas frequentes.',
+        faqHeading: 'FAQ.',
         faqs: [
             {
                 id: 'us-account-name',

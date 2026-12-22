@@ -81,11 +81,30 @@ describe('toolsCopy', () => {
         expect(FREELANCER_CALCULATOR_COPY['es-419'].headlineLines[1]).toContain('salario')
     })
 
-    it('documents the $4,000 individual payment limit and Texas own-account rule in every locale', () => {
+    it('documents the 4,000 USD individual payment limit and Texas own-account rule in every locale', () => {
         for (const locale of TOOL_LOCALES) {
             const usAccountFaq = FREELANCER_CALCULATOR_COPY[locale].faqs.find((f) => f.id === 'us-account-name')
-            expect(usAccountFaq?.answer).toContain('$4,000')
+            expect(usAccountFaq?.answer).toContain(locale === 'es-ar' ? '4.000 USD' : '$4,000')
             expect(usAccountFaq?.answer).toContain('Texas')
+        }
+    })
+
+    it('enforces Konrad pt-br glossary (no sem CPF) and uniform FAQ. headings', () => {
+        const ptBrText = [
+            ...collectStrings(TOOL_METADATA_COPY['argentina-tourist-payment-calculator']['pt-br']),
+            ...collectStrings(TOOL_METADATA_COPY['brazil-pix-tourist-calculator']['pt-br']),
+            ...collectStrings(TOOL_METADATA_COPY['freelancer-usd-salary-calculator']['pt-br']),
+            ...collectStrings(ARGENTINA_CALCULATOR_COPY['pt-br']),
+            ...collectStrings(BRAZIL_CALCULATOR_COPY['pt-br']),
+            ...collectStrings(FREELANCER_CALCULATOR_COPY['pt-br']),
+        ].join('\n')
+
+        expect(ptBrText).not.toMatch(/sem\s+(precisar\s+de\s+)?cpf/i)
+
+        for (const locale of TOOL_LOCALES) {
+            expect(ARGENTINA_CALCULATOR_COPY[locale].faqHeading).toBe('FAQ.')
+            expect(BRAZIL_CALCULATOR_COPY[locale].faqHeading).toBe('FAQ.')
+            expect(FREELANCER_CALCULATOR_COPY[locale].faqHeading).toBe('FAQ.')
         }
     })
 })
