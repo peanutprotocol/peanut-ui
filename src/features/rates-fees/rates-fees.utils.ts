@@ -1,3 +1,4 @@
+import { formatFeePercent } from '@/utils/fee-percent'
 import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
 import { formatAmountNumber } from '@/utils/currency'
 import type { FxFeeSchedule } from '@/utils/fx.utils'
@@ -228,18 +229,18 @@ export const FALLBACK_FEE_SCHEDULE: FxFeeSchedule = {
 }
 
 /**
- * Peanut's percentage fee on money coming in, as a fraction (0.003), or null
- * when none applies: only adding money, and only where the schedule states one
- * (EUR, while the EUR deposit fee is on).
+ * Peanut's percentage fee as a fraction (0.003), or null when the schedule
+ * states none: adding EUR while the deposit fee is on, and withdrawing USD
+ * while the payout fee is on (TASK-26216). Every USD rail has the same one.
  */
-export function getDepositPctFee(
+export function getPctFee(
     schedule: FxFeeSchedule,
     currency: SupportedExchangeCurrency,
     direction: RatesDirection
 ): number | null {
-    if (direction !== 'add') return null
-    const row = schedule.bankTransfers.find((entry) => entry.currency === currency && entry.depositPctFee)
-    const fee = Number(row?.depositPctFee)
+    const key = direction === 'add' ? 'depositPctFee' : 'withdrawPctFee'
+    const row = schedule.bankTransfers.find((entry) => entry.currency === currency && entry[key])
+    const fee = Number(row?.[key])
     return Number.isFinite(fee) && fee > 0 ? fee : null
 }
 
@@ -278,11 +279,12 @@ export function formatMoneyFee(amountStr: string, symbol: string, locale: string
     return `${symbol}${formatAmountNumber(n, hasCents ? 2 : 0, hasCents ? 2 : 0, locale)}`
 }
 
-/** The USD withdrawal fees by ACH and by wire, from the schedule the Fees tab shows. */
+/** The USD withdrawal fees by ACH and by wire ("$0", "$1 + 0.5%"), from the schedule the Fees tab shows. */
 export function usdPayoutFees(schedule: FxFeeSchedule, locale: string): { ach: string; wire: string } {
-    const flatFee = (id: string) => schedule.bankTransfers.find((row) => row.id === id)?.flatFee ?? '0'
-    return {
-        ach: formatMoneyFee(flatFee('usd-ach-out'), '$', locale),
-        wire: formatMoneyFee(flatFee('usd-wire-out'), '$', locale),
+    const fee = (id: string) => {
+        const row = schedule.bankTransfers.find((entry) => entry.id === id)
+        const flat = formatMoneyFee(row?.flatFee ?? '0', '$', locale)
+        return row?.withdrawPctFee ? `${flat} + ${formatFeePercent(Number(row.withdrawPctFee) * 100)}` : flat
     }
+    return { ach: fee('usd-ach-out'), wire: fee('usd-wire-out') }
 }

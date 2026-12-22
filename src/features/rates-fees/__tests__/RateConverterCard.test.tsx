@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
 import { IntlWrapper } from '@/test-utils/intl'
+import type { FxFeeSchedule } from '@/utils/fx.utils'
 import { RateConverterCard } from '../RateConverterCard'
 import { FALLBACK_FEE_SCHEDULE, type RatesDirection } from '../rates-fees.utils'
 
@@ -17,10 +18,12 @@ function Harness({
     initial,
     direction,
     onSelect,
+    feeSchedule = FALLBACK_FEE_SCHEDULE,
 }: {
     initial: SupportedExchangeCurrency
     direction: RatesDirection
     onSelect: (currency: SupportedExchangeCurrency) => void
+    feeSchedule?: FxFeeSchedule
 }) {
     const [currency, setCurrency] = useState(initial)
     return (
@@ -32,7 +35,7 @@ function Harness({
             onSwapDirection={jest.fn()}
             rateEntry={undefined}
             rateLoading={false}
-            feeSchedule={FALLBACK_FEE_SCHEDULE}
+            feeSchedule={feeSchedule}
             onSelectCurrency={(next) => {
                 onSelect(next)
                 setCurrency(next)
@@ -85,5 +88,23 @@ describe('RateConverterCard currency picker', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Change currency, USD' }))
 
         expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^EUR · / })).toBeInTheDocument()
+    })
+})
+
+describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
+    const feeSchedule: FxFeeSchedule = {
+        ...FALLBACK_FEE_SCHEDULE,
+        bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+            row.id === 'usd-ach-out' ? { ...row, flatFee: '1', withdrawPctFee: '0.005' } : row
+        ),
+    }
+
+    it('takes the flat part and the percentage off a USD withdrawal, and shows both', () => {
+        render(<Harness initial="USD" direction="withdraw" onSelect={jest.fn()} feeSchedule={feeSchedule} />, {
+            wrapper: IntlWrapper,
+        })
+        expect(screen.getByText('98.50')).toBeInTheDocument()
+        expect(screen.getByText('0.5% ($0.50)')).toBeInTheDocument()
+        expect(screen.getByText('$1')).toBeInTheDocument()
     })
 })

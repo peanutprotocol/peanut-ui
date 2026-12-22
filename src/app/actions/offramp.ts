@@ -4,9 +4,18 @@ import {
     type TCreateGuestOfframpRequest,
     type TCreateOfframpRequest,
 } from '../../services/services.types'
-import { parseUsdPayoutRailFees } from '../../services/usd-payout-rail-fees'
+import { parseStaleFeeQuote, parseUsdPayoutRailFees, type UsdPayoutFeeQuote } from '../../services/usd-payout-rail-fees'
 import { serverFetch } from '@/utils/api-fetch'
 import * as Sentry from '@/utils/sentry-lazy'
+
+interface CreateOfframpResult {
+    data?: CreateOfframpSuccessResponse
+    error?: string
+    code?: string
+    status?: number
+    /** Set when the payout fee changed since the review: nothing was created. */
+    staleFee?: UsdPayoutFeeQuote
+}
 
 export type CreateOfframpSuccessResponse = {
     transferId: string
@@ -27,9 +36,7 @@ export type CreateOfframpSuccessResponse = {
  * @param params - The data needed to create the off-ramp transfer.
  * @returns An object containing either the successful response data or an error.
  */
-export async function createOfframp(
-    params: TCreateOfframpRequest
-): Promise<{ data?: CreateOfframpSuccessResponse; error?: string; code?: string; status?: number }> {
+export async function createOfframp(params: TCreateOfframpRequest): Promise<CreateOfframpResult> {
     try {
         const response = await serverFetch('/bridge/offramp/create', {
             method: 'POST',
@@ -53,6 +60,7 @@ export async function createOfframp(
                 error: data.userMessage || data.error || 'Failed to create off-ramp transfer.',
                 code: data.code,
                 status: response.status,
+                staleFee: parseStaleFeeQuote(data),
             }
         }
 
@@ -95,11 +103,13 @@ const RAIL_FEES_ROUTE = '/bridge/offramp/rail-fees'
 
 /**
  * The rails a USD withdrawal may use and the fee for each, from the backend's
- * one fee table. The app shows these and never a fee of its own.
+ * one fee table. The app shows these and never a fee of its own. With an
+ * amount, each fee is the total for it and the answer says what the bank gets.
  */
-export async function getUsdPayoutRailFees(): Promise<{ data?: UsdPayoutRailFees; error?: string }> {
+export async function getUsdPayoutRailFees(amountUsd?: string): Promise<{ data?: UsdPayoutRailFees; error?: string }> {
     try {
-        const response = await serverFetch(RAIL_FEES_ROUTE, { method: 'GET' })
+        const query = amountUsd ? `?${new URLSearchParams({ amountUsd })}` : ''
+        const response = await serverFetch(`${RAIL_FEES_ROUTE}${query}`, { method: 'GET' })
         const body = await response.json()
         if (!response.ok) return { error: body.error || 'Failed to get the payout fees.' }
         const data = parseUsdPayoutRailFees(body)
@@ -146,9 +156,7 @@ export async function getExternalAccountPaymentRails(
  * guestBankClaimMessage(sendLinkPubKey, destination.externalAccountId).
  * A repeat to the same account returns the same transfer.
  */
-export async function createOfframpForGuest(
-    params: TCreateGuestOfframpRequest
-): Promise<{ data?: CreateOfframpSuccessResponse; error?: string; code?: string; status?: number }> {
+export async function createOfframpForGuest(params: TCreateGuestOfframpRequest): Promise<CreateOfframpResult> {
     try {
         const response = await serverFetch('/bridge/offramp/create-for-guest', {
             method: 'POST',
@@ -166,6 +174,7 @@ export async function createOfframpForGuest(
                 error: data.userMessage || data.error || 'Failed to create off-ramp transfer for guest.',
                 code: data.code,
                 status: response.status,
+                staleFee: parseStaleFeeQuote(data),
             }
         }
 

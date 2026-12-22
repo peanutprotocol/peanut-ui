@@ -2645,6 +2645,7 @@
             "speedWireBody": "Within hours on a business day",
             "speedFree": "Free",
             "speedWireBelowMinimum": "Wire needs at least {amount}.",
+            "feeChanged": "The fee is now {fee}. Check the amount and confirm again.",
             "speedAccountCannotTake": "This account cannot receive a wire",
             "arrives": "Arrives",
             "bankReceives": "Bank receives",

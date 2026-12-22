@@ -89,6 +89,7 @@ export const ApiErrorCode = {
     PIX_QUOTE_EXPIRED: 'PIX_QUOTE_EXPIRED',
     PIX_QR_AMOUNT_FIXED: 'PIX_QR_AMOUNT_FIXED',
     PIX_PAYMENT_EXISTS: 'PIX_PAYMENT_EXISTS',
+    FEE_QUOTE_STALE: 'FEE_QUOTE_STALE',
 } as const
 export type ApiErrorCode = (typeof ApiErrorCode)[keyof typeof ApiErrorCode]
 

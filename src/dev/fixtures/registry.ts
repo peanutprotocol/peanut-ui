@@ -5203,6 +5203,24 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    // TASK-26216: the same review with the USD payout fee switched on (0.50% + $1
+    // on a $100 withdrawal). The fee is off in production until the terms change.
+    'withdraw-usd-payout-fee': {
+        route: '/withdraw',
+        about: 'USD withdrawal review with the payout fee on: type 100, and ACH and wire show the fee and what the bank receives.',
+        responses: {
+            'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
+            'GET /bridge/offramp/rail-fees': {
+                currency: 'USD',
+                minimumAfterFeeUsd: '1.00',
+                rails: [
+                    { rail: 'ach', feeUsd: '1.50', bankReceivesUsd: '98.50' },
+                    { rail: 'ach_same_day', feeUsd: '1.50', bankReceivesUsd: '98.50' },
+                    { rail: 'wire', feeUsd: '21.50', bankReceivesUsd: '78.50' },
+                ],
+            },
+        },
+    },
     // TASK-24197: a Pix send reached by a link while the Brazil pause is on.
     'withdraw-brazil-paused': {
         route: '/withdraw/manteca?country=brazil&method=pix',

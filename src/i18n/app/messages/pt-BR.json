@@ -2645,6 +2645,7 @@
             "speedWireBody": "Em poucas horas, em um dia útil",
             "speedFree": "Grátis",
             "speedWireBelowMinimum": "O mínimo para wire é {amount}.",
+            "feeChanged": "A taxa agora é {fee}. Confira o valor e confirme de novo.",
             "speedAccountCannotTake": "Esta conta não pode receber wire",
             "arrives": "Chega",
             "bankReceives": "O banco recebe",

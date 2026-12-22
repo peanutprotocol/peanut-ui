@@ -119,12 +119,14 @@ let mockSpeedOptions = [
     { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', block: null },
     { speed: 'ach_same_day', feeUsd: '0.00', minimumUsd: '1.00', block: null },
     { speed: 'wire', feeUsd: '20.00', minimumUsd: '21.00', block: null },
-] as Array<{ speed: string; feeUsd: string; minimumUsd: string; block: string | null }>
+] as Array<{ speed: string; feeUsd: string; bankReceivesUsd?: string; minimumUsd: string; block: string | null }>
 let mockSpeedsReady = true
+const mockApplyFreshFee = jest.fn()
 jest.mock('../useUsdPayoutSpeeds', () => ({
     useUsdPayoutSpeeds: ({ enabled }: { enabled: boolean }) => ({
         options: enabled ? mockSpeedOptions : [],
         isReady: !enabled || mockSpeedsReady,
+        applyFreshFee: mockApplyFreshFee,
     }),
 }))
 
@@ -1141,6 +1143,46 @@ describe('useBridgeOfframpFlow — USD speed: standard ACH, same-day ACH or wire
         expect(view.result.current.isSubmitReady).toBe(false)
         expect(mockCreateOfframp).not.toHaveBeenCalled()
         expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('sends the fee on screen, and shows what the backend says the bank receives', async () => {
+        mockSpeedOptions = [{ speed: 'ach', feeUsd: '1.25', bankReceivesUsd: '48.75', minimumUsd: '2.25', block: null }]
+        const view = await submit({ amount: '50', step: 'review' })
+
+        expect(mockCreateOfframp.mock.calls[0][0]).toMatchObject({ amount: '50', quotedFeeUsd: '1.25' })
+        expect(view.result.current.usdSpeed).toMatchObject({ feeUsd: '1.25', receivedUsd: '48.75' })
+    })
+
+    it('sends no quoted fee when the backend priced nothing (an older API, a failed read)', async () => {
+        await submit({ amount: '50', step: 'review' })
+        expect(mockCreateOfframp.mock.calls[0][0]).not.toHaveProperty('quotedFeeUsd')
+    })
+
+    it('a fee that changed since the review: the new fee shows, nothing is sent, and the user confirms again', async () => {
+        const staleFee = { feeUsd: '1.25', bankReceivesUsd: '48.75' }
+        mockCreateOfframp.mockResolvedValue({ error: 'raw', code: 'FEE_QUOTE_STALE', status: 409, staleFee })
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await act(async () => view.result.current.handleCreateAndInitiateOfframp())
+
+        await waitFor(() =>
+            expect(mockSetError).toHaveBeenCalledWith({ showError: true, errorMessage: 'withdraw.bank.feeChanged' })
+        )
+        expect(mockApplyFreshFee).toHaveBeenCalledWith('ach', staleFee)
+        expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('an amount that does not cover the fee is refused before anything is created', async () => {
+        mockSpeedOptions = [
+            { speed: 'ach', feeUsd: '1.01', bankReceivesUsd: '0.49', minimumUsd: '2.01', block: 'belowMinimum' },
+        ]
+        const view = renderFlow({ amount: '1.5', step: 'review' })
+        await act(async () => view.result.current.handleCreateAndInitiateOfframp())
+
+        expect(mockSetError).toHaveBeenCalledWith({
+            showError: true,
+            errorMessage: 'withdraw.errors.minimumWithdrawal',
+        })
+        expect(mockCreateOfframp).not.toHaveBeenCalled()
     })
 
     it('offers no speed on a non-USD account', () => {

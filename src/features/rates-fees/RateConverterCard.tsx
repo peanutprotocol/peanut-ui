@@ -14,7 +14,7 @@ import type { FxBulkRateEntry, FxFeeSchedule } from '@/utils/fx.utils'
 import {
     convertCurrencyAmount,
     getActiveFlatFeeForCurrency,
-    getDepositPctFee,
+    getPctFee,
     parseLocaleAmount,
     QR_ENABLED_CURRENCIES,
     type RatesDirection,
@@ -74,9 +74,9 @@ export function RateConverterCard({
         activeFlatFee && activeFlatFee.currency === currency && activeFlatFee.railHint !== 'wire'
             ? activeFlatFee.amount
             : 0
-    // Peanut's fee on euros coming in comes off the amount before it converts
-    const depositPctFee = getDepositPctFee(feeSchedule, currency, direction)
-    const depositFeeLocal = depositPctFee && parsedAmount > 0 ? parsedAmount * depositPctFee : 0
+    // Peanut's percentage comes off the amount typed: euros coming in, dollars going out
+    const pctFee = getPctFee(feeSchedule, currency, direction)
+    const pctFeeLocal = pctFee && parsedAmount > 0 ? parsedAmount * pctFee : 0
 
     const convertedAmount =
         activeRate && activeRate > 0
@@ -84,7 +84,7 @@ export function RateConverterCard({
                   amount: parsedAmount,
                   rate: activeRate,
                   direction,
-                  flatFeeLocal: flatFeeLocal + depositFeeLocal,
+                  flatFeeLocal: flatFeeLocal + pctFeeLocal,
               })
             : null
 
@@ -207,12 +207,9 @@ export function RateConverterCard({
                 </span>
             </div>
 
-            {depositPctFee !== null && (
+            {pctFee !== null && (
                 <div className="border-t border-dashed border-border-default">
-                    <DataRow
-                        label={tCommon('peanutFee')}
-                        value={formatDepositFee(parsedAmount, currency, depositPctFee)}
-                    />
+                    <DataRow label={tCommon('peanutFee')} value={formatDepositFee(parsedAmount, currency, pctFee)} />
                 </div>
             )}
 

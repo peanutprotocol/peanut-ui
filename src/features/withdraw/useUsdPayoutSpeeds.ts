@@ -1,16 +1,22 @@
 'use client'
 
-import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useCallback, useMemo } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { UsdPayoutRailFees } from '@/services/services.types'
+import type { UsdPayoutFeeQuote } from '@/services/usd-payout-rail-fees'
 import { getExternalAccountPaymentRails, getUsdPayoutRailFees } from '@/app/actions/offramp'
-import { usdPayoutSpeedOptions, type UsdPayoutSpeedOption } from './usd-payout-speed'
+import { parseUsdAmount } from './amount-validation'
+import { usdPayoutSpeedOptions, type UsdPayoutSpeed, type UsdPayoutSpeedOption } from './usd-payout-speed'
+
+const USD_PAYOUT_RAIL_FEES_QUERY = 'usdPayoutRailFees'
 
 /**
  * The speeds a USD withdrawal to this account can take, with their fees
  * (TASK-23054). Reads the backend's fee table and the provider's answer on
  * which rails the account takes. Both reads are optional: a failed one leaves
- * same-day ACH alone (no fee table) or lets the provider decide at transfer
- * time (no rail answer).
+ * standard ACH alone (no fee table) or lets the provider decide at transfer
+ * time (no rail answer). ACH then goes out with no quoted fee, and the backend
+ * refuses it when one applies.
  *
  * `isReady` holds the withdrawal until the speeds on screen are final.
  */
@@ -24,16 +30,24 @@ export function useUsdPayoutSpeeds({
     customerId: string | null | undefined
     externalAccountId: string | null | undefined
     amountUsd: number
-}): { options: UsdPayoutSpeedOption[]; isReady: boolean } {
+}): {
+    options: UsdPayoutSpeedOption[]
+    isReady: boolean
+    /** The backend refused the fee on screen: show the one it answered with. */
+    applyFreshFee: (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => void
+} {
+    const queryClient = useQueryClient()
+    // the exact string create sends, so the fee is for the same amount to the cent
+    const amount = parseUsdAmount(String(amountUsd))
     const fees = useQuery({
-        queryKey: ['usdPayoutRailFees'],
+        queryKey: [USD_PAYOUT_RAIL_FEES_QUERY, amount],
         queryFn: async () => {
-            const { data, error } = await getUsdPayoutRailFees()
+            const { data, error } = await getUsdPayoutRailFees(amount ?? undefined)
             if (!data) throw new Error(error ?? 'No payout fees')
             return data
         },
         enabled,
-        // the table changes with a deploy, not while a screen is open
+        // a fee that changes meanwhile is caught by the backend (409)
         staleTime: 5 * 60 * 1000,
         retry: 1,
     })
@@ -60,5 +74,18 @@ export function useUsdPayoutSpeeds({
                 : [],
         [enabled, fees.data, amountUsd, accountRails.data]
     )
-    return { options, isReady: !enabled || (!fees.isLoading && !accountRails.isLoading) }
+    const applyFreshFee = useCallback(
+        (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => {
+            const queryKey = [USD_PAYOUT_RAIL_FEES_QUERY, amount]
+            queryClient.setQueryData<UsdPayoutRailFees>(queryKey, (table) => ({
+                currency: 'USD',
+                minimumAfterFeeUsd: table?.minimumAfterFeeUsd ?? '1.00',
+                rails: [...(table?.rails.filter(({ rail }) => rail !== speed) ?? []), { rail: speed, ...fresh }],
+            }))
+            // the other speeds may cost something else now too
+            void queryClient.invalidateQueries({ queryKey })
+        },
+        [queryClient, amount]
+    )
+    return { applyFreshFee, options, isReady: !enabled || (!fees.isLoading && !accountRails.isLoading) }
 }

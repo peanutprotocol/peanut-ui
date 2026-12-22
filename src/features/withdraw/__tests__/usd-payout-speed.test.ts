@@ -43,6 +43,26 @@ describe('usdPayoutSpeedOptions — the fee comes from the backend table, never 
         expect(at(Number.NaN)).toBe('belowMinimum')
     })
 
+    it('with a payout fee, passes on what the bank receives and blocks any speed under its fee', () => {
+        const fees = {
+            minimumAfterFeeUsd: '1.00',
+            rails: [
+                { rail: 'ach', feeUsd: '1.01', bankReceivesUsd: '0.49' },
+                { rail: 'wire', feeUsd: '21.01', bankReceivesUsd: '0.00' },
+            ],
+        }
+        const options = usdPayoutSpeedOptions({ fees, amountUsd: 1.5 })
+        expect(options[0]).toEqual({
+            speed: 'ach',
+            feeUsd: '1.01',
+            bankReceivesUsd: '0.49',
+            minimumUsd: '2.01',
+            block: 'belowMinimum',
+        })
+        expect(options[1].block).toBe('belowMinimum')
+        expect(usdPayoutSpeedOptions({ fees, amountUsd: 2.01 })[0].block).toBeNull()
+    })
+
     it("blocks a wire the account cannot take, per the provider's answer, and never an ACH speed", () => {
         const options = usdPayoutSpeedOptions({ fees: FEES, amountUsd: 0.5, supportedRails: ['ach'] })
         expect(options.map((option) => [option.speed, option.block])).toEqual([

@@ -2645,6 +2645,7 @@
             "speedWireBody": "工作日内数小时到账",
             "speedFree": "免费",
             "speedWireBelowMinimum": "电汇至少需要 {amount}。",
+            "feeChanged": "手续费现为 {fee}。请核对金额后再次确认。",
             "speedAccountCannotTake": "此账户无法接收电汇",
             "arrives": "到账时间",
             "bankReceives": "银行到账",

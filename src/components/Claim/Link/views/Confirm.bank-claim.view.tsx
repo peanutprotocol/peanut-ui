@@ -16,6 +16,8 @@ import { formatUnits } from 'viem'
 import ExchangeRate from '@/components/ExchangeRate'
 import { currencyToAccountType, getOfframpConfigFromAccount } from '@/utils/bridge.utils'
 import { useTranslations } from 'next-intl'
+import { formatBankAmount } from '@/utils/currency'
+import type { UsdPayoutFeeQuote } from '@/services/usd-payout-rail-fees'
 
 interface ConfirmBankClaimViewProps {
     onConfirm: () => void
@@ -25,6 +27,8 @@ interface ConfirmBankClaimViewProps {
     bankDetails: IBankAccountDetails
     fullName: string
     claimLinkData: ClaimLinkData
+    /** What the payout costs and what the bank gets; null when it is free or not known yet. */
+    fee?: UsdPayoutFeeQuote | null
 }
 
 export function ConfirmBankClaimView({
@@ -35,9 +39,12 @@ export function ConfirmBankClaimView({
     bankDetails,
     fullName,
     claimLinkData,
+    fee,
 }: ConfirmBankClaimViewProps) {
     const t = useTranslations('claim')
     const tCommon = useTranslations('common')
+    const tWithdraw = useTranslations('withdraw')
+    const paidFee = fee && Number(fee.feeUsd) > 0 ? fee : null
     const displayedFullName = useHydrationSnapshot(
         () => {
             if (fullName) return fullName
@@ -99,7 +106,18 @@ export function ConfirmBankClaimView({
                         />
                     )}
                     <ExchangeRate accountType={accountType} />
-                    <PaymentInfoRow hideBottomBorder label={t('fee')} value={'$0'} />
+                    <PaymentInfoRow
+                        hideBottomBorder={!paidFee}
+                        label={t('fee')}
+                        value={paidFee ? formatBankAmount(Number(paidFee.feeUsd), 'USD') : '$0'}
+                    />
+                    {paidFee && (
+                        <PaymentInfoRow
+                            hideBottomBorder
+                            label={tWithdraw('bank.bankReceives')}
+                            value={formatBankAmount(Number(paidFee.bankReceivesUsd), 'USD')}
+                        />
+                    )}
                 </Card>
 
                 <div className="space-y-4">

@@ -89,7 +89,8 @@
 					"WITHDRAWAL_IN_PROGRESS",
 					"PIX_QUOTE_EXPIRED",
 					"PIX_QR_AMOUNT_FIXED",
-					"PIX_PAYMENT_EXISTS"
+					"PIX_PAYMENT_EXISTS",
+					"FEE_QUOTE_STALE"
 				],
 				"type": "string"
 			},
@@ -2651,6 +2652,11 @@
 											"paymentRail"
 										],
 										"type": "object"
+									},
+									"quotedFeeUsd": {
+										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies.",
+										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
+										"type": "string"
 									}
 								},
 								"required": [
@@ -2744,6 +2750,33 @@
 								"schema": {
 									"properties": {
 										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"bankReceivesUsd": {
+											"type": "string"
+										},
+										"code": {
+											"type": "string"
+										},
+										"error": {
+											"type": "string"
+										},
+										"feeUsd": {
 											"type": "string"
 										}
 									},
@@ -3046,6 +3079,11 @@
 											"paymentRail"
 										],
 										"type": "object"
+									},
+									"quotedFeeUsd": {
+										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies.",
+										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
+										"type": "string"
 									}
 								},
 								"required": [
@@ -3225,6 +3263,12 @@
 										},
 										"userMessage": {
 											"type": "string"
+										},
+										"bankReceivesUsd": {
+											"type": "string"
+										},
+										"feeUsd": {
+											"type": "string"
 										}
 									},
 									"required": [
@@ -3356,6 +3400,15 @@
 						"schema": {
 							"type": "string"
 						}
+					},
+					{
+						"in": "query",
+						"name": "amountUsd",
+						"required": false,
+						"schema": {
+							"pattern": "^\\d{1,12}(\\.\\d{1,6})?$",
+							"type": "string"
+						}
 					}
 				],
 				"responses": {
@@ -3400,6 +3453,9 @@
 																"type": "string"
 															}
 														]
+													},
+													"bankReceivesUsd": {
+														"type": "string"
 													}
 												},
 												"required": [
@@ -3409,6 +3465,36 @@
 												"type": "object"
 											},
 											"type": "array"
+										},
+										"schedule": {
+											"properties": {
+												"active": {
+													"type": "boolean"
+												},
+												"bps": {
+													"type": "integer"
+												},
+												"effectiveFrom": {
+													"anyOf": [
+														{
+															"type": "string"
+														},
+														{
+															"type": "null"
+														}
+													]
+												},
+												"flatUsd": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"active",
+												"effectiveFrom",
+												"bps",
+												"flatUsd"
+											],
+											"type": "object"
 										}
 									},
 									"required": [
@@ -11306,6 +11392,10 @@
 														"type": "array"
 													},
 													"residency": {
+														"type": "string"
+													},
+													"withdrawPctFee": {
+														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
 														"type": "string"
 													}
 												},
