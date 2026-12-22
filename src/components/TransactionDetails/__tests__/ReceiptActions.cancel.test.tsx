@@ -184,6 +184,21 @@ describe('ReceiptActions on a receipt page, which passes no handlers', () => {
         expect(screen.queryByTestId('link-qr')).toBeNull()
     })
 
+    test.each([
+        ['the claim page, which stays open, drops the dead link', undefined, 0],
+        ['the details drawer, which closes itself, keeps its layout', jest.fn(), 1],
+    ])('after a cancel, %s', async (_name, setIsModalOpen, shareButtons) => {
+        mockCancelSendLink.mockResolvedValue('cancelled')
+        renderPage({ onClose: jest.fn(), setIsModalOpen })
+
+        fireEvent.click(screen.getByText('actions.cancelLink'))
+        fireEvent.click(await screen.findByTestId('confirm-cancel'))
+
+        expect(await screen.findByText('actions.cancelled')).toBeInTheDocument()
+        expect(screen.queryAllByText('actions.shareLink')).toHaveLength(shareButtons)
+        expect(screen.queryAllByTestId('link-qr')).toHaveLength(shareButtons)
+    })
+
     test('the button is busy while the cancel runs, and a failure can be retried', async () => {
         let finish!: (result: string) => void
         mockCancelSendLink.mockReturnValue(new Promise((resolve) => (finish = resolve)))

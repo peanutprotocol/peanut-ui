@@ -64,6 +64,9 @@ export default function NativeReceiptPage() {
                     </div>
                 ) : (
                     <TransactionDetailsReceipt
+                        // only the query changes between two receipts, so without a key
+                        // the next one would open with the last one's "Cancelled"
+                        key={entryId}
                         className="my-auto w-full"
                         transaction={mapTransactionDataForDrawer(withOwnSendLinkOnly(entry, userId)).transactionDetails}
                         isLinkLookupPending={!userId}

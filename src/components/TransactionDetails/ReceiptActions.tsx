@@ -399,8 +399,9 @@ export function ReceiptActions({
 
     const sharedLink = shouldShowQrShare ? transaction.extraDataForDrawer?.link : undefined
     // a page stays open after the cancel, and a late refetch can still say
-    // pending: never offer the dead link there. a drawer closes itself.
-    const canOpenLink = !!sharedLink && !(cancelLinkState === 'cancelled' && !onClose)
+    // pending: never offer the dead link there. the details drawer (the one
+    // caller with setIsModalOpen) closes itself.
+    const canOpenLink = !!sharedLink && !(cancelLinkState === 'cancelled' && !setIsModalOpen)
     const linkQr = canOpenLink && <QRCodeWrapper url={sharedLink} />
 
     return (

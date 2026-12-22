@@ -8,7 +8,7 @@
  * store, transformer and receipt; only the network and the wallet are faked.
  */
 import React from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ToastProvider } from '@/components/0_Bruddle/Toast'
 import { IntlWrapper } from '@/test-utils/intl'
@@ -16,12 +16,17 @@ import { IntlWrapper } from '@/test-utils/intl'
 const SENDER = 'user-sender'
 const OTHER = 'user-other'
 const PUB_KEY = '0x00000000000000000000000000000000000000a1'
+const OTHER_PUB_KEY = '0x00000000000000000000000000000000000000b2'
 
 let mockUserId: string | undefined
+let mockEntryId = PUB_KEY
+const mockCancelLinkAndClaim = jest.fn()
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
         userId: mockUserId,
-        user: mockUserId ? { user: { userId: mockUserId }, accounts: [] } : null,
+        user: mockUserId
+            ? { user: { userId: mockUserId }, accounts: [{ type: 'peanut-wallet', identifier: '0xwallet' }] }
+            : null,
         isFetchingUser: false,
         userFetchError: null,
         invitedUsernamesSet: new Set(),
@@ -31,12 +36,15 @@ jest.mock('@/context/authContext', () => ({
 jest.mock('@/utils/api-fetch', () => ({ apiFetch: jest.fn(), serverFetch: jest.fn() }))
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: jest.fn() }),
-    useSearchParams: () => new URLSearchParams({ id: PUB_KEY, kind: 'SEND_LINK' }),
+    useSearchParams: () => new URLSearchParams({ id: mockEntryId, kind: 'SEND_LINK' }),
 }))
 jest.mock('@/hooks/usePrimaryNameServer', () => ({ usePrimaryNameServer: () => ({ primaryName: undefined }) }))
 jest.mock('@/hooks/useActivationStatus', () => ({ useActivationStatus: () => ({ isActivated: false }) }))
 jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => ({ fetchBalance: jest.fn() }) }))
-jest.mock('@/components/Claim/useClaimLink', () => ({ __esModule: true, default: () => ({}) }))
+jest.mock('@/components/Claim/useClaimLink', () => ({
+    __esModule: true,
+    default: () => ({ cancelLinkAndClaim: mockCancelLinkAndClaim }),
+}))
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ setIsSupportModalOpen: jest.fn() }) }))
 jest.mock('@/components/Global/QRCodeWrapper', () => ({
     __esModule: true,
@@ -56,8 +64,8 @@ import { keepSendLinkPassword } from '@/utils/send-link-password'
 import { OwnerReceiptView } from '../OwnerReceiptView'
 
 /** GET /history/:id: the sender's side carries their user id, and only their own read has it. */
-const linkEntry = (senderIdentifier: string) => ({
-    uuid: PUB_KEY,
+const linkEntry = (senderIdentifier: string, pubKey = PUB_KEY) => ({
+    uuid: pubKey,
     type: 'TRANSACTION_INTENT',
     status: 'pending',
     amount: '20.00',
@@ -68,7 +76,7 @@ const linkEntry = (senderIdentifier: string) => ({
     timestamp: '2026-08-01T10:00:00.000Z',
     senderAccount: { identifier: senderIdentifier, type: 'peanut-wallet', isUser: true },
     recipientAccount: { identifier: '', type: 'address', isUser: false },
-    extraData: { kind: 'SEND_LINK', parentSendLinkPubKey: PUB_KEY, contractVersion: 'v4.4', depositIdx: 7 },
+    extraData: { kind: 'SEND_LINK', parentSendLinkPubKey: pubKey, contractVersion: 'v4.4', depositIdx: 7 },
 })
 
 const PAGES = [
@@ -85,26 +93,35 @@ const PAGES = [
     ['app', () => <NativeReceiptPage />],
 ] as const
 
-const open = (page: React.ReactElement) =>
-    render(
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-            <ToastProvider>{page}</ToastProvider>
-        </QueryClientProvider>,
-        { wrapper: IntlWrapper }
+const open = (page: React.ReactElement) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const tree = (ui: React.ReactElement) => (
+        <QueryClientProvider client={client}>
+            <ToastProvider>{ui}</ToastProvider>
+        </QueryClientProvider>
     )
+    const view = render(tree(page), { wrapper: IntlWrapper })
+    return { ...view, show: (ui: React.ReactElement) => view.rerender(tree(ui)) }
+}
 
 const DEVICE_NOTE = /device where you created it/i
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockEntryId = PUB_KEY
     keepSendLinkPassword(PUB_KEY, 'link-password')
+    keepSendLinkPassword(OTHER_PUB_KEY, 'other-password')
     // the API answers by viewer: anyone but the sender gets the public side
     jest.mocked(apiFetch).mockImplementation(
-        async () =>
+        async (path) =>
             ({
                 ok: true,
                 status: 200,
-                json: async () => linkEntry(mockUserId === SENDER ? SENDER : '0xSenderWallet'),
+                json: async () =>
+                    linkEntry(
+                        mockUserId === SENDER ? SENDER : '0xSenderWallet',
+                        String(path).includes(OTHER_PUB_KEY) ? OTHER_PUB_KEY : PUB_KEY
+                    ),
             }) as Response
     )
 })
@@ -129,4 +146,30 @@ describe.each(PAGES)('a pending sent link on the %s receipt', (_name, page) => {
         expect(screen.queryByRole('button', { name: /share link/i })).toBeNull()
         expect(container.innerHTML).not.toContain('link-password')
     })
+})
+
+it('in the app, going back from a cancelled link to another one still offers its cancel', async () => {
+    mockUserId = SENDER
+    mockCancelLinkAndClaim.mockResolvedValue('0xhash')
+    const linkShown = (password: string) =>
+        waitFor(() => expect(screen.getByTestId('link-qr')).toHaveTextContent(`#p=${password}`))
+
+    // the first receipt has to be loaded already: a loading state would remount it
+    mockEntryId = OTHER_PUB_KEY
+    const { show } = open(<NativeReceiptPage />)
+    await linkShown('other-password')
+
+    mockEntryId = PUB_KEY
+    show(<NativeReceiptPage />)
+    await linkShown('link-password')
+    fireEvent.click(screen.getByRole('button', { name: /cancel link/i }))
+    const confirm = await screen.findByRole('dialog')
+    fireEvent.click(within(confirm).getByRole('button', { name: /cancel/i }))
+    expect(await screen.findByRole('button', { name: /^cancelled$/i, hidden: true })).toBeDisabled()
+
+    // back changes the query only, so the page itself stays mounted
+    mockEntryId = OTHER_PUB_KEY
+    show(<NativeReceiptPage />)
+    await linkShown('other-password')
+    expect(screen.getByRole('button', { name: /cancel link/i, hidden: true })).toBeEnabled()
 })
