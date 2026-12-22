@@ -75,6 +75,7 @@ import { isUserCancellation } from '@/hooks/wallet/spendPreflight'
 import { areEvmAddressesEqual, isTxReverted } from '@/utils/general.utils'
 import { rainCentsToUsdcUnits } from '@/utils/balance.utils'
 import { friendlyError } from '@/utils/friendly-error.utils'
+import { isCeremonyTimeoutError } from '@/utils/webauthn.utils'
 import { captureNetworkTriagedFailure, isNetworkLayerFailure } from '@/utils/network-triage'
 import { criticalFlowTags } from '@/utils/sentry-critical-flow'
 import { rhinoDepositWithIdCalls } from '@/utils/rhino-deposit.utils'
@@ -293,7 +294,11 @@ export function usePixWithdrawSubmit({
         (caught: unknown, intentId: string | null) => {
             posthog.capture(ANALYTICS_EVENTS.WITHDRAW_FAILED, { method_type: provider, stage: 'sign' })
             const classified = friendlyError(caught)
-            if ((classified.kind === 'code' && classified.code === 'genericSupport') || isNetworkLayerFailure(caught)) {
+            if (
+                (classified.kind === 'code' && classified.code === 'genericSupport') ||
+                isNetworkLayerFailure(caught) ||
+                isCeremonyTimeoutError(caught)
+            ) {
                 void captureNetworkTriagedFailure(caught, { tags: flowTags('sign'), extra: { intentId } })
             }
         },

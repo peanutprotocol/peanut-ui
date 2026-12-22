@@ -7,6 +7,7 @@ import { ApiError } from '@/services/api-error'
 import { markSpendMayHaveBroadcast } from '@/hooks/wallet/spendBroadcast'
 import { PreparedPaymentRefusedError, WalletChangedError, type PreparedUserOp } from '@/hooks/wallet/preparedUserOp'
 import { BALANCE_DECREASE, SEND_MONEY } from '@/constants/query.consts'
+import { CeremonyTimeoutError } from '@/utils/passkeyCeremony.utils'
 
 const USDC = '0xaf88d065e77c8cC2239327C5EDb3A432268e5831'
 const BRIDGE = '0x10417734001162Ea139e8b044DFe28DbB8B28ad0'
@@ -636,6 +637,24 @@ describe('usePixWithdrawSubmit', () => {
             })
             expect(mockInit).toHaveBeenCalledTimes(2)
             expect(result.current.phase).toBe('funded')
+        })
+
+        it('reports a passkey timeout with the critical-flow tags and goes back to Confirm', async () => {
+            mockInit.mockResolvedValue(transferInit())
+            const timeout = new CeremonyTimeoutError(180_000)
+            mockSignSpend.mockRejectedValueOnce(timeout)
+            const { result } = renderHook(() => usePixWithdrawSubmit(), { wrapper })
+
+            await act(async () => {
+                await result.current.submit(REQUEST, display)
+            })
+
+            expect(mockCaptureTriaged).toHaveBeenCalledWith(timeout, {
+                tags: { critical_flow: 'withdraw-pix', withdraw_step: 'sign' },
+                extra: { intentId: null },
+            })
+            expect(result.current.phase).toBe('idle')
+            expect(mockSubmitTransfer).not.toHaveBeenCalled()
         })
 
         // two tabs: tab A's submit lost its answer (lock-a); tab B's refusal must not lift A's guard
