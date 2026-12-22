@@ -34,6 +34,7 @@ interface Props {
 const CancelCardModal: FC<Props> = ({ cardId, isOpen, onClose, onStopAttempt }) => {
     const t = useTranslations('card')
     const tCommon = useTranslations('common')
+    const tErrors = useTranslations('errors')
     const [phase, setPhase] = useState<Phase>('confirm')
     const [error, setError] = useState<string | null>(null)
     const [stop, setStop] = useState<
@@ -160,8 +161,11 @@ const CancelCardModal: FC<Props> = ({ cardId, isOpen, onClose, onStopAttempt }) 
             let message = e instanceof Error ? e.message : t('cancel.failed')
             if (e instanceof InsufficientSpendableError) {
                 message = t('errors.balanceReturnFailed')
-            } else if (e instanceof SessionKeyGrantRequiredError) {
-                message = t('errors.authorizationFailed')
+            } else if (
+                e instanceof SessionKeyGrantRequiredError ||
+                code === API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED
+            ) {
+                message = tErrors('cardAuthorizationFailed')
             } else if (code === API_ERROR_CODES.CARD_BALANCE_UNREADABLE) {
                 message = t('yourCard.moveBalanceUnavailable')
             }

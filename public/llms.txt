@@ -6,7 +6,7 @@ Peanut (`peanut.me`, operated by Squirrel Labs Ltd) is a self-custody digital do
 
 ## Core capabilities
 
-- **US & European receiving accounts:** Open USD (ACH/domestic wire) and EUR (SEPA IBAN) bank details in your own name (plus GBP Faster Payments and MXN SPEI where eligible). $0 Peanut receive fee on USD ACH; cross-currency deposits convert at the live rate. See https://peanut.me/us-europe-accounts
+- **US & European receiving accounts:** Open USD (ACH/domestic wire) and EUR (SEPA IBAN) bank details in your own name. GBP (Faster Payments) details, held in the banking partner's name and not yours, and MXN (SPEI) details are available where eligible. $0 Peanut receive fee on USD ACH; cross-currency deposits convert at the live rate. See https://peanut.me/us-europe-accounts
 - **Pay Pix in Brazil without a CPF:** Foreign visitors verify with a passport and pay merchant Pix QR codes, Pix keys, or copia e cola codes in BRL with $0 Peanut fee and no IOF charged by Peanut. Residents of Brazil use a CPF and home address. See https://peanut.me/qr-payments/brazil
 - **Pay Mercado Pago in Argentina without a DNI:** Verify with a passport and scan supported Mercado Pago merchant QR codes (MODO and Cuenta DNI are not supported). $0 Peanut fee; final ARS/USD rate locks before you confirm. See https://peanut.me/qr-payments/argentina
 - **The Peanut Card:** Virtual Visa card issued by Third National (program managed by Rain; Rain is not a bank). Requires identity verification (18+) and separate approval; $0 issuance/monthly fee, 1% Visa ISA on non-USD purchases. Separate program and fee schedule from Peanut's no-KYC crypto features. See https://peanut.me/peanut-card

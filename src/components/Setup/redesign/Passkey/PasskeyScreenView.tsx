@@ -12,6 +12,7 @@ import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
 import type { SignupPasskey } from '@/features/setup/useSignupPasskey'
 import { useBackHandler } from '@/hooks/useBackHandler'
+import { DeviceType } from '@/hooks/useGetDeviceType'
 import { useSetupFlow } from '@/hooks/useSetupFlow'
 import { notifyHaptic } from '@/utils/haptics'
 import { setPasskeyStepState, setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
@@ -33,7 +34,12 @@ const LEAD = `${SETUP_LEAD_CLASS} text-pretty`
 /** Copy keys under `setupRedesign.passkey` for each full failure screen; `settings` puts Open settings first. */
 type FailureCopy = { title: string; lead: string; steps?: readonly string[]; settings?: boolean; titleClass?: string }
 const FAILURE_COPY: Partial<Record<PasskeyScreenState, FailureCopy>> = {
-    'failed-android': { title: 'failedTitle', lead: 'failedLead', steps: ['android1', 'android2', 'android3'] },
+    'failed-android': {
+        title: 'failedTitle',
+        lead: 'failedLead',
+        steps: ['android1', 'android2', 'android3'],
+        settings: true,
+    },
     'failed-ios': { title: 'failedTitle', lead: 'failedLead', steps: ['ios1', 'ios2', 'ios3'] },
     'second-cancel': {
         title: 'secondCancelTitle',
@@ -82,12 +88,15 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
             ? t('passkey.cancelled')
             : (passkey.inlineError ?? passkey.preflightWarning)
 
-    // dev Views/Passkey.tsx: one `passkey_help:open` per opening, for the full screens and the drawer alike
-    const helpWasOpen = useRef(false)
+    // One `open` per opening, for the full screens and the drawer alike. The value names the screen; the drawer
+    // shows over the default state, so it sends its help reason.
+    const openHelp = failed || cannot ? state : helpDrawer ? (passkey.helpReason ?? state) : null
+    const lastOpenHelp = useRef<string | null>(null)
     useEffect(() => {
-        if (passkey.isHelpOpen && !helpWasOpen.current) track('passkey_help', 'open')
-        helpWasOpen.current = passkey.isHelpOpen
-    }, [passkey.isHelpOpen, track])
+        if (openHelp && openHelp !== lastOpenHelp.current)
+            track(cannot ? 'passkey_provider' : 'passkey_help', 'open', openHelp)
+        lastOpenHelp.current = openHelp
+    }, [openHelp, cannot, track])
 
     useEffect(() => {
         if (state === 'error-inline' || state === 'taken' || failed || cannot) notifyHaptic('error')
@@ -145,6 +154,9 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
         <PasskeySupportLine
             onSupport={() => track(failed ? 'passkey_help_support' : 'passkey_provider_support', 'tap')}
         />
+    )
+    const googlePasswordManagerSteps = (
+        <PasskeySteps steps={[t('passkey.cannot1'), t('passkey.cannot2')]} firstDelay={0.2} />
     )
     const retryButton = { label: t('common.retry'), icon: 'retry' as const, onClick: retry, testId: 'passkey-retry' }
 
@@ -206,7 +218,7 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
     } else if (failed) {
         const copy = FAILURE_COPY[state] as FailureCopy
         const passkeyText = (key: string) => t(`passkey.${key}` as Parameters<typeof t>[0])
-        // The pre-check screens send the person to Settings first; Try again checks the phone once more.
+        // These fail until the phone's settings change, so Settings goes first; Try again checks the phone once more.
         const footer: SetupScreenProps['footer'] = copy.settings
             ? {
                   primary: {
@@ -218,6 +230,7 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
                       testId: 'passkey-open-settings',
                   },
                   secondary: retryButton,
+                  below: support,
               }
             : { primary: retryButton, slot: support }
         screen = {
@@ -260,7 +273,7 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
             },
         }
         // dev dropped the "browser didn't open" box (TASK-24967); a failed open goes to Sentry, the buttons stay
-        body = <PasskeySteps steps={[t('passkey.cannot1'), t('passkey.cannot2')]} firstDelay={0.2} />
+        body = googlePasswordManagerSteps
     } else if (state === 'cannot-create-other') {
         screen = {
             stage: sm ? 'compact' : 'std',
@@ -270,7 +283,13 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
             art: <PasskeyFailureArt state={state} />,
             footer: { primary: retryButton, slot: support },
         }
-        body = <p className={LEAD}>{t('passkey.cannotOther')}</p>
+        // the steps name Android's own Settings page, so an iPhone or a computer keeps the general line
+        body =
+            passkey.deviceType === DeviceType.ANDROID ? (
+                googlePasswordManagerSteps
+            ) : (
+                <p className={LEAD}>{t('passkey.cannotOther')}</p>
+            )
     } else {
         screen = {
             stage: 'std',

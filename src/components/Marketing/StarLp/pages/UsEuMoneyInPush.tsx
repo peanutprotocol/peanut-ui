@@ -1,4 +1,7 @@
+'use client'
+
 import Logo from '@/assets/brand/logo.svg'
+import { useFreshStarLpFxRate } from '@/components/Marketing/StarLp/useFreshStarLpFx'
 import { UsEuAppLink } from './UsEuAppLink'
 import { US_EU_EUR_IN } from './usEuAccounts.consts'
 import type { UsEuFxProps } from './usEuAccounts.types'
@@ -13,7 +16,7 @@ import { usEuMoneyInBody } from './usEuAccounts.utils'
  * app: the accounts screen the CTAs lead to.
  */
 export function UsEuMoneyInPush({ eurUsd }: UsEuFxProps) {
-    const body = usEuMoneyInBody(US_EU_EUR_IN, eurUsd)
+    const body = usEuMoneyInBody(US_EU_EUR_IN, useFreshStarLpFxRate(eurUsd))
     return (
         <UsEuAppLink className="star-lp-own-entrance star-lp-push-drop block">
             <div

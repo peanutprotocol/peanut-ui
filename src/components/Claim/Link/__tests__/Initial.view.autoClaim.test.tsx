@@ -236,7 +236,6 @@ const baseProps = {
     recipientType: 'address',
     setRecipientType: jest.fn(),
     setOfframpForm: jest.fn(),
-    setUserType: jest.fn(),
     setInitialKYCStep: jest.fn(),
 } as unknown as IClaimScreenProps
 
