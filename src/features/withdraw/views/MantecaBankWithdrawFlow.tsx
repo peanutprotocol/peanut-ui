@@ -908,7 +908,8 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
             limitsValidation.isLoading ||
             limitsValidation.isBlocking
         ) {
-            // a limit that changed on review, or a refreshed quote: the amount step says why
+            // A limit that changed on review, or a refreshed quote: the amount step says why.
+            // Nothing is signed or sent yet, so no pay guard is held.
             if (limitsValidation.isBlocking && withdrawInitRequest) {
                 setOverLimitQuote({ request: withdrawInitRequest, lock: priceLock })
             }

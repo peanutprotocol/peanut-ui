@@ -240,6 +240,7 @@ type InputStepProps = {
     error?: string | null
     providerFinePrint?: React.ReactElement<{ providerId: string }>
     submitLabel?: string
+    flowErrorAction?: { label: string; onClick: () => void }
 }
 let lastInputStepProps: InputStepProps | null = null
 jest.mock('@/components/AddMoney/components/InputAmountStep', () => ({
