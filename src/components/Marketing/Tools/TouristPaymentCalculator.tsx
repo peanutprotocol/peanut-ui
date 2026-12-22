@@ -24,18 +24,17 @@ export type TouristPaymentCalculatorProps = {
     locale?: ToolLocale
     subtitle?: string
     liveRate: number | null
-    fallbackRate: number
     qrPageHref: string
     guideHref: string
 } & (
     | {
           localCurrencyCode: 'ARS'
-          hideCardComparison?: false
+          /** Without both live rates there is no comparison, and never a static ARS rate (product/pricing.md). */
           liveCardRate: number | null
       }
     | {
           localCurrencyCode: 'BRL'
-          hideCardComparison: true
+          fallbackRate: number
       }
 )
 
@@ -125,19 +124,8 @@ function LocalAmountInput({
     )
 }
 
-function ArgentinaComparison({
-    result,
-    live,
-    assumedFeePct,
-    copy,
-}: {
-    result: TouristCalculatorResult
-    live: boolean
-    assumedFeePct: number
-    copy: TouristCalculatorCopy
-}) {
-    const isSaving = result.valid && result.usdDifference >= 0.005
-    const showBest = live && isSaving
+function ArgentinaComparison({ result, copy }: { result: TouristCalculatorResult; copy: TouristCalculatorCopy }) {
+    const showBest = result.valid && result.usdDifference >= 0.005
     const isCardCheaper = result.valid && result.usdDifference <= -0.005
     const difference = formatAmountNumber(Math.abs(result.usdDifference))
     const pct =
@@ -182,9 +170,7 @@ function ArgentinaComparison({
                     <span className="mt-1 text-heading-xs text-foreground-secondary tabular-nums xs:text-heading-s">
                         {result.valid ? `$${formatAmountNumber(cardCost)}` : '—'}
                     </span>
-                    <span className="mt-1 text-body-xs text-foreground-secondary">
-                        {live ? copy.cardLiveNote : copy.cardHypotheticalNote(assumedFeePct)}
-                    </span>
+                    <span className="mt-1 text-body-xs text-foreground-secondary">{copy.cardLiveNote}</span>
                 </div>
             </div>
 
@@ -202,15 +188,7 @@ function ArgentinaComparison({
                     </div>
                 ) : (
                     <div className="mt-3 rounded-card border border-border-default bg-background-page px-4 py-3 text-body-m-semibold text-foreground-primary tabular-nums">
-                        {!live
-                            ? isSaving
-                                ? copy.hypotheticalCardMore(difference)
-                                : isCardCheaper
-                                  ? copy.hypotheticalCardLess(difference)
-                                  : copy.bothCostSame
-                            : isCardCheaper
-                              ? copy.yourCardLess(difference)
-                              : copy.bothCostSame}
+                        {isCardCheaper ? copy.yourCardLess(difference) : copy.bothCostSame}
                     </div>
                 )
             ) : (
@@ -222,14 +200,22 @@ function ArgentinaComparison({
     )
 }
 
-function BrazilPixCost({ result, copy }: { result: TouristCalculatorResult; copy: TouristCalculatorCopy }) {
+function PeanutOnlyCost({
+    result,
+    note,
+    copy,
+}: {
+    result: TouristCalculatorResult
+    note: string
+    copy: TouristCalculatorCopy
+}) {
     return (
         <div className="mt-3 flex items-center justify-between gap-4 rounded-card border-2 border-border-default bg-background-badge-success px-4 py-4 shadow-4">
             <div className="flex min-w-0 items-center gap-3">
                 <Icon name="qr-code" size={24} className="shrink-0 text-foreground-primary" />
                 <div className="min-w-0">
                     <p className="text-body-m-semibold text-foreground-primary">{copy.withPeanut}</p>
-                    <p className="text-body-xs text-foreground-secondary">{copy.brlPeanutNote}</p>
+                    <p className="text-body-xs text-foreground-secondary">{note}</p>
                 </div>
             </div>
             <span className="shrink-0 text-heading-m text-foreground-primary tabular-nums">
@@ -285,12 +271,13 @@ function NarrativePills({
 }
 
 export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
-    const { localCurrencyCode, liveRate, fallbackRate, hideCardComparison, locale = 'en' } = props
+    const { localCurrencyCode, liveRate, locale = 'en' } = props
     const { flag, ground, presets, defaultAmount } = DESTINATIONS[localCurrencyCode]
     const copy = localCurrencyCode === 'BRL' ? BRAZIL_CALCULATOR_COPY[locale] : ARGENTINA_CALCULATOR_COPY[locale]
     const localLocale = decimalCommaLocale(localCurrencyCode)
     const isLive = liveRate !== null
-    const liveCardRate = hideCardComparison ? null : props.liveCardRate
+    const fallbackRate = props.localCurrencyCode === 'BRL' ? props.fallbackRate : null
+    const liveCardRate = props.localCurrencyCode === 'ARS' ? props.liveCardRate : null
     const hasLiveCardRate = liveCardRate !== null && Number.isFinite(liveCardRate) && liveCardRate > 0
     const isLiveComparison = isLive && hasLiveCardRate
 
@@ -298,25 +285,25 @@ export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
         {
             mode: parseAsStringLiteral(MODES).withDefault('local'),
             amount: parseAsAmount.withDefault(defaultAmount),
-            cardFee: parseAsFloat.withDefault(isLiveComparison ? 0 : 3),
-            cardGap: parseAsFloat.withDefault(0),
-            customRate: parseAsFloat.withDefault(fallbackRate),
+            cardFee: parseAsFloat.withDefault(0),
+            customRate: parseAsFloat,
         },
         { shallow: true }
     )
     const [draft, setDraft] = useState<string | null>(null)
     const [mark, setMark] = useState<DecimalMark>(',')
 
-    const activeRate =
-        liveRate ?? (Number.isFinite(state.customRate) && state.customRate > 0 ? state.customRate : fallbackRate)
+    const customRate =
+        state.customRate !== null && Number.isFinite(state.customRate) && state.customRate > 0 ? state.customRate : null
+    // Null only for ARS without a live rate: then the page prints no rate and no dollar cost.
+    const activeRate = liveRate ?? (fallbackRate === null ? null : (customRate ?? fallbackRate))
     const fee = clampNumber(state.cardFee, 0, 10)
-    const gap = clampNumber(state.cardGap, 0, 12)
     const result = calculateTouristPaymentComparison({
         amount: Number(state.amount),
         mode: state.mode,
-        peanutRate: activeRate,
+        peanutRate: activeRate ?? 0,
         cardFxFeePct: fee,
-        cardRateGapPct: gap,
+        cardRateGapPct: 0,
         liveCardRate: isLiveComparison ? liveCardRate : null,
     })
 
@@ -333,7 +320,9 @@ export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
                 : copy.leadFallback
             : livePeanutBeatsCard && copy.leadBeatsCard
               ? copy.leadBeatsCard
-              : copy.leadFallback)
+              : isLiveComparison
+                ? copy.leadLive
+                : copy.leadFallback)
 
     const thirdStep =
         localCurrencyCode === 'BRL'
@@ -363,7 +352,11 @@ export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
                     <Card shadowSize="8" className="rounded-card border-2 p-4 sm:p-6">
                         <LocalAmountInput
                             currency={localCurrencyCode}
-                            amount={result.peanutLocalAmount}
+                            amount={
+                                activeRate === null && state.mode === 'local'
+                                    ? Number(state.amount)
+                                    : result.peanutLocalAmount
+                            }
                             draft={draft}
                             setDraft={setDraft}
                             mark={mark}
@@ -398,8 +391,9 @@ export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
                         </div>
 
                         <p className="mt-3 text-body-s text-foreground-secondary tabular-nums">
-                            {isLive ? '' : copy.indicativePrefix}1 USD = {formatFiatRate(activeRate, localLocale)}{' '}
-                            {localCurrencyCode}
+                            {activeRate === null
+                                ? copy.rateUnavailable
+                                : `${isLive ? '' : copy.indicativePrefix}1 USD = ${formatFiatRate(activeRate, localLocale)} ${localCurrencyCode}`}
                         </p>
 
                         <div role="status" aria-atomic="true" className="mt-4">
@@ -413,13 +407,12 @@ export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
                                 </span>
                             )}
                             <p className="text-label-l text-foreground-primary">{copy.whatItCostsYou}</p>
-                            {hideCardComparison ? (
-                                <BrazilPixCost result={result} copy={copy} />
+                            {isLiveComparison ? (
+                                <ArgentinaComparison result={result} copy={copy} />
                             ) : (
-                                <ArgentinaComparison
+                                <PeanutOnlyCost
                                     result={result}
-                                    live={isLiveComparison}
-                                    assumedFeePct={fee}
+                                    note={localCurrencyCode === 'BRL' ? copy.brlPeanutNote : copy.arsPeanutNote}
                                     copy={copy}
                                 />
                             )}
@@ -432,22 +425,14 @@ export function TouristPaymentCalculator(props: TouristPaymentCalculatorProps) {
                         </div>
 
                         <div className="mt-4 text-body-xs text-foreground-secondary">
-                            {hideCardComparison ? (
-                                <>
-                                    <p>{isLive ? copy.brlFooterLive : copy.brlFooterFallback}</p>
-                                    <p>{copy.footerCheckApp}</p>
-                                </>
-                            ) : isLiveComparison ? (
-                                <>
-                                    <p>{copy.arsFooterLive}</p>
-                                    <p>{copy.footerCheckApp}</p>
-                                </>
+                            {isLiveComparison ? (
+                                <p>{copy.arsFooterLive}</p>
+                            ) : isLive ? (
+                                <p>{copy.footerLive}</p>
                             ) : (
-                                <>
-                                    <p>{copy.arsFooterFallback(isLive, gap, fee)}</p>
-                                    <p>{copy.footerCheckApp}</p>
-                                </>
+                                activeRate !== null && <p>{copy.brlFooterFallback}</p>
                             )}
+                            <p>{copy.footerCheckApp}</p>
                         </div>
                     </Card>
                 }

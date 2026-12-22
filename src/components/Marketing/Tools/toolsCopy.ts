@@ -25,6 +25,8 @@ export interface TouristCalculatorCopy {
     ifYouSpend: string
     amountAriaLabel: (currency: 'ARS' | 'BRL') => string
     indicativePrefix: string
+    /** Replaces the rate line when there is no live rate and no number may be shown. */
+    rateUnavailable: string
     srSummary: (usd: string, local: string, currency: 'ARS' | 'BRL') => string
     whatItCostsYou: string
     bestBadge: string
@@ -34,19 +36,15 @@ export interface TouristCalculatorCopy {
     vsLabel: string
     withYourCard: string
     cardLiveNote: string
-    cardHypotheticalNote: (feePct: number) => string
     youSave: (diff: string) => string
     pctLess: (pct: string) => string
-    hypotheticalCardMore: (diff: string) => string
-    hypotheticalCardLess: (diff: string) => string
     yourCardLess: (diff: string) => string
     bothCostSame: string
     enterAmountToCompare: string
     ctaLabel: string
-    brlFooterLive: string
+    footerLive: string
     brlFooterFallback: string
     arsFooterLive: string
-    arsFooterFallback: (isLive: boolean, gap: number, fee: number) => string
     footerCheckApp: string
     navAriaLabel: string
     qrGuideLabel: string
@@ -246,7 +244,7 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         country: 'Argentina',
         headlineLines: ['Pay like a local', 'in Argentina.'],
         leadLive: 'Scan QR codes with Peanut and compare with your card.',
-        leadFallback: 'Scan QR codes with Peanut and compare with your card.',
+        leadFallback: 'Scan QR codes with Peanut and pay from your dollars.',
         leadBeatsCard: 'Scan QR codes with Peanut and pay less than with your card.',
         firstStep: 'Scan QR',
         secondStep: 'Pay in dollars',
@@ -255,6 +253,7 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         ifYouSpend: 'If you spend',
         amountAriaLabel: (currency) => `Amount in ${currency}`,
         indicativePrefix: 'Indicative · ',
+        rateUnavailable: 'The live rate is unavailable right now.',
         srSummary: (usd, local, currency) => `With Peanut you pay $${usd} USD for ${local} ${currency}.`,
         whatItCostsYou: 'What it costs you',
         bestBadge: 'Best',
@@ -264,20 +263,15 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         vsLabel: 'vs',
         withYourCard: 'With your card',
         cardLiveNote: 'Visa or Mastercard',
-        cardHypotheticalNote: (feePct) => `Hypothetical · ${feePct}% fee`,
         youSave: (diff) => `You save $${diff}`,
         pctLess: (pct) => `${pct}% less`,
-        hypotheticalCardMore: (diff) => `Hypothetical card costs $${diff} more`,
-        hypotheticalCardLess: (diff) => `Hypothetical card costs $${diff} less`,
         yourCardLess: (diff) => `Your card costs $${diff} less`,
         bothCostSame: 'Both cost about the same',
         enterAmountToCompare: 'Enter an amount to compare',
         ctaLabel: 'Get Peanut',
-        brlFooterLive: 'Rates updated today.',
+        footerLive: 'Rates updated today.',
         brlFooterFallback: 'Indicative rate only.',
         arsFooterLive: 'Rates updated today. Card rates and fees vary.',
-        arsFooterFallback: (isLive, gap, fee) =>
-            `${isLive ? 'Peanut rate updated today.' : 'Indicative rates.'} Card rates and fees vary. Example assumes ${gap > 0 ? `${gap}% spread and ` : ''}${fee}% card fee.`,
         footerCheckApp: 'Check the final amount in the app before you pay.',
         navAriaLabel: 'Argentina payment guides',
         qrGuideLabel: 'How QR payments work',
@@ -305,7 +299,7 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         country: 'Argentina',
         headlineLines: ['Paga como local', 'en Argentina.'],
         leadLive: 'Escanea códigos QR con Peanut y compara con tu tarjeta.',
-        leadFallback: 'Escanea códigos QR con Peanut y compara con tu tarjeta.',
+        leadFallback: 'Escanea códigos QR con Peanut y paga con tus dólares.',
         leadBeatsCard: 'Escanea códigos QR con Peanut y paga menos que con tu tarjeta.',
         firstStep: 'Escanea el QR',
         secondStep: 'Paga en dólares',
@@ -314,6 +308,7 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         ifYouSpend: 'Si gastas',
         amountAriaLabel: (currency) => `Monto en ${currency}`,
         indicativePrefix: 'Indicativa · ',
+        rateUnavailable: 'La cotización en vivo no está disponible en este momento.',
         srSummary: (usd, local, currency) => `Con Peanut pagas $${usd} USD por ${local} ${currency}.`,
         whatItCostsYou: 'Cuánto te cuesta',
         bestBadge: 'Mejor',
@@ -323,20 +318,15 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         vsLabel: 'vs',
         withYourCard: 'Con tu tarjeta',
         cardLiveNote: 'Visa o Mastercard',
-        cardHypotheticalNote: (feePct) => `Hipotético · ${feePct}% comisión`,
         youSave: (diff) => `Ahorras $${diff}`,
         pctLess: (pct) => `${pct}% menos`,
-        hypotheticalCardMore: (diff) => `La tarjeta hipotética cuesta $${diff} más`,
-        hypotheticalCardLess: (diff) => `La tarjeta hipotética cuesta $${diff} menos`,
         yourCardLess: (diff) => `Tu tarjeta cuesta $${diff} menos`,
         bothCostSame: 'Ambos cuestan casi lo mismo',
         enterAmountToCompare: 'Ingresa un monto para comparar',
         ctaLabel: 'Obtener Peanut',
-        brlFooterLive: 'Cotizaciones actualizadas hoy.',
+        footerLive: 'Cotizaciones actualizadas hoy.',
         brlFooterFallback: 'Solo cotización indicativa.',
         arsFooterLive: 'Cotizaciones actualizadas hoy. Las tasas y comisiones de tarjeta varían.',
-        arsFooterFallback: (isLive, gap, fee) =>
-            `${isLive ? 'Cotización de Peanut actualizada hoy.' : 'Cotizaciones indicativas.'} Las tasas y comisiones de tarjeta varían. El ejemplo asume ${gap > 0 ? `${gap}% de brecha y ` : ''}${fee}% de comisión de tarjeta.`,
         footerCheckApp: 'Revisa el monto final en la app antes de pagar.',
         navAriaLabel: 'Guías de pago en Argentina',
         qrGuideLabel: 'Cómo funcionan los pagos con QR',
@@ -364,7 +354,7 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         country: 'Argentina',
         headlineLines: ['Pagá como local', 'en Argentina.'],
         leadLive: 'Escaneá códigos QR con Peanut y compará con tu tarjeta.',
-        leadFallback: 'Escaneá códigos QR con Peanut y compará con tu tarjeta.',
+        leadFallback: 'Escaneá códigos QR con Peanut y pagá con tus dólares.',
         leadBeatsCard: 'Escaneá códigos QR con Peanut y pagá menos que con tu tarjeta.',
         firstStep: 'Escaneá el QR',
         secondStep: 'Pagá en dólares',
@@ -373,6 +363,7 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         ifYouSpend: 'Si gastás',
         amountAriaLabel: (currency) => `Monto en ${currency}`,
         indicativePrefix: 'Indicativa · ',
+        rateUnavailable: 'La cotización en vivo no está disponible en este momento.',
         srSummary: (usd, local, currency) => `Con Peanut pagás $${usd} USD por ${local} ${currency}.`,
         whatItCostsYou: 'Cuánto te sale',
         bestBadge: 'Mejor',
@@ -382,20 +373,15 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         vsLabel: 'vs',
         withYourCard: 'Con tu tarjeta',
         cardLiveNote: 'Visa o Mastercard',
-        cardHypotheticalNote: (feePct) => `Hipotético · ${feePct}% comisión`,
         youSave: (diff) => `Ahorrás $${diff}`,
         pctLess: (pct) => `${pct}% menos`,
-        hypotheticalCardMore: (diff) => `La tarjeta hipotética sale $${diff} más`,
-        hypotheticalCardLess: (diff) => `La tarjeta hipotética sale $${diff} menos`,
         yourCardLess: (diff) => `Tu tarjeta sale $${diff} menos`,
         bothCostSame: 'Ambos salen casi lo mismo',
         enterAmountToCompare: 'Ingresá un monto para comparar',
         ctaLabel: 'Descargar Peanut',
-        brlFooterLive: 'Cotizaciones actualizadas hoy.',
+        footerLive: 'Cotizaciones actualizadas hoy.',
         brlFooterFallback: 'Solo cotización indicativa.',
         arsFooterLive: 'Cotizaciones actualizadas hoy. Las tasas y comisiones de tarjeta varían.',
-        arsFooterFallback: (isLive, gap, fee) =>
-            `${isLive ? 'Cotización de Peanut actualizada hoy.' : 'Cotizaciones indicativas.'} Las tasas y comisiones de tarjeta varían. El ejemplo asume ${gap > 0 ? `${gap}% de brecha y ` : ''}${fee}% de comisión de tarjeta.`,
         footerCheckApp: 'Revisá el monto final en la app antes de pagar.',
         navAriaLabel: 'Guías de pago en Argentina',
         qrGuideLabel: 'Cómo funcionan los pagos con QR',
@@ -423,7 +409,7 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         country: 'Argentina',
         headlineLines: ['Pague como local', 'na Argentina.'],
         leadLive: 'Escaneie códigos QR com o Peanut e compare com seu cartão.',
-        leadFallback: 'Escaneie códigos QR com o Peanut e compare com seu cartão.',
+        leadFallback: 'Escaneie códigos QR com o Peanut e pague com seus dólares.',
         leadBeatsCard: 'Escaneie códigos QR com o Peanut e pague menos que no seu cartão.',
         firstStep: 'Escaneie o QR',
         secondStep: 'Pague em dólares',
@@ -432,6 +418,7 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         ifYouSpend: 'Se você gastar',
         amountAriaLabel: (currency) => `Valor em ${currency}`,
         indicativePrefix: 'Indicativa · ',
+        rateUnavailable: 'A cotação ao vivo não está disponível no momento.',
         srSummary: (usd, local, currency) => `Com o Peanut você paga $${usd} USD por ${local} ${currency}.`,
         whatItCostsYou: 'Quanto custa para você',
         bestBadge: 'Melhor',
@@ -441,20 +428,15 @@ export const ARGENTINA_CALCULATOR_COPY: Record<ToolLocale, TouristCalculatorCopy
         vsLabel: 'vs',
         withYourCard: 'Com seu cartão',
         cardLiveNote: 'Visa ou Mastercard',
-        cardHypotheticalNote: (feePct) => `Hipotético · taxa de ${feePct}%`,
         youSave: (diff) => `Você economiza $${diff}`,
         pctLess: (pct) => `${pct}% menos`,
-        hypotheticalCardMore: (diff) => `O cartão hipotético custa $${diff} a mais`,
-        hypotheticalCardLess: (diff) => `O cartão hipotético custa $${diff} a menos`,
         yourCardLess: (diff) => `Seu cartão custa $${diff} a menos`,
         bothCostSame: 'Os dois custam quase o mesmo',
         enterAmountToCompare: 'Digite um valor para comparar',
         ctaLabel: 'Baixar Peanut',
-        brlFooterLive: 'Cotações atualizadas hoje.',
+        footerLive: 'Cotações atualizadas hoje.',
         brlFooterFallback: 'Apenas cotação indicativa.',
         arsFooterLive: 'Cotações atualizadas hoje. As taxas e tarifas do cartão variam.',
-        arsFooterFallback: (isLive, gap, fee) =>
-            `${isLive ? 'Cotação do Peanut atualizada hoje.' : 'Cotações indicativas.'} As taxas e tarifas do cartão variam. O exemplo considera ${gap > 0 ? `spread de ${gap}% e ` : ''}tarifa de ${fee}% no cartão.`,
         footerCheckApp: 'Confira o valor final no app antes de pagar.',
         navAriaLabel: 'Guias de pagamento na Argentina',
         qrGuideLabel: 'Como funcionam os pagamentos por QR',

@@ -60,7 +60,6 @@ export async function BrazilPixTouristCalculatorView({ locale }: { locale: ToolL
                     subtitle={liveRate !== null ? copy.leadLive : copy.leadFallback}
                     liveRate={liveRate}
                     fallbackRate={5.8}
-                    hideCardComparison
                     qrPageHref="/qr-payments/brazil?utm_medium=content&utm_source=tools&utm_campaign=brazil-pix-calculator&utm_content=calc"
                     guideHref={`/${locale}/help/pix-without-cpf`}
                 />

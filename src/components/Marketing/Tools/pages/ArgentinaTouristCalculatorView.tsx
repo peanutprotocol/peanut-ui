@@ -3,6 +3,7 @@ import { JsonLd } from '@/components/Marketing/JsonLd'
 import { StarLpFaq } from '@/components/Marketing/StarLp/StarLpFaq'
 import { StarLpPage } from '@/components/Marketing/StarLp/StarLpPage'
 import { fetchUsdArsCardRate, fetchUsdArsRate } from '@/components/Marketing/StarLp/starLpFx'
+import { STAR_LP_FX_LIVE_MAX_AGE_MS } from '@/components/Marketing/StarLp/starLpFx.utils'
 import { TouristPaymentCalculator } from '@/components/Marketing/Tools/TouristPaymentCalculator'
 import { ARGENTINA_CALCULATOR_COPY, TOOL_METADATA_COPY } from '@/components/Marketing/Tools/toolsCopy'
 import { BASE_URL } from '@/constants/general.consts'
@@ -12,7 +13,10 @@ import { toolPath, type ToolLocale } from '@/lib/seo/tools'
 const SLUG = 'argentina-tourist-payment-calculator' as const
 
 export async function ArgentinaTouristCalculatorView({ locale }: { locale: ToolLocale }) {
-    const [reading, cardRate] = await Promise.all([fetchUsdArsRate(), fetchUsdArsCardRate()])
+    const [reading, cardReading] = await Promise.all([fetchUsdArsRate(), fetchUsdArsCardRate()])
+    // In an outage fetchUsdArsCardRate returns a snapshot that can be hours old. Only a live one may be compared.
+    const cardRate =
+        cardReading && Date.now() - Date.parse(cardReading.fetchedAt) <= STAR_LP_FX_LIVE_MAX_AGE_MS ? cardReading : null
     const liveRate = (reading.tier === 'live' ? (reading.quote?.rate ?? null) : null) ?? cardRate?.peanutRate ?? null
 
     const copy = ARGENTINA_CALCULATOR_COPY[locale]
@@ -58,7 +62,6 @@ export async function ArgentinaTouristCalculatorView({ locale }: { locale: ToolL
                     locale={locale}
                     localCurrencyCode="ARS"
                     liveRate={liveRate}
-                    fallbackRate={1200}
                     liveCardRate={cardRate?.rate ?? null}
                     qrPageHref="/qr-payments/argentina?utm_medium=content&utm_source=tools&utm_campaign=argentina-tourist-calculator&utm_content=calc"
                     guideHref={`/${locale}/help/mercadopago-without-dni`}
