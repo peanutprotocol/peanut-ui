@@ -780,6 +780,12 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     )
                     return
                 }
+                if (result.code === API_ERROR_CODES.MANTECA_SOURCE_OVER_MONTHLY_CAP) {
+                    // the locked rate or a payment made since put it over; fresh limits bring back the limit card
+                    void refetchLimits()
+                    setErrorMessage(t('errors.overRemainingLimit'))
+                    return
+                }
                 setErrorMessage(
                     result.code === API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE
                         ? tErrors('transferTemporarilyUnavailable')
@@ -842,6 +848,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         validateSubmissionAmount,
         destinationConfirmed,
         handleMantecaError,
+        refetchLimits,
         accountRejected,
         balance,
         balanceErrorMessage,

@@ -1940,8 +1940,8 @@
             "genericDecode": "We could not decode this particular QR code. Please ask the Merchant if they can generate a Mercado Pago QR",
             "providerIssues": "We are currently experiencing issues with {method} payments. We are working to fix it as soon as possible",
             "connectionLost": "Your device seems to be offline. Check your connection and scan again. Nothing has been charged.",
-            "monthlyCapReached": "This payment is over your remaining monthly limit, which is shared across deposits, withdrawals and QR payments. Try a smaller amount, or contact support to raise your limit.",
-            "monthlyCapReachedFixedAmount": "This charge is over your remaining monthly limit, which is shared across deposits, withdrawals and QR payments. Ask for a smaller charge, or contact support to raise your limit.",
+            "monthlyCapReached": "This payment is over your remaining limit, which is shared across deposits, withdrawals and QR payments. Try a smaller amount, or contact support to raise your limit.",
+            "monthlyCapReachedFixedAmount": "This charge is over your remaining limit, which is shared across deposits, withdrawals and QR payments. Ask for a smaller charge, or contact support to raise your limit.",
             "merchantNotAvailable": "We can't complete QR payments to this merchant right now. Try another payment method, or a different merchant.",
             "merchantNotAvailableTrySmaller": "We can't complete QR payments of this size to this merchant right now. Try a smaller amount, another payment method, or a different merchant.",
             "kycRequired": "Finish verifying your identity to pay with QR.",
@@ -2791,6 +2791,7 @@
             "enterAccountAddress": "Please enter your account address",
             "completeBankDetails": "Please complete the bank details",
             "lockRateFailed": "Couldn't lock exchange rate. Try again.",
+            "overRemainingLimit": "This is over your remaining limit. Try a smaller amount or contact support.",
             "confirmTransaction": "Please confirm the transaction.",
             "signFailed": "Could not sign the transaction.",
             "unexpected": "Withdraw failed unexpectedly. If problem persists contact support",
@@ -3782,7 +3783,7 @@
                 },
                 "proofOfAddress": {
                     "label": "Address",
-                    "title": "Recent proof",
+                    "title": "Proof of address",
                     "body": "A utility bill, bank statement, or official letter from the last 3 months showing your name and address. Not everyone is asked for it, and there is no way to add it later."
                 }
             },

@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import ActionModal, { type ActionModalButtonProps, type ActionModalTertiaryCta } from '@/components/Global/ActionModal'
 import CardFundingConsent from '@/components/Card/CardFundingConsent'
 import { findActiveCard } from '@/components/Card/cardState.utils'
+import { isCardRoute } from '@/constants/routes'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
 import { useCardFundingAccess } from '@/hooks/useCardFundingAccess'
 import { useRainFunding } from '@/hooks/wallet/useRainFunding'
@@ -72,6 +74,7 @@ export default function FundingSetupPrompt({ onActed, onSnoozed }: AskSurfacePro
     const tFunding = useTranslations('card.funding')
     const tCard = useTranslations('card.yourCard')
     const tCommon = useTranslations('common')
+    const onCardPage = isCardRoute(usePathname())
     const { overview } = useRainCardOverview()
     const card = findActiveCard(overview)
     const hasActiveCard = card?.status === 'ACTIVE'
@@ -257,13 +260,19 @@ export default function FundingSetupPrompt({ onActed, onSnoozed }: AskSurfacePro
                 },
     ]
     // Escape hatch after a failure or a stalled wait, so the non-dismissible
-    // modal never traps the user.
+    // modal never traps the user. On the Card page it shows at once, because the modal covers
+    // Freeze and PIN, and that skip holds for the Card page alone: a declined payment sends the user Home.
     const tertiaryCta: ActionModalTertiaryCta | undefined =
-        finishingReturn || errorForThisCard || stalled
+        finishingReturn || errorForThisCard || stalled || onCardPage
             ? {
                   text: tCommon('skipForNow'),
-                  disabled: busy,
+                  // waiting for the provider is no reason to keep Freeze and PIN covered; a submission is
+                  disabled: onCardPage ? isSubmitting : busy,
                   onClick: () => {
+                      if (onCardPage && cardId) {
+                          setFundingPromptHold(cardId, { skippedOnCardPage: true })
+                          return
+                      }
                       setDismissedFor(cardId)
                       onSnoozed(Date.now() + SKIP_MS)
                   },

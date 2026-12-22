@@ -26,6 +26,9 @@ import type { RainFundingError } from '@/utils/rain-funding.utils'
 
 const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: IntlWrapper })
 
+let mockPathname = '/home'
+jest.mock('next/navigation', () => ({ usePathname: () => mockPathname }))
+
 const AUTHORIZATION = 'I authorize transfers according to the Real-Time Funding Terms.'
 type Status = 'required' | 'migration_required' | 'pending' | 'ready' | 'temporarily_unavailable' | undefined
 
@@ -148,6 +151,7 @@ const boxes = () => screen.getAllByRole('checkbox') as HTMLInputElement[]
 const tickBoth = () => boxes().forEach((box) => fireEvent.click(box))
 
 beforeEach(() => {
+    mockPathname = '/home'
     jest.clearAllMocks()
     resetFundingPromptHoldsForTests()
     mockStatus = 'required'
@@ -464,6 +468,25 @@ describe('FundingSetupPrompt — card balance moves back after setup is confirme
             expect(description()).not.toHaveTextContent(/do not approve twice/i)
             expect(screen.getByRole('button', { name: 'Check status' })).toBeInTheDocument()
             expect(screen.getByText('Skip for now')).toBeInTheDocument()
+            expect(mockGrant).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            ['a pending grant', 'pending', false],
+            ['a withdrawal still confirming', 'temporarily_unavailable', true],
+        ] as const)('on the Card page %s can be skipped at once; Home keeps its wait', (_name, status, inFlight) => {
+            jest.useFakeTimers()
+            mockStatus = status
+            mockInFlight = inFlight
+            const home = render(<FundingSetupPrompt {...surfaceProps} />)
+            expect(screen.queryByText('Skip for now')).not.toBeInTheDocument()
+            home.unmount()
+
+            mockPathname = '/card'
+            render(<FundingSetupPrompt {...surfaceProps} />)
+            expect(screen.getByText('Skip for now')).toBeEnabled()
+            fireEvent.click(screen.getByText('Skip for now'))
+            expect(getFundingPromptHold('card-a').skippedOnCardPage).toBe(true)
             expect(mockGrant).not.toHaveBeenCalled()
         })
 
