@@ -12,6 +12,7 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { type Account } from '@/interfaces/interfaces'
 import type { EditableDestination } from '@/features/destinations/DestinationEditDrawer'
 
@@ -189,7 +190,7 @@ jest.mock('@/features/destinations/DestinationEditDrawer', () => ({
 }))
 const mockApiFetch = jest.fn()
 jest.mock('@/utils/api-fetch', () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }))
-const mockFetchUser = jest.fn()
+const mockFetchUser = jest.fn(async () => null)
 
 // address book: one saved Base entry so its taps can be asserted
 const mockSavedBaseAddress = {
@@ -302,11 +303,16 @@ let mockIsBankFromSend = false
 const mockOnExit = jest.fn()
 const mockOnMethodChosen = jest.fn()
 
+const queryWrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+)
+
 const renderView = (searchParams: Record<string, string> = {}) =>
     render(
         <NuqsTestingAdapter searchParams={searchParams}>
             <WithdrawMethodView pageTitle="Withdraw" onExit={mockOnExit} onMethodChosen={mockOnMethodChosen} />
-        </NuqsTestingAdapter>
+        </NuqsTestingAdapter>,
+        { wrapper: queryWrapper }
     )
 
 beforeEach(() => {
@@ -627,7 +633,8 @@ describe('WithdrawMethodView — the chooser drops a rail the user already picke
         render(
             <NuqsTestingAdapter onUrlUpdate={onUrlUpdate}>
                 <WithdrawMethodView pageTitle="Withdraw" onExit={mockOnExit} onMethodChosen={mockOnMethodChosen} />
-            </NuqsTestingAdapter>
+            </NuqsTestingAdapter>,
+            { wrapper: queryWrapper }
         )
         fireEvent.click(screen.getByTestId('hub-bank-row'))
 
@@ -688,7 +695,8 @@ describe('WithdrawMethodView — Withdraw → Crypto shows the address book firs
         render(
             <NuqsTestingAdapter searchParams={searchParams} hasMemory>
                 <WithdrawMethodView pageTitle="Withdraw" onExit={mockOnExit} onMethodChosen={mockOnMethodChosen} />
-            </NuqsTestingAdapter>
+            </NuqsTestingAdapter>,
+            { wrapper: queryWrapper }
         )
 
     it('Crypto on the full list, with saved addresses: the saved addresses, not the form', async () => {
