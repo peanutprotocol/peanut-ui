@@ -23,7 +23,7 @@ import { installCaptureSafeArea } from './capture-safe-area.mjs'
 import { localizedCaptureText } from './capture-copy.mjs'
 import { COPY_EVIDENCE_SCRIPT, COPY_RECORDER_MARKER, installCopyRecorder } from './copy-recorder.mjs'
 import { shownCopyKeys } from './copy-coverage.mjs'
-import { remoteOptimizedCaptureImage } from './capture-images.mjs'
+import { badgeArtCaptureImage, remoteOptimizedCaptureImage } from './capture-images.mjs'
 import {
     CAPTURE_STATIC_CSS,
     FIXTURE_BANNER_CANDIDATE_SELECTOR,
@@ -426,6 +426,8 @@ async function main() {
                             url.pathname.startsWith('/screen-capture-api/')
                         ) {
                             const path = url.pathname.replace(/^\/screen-capture-api/, '') + url.search
+                            const art = badgeArtCaptureImage(request.method(), path)
+                            if (art) return await route.fulfill({ status: 200, ...art })
                             try {
                                 const response = await answer(
                                     screen.fixture,

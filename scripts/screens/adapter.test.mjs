@@ -56,35 +56,6 @@ test('external paid-request keeps unknown endpoints and unsupported methods stri
     }
 })
 
-test('badge and avatar art gets a picture, and every other unmapped request stays missing', () => {
-    const output = execFileSync(
-        process.execPath,
-        [
-            '--import',
-            'tsx',
-            '--input-type=module',
-            '-e',
-            `
- import adapter from './scripts/screens/adapter.ts'; const {answer}=adapter;
- globalThis.fetch=()=>{throw new Error('Unexpected network request')};
- const values=[];
- for(const [path,method] of [
- ['/badges/art/og_v1.83d7265fb5b5.svg','GET'],['/badges/art/avatar-basic-frog.0123456789ab.webp','GET'],
- ['/badges/art/og_v1.83d7265fb5b5.svg','POST'],['/badges/art/','GET'],['/badges/art/list.json','GET'],['/not-a-fixture','GET'],
- ]) {
- try { const r=await answer('home',path,method); values.push([r.status,r.headers.get('content-type'),(await r.text()).startsWith('<svg')]); }
- catch(error) { values.push(error.message.split(':')[0]); }
- }
- console.log('RESULT:'+JSON.stringify(values));
- `,
-        ],
-        { encoding: 'utf8' }
-    )
-    const picture = [200, 'image/svg+xml', true]
-    const missing = 'Unmapped capture API'
-    assert.deepEqual(JSON.parse(output.split('RESULT:')[1]), [picture, picture, missing, missing, missing, missing])
-})
-
 test('no sample user reads as an unfinished sign-up, which the app sends to /setup', () => {
     const output = execFileSync(
         process.execPath,

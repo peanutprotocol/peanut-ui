@@ -35,3 +35,12 @@ export function remoteOptimizedCaptureImage(requestUrl, appOrigin) {
         return null
     }
 }
+
+// The app only renders badge and avatar art under this API path (badge.utils.ts, avatar.utils.ts).
+const BADGE_ART = /^\/badges\/art\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:svg|png|webp|avif)$/
+
+export function badgeArtCaptureImage(method, path) {
+    return method === 'GET' && BADGE_ART.test(path)
+        ? { contentType: 'image/svg+xml', body: REMOTE_IMAGE_PLACEHOLDER }
+        : null
+}

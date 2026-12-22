@@ -6,7 +6,6 @@ import { withFixtureFeatureReport, withFixtureRoutes } from '../../src/dev/fixtu
 import type { IUserProfile } from '../../src/interfaces/interfaces'
 import openapi from '../../src/types/api.openapi.json'
 import { exampleFor } from './openapi-example'
-import { REMOTE_IMAGE_PLACEHOLDER } from './capture-images.mjs'
 export const ADAPTER_VERSION = 'synthetic-api-v7'
 export function merge(base: unknown, patch: unknown): unknown {
     if (
@@ -27,9 +26,6 @@ function reply(method: string, status: number, data?: unknown): Response {
         ? new Response(null, { status })
         : Response.json(data, { status })
 }
-
-// The app only renders badge and avatar art under this path (badge.utils.ts, avatar.utils.ts).
-const BADGE_ART = /^\/badges\/art\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:svg|png|webp|avif)$/
 
 const unmapped = (error: unknown) => error instanceof Error && error.message.startsWith('Unmapped capture API:')
 
@@ -68,8 +64,6 @@ export async function answer(
     const state = FIXTURES[fixture]
     if (!state) throw new Error(`Unknown fixture ${fixture}`)
     method = method.toUpperCase()
-    if (method === 'GET' && BADGE_ART.test(path))
-        return new Response(REMOTE_IMAGE_PLACEHOLDER, { headers: { 'content-type': 'image/svg+xml' } })
     const key = `${method} ${path.split('?')[0].replace(/\/+$/, '')}`
     if (state.fails?.includes(key)) return reply(method, 500, { error: 'Synthetic failure' })
     const rejection = state.rejects?.[key]
