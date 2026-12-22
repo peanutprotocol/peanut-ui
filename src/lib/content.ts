@@ -188,7 +188,24 @@ function contentOwnerForPath(encodedSegments: string[], locale: Locale): string 
 // scripts/verify-content.ts (what links pass validation) stay in sync with
 // this resolver — /card drifted out of the verifier once already.
 // 'shhhhh' stays while older content still links it; it resolves to /peanut-card below.
-export const LOCALE_NEUTRAL_APP_ROUTES = new Set(['card', 'peanut-card', 'shhhhh', 'careers'])
+export const LOCALE_NEUTRAL_APP_ROUTES = new Set([
+    'card',
+    'peanut-card',
+    'shhhhh',
+    'careers',
+    'us-europe-accounts',
+    'request-links',
+    'self-custody',
+])
+
+const LOCALE_NEUTRAL_PREFIXES = new Set(['tools', 'qr-payments'])
+
+function isLocaleNeutralPath(segments: string[]): boolean {
+    if (segments.length === 0) return false
+    const first = decodedSegment(segments[0])
+    if (segments.length === 1 && LOCALE_NEUTRAL_APP_ROUTES.has(first)) return true
+    return segments.length >= 2 && LOCALE_NEUTRAL_PREFIXES.has(first)
+}
 
 function contentPathSegments(pathname: string): { segments: string[]; strippedLocale: string | null } {
     const segments = pathname.split('/').filter(Boolean)
@@ -219,8 +236,9 @@ export function resolveContentHref(href: string, locale: Locale): string {
         if (absoluteHref.origin !== PEANUT_PRODUCTION_ORIGIN) return href
 
         const { segments, strippedLocale } = contentPathSegments(absoluteHref.pathname)
-        if (segments.length === 1 && LOCALE_NEUTRAL_APP_ROUTES.has(decodedSegment(segments[0]))) {
-            return `${PEANUT_PRODUCTION_ORIGIN}${resolvePermanentRedirectPath(`/${segments[0]}`)}${absoluteHref.search}${absoluteHref.hash}`
+        if (isLocaleNeutralPath(segments)) {
+            const barePath = `/${segments.join('/')}`
+            return `${PEANUT_PRODUCTION_ORIGIN}${resolvePermanentRedirectPath(barePath)}${absoluteHref.search}${absoluteHref.hash}`
         }
         const owner = contentOwnerForPath(segments, locale)
         const targetLocale = owner ?? (strippedLocale === 'en' ? locale : null)
@@ -235,8 +253,9 @@ export function resolveContentHref(href: string, locale: Locale): string {
     const pathname = suffixIndex === -1 ? href : href.slice(0, suffixIndex)
     const suffix = suffixIndex === -1 ? '' : href.slice(suffixIndex)
     const { segments } = contentPathSegments(pathname)
-    if (segments.length === 1 && LOCALE_NEUTRAL_APP_ROUTES.has(decodedSegment(segments[0]))) {
-        return `${resolvePermanentRedirectPath(`/${segments[0]}`)}${suffix}`
+    if (isLocaleNeutralPath(segments)) {
+        const barePath = `/${segments.join('/')}`
+        return `${resolvePermanentRedirectPath(barePath)}${suffix}`
     }
 
     const owner = contentOwnerForPath(segments, locale)
