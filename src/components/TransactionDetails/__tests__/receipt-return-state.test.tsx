@@ -142,7 +142,9 @@ it('says the timing is up to the sender bank once the return has a reference', (
         { wrapper: IntlWrapper }
     )
     expect(
-        screen.getByText("The bank sent this payment back. When the money arrives depends on the sender's bank.")
+        screen.getByText(
+            "The bank sent this payment back. When the returned money shows up depends on the sender's bank."
+        )
     ).toBeInTheDocument()
 })
 

@@ -2993,7 +2993,7 @@
         "returnedReasonThirdParty": "It came from someone else's account, which this account does not accept.",
         "returnedReasonTooManyRecent": "Too many deposits arrived in a short time. Wait before sending the next one, and talk to support if it happens again.",
         "returnedReasonNameMismatch": "The name on the transfer did not match this account. Send it again with the exact name in the bank details.",
-        "returnedTiming": "{reason} When the money arrives depends on the sender's bank.",
+        "returnedTiming": "{reason} When the returned money shows up depends on the sender's bank.",
         "returnedStatus": "Returned",
         "awaitingTransferNote": "Send the bank transfer with the deposit message below. If you won’t send it, tap More actions, then Cancel deposit.",
         "verificationDepositNote": "Used to confirm your account. Not added to your balance.",
