@@ -274,6 +274,8 @@ import { formatCurrency } from '@/utils/general.utils'
 import { keccak256, stringToBytes } from 'viem'
 import { buildUsdcTransferCall } from '@/hooks/wallet/smartSpendPreparation'
 import { PEANUT_WALLET_CHAIN } from '@/constants/zerodev.consts'
+import { captureNetworkTriagedFailure } from '@/utils/network-triage'
+import { CeremonyTimeoutError } from '@/utils/passkeyCeremony.utils'
 import {
     forgetLegacyMantecaWithdrawMarkers,
     mantecaWithdrawIntent,
@@ -516,6 +518,54 @@ it('the review comes back once the chain proves nothing moved', async () => {
     expect(screen.getByRole('alert')).toHaveTextContent('payment.errors.paymentNotSent')
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
     expect(withdrawButton()).not.toBeDisabled()
+})
+
+it('a passkey timeout is reported and leaves Withdraw enabled: the next tap signs and submits once', async () => {
+    const timeout = new CeremonyTimeoutError(180_000)
+    mockSignSpend.mockRejectedValueOnce(timeout)
+    mockWithdrawWithSignedTx.mockResolvedValue({ data: {} })
+    await openReview()
+
+    fireEvent.click(withdrawButton())
+    await flush()
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(withdrawButton()).not.toBeDisabled()
+    expect(mockWithdrawWithSignedTx).not.toHaveBeenCalled()
+    expect(captureNetworkTriagedFailure).toHaveBeenCalledWith(timeout, {
+        tags: expect.objectContaining({ withdraw_step: 'sign' }),
+    })
+
+    fireEvent.click(withdrawButton())
+    await flush()
+
+    expect(mockSignSpend).toHaveBeenCalledTimes(2)
+    expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(1)
+})
+
+it.each(['PasskeyCleanupPendingError', 'PasskeyRequestSettlingError'])(
+    '%s says to try again, so Withdraw stays enabled',
+    async (name) => {
+        mockSignSpend.mockRejectedValueOnce(Object.assign(new Error('passkey'), { name }))
+        await openReview()
+
+        fireEvent.click(withdrawButton())
+        await flush()
+
+        expect(screen.getByRole('alert')).toBeInTheDocument()
+        expect(withdrawButton()).not.toBeDisabled()
+    }
+)
+
+it('a sign failure that a retry cannot fix still blocks Withdraw', async () => {
+    mockSignSpend.mockRejectedValueOnce(new Error('insufficient funds'))
+    await openReview()
+
+    fireEvent.click(withdrawButton())
+    await flush()
+
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(withdrawButton()).toBeDisabled()
 })
 
 it('two taps in one tick sign and submit one withdrawal', async () => {

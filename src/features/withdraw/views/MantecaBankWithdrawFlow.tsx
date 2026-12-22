@@ -38,7 +38,8 @@ import { useRainControllerRepair } from '@/hooks/wallet/useRainControllerRepair'
 import { useSignedSpendRecovery } from '@/hooks/wallet/useSignedSpendRecovery'
 import { useStaleSessionGuard } from '@/hooks/wallet/useStaleSessionGuard'
 import { SessionKeyGrantRequiredError } from '@/hooks/wallet/spendPreflight'
-import { friendlyError } from '@/utils/friendly-error.utils'
+import { friendlyError, type FriendlyErrorCode } from '@/utils/friendly-error.utils'
+import { isCeremonyTimeoutError } from '@/utils/webauthn.utils'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { resolveOfframpSpendRecipient } from '@/utils/manteca.utils'
 import { rainCentsToUsdcUnits, isAmountWithinBalance, parseUsdAmountToUnits } from '@/utils/balance.utils'
@@ -143,6 +144,21 @@ import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction
 import { estimatedTargetUsd } from '@/features/add-money/drawer/addMoneyDrawerPlan'
 import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
 import { spendableBalanceOffer } from '@/features/withdraw/amount-validation'
+
+/**
+ * Passkey failures whose copy tells the user to try again. They end the signature, before
+ * anything is ordered or sent, so Withdraw stays enabled for the next try. A failure after the
+ * submit never carries these codes: it goes to recovery (MantecaWithdrawRecovery.tla).
+ */
+const RETRYABLE_PASSKEY_CODES: ReadonlySet<string> = new Set<FriendlyErrorCode>([
+    'passkeyNotCompleted',
+    'passkeyVerificationIncomplete',
+    'passkeyAssociationUnavailable',
+    'passkeyDeviceLocked',
+    'passkeyBiometryRequired',
+    'passkeySettling',
+    'passkeyStillOpen',
+])
 
 /** The order a signed withdrawal pays: the card preparation when it has one, else the price lock. */
 const withdrawalOrderId = (artifact: SignedSpendArtifact, priceLockCode: string) =>
@@ -1038,8 +1054,9 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     // (backend wire code, or a user action). Network-layer
                     // failures are the exception: once `connectionLost` existed
                     // they classified HERE instead of genericSupport above, which
-                    // silently ended their Sentry reporting (TASK-21956).
-                    if (isNetworkLayerFailure(error)) {
+                    // silently ended their Sentry reporting (TASK-21956). A
+                    // passkey timeout is reported for the same reason.
+                    if (isNetworkLayerFailure(error) || isCeremonyTimeoutError(error)) {
                         void captureNetworkTriagedFailure(error, {
                             tags: { ...criticalFlowTags('withdraw-manteca'), withdraw_step: 'sign' },
                         })
@@ -1881,6 +1898,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                             (!!errorMessage &&
                                 errorCode !== 'balanceSettling' &&
                                 errorCode !== 'paymentNotSent' &&
+                                !(errorCode && RETRYABLE_PASSKEY_CODES.has(errorCode)) &&
                                 !requoteFailed) ||
                             isLoading ||
                             isLockingPrice ||
