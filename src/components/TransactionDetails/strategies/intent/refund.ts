@@ -24,15 +24,18 @@ export const refund: TransactionStrategy = (entry: HistoryEntry): TransactionStr
         return cardRefund(entry)
     }
 
-    // Manteca names the payer only on a refunded QR payment (the merchant or
-    // the PIX key); a returned bank withdrawal reads the literal 'Refund'. No
-    // other provider says what it refunded.
-    const payer = entry.extraData?.provider === 'MANTECA' ? entry.senderAccount?.identifier : undefined
+    // A refunded QR payment comes back from the merchant or the key, as a
+    // BANK_CBU payer. A returned Manteca bank withdrawal reads the literal
+    // 'Refund' there, and other refunds carry no bank payer. A payer with a
+    // fullName is a looked-up PIX key: that payment reads "Send" (see qrPay).
+    const payer = entry.senderAccount
+    const isQrRefund =
+        payer?.type === 'BANK_CBU' && !!payer.identifier && payer.identifier !== 'Refund' && !payer.fullName
 
     return {
         direction: 'receive',
         transactionCardType: 'refund',
-        refundOf: payer && payer !== 'Refund' ? 'qr' : undefined,
+        refundOf: isQrRefund ? 'qr' : undefined,
         nameForDetails: 'Refund',
         nameKey: TRANSACTION_NAME_KEYS.refund,
         isPeerActuallyUser: false,

@@ -32,10 +32,11 @@ const entry = (over: Partial<HistoryEntry>): HistoryEntry =>
         ...over,
     }) as unknown as HistoryEntry
 
-const mantecaRefund = (payer: string) =>
+// the payer as the API sends it on a QR or Manteca refund
+const bankRefund = (provider: 'MANTECA' | 'AVENIA', identifier: string, fullName?: string) =>
     entry({
-        senderAccount: { identifier: payer, type: 'bank_cbu', isUser: false },
-        extraData: { kind: 'REFUND', provider: 'MANTECA', isRefund: true },
+        senderAccount: { identifier, fullName, type: 'BANK_CBU', isUser: false },
+        extraData: { kind: 'REFUND', provider, isRefund: true },
     } as unknown as Partial<HistoryEntry>)
 
 const extra = (extraData: Record<string, unknown>, over: Partial<HistoryEntry> = {}) =>
@@ -50,9 +51,18 @@ describe('a refund row', () => {
             extra({ kind: 'CARD_SPEND_AUTH', provider: 'RAIN', isRefund: true }, { amount: '-10.00' }),
             'card',
         ],
-        ['a refunded QR payment', mantecaRefund('ACME COFFEE'), 'qr'],
-        ['a returned Manteca bank withdrawal', mantecaRefund('Refund'), 'moneyIn'],
-        ['an Avenia refund', extra({ kind: 'REFUND', provider: 'AVENIA' }), 'moneyIn'],
+        ['a refunded Manteca QR payment', bankRefund('MANTECA', 'ACME COFFEE'), 'qr'],
+        ['a refunded Avenia QR payment', bankRefund('AVENIA', 'ACME COFFEE'), 'qr'],
+        ['money sent to a PIX key and refunded', bankRefund('MANTECA', 'ana@example.com', 'Ana Example'), 'moneyIn'],
+        ['a returned Manteca bank withdrawal', bankRefund('MANTECA', 'Refund'), 'moneyIn'],
+        [
+            'a returned Avenia bank withdrawal',
+            extra(
+                { kind: 'REFUND', provider: 'AVENIA' },
+                { senderAccount: { identifier: '', type: 'address', isUser: false } }
+            ),
+            'moneyIn',
+        ],
         ['a refund of unknown origin', extra({ kind: 'REFUND' }), 'moneyIn'],
     ])('%s draws its icon and offers no split', (_case, historyEntry, bubble) => {
         const { transactionDetails, transactionCardType } = mapTransactionDataForDrawer(historyEntry)
