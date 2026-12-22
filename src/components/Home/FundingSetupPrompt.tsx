@@ -105,7 +105,6 @@ export default function FundingSetupPrompt({ onActed, onSnoozed }: AskSurfacePro
     // stuck card A never suppresses the prompt for a different card B that
     // legitimately needs its own setup later in the same session.
     const [dismissedFor, setDismissedFor] = useState<string | null>(null)
-    const [skippedOnCardPage, setSkippedOnCardPage] = useState(false)
     // Card id of the last grant attempt that RESOLVED (ok or failed). Gates
     // `lastError` below: the hook's error state isn't card-scoped, so without
     // this a failure on card A would leak "Try again" copy and the escape
@@ -269,14 +268,17 @@ export default function FundingSetupPrompt({ onActed, onSnoozed }: AskSurfacePro
                   text: tCommon('skipForNow'),
                   disabled: busy,
                   onClick: () => {
+                      if (onCardPage && cardId) {
+                          setFundingPromptHold(cardId, { skippedOnCardPage: true })
+                          return
+                      }
                       setDismissedFor(cardId)
-                      setSkippedOnCardPage(onCardPage)
-                      if (!onCardPage) onSnoozed(Date.now() + SKIP_MS)
+                      onSnoozed(Date.now() + SKIP_MS)
                   },
               }
             : undefined
 
-    const dismissed = dismissedFor !== null && dismissedFor === cardId && (!skippedOnCardPage || onCardPage)
+    const dismissed = dismissedFor !== null && dismissedFor === cardId
 
     const amount = `$${(returnCents / 100).toFixed(2)}`
     const failureDescription = (error: typeof lastError, fallback: string) =>

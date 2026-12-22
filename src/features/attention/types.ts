@@ -201,6 +201,7 @@ export interface JourneyState {
         setupPath: CardSetupPath
         /** managed funding still to set up (FundingSetupPrompt would show); undefined while its state loads */
         needsFunding: boolean | undefined
+        skippedOnCardPage?: boolean
     }
     /** a stored post-auth redirect that a post-signup action matches */
     postAuthRedirect: boolean
