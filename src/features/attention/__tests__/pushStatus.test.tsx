@@ -104,6 +104,11 @@ jest.mock('@/features/deposit-accounts/useDepositAccounts', () => ({
 }))
 jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => ({ balance: undefined }) }))
 
+// The first load compiles the whole Home module graph, which takes seconds without a transform cache. Loaded here it
+// stays out of the first test's time; the tests then load fresh, already compiled copies.
+require('../journeyState')
+require('../registry')
+
 const originalNotification = Object.getOwnPropertyDescriptor(window, 'Notification')
 
 beforeEach(() => {
