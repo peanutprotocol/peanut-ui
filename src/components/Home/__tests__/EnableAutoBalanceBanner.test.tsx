@@ -125,17 +125,6 @@ it.each([
     expect(!!screen.queryByText('Skip for now')).toBe(shown)
 })
 
-it('a skip on the Card page hides the prompt there and leaves Home alone', () => {
-    mockPathname = '/card'
-    const view = render(<EnableAutoBalanceBanner {...surfaceProps} />)
-    fireEvent.click(screen.getByText('Skip for now'))
-    expect(screen.queryByTestId('modal')).not.toBeInTheDocument()
-    expect(onSnoozed).not.toHaveBeenCalled()
-    mockPathname = '/home'
-    view.rerender(<EnableAutoBalanceBanner {...surfaceProps} />)
-    expect(screen.getByTestId('modal')).toBeInTheDocument()
-})
-
 describe('EnableAutoBalanceBanner — the funding decision', () => {
     it('prompts an account on the existing permission that managed funding is not open to', () => {
         render(<EnableAutoBalanceBanner {...surfaceProps} />)

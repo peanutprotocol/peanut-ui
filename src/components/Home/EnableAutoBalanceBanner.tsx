@@ -11,7 +11,12 @@ import { findActiveCard } from '@/components/Card/cardState.utils'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
 import { useCardFundingAccess } from '@/hooks/useCardFundingAccess'
 import { useGrantSessionKey } from '@/hooks/wallet/useGrantSessionKey'
-import { fundingReturnCents, holdsCardApproval, useCardPaymentsUpdate } from '@/features/attention/cardFunding'
+import {
+    fundingReturnCents,
+    holdsCardApproval,
+    setFundingPromptHold,
+    useCardPaymentsUpdate,
+} from '@/features/attention/cardFunding'
 import type { AskSurfaceProps } from '@/features/attention/types'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -67,7 +72,6 @@ export default function EnableAutoBalanceBanner({ onActed, onSnoozed, presentati
     // stuck card A never suppresses the prompt for a different card B that
     // legitimately needs its own setup later in the same session.
     const [dismissedFor, setDismissedFor] = useState<string | null>(null)
-    const [skippedOnCardPage, setSkippedOnCardPage] = useState(false)
     // Card id the last SUCCESSFUL grant (with a fresh overview) was tapped
     // for — keyed by identity so a later re-issued card never inherits the
     // stuck signal from an old card's grant.
@@ -168,15 +172,18 @@ export default function EnableAutoBalanceBanner({ onActed, onSnoozed, presentati
                   text: tCommon('skipForNow'),
                   disabled: isGranting,
                   onClick: () => {
+                      if (onCardPage && card) {
+                          setFundingPromptHold(card.id, { skippedOnCardPage: true })
+                          return
+                      }
                       setDismissedFor(card?.id ?? null)
-                      setSkippedOnCardPage(onCardPage)
                       // the grant is re-prompted on the first card spend regardless
-                      if (!onCardPage) onSnoozed(Date.now() + DAY_MS)
+                      onSnoozed(Date.now() + DAY_MS)
                   },
               }
             : undefined
 
-    const dismissed = dismissedFor !== null && dismissedFor === (card?.id ?? null) && (!skippedOnCardPage || onCardPage)
+    const dismissed = dismissedFor !== null && dismissedFor === (card?.id ?? null)
 
     return (
         <AskShell
