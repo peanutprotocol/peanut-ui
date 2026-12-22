@@ -2994,8 +2994,8 @@
         "returnedStatus": "Returned",
         "awaitingTransferNote": "Send the bank transfer with the deposit message below. If you won’t send it, tap More actions, then Cancel deposit.",
         "verificationDepositNote": "Used to confirm your account. Not added to your balance.",
-        "belowMinimumNote": "This deposit was below the {min} minimum, so it's not in your balance yet. We'll add it with your next deposit of {min} or more.",
-        "addedToNextDepositNote": "This deposit was below the {min} minimum, so it was added to your balance with your next deposit.",
+        "belowMinimumNote": "Arrives with your next deposit of {min} or more.",
+        "addedToNextDepositNote": "Arrived with your next deposit.",
         "perkBanner": {
             "title": "You earned a reward!",
             "capped": "${amount} reward. Campaign limit reached!",

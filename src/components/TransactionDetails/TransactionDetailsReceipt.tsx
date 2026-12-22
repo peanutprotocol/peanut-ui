@@ -161,8 +161,8 @@ export const TransactionDetailsReceipt = ({
             ? t('verificationDepositNote')
             : depositKind === 'below_minimum' && minimumAmountDisplay
               ? t('belowMinimumNote', { min: minimumAmountDisplay })
-              : depositKind === 'added_to_next_deposit' && minimumAmountDisplay
-                ? t('addedToNextDepositNote', { min: minimumAmountDisplay })
+              : depositKind === 'added_to_next_deposit'
+                ? t('addedToNextDepositNote')
                 : (returnReasonLine ??
                   (requestedAmountDisplay
                       ? t('requestedInCurrency', { amount: requestedAmountDisplay })

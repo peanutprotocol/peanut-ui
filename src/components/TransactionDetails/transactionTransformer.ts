@@ -478,7 +478,7 @@ export interface TransactionDetails {
         /** The exact amount the bank sent ("$0.07", "€0.05"), shown instead
          *  of the converted USD amount on those kinds. */
         depositAmountDisplay?: string
-        /** Both below-minimum kinds: the rail minimum, e.g. "€1". */
+        /** `below_minimum` only: the rail minimum, e.g. "€1". */
         minimumAmountDisplay?: string
         /** The reference we sent out on a fiat payout — the user's own text
          *  when they typed one, otherwise the default our payment partner
@@ -687,7 +687,7 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             ? formatBankAmount(entry.extraData.depositAmount, depositCurrency)
             : undefined
     const minimumAmountDisplay =
-        depositKind && depositKind !== 'verification' && depositCurrency && entry.extraData?.minimumAmount
+        depositKind === 'below_minimum' && depositCurrency && entry.extraData?.minimumAmount
             ? formatBankAmount(entry.extraData.minimumAmount, depositCurrency)
             : undefined
 

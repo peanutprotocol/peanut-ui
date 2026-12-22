@@ -2994,8 +2994,8 @@
         "returnedStatus": "Devolvido",
         "awaitingTransferNote": "Envie a transferência bancária com a mensagem do depósito abaixo. Se não for enviar, toque em Mais ações e depois em Cancelar depósito.",
         "verificationDepositNote": "Usado para confirmar sua conta. Não é adicionado ao seu saldo.",
-        "belowMinimumNote": "Este depósito ficou abaixo do mínimo de {min}, então ainda não está no seu saldo. Vamos adicioná-lo com o seu próximo depósito de {min} ou mais.",
-        "addedToNextDepositNote": "Este depósito ficou abaixo do mínimo de {min}, então foi adicionado ao seu saldo com o seu depósito seguinte.",
+        "belowMinimumNote": "Vai chegar com o seu próximo depósito de {min} ou mais.",
+        "addedToNextDepositNote": "Chegou com o seu depósito seguinte.",
         "perkBanner": {
             "title": "Você ganhou uma recompensa!",
             "capped": "Recompensa de ${amount}. Limite da campanha atingido!",

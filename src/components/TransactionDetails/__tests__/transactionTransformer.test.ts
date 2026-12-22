@@ -861,7 +861,6 @@ describe('mapTransactionDataForDrawer', () => {
             expect(tx.status).toBe('completed')
             expect(tx.completedAt).toBe('2026-12-21T10:00:00Z')
             expect(tx.extraDataForDrawer?.depositAmountDisplay).toBe('€0.05')
-            expect(tx.extraDataForDrawer?.minimumAmountDisplay).toBe('€1')
         })
 
         it('leaves a deposit with no kind exactly as before', () => {
