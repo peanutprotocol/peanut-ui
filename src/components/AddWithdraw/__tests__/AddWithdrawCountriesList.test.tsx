@@ -734,7 +734,7 @@ describe('AddWithdrawCountriesList — new-account submit hand-off (Chip round 1
     })
 
     it.each([
-        ['under another name', 'Acme Acme', /already saved as Acme Acme/],
+        ['under another name', 'Acme Acme', /saved as Acme Acme/],
         ['without a name', '', /try again or contact support/],
     ])('a number already saved %s: says so, and never pays under a name nobody typed', async (_, name, message) => {
         // the provider keeps one account per number, so the API answers with the saved one

@@ -2673,7 +2673,7 @@
             "companyNameHelper": "The exact legal name on the bank account.",
             "companyNameShort": "Use at least {min} characters, for example with Inc. or LLC.",
             "companyNameLong": "Use {max} characters or fewer. Shorten long words.",
-            "companySavedOtherName": "This account is already saved as {name}. Enter that name to use it, or contact support to change it.",
+            "companySavedOtherName": "This account is saved as {name}. Use that name, or contact support.",
             "companyUnavailable": "We can only pay a person's account here, not a company's.",
             "email": "E-mail",
             "emailRequired": "Email is required",
