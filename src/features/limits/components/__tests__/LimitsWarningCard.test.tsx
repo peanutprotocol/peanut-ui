@@ -8,7 +8,7 @@ import React from 'react'
 import { render, screen } from '@testing-library/react'
 import LimitsWarningCard from '../LimitsWarningCard'
 
-jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => null }))
+jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => <div data-testid="mascot" /> }))
 jest.mock('next-intl', () => ({
     useTranslations: (namespace: string) => (key: string, values?: { amount?: string }) =>
         `${namespace}.${key}${values?.amount ? ` ${values.amount}` : ''}`,
@@ -43,5 +43,11 @@ describe('LimitsWarningCard', () => {
         expect(screen.queryByText(/checkLimits/)).not.toBeInTheDocument()
         expect(screen.queryByRole('link')).not.toBeInTheDocument()
         expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['limits.needHigherLimits'])
+    })
+
+    // the card sits between the amount and the button, so a mascot there breaks the screen (release 174 review)
+    test('a blocking card shows no mascot', () => {
+        render(<LimitsWarningCard type="error" title="This amount exceeds the limit" items={[]} />)
+        expect(screen.queryByTestId('mascot')).not.toBeInTheDocument()
     })
 })

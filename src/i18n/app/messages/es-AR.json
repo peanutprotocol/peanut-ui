@@ -453,7 +453,7 @@
             "errors": {
                 "invalidFiles": "Elegí archivos PDF, JPG, PNG o HEIC válidos de hasta 10 MB cada uno.",
                 "unreadablePdf": "No se pudo leer uno de los PDF o está protegido con contraseña. Subí una copia sin contraseña.",
-                "mergedTooLarge": "Los archivos combinados superan el límite de 10 MB. Probá con menos archivos o más livianos.",
+                "mergedTooLarge": "Tus archivos son demasiado pesados para enviarlos juntos. Probá con menos archivos o más livianos.",
                 "invalidComment": "Mantené tu nota por debajo de los 500 caracteres.",
                 "alreadyInProgress": "Ya tenés un aumento de límite en revisión.",
                 "tooManyPending": "Hay demasiados documentos pendientes. Esperá a que termine la revisión actual.",
@@ -461,7 +461,7 @@
                 "providerUnavailable": "Nuestro socio de pagos no está disponible temporalmente. Probá en unos minutos.",
                 "unknown": "No pudimos confirmar tu carga. Revisá el estado o probá de nuevo.",
                 "tooManyFiles": "Podés adjuntar hasta {max} archivos.",
-                "heicMultiUnsupported": "Subí una foto HEIC a la vez, o usá JPG, PNG o PDF para combinar varios archivos."
+                "heicMultiUnsupported": "Subí una foto HEIC a la vez, o usá JPG, PNG o PDF si son varios archivos."
             },
             "loadError": {
                 "description": "Revisá tu conexión e intentá de nuevo."
@@ -1380,7 +1380,23 @@
             "seeTransferDetails": "Ver detalles",
             "fundOriginLimit": "Este monto requiere comprobante de origen de fondos. Probá hasta {currency} {amount} o contactá a soporte para aumentar tu límite.",
             "fundOriginLimitReached": "Alcanzaste tu límite de {currency} y necesitás comprobante de origen de fondos para agregar más. Contactá a soporte para aumentar tu límite.",
-            "fundOriginAllBlocked": "Se requiere comprobante de origen de fondos antes de agregar dinero. Subí un documento para continuar."
+            "fundOriginAllBlocked": "Se requiere comprobante de origen de fondos antes de agregar dinero. Subí un documento para continuar.",
+            "sendOnlyOwnAccountDescription": "No se aceptan transferencias desde cuentas de terceros y no se pueden acreditar en tu saldo de Peanut.",
+            "copyAlias": "Copiar Alias",
+            "copyCvu": "Copiar CVU",
+            "aliasCopiedToast": "Alias copiado",
+            "cvuCopiedToast": "CVU copiado",
+            "amountCopiedToast": "Monto copiado",
+            "howToTransferTitle": "Cómo transferir",
+            "howToTransferStep1": "Copiá el Alias o CVU de abajo",
+            "howToTransferStep2": "Abrí Mercado Pago o tu banco y transferí el monto exacto",
+            "howToTransferStep3": "Esperá unos minutos — tu saldo se actualiza automáticamente",
+            "replaceOpenTitle": "¿Reemplazar tu transferencia abierta?",
+            "replaceOpenDescription": "Tu transferencia de {currency} {amount} sigue abierta. Una nueva la cancela. Si ya enviaste el dinero, esperá a que llegue.",
+            "replaceOpenConfirm": "Iniciar nueva transferencia",
+            "changeAmount": "Cambiar monto",
+            "orderCheckFailedTitle": "No pudimos cargar tu transferencia",
+            "orderCheckFailedDescription": "Revisá tu conexión e intentá de nuevo para ver los datos de tu transferencia."
         },
         "pix": {
             "scanWithBankApp": "Escaneá con la app de tu banco o copiá el código Pix."
@@ -2478,7 +2494,7 @@
             "timedOutBody": "No se cobró nada. Probá de nuevo en un momento o elegí otra moneda.",
             "revokedBody": "Lo que manden a esos datos vuelve a quien lo envió. Avisale a quien te paga que deje de usarlos y escribí a soporte para reemplazarlos.",
             "topUpCta": "Ingresar {currency} de otra forma",
-            "achPushOnly": "Enviá el dinero desde tu banco o app (push).",
+            "achPushOnly": "Iniciá la transferencia desde tu banco o app. Las apps que cobran por débito automático no pueden usar estos datos.",
             "residenceCta": "Actualizar residencia",
             "qrPayCta": "Pagá un código QR"
         },
