@@ -5,7 +5,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import BaseInput from '@/components/0_Bruddle/BaseInput'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
-import DestinationDeleteDrawer from './DestinationDeleteDrawer'
+import BankAccountDeleteDrawer from './BankAccountDeleteDrawer'
 
 /**
  * What the drawer needs to rename one destination. The adapter that builds it
@@ -23,8 +23,8 @@ export interface EditableDestination {
     /** Only where the table allows it — the button is hidden otherwise. */
     remove?: (id: string) => Promise<unknown>
     removeLabel?: string
-    /** Set to ask before `remove` runs. */
-    removeConfirm?: { title: string; body: string }
+    /** Ask before `remove` runs: a bank account takes all its details and a passkey to add again. */
+    confirmRemove?: boolean
 }
 
 interface DestinationEditDrawerProps {
@@ -68,7 +68,6 @@ export default function DestinationEditDrawer({ destination, onClose }: Destinat
     }
 
     const removeDestination = () => destination?.remove && run('delete', () => destination.remove!(destination.id))
-    const removeLabel = destination?.removeLabel ?? t('savedDestinations.deleteCta')
 
     return (
         <Drawer open={!!destination} dismissible={!busy} onOpenChange={(open) => !open && !busy && onClose()}>
@@ -120,21 +119,18 @@ export default function DestinationEditDrawer({ destination, onClose }: Destinat
                             loading={busy === 'delete' && !confirming}
                             data-testid="destination-remove"
                             onClick={() => {
-                                if (!destination.removeConfirm) return void removeDestination()
+                                if (!destination.confirmRemove) return void removeDestination()
                                 setFailed(null)
                                 setConfirming(true)
                             }}
                         >
-                            {removeLabel}
+                            {destination.removeLabel ?? t('savedDestinations.deleteCta')}
                         </Button>
                     )}
                 </div>
-                {destination?.removeConfirm && (
-                    <DestinationDeleteDrawer
+                {destination?.confirmRemove && (
+                    <BankAccountDeleteDrawer
                         open={confirming}
-                        title={destination.removeConfirm.title}
-                        body={destination.removeConfirm.body}
-                        confirmLabel={removeLabel}
                         busy={busy === 'delete'}
                         failed={failed === 'delete'}
                         onConfirm={() => void removeDestination()}

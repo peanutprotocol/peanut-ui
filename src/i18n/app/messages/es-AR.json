@@ -2311,7 +2311,7 @@
             "nicknameRequired": "Agregá un nombre para guardar esta dirección."
         },
         "savedAccounts": {
-            "deleteBody": "Ya no aparecerá en tus cuentas guardadas. Tus pagos anteriores siguen en Actividad y podés volver a agregarla."
+            "deleteBody": "Tus pagos anteriores siguen en Actividad. Podés volver a agregarla."
         },
         "savedDestinations": {
             "editFailed": "No pudimos guardar el nombre. Intentá de nuevo.",

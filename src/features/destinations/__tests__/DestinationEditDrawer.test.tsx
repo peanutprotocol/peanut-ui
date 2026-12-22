@@ -66,12 +66,11 @@ describe('a bank account', () => {
     const bankAccount = (remove: () => Promise<unknown>) =>
         account({
             remove: jest.fn(remove),
-            removeLabel: 'Delete bank account',
-            removeConfirm: { title: 'Delete this bank account?', body: 'It leaves your saved accounts.' },
+            confirmRemove: true,
         })
-    const askToDelete = () => fireEvent.click(screen.getByRole('button', { name: 'Delete bank account' }))
+    const askToDelete = () => fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
     const confirmDrawer = () => within(screen.getByTestId('destination-delete'))
-    const confirmDelete = () => fireEvent.click(confirmDrawer().getByRole('button', { name: 'Delete bank account' }))
+    const confirmDelete = () => fireEvent.click(confirmDrawer().getByRole('button', { name: 'Delete' }))
 
     it('is deleted only after the confirmation', async () => {
         const destination = bankAccount(async () => undefined)

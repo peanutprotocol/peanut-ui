@@ -299,11 +299,7 @@ export const WithdrawMethodView: FC<WithdrawMethodViewProps> = ({ pageTitle, onE
                             maxLength: ACCOUNT_LABEL_MAX,
                             rename: renameAccount,
                             remove: removeAccount,
-                            removeLabel: tGlobal('savedAccounts.deleteCta'),
-                            removeConfirm: {
-                                title: tGlobal('savedAccounts.deleteTitle'),
-                                body: tGlobal('savedAccounts.deleteBody'),
-                            },
+                            confirmRemove: true,
                         })
                     }
                     railSections

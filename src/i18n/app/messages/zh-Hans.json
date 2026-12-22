@@ -4803,9 +4803,8 @@
             "selectNewMethod": "选择新方式",
             "flagAlt": "{country}旗帜",
             "flagAltGeneric": "国家或地区旗帜",
-            "deleteCta": "删除银行账户",
             "deleteTitle": "删除此银行账户？",
-            "deleteBody": "该账户将从你保存的账户中移除。过往付款仍保留在交易记录中，你也可以重新添加该账户。"
+            "deleteBody": "过往付款仍保留在交易记录中。你可以重新添加该账户。"
         },
         "savedAddresses": {
             "title": "加密货币地址簿",

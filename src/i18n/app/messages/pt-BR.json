@@ -4803,9 +4803,8 @@
             "selectNewMethod": "Escolher outro método",
             "flagAlt": "Bandeira de {country}",
             "flagAltGeneric": "Bandeira do país",
-            "deleteCta": "Excluir conta bancária",
             "deleteTitle": "Excluir esta conta bancária?",
-            "deleteBody": "Ela sai das suas contas salvas. Seus pagamentos anteriores continuam em Atividade, e você pode adicioná-la de novo."
+            "deleteBody": "Seus pagamentos anteriores continuam em Atividade. Você pode adicioná-la de novo."
         },
         "savedAddresses": {
             "title": "Endereços cripto favoritos",

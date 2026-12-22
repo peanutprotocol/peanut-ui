@@ -180,7 +180,7 @@ jest.mock('@/features/destinations/DestinationEditDrawer', () => ({
         destination?.remove ? (
             <button
                 data-testid="delete-destination"
-                data-confirm={destination.removeConfirm?.title}
+                data-confirm={String(!!destination.confirmRemove)}
                 onClick={() => void destination.remove!(destination.id)}
             >
                 {destination.removeLabel}
@@ -347,8 +347,7 @@ describe('WithdrawMethodView — destination state and routing (Chip review roun
         renderView()
         fireEvent.click(screen.getByTestId(`edit-${MANTECA_ACCOUNT.identifier}`))
         const deleteButton = screen.getByTestId('delete-destination')
-        expect(deleteButton).toHaveTextContent('global.savedAccounts.deleteCta')
-        expect(deleteButton).toHaveAttribute('data-confirm', 'global.savedAccounts.deleteTitle')
+        expect(deleteButton).toHaveAttribute('data-confirm', 'true')
 
         fireEvent.click(deleteButton)
 

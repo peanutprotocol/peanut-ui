@@ -6,28 +6,22 @@ import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 
-interface DestinationDeleteDrawerProps {
+interface BankAccountDeleteDrawerProps {
     open: boolean
-    title: string
-    body: string
-    confirmLabel: string
     busy: boolean
     failed: boolean
     onConfirm: () => void
     onClose: () => void
 }
 
-/** Asks before a saved destination is deleted, on top of the drawer that edits it. */
-export default function DestinationDeleteDrawer({
+/** Asks before a saved bank account is deleted, on top of the drawer that edits it. */
+export default function BankAccountDeleteDrawer({
     open,
-    title,
-    body,
-    confirmLabel,
     busy,
     failed,
     onConfirm,
     onClose,
-}: DestinationDeleteDrawerProps) {
+}: BankAccountDeleteDrawerProps) {
     const t = useTranslations('global')
     const tCommon = useTranslations('common')
     return (
@@ -36,8 +30,12 @@ export default function DestinationDeleteDrawer({
                 <div className="flex flex-col items-center gap-4 px-4 pt-1 pb-6" data-testid="destination-delete">
                     <IconBubble icon="trash" color="red" />
                     <DrawerHeader className="w-full gap-1 p-0 text-center sm:text-center">
-                        <DrawerTitle className="text-heading-card text-foreground-primary">{title}</DrawerTitle>
-                        <DrawerDescription className="text-body-s text-foreground-secondary">{body}</DrawerDescription>
+                        <DrawerTitle className="text-heading-card text-foreground-primary">
+                            {t('savedAccounts.deleteTitle')}
+                        </DrawerTitle>
+                        <DrawerDescription className="text-body-s text-foreground-secondary">
+                            {t('savedAccounts.deleteBody')}
+                        </DrawerDescription>
                     </DrawerHeader>
                     {failed && (
                         <Callout priority="error" className="w-full">
@@ -45,7 +43,7 @@ export default function DestinationDeleteDrawer({
                         </Callout>
                     )}
                     <Button variant="primary" shadowSize="4" className="w-full" loading={busy} onClick={onConfirm}>
-                        {confirmLabel}
+                        {t('savedDestinations.deleteCta')}
                     </Button>
                     {/* mt-2 on the gap-4 column: 24px above the tertiary */}
                     <div className="mt-2 flex justify-center">
