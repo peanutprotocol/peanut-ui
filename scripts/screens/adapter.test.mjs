@@ -352,3 +352,36 @@ test('a named fixture overrides existing capture defaults', () => {
         },
     ])
 })
+
+test('each capture starts before the claim and keeps the opened account on subsequent reads', () => {
+    const output = execFileSync(
+        process.execPath,
+        [
+            '--import',
+            'tsx',
+            '--input-type=module',
+            '-e',
+            `
+            import adapter from './scripts/screens/adapter.ts'
+            const fixture = 'get-paid-opened-eur'
+            const first = adapter.answerForScreen(fixture)
+            const second = adapter.answerForScreen(fixture)
+            const read = async (send) => (await send('/users/deposit-accounts', 'GET')).json()
+            const before = await read(first)
+            const claim = await (await first('/users/deposit-accounts', 'POST')).json()
+            const after = await read(first)
+            console.log('RESULT:' + JSON.stringify({
+                before, claim, after, again: await read(first), fresh: await read(second),
+            }))
+            `,
+        ],
+        { encoding: 'utf8' }
+    )
+    const { before, claim, after, again, fresh } = JSON.parse(output.split('RESULT:')[1])
+    assert.deepEqual(before.depositAccounts, [])
+    assert.equal(before.claimable[0].method, 'SEPA_EU')
+    assert.equal(claim.outcome, 'opened')
+    assert.deepEqual(after.depositAccounts, [claim.depositAccount])
+    assert.deepEqual(again, after)
+    assert.deepEqual(fresh, before)
+})
