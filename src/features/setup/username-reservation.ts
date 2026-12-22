@@ -110,10 +110,11 @@ export async function clearUsernameHoldToken(): Promise<void> {
     await storeSignupValue(TOKEN_KEY, null)
 }
 
-export async function releaseUsernameReservation(): Promise<void> {
+/** Asks the server to drop this device's hold. True once the server confirms, or when there is no hold to drop. */
+async function deleteHold(): Promise<boolean> {
     try {
         const token = await restoreSignupValue(TOKEN_KEY)
-        if (!token || !TOKEN.test(token)) return
+        if (!token || !TOKEN.test(token)) return true
         const response = await apiFetch('/users/username/reservations', {
             method: 'DELETE',
             headers: { 'x-username-hold': token },
@@ -123,10 +124,23 @@ export async function releaseUsernameReservation(): Promise<void> {
             callerReportsFailures: true,
         })
         if (!response.ok) reportHoldFailure('release', response.status)
+        return response.ok
     } catch {
         // The server-side hold expires even if release cannot reach the API.
         reportHoldFailure('release', 'network')
-    } finally {
-        await clearUsernameHoldToken()
+        return false
     }
+}
+
+export async function releaseUsernameReservation(): Promise<void> {
+    await deleteHold()
+    await clearUsernameHoldToken()
+}
+
+/**
+ * Frees the username for a signup that continues in the browser, which has its own token. The token stays until the
+ * server confirms: without it, a failed release would lock this app out of the name too, and it could not try again.
+ */
+export async function handOffUsernameReservation(): Promise<void> {
+    if ((await deleteHold()) || (await deleteHold())) await clearUsernameHoldToken()
 }

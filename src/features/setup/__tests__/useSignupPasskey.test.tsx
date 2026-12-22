@@ -1100,6 +1100,20 @@ describe('Android failures that are not cancels', () => {
             await waitFor(() => expect(localStorage.getItem(HOLD_KEY)).toBeNull())
         })
 
+        it('is kept when the server does not confirm the release, so the app can still use the username', async () => {
+            mockApiFetch.mockResolvedValue({ ok: false, status: 500 })
+            renderWithIntl(<Harness />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() =>
+                expect(holdCalls()).toEqual([
+                    ['DELETE', HOLD],
+                    ['DELETE', HOLD],
+                ])
+            )
+            expect(localStorage.getItem(HOLD_KEY)).toBe(HOLD)
+        })
+
         it('is kept when the browser does not open', async () => {
             open.mockImplementation(() => {
                 throw new Error('No Activity found to handle Intent')
