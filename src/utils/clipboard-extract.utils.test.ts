@@ -37,12 +37,16 @@ describe('extractPaymentValue', () => {
         expect(extractPaymentValue('12-34-56 12345678', 'ukSortCode')).toBe('123456')
     })
 
-    it.each(['12345678', 'GB29NWBK60161331926819', 'GB29 NWBK 6016 1331 9268 19'])(
-        'cuts no sort code out of the longer number in %s',
-        (text) => {
-            expect(extractPaymentValue(text, 'ukSortCode')).toBeNull()
-        }
-    )
+    it.each([
+        '12345678',
+        '12 34 56 78',
+        '12-34-56-78',
+        '07 12 34 56 78',
+        'GB29NWBK60161331926819',
+        'GB29 NWBK 6016 1331 9268 19',
+    ])('cuts no sort code out of the longer number in %s', (text) => {
+        expect(extractPaymentValue(text, 'ukSortCode')).toBeNull()
+    })
 
     it('extracts a CLABE by exact 18-digit group', () => {
         expect(extractPaymentValue('CLABE 032180000118359719 BBVA', 'clabe')).toBe('032180000118359719')

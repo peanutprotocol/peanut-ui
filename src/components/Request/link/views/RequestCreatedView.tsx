@@ -11,6 +11,7 @@ import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import ShareButton from '@/components/Global/ShareButton'
 import { RequestBankTransferCard } from '@/features/deposit-accounts/components/RequestBankTransferCard'
 import { shootDoubleStarConfetti } from '@/utils/confetti'
+import { decimalCommaLocale } from '@/utils/amount-notation'
 import { formatAmountNumber } from '@/utils/currency'
 import { RequestFulfillmentNotice } from './RequestFulfillmentNotice'
 import posthog from 'posthog-js'
@@ -52,8 +53,9 @@ export function RequestCreatedView({
         })
     }, [])
 
-    // the field's own text, so ".99" is possible
-    const amount = parseFloat(requestAmount) > 0 ? formatAmountNumber(requestAmount) : null
+    // the field's raw text, so ".99" is possible; written as the field writes this currency
+    const amount =
+        parseFloat(requestAmount) > 0 ? formatAmountNumber(requestAmount, 2, 2, decimalCommaLocale(currency)) : null
     const shareLabel = !amount
         ? t('shareOpenRequest')
         : currency === 'USD'
