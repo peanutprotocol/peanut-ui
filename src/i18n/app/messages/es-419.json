@@ -1156,7 +1156,7 @@
         },
         "landing": {
             "title": "Cobra desde EE. UU. y Europa.",
-            "sub": "QR en Argentina y Brasil. Si te aprueban, paga donde acepten Visa.",
+            "sub": "Recibe desde el exterior. Paga con QR en Argentina y Brasil, o donde se acepte Visa.",
             "cta": "Regístrate",
             "loginBtn": "Iniciar sesión",
             "recover": "¿Necesitas recuperar una cuenta de Peanut?",
@@ -5237,7 +5237,7 @@
             "revokedBody": "Lo que envíen a esos datos vuelve a quien lo mandó. Avisa a quien te paga que deje de usarlos y escribe a soporte para reemplazarlos.",
             "revokedCta": "Contactar soporte",
             "topUpCta": "Ingresar {currency} de otra forma",
-            "achPushOnly": "Envía el dinero desde tu banco o app (push). Otras apps no pueden usar estos datos para retirar dinero por ACH (pull).",
+            "achPushOnly": "Envía el dinero desde tu banco o app (push).",
             "referenceRequired": "Cada transferencia necesita esta referencia.",
             "termsToggle": "Límites y comisiones",
             "residenceCta": "Actualizar residencia",
