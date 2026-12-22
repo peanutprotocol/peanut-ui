@@ -4835,7 +4835,10 @@
             "bankSectionTitle": "Cuentas bancarias",
             "selectNewMethod": "Elegir otro método",
             "flagAlt": "Bandera de {country}",
-            "flagAltGeneric": "Bandera del país"
+            "flagAltGeneric": "Bandera del país",
+            "deleteTitle": "¿Eliminar esta cuenta bancaria?",
+            "deleteBody": "Tus pagos anteriores siguen en Actividad. Puedes volver a agregarla.",
+            "deleteUnconfirmed": "Un retiro a esta cuenta aún no está confirmado. Abre la cuenta para revisarlo y luego elimínala."
         },
         "savedAddresses": {
             "title": "Direcciones cripto favoritas",
@@ -4852,6 +4855,7 @@
             "namePlaceholder": "p. ej. Sueldo",
             "deleteCta": "Eliminar",
             "editFailed": "No pudimos guardar el nombre. Inténtalo de nuevo.",
+            "deleteFailed": "No pudimos eliminarla. Inténtalo de nuevo.",
             "editAria": "Editar {name}"
         },
         "pointsCard": {

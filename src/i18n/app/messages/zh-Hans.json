@@ -4835,7 +4835,10 @@
             "bankSectionTitle": "银行账户",
             "selectNewMethod": "选择新方式",
             "flagAlt": "{country}旗帜",
-            "flagAltGeneric": "国家或地区旗帜"
+            "flagAltGeneric": "国家或地区旗帜",
+            "deleteTitle": "删除此银行账户？",
+            "deleteBody": "过往付款仍保留在交易记录中。你可以重新添加该账户。",
+            "deleteUnconfirmed": "到此账户的一笔提现尚未确认。请先打开该账户查看，然后再删除。"
         },
         "savedAddresses": {
             "title": "加密货币地址簿",
@@ -4852,6 +4855,7 @@
             "namePlaceholder": "例如 工资",
             "deleteCta": "删除",
             "editFailed": "无法保存名称。请重试。",
+            "deleteFailed": "无法删除。请重试。",
             "editAria": "编辑{name}"
         },
         "pointsCard": {
