@@ -241,9 +241,13 @@ export default function WithdrawCryptoPage() {
     useEffect(() => () => abandonDraft(), [abandonDraft])
     const previousStepRef = useRef(stepper.step)
     useEffect(() => {
-        if (previousStepRef.current === 'review' && stepper.step !== 'review') abandonDraft()
+        if (previousStepRef.current === 'review' && stepper.step !== 'review') {
+            abandonDraft()
+            // a quote still on its way, or waiting for the last one to expire, is for the review just left
+            if (isCalculating) resetRouteCalculation()
+        }
         previousStepRef.current = stepper.step
-    }, [stepper.step, abandonDraft])
+    }, [stepper.step, abandonDraft, isCalculating, resetRouteCalculation])
 
     const { triggerHaptic } = useAppHaptic()
 
@@ -604,8 +608,8 @@ export default function WithdrawCryptoPage() {
             // routeError. One recalculation at a time: a double-tap must not
             // provision twice (each provision binds the charge to its quote on
             // the API) or race the route state.
-            if (isCalculating) return
             clearErrors()
+            if (isCalculating) return
             void quoteRoute()
             return
         }
