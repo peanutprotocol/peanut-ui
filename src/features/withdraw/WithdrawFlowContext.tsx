@@ -85,12 +85,12 @@ interface WithdrawFlowContextType {
     selectedBankAccount: Account | null
     setSelectedBankAccount: (account: Account | null) => void
     /**
-     * The saved account whose bank details a payout was refused for. It stays
-     * saved, so typing it again must reach the API, which can repair it, and
-     * not pick the same saved account (TASK-22271).
+     * The saved account a payout was refused for. Typing it again must reach
+     * the API, which can repair it, and not pick the same saved account
+     * (TASK-22271). Its currency is the one the amount was typed in.
      */
-    refusedBankAccountId: string | null
-    setRefusedBankAccountId: (id: string | null) => void
+    refusedBankAccount: Account | null
+    setRefusedBankAccount: (account: Account | null) => void
     selectedMethod: WithdrawMethod | null
     setSelectedMethod: (method: WithdrawMethod | null) => void
     chargeDetails: TRequestChargeResponse | null
@@ -139,7 +139,7 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
     const [selectedBankAccount, setSelectedBankAccount] = useState<Account | null>(
         bankDraft?.account ?? addMoneyReturn?.account ?? null
     )
-    const [refusedBankAccountId, setRefusedBankAccountId] = useState<string | null>(null)
+    const [refusedBankAccount, setRefusedBankAccount] = useState<Account | null>(null)
     const [selectedMethod, setSelectedMethod] = useState<WithdrawMethod | null>(
         bankDraft?.method ?? addMoneyReturn?.method ?? null
     )
@@ -153,7 +153,7 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
         setShowCompatibilityModal(false)
         setWithdrawData(null)
         setSelectedBankAccount(null)
-        setRefusedBankAccountId(null)
+        setRefusedBankAccount(null)
         setRecipient({ address: '', name: '' })
         setNetworkUnconfirmed(false)
         setScannedRecipient(null)
@@ -192,8 +192,8 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
             setError,
             selectedBankAccount,
             setSelectedBankAccount,
-            refusedBankAccountId,
-            setRefusedBankAccountId,
+            refusedBankAccount,
+            setRefusedBankAccount,
             selectedMethod,
             setSelectedMethod,
             chargeDetails,
@@ -218,7 +218,7 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
             scannedRecipient,
             error,
             selectedBankAccount,
-            refusedBankAccountId,
+            refusedBankAccount,
             selectedMethod,
             chargeDetails,
             transactionHash,

@@ -126,7 +126,7 @@ export function useBridgeOfframpFlow() {
     const {
         selectedBankAccount: bankAccount,
         setSelectedBankAccount,
-        setRefusedBankAccountId,
+        setRefusedBankAccount,
         error,
         setError,
     } = useWithdrawFlow()
@@ -585,8 +585,10 @@ export function useBridgeOfframpFlow() {
             if (error) {
                 const notUsable = code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE
                 const detailsRefused = code === API_ERROR_CODES.BANK_PAYOUT_ACCOUNT_REFUSED
-                if (notUsable || detailsRefused) setIsBankAccountNotUsable(true)
-                if (detailsRefused) setRefusedBankAccountId(bankAccount.id)
+                if (notUsable || detailsRefused) {
+                    setIsBankAccountNotUsable(true)
+                    setRefusedBankAccount(bankAccount)
+                }
                 // the API switched the account off: refetch so the saved list drops it
                 if (notUsable) void fetchUser()
                 const payoutError = bankPayoutCreateError({ error, code, status })
