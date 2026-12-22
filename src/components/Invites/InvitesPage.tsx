@@ -115,7 +115,7 @@ function InvitePageContent() {
     const inviterUsername = inviteCodeData?.onboardingResolved ? inviteCodeData.username : ''
     const { data: inviterProfile } = useQuery({
         ...personQuery(inviterUsername),
-        enabled: !!badgeCode && !!inviterUsername,
+        enabled: !!badgeCode && !!inviterUsername && !inviteCodeData?.isSystemInvite,
     })
 
     // Invalid invite code (only reachable when an invite code was supplied).
@@ -420,11 +420,9 @@ function InvitePageContent() {
     // no country is sent, so the api decides the visitor's market by the request's ip. the global switch stays: in the
     // team phase (TASK-25295) it is off, because a visitor has no account on the team list and would earn nothing
     const showsOffer =
-        !isBadgeCampaignOnly &&
-        !isSystemInvite &&
-        inviteCodeData?.referralOfferEligible === true &&
-        referralOfferOpen(offerLive)
-    const sharedBadge = isBadgeCampaignOnly ? null : findSharedBadge(inviterProfile?.badges, badgeCode)
+        !isBadgeCampaignOnly && inviteCodeData?.referralOfferEligible === true && referralOfferOpen(offerLive)
+    const sharedBadge =
+        isBadgeCampaignOnly || isSystemInvite ? null : findSharedBadge(inviterProfile?.badges, badgeCode)
     const description = isBadgeCampaignOnly
         ? t('vanityDescription')
         : isSystemInvite

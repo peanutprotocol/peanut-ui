@@ -692,7 +692,6 @@ describe('invite and badge campaign routing boundaries', () => {
             onboardingResolved: true,
             username: 'squirrel',
             isSystemInvite: true,
-            // the api answers for the visitor's market; a company invite never earns the offer
             referralOfferEligible: true,
         }
         mockInterceptGuestCta.mockReturnValue(true)
@@ -717,6 +716,33 @@ describe('invite and badge campaign routing boundaries', () => {
             mockHandoffActive = false
             mockDeviceType = 'web'
         }
+    })
+
+    it('shows no badge row for the company code, even for a badge the account holds', async () => {
+        mockAuth.user = null
+        mockSearch = 'code=squirrel&badge=beta_tester'
+        mockQueryResult.data = {
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            username: 'squirrel',
+            isSystemInvite: true,
+        }
+        mockOtherQueryData.person = {
+            username: 'squirrel',
+            badges: [
+                {
+                    code: 'BETA_TESTER',
+                    name: 'Beta Tester',
+                    iconUrl: `${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`,
+                },
+            ],
+        }
+
+        render(<InvitesPage />)
+
+        expect(await screen.findByRole('heading', { name: 'Get the Peanut app' })).toBeInTheDocument()
+        expect(screen.queryByTestId('shared-badge-row')).not.toBeInTheDocument()
     })
 
     it('never covers the store button with a passkey notice in a webview that no signature matches', async () => {

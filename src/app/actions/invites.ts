@@ -65,6 +65,7 @@ export async function validateInviteCode(
         const username = typeof body.username === 'string' ? body.username : ''
         const resolution = resolveInviteResolutionFlags(data, username.trim().length > 0)
         const legacyAcquisition = parseLegacyInviteAcquisition(body.legacyAcquisition)
+        const isSystemInvite = body.attributionKind === 'SYSTEM'
 
         return {
             data: {
@@ -72,8 +73,9 @@ export async function validateInviteCode(
                 ...resolution,
                 username,
                 legacyAcquisition,
-                ...(body.attributionKind === 'SYSTEM' ? { isSystemInvite: true } : {}),
-                referralOfferEligible: body.referralOfferEligible === true,
+                ...(isSystemInvite ? { isSystemInvite } : {}),
+                // the api answers for the visitor's market only; the reward sweep never pays on a company code
+                referralOfferEligible: body.referralOfferEligible === true && !isSystemInvite,
             },
         }
     } catch (error) {
