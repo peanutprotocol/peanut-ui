@@ -1597,6 +1597,12 @@
             "triggerLabel": "请求币种：{currency}",
             "exactNote": "通过银行以{currency}付款的付款人会看到这个确切金额。其他付款人看到的是估算金额。"
         },
+        "split": {
+            "label": "分摊人数",
+            "people": "{count} 人",
+            "shares": "账单 ${bill}，每人 ${share}",
+            "partOfBill": "账单 ${bill} 中的 ${amount}"
+        },
         "bankInstructions": {
             "title": "接受银行转账",
             "disclosure": "付款人会看到你的全名和银行账户信息。"
@@ -3216,7 +3222,7 @@
             "rewards": "赚取 ${targetUsd} 奖励。",
             "identityVerification": "完成身份验证。",
             "cardPurchase": "使用 Peanut Card 完成首笔消费。",
-            "cardSpend": "使用 Peanut Card 消费 ${targetUsd}。",
+            "cardSpend": "使用 Peanut Card 消费 ${amount}。",
             "ensPayment": "使用 ENS 名称发送或接收一笔付款。",
             "campaign": "参加符合条件的 Peanut 活动。",
             "specialRecognition": "通过 Peanut 里程碑、贡献或特别表彰获得此徽章。"
@@ -5046,6 +5052,9 @@
             },
             "CARD_SPENT_1K": {
                 "stack": "消费达人系列"
+            },
+            "CARD_SPENT_10K": {
+                "bag": "钱袋"
             },
             "DEVCONNECT_BA_2025": {
                 "sun": "Devconnect 太阳"

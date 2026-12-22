@@ -262,7 +262,7 @@ export function ReceiptActions({
 
     const handleSplitBill = (placement: ReceiptActionPlacement) => {
         trackReceiptAction('split', placement, kind)
-        router.push(buildSplitBillRequestUrl(transaction.amount, transaction.userName))
+        router.push(buildSplitBillRequestUrl({ kind, amount: transaction.amount, payeeName: transaction.userName }))
     }
     const handleSharePdf = (placement: ReceiptActionPlacement) => {
         trackReceiptAction('share_pdf', placement, kind)

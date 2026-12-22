@@ -1597,6 +1597,12 @@
             "triggerLabel": "Request currency: {currency}",
             "exactNote": "A payer who pays by bank in {currency} sees this exact amount. Other payers see an estimate."
         },
+        "split": {
+            "label": "Split between",
+            "people": "{count, plural, one {# person} other {# people}}",
+            "shares": "${bill} bill, ${share} each",
+            "partOfBill": "${amount} of the ${bill} bill"
+        },
         "bankInstructions": {
             "title": "Accept bank transfer",
             "disclosure": "Payers see your full name and bank details."
@@ -3216,7 +3222,7 @@
             "rewards": "Earn ${targetUsd} in rewards.",
             "identityVerification": "Complete identity verification.",
             "cardPurchase": "Make your first purchase with the Peanut Card.",
-            "cardSpend": "Spend ${targetUsd} with the Peanut Card.",
+            "cardSpend": "Spend ${amount} with the Peanut Card.",
             "ensPayment": "Send or receive a payment using an ENS name.",
             "campaign": "Join an eligible Peanut campaign or event.",
             "specialRecognition": "Earn this through a Peanut milestone, contribution, or special recognition."
@@ -5046,6 +5052,9 @@
             },
             "CARD_SPENT_1K": {
                 "stack": "Spender Stack"
+            },
+            "CARD_SPENT_10K": {
+                "bag": "Money Bag"
             },
             "DEVCONNECT_BA_2025": {
                 "sun": "Devconnect Sun"
