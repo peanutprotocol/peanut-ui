@@ -158,6 +158,28 @@ test('a lock over the cap stays on the amount step with the limit reason, and is
     expect(mockInitiateWithdraw).toHaveBeenCalledTimes(1)
 })
 
+test('once the refused quote expires, the same amount can ask for a new one', async () => {
+    mockInitiateWithdraw.mockResolvedValueOnce(lock('2009.353889', '2900000.00', '1443.25'))
+    renderWithIntl(tree())
+    type('2900000')
+    jest.useFakeTimers()
+    try {
+        await act(async () => fireEvent.click(continueButton()))
+        await act(async () => jest.advanceTimersByTime(119_000))
+        expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+        expect(screen.getByTestId('over-limit-action')).toBeInTheDocument()
+        await act(async () => jest.advanceTimersByTime(1_000))
+        expect(screen.queryByText(CAP_REASON)).not.toBeInTheDocument()
+        expect(continueButton()).toBeEnabled()
+    } finally {
+        jest.useRealTimers()
+    }
+
+    mockInitiateWithdraw.mockResolvedValueOnce(lock('1999.310583', '2900000.00', '1450.5'))
+    await act(async () => fireEvent.click(continueButton()))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Withdraw' })).toBeEnabled())
+})
+
 test('a lower amount clears the reason and reaches the review', async () => {
     mockInitiateWithdraw.mockResolvedValueOnce(lock('2009.353889', '2900000.00', '1443.25'))
     renderWithIntl(tree())

@@ -4,7 +4,8 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import PeanutMascot from '@/components/Global/PeanutMascot'
 import { MASCOT_STATE_CLASS } from '@/components/Global/PeanutMascot/PeanutMascot.consts'
-import { SUPPORT_EMAIL } from '@/constants/crisp'
+import SupportDrawer from '@/components/Global/SupportDrawer'
+import { useModalsContext } from '@/context/ModalsContext'
 import { MIGRATION_SURFACES } from '@/constants/migration.consts'
 import { useOtaUpdate } from '@/context/OtaUpdateContext'
 import { isAndroidNative, isCapacitor, isIOSNative, openInOsApp } from '@/utils/capacitor'
@@ -13,7 +14,6 @@ import * as Sentry from '@/utils/sentry-lazy'
 import type { EmergencyGate } from './kill-switches.types'
 import { isSafeEmergencyGateUrl } from './kill-switches.utils'
 
-const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}`
 const MANUAL_RESTART_COPY = 'Close Peanut completely and reopen it to finish the update.'
 const UP_TO_DATE_WAITING_COPY = 'You are on the latest version. Re-check below or wait for access to resume.'
 const CHECKING_UPDATE_LABEL = 'Checking for update...'
@@ -56,7 +56,9 @@ export function EmergencyGateModal({ gate }: { gate: EmergencyGate }) {
     const storePlatform = getNativeStorePlatform()
     const safeCtaUrl = gate.ctaUrl && isSafeEmergencyGateUrl(gate.ctaUrl) ? gate.ctaUrl : undefined
 
-    const handleSupport = () => openSafeUrl(SUPPORT_MAILTO)
+    const { setIsSupportModalOpen } = useModalsContext()
+    // the gate renders before the app shell, so it mounts its own support drawer below
+    const handleSupport = () => setIsSupportModalOpen(true)
 
     const renderPrimaryAction = () => {
         if (gate.mode === 'ota_now' && native) {
@@ -179,7 +181,8 @@ export function EmergencyGateModal({ gate }: { gate: EmergencyGate }) {
             aria-labelledby="emergency-gate-title"
             className="flex h-dvh w-full flex-col items-center justify-center gap-6 bg-background-page p-6"
         >
-            <PeanutMascot pose="sad" className={MASCOT_STATE_CLASS} />
+            {/* a new version is good news; only a freeze (paused) reads as sad */}
+            <PeanutMascot pose={gate.mode === 'freeze' ? 'sad' : 'waving-chill'} className={MASCOT_STATE_CLASS} />
             <div className="flex max-w-md flex-col items-center gap-2 text-center">
                 <h1 id="emergency-gate-title" className="text-heading-s">
                     {gate.title}
@@ -189,9 +192,8 @@ export function EmergencyGateModal({ gate }: { gate: EmergencyGate }) {
             <div className="flex w-full flex-col items-center gap-4">
                 {renderPrimaryAction()}
                 <LinkButton onClick={handleSupport}>{CONTACT_SUPPORT_LABEL}</LinkButton>
-                {/* A phone with no mail app opens nothing, so the address must be readable and copyable. */}
-                <p className="text-body-xs text-foreground-secondary select-text">{SUPPORT_EMAIL}</p>
             </div>
+            <SupportDrawer />
         </div>
     )
 }

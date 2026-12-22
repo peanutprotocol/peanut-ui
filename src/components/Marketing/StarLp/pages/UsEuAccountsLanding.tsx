@@ -42,7 +42,7 @@ const FAQ: StarLpFaqItem[] = [
     {
         id: 'local-bank',
         question: 'Can I move it to my local bank?',
-        answer: 'Yes, to your own bank account in the US, Europe, Mexico or Colombia. Argentina and Brazil: residents with a CUIT or CPF.',
+        answer: 'Yes, to your own bank account in the US, Europe or Mexico. Argentina and Brazil: residents with a CUIT or CPF.',
     },
 ]
 

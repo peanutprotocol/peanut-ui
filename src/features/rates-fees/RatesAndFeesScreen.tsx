@@ -20,9 +20,11 @@ import {
     type SupportedExchangeCurrency,
 } from '@/constants/exchange-currencies.consts'
 import { useAuth } from '@/context/authContext'
+import { hasSavedWithdrawAccountIn } from '@/features/withdraw/saved-account-route'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useWallet } from '@/hooks/wallet/useWallet'
+import { type Account } from '@/interfaces/interfaces'
 import { printableUsdc } from '@/utils/balance.utils'
 import { formatFiatRate } from '@/utils/currency'
 import { getExchangeRateWidgetRedirectRoute } from '@/utils/exchangeRateWidget.utils'
@@ -126,13 +128,20 @@ export function RatesAndFeesScreen() {
     // USD→USD carries no direction, so the helper picks add or withdraw by balance alone.
     // Adding money never depends on the balance: a zero balance keeps the add direction.
     const balanceForRouting = activeDirection === 'add' ? 0 : formattedBalance
-    const destination = getExchangeRateWidgetRedirectRoute(
-        sourceForRouting,
-        destinationForRouting,
-        balanceForRouting,
-        unlockedRegionPaths,
-        native.isCapacitor
-    )
+    // A country route opens an empty bank form. /withdraw lists the saved accounts first, so a
+    // user who already saved one in this currency does not type it again (TASK-22294).
+    const hasSavedPayoutAccount =
+        balanceForRouting > 0 &&
+        hasSavedWithdrawAccountIn((user?.accounts ?? []) as unknown as Account[], destinationForRouting)
+    const destination = hasSavedPayoutAccount
+        ? '/withdraw'
+        : getExchangeRateWidgetRedirectRoute(
+              sourceForRouting,
+              destinationForRouting,
+              balanceForRouting,
+              unlockedRegionPaths,
+              native.isCapacitor
+          )
     const goesToAddMoney = destination.startsWith('/add-money')
 
     const handleCtaClick = () => {

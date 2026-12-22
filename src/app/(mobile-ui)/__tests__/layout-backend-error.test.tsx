@@ -65,6 +65,8 @@ jest.mock('@/components/Global/BottomNav', () => ({ BottomNav: () => <div /> }))
 jest.mock('@/components/Global/Banner', () => ({ Banner: () => <div /> }))
 jest.mock('@/components/Global/GuestLoginModal', () => ({ __esModule: true, default: () => <div /> }))
 jest.mock('@/components/Global/SupportDrawer', () => ({ __esModule: true, default: () => <div /> }))
+// the emergency gate opens support through ModalsContext; AppFlowProviders supplies it in the app
+jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ setIsSupportModalOpen: jest.fn() }) }))
 jest.mock('@/components/Global/SupportDeepLink', () => ({ __esModule: true, default: () => <div /> }))
 jest.mock('@/components/Global/QRScannerOverlay', () => ({ __esModule: true, default: () => <div /> }))
 jest.mock('@/components/Global/SecurityVerificationOverlay', () => ({ __esModule: true, default: () => <div /> }))

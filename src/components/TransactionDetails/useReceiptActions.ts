@@ -68,7 +68,8 @@ export function useReceiptActions(transaction: TransactionDetails | null) {
      *    successful claim still counts — the money is back either way).
      *  - `already-claimed`: the recipient got there first. The link is CLAIMED,
      *    not failed; the list is refetched so the entry re-renders as claimed.
-     *  - `failed`: error toast shown, safe to retry.
+     *  - `failed`: error toast shown, safe to retry. The list is refetched, in
+     *    case the claim landed and only its response was lost.
      */
     const cancelSendLink = async (): Promise<'cancelled' | 'already-claimed' | 'failed'> => {
         if (!transaction) return 'failed'
@@ -117,6 +118,9 @@ export function useReceiptActions(transaction: TransactionDetails | null) {
             }
             captureException(error)
             console.error('Error claiming link:', error)
+            // the claim can land while its response is lost: refetch, so the
+            // receipt shows it. a retry is safe, the API answers it as claimed
+            void invalidateTransactions().catch(() => undefined)
             toast.error(t('toast.cancelLinkFailed'))
             return 'failed'
         }
