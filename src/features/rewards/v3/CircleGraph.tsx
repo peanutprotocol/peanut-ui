@@ -8,7 +8,14 @@ import type { Person } from '@/lib/person/person.types'
 import type { InvitedFriend } from '@/services/rewards'
 import { twMerge } from '@/utils/tw'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
-import { CIRCLE_CENTRE, circleBounds, circleLayout, friendRingProgress, isFriendActive, type CircleBounds } from './rewardsView'
+import {
+    CIRCLE_CENTRE,
+    circleBounds,
+    circleLayout,
+    friendRingProgress,
+    isFriendActive,
+    type CircleBounds,
+} from './rewardsView'
 
 interface CircleGraphProps {
     friends: InvitedFriend[]

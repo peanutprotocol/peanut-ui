@@ -6,7 +6,13 @@ import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslatio
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
-import { friendActivityLine, friendRingProgress, friendRowLine, isFriendActive, type FriendRowLine } from './rewardsView'
+import {
+    friendActivityLine,
+    friendRingProgress,
+    friendRowLine,
+    isFriendActive,
+    type FriendRowLine,
+} from './rewardsView'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface InvitedFriendsListProps {
