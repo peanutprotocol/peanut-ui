@@ -4694,6 +4694,8 @@
         "backendErrorScreen": {
             "title": "Something went wrong",
             "description": "We're having trouble connecting to our servers.",
+            "slowTitle": "This is taking longer than usual",
+            "slowDescription": "Check your internet connection and try again.",
             "tryAgain": "Try Again",
             "loggingOut": "Logging out...",
             "logOut": "Log out"

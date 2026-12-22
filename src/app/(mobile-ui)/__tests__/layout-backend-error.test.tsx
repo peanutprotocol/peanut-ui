@@ -47,7 +47,7 @@ jest.mock('@/utils/demo', () => ({ isDemoMode: () => false, enableDemoMode: jest
 // Child screens are stubbed: this spec is about which one the layout picks.
 jest.mock('@/components/Global/BackendErrorScreen', () => ({
     __esModule: true,
-    default: () => <div data-testid="backend-error-screen" />,
+    default: ({ reason }: { reason: string }) => <div data-testid="backend-error-screen" data-reason={reason} />,
 }))
 jest.mock('@/components/Global/OfflineScreen', () => ({ __esModule: true, default: () => <div /> }))
 jest.mock('@/components/Global/Loading', () => ({ __esModule: true, default: () => <div data-testid="loading" /> }))
@@ -138,7 +138,7 @@ describe('(mobile-ui) layout — no user', () => {
 
         renderLayout()
 
-        expect(screen.getByTestId('backend-error-screen')).toBeInTheDocument()
+        expect(screen.getByTestId('backend-error-screen')).toHaveAttribute('data-reason', 'fetch_error')
         expect(mockRouterReplace).not.toHaveBeenCalled()
 
         // the redirect arms a 3s hard-nav fallback. it must never have been armed.
@@ -316,8 +316,22 @@ describe('(mobile-ui) layout — no user', () => {
                 jest.advanceTimersByTime(15000)
             })
 
-            expect(screen.getByTestId('backend-error-screen')).toBeInTheDocument()
+            expect(screen.getByTestId('backend-error-screen')).toHaveAttribute('data-reason', 'timeout')
             expect(screen.queryByTestId('loading')).not.toBeInTheDocument()
+        })
+
+        it('auth settling after the screen is up opens the app', () => {
+            mockUseAuth.mockReturnValue(authState({ isFetchingUser: true }))
+            const { rerender } = renderLayout()
+            act(() => {
+                jest.advanceTimersByTime(15000)
+            })
+
+            mockUseAuth.mockReturnValue(authState({ user: CACHED_USER }))
+            act(() => rerenderLayout(rerender))
+
+            expect(screen.queryByTestId('backend-error-screen')).not.toBeInTheDocument()
+            expect(screen.getByTestId('app-shell')).toBeInTheDocument()
         })
 
         it('auth settling before 15s disarms the watchdog', () => {

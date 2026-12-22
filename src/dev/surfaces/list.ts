@@ -476,6 +476,10 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
     },
     '60-d-offlinescreen': { name: 'OfflineScreen', path: 'Global/OfflineScreen/index.tsx' },
     '61-d-backenderrorscreen': { name: 'BackendErrorScreen', path: 'Global/BackendErrorScreen/index.tsx' },
+    '61-d-backenderrorscreen-slow': {
+        name: 'BackendErrorScreen, slow loading',
+        path: 'Global/BackendErrorScreen/index.tsx',
+    },
     '62-d-unsupportedwebviewscreen': {
         name: 'UnsupportedWebViewScreen',
         path: 'Global/UnsupportedWebViewScreen/index.tsx',

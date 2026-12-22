@@ -4694,6 +4694,8 @@
         "backendErrorScreen": {
             "title": "出了点问题",
             "description": "我们连接服务器时遇到问题。",
+            "slowTitle": "耗时比平时长",
+            "slowDescription": "请检查你的网络连接后重试。",
             "tryAgain": "重试",
             "loggingOut": "正在退出登录…",
             "logOut": "退出登录"

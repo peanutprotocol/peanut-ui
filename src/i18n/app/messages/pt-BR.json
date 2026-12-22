@@ -4694,6 +4694,8 @@
         "backendErrorScreen": {
             "title": "Algo deu errado",
             "description": "Estamos com problemas para conectar aos nossos servidores.",
+            "slowTitle": "Está demorando mais que o normal",
+            "slowDescription": "Verifique sua conexão com a internet e tente de novo.",
             "tryAgain": "Tentar de novo",
             "loggingOut": "Saindo...",
             "logOut": "Sair"
