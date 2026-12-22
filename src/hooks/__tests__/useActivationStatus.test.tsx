@@ -294,6 +294,15 @@ describe('useActivationStatus', () => {
         mockCardInfo = null
         expect(setup().result.current).toMatchObject({ promoteQr: false, onboarding: { step: 'completed' } })
 
+        // the API does not refuse someone a partner already approved, or with a second residence
+        mockRails = [{ provider: 'bridge', status: 'enabled' }]
+        expect(setup().result.current.promoteQr).toBe(true)
+        mockRails = []
+        mockUseAuth.mockReturnValue({
+            user: { user: { userId: 'u1' }, residence: { declared: { country: 'CN', secondCountry: 'DE' } } },
+        })
+        expect(renderHook(() => useActivationStatus()).result.current.promoteQr).toBe(true)
+
         // a check already started or passed keeps the QR step
         mockIdentityStatus = 'verified'
         expect(setup().result.current.promoteQr).toBe(true)

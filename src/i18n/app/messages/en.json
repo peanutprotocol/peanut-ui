@@ -1339,7 +1339,7 @@
             "logIn": "Log in to that account",
             "recover": "Recover my account",
             "sameAccount": "That’s the account you just made. Pick the other passkey.",
-            "deletedAccount": "This email’s account was deleted. If you deleted it in the last 30 days, log in with its passkey to restore it. Otherwise, use another email or contact support.",
+            "deletedAccount": "This email’s account was deleted. Try another email or contact support.",
             "contactSupport": "Contact support",
             "enterDifferentEmail": "Enter a different email to continue.",
             "clearAria": "Clear"

@@ -1339,7 +1339,7 @@
             "logIn": "Entrar nessa conta",
             "recover": "Recuperar minha conta",
             "sameAccount": "Essa é a conta que você acabou de criar. Escolha a outra passkey.",
-            "deletedAccount": "A conta deste e-mail foi excluída. Se você a excluiu nos últimos 30 dias, entre com a passkey dela para restaurá-la. Se não, use outro e-mail ou fale com o suporte.",
+            "deletedAccount": "A conta deste e-mail foi excluída. Tente outro e-mail ou fale com o suporte.",
             "contactSupport": "Falar com o suporte",
             "enterDifferentEmail": "Digite outro e-mail para continuar.",
             "clearAria": "Limpar"

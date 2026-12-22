@@ -55,8 +55,14 @@ export function useActivationStatus(): ActivationStatus {
     const explicitQrChoice = user?.signupPreferences?.paymentChannel === 'qr' && cardOfferedByResidence
     const { status: identityStatus, isRegionRestricted, isTerminalFailure } = useIdentityVerification()
     // The API opens a first ID check for these residents only after a QR scan (api#2653), so Home must not
-    // send them to one because of where they are now. The scanner stays open to them.
-    const firstCheckNeedsScan = identityStatus === 'not_started' && restrictions.banking && restrictions.card
+    // send them to one because of where they are now. Like the API, it leaves alone anyone a partner already
+    // approved, and anyone who declared a second residence.
+    const firstCheckNeedsScan =
+        identityStatus === 'not_started' &&
+        restrictions.banking &&
+        restrictions.card &&
+        !user?.residence?.declared?.secondCountry &&
+        !canAlreadyTransact(rails, user?.user?.isActivated ?? false)
     const promoteQr = firstCheckNeedsScan ? qrRelevant(residence) : qrRelevant(residence, geoCountry, explicitQrChoice)
     const { overview } = useRainCardOverview()
     const { canSpendPathViaCard, holdsCardOrApplication, hasIssuedCard } = useCardSurfaceAccess()

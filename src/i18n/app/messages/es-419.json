@@ -1339,7 +1339,7 @@
             "logIn": "Iniciar sesión en esa cuenta",
             "recover": "Recuperar mi cuenta",
             "sameAccount": "Esa es la cuenta que acabas de crear. Elige la otra passkey.",
-            "deletedAccount": "La cuenta de este correo fue eliminada. Si la eliminaste en los últimos 30 días, inicia sesión con su passkey para recuperarla. Si no, usa otro correo o contacta a soporte.",
+            "deletedAccount": "La cuenta de este correo fue eliminada. Prueba con otro correo o contacta a soporte.",
             "contactSupport": "Contactar soporte",
             "enterDifferentEmail": "Ingresa otro correo para continuar.",
             "clearAria": "Borrar"

@@ -1339,7 +1339,7 @@
             "logIn": "登录该账户",
             "recover": "找回账户",
             "sameAccount": "这是刚创建的账户，请选择另一把通行密钥。",
-            "deletedAccount": "此邮箱对应的账户已注销。如果你在过去30天内注销，请用该账户的通行密钥登录以恢复。否则，请使用其他邮箱或联系客服。",
+            "deletedAccount": "此邮箱对应的账户已注销。请尝试其他邮箱或联系客服。",
             "contactSupport": "联系客服",
             "enterDifferentEmail": "请输入其他邮箱以继续。",
             "clearAria": "清除"
