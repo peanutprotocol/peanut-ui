@@ -146,7 +146,8 @@ import { spendableBalanceOffer } from '@/features/withdraw/amount-validation'
 
 /**
  * Passkey failures whose copy tells the user to try again. They end the signature, before
- * anything is ordered or sent, so Withdraw stays enabled for the next try.
+ * anything is ordered or sent, so Withdraw stays enabled for the next try. A failure after the
+ * submit never carries these codes: it goes to recovery (MantecaWithdrawRecovery.tla).
  */
 const RETRYABLE_PASSKEY_CODES: ReadonlySet<string> = new Set<FriendlyErrorCode>([
     'passkeyNotCompleted',
