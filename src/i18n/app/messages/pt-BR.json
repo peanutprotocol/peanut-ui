@@ -1339,7 +1339,7 @@
             "logIn": "Entrar nessa conta",
             "recover": "Recuperar minha conta",
             "sameAccount": "Essa é a conta que você acabou de criar. Escolha a outra passkey.",
-            "deletedAccount": "A conta deste e-mail foi excluída. Tente outro e-mail ou fale com o suporte.",
+            "deletedAccount": "A conta deste e-mail foi excluída. Se você a excluiu nos últimos 30 dias, entre com a passkey dela para restaurá-la. Se não, use outro e-mail ou fale com o suporte.",
             "contactSupport": "Falar com o suporte",
             "enterDifferentEmail": "Digite outro e-mail para continuar.",
             "clearAria": "Limpar"
@@ -1938,8 +1938,8 @@
             "genericDecode": "Não conseguimos decodificar este código QR. Pergunte ao lojista se ele pode gerar um QR do Mercado Pago",
             "providerIssues": "Estamos com problemas nos pagamentos de {method}. Estamos trabalhando para resolver o quanto antes",
             "connectionLost": "Seu dispositivo parece estar sem conexão. Verifique sua conexão e escaneie novamente. Nada foi cobrado.",
-            "monthlyCapReached": "Este pagamento excede seu limite mensal disponível, que é compartilhado entre depósitos, saques e pagamentos por QR. Tente um valor menor ou fale com o suporte para aumentar seu limite.",
-            "monthlyCapReachedFixedAmount": "Esta cobrança excede seu limite mensal disponível, que é compartilhado entre depósitos, saques e pagamentos por QR. Peça uma cobrança menor ou fale com o suporte para aumentar seu limite.",
+            "monthlyCapReached": "Este pagamento excede seu limite disponível, que é compartilhado entre depósitos, saques e pagamentos por QR. Tente um valor menor ou fale com o suporte para aumentar seu limite.",
+            "monthlyCapReachedFixedAmount": "Esta cobrança excede seu limite disponível, que é compartilhado entre depósitos, saques e pagamentos por QR. Peça uma cobrança menor ou fale com o suporte para aumentar seu limite.",
             "merchantNotAvailable": "Não conseguimos concluir pagamentos por QR para este estabelecimento agora. Tente outro método de pagamento ou outro estabelecimento.",
             "merchantNotAvailableTrySmaller": "Não conseguimos concluir pagamentos por QR deste valor para este estabelecimento agora. Tente um valor menor, outro método de pagamento ou outro estabelecimento.",
             "kycRequired": "Conclua a verificação da sua identidade para pagar com QR.",
@@ -3766,7 +3766,7 @@
                 },
                 "proofOfAddress": {
                     "label": "Endereço",
-                    "title": "Comprovante recente",
+                    "title": "Comprovante de endereço",
                     "body": "Uma conta de consumo, um extrato bancário ou uma carta oficial dos últimos 3 meses com seu nome e seu endereço. Nem todo mundo precisa enviar, e depois não dá para adicionar."
                 }
             },

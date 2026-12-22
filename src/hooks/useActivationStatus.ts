@@ -53,14 +53,17 @@ export function useActivationStatus(): ActivationStatus {
     const { capabilities, rails, nextActions, isLoading: isLoadingCapabilities } = useCapabilities()
     const cardOfferedByResidence = capabilities.features?.card?.offered ?? !restrictions.card
     const explicitQrChoice = user?.signupPreferences?.paymentChannel === 'qr' && cardOfferedByResidence
-    const promoteQr = qrRelevant(residence, geoCountry, explicitQrChoice)
+    const { status: identityStatus, isRegionRestricted, isTerminalFailure } = useIdentityVerification()
+    // The API opens a first ID check for these residents only after a QR scan (api#2653), so Home must not
+    // send them to one because of where they are now. The scanner stays open to them.
+    const firstCheckNeedsScan = identityStatus === 'not_started' && restrictions.banking && restrictions.card
+    const promoteQr = firstCheckNeedsScan ? qrRelevant(residence) : qrRelevant(residence, geoCountry, explicitQrChoice)
     const { overview } = useRainCardOverview()
     const { canSpendPathViaCard, holdsCardOrApplication, hasIssuedCard } = useCardSurfaceAccess()
     const cardRefused =
         !hasIssuedCard &&
         (restrictions.card || (!holdsCardOrApplication && capabilities.features?.card?.state === 'refused'))
     const { cardInfo, error: cardInfoError } = useCardInfo()
-    const { status: identityStatus, isRegionRestricted, isTerminalFailure } = useIdentityVerification()
 
     const isLoading = !user || isFetchingBalance
     const cardPromotionDisabled = useFeatureFlags()(CARD_PROMOTION_DISABLED_FLAG)

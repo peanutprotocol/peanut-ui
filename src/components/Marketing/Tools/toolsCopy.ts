@@ -600,7 +600,7 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
         achReceiveNote: 'US ACH receive: $0 Peanut fee',
         youKeepInPeanut: 'You keep in Peanut',
         achFeeBadge: '$0 ACH fee',
-        compareToggleLabel: 'Compare against a hypothetical platform fee',
+        compareToggleLabel: 'Compare with another platform’s fee',
         platformPctFeeLabel: 'Platform % fee (0–5%)',
         flatUsdFeeLabel: 'Flat USD fee ($0–$50)',
         hypotheticalMonthlySaved: 'Hypothetical monthly fee saved',
