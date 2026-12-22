@@ -11,6 +11,8 @@ on:
         paths:
             - 'package.json'
             - 'pnpm-lock.yaml'
+            - 'scripts/screens/*/package.json'
+            - 'scripts/screens/*/package-lock.json'
             - '.npmrc'
             - 'scripts/check-min-release-age.mjs'
             - '.github/workflows/supply-chain-check.yml'
@@ -57,3 +59,15 @@ jobs:
               env:
                   MIN_RELEASE_AGE_EXCLUDE: next
               run: node scripts/check-min-release-age.mjs --base /tmp/base-package.json
+
+            # The Screen Library tools install with npm from their own lockfiles,
+            # so the pnpm floor does not cover them.
+            - name: Check min release age of the Screen Library packages
+              env:
+                  BASE_REF: ${{ github.base_ref }}
+              run: |
+                  for package in mcp deploy publisher; do
+                      npm ci --ignore-scripts --no-audit --no-fund --prefix "scripts/screens/$package"
+                      git show "origin/$BASE_REF:scripts/screens/$package/package.json" > "/tmp/base-$package.json"
+                      node scripts/check-min-release-age.mjs --head "scripts/screens/$package/package.json" --base "/tmp/base-$package.json"
+                  done

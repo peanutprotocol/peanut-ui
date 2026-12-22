@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { currentCaptureReview } from './check-review-current.mjs'
 
@@ -10,6 +10,7 @@ const baseline = readFileSync('.github/workflows/screen-library-baseline.yml', '
 const publisher = readFileSync('.github/workflows/screen-library-publish.yml', 'utf8')
 const gallery = readFileSync('.github/workflows/screen-library-gallery.yml', 'utf8')
 const collections = readFileSync('.github/workflows/screen-library-collection.yml', 'utf8')
+const supplyChain = readFileSync('.github/workflows/supply-chain-check.yml', 'utf8')
 const publishRun = readFileSync('scripts/screens/publish-run.mjs', 'utf8')
 const baselinePublisher = readFileSync('scripts/screens/publish-baseline-viewports.mjs', 'utf8')
 const captureDecision = readFileSync('scripts/screens/decide-capture.mjs', 'utf8')
@@ -339,4 +340,18 @@ test('collection API and MCP setup retain the shared Access audience', () => {
         assert.ok(step, name)
         assert.match(step, /^ {18}SCREEN_LIBRARY_ACCESS_AUD: \$\{\{ vars\.SCREEN_LIBRARY_ACCESS_AUD \}\}$/m)
     }
+})
+
+test('every npm-installed Screen Library package passes the minimum release age check', () => {
+    const packages = readdirSync('scripts/screens').filter((name) =>
+        existsSync(`scripts/screens/${name}/package-lock.json`)
+    )
+    assert.ok(packages.length > 0)
+    const checked = supplyChain.match(/for package in ([^;\n]+); do\n([\s\S]*?)\n\s+done/)
+    assert.ok(checked, 'the workflow must check the packages that pnpm does not install')
+    assert.deepEqual(checked[1].trim().split(/\s+/).sort(), packages.sort())
+    assert.match(checked[2], /npm ci --ignore-scripts .*--prefix "scripts\/screens\/\$package"/)
+    assert.match(checked[2], /check-min-release-age\.mjs --head "scripts\/screens\/\$package\/package\.json" --base /)
+    for (const file of ['package.json', 'package-lock.json'])
+        assert.ok(supplyChain.includes(`- 'scripts/screens/*/${file}'`), `a ${file} change must start the check`)
 })

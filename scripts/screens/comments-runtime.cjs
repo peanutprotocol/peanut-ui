@@ -5,7 +5,7 @@ const { readFileSync, readdirSync, mkdtempSync, rmSync, writeFileSync } = requir
 const { tmpdir } = require('node:os')
 const { join, resolve, dirname } = require('node:path')
 const { generateKeyPairSync, sign, randomUUID, createHash } = require('node:crypto')
-const { Miniflare } = require('./deploy/node_modules/miniflare')
+const { Miniflare, convertV4MiniflareOptions } = require('./deploy/node_modules/miniflare')
 const fixtureDir = mkdtempSync(join(tmpdir(), 'comments-real-d1-'))
 const source = resolve(__dirname, '../..')
 const bundle = resolve(process.argv[2] || '.screen-worker/dist/index.js')
@@ -44,15 +44,14 @@ function token(email = 'alice@example.test', expires = Math.floor(Date.now() / 1
     return `${payload}.${sign('RSA-SHA256', Buffer.from(payload), privateKey).toString('base64url')}`
 }
 function start() {
-    return new Miniflare({
+    const options = convertV4MiniflareOptions({
+        resourcePersistencePath: fixtureDir,
         modulesRoot: dirname(bundle),
         modules: true,
         scriptPath: bundle,
         compatibilityDate: '2026-09-11',
         d1Databases: { COMMENTS: 'synthetic-comments' },
-        d1Persist: join(fixtureDir, 'd1'),
         r2Buckets: { REPORTS: 'synthetic-reports' },
-        r2Persist: join(fixtureDir, 'r2'),
         bindings: {
             SCREEN_LIBRARY_ACCESS_AUD: audience,
             SCREEN_LIBRARY_ACCESS_TEAM_DOMAIN: 'unit.cloudflareaccess.com',
@@ -63,6 +62,7 @@ function start() {
             return new Response(JSON.stringify({ keys: [jwk] }), { headers: { 'Content-Type': 'application/json' } })
         },
     })
+    return new Miniflare(options)
 }
 let mf
 let checks = 0
