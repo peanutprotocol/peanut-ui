@@ -4,6 +4,7 @@ import {
     type NetworkFeeDetails,
     type TransactionDirection,
     type TransactionType as TransactionCardType,
+    type RefundedPayment,
 } from '@/components/TransactionDetails/transaction-types'
 import { EHistoryUserRole, type HistoryEntry } from '@/hooks/useTransactionHistory'
 import type { PixPayoutView, RewardsPaidBackView } from '@/utils/history.utils'
@@ -424,6 +425,8 @@ export interface TransactionDetails {
          *  (e.g. `provider === 'MANTECA'`) instead of inferring from the
          *  presence/absence of other fields. */
         provider?: Provider
+        /** Refunds only: what was refunded. Picks the refund's icon. */
+        refundOf?: RefundedPayment
         /** Bridge sub-flow discriminator. Only set for `provider === 'BRIDGE'`
          *  entries — separates the four Bridge paths that share an intent kind
          *  (ONRAMP, OFFRAMP, BANK_SEND_LINK_CLAIM, GUEST_DIRECT_SEND). */
@@ -851,6 +854,7 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             originalUserRole: displayUserRole,
             kind: intentKindOf(entry),
             provider: entry.extraData?.provider as Provider | undefined,
+            refundOf: out.refundOf,
             bridgeFlow: entry.extraData?.bridgeFlow,
             publicReceipt: entry.extraData?.publicReceipt || undefined,
             pixCodePayable: pixCodePayable(entry.extraData, Date.now()) || undefined,

@@ -48,10 +48,13 @@ export function isCardSpend(transaction: TransactionDetails): boolean {
  *  so a freshly-authorized card hold (`pending`) IS splittable — settlement can
  *  take days and we don't make users wait. The only card spends excluded are the
  *  ones that didn't stick: refunded, failed, and `cancelled` (the auth was
- *  reversed or expired — "Hold released, funds back on your card"). QR pays keep
- *  their prior behaviour (splittable unless refunded/failed). */
+ *  reversed or expired — "Hold released, funds back on your card"). A card
+ *  refund is money back, so there is no bill to split. QR pays keep their prior
+ *  behaviour (splittable unless refunded/failed). */
 export function isSplittable(transaction: TransactionDetails): boolean {
     if (transaction.status === 'refunded' || transaction.status === 'failed') return false
+    // a refund booked as a negative card spend keeps the card-spend kind
+    if (transaction.extraDataForDrawer?.cardPayment?.isRefund) return false
     if (isQRPayment(transaction)) return true
     if (isCardSpend(transaction)) return transaction.status !== 'cancelled'
     return false

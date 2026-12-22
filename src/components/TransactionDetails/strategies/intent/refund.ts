@@ -9,7 +9,7 @@ import { cardRefund } from './card'
 //     mirror the card-spend refund exactly: "Refund from {merchant}", the
 //     credit-card avatar, direction 'receive'. Delegate to `cardRefund` so the
 //     two lanes stay identical.
-//   - Manteca QR-pay refunds — no Rain signal. A generic "Refund" credit row.
+//   - Every other refund — no Rain signal. A generic "Refund" credit row.
 //
 // Both keep direction 'receive' (drives the '+' sign) and transactionCardType
 // 'refund' (drives the arrow-down-left icon + "Refund" label). The refund row
@@ -24,9 +24,15 @@ export const refund: TransactionStrategy = (entry: HistoryEntry): TransactionStr
         return cardRefund(entry)
     }
 
+    // Manteca names the payer only on a refunded QR payment (the merchant or
+    // the PIX key); a returned bank withdrawal reads the literal 'Refund'. No
+    // other provider says what it refunded.
+    const payer = entry.extraData?.provider === 'MANTECA' ? entry.senderAccount?.identifier : undefined
+
     return {
         direction: 'receive',
         transactionCardType: 'refund',
+        refundOf: payer && payer !== 'Refund' ? 'qr' : undefined,
         nameForDetails: 'Refund',
         nameKey: TRANSACTION_NAME_KEYS.refund,
         isPeerActuallyUser: false,
