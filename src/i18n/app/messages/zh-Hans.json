@@ -1156,7 +1156,7 @@
         },
         "landing": {
             "title": "接收美国和欧洲的付款",
-            "sub": "在阿根廷和巴西扫码支付。申卡获批后，可在接受 Visa 的商户刷卡。",
+            "sub": "接收境外付款，在阿根廷和巴西扫码支付，或在接受 Visa 的地方刷卡消费。",
             "cta": "注册",
             "loginBtn": "登录",
             "recover": "需要找回 Peanut 账户？",
@@ -5237,7 +5237,7 @@
             "revokedBody": "汇入该账户的款项会退回给付款人。请通知所有向你付款的人停止使用该账户，然后联系客服更换。",
             "revokedCta": "联系客服",
             "topUpCta": "改添加{currency}账户",
-            "achPushOnly": "请从转出方银行或应用发起转账（push）。其他平台无法通过 ACH 从这些收款信息扣款（pull）。",
+            "achPushOnly": "请从转出方银行或应用发起转账（push）。",
             "referenceRequired": "每笔转账都需要填写此附言。",
             "termsToggle": "限额与手续费",
             "residenceCta": "更新居住地",

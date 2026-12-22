@@ -1156,7 +1156,7 @@
         },
         "landing": {
             "title": "Get paid from the US and Europe.",
-            "sub": "Pay by QR in Argentina and Brazil. If approved, pay wherever Visa is accepted.",
+            "sub": "Receive from abroad. Pay by QR in Argentina and Brazil, or anywhere Visa is accepted.",
             "cta": "Sign up",
             "loginBtn": "Log in",
             "recover": "Need to recover a Peanut account?",
@@ -5237,7 +5237,7 @@
             "revokedBody": "Anything sent to them is returned to the sender. Tell anyone who pays you to stop using them, then contact support to have them replaced.",
             "revokedCta": "Contact support",
             "topUpCta": "Add {currency} instead",
-            "achPushOnly": "Send money from your bank or app (push). Other platforms can't pull money from these details by ACH.",
+            "achPushOnly": "Send money from your bank or app (push).",
             "referenceRequired": "Every transfer needs this reference.",
             "termsToggle": "Limits and fees",
             "residenceCta": "Update residence",
