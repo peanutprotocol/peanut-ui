@@ -7057,6 +7057,21 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     send: { route: '/send', about: 'Send: the method picker — link, contacts, bank or Mercado Pago.' },
     request: { route: '/request', about: 'Request money: amount entry.' },
+    'request-split-bill': {
+        route: '/request?bill=30&merchant=Corner%20Cafe',
+        about: 'Split this bill: the request opens at half the $30 bill, the 2 people stop of the slider (TASK-25900).',
+        capture: { expectSelector: '[data-testid="request-split"]' },
+    },
+    'request-split-bill-three': {
+        route: '/request?bill=30&amount=20&merchant=Corner%20Cafe',
+        about: 'Split this bill at the 3 people stop: $10 each, the request asks the two friends for $20.',
+        capture: { expectSelector: '[data-testid="request-split"]' },
+    },
+    'request-split-bill-typed': {
+        route: '/request?bill=30&amount=12&merchant=Corner%20Cafe',
+        about: 'Split this bill with an amount of its own: the slider sits between stops and names no group.',
+        capture: { expectSelector: '[data-testid="request-split"]' },
+    },
     'request-contact-blocked': {
         route: '/request?recipient=alice',
         about: 'Addressed request blocked for a user without a prior money transfer.',

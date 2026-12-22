@@ -1597,6 +1597,12 @@
             "triggerLabel": "Moeda da cobrança: {currency}",
             "exactNote": "Quem paga por banco em {currency} vê este valor exato. Os demais veem uma estimativa."
         },
+        "split": {
+            "label": "Dividir entre",
+            "people": "{count, plural, one {# pessoa} other {# pessoas}}",
+            "shares": "Conta de ${bill}, ${share} por pessoa",
+            "partOfBill": "${amount} da conta de ${bill}"
+        },
         "bankInstructions": {
             "title": "Aceitar transferência bancária",
             "disclosure": "Quem paga vê seu nome completo e seus dados bancários."
@@ -1705,6 +1711,7 @@
             "requestClosedTitle": "Esta cobrança está encerrada",
             "externalPaymentNotConfirmed": "Não foi possível confirmar este pagamento. Se o dinheiro saiu da sua carteira, fale com o suporte.",
             "paymentNotSent": "Este pagamento não foi concluído e nenhum dinheiro saiu da sua carteira. Você pode tentar de novo.",
+            "paymentReturned": "Este pagamento não foi concluído. O dinheiro voltou para o seu saldo. Você pode tentar de novo.",
             "requestTokenNotAccepted": "{symbol} não é aceito. Peça a quem enviou um link em USDC ou USDT.",
             "requestTokenRetired": "Esta cobrança não pode mais ser paga. Peça uma nova em USDC."
         },
@@ -2766,7 +2773,10 @@
             "unexpected": "O saque falhou inesperadamente. Se o problema continuar, fale com o suporte",
             "completeAccountSetup": "Complete a configuração da sua conta. Vá em Configurações para atualizar seu perfil.",
             "minWithdrawAmount": "O valor do saque precisa ser de pelo menos USD {amount}",
-            "feeExceedsAmount": "A taxa de rede é maior que este saque. Informe um valor maior ou escolha uma rede mais barata."
+            "feeExceedsAmount": "A taxa de rede é maior que este saque. Informe um valor maior ou escolha uma rede mais barata.",
+            "refusedCurrency": "A moeda do saque não corresponde a esta conta. O dinheiro está voltando para o seu saldo.",
+            "refusedTaxId": "Você só pode sacar para contas no seu nome. O dinheiro está voltando para o seu saldo.",
+            "refused": "Nosso parceiro de pagamentos não pôde aceitar este saque. O dinheiro está voltando para o seu saldo."
         },
         "resolvesTo": "resolve para",
         "withdrawToBank": "Adicionar nova conta bancária",
@@ -3216,7 +3226,7 @@
             "rewards": "Ganhe US$ {targetUsd} em recompensas.",
             "identityVerification": "Conclua a verificação de identidade.",
             "cardPurchase": "Faça sua primeira compra com o Peanut Card.",
-            "cardSpend": "Gaste US$ {targetUsd} com o Peanut Card.",
+            "cardSpend": "Gaste US$ {amount} com o Peanut Card.",
             "ensPayment": "Envie ou receba um pagamento usando um nome ENS.",
             "campaign": "Participe de uma campanha ou evento elegível do Peanut.",
             "specialRecognition": "Conquiste este selo por um marco, contribuição ou reconhecimento especial no Peanut."
@@ -5046,6 +5056,9 @@
             },
             "CARD_SPENT_1K": {
                 "stack": "Pilha do gastador"
+            },
+            "CARD_SPENT_10K": {
+                "bag": "Saco de dinheiro"
             },
             "DEVCONNECT_BA_2025": {
                 "sun": "Sol da Devconnect"

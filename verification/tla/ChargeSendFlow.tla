@@ -22,6 +22,9 @@
    error (ReleaseWarned). That is the only way Pay comes back without proof, and it never happens
    while the client knows a transfer that is not booked (op = "landed"): that hold keeps the
    confirming screen, which sends the payer to support, and every visit records the hash again.
+   The order's owner may send a transfer back after it closed the order (Manteca refuses a
+   withdrawal whose money arrived). Its completed refund undoes the transfer (ReturnTransfer): it
+   counts as never sent, so Pay comes back with the "money is back" message.
    A send link is the one exception, outside this model: each tap there opens a new order (a new
    deposit), so Pay again never repeats a sent one. Past the wait window its known transfer shows
    as sent and the hold ends (ReleaseSent in decide-recovery.ts), so one stuck link never blocks
@@ -173,6 +176,10 @@ Env == <<view, pending, taps, booked, memOnly, aged, bLease, Hist>>
 Submit == view = "sending" /\ op = "none" /\ op' = "inflight" /\ UNCHANGED <<orphans, chainTxs, Env>>
 Land   == op = "inflight" /\ op' = "landed" /\ chainTxs' = chainTxs + 1 /\ UNCHANGED <<orphans, Env>>
 Drop   == op = "inflight" /\ op' = "dropped" /\ UNCHANGED <<orphans, chainTxs, Env>>
+\* The owner of a closed order gave the money back; the hold reads that refund.
+ReturnTransfer == /\ Fixed /\ pending /\ op = "landed" /\ ~booked
+                  /\ view \in {"recovering", "confirming", "input"}
+                  /\ op' = "dropped" /\ chainTxs' = chainTxs - 1 /\ UNCHANGED <<orphans, Env>>
 OrphanLand == orphans > 0 /\ orphans' = orphans - 1 /\ chainTxs' = chainTxs + 1 /\ UNCHANGED <<op, Env>>
 OrphanDrop == orphans > 0 /\ orphans' = orphans - 1 /\ UNCHANGED <<op, chainTxs, Env>>
 
@@ -324,7 +331,7 @@ LeaseExpire == /\ bLease /\ ClearMarker
                /\ UNCHANGED <<view, op, orphans, chainTxs, taps, booked, Hist>>
 
 Next == \/ Tap \/ TapSameTick \/ TapOtherTab \/ TapOtherTabUnseen \/ CreateOk \/ CreateFail \/ StoreFail
-        \/ Submit \/ Land \/ Drop \/ OrphanLand \/ OrphanDrop
+        \/ Submit \/ Land \/ Drop \/ ReturnTransfer \/ OrphanLand \/ OrphanDrop
         \/ SendFailClean \/ SendOk \/ SendFailAfterSubmit \/ SubmitAnswerAsRefusal
         \/ RecordOk \/ RecordTimeout \/ RecordHttpFail
         \/ Recover \/ RecoverRecord \/ RecoverUnreadable \/ RecoverNonceSpent \/ Reload

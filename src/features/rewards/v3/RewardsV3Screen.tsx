@@ -152,8 +152,9 @@ export function RewardsV3Screen() {
                                 <Card
                                     className={twMerge(
                                         'flex flex-col items-center gap-4 p-6 text-center',
-                                        // extra top padding keeps santa's dangling feet clear of the balance amount
-                                        christmasActive && 'pt-16'
+                                        // extra top padding keeps santa's dangling feet clear of the balance amount;
+                                        // the short-screen santa is smaller, so its feet need less
+                                        christmasActive && 'pt-16 [@media_screen_and_(max-height:740px)]:pt-10'
                                     )}
                                     data-testid="rewards-balance"
                                 >
