@@ -729,14 +729,15 @@
             "limitsHeader": "{asset} · {operations}",
             "leftThisMonthRow": "本月剩余",
             "leftThisYearRow": "本年剩余",
-            "requestHigherLimit": "申请提高额度",
+            "requestHigherLimit": "提高限额",
+            "increaseFor": "提高 {currency} 限额",
             "uploadNewDocument": "上传新文件",
             "increaseUnderReview": "提额申请审核中",
             "increaseAdditionalDocNeeded": "需要补充文件"
         },
         "capNudge": {
             "description": "你已达到每月限额。验证收入以申请更高限额。",
-            "cta": "验证收入",
+            "cta": "提高限额",
             "underReview": "已收到收入验证。我们团队正在审核你的限额。",
             "closeToLimitDescription": "你已接近限额。上传资金来源证明以申请更高限额。"
         },
@@ -759,7 +760,8 @@
             "title": "申请提高额度",
             "intro": "请上传收入证明。我们的支付合作伙伴将审核您的文件并设定新额度。",
             "acceptedTitle": "接受的文件",
-            "pickerRule": "最多 8 个文件（PDF、JPG、PNG、HEIC）— 我们会将多个文件合并为一个 PDF。",
+            "pickerTitle": "添加收入证明",
+            "pickerRule": "PDF、JPG、PNG 或 HEIC。最多 8 个文件，合并为一个 PDF 发送。",
             "noteLabel": "备注（可选）",
             "notePlaceholder": "如有需要，可补充说明收入来源",
             "noteCounter": "{count} / {max}",

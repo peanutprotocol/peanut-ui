@@ -1,13 +1,11 @@
 'use client'
 
-import { Button } from '@/components/0_Bruddle/Button'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
-import { Section } from '@/components/0_Bruddle/Section'
 import Card from '@/components/Global/Card'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import { ProviderHelp } from '@/components/Provider/ProviderHelp'
 import { PROVIDERS } from '@/constants/providers.consts'
-import ProviderLimitCard from '@/features/limits/components/ProviderLimitCard'
+import ProviderLimitsSection from '@/features/limits/components/ProviderLimitsSection'
 import { providerLimits } from '@/features/limits/providerLimits'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useLimits } from '@/hooks/useLimits'
@@ -42,7 +40,6 @@ export function ProvidersLimitsDrawer({
     onRequestHigherLimit?: (geo: MantecaLimitIncreaseGeo) => void
 }) {
     const t = useTranslations('verification.drawers')
-    const tCommon = useTranslations('common')
     const { limits } = useLimits({ enabled: open })
     const { capabilities } = useCapabilities()
     // The Manteca entity at its monthly limit may serve none of the rows above: a resident of Brazil reads
@@ -89,20 +86,11 @@ export function ProvidersLimitsDrawer({
                             />
                         ))}
                     </Card>
-                    {boxes.length > 0 && (
-                        <Section title={t('limits')}>
-                            {boxes.map((limit) => (
-                                <ProviderLimitCard
-                                    key={`${limit.kind}-${limit.currency}-${limit.kind === 'manteca' ? limit.geo : ''}`}
-                                    limit={limit}
-                                    onRequestHigherLimit={onRequestHigherLimit}
-                                />
-                            ))}
-                        </Section>
-                    )}
-                    <Button variant="primary" className="w-full" onClick={onClose}>
-                        {tCommon('gotIt')}
-                    </Button>
+                    <ProviderLimitsSection
+                        title={t('limits')}
+                        boxes={boxes}
+                        onRequestHigherLimit={onRequestHigherLimit}
+                    />
                 </div>
             </DrawerContent>
         </Drawer>
