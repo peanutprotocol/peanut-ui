@@ -84,8 +84,8 @@ import {
     payoutNoteForRail,
 } from './bank-reference'
 
-/** The API's answer when a key names a transfer that is no longer open, or another request. */
-const IDEMPOTENCY_KEY_REUSED = 'IDEMPOTENCY_KEY_REUSED'
+/** The API still works on the first request with this key. */
+const IDEMPOTENCY_KEY_IN_PROGRESS = 'IDEMPOTENCY_KEY_IN_PROGRESS'
 
 /** Where a Bridge withdrawal stands, from its OFFRAMP intent. Bridge books it; confirm only adds the hash. */
 function offrampOrderState(status: HistoryIntentStatus | undefined): SendOrderState {
@@ -238,7 +238,7 @@ export function useBridgeOfframpFlow() {
     )
     // One key per withdrawal. A confirm repeated before any deposit left the
     // wallet (a dismissed passkey, a lost answer) gets the same transfer back.
-    // Once a deposit may have left, or the API says the key is used up, the
+    // Once a deposit may have left, or the API answered with an error, the
     // next confirm is a new withdrawal, also for the same amount.
     const submissionKey = useSubmissionKey()
     const keysUsedUp = useRef(0)
@@ -590,7 +590,8 @@ export function useBridgeOfframpFlow() {
             })
 
             if (error) {
-                if (code === IDEMPOTENCY_KEY_REUSED) keysUsedUp.current += 1
+                // no status: the answer was lost, so the API may hold the transfer
+                if (status !== undefined && code !== IDEMPOTENCY_KEY_IN_PROGRESS) keysUsedUp.current += 1
                 const notUsable = code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE
                 if (notUsable) {
                     setIsBankAccountNotUsable(true)
