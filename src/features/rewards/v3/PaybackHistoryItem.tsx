@@ -1,6 +1,8 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
+import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
+import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { type CardPosition } from '@/components/Global/Card/card.utils'
 import Badge from '@/components/Global/Badges/Badge'
@@ -16,11 +18,12 @@ interface PaybackHistoryItemProps {
     'data-testid'?: string
 }
 
-/** a payment Rewards paid back: what Rewards did to which payment on the first line, its money-movement badge below, a tap opens its receipt */
+/** a card or QR payment Rewards paid back: transaction row matching main History, tapping opens its receipt */
 export function PaybackHistoryItem({ row, position, 'data-testid': testId }: PaybackHistoryItemProps) {
     const t = useReferralOfferTranslations('referralRewards')
     const router = useRouter()
-    const { money } = useRewardsFormat()
+    const { compactMoney } = useRewardsFormat()
+    const isPaid = row.state === 'PAID'
 
     const openReceipt = () => {
         // native has no /receipt/<id> page: the mapper sends it to the client receipt route
@@ -32,11 +35,14 @@ export function PaybackHistoryItem({ row, position, 'data-testid': testId }: Pay
         <ListItem
             data-testid={testId}
             position={position}
-            // the title says what the amount is: Rewards paying back a payment, not the payment and not a reward earned
-            title={t(row.state === 'PAID' ? 'paybackPaid' : 'paybackPending', { kind: row.paymentKind })}
-            // a payback is a money movement: the Badge default words (design.md status words), not the reward words
-            body={<Badge status={row.state === 'PAID' ? 'completed' : 'pending'} />}
-            trailing={<span className="text-body-m-semibold">{money(row.amountUsd)}</span>}
+            leading={<IconBubble {...CONCEPT_ICONS[row.paymentKind === 'QR_PAY' ? 'qrPay' : 'card']} size="s" />}
+            title={t('historyPaybackTitle', { kind: row.paymentKind })}
+            body={isPaid ? t('historyRewardsUsed') : <Badge status="pending" />}
+            trailing={
+                <span className="text-body-m-semibold">
+                    {isPaid ? `−${compactMoney(row.amountUsd)}` : compactMoney(row.amountUsd)}
+                </span>
+            }
             onClick={openReceipt}
         />
     )

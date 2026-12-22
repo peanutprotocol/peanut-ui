@@ -4,6 +4,7 @@ import type { StaticImageData } from 'next/image'
 import type { TitleMark } from '@/components/0_Bruddle/Title.types'
 import type { MarqueeItem } from '@/components/Global/MarqueeWrapper/marquee.types'
 import type { MigrationSurface } from '@/constants/migration.consts'
+import type { Locale } from '@/i18n/types'
 
 /** The marketing band grounds the six star LPs use (design.md § grounds). */
 export type BandGround = 'pink' | 'cream' | 'sky' | 'yellow' | 'black' | 'white'
@@ -235,6 +236,7 @@ export interface CloseFoldProps {
 
 export interface StarLpPageProps {
     marketingPage?: MarketingQrContext['page']
+    locale?: Locale
     children: ReactNode
     /** false drops the footer's site directory (its "Send to Argentina"-style
         links). The card page sets it: Rain §7/§11 bar country-named links there. */

@@ -430,11 +430,10 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             if (code === API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED) {
                 const fundOrigin = apiErrorFundOrigin(error)
                 const targetGeo = fundOrigin?.geo ?? mantecaGeo
-                if ((fundOrigin?.canRequestLimitIncrease || limitIncrease.canRequest) && targetGeo) {
-                    setFundOriginGeo(targetGeo)
-                }
+                const canUpload = !!targetGeo && (fundOrigin?.canRequestLimitIncrease || limitIncrease.canRequest)
+                if (canUpload) setFundOriginGeo(targetGeo)
                 if (fundOrigin?.allOperationsBlocked) {
-                    setError(t('manteca.fundOriginAllBlocked'))
+                    setError(canUpload ? t('manteca.fundOriginAllBlocked') : tErrors('providerRejected'))
                     return
                 }
                 const limit = apiErrorLimit(error)

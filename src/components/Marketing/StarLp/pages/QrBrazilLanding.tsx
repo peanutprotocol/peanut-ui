@@ -100,7 +100,7 @@ export async function QrBrazilLanding() {
             </Band>
             <StarLpMarquee between={['sky', 'black']} ground="pink" words={STORY_SEAM} />
             <TrustBand text={STAR_LP_TRUST_LINE} />
-            <StarLpFaq items={FAQ} />
+            <StarLpFaq items={FAQ} inLanguage="en" />
             <StarLpMarquee between={['cream', 'pink']} words={FAQ_SEAM} />
             <QrBrazilClose />
             <StarLpMarquee between={['pink', 'black']} ground="sky" words={CLOSE_SEAM} />

@@ -16,7 +16,7 @@ jest.mock('../useHomeFlow', () => ({
     useHomeFlow: () => ({
         isPageLoading: false,
         username: 'demo',
-        spendableBalance: 0n,
+        totalBalance: 0n,
         onboarding: { addMoneyDone: false },
         isSpendableBalanceReady: true,
         isFetchingSpendableBalance: false,

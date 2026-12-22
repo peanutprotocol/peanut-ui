@@ -23,6 +23,14 @@ describe('useRewardsFormat money', () => {
         // both decimals stay
         expect(result.current.money(10)).toBe('$10.00')
     })
+
+    it.each(LOCALES)('%s prints compact dollars without trailing .00 for whole amounts', (locale) => {
+        const { result } = renderHook(() => useRewardsFormat(), { wrapper: inLocale(locale) })
+        expect(result.current.compactMoney(10)).toBe('$10')
+        expect(result.current.compactMoney(1000)).toBe('$1,000')
+        expect(result.current.compactMoney(36.5)).toBe('$36.50')
+        expect(result.current.compactMoney(9.12)).toBe('$9.12')
+    })
 })
 
 describe('useRewardsFormat calendarDay', () => {
@@ -36,6 +44,21 @@ describe('useRewardsFormat calendarDay', () => {
     ] as const)('%s prints "%s"', (locale, day) => {
         const { result } = renderHook(() => useRewardsFormat(), { wrapper: inLocale(locale) })
         expect(result.current.calendarDay('2027-01-07T00:00:00.000Z')).toBe(day)
+    })
+})
+
+describe('useRewardsFormat localCalendarDay', () => {
+    it.each([
+        ['en', '7 Jan'],
+        ['es-419', '7 ene'],
+        ['es-AR', '7 ene'],
+        ['pt-BR', '7 jan'],
+        ['zh-Hans', '1月7日'],
+    ] as const)('%s prints "%s" in local timezone', (locale, day) => {
+        const { result } = renderHook(() => useRewardsFormat(), { wrapper: inLocale(locale) })
+        // midday local time is always 7 Jan in the test runner's local timezone
+        const localNoon = new Date(2027, 0, 7, 12, 0, 0).toISOString()
+        expect(result.current.localCalendarDay(localNoon)).toBe(day)
     })
 })
 
@@ -62,6 +85,7 @@ describe('useRewardsFormat lastUsableDay', () => {
             rerender()
             expect(result.current.lastUsableDay('2027-02-15T12:00:00.000Z')).toBe('14 Feb')
             expect(result.current.calendarDay('2027-01-07T00:00:00.000Z')).toBe('7 Jan')
+            expect(result.current.localCalendarDay(new Date(2027, 2, 5, 12, 0, 0).toISOString())).toBe('5 Mar')
             expect(result.current.calendarDay('2027-03-05T00:00:00.000Z')).toBe('5 Mar')
             expect(dtfSpy.mock.calls.length).toBe(countAfterMount)
         } finally {

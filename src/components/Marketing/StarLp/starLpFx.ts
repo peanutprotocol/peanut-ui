@@ -19,8 +19,10 @@ import type { StarLpCardRate, StarLpFxRate, StarLpFxReading } from './starLp.typ
  * good quote survives an outage until LRU eviction or a purge.
  *
  * The snapshot only holds the number. Which tier a page prints it in is
- * decided per request from the backend's own timestamps (starLpFxReading):
- * live up to 30 minutes, last-known up to 12 hours, then none.
+ * decided per render from the backend's own timestamps (starLpFxReading):
+ * live up to 30 minutes, last-known up to 12 hours, then none. The star LPs are
+ * themselves cached for five minutes, so useFreshStarLpFx checks the tier again
+ * in the browser.
  */
 
 export const STAR_LP_FX_REVALIDATE_S = 300
@@ -175,6 +177,15 @@ const readSnapshot = unstable_cache(
     { revalidate: STAR_LP_FX_REVALIDATE_S }
 )
 
+// The render's own refresh read. It goes through unstable_cache because a bare no-store fetch in a
+// cached (ISR) route makes Next fail the whole revalidation, even when the caller catches the error.
+// `minute` keys the entry, so the read is never answered with an older one.
+const readRefresh = unstable_cache(
+    (from: string, to: string, _minute: number) => readStarLpFxQuote(from, to, REFRESH_TIMEOUT_MS),
+    ['star-lp-fx-refresh'],
+    { revalidate: STAR_LP_FX_REVALIDATE_S }
+)
+
 function isBackingOff(key: string): boolean {
     return Date.now() < (starLpFxBackoff.get(key) ?? 0)
 }
@@ -204,7 +215,7 @@ export async function fetchStarLpFxReading(fromCurrency: string, toCurrency: str
     const reading = starLpFxReading(snapshot, Date.now())
     if (reading.tier === 'live' || isBackingOff(refresh)) return reading
     try {
-        return starLpFxReading(await readStarLpFxQuote(from, to, REFRESH_TIMEOUT_MS), Date.now())
+        return starLpFxReading(await readRefresh(from, to, Math.floor(Date.now() / 60_000)), Date.now())
     } catch {
         recordBackoff(refresh)
         return reading

@@ -20,7 +20,6 @@ const spec = (): JourneySpec => ({
         idleMinutes: 30,
         quietHours: { fromMinute: 1290, untilMinute: 480 },
         freshnessDays: 14,
-        dormancyDays: 42,
         holdoutFraction: 0,
         maxSendsPerCycle: 100,
         maxSendsPerDay: 200,

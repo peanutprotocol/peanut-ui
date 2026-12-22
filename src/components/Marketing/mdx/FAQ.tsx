@@ -1,6 +1,7 @@
 import { Children, isValidElement, type ReactNode } from 'react'
 import { FAQsPanel } from '@/components/Global/FAQs'
 import { JsonLd } from '@/components/Marketing/JsonLd'
+import { faqSchema } from '@/lib/seo/schemas'
 import { PROSE_WIDTH } from '../constants'
 import { extractText } from './mdx.utils'
 import { getTranslations } from '@/i18n'
@@ -50,21 +51,13 @@ export function FAQ({ title, children, locale = DEFAULT_LOCALE }: FAQProps) {
 
     if (questions.length === 0) return null
 
-    const faqSchema = {
-        '@context': 'https://schema.org',
-        '@type': 'FAQPage',
-        mainEntity: questions.map((q) => ({
-            '@type': 'Question',
-            name: q.question,
-            acceptedAnswer: { '@type': 'Answer', text: q.answer },
-        })),
-    }
+    const schema = faqSchema(questions, locale)
 
     return (
         // same column as the prose, CTA and RelatedPages around it
         <section className={`mx-auto ${PROSE_WIDTH} px-6 md:px-4`}>
             <FAQsPanel heading={heading} questions={questions} inline />
-            <JsonLd data={faqSchema} />
+            {schema && <JsonLd data={schema} />}
         </section>
     )
 }

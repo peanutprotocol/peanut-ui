@@ -292,8 +292,11 @@ export const TransactionDetailsReceipt = ({
                     shouldShowQrShare={shouldShowQrShare}
                     inDrawer={surface === 'drawer'}
                     isActive={isActive}
-                    // extra top padding keeps santa's dangling feet clear of the first row; print resets it
-                    className={showSeatedSanta ? 'pt-14 print:pt-0' : undefined}
+                    // extra top padding keeps santa's dangling feet clear of the first row; print resets it.
+                    // the short-screen santa is smaller, so its feet need less
+                    className={
+                        showSeatedSanta ? 'pt-14 print:pt-0 [@media_screen_and_(max-height:740px)]:pt-10' : undefined
+                    }
                 />
             </SeatedSantaEdge>
 
