@@ -220,9 +220,16 @@ describe('rewardExplainer', () => {
 })
 
 describe('rewardHistoryRows', () => {
-    it('puts the waiting rewards first, then the latest', () => {
+    it('puts waiting rows first, then dated transactions (approved by unlocksAt, refused by closedAt, expired deductions)', () => {
         const rows = rewardHistoryRows(REWARDS_ALL_STATES.rewards, REWARDS_ALL_STATES.friends, [])
-        expect(rows.map((row) => row.state)).toEqual(['IN_REVIEW', 'LOCKED', 'FORFEITED', 'AVAILABLE', 'EXPIRED'])
+        expect(rows.map((row) => (row.kind === 'reward' ? [row.kind, row.state] : [row.kind, row.amountUsd]))).toEqual([
+            ['reward', 'IN_REVIEW'],
+            ['reward', 'LOCKED'],
+            ['reward', 'FORFEITED'],
+            ['reward', 'AVAILABLE'],
+            ['expired', 10],
+            ['reward', 'EXPIRED'],
+        ])
         expect(rows.slice(0, 3).map((row) => row.id.slice(-3))).toEqual(['101', '103', '112'])
     })
 
@@ -230,61 +237,79 @@ describe('rewardHistoryRows', () => {
         const refused = REWARDS_ALL_STATES.rewards.find((reward) => reward.state === 'FORFEITED')!
         const row = (spentUsd: number) =>
             rewardHistoryRows([{ ...refused, spentUsd }], REWARDS_ALL_STATES.friends, []).map((r) =>
-                r.kind === 'reward' ? [r.amountUsd, r.refusedUsd] : null
+                r.kind === 'reward' ? [r.amountUsd, r.refusedUsd, r.keptUsd] : null
             )
-        expect(row(12)).toEqual([[12, 8]])
-        expect(row(0)).toEqual([[0, 20]])
+        expect(row(12)).toEqual([[12, 8, 12]])
+        expect(row(0)).toEqual([[0, 20, 0]])
     })
 
-    it('gives the moved lots no row of their own', () => {
+    it('gives the moved lots no row of their own and attaches friend info for invite rewards', () => {
         const rows = rewardHistoryRows(REWARDS_LEGACY.rewards, REWARDS_LEGACY.friends, [])
         expect(rows).toEqual([
             {
                 kind: 'reward',
                 id: expect.any(String),
                 reason: { key: 'reasonInvite', handle: 'sam' },
+                friend: { handle: 'sam', avatarKey: null },
                 state: 'AVAILABLE',
                 amountUsd: 20,
                 refusedUsd: 0,
+                keptUsd: 0,
                 partlySpent: false,
                 expiresAt: '2027-03-09T12:00:00.000Z',
+                at: '2026-12-09T12:00:00.000Z',
             },
         ])
     })
 
-    it('marks a reward partly spent, and gives it an expiry, only while it can still be spent', () => {
+    it('emits an expired deduction only when unused balance remains, and sets partlySpent/expiresAt only while usable', () => {
         const [lot] = REWARDS_LEGACY.rewards
-        const row = (over: Partial<typeof lot>) => {
-            const [r] = rewardHistoryRows([{ ...lot, ...over }], [], [])
+        const rewardRow = (over: Partial<typeof lot>) => {
+            const rows = rewardHistoryRows([{ ...lot, ...over }], [], [])
+            const r = rows.find((item) => item.kind === 'reward')!
             return r.kind === 'reward' ? [r.partlySpent, r.expiresAt, r.amountUsd] : null
         }
         const expiresAt = lot.expiresAt
-        expect(row({})).toEqual([false, expiresAt, 20])
-        expect(row({ spentUsd: 5 })).toEqual([true, expiresAt, 20])
-        expect(row({ state: 'EXPIRING', spentUsd: 5 })).toEqual([true, expiresAt, 20])
-        expect(row({ expiresAt: null })).toEqual([false, null, 20])
-        // nothing left to spend: the status says it all, with no date
-        expect(row({ state: 'SPENT', spentUsd: 20 })).toEqual([false, null, 20])
-        expect(row({ state: 'EXPIRED', spentUsd: 5 })).toEqual([false, null, 20])
-        expect(row({ state: 'LOCKED' })).toEqual([false, null, 20])
+        expect(rewardRow({})).toEqual([false, expiresAt, 20])
+        expect(rewardRow({ spentUsd: 5 })).toEqual([true, expiresAt, 20])
+        expect(rewardRow({ state: 'EXPIRING', spentUsd: 5 })).toEqual([true, expiresAt, 20])
+        expect(rewardRow({ expiresAt: null })).toEqual([false, null, 20])
+        // nothing left to spend: no expiry on the reward row
+        expect(rewardRow({ state: 'SPENT', spentUsd: 20 })).toEqual([false, null, 20])
+        expect(rewardRow({ state: 'EXPIRED', spentUsd: 5 })).toEqual([false, null, 20])
+        expect(rewardRow({ state: 'LOCKED' })).toEqual([false, null, 20])
+
+        // expired with $15 unused emits a -$15 expired deduction dated by closedAt ?? expiresAt
+        const expiredWithUnused = rewardHistoryRows([{ ...lot, state: 'EXPIRED', spentUsd: 5 }], [], [])
+        expect(expiredWithUnused.find((item) => item.kind === 'expired')).toEqual({
+            kind: 'expired',
+            id: `${lot.id}-expired`,
+            amountUsd: 15,
+            at: lot.expiresAt,
+        })
+        // expired with $0 unused emits no extra deduction row
+        const expiredFullySpent = rewardHistoryRows([{ ...lot, state: 'EXPIRED', spentUsd: 20 }], [], [])
+        expect(expiredFullySpent.find((item) => item.kind === 'expired')).toBeUndefined()
     })
 })
 
 describe('rewardHistoryRows with paybacks (TASK-25308)', () => {
-    it('puts a payback on its way with the waiting rewards and a paid one by its date among the rest', () => {
+    it('puts a payback on its way with the waiting rewards and a paid one by its date among approved unlocks', () => {
         const rows = rewardHistoryRows(REWARDS_PAYBACKS.rewards, REWARDS_PAYBACKS.friends, REWARDS_PAYBACKS.paybacks)
-        expect(rows.map((row) => [row.kind, row.state])).toEqual([
+        expect(
+            rows.map((row) => (row.kind === 'expired' ? ['expired', row.amountUsd] : [row.kind, row.state]))
+        ).toEqual([
             ['reward', 'IN_REVIEW'],
             ['payback', 'PENDING'],
             ['reward', 'AVAILABLE'],
             ['reward', 'AVAILABLE'],
-            ['payback', 'PAID'],
             ['reward', 'SPENT'],
+            ['payback', 'PAID'],
             ['reward', 'SPENT'],
         ])
     })
 
-    it('keeps the payment id, kind and amount the receipt link needs', () => {
+    it('keeps the payment id, kind, amount and date the receipt link and date grouping need', () => {
         const [pending] = rewardHistoryRows([], [], REWARDS_PAYBACKS.paybacks)
         expect(pending).toEqual({
             kind: 'payback',
@@ -292,6 +317,7 @@ describe('rewardHistoryRows with paybacks (TASK-25308)', () => {
             paymentKind: 'QR_PAY',
             state: 'PENDING',
             amountUsd: 2.5,
+            at: '2026-12-03T09:30:00.000Z',
         })
     })
 })
@@ -904,12 +930,13 @@ describe('rewards v3 ux clarity helpers', () => {
         ])
     })
 
-    it('friendRowDisplay maps every friend state to one clean status line with no pills', () => {
+    it('friendRowDisplay leads with waiting or earned amounts and falls back to spend band or activity', () => {
         const [sam, mia, tom, ben] = REWARDS_EXAMPLE.friends
-        expect(friendRowDisplay(sam, { earnedUsd: 0, onTheWayUsd: 20, inReviewUsd: 0 }, true, false)).toBe(
-            'spend100To10k'
-        )
-        // pre-sweep pendingSteps never claims "All steps done" until the api marks allStepsDone
+        expect(friendRowDisplay(sam, { earnedUsd: 0, onTheWayUsd: 20, inReviewUsd: 0 }, true, false)).toEqual({
+            key: 'friendAmountOnTheWay',
+            amountUsd: 20,
+        })
+        // pre-sweep pendingSteps leads with the first target reached
         expect(
             friendRowDisplay(
                 {
@@ -927,7 +954,7 @@ describe('rewards v3 ux clarity helpers', () => {
                 true,
                 false
             )
-        ).toBe('spend100To10k')
+        ).toEqual({ key: 'friendTargetReached', spendUsd: 100 })
         // ELIGIBLE with nextStep: null never reads "Not eligible this season"
         expect(
             friendRowDisplay(
@@ -943,10 +970,15 @@ describe('rewards v3 ux clarity helpers', () => {
                 true,
                 false
             )
-        ).toBe('spendUnder100')
-        expect(friendRowDisplay(mia, { earnedUsd: 20, onTheWayUsd: 0, inReviewUsd: 20 }, true, false)).toBe(
-            'spend100To10k'
-        )
+        ).toEqual({ key: 'spendUnder100' })
+        // in review with amount leads with "$20 under review"; with $0 falls back to Pending
+        expect(friendRowDisplay(mia, { earnedUsd: 20, onTheWayUsd: 0, inReviewUsd: 20 }, true, false)).toEqual({
+            key: 'friendAmountUnderReview',
+            amountUsd: 20,
+        })
+        expect(friendRowDisplay(mia, { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 }, true, false)).toEqual({
+            key: 'statePending',
+        })
         expect(
             friendRowDisplay(
                 {
@@ -959,13 +991,18 @@ describe('rewards v3 ux clarity helpers', () => {
                 true,
                 false
             )
-        ).toBe('spendUnder100')
-        expect(friendRowDisplay(tom, { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 }, true, false)).toBe(
-            'statusSignedUp'
-        )
-        expect(friendRowDisplay(ben, { earnedUsd: 30, onTheWayUsd: 0, inReviewUsd: 0 }, true, false)).toBe(
-            'friendAllStepsDone'
-        )
+        ).toEqual({ key: 'spendUnder100' })
+        expect(friendRowDisplay(tom, { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 }, true, false)).toEqual({
+            key: 'statusSignedUp',
+        })
+        // all steps done with earned amount leads with "$30 earned"; with $0 falls back to All steps done
+        expect(friendRowDisplay(ben, { earnedUsd: 30, onTheWayUsd: 0, inReviewUsd: 0 }, true, false)).toEqual({
+            key: 'friendAmountEarned',
+            amountUsd: 30,
+        })
+        expect(friendRowDisplay(ben, { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 }, true, false)).toEqual({
+            key: 'friendAllStepsDone',
+        })
         expect(
             friendRowDisplay(
                 {
@@ -980,7 +1017,7 @@ describe('rewards v3 ux clarity helpers', () => {
                 true,
                 false
             )
-        ).toBe('spend10kPlus')
+        ).toEqual({ key: 'spend10kPlus' })
         expect(
             friendRowDisplay(
                 { ...tom, status: 'ACTIVE', nextStep: null, allStepsDone: false, eligibility: 'PRE_SEASON_PASSED' },
@@ -988,24 +1025,24 @@ describe('rewards v3 ux clarity helpers', () => {
                 true,
                 false
             )
-        ).toBe('friendNotEligibleThisSeason')
+        ).toEqual({ key: 'friendNotEligibleThisSeason' })
         // money off or offer stopped falls back to the activity line
-        expect(friendRowDisplay(sam, { earnedUsd: 0, onTheWayUsd: 20, inReviewUsd: 0 }, false, false)).toBe(
-            'statusActive'
-        )
-        expect(friendRowDisplay(sam, { earnedUsd: 0, onTheWayUsd: 20, inReviewUsd: 0 }, true, true)).toBe(
-            'statusActive'
-        )
+        expect(friendRowDisplay(sam, { earnedUsd: 0, onTheWayUsd: 20, inReviewUsd: 0 }, false, false)).toEqual({
+            key: 'statusActive',
+        })
+        expect(friendRowDisplay(sam, { earnedUsd: 0, onTheWayUsd: 20, inReviewUsd: 0 }, true, true)).toEqual({
+            key: 'statusActive',
+        })
     })
 
     it('friendSheetModel uses api-backed pendingSteps, hides total until all rewards are ready, and sets headerLineKey', () => {
         const [, , tom, ben] = REWARDS_EXAMPLE.friends
         const season = REWARDS_EXAMPLE.season!
-        // $0 signed-up friend: next $100, then $250, share offer CTA enabled
+        // $0 signed-up friend: next $100, hides $250 until $100 is reached, share offer CTA enabled
         const signedUp = friendSheetModel(tom, [], season, true, false)
         expect(signedUp.headerLineKey).toBe('statusSignedUp')
         expect(signedUp.nextStep?.spendUsd).toBe(100)
-        expect(signedUp.thenStep?.spendUsd).toBe(250)
+        expect(signedUp.thenStep).toBeNull()
         expect(signedUp.showShareOffer).toBe(true)
         expect(signedUp.pendingSteps).toEqual([])
         expect(signedUp.ineligible).toBeNull()

@@ -298,14 +298,14 @@ describe('friend-side $10 back card in Home attention zone', () => {
         mockOnboarding = onboarding({ firstPaymentDone: true, step: 'completed' })
         mockState = state({ activated: true, invitesSent: 0, myFriendOffer: offer })
         await mount()
-        expect(screen.getByText('$10 back on first $100')).toBeInTheDocument()
-        expect(screen.getByText('Spend on card or QR by 6 Feb')).toBeInTheDocument()
+        expect(screen.getByText('Spend $100 to get $10 back')).toBeInTheDocument()
+        expect(screen.getByText('Card or QR payments · By 6 Feb')).toBeInTheDocument()
         expect(screen.queryByTestId('zone-invite')).not.toBeInTheDocument()
 
         await act(async () => {
             screen.getByRole('button', { name: /Close/i }).click()
         })
-        expect(screen.queryByText('$10 back on first $100')).not.toBeInTheDocument()
+        expect(screen.queryByText('Spend $100 to get $10 back')).not.toBeInTheDocument()
         // once snoozed, the next attention zone card takes the slot
         expect(screen.getByTestId('zone-invite')).toBeInTheDocument()
     })
@@ -315,25 +315,25 @@ describe('friend-side $10 back card in Home attention zone', () => {
         mockState = state({ activated: false, myFriendOffer: offer })
         await mount()
         expect(screen.getByTestId('zone-checklist')).toBeInTheDocument()
-        expect(screen.queryByText('$10 back on first $100')).not.toBeInTheDocument()
+        expect(screen.queryByText('Spend $100 to get $10 back')).not.toBeInTheDocument()
     })
 
     test('does not flash FriendOfferCard while onboarding is still loading (T1/T2 unknown)', async () => {
         mockState = state({ onboarding: null, activated: false, myFriendOffer: offer })
         await mount()
-        expect(screen.queryByText('$10 back on first $100')).not.toBeInTheDocument()
+        expect(screen.queryByText('Spend $100 to get $10 back')).not.toBeInTheDocument()
     })
 
     test('does not render FriendOfferCard when rewardsOfferStopped is true or off Home', async () => {
         mockOnboarding = onboarding({ firstPaymentDone: true, step: 'completed' })
         mockState = state({ activated: true, invitesSent: 0, myFriendOffer: offer, rewardsOfferStopped: true })
         await mount()
-        expect(screen.queryByText('$10 back on first $100')).not.toBeInTheDocument()
+        expect(screen.queryByText('Spend $100 to get $10 back')).not.toBeInTheDocument()
         expect(screen.getByTestId('zone-invite')).toBeInTheDocument()
 
         cleanup()
         mockState = state({ activated: true, invitesSent: 0, myFriendOffer: offer, route: 'other' })
         await mount()
-        expect(screen.queryByText('$10 back on first $100')).not.toBeInTheDocument()
+        expect(screen.queryByText('Spend $100 to get $10 back')).not.toBeInTheDocument()
     })
 })

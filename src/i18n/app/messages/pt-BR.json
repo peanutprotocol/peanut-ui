@@ -272,8 +272,8 @@
                 "description": "Adicione seu nome para que seus amigos reconheçam você quando você pagar a eles."
             },
             "friendOffer": {
-                "title": "{reward} de volta nos primeiros {target}",
-                "desc": "Gaste com cartão ou QR até {day}",
+                "title": "Gaste {target} para receber {reward} de volta",
+                "desc": "Pagamentos com cartão ou QR · Até {day}",
                 "rewardTitle": "Recompensa de {reward}",
                 "inReviewTitle": "{reward} pendentes",
                 "inReviewDesc": "Estamos analisando esta recompensa."
@@ -5667,8 +5667,6 @@
         "notApprovedBody": "Esta recompensa não passou na análise. O suporte pode explicar o motivo.",
         "paidBackFromRewards": "Recompensas",
         "paidBackAmount": "+{amount}",
-        "paybackPaid": "Devolvido em um {kind, select, QR_PAY {pagamento QR} other {pagamento com cartão}}",
-        "paybackPending": "A devolver em um {kind, select, QR_PAY {pagamento QR} other {pagamento com cartão}}",
         "iosCopy": {
             "underReviewBody": "O Peanut está verificando isso. Nada a fazer por enquanto.",
             "loadFailed": "Não foi possível carregar esta página.",
@@ -5678,7 +5676,8 @@
             "emptyInvitedOffer": "{inviter} convidou você. Compartilhe seu link para que seus amigos entrem no Peanut com você.",
             "paidBackAmount": "{amount}",
             "earnedFromFriends": "Sua rede",
-            "seasonEarlierFriends": "Quem entrou antes também está incluído."
+            "seasonEarlierFriends": "Quem entrou antes também está incluído.",
+            "historyInviteReward": "Convite"
         },
         "circleTitle": "Círculo de amigos",
         "circleShowing": "Mostrando {shown} de {total} amigos",
@@ -5711,22 +5710,32 @@
         "emptyInvitedOffer": "{inviter} convidou você. Dê {reward} de volta e ganhe {inviterReward} na temporada {season}.",
         "chainYou": "você",
         "chainYourFriend": "seu amigo",
-        "unlocksTomorrow": "Pronta amanhã",
-        "unlocksOnDay": "Pronta em {day}",
-        "unlocksSoon": "Pronta em breve",
         "unlocksTomorrowPeriod": "Pronta amanhã.",
         "unlocksOnDayPeriod": "Pronta em {day}.",
         "unlocksSoonPeriod": "Pronta em breve.",
         "seasonEarlierFriends": "Amigos que você convidou antes desta temporada também contam para recompensas.",
         "ineligiblePreSeason": "Não se qualifica para esta temporada. Já gastou pelo menos {maxSpend} antes do início dela.",
         "stepMilestoneForSpent": "{reward} por {spend} gastos",
-        "friendFirstStepHelper": "Pagamentos com cartão ou QR contam. Também recebem {friendReward}.",
         "friendLaterStepHelper": "Pagamentos com cartão ou QR contam.",
         "earnedThisSeasonLabel": "Ganho nesta temporada",
         "shareFriendOfferCta": "Compartilhar oferta de {reward}",
         "shareFriendOfferText": "Oi! Não esqueça que você recebe {reward} de volta nos seus primeiros {spend} gastos com o Peanut Card ou QR até {day}.",
-        "friendOfferTitle": "{reward} de volta nos primeiros {target}",
-        "friendOfferInvitedBy": "Convite de {inviter} · gaste com cartão ou QR até {day}"
+        "friendOfferTitle": "Gaste {target} para receber {reward} de volta",
+        "friendOfferInvitedBy": "Convite de {inviter} · gaste com cartão ou QR até {day}",
+        "historyWaiting": "Aguardando",
+        "historyInviteReward": "Recompensa por convite",
+        "historyReward": "Recompensa",
+        "historyExpiredTitle": "Recompensas expiradas",
+        "historyExpiredBody": "Recompensas não usadas",
+        "historyPaybackTitle": "{kind, select, QR_PAY {Pagamento QR} other {Pagamento com cartão}}",
+        "historyRewardsUsed": "Recompensas usadas",
+        "notApprovedBodyKept": "{kept} já devolvido continua na sua carteira. O suporte pode explicar o motivo.",
+        "friendAmountUnderReview": "{amount} em análise",
+        "friendAmountOnTheWay": "{amount} a caminho",
+        "friendTargetReached": "Meta de {spend} atingida",
+        "friendAmountEarned": "{amount} ganho",
+        "friendFirstTargetTitle": "Ganhe {reward}",
+        "friendFirstTargetBody": "{handle} recebe {friendReward} de volta nos primeiros {spend} gastos com cartão ou QR."
     },
     "verification": {
         "screen": {

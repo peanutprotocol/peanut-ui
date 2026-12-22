@@ -273,7 +273,7 @@
             },
             "friendOffer": {
                 "title": "累计消费满 {target} 拿回 {reward}",
-                "desc": "{day} 前用卡或扫码消费",
+                "desc": "用卡或扫码付款 · 截止至 {day}",
                 "rewardTitle": "{reward} 奖励",
                 "inReviewTitle": "{reward} 审核中",
                 "inReviewDesc": "我们正在审核这笔奖励。"
@@ -5667,8 +5667,6 @@
         "notApprovedBody": "这笔奖励未通过审核。客服可以说明原因。",
         "paidBackFromRewards": "奖励",
         "paidBackAmount": "+{amount}",
-        "paybackPaid": "{kind, select, QR_PAY {扫码付款} other {用卡付款}} · 已用奖励返还",
-        "paybackPending": "{kind, select, QR_PAY {扫码付款} other {用卡付款}} · 正在用奖励返还",
         "iosCopy": {
             "underReviewBody": "Peanut 正在审核。暂时无需操作。",
             "loadFailed": "此页面未能加载。",
@@ -5678,7 +5676,8 @@
             "emptyInvitedOffer": "{inviter} 邀请了你。分享你的链接，让朋友也能加入 Peanut。",
             "paidBackAmount": "{amount}",
             "earnedFromFriends": "你的人脉",
-            "seasonEarlierFriends": "此前加入的好友也会包含在内。"
+            "seasonEarlierFriends": "此前加入的好友也会包含在内。",
+            "historyInviteReward": "邀请"
         },
         "circleTitle": "朋友圈",
         "circleShowing": "显示 {shown} / {total} 位好友",
@@ -5711,22 +5710,32 @@
         "emptyInvitedOffer": "{inviter} 邀请了你。{season} 活动期间，邀请好友达成消费目标，好友可获 {reward}，你可获 {inviterReward}。",
         "chainYou": "你",
         "chainYourFriend": "你的朋友",
-        "unlocksTomorrow": "明天可用",
-        "unlocksOnDay": "{day} 可用",
-        "unlocksSoon": "即将可用",
         "unlocksTomorrowPeriod": "明天可用。",
         "unlocksOnDayPeriod": "将于 {day} 可用。",
         "unlocksSoonPeriod": "即将可用。",
         "seasonEarlierFriends": "你在本季前邀请的好友同样可计入奖励。",
         "ineligiblePreSeason": "不符合本季条件。在活动开始前消费已满 {maxSpend}。",
         "stepMilestoneForSpent": "消费满 {spend} 得 {reward}",
-        "friendFirstStepHelper": "用卡或扫码付款均计入。对方也能拿回 {friendReward}。",
         "friendLaterStepHelper": "用卡或扫码付款均计入。",
         "earnedThisSeasonLabel": "本季已获得",
         "shareFriendOfferCta": "分享 {reward} 优惠",
         "shareFriendOfferText": "嗨！别忘了在 {day} 前用 Peanut Card 或扫码累计消费满 {spend}，即可拿回 {reward}。",
         "friendOfferTitle": "累计消费满 {target} 拿回 {reward}",
-        "friendOfferInvitedBy": "{inviter} 邀请 · {day} 前用卡或扫码消费"
+        "friendOfferInvitedBy": "{inviter} 邀请 · {day} 前用卡或扫码消费",
+        "historyWaiting": "等待中",
+        "historyInviteReward": "邀请奖励",
+        "historyReward": "奖励",
+        "historyExpiredTitle": "奖励已过期",
+        "historyExpiredBody": "未使用的奖励",
+        "historyPaybackTitle": "{kind, select, QR_PAY {扫码付款} other {用卡付款}}",
+        "historyRewardsUsed": "已用奖励",
+        "notApprovedBodyKept": "已返还的 {kept} 会保留在你的钱包中。客服可以说明原因。",
+        "friendAmountUnderReview": "{amount} 审核中",
+        "friendAmountOnTheWay": "{amount} 即将到账",
+        "friendTargetReached": "已达成 {spend} 目标",
+        "friendAmountEarned": "已赚取 {amount}",
+        "friendFirstTargetTitle": "赚取 {reward}",
+        "friendFirstTargetBody": "{handle} 用卡或扫码累计消费满 {spend} 可拿回 {friendReward}。"
     },
     "verification": {
         "screen": {

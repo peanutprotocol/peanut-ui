@@ -78,7 +78,7 @@ export function RewardsV3Screen() {
     const [friend, setFriend] = useState<InvitedFriend | null>(null)
     const [howItWorksOpen, setHowItWorksOpen] = useState(false)
     const [seasonOpen, setSeasonOpen] = useState(false)
-    const [notApprovedUsd, setNotApprovedUsd] = useState<number | null>(null)
+    const [notApproved, setNotApproved] = useState<{ refusedUsd: number; keptUsd: number } | null>(null)
     const [lastSeasonOpen, setLastSeasonOpen] = useState(false)
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
 
@@ -124,7 +124,7 @@ export function RewardsV3Screen() {
     const explain = (row: RewardHistoryRow, explainer: 'howItWorks' | 'notApproved') => {
         setHistoryOpen(false)
         if (explainer === 'howItWorks') setHowItWorksOpen(true)
-        else setNotApprovedUsd(row.refusedUsd)
+        else setNotApproved({ refusedUsd: row.refusedUsd, keptUsd: row.keptUsd })
     }
     const openLastSeason = () => {
         setHistoryOpen(false)
@@ -298,10 +298,11 @@ export function RewardsV3Screen() {
                         />
                     )}
                     <RewardNotApprovedSheet
-                        amountUsd={notApprovedUsd}
-                        onClose={() => setNotApprovedUsd(null)}
+                        amountUsd={notApproved?.refusedUsd ?? null}
+                        keptUsd={notApproved?.keptUsd ?? 0}
+                        onClose={() => setNotApproved(null)}
                         onContactSupport={() => {
-                            setNotApprovedUsd(null)
+                            setNotApproved(null)
                             modals?.openSupportWithMessage('')
                         }}
                     />

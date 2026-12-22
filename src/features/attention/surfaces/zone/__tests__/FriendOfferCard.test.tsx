@@ -59,12 +59,12 @@ beforeEach(() => {
 })
 
 describe('FriendOfferCard on Home', () => {
-    it('renders $0 / $100 state with bar-only copy, 0% progress bar, and navigates to /rewards on tap', () => {
+    it('renders $0 / $100 state with action headline, 0% progress bar, and navigates to /rewards on tap', () => {
         const { container, onClose } = renderCard(makeOffer({ spentUsd: 0 }))
-        expect(screen.getByText('$10 back on first $100')).toBeInTheDocument()
-        expect(screen.getByText('Spend on card or QR by 6 Feb')).toBeInTheDocument()
+        expect(screen.getByText('Spend $100 to get $10 back')).toBeInTheDocument()
+        expect(screen.getByText('Card or QR payments · By 6 Feb')).toBeInTheDocument()
         expect(container.querySelector('[style*="width: 0%"]')).toBeInTheDocument()
-        fireEvent.click(screen.getByText('$10 back on first $100'))
+        fireEvent.click(screen.getByText('Spend $100 to get $10 back'))
         expect(mockPush).toHaveBeenCalledWith('/rewards')
         fireEvent.click(screen.getByRole('button', { name: /Close/i }))
         expect(onClose).toHaveBeenCalledTimes(1)
@@ -72,38 +72,35 @@ describe('FriendOfferCard on Home', () => {
 
     it('renders in-progress $64 / $100 state with 64% progress bar and no dollar remaining copy', () => {
         const { container } = renderCard(makeOffer({ spentUsd: 64 }))
-        expect(screen.getByText('$10 back on first $100')).toBeInTheDocument()
-        expect(screen.getByText('Spend on card or QR by 6 Feb')).toBeInTheDocument()
+        expect(screen.getByText('Spend $100 to get $10 back')).toBeInTheDocument()
+        expect(screen.getByText('Card or QR payments · By 6 Feb')).toBeInTheDocument()
         expect(screen.queryByText(/\$36/)).not.toBeInTheDocument()
         expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '64')
         expect(container.querySelector('[style*="width: 64%"]')).toBeInTheDocument()
     })
 
-    it('renders LOCKED tomorrow state with On the way badge, tooltip that does not navigate, and 100% bar', () => {
-        const { container } = renderCard(makeOffer({ spentUsd: 100, state: 'LOCKED', unlocksAt: TOMORROW_ISO }))
+    it('renders LOCKED tomorrow state with On the way badge, Ready tomorrow., and hides progress bar and info icon', () => {
+        renderCard(makeOffer({ spentUsd: 100, state: 'LOCKED', unlocksAt: TOMORROW_ISO }))
         expect(screen.getByText('$10 reward')).toBeInTheDocument()
         expect(screen.getByText('On the way')).toBeInTheDocument()
-        expect(screen.getByText('Ready tomorrow')).toBeInTheDocument()
-        expect(container.querySelector('[style*="width: 100%"]')).toBeInTheDocument()
-
-        // tapping the (i) tooltip opens the explanation without triggering card navigation
-        fireEvent.click(screen.getByTestId('home-friend-offer-unlocking-tooltip'))
-        expect(screen.getByRole('tooltip')).toHaveTextContent('Rewards take about 1 day before you can spend them.')
-        expect(mockPush).not.toHaveBeenCalled()
+        expect(screen.getByText('Ready tomorrow.')).toBeInTheDocument()
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('home-friend-offer-unlocking-tooltip')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('icon-info')).not.toBeInTheDocument()
     })
 
-    it('renders IN_REVIEW state with 100% progress bar', () => {
-        const { container } = renderCard(makeOffer({ spentUsd: 100, state: 'IN_REVIEW', unlocksAt: null }))
+    it('renders IN_REVIEW state without progress bar', () => {
+        renderCard(makeOffer({ spentUsd: 100, state: 'IN_REVIEW', unlocksAt: null }))
         expect(screen.getByText('$10 pending')).toBeInTheDocument()
         expect(screen.getByText('We are reviewing this reward.')).toBeInTheDocument()
-        expect(container.querySelector('[style*="width: 100%"]')).toBeInTheDocument()
+        expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
     })
 
     it.each([
-        ['es-419', '$10 de vuelta en los primeros $100', 'Gasta con tarjeta o QR hasta el 6 feb'],
-        ['es-AR', '$10 de vuelta en los primeros $100', 'Gastá con tarjeta o QR hasta el 6 feb'],
-        ['pt-BR', '$10 de volta nos primeiros $100', 'Gaste com cartão ou QR até 6 fev'],
-        ['zh-Hans', '累计消费满 $100 拿回 $10', '2月6日 前用卡或扫码消费'],
+        ['es-419', 'Gasta $100 para recibir $10 de vuelta', 'Pagos con tarjeta o QR · Hasta el 6 feb'],
+        ['es-AR', 'Gastá $100 para recibir $10 de vuelta', 'Pagos con tarjeta o QR · Hasta el 6 feb'],
+        ['pt-BR', 'Gaste $100 para receber $10 de volta', 'Pagamentos com cartão ou QR · Até 6 fev'],
+        ['zh-Hans', '累计消费满 $100 拿回 $10', '用卡或扫码付款 · 截止至 2月6日'],
     ] as const)('renders localized copy cleanly in %s', (locale, wantTitle, wantDesc) => {
         renderCard(makeOffer({ spentUsd: 64 }), locale)
         expect(screen.getByText(wantTitle)).toBeInTheDocument()

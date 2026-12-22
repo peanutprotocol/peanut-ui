@@ -7,6 +7,7 @@ import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend, Reward } from '@/services/rewards'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
 import { friendRewardTotals, friendRingProgress, friendRowDisplay, friendStatusKey } from './rewardsView'
+import { useRewardsFormat } from './useRewardsFormat'
 
 interface InvitedFriendsListProps {
     friends: InvitedFriend[]
@@ -20,9 +21,9 @@ interface InvitedFriendsListProps {
 }
 
 /**
- * the people invited rows: one clean line per friend with no pills (spend band, signed up, all steps done,
- * or not eligible while the offer runs; activity once it stops or on ios), with the ring toward the next step;
- * a tap opens FriendSheet
+ * the people invited rows: one clean subtitle per friend with no pills (leading with waiting or earned reward
+ * amounts while the offer runs, falling back to spend band / signed up / not eligible, and to activity once it
+ * stops or on ios), with the ring toward the next step; a tap opens FriendSheet
  */
 export function InvitedFriendsList({
     friends,
@@ -34,14 +35,29 @@ export function InvitedFriendsList({
     onSelect,
 }: InvitedFriendsListProps) {
     const t = useReferralOfferTranslations('referralRewards')
+    const { compactMoney } = useRewardsFormat()
 
     return (
         <ListGroup data-testid="rewards-friends">
             {friends.map((invited) => {
-                const totals = friendRewardTotals(invited.id, rewards, seasonId)
-                const bodyKey = statusLine
-                    ? friendStatusKey(invited.status)
-                    : friendRowDisplay(invited, totals, showMoney, offerStopped)
+                let body: string
+                if (statusLine) {
+                    body = t(friendStatusKey(invited.status))
+                } else {
+                    const totals = friendRewardTotals(invited.id, rewards, seasonId)
+                    const display = friendRowDisplay(invited, totals, showMoney, offerStopped)
+                    if (
+                        display.key === 'friendAmountUnderReview' ||
+                        display.key === 'friendAmountOnTheWay' ||
+                        display.key === 'friendAmountEarned'
+                    ) {
+                        body = t(display.key, { amount: compactMoney(display.amountUsd) })
+                    } else if (display.key === 'friendTargetReached') {
+                        body = t(display.key, { spend: compactMoney(display.spendUsd) })
+                    } else {
+                        body = t(display.key)
+                    }
+                }
                 return (
                     <ListItem
                         key={invited.id}
@@ -55,7 +71,7 @@ export function InvitedFriendsList({
                         }
                         title={invited.handle}
                         truncate
-                        body={t(bodyKey)}
+                        body={body}
                         bodyWrap
                         chevron
                         onClick={() => onSelect(invited)}

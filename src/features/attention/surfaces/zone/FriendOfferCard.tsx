@@ -1,11 +1,9 @@
 'use client'
 
-import { useId, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import Badge from '@/components/Global/Badges/Badge'
-import { Icon } from '@/components/Global/Icons/Icon'
 import CarouselCTA from '@/components/Home/HomeCarouselCTA/CarouselCTA'
-import { Tooltip } from '@/components/Tooltip'
 import { friendOfferProgress } from '@/features/rewards/v3/rewardsView'
 import { useRewardsFormat } from '@/features/rewards/v3/useRewardsFormat'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
@@ -19,13 +17,12 @@ interface FriendOfferCardProps {
 
 /**
  * home attention card for an invited friend's $10 back progress: bar-only progress toward the
- * first-spend target, on-the-way badge + ds tooltip once reached, or pending review status; tap opens /rewards
+ * first-spend target, on-the-way badge with ready timing once reached, or pending review status; tap opens /rewards
  */
 export default function FriendOfferCard({ offer, nowMs, onClose }: FriendOfferCardProps) {
     const t = useReferralOfferTranslations('home.carousel')
     const tRewards = useReferralOfferTranslations('referralRewards')
     const router = useRouter()
-    const tooltipId = useId()
     const { compactMoney, calendarDay, localCalendarDay } = useRewardsFormat()
     const { targetUsd, percent, timing } = friendOfferProgress(offer, nowMs ?? Date.now())
 
@@ -43,30 +40,14 @@ export default function FriendOfferCard({ offer, nowMs, onClose }: FriendOfferCa
             <span className="inline-flex flex-wrap items-center gap-1">
                 <span>{t('friendOffer.rewardTitle', { reward: rewardText })}</span>
                 <Badge status="pending" customText={tRewards('stateLocked')} />
-                <Tooltip
-                    content={tRewards('unlockingTooltip')}
-                    position="bottom"
-                    triggerTestId="home-friend-offer-unlocking-tooltip"
-                    id={tooltipId}
-                >
-                    {/* 16px icon stays visually compact; pseudo-element expands hit area to 44x44px */}
-                    <button
-                        type="button"
-                        aria-label={tRewards('stateLocked')}
-                        aria-describedby={tooltipId}
-                        className="relative inline-flex items-center justify-center rounded-sm text-foreground-primary after:absolute after:-inset-3.5 focus-visible:outline-[3px] focus-visible:outline-action-focus"
-                    >
-                        <Icon name="info" size={16} />
-                    </button>
-                </Tooltip>
             </span>
         )
         description =
             timing?.kind === 'tomorrow'
-                ? tRewards('unlocksTomorrow')
+                ? tRewards('unlocksTomorrowPeriod')
                 : timing?.kind === 'day'
-                  ? tRewards('unlocksOnDay', { day: localCalendarDay(timing.at) })
-                  : tRewards('unlocksSoon')
+                  ? tRewards('unlocksOnDayPeriod', { day: localCalendarDay(timing.at) })
+                  : tRewards('unlocksSoonPeriod')
     } else {
         title = t('friendOffer.inReviewTitle', { reward: rewardText })
         description = t('friendOffer.inReviewDesc')
@@ -76,7 +57,7 @@ export default function FriendOfferCard({ offer, nowMs, onClose }: FriendOfferCa
         <CarouselCTA
             title={title}
             description={description}
-            progress={percent}
+            progress={offer.state === 'IN_PROGRESS' ? percent : undefined}
             concept="rewards"
             onClose={onClose}
             onClick={() => router.push('/rewards')}

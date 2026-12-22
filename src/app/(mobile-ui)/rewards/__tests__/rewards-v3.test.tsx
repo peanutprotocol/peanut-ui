@@ -175,7 +175,8 @@ describe('rewards-v3-example', () => {
         // the avatar wears the same ring as the row, without a green active dot
         expect(within(sheet).getByTestId('friend-progress-ring')).toBeInTheDocument()
         expect(within(sheet).queryByRole('img', { name: 'Active' })).not.toBeInTheDocument()
-        expect(sheet).toHaveTextContent('$20 for $100 spentAvailable')
+        expect(sheet).toHaveTextContent('$20 for $100 spent')
+        expect(within(sheet).queryByText('Available')).not.toBeInTheDocument()
         expect(within(sheet).queryByTestId('rewards-friend-earned')).not.toBeInTheDocument()
         expect(sheet).not.toHaveTextContent('this season')
         expect(within(sheet).queryByText('Pending')).not.toBeInTheDocument()
@@ -195,27 +196,34 @@ describe('rewards-v3-example', () => {
         expect(review.textContent).not.toMatch(/day|hour/i)
     })
 
-    it('lists every Reward with its one badge in the history, no date on a badge', async () => {
+    it('lists waiting rewards under Waiting and approved rewards as Invite reward rows without Available/Spent badges', async () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         fireEvent.click(await screen.findByTestId('rewards-earned'))
         const sheet = await screen.findByTestId('rewards-history-sheet')
-        expect(within(sheet).getAllByText('Invite: mia')).toHaveLength(2)
+        expect(within(sheet).getByText('Waiting')).toBeInTheDocument()
+        expect(within(sheet).getAllByText('mia')).toHaveLength(2)
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
-        expect(within(sheet).getAllByText('Available')).toHaveLength(2)
-        expect(within(sheet).getAllByText('Spent')).toHaveLength(2)
+        expect(within(sheet).getAllByText('Invite reward')).toHaveLength(4)
+        expect(within(sheet).queryByText('Available')).not.toBeInTheDocument()
+        expect(within(sheet).queryByText('Spent')).not.toBeInTheDocument()
         expect(sheet.textContent).not.toMatch(/until|5 Mar/)
     })
 
-    it('adds the balance up from the Available rows the history sheet shows (round 6 X2)', async () => {
+    it('shows signed compact positive amounts on approved invite reward rows in history', async () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$30.00')).toBeInTheDocument()
         fireEvent.click(screen.getByTestId('rewards-earned'))
-        const available = screen
+        const credits = screen
             .getAllByTestId(/^rewards-history-sheet-row-/)
-            .filter((row) => within(row).queryByText('Available'))
-            .map((row) => Number(row.textContent!.match(/\$(\d+)/)![1]))
-        expect(available.reduce((sum, usd) => sum + usd, 0)).toBe(30)
+            .filter((row) => within(row).queryByText('Invite reward'))
+            .map((row) => row.textContent)
+        expect(credits).toEqual([
+            'benInvite reward+$10',
+            'samInvite reward+$20',
+            'benInvite reward+$20',
+            'miaInvite reward+$20',
+        ])
     })
 
     it('on iOS shows the balance, its expiry and the earned row, like every platform (decision D7)', async () => {
@@ -621,11 +629,12 @@ describe('rewards-v3-legacy', () => {
         renderRoute(REWARDS_LEGACY)
         fireEvent.click(await screen.findByTestId('rewards-earned'))
         const sheet = await screen.findByTestId('rewards-history-sheet')
-        expect(within(sheet).getByText('Invite: sam')).toBeInTheDocument()
+        expect(within(sheet).getByText('sam')).toBeInTheDocument()
+        expect(within(sheet).getByText('Invite reward')).toBeInTheDocument()
         expect(within(sheet).queryByText('Added to Rewards')).not.toBeInTheDocument()
         expect(within(sheet).getByText('Last season')).toBeInTheDocument()
-        // the invite stays Available; the last season row is Partly spent: the $10.78 earned before is not left
-        expect(within(sheet).getAllByText('Available')).toHaveLength(1)
+        // approved invite rows have no Available badge; last season row keeps Partly spent
+        expect(within(sheet).queryByText('Available')).not.toBeInTheDocument()
         expect(within(sheet).getByText('Partly spent')).toBeInTheDocument()
         // the $12.40 moved plus the $10.78 earned before it
         expect(within(sheet).getByText('$23.18')).toBeInTheDocument()
@@ -655,23 +664,23 @@ describe('payments paid back (TASK-25308)', () => {
     const PAID_CARD = REWARDS_PAYBACKS.paybacks[1].paymentId
     const PENDING_QR = REWARDS_PAYBACKS.paybacks[0].paymentId
 
-    it('says what each payback amount is: paid back on a card payment (Completed), paying back on a QR payment (Pending)', async () => {
+    it('shows paid paybacks as Card/QR payment with Rewards used and −$amount, and pending paybacks under Waiting', async () => {
         renderRoute(REWARDS_PAYBACKS)
         fireEvent.click(await screen.findByTestId('rewards-earned'))
         expect(screen.getByTestId(`rewards-history-sheet-row-${PAID_CARD}`)).toHaveTextContent(
-            /^Paid back on a card paymentCompleted\$20.00$/
+            /^Card paymentRewards used−\$20$/
         )
         expect(screen.getByTestId(`rewards-history-sheet-row-${PENDING_QR}`)).toHaveTextContent(
-            /^Paying back on a QR paymentPending\$2\.50$/
+            /^QR paymentPending\$2\.50$/
         )
     })
 
     it('puts the payback still pending among the waiting rows at the top of the history', async () => {
         renderRoute(REWARDS_PAYBACKS)
         fireEvent.click(await screen.findByTestId('rewards-earned'))
-        const sheet = await screen.findByTestId('rewards-history-sheet')
-        expect(within(sheet).getAllByTestId(/^rewards-history-sheet-row-/)[1]).toHaveTextContent(
-            'Paying back on a QR paymentPending'
+        const waiting = screen.getByTestId('rewards-history-waiting')
+        expect(within(waiting).getAllByTestId(/^rewards-history-sheet-row-/)[1]).toHaveTextContent(
+            'QR paymentPending$2.50'
         )
     })
 

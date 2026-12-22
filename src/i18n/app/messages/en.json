@@ -272,8 +272,8 @@
                 "description": "Add your name so friends recognize you when you pay them."
             },
             "friendOffer": {
-                "title": "{reward} back on first {target}",
-                "desc": "Spend on card or QR by {day}",
+                "title": "Spend {target} to get {reward} back",
+                "desc": "Card or QR payments · By {day}",
                 "rewardTitle": "{reward} reward",
                 "inReviewTitle": "{reward} pending",
                 "inReviewDesc": "We are reviewing this reward."
@@ -5667,8 +5667,6 @@
         "notApprovedBody": "This reward did not pass review. Support can say why.",
         "paidBackFromRewards": "Rewards",
         "paidBackAmount": "+{amount}",
-        "paybackPaid": "Paid back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
-        "paybackPending": "Paying back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
         "iosCopy": {
             "underReviewBody": "Peanut is checking this. Nothing to do for now.",
             "loadFailed": "This page did not load.",
@@ -5678,7 +5676,8 @@
             "emptyInvitedOffer": "{inviter} invited you. Share your link so friends can join you on Peanut.",
             "paidBackAmount": "{amount}",
             "earnedFromFriends": "Your network",
-            "seasonEarlierFriends": "Friends who joined earlier are included too."
+            "seasonEarlierFriends": "Friends who joined earlier are included too.",
+            "historyInviteReward": "Invite"
         },
         "circleTitle": "Circle of friends",
         "circleShowing": "Showing {shown} of {total} friends",
@@ -5711,22 +5710,32 @@
         "emptyInvitedOffer": "{inviter} invited you. Give {reward} back, get {inviterReward} this {season}.",
         "chainYou": "you",
         "chainYourFriend": "your friend",
-        "unlocksTomorrow": "Ready tomorrow",
-        "unlocksOnDay": "Ready on {day}",
-        "unlocksSoon": "Ready soon",
         "unlocksTomorrowPeriod": "Ready tomorrow.",
         "unlocksOnDayPeriod": "Ready on {day}.",
         "unlocksSoonPeriod": "Ready soon.",
         "seasonEarlierFriends": "Friends you invited before this season also count for rewards.",
         "ineligiblePreSeason": "Does not qualify for this season. Already reached {maxSpend} before the season started.",
         "stepMilestoneForSpent": "{reward} for {spend} spent",
-        "friendFirstStepHelper": "Card or QR payments count. They also get {friendReward} back.",
         "friendLaterStepHelper": "Card or QR payments count.",
         "earnedThisSeasonLabel": "Earned this season",
         "shareFriendOfferCta": "Share {reward} offer",
         "shareFriendOfferText": "Hey! Don't forget you get {reward} back on your first {spend} spent with your Peanut Card or QR before {day}.",
-        "friendOfferTitle": "{reward} back on first {target}",
-        "friendOfferInvitedBy": "Invited by {inviter} · spend on card or QR by {day}"
+        "friendOfferTitle": "Spend {target} to get {reward} back",
+        "friendOfferInvitedBy": "Invited by {inviter} · spend on card or QR by {day}",
+        "historyWaiting": "Waiting",
+        "historyInviteReward": "Invite reward",
+        "historyReward": "Reward",
+        "historyExpiredTitle": "Rewards expired",
+        "historyExpiredBody": "Unused rewards",
+        "historyPaybackTitle": "{kind, select, QR_PAY {QR payment} other {Card payment}}",
+        "historyRewardsUsed": "Rewards used",
+        "notApprovedBodyKept": "{kept} already paid back stays in your wallet. Support can say why.",
+        "friendAmountUnderReview": "{amount} under review",
+        "friendAmountOnTheWay": "{amount} on the way",
+        "friendTargetReached": "{spend} target reached",
+        "friendAmountEarned": "{amount} earned",
+        "friendFirstTargetTitle": "Earn {reward}",
+        "friendFirstTargetBody": "{handle} gets {friendReward} back on the first {spend} spent by card or QR."
     },
     "verification": {
         "screen": {

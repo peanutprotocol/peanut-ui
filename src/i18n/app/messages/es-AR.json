@@ -154,7 +154,7 @@
                 "description": "Agregá tu nombre para que tus amigos te reconozcan cuando les pagués."
             },
             "friendOffer": {
-                "desc": "Gastá con tarjeta o QR hasta el {day}"
+                "title": "Gastá {target} para recibir {reward} de vuelta"
             }
         },
         "pendingTasks": {
@@ -2627,7 +2627,9 @@
         "nextSeasonBody": "Próximamente",
         "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}.",
         "shareFriendOfferText": "¡Hola! No te olvides de que recibís {reward} en tus primeros {spend} gastados con tu Peanut Card o QR antes del {day}.",
-        "friendOfferInvitedBy": "Invitación de {inviter} · gastá con tarjeta o QR hasta el {day}"
+        "friendOfferInvitedBy": "Invitación de {inviter} · gastá con tarjeta o QR hasta el {day}",
+        "friendFirstTargetTitle": "Ganá {reward}",
+        "friendOfferTitle": "Gastá {target} para recibir {reward} de vuelta"
     },
     "verification": {
         "drawers": {

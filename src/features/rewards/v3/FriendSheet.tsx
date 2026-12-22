@@ -86,7 +86,11 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                         {model.hasCard && (
                             <Card className="w-full divide-y divide-dashed divide-border-default px-4 py-0">
                                 {model.rewardRows.map((row) => {
-                                    const badge = rewardBadge(row.state, row.partlySpent)
+                                    const showBadge =
+                                        row.state === RewardDisplayState.LOCKED ||
+                                        row.state === RewardDisplayState.IN_REVIEW ||
+                                        row.state === RewardDisplayState.FORFEITED
+                                    const badge = showBadge ? rewardBadge(row.state, row.partlySpent) : null
                                     const isUnlocking = row.state === RewardDisplayState.LOCKED
                                     const labelText =
                                         row.stepSpendUsd !== null
@@ -105,7 +109,9 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                             moreInfoTestId={
                                                 isUnlocking ? `friend-sheet-unlocking-tooltip-${row.id}` : undefined
                                             }
-                                            value={<Badge status={badge.status} customText={t(badge.key)} />}
+                                            value={
+                                                badge ? <Badge status={badge.status} customText={t(badge.key)} /> : null
+                                            }
                                         />
                                     )
                                 })}
@@ -124,43 +130,73 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                         />
                                     </div>
                                 ))}
-                                {model.nextStep && (
-                                    <div className="pb-3" data-testid="rewards-friend-next-step">
-                                        <DataRow
-                                            wrapLabel
-                                            label={
-                                                <span className="text-label-l text-foreground-primary">
-                                                    {stepLabel(
-                                                        model.nextStep.spendUsd,
-                                                        model.nextStep.inviterRewardUsd
-                                                    )}
-                                                </span>
-                                            }
-                                            value={null}
-                                        />
+                                {model.nextStep &&
+                                    (model.showShareOffer ? (
                                         <div
-                                            role="progressbar"
-                                            aria-label={t('friendNextProgress', {
-                                                percent: Math.round(model.nextStep.progress * 100),
-                                            })}
-                                            aria-valuenow={Math.round(model.nextStep.progress * 100)}
-                                            aria-valuemin={0}
-                                            aria-valuemax={100}
+                                            className="flex flex-col gap-2 py-4"
+                                            data-testid="rewards-friend-next-step"
                                         >
-                                            <ProgressBar
-                                                value={model.nextStep.progress * 100}
-                                                fillClassName="bg-action-primary"
-                                            />
+                                            <p className="text-label-l text-foreground-primary">
+                                                {t('friendFirstTargetTitle', {
+                                                    reward: compactMoney(model.nextStep.inviterRewardUsd),
+                                                })}
+                                            </p>
+                                            <p className="text-body-xs text-foreground-secondary">
+                                                {t('friendFirstTargetBody', {
+                                                    handle: friend.handle,
+                                                    friendReward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
+                                                    spend: compactMoney(model.nextStep.spendUsd),
+                                                })}
+                                            </p>
+                                            <div
+                                                className="mt-1"
+                                                role="progressbar"
+                                                aria-label={t('friendNextProgress', {
+                                                    percent: Math.round(model.nextStep.progress * 100),
+                                                })}
+                                                aria-valuenow={Math.round(model.nextStep.progress * 100)}
+                                                aria-valuemin={0}
+                                                aria-valuemax={100}
+                                            >
+                                                <ProgressBar
+                                                    value={model.nextStep.progress * 100}
+                                                    fillClassName="bg-action-primary"
+                                                />
+                                            </div>
                                         </div>
-                                        <p className="mt-2 text-body-xs text-foreground-secondary">
-                                            {model.showShareOffer
-                                                ? t('friendFirstStepHelper', {
-                                                      friendReward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
-                                                  })
-                                                : t('friendLaterStepHelper')}
-                                        </p>
-                                    </div>
-                                )}
+                                    ) : (
+                                        <div className="pb-3" data-testid="rewards-friend-next-step">
+                                            <DataRow
+                                                wrapLabel
+                                                label={
+                                                    <span className="text-label-l text-foreground-primary">
+                                                        {stepLabel(
+                                                            model.nextStep.spendUsd,
+                                                            model.nextStep.inviterRewardUsd
+                                                        )}
+                                                    </span>
+                                                }
+                                                value={null}
+                                            />
+                                            <div
+                                                role="progressbar"
+                                                aria-label={t('friendNextProgress', {
+                                                    percent: Math.round(model.nextStep.progress * 100),
+                                                })}
+                                                aria-valuenow={Math.round(model.nextStep.progress * 100)}
+                                                aria-valuemin={0}
+                                                aria-valuemax={100}
+                                            >
+                                                <ProgressBar
+                                                    value={model.nextStep.progress * 100}
+                                                    fillClassName="bg-action-primary"
+                                                />
+                                            </div>
+                                            <p className="mt-2 text-body-xs text-foreground-secondary">
+                                                {t('friendLaterStepHelper')}
+                                            </p>
+                                        </div>
+                                    ))}
                                 {model.thenStep && (
                                     <DataRow
                                         wrapLabel
