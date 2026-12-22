@@ -622,11 +622,12 @@ export function DrawerCryptoDepositView({
             />
             <Callout priority="attention" title={t('networkOnlyTitle', { network: networkLabel })}>
                 <div className="flex flex-col gap-2">
-                    {!ask && data.minDepositLimitUsd > 0 && (
+                    {/* the address always comes with its minimum: here, unless the raised ask above names it */}
+                    {!ask?.raisedToMinimum && data.minDepositLimitUsd > 0 && (
                         <div>
                             {tCrypto('minDepositFor', { network: familyLabel })}{' '}
                             {usd(cryptoAskUsd(0, data.minDepositLimitUsd).askUsd)}
-                            <p>{tCrypto('sendExtraForFees')}</p>
+                            {!ask && <p>{tCrypto('sendExtraForFees')}</p>}
                             <p>{tCrypto('belowMinimumLoss')}</p>
                         </div>
                     )}
