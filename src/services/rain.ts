@@ -11,7 +11,7 @@ import { validateNumericResponse } from '@/lib/numeric-response'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { PEANUT_API_KEY } from '@/constants/general.consts'
-import { getStepUpToken, STEP_UP_HEADER } from './step-up'
+import { requestWithStepUp, STEP_UP_HEADER } from './step-up'
 import { apiFetch } from '@/utils/api-fetch'
 import { getAuthToken } from '@/utils/auth-token'
 import { captureSessionFence } from '@/utils/session-fence'
@@ -577,16 +577,18 @@ async function rainRequest<T>(
 
     const headers: Record<string, string> = { 'api-key': PEANUT_API_KEY, ...opts.headers }
     if (opts.noStore) headers['Cache-Control'] = 'no-store'
-    if (opts.stepUp) headers[STEP_UP_HEADER] = opts.stepUpToken ?? (await getStepUpToken())
 
-    const response = await apiFetch(opts.path, {
-        method: opts.method,
-        headers,
-        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
-        cache: 'no-store',
-        timeoutMs: opts.timeoutMs,
-        ...(opts.offeredStep && { offeredStep: opts.offeredStep }),
-    })
+    const send = (proof?: string) =>
+        apiFetch(opts.path, {
+            method: opts.method,
+            headers: proof ? { ...headers, [STEP_UP_HEADER]: proof } : headers,
+            body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+            cache: 'no-store',
+            timeoutMs: opts.timeoutMs,
+            ...(opts.offeredStep && { offeredStep: opts.offeredStep }),
+        })
+    // An explicit proof comes from a background caller, which must never open a passkey prompt.
+    const response = opts.stepUp && !opts.stepUpToken ? await requestWithStepUp(send) : await send(opts.stepUpToken)
 
     if (response.status === 429 && opts.rateLimitSensitive) {
         const err = await response.json().catch(() => ({}))

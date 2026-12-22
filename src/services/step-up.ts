@@ -14,6 +14,7 @@
 
 import { startAuthentication } from '@simplewebauthn/browser'
 import { customDecoder, decodeApiResponse, openApiDecoder } from '@/utils/api-decode'
+import { apiErrorFromResponse } from '@/services/api-error'
 import { apiFetch } from '@/utils/api-fetch'
 import { getNativeRpId, isCapacitor } from '@/utils/capacitor'
 import { guardPasskeyCeremony, isCeremonyGuardError } from '@/utils/passkeyCeremony.utils'
@@ -46,7 +47,7 @@ function currentRpId(): string {
     return isCapacitor() ? getNativeRpId() : window.location.hostname.replace(/^www\./, '')
 }
 
-/** Drops the cached proof. Call on logout, or after a 401 from a gated route. */
+/** Drops the cached proof: on logout, or when a gated route rejects it. */
 export function clearStepUpToken(): void {
     clearCachedStepUpToken()
 }
@@ -161,4 +162,25 @@ export async function getStepUpToken(): Promise<string> {
 /** Adds the proof header, acquiring one if needed. */
 export async function withStepUpHeader(headers: Record<string, string>): Promise<Record<string, string>> {
     return { ...headers, [STEP_UP_HEADER]: await getStepUpToken() }
+}
+
+async function rejectsStepUpProof(response: Response): Promise<boolean> {
+    if (response.status !== 401) return false
+    // A clone, so the caller can still read the answer.
+    return (await apiErrorFromResponse(response.clone(), '')).code === 'STEP_UP_REQUIRED'
+}
+
+/**
+ * Sends a request with a step-up proof. If the API answers that the proof is
+ * no longer good, asks for the passkey again and sends the request once more.
+ * That 401 comes before the route does any work, so sending again is safe. A
+ * second refusal is returned as it is, and a cancelled prompt throws.
+ */
+export async function requestWithStepUp(send: (proof: string) => Promise<Response>): Promise<Response> {
+    const proof = await getStepUpToken()
+    const response = await send(proof)
+    if (!(await rejectsStepUpProof(response))) return response
+    // Another request may have replaced the proof already: keep that newer one.
+    if (getCachedStepUpToken() === proof) clearStepUpToken()
+    return send(await getStepUpToken())
 }
