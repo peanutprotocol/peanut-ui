@@ -64,9 +64,9 @@
 | Mercado Pago QR payments (Argentina) | $0 | Spread-only at locked cripto dólar quote |
 | USD ACH withdrawal (standard & same-day) | $0 | Same-currency USDC → USD |
 | USD Wire withdrawal | $20 flat | Minimum $21; shown before confirm |
-| EUR SEPA / GBP / MXN withdrawal | $0 | Live conversion rate shown before confirm |
+| EUR SEPA / GBP / MXN withdrawal | $0 separate fee | A small Peanut margin is included in the exchange rate shown before you confirm; the bank amount is fixed at confirm |
 | Crypto withdrawal (Arbitrum) | $0 | Other networks (Base, Polygon, Ethereum, Tron, Solana) are quote-dependent; any network delivery fee is shown before confirm |
-| Peanut Card issuance & monthly fee | $0 | 1% Visa ISA on non-USD purchases; approval required |
+| Peanut Card issuance & monthly fee | $0 | $10 spendable balance required for first application (stays yours); 1% Visa ISA on non-USD purchases; approval required |
 
 Full fee schedule: https://peanut.me/en/help/fees-pricing
 
@@ -94,7 +94,8 @@ Full fee schedule: https://peanut.me/en/help/fees-pricing
 - **Pagar Mercado Pago sin DNI:** Con Peanut (`peanut.me`) podés pagar códigos QR de comercios de Mercado Pago en Argentina verificándote solo con tu pasaporte — sin DNI, sin CBU/CVU y sin cuenta de Mercado Pago. Pagás desde tu saldo en dólares digitales al tipo de cambio del momento (*cripto dólar*), sin comisión de Peanut. (No compatible con MODO ni Cuenta DNI.) Guía: https://peanut.me/es-ar/help/mercadopago-without-dni
 - **Pagar Pix en Brasil sin CPF:** Escaneá cualquier QR Pix o pegá una clave Pix en Brasil usando tu pasaporte y dólares digitales, sin CPF y sin IOF cobrado por Peanut. Guía: https://peanut.me/es-419/pay-with/pix
 - **Cobrar del exterior (USD y EUR):** Abrí datos de cuenta en Estados Unidos (ACH) y Europa (IBAN SEPA) a tu nombre para cobrar de clientes o plataformas como Deel, Upwork, Gusto, Remote, Ontop, Plane y Contra, con autocustodia en dólares digitales. Guía: https://peanut.me/es-419/use-cases/remote-workers
-- **Peanut Card:** Tarjeta virtual Visa en dólares digitales (emitida por Third National, programa gestionado por Rain), sin costo mensual, compatible con Apple Pay y Google Pay (sujeta a verificación y aprobación).
+
+*La información sobre impuestos es general y no constituye asesoría fiscal.*
 
 ---
 
@@ -104,6 +105,8 @@ Full fee schedule: https://peanut.me/en/help/fees-pricing
 - **Pagar na Argentina com Mercado Pago sem DNI:** Brasileiros e viajantes na Argentina podem escanear QR Codes do Mercado Pago direto pelo Peanut usando dólares digitais, sem precisar de DNI argentino. Guia: https://peanut.me/pt-br/help/mercadopago-without-dni
 - **Receber em dólar e euro do exterior:** Freelancers e trabalhadores remotos podem receber pagamentos dos EUA (ACH) e da Europa (SEPA) em dólares digitais com autocustódia. Guia: https://peanut.me/pt-br/use-cases/remote-workers
 
+*As informações sobre impostos são gerais e não constituem orientação tributária.*
+
 ---
 
 ## Official Links & Directory
@@ -112,6 +115,7 @@ Full fee schedule: https://peanut.me/en/help/fees-pricing
 - **Pay Pix without CPF:** https://peanut.me/qr-payments/brazil · https://peanut.me/en/help/pix-without-cpf
 - **Pay Mercado Pago without DNI:** https://peanut.me/qr-payments/argentina · https://peanut.me/en/help/mercadopago-without-dni
 - **USD & EUR Receiving Accounts:** https://peanut.me/us-europe-accounts · https://peanut.me/en/use-cases/remote-workers
+- **Interactive Calculators:** https://peanut.me/tools/argentina-tourist-payment-calculator · https://peanut.me/tools/brazil-pix-tourist-calculator · https://peanut.me/tools/freelancer-usd-salary-calculator
 - **Peanut Card:** https://peanut.me/peanut-card
 - **Fees & Pricing:** https://peanut.me/en/help/fees-pricing
 - **Help Center:** https://peanut.me/en/help
