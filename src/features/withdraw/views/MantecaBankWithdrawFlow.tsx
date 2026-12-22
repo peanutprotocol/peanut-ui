@@ -273,7 +273,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     // Dropped and explained on the amount step the same way.
     const [overLimitQuote, setOverLimitQuote] = useState<{
         request: WithdrawInitRequest
-        lock: WithdrawPriceLock
+        lock: ReceivedLock<WithdrawPriceLock>
     } | null>(null)
     // An expired quote says nothing about today's rate, so the same amount may ask for a new one.
     useEffect(() => {
