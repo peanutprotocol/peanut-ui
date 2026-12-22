@@ -361,6 +361,7 @@ export function MantecaLimitIncreaseDrawer({
                                 onAdd={handleAddFiles}
                                 onRemove={handleRemoveFile}
                                 ruleText={t('pickerRule')}
+                                slotTitle={t('pickerTitle')}
                             />
 
                             <Field
