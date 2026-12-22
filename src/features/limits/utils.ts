@@ -339,3 +339,21 @@ export function isBrUserEligibleForLimitIncrease(
     const monthlyLimit = parseFloat(brlLimit.monthlyLimit)
     return monthlyLimit > 0 && monthlyLimit <= BR_SELF_INCREASE_MONTHLY_LIMIT_USDT
 }
+
+// ─── Over-limit primary action ─────────────────────────────────────────────
+
+export type OverLimitAction = 'increase' | 'support'
+
+/**
+ * what the primary button does while the blocking (red) limits card shows, so the screen never ends on a
+ * disabled button (Release 174 review). a limit request cannot raise a per-transaction limit, so that case
+ * and every flow without an in-app request goes to support. null when the card does not block.
+ */
+export function overLimitAction(
+    card: Pick<LimitsWarningCardPropsResult, 'type' | 'items'> | null,
+    canIncrease: boolean
+): OverLimitAction | null {
+    if (card?.type !== 'error') return null
+    const perTransaction = card.items.some((item) => item.perTransaction)
+    return canIncrease && !perTransaction ? 'increase' : 'support'
+}

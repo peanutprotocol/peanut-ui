@@ -1,6 +1,6 @@
 /**
  * Manteca's box names the operations Manteca serves, renders both monthly and yearly remaining limits,
- * and shows live limit-increase status + "Request higher limit" CTA when eligible (TASK-26141).
+ * and shows live limit-increase status + an "Increase {currency} limit" link when eligible (TASK-26141).
  */
 import { fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
@@ -67,7 +67,7 @@ it.each([
     expect(screen.getByText('R$ 9,500')).toBeInTheDocument()
 })
 
-it('shows "Request higher limit" button when eligible and feature is enabled', () => {
+it('shows the "Increase ARS limit" link when eligible and feature is enabled', () => {
     mockLimitIncrease = {
         featureEnabled: true,
         eligible: true,
@@ -78,7 +78,7 @@ it('shows "Request higher limit" button when eligible and feature is enabled', (
     const onRequest = jest.fn()
     renderCard('ARS', ['deposit', 'withdraw', 'pay'], { onRequestHigherLimit: onRequest })
     const btn = screen.getByTestId('request-higher-limit-AR')
-    expect(btn).toHaveTextContent('Request higher limit')
+    expect(btn).toHaveTextContent('Increase ARS limit')
     fireEvent.click(btn)
     expect(onRequest).toHaveBeenCalledWith('AR')
 })
@@ -108,4 +108,16 @@ it('shows "Additional document needed" banner and "Upload new document" CTA when
     renderCard('ARS', ['deposit', 'withdraw', 'pay'], { onRequestHigherLimit: onRequest })
     expect(screen.getByTestId('limit-increase-status-AR')).toHaveTextContent('Additional document needed')
     expect(screen.getByTestId('request-higher-limit-AR')).toHaveTextContent('Upload new document')
+})
+
+it('shows no link when the drawer owns the request (no onRequestHigherLimit)', () => {
+    mockLimitIncrease = {
+        featureEnabled: true,
+        eligible: true,
+        inProgress: false,
+        canRequest: true,
+        request: null,
+    }
+    renderCard('ARS', ['deposit', 'withdraw', 'pay'])
+    expect(screen.queryByTestId('request-higher-limit-AR')).not.toBeInTheDocument()
 })

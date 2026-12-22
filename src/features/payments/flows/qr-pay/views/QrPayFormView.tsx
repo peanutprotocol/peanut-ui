@@ -24,7 +24,8 @@ import { useLimitsValidation } from '@/features/limits/hooks/useLimitsValidation
 import { useMantecaLimitIncrease } from '@/hooks/useMantecaLimitIncrease'
 import { useVerificationDrawer } from '@/features/verification/verificationDrawerParams'
 import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
-import { getLimitsWarningCardProps, isBrUserEligibleForLimitIncrease } from '@/features/limits/utils'
+import OverLimitButton from '@/features/limits/components/OverLimitButton'
+import { getLimitsWarningCardProps, isBrUserEligibleForLimitIncrease, overLimitAction } from '@/features/limits/utils'
 import { isPeriodLimitConstraint } from '@/features/limits/providerLimits'
 import { useCardMarkupRate } from '@/hooks/useCardMarkupRate'
 import { useModalsContext } from '@/context/ModalsContext'
@@ -162,6 +163,17 @@ export function QrPayFormView() {
         currency: limitsValidation.currency,
     })
 
+    const onIncreaseLimits = !isPeriodLimitConstraint(limitsValidation)
+        ? undefined
+        : isBrQrEligible && limitsValidation.isBlocking
+          ? qrLimitIncreaseFlow.handleInitiate
+          : inAppLimitIncrease.canRequest && limitsValidation.isMantecaUser && mantecaGeo
+            ? () => void openLimitIncrease(mantecaGeo, limitsValidation.isBlocking ? 'cap_block' : 'close_to_limit')
+            : undefined
+    const increaseLimitsLoading = isBrQrEligible ? qrLimitIncreaseFlow.isLoading : false
+    // over the limit the primary button is the way on (Pay would stay disabled), so the card drops its link
+    const overLimit = overLimitAction(limitsCardProps, !!onIncreaseLimits)
+
     // Everything that stops Pay except the amount checks. Add money is offered only when none of these
     // holds, because adding money fixes none of them.
     const payBlocked =
@@ -242,20 +254,9 @@ export function QrPayFormView() {
                     {limitsCardProps && (
                         <LimitsWarningCard
                             {...limitsCardProps}
-                            onIncreaseLimits={
-                                !isPeriodLimitConstraint(limitsValidation)
-                                    ? undefined
-                                    : isBrQrEligible && limitsValidation.isBlocking
-                                      ? qrLimitIncreaseFlow.handleInitiate
-                                      : inAppLimitIncrease.canRequest && limitsValidation.isMantecaUser && mantecaGeo
-                                        ? () =>
-                                              void openLimitIncrease(
-                                                  mantecaGeo,
-                                                  limitsValidation.isBlocking ? 'cap_block' : 'close_to_limit'
-                                              )
-                                        : undefined
-                            }
-                            isIncreaseLimitsLoading={isBrQrEligible ? qrLimitIncreaseFlow.isLoading : false}
+                            showSupportLink={!overLimit && limitsCardProps.showSupportLink}
+                            onIncreaseLimits={overLimit ? undefined : onIncreaseLimits}
+                            isIncreaseLimitsLoading={increaseLimitsLoading}
                         />
                     )}
 
@@ -285,7 +286,13 @@ export function QrPayFormView() {
                     <div className="flex flex-col gap-6">
                         {/* The balance is the one thing in the way: adding money in place is the way on, not a
                             disabled Pay. Funding never pays: Pay comes back for a tap. */}
-                        {isShortOfBalance && !payBlocked && !bankSent ? (
+                        {overLimit ? (
+                            <OverLimitButton
+                                action={overLimit}
+                                onIncreaseLimits={onIncreaseLimits}
+                                loading={increaseLimitsLoading}
+                            />
+                        ) : isShortOfBalance && !payBlocked && !bankSent ? (
                             <Button
                                 variant="primary"
                                 icon="arrow-down"
