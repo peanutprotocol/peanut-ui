@@ -4,6 +4,8 @@
 
 // Stills
 export { default as PEANUTMAN_PFP } from './peanut-pfp.svg'
+// borderless mascot head in a santa hat for the qr code center emblem during the christmas window
+export { default as PEANUTMAN_PFP_SANTA } from './peanut-pfp-santa.webp'
 export { default as PEANUTMAN_MOBILE } from './peanut-club.webp'
 export { default as PEANUT_SITTING } from './peanut-sitting.webp'
 // PEANUT_SITTING in the santa hat, one generated still (image-gen, TASK-25297) for the Navidad offer card

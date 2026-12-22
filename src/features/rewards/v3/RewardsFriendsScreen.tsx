@@ -42,7 +42,7 @@ export function RewardsFriendsScreen() {
     // a deep link has no rewards entry in history to go back to
     const onBack = useSafeBack('/rewards')
     const [friend, setFriend] = useState<InvitedFriend | null>(null)
-    const { query, noUser, retry } = useRewards()
+    const { query, noUser, retry } = useRewards({ refresh: true })
     const { data, isPending, isError } = query
 
     if (isError || noUser) return <RewardsLoadFailed title={t('peopleInvited')} onPrev={onBack} onRetry={retry} />

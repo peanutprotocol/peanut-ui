@@ -104,8 +104,12 @@ export const postVerificationAction: AttentionAsk = defineAsk('post-verification
     version: (s) => s.postAuthRedirectDestination?.split(/[?#]/, 1)[0] || undefined,
 })
 
+// API sets routes: 'any' for wire compatibility; narrow card approval prompts to Home and /card/*.
+const onCardSetupRoute = (s: JourneyState) => s.route === 'home' || s.route === 'card'
+
 export const finishCardSetup: AttentionAsk = defineAsk('finish-card-setup', {
     presentation: 'modal',
+    policy: { surfaceWhen: { interrupt: onCardSetupRoute } },
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate
@@ -120,6 +124,7 @@ export const finishCardSetup: AttentionAsk = defineAsk('finish-card-setup', {
 
 export const finishCardFunding: AttentionAsk = defineAsk('finish-card-funding', {
     presentation: 'modal',
+    policy: { surfaceWhen: { interrupt: onCardSetupRoute } },
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate

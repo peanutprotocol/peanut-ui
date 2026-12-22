@@ -36,6 +36,8 @@ import { receiptHeadlineAmount, requestedInCurrency } from './transaction-detail
 import { type ReceiptSurface } from './transaction-types'
 import { useReceiptViewModel } from './useReceiptViewModel'
 import { PublicReceiptIssuer } from './PublicReceiptIssuer'
+import { useChristmasThemeActive } from '@/features/seasonal/useChristmasThemeActive'
+import { SeatedSantaEdge } from '@/features/seasonal/SeatedSantaEdge'
 
 export const TransactionDetailsReceipt = ({
     transaction,
@@ -81,6 +83,7 @@ export const TransactionDetailsReceipt = ({
     // hook so this component stays focused on composition.
     const vm = useReceiptViewModel(transaction, { isPublic, surface })
     const { formattedTotalAmountCollected } = vm
+    const christmasActive = useChristmasThemeActive()
 
     if (!transaction) return null
 
@@ -209,6 +212,8 @@ export const TransactionDetailsReceipt = ({
         )
     }
 
+    const showSeatedSanta = isPublic && christmasActive
+
     return (
         // xl/24 between the receipt's main sections (approved layout); action
         // groups keep their own s/8 internally
@@ -280,13 +285,20 @@ export const TransactionDetailsReceipt = ({
 
             {/* the one receipt-style card (dates, conversion, fee, memo,
                 provider rows, pot progress + contributors) */}
-            <ReceiptDetailsCard
-                transaction={transaction}
-                vm={vm}
-                shouldShowQrShare={shouldShowQrShare}
-                inDrawer={surface === 'drawer'}
-                isActive={isActive}
-            />
+            <SeatedSantaEdge enabled={showSeatedSanta}>
+                <ReceiptDetailsCard
+                    transaction={transaction}
+                    vm={vm}
+                    shouldShowQrShare={shouldShowQrShare}
+                    inDrawer={surface === 'drawer'}
+                    isActive={isActive}
+                    // extra top padding keeps santa's dangling feet clear of the first row; print resets it.
+                    // the short-screen santa is smaller, so its feet need less
+                    className={
+                        showSeatedSanta ? 'pt-14 print:pt-0 [@media_screen_and_(max-height:740px)]:pt-10' : undefined
+                    }
+                />
+            </SeatedSantaEdge>
 
             {/* What a payer is told to pay by bank transfer, for the requester
                 of a pending request that accepts it. Only inside the drawer:

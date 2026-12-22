@@ -117,8 +117,8 @@ describe('what ios renders', () => {
 
     it('reads the ios override, not the base string, where one exists', async () => {
         const strings = new Map(await iosStrings('en'))
-        expect(strings.get('rewards.earnWhenFriendsUse')).toBe('You get points for doing cool things on Peanut.')
-        expect(strings.has('rewards.iosCopy.earnWhenFriendsUse')).toBe(false)
+        expect(strings.get('setupRedesign.invite.desc')).toBe('Enter their username.')
+        expect(strings.has('setupRedesign.iosCopy.invite.desc')).toBe(false)
     })
 })
 
@@ -127,14 +127,7 @@ describe('what ios renders', () => {
  * above misses them because they name no invite or friend, so every one carries a neutral ios twin
  * with no reward, money or points word at all (review A10, guideline 3.1.5)
  */
-const INVITE_SURFACE_KEYS = [
-    'setupRedesign.invite.desc',
-    'rewards.friendsEarnedYou',
-    'home.carousel.invite.title',
-    'home.carousel.invite.description',
-    'home.carousel.latamInvite.title',
-    'home.carousel.latamInvite.description',
-]
+const INVITE_SURFACE_KEYS = ['setupRedesign.invite.desc']
 
 /** the twin key for `ns.key`: the closest namespace above it that holds an iosCopy block owns it */
 const twinOf = (catalog: Node, key: string): string | undefined => {

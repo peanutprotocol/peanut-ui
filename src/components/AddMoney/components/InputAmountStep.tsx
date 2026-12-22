@@ -49,6 +49,10 @@ interface InputAmountStepProps {
     amountFixedByCode?: boolean
     // replaces "Continue" where the next step is worth naming
     submitLabel?: string
+    // opens the in-app limit-increase drawer from LimitsWarningCard when eligible
+    onIncreaseLimits?: () => void
+    // optional CTA button on the flow-level error Callout (e.g. open limit-increase drawer on MANTECA_FUND_ORIGIN_REQUIRED)
+    flowErrorAction?: { label: string; onClick: () => void }
 }
 
 const InputAmountStep = ({
@@ -72,6 +76,8 @@ const InputAmountStep = ({
     conversionPending,
     amountFixedByCode = false,
     submitLabel,
+    onIncreaseLimits,
+    flowErrorAction,
 }: InputAmountStepProps) => {
     const t = useTranslations('addMoney')
     const tCommon = useTranslations('common')
@@ -151,7 +157,7 @@ const InputAmountStep = ({
                 )}
 
                 {/* limits warning/error card */}
-                {limitsCardProps && <LimitsWarningCard {...limitsCardProps} />}
+                {limitsCardProps && <LimitsWarningCard {...limitsCardProps} onIncreaseLimits={onIncreaseLimits} />}
 
                 {!rateUnavailable && details}
 
@@ -178,7 +184,11 @@ const InputAmountStep = ({
                 {/* hidden while the limits card blocks (flowError); warnings can coexist */}
                 {flowError && (
                     <div ref={flowErrorRef}>
-                        <Callout priority="error" data-testid="error-alert">
+                        <Callout
+                            priority="error"
+                            data-testid="error-alert"
+                            ctas={flowErrorAction ? [flowErrorAction] : undefined}
+                        >
                             {flowError}
                         </Callout>
                     </div>

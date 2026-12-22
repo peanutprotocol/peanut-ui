@@ -19,6 +19,49 @@ export type LimitValidationResult = {
     // currency the limit is denominated in (may differ from transaction currency)
     // e.g. foreign qr users have USD limits even when paying in ARS
     limitCurrency: LimitCurrency | null
+    // which cap window produced the warning/block; keeps yearly caps from reading as "per transaction"
+    limitWindow?: 'per-transaction' | 'monthly' | 'yearly'
+}
+
+/** Manteca reports effectively unlimited corporate/unrestricted caps around ~1e22. */
+export const MANTECA_UNLIMITED_THRESHOLD = 1e20
+
+export function isBrazilExchangeCountry(exchangeCountry: string): boolean {
+    const upper = exchangeCountry.toUpperCase()
+    return upper === 'BRA' || upper === 'BRAZIL' || upper === 'BR'
+}
+
+/** Floor a positive limit to at most 2 decimals so the UI never overstates available room. */
+export function floorLimitToTwoDecimals(raw: string, numericValue: number): number {
+    if (!Number.isFinite(numericValue) || numericValue <= 0) return 0
+    const trimmed = raw.trim()
+    if (/^\d+(\.\d+)?$/.test(trimmed)) {
+        const [intPart, fracPart = ''] = trimmed.split('.')
+        const truncated = fracPart ? `${intPart}.${fracPart.slice(0, 2)}` : intPart
+        return parseFloat(truncated)
+    }
+    return numericValue >= 1e13 ? numericValue : Math.floor(numericValue * 100 + 1e-9) / 100
+}
+
+/**
+ * Find the Manteca EXCHANGE limit row that governs a currency.
+ * Argentina returns `asset: 'ARS'`; Brazil returns `asset: 'USDT'` (or legacy `'BRL'`).
+ */
+export function findMantecaLimitForCurrency(
+    mantecaLimits: readonly MantecaLimit[] | null | undefined,
+    currency: LimitCurrency
+): MantecaLimit | null {
+    if (!mantecaLimits || mantecaLimits.length === 0) return null
+    const exactMatch = mantecaLimits.find((limit) => limit.asset.toUpperCase() === currency)
+    if (exactMatch) return exactMatch
+    if (currency === 'BRL') {
+        return (
+            mantecaLimits.find(
+                (limit) => limit.asset.toUpperCase() === 'USDT' && isBrazilExchangeCountry(limit.exchangeCountry)
+            ) ?? null
+        )
+    }
+    return null
 }
 
 // ux copy constants
@@ -218,8 +261,10 @@ export function getLimitsWarningCardProps({
               ? `$${formattedLimit}`
               : `${currencySymbol} ${formattedLimit}`
 
-    // a limit that resets is a period's room, whatever the flow; any other is a per-transaction cap
-    const perTransaction = !validation.daysUntilReset
+    // a limit that resets is a period's room, whatever the flow; yearly caps omit both "per transaction" and monthly reset days
+    const perTransaction = validation.limitWindow
+        ? validation.limitWindow === 'per-transaction'
+        : !validation.daysUntilReset
     const perTransactionSuffix = perTransaction ? ' per transaction' : ''
     let limitMessage = ''
     if (amountDisplay === null) {
@@ -263,12 +308,23 @@ const BR_SELF_INCREASE_MONTHLY_LIMIT_USDT = 1000
 /**
  * determines if the user is a Brazilian Manteca user eligible for
  * self-service limit increase (legacy users without document photos).
- * eligible = has BRL limits with monthly limit ≤ 1000 USDT.
+ * eligible = has BRL/USDT limits with monthly limit ≤ 1000 USDT AND active flow currency (when given) is BRL/USDT.
  */
-export function isBrUserEligibleForLimitIncrease(mantecaLimits: MantecaLimit[] | null): boolean {
+export function isBrUserEligibleForLimitIncrease(
+    mantecaLimits: MantecaLimit[] | null,
+    activeCurrency?: string | null
+): boolean {
     if (!mantecaLimits || mantecaLimits.length === 0) return false
+    if (activeCurrency) {
+        const normalizedCurrency = activeCurrency.toUpperCase()
+        if (normalizedCurrency !== 'BRL' && normalizedCurrency !== 'USDT') return false
+    }
 
-    const brlLimit = mantecaLimits.find((l) => l.asset === 'BRL' && l.exchangeCountry === 'BRA')
+    const brlLimit = mantecaLimits.find(
+        (l) =>
+            (l.asset.toUpperCase() === 'BRL' || l.asset.toUpperCase() === 'USDT') &&
+            isBrazilExchangeCountry(l.exchangeCountry)
+    )
     if (!brlLimit) return false
 
     const monthlyLimit = parseFloat(brlLimit.monthlyLimit)

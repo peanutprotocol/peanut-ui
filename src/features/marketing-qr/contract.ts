@@ -1,6 +1,6 @@
 import { UTM_MEDIUMS, UTM_SOURCES } from '@/utils/utm.utils'
+import { SUPPORTED_LOCALES, type Locale } from '@/i18n/types'
 
-const LOCALES = ['en', 'es-419', 'es-ar', 'pt-br'] as const
 const PAGE_SLOTS = {
     home: ['hero', 'app-fold', 'rates', 'countries', 'artwork', 'pay-local-ar', 'pay-local-br'],
     'us-europe-accounts': ['hero', 'request-fold', 'close', 'artwork'],
@@ -24,7 +24,7 @@ export type MarketingQrRegistration = {
     page_id: string
     surface_type: 'landing'
     placement: string
-    locale: (typeof LOCALES)[number]
+    locale: Locale
     destination_key: 'app-entry'
     continuation: '/home'
     defaults: MarketingQrCampaign
@@ -44,7 +44,7 @@ const IDENTIFIER =
 
 export const MARKETING_QR_REGISTRATIONS: readonly MarketingQrRegistration[] = Object.entries(PAGE_SLOTS).flatMap(
     ([page, slots]) =>
-        (page === 'home' ? LOCALES : (['en'] as const)).flatMap((locale) =>
+        (page === 'home' ? SUPPORTED_LOCALES : (['en'] as const)).flatMap((locale) =>
             slots.map((placement) => {
                 const qr_id = `${page}-${placement}-${locale}`
                 const inline = ['hero-sticker', 'close-sticker', 'ways-in'].includes(placement)

@@ -77,10 +77,6 @@
             }
         },
         "carousel": {
-            "invite": {
-                "title": "Invitá amigos. Ganá recompensas",
-                "description": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
-            },
             "notifications": {
                 "title": "¡Mantenete al tanto!",
                 "description": "Activá las notificaciones y recibí alertas de toda la actividad de tu billetera.",
@@ -90,10 +86,6 @@
             "qrPay": {
                 "title": "Pagá con <b>códigos QR</b>",
                 "description": "Obtené el mejor tipo de cambio, pagá como un <b>local</b> y ganá <b>recompensas</b>."
-            },
-            "latamInvite": {
-                "title": "Ganá <b>recompensas</b> en pagos QR",
-                "description": "Invitá amigos para <b>ganar más recompensas</b>. ¡Cuanto más usan, más ganás!"
             },
             "bugBounty": {
                 "title": "Ayudanos a mejorar y <b>¡ganá $5!</b>",
@@ -108,12 +100,6 @@
                 "description": "Confirmá tu identidad para pagar cualquier clave <b>Pix</b> y códigos QR de <b>Mercado Pago</b> y <b>Pix</b>"
             },
             "iosCopy": {
-                "invite": {
-                    "title": "Invitá amigos a Peanut"
-                },
-                "latamInvite": {
-                    "title": "Invitá amigos a Peanut"
-                },
                 "qrPay": {
                     "description": "Obtené el mejor tipo de cambio, pagá como un <b>local</b> y ganá <b>puntos</b>."
                 },
@@ -434,7 +420,8 @@
     },
     "limits": {
         "capNudge": {
-            "description": "Alcanzaste tu límite mensual. Verificá tus ingresos para solicitar uno más alto."
+            "description": "Alcanzaste tu límite mensual. Verificá tus ingresos para solicitar uno más alto.",
+            "closeToLimitDescription": "Estás cerca de tu límite. Subí un comprobante de ingresos para solicitar uno más alto."
         },
         "needHigherLimits": "¿Necesitás límites más altos? Contactá soporte.",
         "warningCard": {
@@ -444,6 +431,41 @@
             "withdrawUpToPerTransaction": "Podés retirar hasta {amount} por transacción.",
             "payUpTo": "Podés pagar hasta {amount}.",
             "payUpToPerTransaction": "Podés pagar hasta {amount} por transacción."
+        },
+        "increaseDrawer": {
+            "intro": "Subí tu comprobante de ingresos. Nuestro socio de pagos revisa tu documento y define tu nuevo límite.",
+            "notePlaceholder": "Agregá contexto sobre el origen de tus ingresos si lo necesitás",
+            "contactSupport": "¿Necesitás ayuda? Contactá a soporte",
+            "allOperationsBlockedError": "Se requiere comprobante de origen de fondos antes de operar. Subí un documento para continuar.",
+            "underReview": {
+                "description": "Enviamos tu documento a nuestro socio de pagos. Te avisamos apenas lo revisen."
+            },
+            "rejected": {
+                "description": "Nuestro socio de pagos no pudo aprobar tu documento. Subí un documento nuevo para volver a intentarlo."
+            },
+            "uploadFailed": {
+                "description": "Probá de nuevo con un PDF o una foto nítida.",
+                "retryCta": "Probar de nuevo"
+            },
+            "ineligible": {
+                "description": "La carga de documentos en la app no está disponible para esta cuenta en este momento. Contactá a soporte y te ayudamos."
+            },
+            "errors": {
+                "invalidFiles": "Elegí archivos PDF, JPG, PNG o HEIC válidos de hasta 10 MB cada uno.",
+                "unreadablePdf": "No se pudo leer uno de los PDF o está protegido con contraseña. Subí una copia sin contraseña.",
+                "mergedTooLarge": "Los archivos combinados superan el límite de 10 MB. Probá con menos archivos o más livianos.",
+                "invalidComment": "Mantené tu nota por debajo de los 500 caracteres.",
+                "alreadyInProgress": "Ya tenés un aumento de límite en revisión.",
+                "tooManyPending": "Hay demasiados documentos pendientes. Esperá a que termine la revisión actual.",
+                "providerPaused": "Los aumentos de límite están pausados temporalmente. Probá más tarde.",
+                "providerUnavailable": "Nuestro socio de pagos no está disponible temporalmente. Probá en unos minutos.",
+                "unknown": "No pudimos confirmar tu carga. Revisá el estado o probá de nuevo.",
+                "tooManyFiles": "Podés adjuntar hasta {max} archivos.",
+                "heicMultiUnsupported": "Subí una foto HEIC a la vez, o usá JPG, PNG o PDF para combinar varios archivos."
+            },
+            "loadError": {
+                "description": "Revisá tu conexión e intentá de nuevo."
+            }
         }
     },
     "exchangeRate": {
@@ -625,7 +647,7 @@
         },
         "landing": {
             "title": "Cobrá desde EE. UU. y Europa.",
-            "sub": "Recibí desde el exterior. Pagá con QR en Argentina y Brasil, o donde acepten Visa.",
+            "sub": "QR en Argentina y Brasil. Si te aprueban, pagá donde acepten Visa.",
             "cta": "Registrate",
             "loginBtn": "Iniciá sesión",
             "recover": "¿Necesitás recuperar la cuenta de Peanut?",
@@ -801,6 +823,8 @@
             "logIn": "Iniciar sesión en esa cuenta",
             "recover": "Recuperar mi cuenta",
             "sameAccount": "Esa es la cuenta que acabás de crear. Elegí la otra passkey.",
+            "deletedAccount": "La cuenta de este email fue eliminada. Probá con otro email o contactá a soporte.",
+            "enterDifferentEmail": "Ingresá otro email para continuar.",
             "clearAria": "Borrar"
         },
         "notif": {
@@ -1279,14 +1303,13 @@
             "navTitle": "Obtener tarjeta",
             "lookingUpTitle": "Te estamos buscando…",
             "lookingUpBody": "Nos estamos ubicando.",
-            "availableTitle": "Ya estás adentro. Falta un paso.",
-            "fundingBody": "Necesitás al menos USD 10 en tu saldo de Peanut para obtener tu tarjeta. La tarjeta es gratis y el dinero sigue siendo tuyo para gastarlo con ella.",
-            "fundedBody": "Tu saldo ya alcanza. Continuá para pedir tu tarjeta.",
+            "availableTitle": "Continuá con tu solicitud de tarjeta",
+            "fundingBody": "Cuando tu saldo llegue a USD 10, podés seguir con tu solicitud. La aprobación depende de la revisión del emisor.",
             "addFunds": "Agregar dinero",
             "issuedTitle": "Conocé tu Peanut Card.",
             "issuedBody": "Está lista para pagos en línea y sin contacto.",
             "viewCard": "Ver tarjeta",
-            "fundingBodyGap": "Tu tarjeta necesita {minimum} en tu saldo. Tenés {balance}, así que agregá {gap}. El dinero sigue siendo tuyo."
+            "fundingBodyGap": "Tenés {balance}. Agregá {gap} para llegar a {minimum}. El dinero sigue siendo tuyo. El emisor aún debe aprobar tu solicitud."
         },
         "addressStep": {
             "required": "Para continuar con la solicitud de tu tarjeta, agregá tu dirección de residencia. Elegí el país o la región donde vivís ahora, no tu nacionalidad.",
@@ -1356,7 +1379,8 @@
             "etaInstant": "Normalmente en minutos",
             "seeTransferDetails": "Ver detalles",
             "fundOriginLimit": "Este monto requiere comprobante de origen de fondos. Probá hasta {currency} {amount} o contactá a soporte para aumentar tu límite.",
-            "fundOriginLimitReached": "Alcanzaste tu límite de {currency} y necesitás comprobante de origen de fondos para agregar más. Contactá a soporte para aumentar tu límite."
+            "fundOriginLimitReached": "Alcanzaste tu límite de {currency} y necesitás comprobante de origen de fondos para agregar más. Contactá a soporte para aumentar tu límite.",
+            "fundOriginAllBlocked": "Se requiere comprobante de origen de fondos antes de agregar dinero. Subí un documento para continuar."
         },
         "pix": {
             "scanWithBankApp": "Escaneá con la app de tu banco o copiá el código Pix."
@@ -1512,9 +1536,6 @@
         "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar el siguiente y escribile a soporte si te vuelve a pasar.",
         "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Enviala de nuevo con el nombre exacto de los datos bancarios.",
         "awaitingTransferNote": "Enviá la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, tocá Más acciones y luego Cancelar depósito.",
-        "perk": {
-            "subtitle": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
-        },
         "actions": {
             "inviteFriends": "Invitá amigos y ganá más recompensas",
             "cancelDepositFailed": "No pudimos cancelar este depósito. Intentalo de nuevo o contactá a soporte.",
@@ -1542,9 +1563,6 @@
             "settlementAdjustedNotice": "El monto final fue {amount} mayor que la retención inicial. Es común con propinas y totales actualizados. ¿No lo reconocés? Contactá al comercio."
         },
         "iosCopy": {
-            "perk": {
-                "subtitle": "Sumás puntos por hacer cosas copadas en Peanut."
-            },
             "actions": {
                 "inviteFriends": "Invitá amigos a Peanut"
             }
@@ -1568,19 +1586,6 @@
             "busy": "Hay varias descargas en curso. Intentá de nuevo en un momento.",
             "saveUnavailable": "No se pueden guardar archivos en este dispositivo. Descargalo desde la app web.",
             "failed": "La descarga falló. Intentá de nuevo."
-        }
-    },
-    "rewards": {
-        "youHave": "Tenés",
-        "pendingCallout": "esperándote. Empezá a gastar para reclamarlo.",
-        "noPendingRewards": "No tenés recompensas pendientes por ahora.",
-        "lifetimeRewards": "Recompensas totales: {amount}. Para ganar más, invitá a tus amigos.",
-        "earnWhenFriendsUse": "Ganás recompensas cuando tus amigos pagan con la Peanut Card o QR.",
-        "shareInviteLinkPrompt": "Enviá tu enlace de invitación para empezar a ganar más recompensas",
-        "contactSupport": "Por favor contactá a Soporte.",
-        "iosCopy": {
-            "earnWhenFriendsUse": "Sumás puntos por hacer cosas copadas en Peanut.",
-            "shareInviteLinkPrompt": "Enviá tu enlace de invitación para que tus amigos se unan."
         }
     },
     "invites": {
@@ -1897,6 +1902,7 @@
             }
         },
         "hostedPrep": {
+            "selfieTitle": "Sacate una selfie rápida",
             "done": {
                 "title": "Acá ya no queda nada por hacer"
             },
@@ -1984,7 +1990,7 @@
                 "unknownStep": "Este paso ya no está disponible. Volvé a abrir la verificación para continuar.",
                 "rateLimited": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."
             },
-            "midpoint": {
+            "idPicker": {
                 "restartTitle": "Verificate con otro documento",
                 "restartDescription": "Elegí el documento para subir con una selfie. Los pagos con QR pueden pausarse hasta revisarlo.",
                 "failed": "No pudimos iniciar la verificación. Intentá de nuevo.",
@@ -2198,7 +2204,6 @@
         },
         "inviteFriendsModal": {
             "title": "¡Invitá a amigos!",
-            "description": "Compartí tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganás recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
             "descriptionOffer": "Invitá a un amigo. Cuando gaste USD {spend}, ganás USD {inviterReward}.",
@@ -2291,7 +2296,6 @@
         },
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
                 "shareTextOffer": "Sumate a Peanut conmigo.",
                 "descriptionOffer": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
             },
@@ -2471,6 +2475,7 @@
             "timedOutBody": "No se cobró nada. Probá de nuevo en un momento o elegí otra moneda.",
             "revokedBody": "Lo que manden a esos datos vuelve a quien lo envió. Avisale a quien te paga que deje de usarlos y escribí a soporte para reemplazarlos.",
             "topUpCta": "Ingresar {currency} de otra forma",
+            "achPushOnly": "Enviá el dinero desde tu banco o app (push). Otras apps no pueden usar estos datos para retirar dinero por ACH (pull).",
             "residenceCta": "Actualizar residencia",
             "qrPayCta": "Pagá un código QR"
         },
@@ -2572,8 +2577,8 @@
             "bridge": "{brand} se encarga de la transferencia bancaria; vos controlás tu billetera Peanut",
             "bridgeEea": "{brand} se encarga de la transferencia bancaria; vos controlás tu billetera Peanut"
         },
-        "cardRelationship": "Tenés una relación directa con Third National bajo los términos de la tarjeta.",
-        "cardRelationshipProspective": "Cuando aceptes los términos de la tarjeta, tu relación va a ser directamente con Third National."
+        "cardRelationship": "Tenés una relación directa con {issuer} bajo los términos de la tarjeta.",
+        "cardRelationshipProspective": "Cuando aceptes los términos de la tarjeta, tu relación va a ser directamente con {issuer}."
     },
     "notifications": {
         "firstDepositTitle": "Enterate cuando se mueva tu dinero",
@@ -2584,7 +2589,8 @@
             "setupPasskey": "Ayuda para configurar la passkey",
             "loginRecovery": "Recuperación de inicio de sesión con passkey",
             "passkeyError": "Ayuda con passkey ({errorName})",
-            "usernameCheck": "Error al verificar el nombre de usuario"
+            "usernameCheck": "Error al verificar el nombre de usuario",
+            "deletedAccountEmail": "Estoy intentando registrarme con un email de una cuenta eliminada."
         },
         "drawers": {
             "addMoney": {

@@ -96,28 +96,6 @@ describe('services runtime decode boundary (batch 2)', () => {
     })
 
     describe('invitesApi', () => {
-        it('rejects malformed 200 on getInvites', async () => {
-            mockServerFetch.mockResolvedValueOnce(jsonResp({ invitees: [], summary: {} }))
-            await expect(invitesApi.getInvites()).rejects.toThrow('Failed to fetch invites')
-        })
-
-        it('accepts valid OpenAPI shape on getInvites', async () => {
-            const payload = {
-                invitees: [],
-                summary: {
-                    totalInvites: 0,
-                    verifiedInvites: 0,
-                    pendingInvites: 0,
-                    totalDirectPoints: 0,
-                    totalContributedPoints: 0,
-                    multiplier: 1,
-                    totalLifetimeEarnedUsd: 0,
-                },
-            }
-            mockServerFetch.mockResolvedValueOnce(jsonResp(payload))
-            await expect(invitesApi.getInvites()).resolves.toEqual(payload)
-        })
-
         it('fails cleanly when acceptInvite receives a non-object or invalid-JSON 200', async () => {
             mockServerFetch.mockResolvedValueOnce(jsonResp([]))
             await expect(invitesApi.acceptInvite('alice', EInviteType.PAYMENT_LINK)).resolves.toMatchObject({

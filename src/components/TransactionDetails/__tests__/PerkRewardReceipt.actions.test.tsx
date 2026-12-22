@@ -4,13 +4,6 @@ import { IntlWrapper } from '@/test-utils/intl'
 import type { TransactionDetails } from '../transactionTransformer'
 import { PerkRewardReceipt } from '../provider-receipts/PerkRewardReceipt'
 
-// true only once the api has put the user on the old rewards
-let mockOldPromise = true
-jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({ useOldRewardsPromise: () => mockOldPromise }))
-beforeEach(() => {
-    mockOldPromise = true
-})
-
 describe('PerkRewardReceipt actions', () => {
     test('renders the common receipt action stack for perk rewards', () => {
         const transaction = {
@@ -73,16 +66,6 @@ describe('PerkRewardReceipt status badge', () => {
         expect(screen.queryByText('Completed')).not.toBeInTheDocument()
     })
 
-    // every perk kind (cashback, grants, referral) shares this line, so it states the
-    // referral v3 promise as an invitation and never the v2 "every time your friends use Peanut"
-    test('the subtitle states the v3 referral promise', () => {
-        renderWithStatus('completed')
-        expect(
-            screen.getByText('Invite friends and earn rewards when they pay with the Peanut Card or QR.')
-        ).toBeInTheDocument()
-        expect(screen.queryByText(/every time your friends use Peanut/)).not.toBeInTheDocument()
-    })
-
     // QA 2026-09-25: the reward star sat on green; rewards are the star on yellow
     test('the head draws the rewards star on yellow', () => {
         const { container } = renderWithStatus('completed')
@@ -92,7 +75,7 @@ describe('PerkRewardReceipt status badge', () => {
     })
 })
 
-// decision D12: the line promises rewards as friends pay, which the new rewards do not give
+// decision D12: the old invite line promised rewards as friends pay and is gone
 describe('PerkRewardReceipt invite line', () => {
     const LINE = 'Invite friends and earn rewards when they pay with the Peanut Card or QR.'
     const renderReceipt = () =>
@@ -114,13 +97,7 @@ describe('PerkRewardReceipt invite line', () => {
             </IntlWrapper>
         )
 
-    test('shows for a user on the rewards screen of before', () => {
-        renderReceipt()
-        expect(screen.getByText(LINE)).toBeInTheDocument()
-    })
-
-    test('is gone for a user on the new rewards screen, and until the api answers', () => {
-        mockOldPromise = false
+    test('never renders the old rewards promise line', () => {
         renderReceipt()
         expect(screen.queryByText(LINE)).not.toBeInTheDocument()
         expect(document.body.textContent).not.toMatch(/earn/i)
@@ -150,7 +127,6 @@ describe('PerkRewardReceipt for a Rewards payback', () => {
         )
 
     test('shows the star head and the Received row, with no Reason row', () => {
-        mockOldPromise = false
         renderReceipt()
         expect(screen.getByText('Peanut reward')).toBeInTheDocument()
         expect(screen.getByText('+$0.89')).toBeInTheDocument()

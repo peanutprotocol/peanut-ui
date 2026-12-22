@@ -27,6 +27,7 @@ describe('proxy — locale redirect on /', () => {
 
     it('redirects to the stored locale, accepting the app casing', () => {
         expect(get('/', { 'app-locale': 'es-419' }).headers.get('location')).toBe('https://peanut.me/es-419')
+        expect(get('/', { 'app-locale': 'zh-Hans' }).headers.get('location')).toBe('https://peanut.me/zh-hans')
         expect(get('/', { 'app-locale': 'pt-BR' }).headers.get('location')).toBe('https://peanut.me/pt-br')
     })
 

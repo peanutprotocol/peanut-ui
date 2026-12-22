@@ -218,4 +218,17 @@ describe('classifyScanOutcome', () => {
          */
         expect(classifyScanOutcome(scan({ fetchStatus: 'idle' }))).toEqual({ kind: 'idle' })
     })
+
+    it('classifies MANTECA_FUND_ORIGIN_REQUIRED as a deterministic non-retryable refusal (R2-F32)', () => {
+        const err = apiError('Proof of funds required', QR_INIT_CODE.FUND_ORIGIN)
+        expect(isNonRetryableQrInitError(err)).toBe(true)
+        expect(classifyQrInitError(err, 'amount-entry')).toEqual({
+            code: QR_INIT_CODE.FUND_ORIGIN,
+            amountRetryable: false,
+        })
+        expect(classifyScanOutcome(scan({ failureReason: err }))).toEqual({
+            kind: 'failed',
+            reason: QR_INIT_CODE.FUND_ORIGIN,
+        })
+    })
 })

@@ -195,8 +195,8 @@ function RestartSteps({
 
     const failureMessage = (failure: Failure) => {
         if (failure.code === 'replacement_choice_frozen') {
-            if (!failure.document) return t('paperworkVerification.midpoint.frozenChoice')
-            return t('paperworkVerification.midpoint.frozenDocument', {
+            if (!failure.document) return t('paperworkVerification.idPicker.frozenChoice')
+            return t('paperworkVerification.idPicker.frozenDocument', {
                 document: t(
                     `documents.${DOCUMENT_KEYS[failure.document.type as keyof typeof DOCUMENT_KEYS] ?? 'otherDocument'}`
                 ),

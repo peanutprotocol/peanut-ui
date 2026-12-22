@@ -1,8 +1,8 @@
 import { validateInviteCode } from '@/app/actions/invites'
-import { customDecoder, decodeApiResponse, openApiDecoder } from '@/utils/api-decode'
+import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { serverFetch } from '@/utils/api-fetch'
 import { toInviteCode } from '@/utils/general.utils'
-import { EInviteType, type PointsInvitesResponse } from './services.types'
+import { EInviteType } from './services.types'
 import { badgeCampaignClaimsFromPayload, type BadgeCampaignClaim } from './badge-campaigns'
 import { parseLegacyInviteAcquisition, type LegacyInviteAcquisition } from './invite-acquisition'
 import { isTypedCampaignOnlyInviteResponse, resolveInviteResolutionFlags } from './invite-response'
@@ -36,7 +36,6 @@ function isRetryableInviteStatus(status: number): boolean {
 const acceptInviteBodyDecoder = customDecoder<Record<string, unknown>>('POST /invites/accept', (body) =>
     body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>) : null
 )
-const getPointsInvitesDecoder = openApiDecoder('GET /points/invites')
 
 export type ValidateInviteResult = {
     success: boolean
@@ -98,32 +97,6 @@ export const invitesApi = {
             ...resolution,
             claims: legacyAcquisition ? badgeCampaignClaimsFromPayload(body, [legacyAcquisition.campaignTag]) : [],
             ...(legacyAcquisition ? { legacyAcquisition } : {}),
-        }
-    },
-
-    getInvites: async (): Promise<PointsInvitesResponse> => {
-        try {
-            // Cash status already supplies pending rewards on the rewards page;
-            // ask the API not to repeat that aggregate in this list request.
-            // Contract and query-schema support land in peanut-api-ts#1623.
-            const response = await serverFetch('/points/invites?includePending=false', {
-                method: 'GET',
-            })
-            if (!response.ok) {
-                throw new Error('Failed to fetch invites')
-            }
-            const decoded = await decodeApiResponse(response, getPointsInvitesDecoder, {
-                route: '/points/invites',
-                method: 'GET',
-                fallbackMessage: 'Failed to fetch invites',
-            })
-            if (!decoded.ok) {
-                throw new Error('Failed to fetch invites')
-            }
-            return decoded.data
-        } catch (e) {
-            console.log(e)
-            throw new Error('Failed to fetch invites')
         }
     },
 

@@ -56,23 +56,24 @@ describe('QR payments drawer', () => {
         mockPixBlock = null
     })
 
-    it('shows one Limits section: BRL left this month by operation, then ARS', () => {
+    it('shows one Limits section: BRL left this month by operation, then ARS monthly and yearly', () => {
         render('available')
         const section = screen.getByRole('heading', { name: 'Limits' }).closest('section') as HTMLElement
         const text = section.textContent ?? ''
-        expect(text.indexOf('BRL left this month')).toBeLessThan(text.indexOf('ARS left this month'))
+        expect(text.indexOf('BRL left this month')).toBeLessThan(text.indexOf('ARS · Add money, withdraw and pay'))
         expect(within(section).getByText('Add money')).toBeInTheDocument()
         expect(within(section).getByText('R$ 98,500')).toBeInTheDocument()
         expect(within(section).getByText('Withdraw and pay')).toBeInTheDocument()
         expect(within(section).getByText('R$ 104,200')).toBeInTheDocument()
         expect(within(section).getByText('ARS 184,000')).toBeInTheDocument()
+        expect(within(section).getByText('ARS 2.5M')).toBeInTheDocument()
     })
 
     it('keeps ARS alone when the residence blocks Pix payments', () => {
         mockPixBlock = 'residence'
         render('available')
         expect(screen.queryByText('BRL left this month')).not.toBeInTheDocument()
-        expect(screen.getByText('ARS left this month')).toBeInTheDocument()
+        expect(screen.getByText('ARS · Add money, withdraw and pay')).toBeInTheDocument()
     })
 
     it.each([

@@ -3,6 +3,7 @@ import type { ReactElement } from 'react'
 import type { NextRequest } from 'next/server'
 import { GET } from '../route'
 import { InviteCardOG } from '@/components/og/InviteCardOG'
+import { PEANUT_API_URL } from '@/constants/general.consts'
 
 // the card ImageResponse would rasterize; the test keeps the element it was given
 jest.mock('next/og', () => ({
@@ -27,7 +28,8 @@ jest.mock('@/constants/dev-tools.consts', () => ({
     },
 }))
 
-const betaTester = { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: '/badges/beta_tester.svg' }
+const betaIconUrl = `${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`
+const betaTester = { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: betaIconUrl }
 
 type CapturedResponse = { element: ReactElement; options: { headers?: Record<string, string> } }
 
@@ -55,7 +57,7 @@ describe('/api/og invite card with a shared badge (TASK-25435)', () => {
         expect(screen.getByAltText('Peanut icon')).toBeInTheDocument()
         expect(screen.getByAltText('Peanut logo')).toBeInTheDocument()
         const sticker = screen.getByAltText('Beta Tester')
-        expect(sticker).toHaveAttribute('src', 'https://peanut.me/badges/beta_tester.svg')
+        expect(sticker).toHaveAttribute('src', betaIconUrl)
         expect(sticker).toHaveAttribute('width', '196')
         expect(sticker).toHaveAttribute('height', '196')
         expect(sticker.style.position).toBe('absolute')
@@ -142,7 +144,7 @@ describe('/api/og invite card with the demo badges (round 6 X3)', () => {
         await renderInviteCard('badge=BETA_TESTER&demoBadges=true')
 
         expect(mockGetByUsername).not.toHaveBeenCalled()
-        expect(screen.getByAltText('Beta Tester')).toHaveAttribute('src', 'https://peanut.me/badges/beta_tester.svg')
+        expect(screen.getByAltText('Beta Tester')).toHaveAttribute('src', betaIconUrl)
     })
 
     it('still checks the badge against the demo user’s list', async () => {

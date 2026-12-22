@@ -29,8 +29,12 @@ import {
 const mockUpdateUser = jest.fn()
 const mockNext = jest.fn()
 const mockFetchUser = jest.fn(async () => {})
+const mockOpenSupport = jest.fn()
 let mockUser: { user: { userId?: string; email: string | null } } | null
 jest.mock('framer-motion', () => require('../../Accounts/__tests__/framerMock').framerMotionForShell())
+jest.mock('@/context/ModalsContext', () => ({
+    useModalsContextOptional: () => ({ openSupportWithMessage: mockOpenSupport }),
+}))
 jest.mock('lottie-web/build/player/lottie_light', () => ({
     __esModule: true,
     default: { loadAnimation: () => ({ addEventListener: jest.fn(), destroy: jest.fn(), goToAndStop: jest.fn() }) },
@@ -95,6 +99,7 @@ beforeEach(() => {
     mockNext.mockReset().mockResolvedValue(undefined)
     mockFetchUser.mockReset().mockResolvedValue(undefined)
     mockLogin.mockReset().mockResolvedValue(true)
+    mockOpenSupport.mockReset()
     mockUser = { user: { userId: 'new-user', email: '' } }
     queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })
     urlUpdates = []
@@ -632,5 +637,84 @@ describe('09 Email: domain typo help', () => {
             target: { value: 'maria@gmial.com' },
         })
         expect(suggestion()).toHaveTextContent('¿Quisiste decir maria@gmail.com?')
+    })
+})
+
+describe('09 Email: EMAIL_ON_DELETED_ACCOUNT (TASK-25125)', () => {
+    const deletedResponse = {
+        status: 409,
+        code: 'EMAIL_ON_DELETED_ACCOUNT',
+        error: 'This email is already associated with another account',
+    }
+
+    it('handles EMAIL_ON_DELETED_ACCOUNT before the legacy taken error text, shows Contact support and blocks submit', async () => {
+        mockUpdateUser.mockResolvedValue(deletedResponse)
+        const { container } = render()
+        type('deleted@mail.com')
+        fireEvent.click(continueButton(container))
+
+        const alert = await screen.findByRole('alert')
+        expect(alert).toHaveTextContent(copyRx('setupRedesign.email.deletedAccount'))
+        expect(setupState(container)).toBe('deleted-account')
+        expect(field()).toHaveAttribute('aria-invalid', 'true')
+
+        const foot = within(footer(container)!)
+        expect(await foot.findByRole('button', { name: copyRx('setupRedesign.email.contactSupport') })).toBeEnabled()
+        expect(foot.queryByRole('button', { name: copyRx('setupRedesign.email.logIn') })).not.toBeInTheDocument()
+        expect(foot.queryByRole('button', { name: copyRx('setupRedesign.common.continue') })).not.toBeInTheDocument()
+        expect(foot.getByText(copyRx('setupRedesign.email.enterDifferentEmail'))).toBeInTheDocument()
+
+        expect(controls()).toContain('email:error:deleted_account')
+        expect(controls()).not.toContain('email:error:already_registered')
+        expect(addBreadcrumb).toHaveBeenCalledWith(expect.objectContaining({ level: 'info', category: 'signup' }))
+        expect(reportEmailSaveFailure).not.toHaveBeenCalled()
+        expect(captureException).not.toHaveBeenCalled()
+        expect(mockNext).not.toHaveBeenCalled()
+
+        // pressing enter while in deleted-account mode is blocked
+        fireEvent.submit(field().closest('form') ?? field())
+        await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledTimes(1))
+        expect(mockNext).not.toHaveBeenCalled()
+    })
+
+    it('opens the in-app support drawer with the deleted-account topic when Contact support is clicked', async () => {
+        mockUpdateUser.mockResolvedValue(deletedResponse)
+        const { container } = render()
+        type('deleted@mail.com')
+        fireEvent.click(continueButton(container))
+        await screen.findByRole('alert')
+
+        const supportButton = await within(footer(container)!).findByRole('button', {
+            name: copyRx('setupRedesign.email.contactSupport'),
+        })
+        fireEvent.click(supportButton)
+
+        expect(mockOpenSupport).toHaveBeenCalledTimes(1)
+        expect(mockOpenSupport).toHaveBeenCalledWith(copy('stuckBuddy.supportTopics.deletedAccountEmail'))
+        expect(controls()).toContain('contact_support:tap')
+    })
+
+    it('editing the email clears the deleted-account state and restores Continue', async () => {
+        mockUpdateUser.mockResolvedValueOnce(deletedResponse).mockResolvedValueOnce({})
+        const { container } = render()
+        type('deleted@mail.com')
+        fireEvent.click(continueButton(container))
+        await screen.findByRole('alert')
+        expect(setupState(container)).toBe('deleted-account')
+
+        type('fresh@mail.com')
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+        expect(field()).not.toHaveAttribute('aria-invalid')
+        expect(setupState(container)).toBe('filled')
+        expect(
+            await within(footer(container)!).findByRole('button', { name: copyRx('setupRedesign.common.continue') })
+        ).toBeEnabled()
+        expect(
+            within(footer(container)!).queryByText(copyRx('setupRedesign.email.enterDifferentEmail'))
+        ).not.toBeInTheDocument()
+
+        fireEvent.click(continueButton(container))
+        await waitFor(() => expect(mockNext).toHaveBeenCalledTimes(1))
+        expect(mockUpdateUser).toHaveBeenLastCalledWith({ userId: 'new-user', email: 'fresh@mail.com' })
     })
 })

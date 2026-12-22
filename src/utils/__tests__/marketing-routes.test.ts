@@ -19,6 +19,8 @@ describe('isMarketingRoute', () => {
 
     it('treats localized landing pages as marketing', () => {
         expect(isMarketingRoute('/es-ar')).toBe(true)
+        expect(isMarketingRoute('/zh-hans')).toBe(true)
+        expect(isMarketingRoute('/zh-hans/help/verification')).toBe(true)
         expect(isMarketingRoute('/pt-br/')).toBe(true)
         expect(isMarketingRoute('/es-419')).toBe(true)
     })
@@ -34,6 +36,9 @@ describe('isMarketingRoute', () => {
             ...Object.values(STAR_LP_ROUTES).filter((route) => route !== STAR_LP_ROUTES.peanutCard),
             '/lp',
             '/request-links',
+            '/tools/argentina-tourist-payment-calculator',
+            '/tools/brazil-pix-tourist-calculator',
+            '/tools/freelancer-usd-salary-calculator',
         ]
         expect(routes).toEqual(
             expect.arrayContaining([

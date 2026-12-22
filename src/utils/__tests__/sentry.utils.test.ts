@@ -925,3 +925,30 @@ describe('the step-up proof never reaches Sentry (TASK-24812)', () => {
         expect(extra.requestBody).toBe('[REDACTED: sensitive endpoint]')
     })
 })
+
+describe('Manteca limit-increase PII redaction in Sentry (CG3)', () => {
+    it('redacts request and response bodies for /users/manteca/limit-increase and scrubs comment fields', () => {
+        expect(
+            sanitizeRequestBody(
+                'https://api.peanut.me/users/manteca/limit-increase',
+                JSON.stringify({ userComment: 'My employer pays $5000' })
+            )
+        ).toBe('[REDACTED: sensitive endpoint]')
+        expect(
+            sanitizeResponseBody('https://api.peanut.me/users/manteca/limit-increase?geo=AR', {
+                request: { rejectionComment: 'Missing full name on payslip' },
+            })
+        ).toBe('[REDACTED: sensitive endpoint]')
+        expect(
+            scrubObject({
+                userComment: 'My employer pays $5000',
+                rejectionComment: 'Missing full name on payslip',
+                geo: 'AR',
+            })
+        ).toEqual({
+            userComment: '[REDACTED]',
+            rejectionComment: '[REDACTED]',
+            geo: 'AR',
+        })
+    })
+})

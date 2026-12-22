@@ -1,4 +1,4 @@
-import type { Locale } from '@/i18n/types'
+import type { FullSiteLocale } from '@/i18n/types'
 import type { DeviceOs } from './environment'
 import type { CreatorPageProps } from './types'
 
@@ -12,5 +12,5 @@ export type CreatorPageVariantProps = CreatorPageProps & {
     /** The in-app browser covers the bottom of the page (`coversPageBottom`): the page lifts its bottom button. */
     liftCta: boolean
     /** The page language, by the landing-page rule (`creatorPageLocale`). Presentation only. */
-    locale: Locale
+    locale: FullSiteLocale
 }

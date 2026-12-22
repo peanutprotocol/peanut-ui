@@ -206,6 +206,9 @@ export function SEOFooter({
                         <FooterLink href="/tools/brazil-pix-tourist-calculator">
                             {i18n.footerBrazilPixCalculator}
                         </FooterLink>
+                        <FooterLink href="/tools/freelancer-usd-salary-calculator">
+                            {i18n.footerFreelancerSalaryCalculator}
+                        </FooterLink>
                         <FooterLink href="https://www.google.com/preferences/favorites?q=peanut.me" external>
                             {i18n.footerGoogleFavorites}
                         </FooterLink>

@@ -21,8 +21,11 @@ import { useSumsubActionFlow } from '@/hooks/useSumsubActionFlow'
 import { initiateIncreaseLimits } from '@/app/actions/increase-limits'
 import { useLimits } from '@/hooks/useLimits'
 import { useLimitsValidation } from '@/features/limits/hooks/useLimitsValidation'
+import { useMantecaLimitIncrease } from '@/hooks/useMantecaLimitIncrease'
+import { useVerificationDrawer } from '@/features/verification/verificationDrawerParams'
 import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
 import { getLimitsWarningCardProps, isBrUserEligibleForLimitIncrease } from '@/features/limits/utils'
+import { isPeriodLimitConstraint } from '@/features/limits/providerLimits'
 import { useCardMarkupRate } from '@/hooks/useCardMarkupRate'
 import { useModalsContext } from '@/context/ModalsContext'
 import { calculateSavingsInCents, hasCardMarkupComparison } from '@/utils/qr-payment.utils'
@@ -42,6 +45,7 @@ export function QrPayFormView() {
     const tLoading = useTranslations('loadingStates')
     const tAdd = useTranslations('addMoney')
     const tCard = useTranslations('card.addMoney')
+    const tLimits = useTranslations('limits')
     const {
         qrPayment,
         merchantName,
@@ -66,6 +70,7 @@ export function QrPayFormView() {
         usdAmount,
         errorMessage,
         errorInitiatingPayment,
+        fundOriginLimitIncrease,
         isBlockingError,
         balanceErrorMessage,
         isShortOfBalance,
@@ -107,13 +112,23 @@ export function QrPayFormView() {
     const limitsValidation = useLimitsValidation({
         flowType: 'qr-payment',
         amount: usdAmount,
+        localAmount: currencyAmount,
         currency: currency?.code,
+        exchangeRate: currency?.price,
     })
+    const mantecaGeo = currency?.code === 'ARS' ? 'AR' : currency?.code === 'BRL' ? 'BR' : null
+    const inAppLimitIncrease = useMantecaLimitIncrease({
+        geo: mantecaGeo,
+        enabled: !!mantecaGeo && !limitsValidation.servedByAvenia,
+    })
+    const { openLimitIncrease } = useVerificationDrawer()
 
     // BR self-service limit increase flow
     const { mantecaLimits: qrMantecaLimits, refetch: refetchQrLimits } = useLimits()
     // Manteca's limit increase raises Manteca's room only: not for a payment Avenia serves
-    const isBrQrEligible = !limitsValidation.servedByAvenia && isBrUserEligibleForLimitIncrease(qrMantecaLimits)
+    // and never route a dual-geo AR+BR user hitting an ARS limit into Brazil's legacy Sumsub flow (R2-F34).
+    const isBrQrEligible =
+        !limitsValidation.servedByAvenia && isBrUserEligibleForLimitIncrease(qrMantecaLimits, currency?.code)
     const qrLimitIncreaseFlow = useSumsubActionFlow({
         fetchToken: initiateIncreaseLimits,
         onSuccess: refetchQrLimits,
@@ -228,11 +243,19 @@ export function QrPayFormView() {
                         <LimitsWarningCard
                             {...limitsCardProps}
                             onIncreaseLimits={
-                                isBrQrEligible && limitsValidation.isBlocking
-                                    ? qrLimitIncreaseFlow.handleInitiate
-                                    : undefined
+                                !isPeriodLimitConstraint(limitsValidation)
+                                    ? undefined
+                                    : isBrQrEligible && limitsValidation.isBlocking
+                                      ? qrLimitIncreaseFlow.handleInitiate
+                                      : inAppLimitIncrease.canRequest && limitsValidation.isMantecaUser && mantecaGeo
+                                        ? () =>
+                                              void openLimitIncrease(
+                                                  mantecaGeo,
+                                                  limitsValidation.isBlocking ? 'cap_block' : 'close_to_limit'
+                                              )
+                                        : undefined
                             }
-                            isIncreaseLimitsLoading={qrLimitIncreaseFlow.isLoading}
+                            isIncreaseLimitsLoading={isBrQrEligible ? qrLimitIncreaseFlow.isLoading : false}
                         />
                     )}
 
@@ -339,6 +362,18 @@ export function QrPayFormView() {
                         <Callout priority="error" data-testid="error-alert">
                             <CooldownErrorText message={errorMessage} />
                         </Callout>
+                    )}
+                    {fundOriginLimitIncrease?.canRequestLimitIncrease && (
+                        <Button
+                            variant="secondary"
+                            className="w-full"
+                            onClick={() =>
+                                void openLimitIncrease(fundOriginLimitIncrease.geo ?? mantecaGeo ?? 'AR', 'uif_block')
+                            }
+                            data-testid="qr-pay-increase-limits-cta"
+                        >
+                            {tLimits('increase.cta')}
+                        </Button>
                     )}
                 </PageStack.Center>
             </PageStack>

@@ -19,13 +19,15 @@ export function toAppLocale(locale: Locale): AppLocale {
  * the shared cookie and `navigator.language`.
  */
 export function toMarketingLocale(raw: string | null | undefined): Locale {
-    const tag = raw?.trim().toLowerCase()
+    const tag = raw?.trim().toLowerCase().replaceAll('_', '-')
     if (!tag) return DEFAULT_LOCALE
     const exact = SUPPORTED_LOCALES.find((locale) => locale.toLowerCase() === tag)
     if (exact) return exact
     const language = tag.split('-')[0]
     if (language === 'es') return 'es-419'
     if (language === 'pt') return 'pt-br'
+    // Respect explicit Traditional Chinese and the script inferred from the region.
+    if (language === 'zh' && resolveLocale(tag) === 'zh-Hans') return 'zh-hans'
     return DEFAULT_LOCALE
 }
 

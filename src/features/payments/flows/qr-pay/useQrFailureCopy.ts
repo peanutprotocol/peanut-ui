@@ -14,6 +14,7 @@ import { QR_INIT_CODE, type QrScanFailure } from './init-error-classifier'
 export function useQrFailureCopy(qrType: string | null, qrMethodName: string) {
     const t = useAppTranslations('qrPay')
     const tPix = useTranslations('pix')
+    const tLimits = useTranslations('limits')
 
     // Shown wherever the backend rejects a Pix payment below the rail minimum
     // (typed 400 PIX_MIN_AMOUNT — fires at lock-init for merchant-encoded amounts
@@ -32,6 +33,7 @@ export function useQrFailureCopy(qrType: string | null, qrMethodName: string) {
     const scanFailureCopy: Record<QrScanFailure, string> = useMemo(
         () => ({
             [QR_INIT_CODE.CAP]: t('errors.monthlyCapReachedFixedAmount'),
+            [QR_INIT_CODE.FUND_ORIGIN]: tLimits('increaseDrawer.allOperationsBlockedError'),
             [QR_INIT_CODE.MERCHANT_VOLUME]: t('errors.merchantNotAvailable'),
             [QR_INIT_CODE.MERCHANT_REFUND]: t('errors.merchantNotAvailable'),
             [QR_INIT_CODE.NOT_PROVISIONED]: t('errors.kycRequired'),
@@ -64,7 +66,7 @@ export function useQrFailureCopy(qrType: string | null, qrMethodName: string) {
             'provider-issues': t('errors.providerIssues', { method: qrMethodName }),
             rejected: t('errors.initiateUnexpected'),
         }),
-        [t, tPix, pixMinAmountErrorMessage, pixRecurringErrorMessage, qrType, qrMethodName]
+        [t, tPix, tLimits, pixMinAmountErrorMessage, pixRecurringErrorMessage, qrType, qrMethodName]
     )
 
     /*

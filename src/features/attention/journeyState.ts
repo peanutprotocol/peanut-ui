@@ -54,7 +54,7 @@ import { POST_SIGNUP_ACTIONS } from '@/components/Global/PostSignupActionManager
 import { consentApi, type ConsentStatusResponse } from '@/services/consent'
 import { legalPolicyForSlug } from '@/constants/legal-policies'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
-import { isSameRoute } from '@/constants/routes'
+import { isCardRoute, isSameRoute } from '@/constants/routes'
 import { selectHomeTasks } from '@/utils/bridge-tasks.utils'
 import { getStoredRedirect, getUserPreferences } from '@/utils/general.utils'
 import { visibleHomeTasks } from './taskVisibility'
@@ -270,7 +270,7 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
         userLoaded: input.userLoaded,
         isNative: input.isNative,
         deviceType: input.deviceType,
-        route: isSameRoute(input.pathname, '/home') ? 'home' : 'other',
+        route: isSameRoute(input.pathname, '/home') ? 'home' : isCardRoute(input.pathname) ? 'card' : 'other',
         consent,
         identity: input.identity,
         onboarding: input.onboarding,
@@ -334,9 +334,10 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
  * Composes the hooks the app already has into one plain object the manager
  * reads. Almost everything is `/users/me` and its two embedded read-models;
  * consent status is the one extra request, once per session per user. Off
- * Home only the terms prompt, banners and inline notices can show, so the data
- * only Home's asks read (card funding, history, deposit accounts, rewards, the
- * IP country) is fetched on Home only.
+ * Home only the terms prompt, card setup prompts (on `/card/*`), banners and
+ * inline notices can show, so Home-only data (history, deposit accounts,
+ * rewards, the IP country) stays Home-only, and card funding reads run on
+ * Home and `/card/*` only.
  */
 export function useJourneyState(): JourneyState {
     const { storeUpdatePrompt } = useOtaUpdate()
@@ -345,6 +346,8 @@ export function useJourneyState(): JourneyState {
     const pathname = usePathname()
     const isHomeRoute = isSameRoute(pathname, '/home')
     const onHome = isHomeRoute || isSameRoute(pathname, '/dev/attention')
+    const onCard = isCardRoute(pathname)
+    const cardFundingRoute = onHome || onCard
     const { identity, status, needsAction, isTerminalFailure, isRegionRestricted } = useIdentityVerification()
     const { identityVerified: isVerified } = useVerification()
     const {
@@ -361,7 +364,7 @@ export function useJourneyState(): JourneyState {
     const { overview, isLoading: overviewLoading } = useRainCardOverview()
     const activeCard = fact('activeCard', () => findActiveCard(overview), null)
     const hasActiveCard = activeCard?.status === 'ACTIVE'
-    const fundingAccess = useCardFundingAccess({ enabled: hasActiveCard && onHome })
+    const fundingAccess = useCardFundingAccess({ enabled: hasActiveCard && cardFundingRoute })
     const fundingInputs = { hasActiveCard, accessLoading: fundingAccess.isLoading, access: fundingAccess.access }
     // same key and request as useRainFunding, so FundingSetupPrompt and the verdict read one answer
     const fundingUserId = user?.user?.userId
@@ -369,7 +372,7 @@ export function useJourneyState(): JourneyState {
         queryKey: [RAIN_CARD_FUNDING_QUERY_KEY, fundingUserId],
         queryFn: () => rainApi.getCardFunding(),
         enabled:
-            onHome &&
+            cardFundingRoute &&
             fact('cardSetupPath', () => cardSetupPath(fundingInputs), 'none') === 'managed' &&
             !!fundingUserId,
         staleTime: 30_000,
@@ -412,7 +415,6 @@ export function useJourneyState(): JourneyState {
     const epoch = useJourneyEpoch()
     const depositAccountsEnabled = useDepositAccountsEnabled()
     const deposit = useAttentionDepositAccounts(userId, depositAccountsEnabled && onHome)
-    // same key as useRewardsFlow, so Rewards and the card read one answer
     const cashStatus = useQuery({
         queryKey: ['cashStatus', userId],
         queryFn: () => pointsApi.getCashStatus(),

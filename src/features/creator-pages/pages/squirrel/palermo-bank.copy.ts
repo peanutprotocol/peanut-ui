@@ -1,7 +1,7 @@
 // Copy for the page behind the Palermo poster QR codes (peanut.me/go/palermo/<n>), in every
 // landing-page locale. es-AR is the approved wording; each es-AR line carries its English meaning.
 // Copy rules: mono engineering/ui/creator-pages.md.
-import type { Locale } from '@/i18n/types'
+import type { FullSiteLocale } from '@/i18n/types'
 
 const ES_AR = {
     // "Peanut is not a bank." What a screen reader hears for the headline below.
@@ -28,7 +28,7 @@ const ES_AR = {
 
 export type PalermoBankCopy = typeof ES_AR
 
-export const PALERMO_BANK_COPY: Record<Locale, PalermoBankCopy> = {
+export const PALERMO_BANK_COPY: Record<FullSiteLocale, PalermoBankCopy> = {
     'es-ar': ES_AR,
     'es-419': {
         notABank: 'Peanut no es un banco.',

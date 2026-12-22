@@ -14,7 +14,6 @@ jest.mock('@/context/authContext', () => ({
 jest.mock('../ReceiptActions', () => ({ ReceiptActions: () => null }))
 jest.mock('../ReceiptDetailsCard', () => ({ ReceiptDetailsCard: () => null }))
 jest.mock('../provider-rows/LocalRailNudge', () => ({ LocalRailNudge: () => null }))
-jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({ useOldRewardsPromise: () => false }))
 
 const deposit = (amount: number): TransactionDetails => ({
     id: `deposit-${amount}`,

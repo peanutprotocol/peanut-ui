@@ -1,6 +1,13 @@
 import { DEFAULT_KILL_SWITCHES } from '../kill-switches.consts'
 import type { KillSwitches } from '../kill-switches.types'
-import { maintenanceRedirectTarget, parseAppUpdateCutoffs, resolveKillSwitches } from '../kill-switches.utils'
+import {
+    isEmergencyGateForPlatform,
+    isSafeEmergencyGateUrl,
+    maintenanceRedirectTarget,
+    parseAppUpdateCutoffs,
+    parseEmergencyGate,
+    resolveKillSwitches,
+} from '../kill-switches.utils'
 
 describe('parseAppUpdateCutoffs', () => {
     it('distinguishes a confirmed empty policy from an absent or malformed policy', () => {
@@ -121,5 +128,77 @@ describe('maintenanceRedirectTarget', () => {
     it('never redirects away from /maintenance in demo mode', () => {
         expect(maintenanceRedirectTarget('/maintenance', true, true, false)).toBeNull()
         expect(maintenanceRedirectTarget('/maintenance', false, true, true)).toBeNull()
+    })
+})
+
+describe('emergencyGate parsing and URL allowlist', () => {
+    it('accepts allowlisted Peanut, App Store, Play Store, and support URLs only', () => {
+        expect(isSafeEmergencyGateUrl('https://peanut.me')).toBe(true)
+        expect(isSafeEmergencyGateUrl('https://peanut.me/home')).toBe(true)
+        expect(isSafeEmergencyGateUrl('https://apps.apple.com/app/peanut/id6743250625')).toBe(true)
+        expect(isSafeEmergencyGateUrl('https://play.google.com/store/apps/details?id=me.peanut.app')).toBe(true)
+        expect(isSafeEmergencyGateUrl('mailto:support@peanut.me')).toBe(true)
+
+        expect(isSafeEmergencyGateUrl('http://peanut.me')).toBe(false)
+        expect(isSafeEmergencyGateUrl('https://evil.com')).toBe(false)
+        expect(isSafeEmergencyGateUrl('https://peanut.me.evil.com')).toBe(false)
+        expect(isSafeEmergencyGateUrl('javascript:alert(1)')).toBe(false)
+    })
+
+    it('parses valid active gates, strips unsafe ctaUrl, and fails open on malformed input', () => {
+        expect(
+            parseEmergencyGate({
+                active: true,
+                mode: 'freeze',
+                platforms: ['ios', 'android'],
+                title: 'Action required',
+                body: 'Open peanut.me in your browser.',
+                ctaLabel: 'Open peanut.me',
+                ctaUrl: 'https://peanut.me',
+            })
+        ).toEqual({
+            active: true,
+            mode: 'freeze',
+            platforms: ['ios', 'android'],
+            title: 'Action required',
+            body: 'Open peanut.me in your browser.',
+            ctaLabel: 'Open peanut.me',
+            ctaUrl: 'https://peanut.me',
+        })
+
+        // unsafe ctaUrl is dropped rather than rendered
+        expect(
+            parseEmergencyGate({
+                active: true,
+                mode: 'freeze',
+                title: 'Hold',
+                body: 'Please wait.',
+                ctaUrl: 'https://evil.example',
+            })
+        ).toEqual({
+            active: true,
+            mode: 'freeze',
+            title: 'Hold',
+            body: 'Please wait.',
+        })
+
+        expect(parseEmergencyGate(undefined)).toBeNull()
+        expect(parseEmergencyGate({ active: false, mode: 'freeze', title: 'Hi', body: 'Body' })).toBeNull()
+        expect(parseEmergencyGate({ active: true, mode: 'invalid', title: 'Hi', body: 'Body' })).toBeNull()
+        expect(parseEmergencyGate({ active: true, mode: 'ota_now', title: '', body: 'Body' })).toBeNull()
+    })
+
+    it('matches platform filters accurately', () => {
+        const nativeOnly = parseEmergencyGate({
+            active: true,
+            mode: 'ota_now',
+            platforms: ['ios', 'android'],
+            title: 'Update',
+            body: 'Install now.',
+        })
+        expect(isEmergencyGateForPlatform(nativeOnly, 'ios')).toBe(true)
+        expect(isEmergencyGateForPlatform(nativeOnly, 'android')).toBe(true)
+        expect(isEmergencyGateForPlatform(nativeOnly, 'web')).toBe(false)
+        expect(isEmergencyGateForPlatform(null, 'ios')).toBe(false)
     })
 })

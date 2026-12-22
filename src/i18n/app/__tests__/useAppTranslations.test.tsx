@@ -54,10 +54,7 @@ describe('useAppTranslations', () => {
         beforeEach(() => mockIsIOSNative.mockReturnValue(false))
 
         it('renders the base vocabulary untouched', () => {
-            expect(t('rewards')('invitesTitle')).toBe('Rewards')
-            expect(t('rewards')('lifetimeRewards', { amount: '$10.00' })).toBe(
-                'Lifetime rewards: $10.00. To earn more, invite friends.'
-            )
+            expect(t('setupRedesign')('invite.desc')).toBe(en.setupRedesign.invite.desc)
             expect(t('home.perk').raw('usedPeanut' as never)).toContain('used Peanut')
         })
 
@@ -71,7 +68,7 @@ describe('useAppTranslations', () => {
         beforeEach(() => mockIsIOSNative.mockReturnValue(true))
 
         it('prefers the ios override when the namespace has one', () => {
-            expect(t('rewards')('lifetimeRewards', { amount: '$10.00' })).toBe('Earned so far: $10.00')
+            expect(t('setupRedesign')('invite.desc')).toBe('Enter their username.')
             expect(t('qrPay')('success.earnedRewardTitle')).toBe('You got a surprise!')
             expect(t('transaction')('type.reward')).toBe('Receive')
         })
@@ -88,8 +85,7 @@ describe('useAppTranslations', () => {
 
         it('falls through to the base string when there is no override', () => {
             // same namespace as an overridden key, deliberately not overridden
-            expect(t('rewards')('inviteNow')).toBe('Invite now')
-            expect(t('rewards')('peopleYouInvited')).toBe('People invited')
+            expect(t('setupRedesign')('invite.title')).toBe(en.setupRedesign.invite.title)
             expect(t('qrPay')('success.splitThisBill')).toBe('Split this bill')
         })
 
@@ -99,11 +95,10 @@ describe('useAppTranslations', () => {
         })
 
         it('resolves overrides in every locale, es-AR through the es-419 layer', () => {
-            expect(t('rewards', 'es-419')('invitesTitle')).toBe('Red')
-            expect(t('rewards', 'pt-BR')('invitesTitle')).toBe('Rede')
-            // es-AR overrides only what voseo changes; `invitesTitle` comes from es-419
-            expect(t('rewards', 'es-AR')('invitesTitle')).toBe('Red')
-            expect(t('rewards', 'es-AR')('earnWhenFriendsUse')).toBe('Sumás puntos por hacer cosas copadas en Peanut.')
+            expect(t('transaction', 'es-419')('type.reward')).toBe('Recepción')
+            expect(t('transaction', 'pt-BR')('type.reward')).toBe('Recebimento')
+            // es-AR overrides only what voseo changes; `type.reward` comes from es-419
+            expect(t('transaction', 'es-AR')('type.reward')).toBe('Recepción')
             expect(t('setupRedesign', 'es-AR')('invite.desc')).toBe('Ingresá su nombre de usuario.')
         })
 
@@ -114,15 +109,15 @@ describe('useAppTranslations', () => {
         })
 
         it('reports has() against both layers', () => {
-            expect(t('rewards').has('invitesTitle' as never)).toBe(true)
-            expect(t('rewards').has('inviteNow' as never)).toBe(true)
-            expect(t('rewards').has('nopeNotAKey' as never)).toBe(false)
+            expect(t('setupRedesign').has('invite.desc' as never)).toBe(true)
+            expect(t('setupRedesign').has('invite.title' as never)).toBe(true)
+            expect(t('setupRedesign').has('nopeNotAKey' as never)).toBe(false)
         })
     })
 })
 
 describe('iosCopy catalog invariants', () => {
-    const OVERRIDDEN = ['rewards', 'home.perk', 'home.carousel', 'qrPay', 'transaction', 'global', 'badges']
+    const OVERRIDDEN = ['setupRedesign', 'home.perk', 'home.carousel', 'qrPay', 'transaction', 'global', 'badges']
 
     const at = (root: unknown, path: string): unknown =>
         path.split('.').reduce<unknown>((node, key) => (node as Record<string, unknown>)?.[key], root)

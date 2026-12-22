@@ -151,6 +151,8 @@ describe('AdditionalVerificationView', () => {
     it('states the single-session constraint and the documents BEFORE anything is fetched', () => {
         render(<AdditionalVerificationView />)
 
+        expect(screen.getByTestId('hosted-prep-screen')).toHaveAttribute('data-ground', 'pink')
+        expect(screen.getByRole('heading', { name: 'Additional verification' })).toBeInTheDocument()
         expect(screen.getByTestId('kyc-prep-single-session')).toHaveTextContent(/start again from the first step/i)
         const checklist = screen.getByTestId('kyc-prep-checklist')
         expect(checklist).toHaveTextContent(/valid photo id/i)
@@ -375,6 +377,8 @@ describe('AdditionalVerificationView', () => {
 
         it('beside the upload, offers the selfie on the provider page with a return hint and asks for nothing else', () => {
             render(<AdditionalVerificationView />)
+            expect(screen.getByTestId('hosted-prep-screen')).toHaveAttribute('data-ground', 'pink')
+            expect(screen.getByRole('heading', { name: 'Take a quick selfie' })).toBeInTheDocument()
             expect(screen.queryByTestId('hosted-task-native-instead')).not.toBeInTheDocument()
             expect(
                 screen.getByText(/our provider accepts a selfie on its page in place of the proof of address/i)

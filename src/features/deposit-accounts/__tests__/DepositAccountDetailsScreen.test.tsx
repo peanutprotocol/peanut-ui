@@ -362,6 +362,19 @@ describe('the details heading names the rails the account takes', () => {
         instructions: { accountHolderName: 'Ana Pérez', accountNumber: '9600', routingNumber: '0210', paymentRails },
     })
 
+    it('explains ACH pushes above the copyable USD details', () => {
+        details(usd(['ach_push', 'wire']))
+        const notice = screen.getByText(messages.depositAccounts.details.achPushOnly)
+        expect(notice).toAppearBefore(screen.getByText('0210'))
+    })
+
+    it.each(['SEPA_EU', 'FASTER_PAYMENTS_GB', 'SPEI_MX'] as const)('omits ACH guidance for %s', (corridor) => {
+        const rail = DEPOSIT_RAILS[corridor]
+        details({ ...usd([]), currency: rail.currency }, undefined, false, undefined, rail)
+        expect(screen.getByText('9600')).toBeInTheDocument()
+        expect(screen.queryByText(messages.depositAccounts.details.achPushOnly)).not.toBeInTheDocument()
+    })
+
     it('says ACH alone on an ACH-only dollar account, and no wire anywhere', () => {
         details(usd(['ach_push']), () => {}, true)
 

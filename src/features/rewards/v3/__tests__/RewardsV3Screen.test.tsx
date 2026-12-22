@@ -186,6 +186,43 @@ describe('the balance card', () => {
         await renderScreen(REWARDS_LEGACY)
         expect(screen.getByTestId('rewards-expiry')).toHaveTextContent(/^\$12\.40 expires 30 Dec$/)
     })
+
+    it('seats santa on the active balance card during the christmas window and adds top padding', async () => {
+        const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
+        expect(screen.getByTestId('seated-santa-edge')).toBeInTheDocument()
+        // the short-screen santa is smaller, so the card pads less for its feet there
+        expect(card).toHaveClass('pt-16', '[@media_screen_and_(max-height:740px)]:pt-10')
+    })
+
+    it('omits seated santa and extra top padding when FriendOfferProgressCard sits above the balance card', async () => {
+        const card = await renderScreen({
+            ...REWARDS_SCREEN_DEFAULT,
+            myFriendOffer: {
+                inviterHandle: 'kush',
+                spentUsd: 64,
+                targetUsd: 100,
+                rewardUsd: 10,
+                spendEndDate: '2027-02-06',
+                state: 'IN_PROGRESS',
+                unlocksAt: null,
+            },
+        })
+        expect(screen.getByTestId('rewards-friend-offer')).toBeInTheDocument()
+        expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
+        expect(card).not.toHaveClass('pt-16')
+        expect(card).not.toHaveClass('[@media_screen_and_(max-height:740px)]:pt-10')
+    })
+
+    it('omits seated santa on the active balance card outside the christmas window', async () => {
+        jest.setSystemTime(new Date('2027-01-10T12:00:00.000Z'))
+        try {
+            const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
+            expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
+            expect(card).not.toHaveClass('pt-16')
+        } finally {
+            jest.setSystemTime(new Date('2026-12-15T12:00:00.000Z'))
+        }
+    })
 })
 
 // decisions D2, D15, D7: the headline is what is left to spend, "Earned so far" opens a history that adds up to it
@@ -950,8 +987,15 @@ describe('empty', () => {
         expect(within(card).getByTestId('rewards-invite-chain')).toHaveTextContent(/^marceyouyour friend$/)
     })
 
-    it('says only "share your link" in a market with no offer, with no season row', async () => {
+    it('shows the offer for non-uk rest-of-world sharers (e.g. india)', async () => {
         mockCountry = 'IN'
+        const card = await renderScreen(REWARDS_NEW_INVITER)
+        expect(within(card).getByText('Give $10.00 back, get $20.00 this Navidad.')).toBeInTheDocument()
+        expect(screen.getByTestId('rewards-season')).toBeInTheDocument()
+    })
+
+    it('says only "share your link" in an excluded country (uk), with no season row', async () => {
+        mockCountry = 'GB'
         const card = await renderScreen(REWARDS_NEW_INVITER)
         expect(within(card).getByText('Share your link so friends can join you on Peanut.')).toBeInTheDocument()
         expect(screen.queryByText(/\$/)).not.toBeInTheDocument()

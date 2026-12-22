@@ -1,5 +1,7 @@
 import type { ProviderId, ProviderRecord } from '@/types/provider.types'
 
+export const CARD_ISSUER_NAME = 'Nimbus LLC d/b/a Third National'
+
 /**
  * The legal entities behind each provider, for the "not us" disclosure
  * (Brazil Resolution 520, TASK-23295). Every fact here was checked against a
@@ -130,14 +132,14 @@ export const PROVIDERS: Record<ProviderId, ProviderRecord> = {
     'third-national': {
         id: 'third-national',
         brand: 'Rain',
-        legalName: 'Nimbus LLC, doing business as Third National',
+        legalName: CARD_ISSUER_NAME,
         registeredOffice: ['273 Ave Ponce de León, Estudio 6', 'San Juan, PR 00917'],
         registration: 'NMLS 2612780',
         // no regulator: the OCIF licence TM-0207 is self-stated, not yet checked on the register
         role: 'thirdNational',
         programManager: 'Rain (Signify Holdings, Inc.)',
         userContract: true,
-        privacyUrl: 'https://third-national.com/privacypolicy',
+        privacyUrl: 'https://legal.raincards.xyz/legal/privacy-policy',
         support: 'support@peanut.me · info@3rdnational.com',
         answersFor: { provider: 'RAIN' },
     },

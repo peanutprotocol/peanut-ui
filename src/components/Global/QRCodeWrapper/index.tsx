@@ -1,5 +1,6 @@
-import { PEANUTMAN_PFP } from '@/assets/mascot'
+import { PEANUTMAN_PFP, PEANUTMAN_PFP_SANTA } from '@/assets/mascot'
 import Loading from '@/components/Global/Loading'
+import { useChristmasThemeActive } from '@/features/seasonal/useChristmasThemeActive'
 import Image from 'next/image'
 import { useState, useEffect } from 'react'
 import QRCode from 'react-qr-code'
@@ -24,6 +25,7 @@ const QRCodeWrapper = ({
     className,
 }: QRCodeWrapperProps) => {
     const [qrRendered, setQrRendered] = useState(false)
+    const christmasActive = useChristmasThemeActive()
 
     // Mark QR as rendered after a short delay to ensure it's painted on iOS
     useEffect(() => {
@@ -40,6 +42,8 @@ const QRCodeWrapper = ({
 
     // Show loading if explicitly loading or if QR hasn't rendered yet or if URL is empty
     const showLoading = isLoading || !qrRendered || !url
+    const useSantaEmblem = !centerImage && christmasActive
+    const resolvedCenterImage = centerImage ?? (useSantaEmblem ? PEANUTMAN_PFP_SANTA : PEANUTMAN_PFP)
 
     return (
         <div className={twMerge('relative mx-auto h-auto w-full max-w-[160px]', className)}>
@@ -64,9 +68,10 @@ const QRCodeWrapper = ({
                         {/* Centered Logo */}
                         <div className="absolute top-1/2 left-1/2 flex h-1/5 w-1/5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white p-0.5">
                             <Image
-                                src={centerImage ?? PEANUTMAN_PFP}
+                                src={resolvedCenterImage}
                                 alt="qr center logo"
-                                className="h-full w-full rounded-full object-contain"
+                                // keep the borderless santa emblem unclipped so its hat pom-pom stays intact
+                                className={twMerge('h-full w-full object-contain', !useSantaEmblem && 'rounded-full')}
                                 width={48}
                                 height={48}
                             />

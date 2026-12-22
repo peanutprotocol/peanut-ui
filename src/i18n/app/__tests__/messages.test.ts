@@ -289,19 +289,6 @@ describe('badge avatar benefit agreement', () => {
     })
 })
 
-// TASK-22143: the ENS badge reached production with no `badges.catalog` entry, so
-// `useBadgeCopy` fell back to the backend's English name and the Spanish and
-// Portuguese Badges screens rendered "Name Dropper" in the middle of translated
-// copy. Key parity alone would not have caught it — the key was absent from every
-// locale, en included — so pin the localized names against English directly.
-describe('ENS badge copy is localized', () => {
-    it.each(APP_LOCALES.filter((locale) => locale !== 'en'))('%s translates the ENS badge', async (locale) => {
-        const messages = await loadMessages(locale)
-        expect(messages.badges.catalog.ENS.name).not.toBe(en.badges.catalog.ENS.name)
-        expect(messages.badges.catalog.ENS.description).not.toBe(en.badges.catalog.ENS.description)
-    })
-})
-
 describe('card partner review reason copy', () => {
     const key = 'identity.reasons.card_needs_review'
 

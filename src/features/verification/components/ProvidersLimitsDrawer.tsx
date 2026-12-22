@@ -11,6 +11,7 @@ import ProviderLimitCard from '@/features/limits/components/ProviderLimitCard'
 import { providerLimits } from '@/features/limits/providerLimits'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useLimits } from '@/hooks/useLimits'
+import type { MantecaLimitIncreaseGeo } from '@/services/manteca-limit-increase'
 import type { ProviderId } from '@/types/provider.types'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
@@ -26,6 +27,7 @@ export function ProvidersLimitsDrawer({
     accountsProvider,
     transferProviders,
     mantecaHelp,
+    onRequestHigherLimit,
 }: {
     open: boolean
     onClose: () => void
@@ -37,6 +39,7 @@ export function ProvidersLimitsDrawer({
      * "Verify income" nudge (Aleks, 30 Nov 2026)
      */
     mantecaHelp?: { providerId: ProviderId | null; content: ReactNode; hasAction: boolean; onSheetChange?: () => void }
+    onRequestHigherLimit?: (geo: MantecaLimitIncreaseGeo) => void
 }) {
     const t = useTranslations('verification.drawers')
     const tCommon = useTranslations('common')
@@ -89,7 +92,11 @@ export function ProvidersLimitsDrawer({
                     {boxes.length > 0 && (
                         <Section title={t('limits')}>
                             {boxes.map((limit) => (
-                                <ProviderLimitCard key={`${limit.kind}-${limit.currency}`} limit={limit} />
+                                <ProviderLimitCard
+                                    key={`${limit.kind}-${limit.currency}-${limit.kind === 'manteca' ? limit.geo : ''}`}
+                                    limit={limit}
+                                    onRequestHigherLimit={onRequestHigherLimit}
+                                />
                             ))}
                         </Section>
                     )}

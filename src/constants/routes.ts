@@ -102,6 +102,7 @@ export const DEDICATED_ROUTES = [
     'es-419',
     'es-ar',
     'pt-br',
+    'zh-hans',
 
     // Retired locales — still 301'd in redirects.json, kept reserved so a stale
     // URL can never be read as a recipient username by the catch-all route.
@@ -254,4 +255,15 @@ export function isSameRoute(pathName: string | null | undefined, href: string): 
     const strip = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path)
     if (!pathName) return false
     return strip(pathName) === strip(href)
+}
+
+/**
+ * Whether `pathName` is `/card` or a `/card/*` subpage (such as `/card/add-to-wallet`,
+ * `/card/pin`, `/card/limit`), stripping trailing slashes for native builds.
+ * Excludes sibling routes like `/card-recovery` and `/card-payment`.
+ */
+export function isCardRoute(pathName: string | null | undefined): boolean {
+    if (!pathName) return false
+    const clean = pathName.length > 1 ? pathName.replace(/\/+$/, '') : pathName
+    return clean === '/card' || clean.startsWith('/card/')
 }

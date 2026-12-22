@@ -98,6 +98,15 @@ describe('resolveContentHref', () => {
     it('keeps locale-neutral app routes bare — /{locale}/card would 404 in the country catch-all', () => {
         expect(resolveContentHref('/card', 'es-ar')).toBe('/card')
         expect(resolveContentHref('/peanut-card', 'es-ar')).toBe('/peanut-card')
+        expect(resolveContentHref('/tools/argentina-tourist-payment-calculator', 'es-ar')).toBe(
+            '/tools/argentina-tourist-payment-calculator'
+        )
+        expect(resolveContentHref('/tools/brazil-pix-tourist-calculator', 'pt-br')).toBe(
+            '/tools/brazil-pix-tourist-calculator'
+        )
+        expect(resolveContentHref('/qr-payments/argentina', 'es-419')).toBe('/qr-payments/argentina')
+        expect(resolveContentHref('/us-europe-accounts', 'pt-br')).toBe('/us-europe-accounts')
+        expect(resolveContentHref('/self-custody', 'en')).toBe('/self-custody')
         expect(resolveContentHref('https://peanut.me/peanut-card?utm_source=blog', 'pt-br')).toBe(
             'https://peanut.me/peanut-card?utm_source=blog'
         )

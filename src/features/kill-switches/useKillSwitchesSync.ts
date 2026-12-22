@@ -1,12 +1,14 @@
 'use client'
 
+import { useOptionalAuth } from '@/context/authContext'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { isDemoMode } from '@/utils/demo'
 import { useHydrationSnapshot } from '@/utils/native-platform'
 import {
     getKillSwitches,
     hasKillSwitchesAnswered,
+    resetKillSwitchesSession,
     startKillSwitches,
     subscribeKillSwitches,
 } from './kill-switches-store'
@@ -25,8 +27,18 @@ export function useKillSwitchesSync(): void {
     const { enableFullMaintenance } = useKillSwitches()
     const demoMode = useHydrationSnapshot(isDemoMode, () => false)
     const answered = useSyncExternalStore(subscribeKillSwitches, hasKillSwitchesAnswered, () => false)
+    const userId = useOptionalAuth()?.user?.user.userId ?? null
+    const prevUserId = useRef<string | null>(null)
 
     useEffect(() => startKillSwitches(), [])
+
+    // Reset per-user gate/cutoffs and start a fresh fetch on login, logout, or direct account switch.
+    useEffect(() => {
+        if (userId !== prevUserId.current) {
+            prevUserId.current = userId
+            void resetKillSwitchesSession(Boolean(userId))
+        }
+    }, [userId])
 
     // the hook values only re-run this effect: during hydration they are the server
     // defaults, so the decision reads the live values instead

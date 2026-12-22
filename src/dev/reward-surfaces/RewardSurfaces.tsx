@@ -50,11 +50,10 @@ const GROUPS: { title: string; rows: Row[] }[] = [
                 presentation: 'Modal',
                 importers: [
                     'src/components/Profile/index.tsx',
-                    'src/app/(mobile-ui)/rewards/invites/page.tsx',
-                    'src/features/rewards/RewardsPage.tsx',
+                    'src/features/rewards/v3/RewardsV3Screen.tsx',
                     'src/features/payments/flows/qr-pay/views/QrPaySuccessView.tsx',
                 ],
-                gate: 'User tap only — profile row, rewards page, invites page, QR-pay success. The most-opened surface in this list. The home-carousel entry point went with the perk claim flow.',
+                gate: 'User tap only — profile row, rewards page, QR-pay success. The most-opened surface in this list. The home-carousel entry point went with the perk claim flow.',
                 galleryId: '15-a-invitefriendsmodal',
                 history:
                     'Modal → Drawer in 45d6f0d11 (2026-09-09); renamed in 4c9e7528f; back to Modal for TASK-22680.',

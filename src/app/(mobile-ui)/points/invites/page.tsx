@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 export default function PointsInvitesRedirect() {
     const router = useRouter()
     useEffect(() => {
-        router.replace('/rewards/invites')
+        router.replace('/rewards')
     }, [router])
     return null
 }

@@ -15,7 +15,7 @@ type PrepItem = (typeof ITEMS)[number]
  * warning sits AFTER the list so it reads as the consequence of not having
  * those documents rather than as a preamble to them.
  *
- * The Sumsub starts show /verify's steps instead (IdentityCheckIntroScreen).
+ * The Sumsub starts show /verify's steps instead (VerifyStartModal).
  */
 const KycPrepChecklist = ({ items = ITEMS }: { items?: readonly PrepItem[] }) => {
     const t = useTranslations('kyc.prep')

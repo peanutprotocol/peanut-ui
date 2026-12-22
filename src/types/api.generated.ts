@@ -2531,6 +2531,16 @@ export interface paths {
                             disabledAttentionAsks?: string[];
                             disabledMantecaCurrencies?: string[];
                             disabledPaymentProviders?: string[];
+                            emergencyGate?: {
+                                /** @constant */
+                                active: true;
+                                body: string;
+                                ctaLabel?: string;
+                                ctaUrl?: string;
+                                mode: "freeze" | "store_update" | "ota_now";
+                                platforms?: ("ios" | "android" | "web")[];
+                                title: string;
+                            };
                             enableFullMaintenance?: boolean;
                             enableMaintenanceBanner?: boolean;
                             kycVerificationDown?: boolean;
@@ -17633,7 +17643,7 @@ export interface paths {
                             message: string;
                             success: boolean;
                         } | {
-                            code: "EMAIL_ON_ACTIVE_ACCOUNT" | "EMAIL_ON_DORMANT_ACCOUNT";
+                            code: "EMAIL_ON_ACTIVE_ACCOUNT" | "EMAIL_ON_DORMANT_ACCOUNT" | "EMAIL_ON_DELETED_ACCOUNT";
                             error: string;
                         } | {
                             code: "RESIDENCE_CHANGE_SUPPORT_ONLY" | "identity_submitted";

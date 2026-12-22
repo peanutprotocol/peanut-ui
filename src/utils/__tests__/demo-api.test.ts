@@ -4,6 +4,7 @@
 // node env: the WebView's global Response/Request are natively present in Node
 // but stripped by jsdom. demo-api uses only web-standard APIs, so node is faithful.
 import { REQUIRED_API_CONTRACTS } from '@/utils/api-contracts'
+import { openApiDecoder } from '@/utils/api-decode'
 import { demoRespond } from '@/utils/demo-api'
 import { DEMO_CONTACTS, DEMO_HISTORY_ENTRIES, DEMO_USER } from '@/constants/demo-data'
 import { PEANUT_API_URL } from '@/constants/general.consts'
@@ -102,6 +103,29 @@ describe('demoRespond — routing', () => {
         )
         expect(sent.status).toBe(200)
         expect(await sent.json()).toEqual({ status: 'accepted' })
+    })
+
+    // Manteca in-app limit-increase routes (TASK-26141); strict capture mode must answer both
+    it('answers the Manteca limit-increase routes in strict capture mode', async () => {
+        const read = await demoRespond(
+            '/users/manteca/limit-increase?geo=AR',
+            { method: 'GET' },
+            { offline: true, strict: true }
+        )
+        expect(read.status).toBe(200)
+        expect(await read.json()).toMatchObject({
+            featureEnabled: false,
+            eligible: false,
+            geo: 'AR',
+            request: null,
+        })
+        const sent = await demoRespond(
+            '/users/manteca/limit-increase',
+            { method: 'POST', body: new FormData() },
+            { offline: true, strict: true }
+        )
+        expect(sent.status).toBe(200)
+        expect(await sent.json()).toEqual({ id: 'demo-limit-increase-1', status: 'PENDING_REVIEW' })
     })
 
     it('answers the kill-switch read with an empty map in strict capture mode', async () => {
@@ -351,6 +375,17 @@ describe('demoRespond — shape-aware fallback (never throws on undefined.map)',
         const { data } = await body('/users/demo-user/rewards')
         expect(Array.isArray(data)).toBe(true)
     })
+
+    it.each([undefined, { offline: true, strict: true }])(
+        'answers GET /rewards with a schema-valid v3 payload in mode %p',
+        async (capture) => {
+            const res = await demoRespond('/rewards', { method: 'GET' }, capture)
+            expect(res.status).toBe(200)
+            const data = await res.json()
+            expect(data.rewardsV3Screen).toBe(true)
+            expect(openApiDecoder('GET /rewards').decode(data)).toMatchObject({ ok: true })
+        }
+    )
 
     it('invite-graph endpoints return an object with array fields (InvitesGraph derefs .nodes.length)', async () => {
         for (const path of ['/invites/user-graph', '/invites/graph']) {

@@ -6,6 +6,7 @@ import { StarLpFaq } from '@/components/Marketing/StarLp/StarLpFaq'
 import { StarLpMarquee } from '@/components/Marketing/StarLp/StarLpMarquee'
 import { MIGRATION_SURFACES } from '@/constants/migration.consts'
 import { WALL_OF_LOVE_POSTS } from '@/constants/tweets.consts'
+import { getTranslations } from '@/i18n'
 import { singletonLocaleFor } from '@/lib/content'
 import { HomeMotionBoundary } from './HomeMotionBoundary'
 import { HomeCardFold } from './HomeCardFold'
@@ -63,6 +64,7 @@ export function HomeFolds({ locale, strings, contentHrefs, faqItems, closeCta }:
             <StarLpMarquee between={['pink', 'cream']} words={seams.faq} />
             <StarLpFaq
                 id="faq"
+                heading={getTranslations(locale).faqTitle}
                 items={faqItems}
                 footnote={strings.faqFootnote}
                 learnMoreLabel={strings.learnMore}

@@ -4,8 +4,12 @@
             "locales": ["es-419", "es-ar", "pt-br"],
             "reason": "country name and currency code (Argentina (ARS)), spelled the same in Spanish and Portuguese"
         },
+        "starLpPeanutCard": {
+            "locales": ["zh-hans"],
+            "reason": "the Simplified Chinese glossary keeps the Peanut Card brand in Latin script"
+        },
         "landingCardLockup": {
-            "locales": ["es-419", "es-ar", "pt-br"],
+            "locales": ["es-419", "es-ar", "pt-br", "zh-hans"],
             "reason": "brand name (Peanut Card), the same in every language"
         }
     },
@@ -41,26 +45,6 @@
         "card.addToWallet.googleWallet": {
             "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "Google Wallet is a product name"
-        },
-        "badges.catalog.FOUNDER_HOUSE.name": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
-            "reason": "event badge name (Founder Haus), a proper noun"
-        },
-        "badges.catalog.ETHFLORIPA_HUB.name": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
-            "reason": "event badge name (EthFloripa Hub), a proper noun"
-        },
-        "badges.catalog.TOKEN_NATION_SP_2026.name": {
-            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
-            "reason": "event badge name (Token Nation 2026), a proper noun"
-        },
-        "badges.catalog.ARBIVERSE_DEVCONNECT_BA_2025.name": {
-            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
-            "reason": "event badge name (Peanut x Arbiverse), brand names"
-        },
-        "badges.catalog.PRODUCT_HUNT.name": {
-            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
-            "reason": "Product Hunt is a product name"
         },
         "addMoney.manteca.razonSocial": {
             "locales": ["es-419", "es-AR"],

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react'
 import { isValidElement } from 'react'
 import { CreatorPageCta } from '../CreatorPageCta'
 import { CreatorPageShell } from '../CreatorPageShell'
-import type { Locale } from '@/i18n/types'
+import type { FullSiteLocale } from '@/i18n/types'
 import type { DeviceOs } from '../environment'
 import { creatorPageFixture } from '../preview-fixture'
 
@@ -15,7 +15,7 @@ jest.mock('../consent', () => ({ creatorPageAnalyticsAllowed: () => false }))
 
 const labels = { ios: 'Abrir en el App Store', android: 'Abrir en Google Play', other: 'Bajar Peanut' }
 
-function shell(deviceOs: DeviceOs, liftCta = false, locale: Locale = 'es-ar') {
+function shell(deviceOs: DeviceOs, liftCta = false, locale: FullSiteLocale = 'es-ar') {
     return CreatorPageShell({
         page: { ...creatorPageFixture('juanacervio', 'g2'), deviceOs, liftCta, locale },
         className: 'shell',

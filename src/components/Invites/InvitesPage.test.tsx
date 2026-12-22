@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl as render } from '@/test-utils/intl'
+import { PEANUT_API_URL } from '@/constants/general.consts'
 import InvitesPage from './InvitesPage'
 
 import { refreshKillSwitches } from '@/features/kill-switches/kill-switches-store'
@@ -1020,7 +1021,7 @@ describe('invite and badge campaign routing boundaries', () => {
             code: 'BETA_TESTER',
             name: 'Beta Tester',
             publicDescription: "They're in the lab with us.",
-            iconUrl: '/badges/beta_tester.svg',
+            iconUrl: `${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`,
         }
 
         it('shows the badge row above the title for a badge the inviter holds', async () => {

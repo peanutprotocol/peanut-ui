@@ -545,8 +545,8 @@ describe('ApplicationStatusScreen — rainHosted remediation kinds and settle wi
         expect(esign).toHaveAttribute('href', 'https://peanut.me/en/card-esign')
         expect(esign).toHaveAttribute('target', '_blank')
 
-        const issuerPrivacy = screen.getByRole('link', { name: en.card.terms.issuerPrivacyPolicy })
-        expect(issuerPrivacy).toHaveAttribute('href', 'https://third-national.com/privacypolicy')
+        const issuerPrivacy = screen.getByRole('link', { name: 'Nimbus LLC d/b/a Third National Privacy Policy' })
+        expect(issuerPrivacy).toHaveAttribute('href', 'https://legal.raincards.xyz/legal/privacy-policy')
         expect(issuerPrivacy).toHaveAttribute('target', '_blank')
 
         expect(screen.queryByRole('link', { name: en.profile.about.policies.cardPrivacy })).not.toBeInTheDocument()
@@ -567,6 +567,10 @@ describe('ApplicationStatusScreen — rainHosted remediation kinds and settle wi
         expect(usTerms).toHaveAttribute('href', 'https://peanut.me/en/card-terms-us')
         expect(usTerms).toHaveAttribute('target', '_blank')
 
+        expect(screen.getByRole('link', { name: 'Nimbus LLC d/b/a Third National Privacy Policy' })).toHaveAttribute(
+            'href',
+            'https://legal.raincards.xyz/legal/privacy-policy'
+        )
         const accountPrivacy = screen.getByRole('link', { name: en.profile.about.policies.cardPrivacy })
         expect(accountPrivacy).toHaveAttribute('href', 'https://peanut.me/en/card-privacy')
         expect(accountPrivacy).toHaveAttribute('target', '_blank')

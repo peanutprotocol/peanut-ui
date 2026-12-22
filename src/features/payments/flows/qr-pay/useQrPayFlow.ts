@@ -12,7 +12,9 @@ import {
     SpendRecoveryQuoteReviewError,
     submitSignedSpend,
 } from '@/hooks/wallet/signSpendRetry'
-import { API_ERROR_CODES, wireErrorCode } from '@/services/api-error'
+import { API_ERROR_CODES, apiErrorFundOrigin, wireErrorCode } from '@/services/api-error'
+
+type FundOriginMeta = NonNullable<ReturnType<typeof apiErrorFundOrigin>>
 import { qrPaymentDisplayStatus } from '@/utils/qr-payment.utils'
 
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -188,8 +190,10 @@ export function useQrPayFlowController(
     // the replacement quote is being obtained, cancellable by leaving.
     const submittedPaymentRef = useRef(false)
     const [amountEntryRejection, setAmountEntryRejection] = useState<ReturnType<typeof classifyQrInitError>>(null)
+    const [amountEntryFundOrigin, setAmountEntryFundOrigin] = useState<FundOriginMeta | null>(null)
     useEffect(() => {
         setAmountEntryRejection(null)
+        setAmountEntryFundOrigin(null)
         submittedPaymentRef.current = false
     }, [scanIdempotencyKey])
     const [quoteUpdatedNotice, setQuoteUpdatedNotice] = useState<string | null>(null)
@@ -706,6 +710,14 @@ export function useQrPayFlowController(
         (amountEntryRejection && SUPPORT_ACTIONABLE_FAILURES.has(amountEntryRejection.code)) ||
         (scanOutcome.kind === 'failed' && SUPPORT_ACTIONABLE_FAILURES.has(scanOutcome.reason)) ||
         false
+    const scanFundOrigin = useMemo<FundOriginMeta | null>(() => {
+        if (scanOutcome.kind !== 'failed' || scanOutcome.reason !== QR_INIT_CODE.FUND_ORIGIN) return null
+        const parsed = apiErrorFundOrigin(paymentLockError ?? paymentLockFailureReason)
+        if (parsed) return parsed
+        const fallbackGeo = targetMantecaCountry === 'BR' ? 'BR' : 'AR'
+        return { allOperationsBlocked: true, canRequestLimitIncrease: true, geo: fallbackGeo }
+    }, [scanOutcome, paymentLockError, paymentLockFailureReason, targetMantecaCountry])
+    const fundOriginLimitIncrease = amountEntryFundOrigin ?? scanFundOrigin
     // The API refused the scan for identity, whatever the capabilities said:
     // the card offers the verification step instead of only "Go back".
     const initErrorNeedsVerification = scanOutcome.kind === 'failed' && scanOutcome.reason === QR_INIT_CODE.KYC
@@ -1096,6 +1108,13 @@ export function useQrPayFlowController(
                      * be followed — the same dead end `balanceSettling` exists
                      * to avoid.
                      */
+                    if (deterministic.code === QR_INIT_CODE.FUND_ORIGIN) {
+                        const parsed = apiErrorFundOrigin(error)
+                        const fallbackGeo = targetMantecaCountry === 'BR' ? 'BR' : 'AR'
+                        setAmountEntryFundOrigin(
+                            parsed ?? { allOperationsBlocked: true, canRequestLimitIncrease: true, geo: fallbackGeo }
+                        )
+                    }
                     setErrorMessage(
                         amountEntryFailureCopy[deterministic.code] ?? scanFailureCopy[deterministic.code],
                         deterministic.amountRetryable ? 'amountRetryable' : null
@@ -1490,6 +1509,7 @@ export function useQrPayFlowController(
         timestamp,
         setLoadingState,
         qrType,
+        targetMantecaCountry,
         handleStaleSession,
         t,
         toFriendlyError,
@@ -1857,6 +1877,7 @@ export function useQrPayFlowController(
         errorInitiatingPayment,
         initErrorNeedsSupport,
         initErrorKycStep,
+        fundOriginLimitIncrease,
         isBlockingError,
         balanceErrorMessage,
         isShortOfBalance: !!balanceError?.shortOfBalance,

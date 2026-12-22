@@ -92,6 +92,8 @@ test('marketing and content-only changes skip capture; app changes beside them s
         'src/components/Marketing/mdx/FAQ.tsx',
         'src/i18n/es-ar.json',
         'src/i18n/pt-br.json',
+        'src/i18n/zh-hans.json',
+        'src/app/zh-hans/page.tsx',
         'src/i18n/app/messages/pt-BR.marketing.json',
         'src/i18n/app/MarketingIntlProvider.tsx',
     ])

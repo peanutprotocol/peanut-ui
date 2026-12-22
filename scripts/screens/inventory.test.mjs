@@ -14,6 +14,7 @@ test('the current catalogue accounts for every app route', () => {
         '/qr',
         '/points',
         '/points/invites',
+        '/rewards/invites',
         '/card-payment',
         '/request/pay',
         '/pay/[...recipient]',

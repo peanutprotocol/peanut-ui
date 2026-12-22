@@ -20,3 +20,10 @@ minimumReleaseAgeExclude:
     - '@capgo/capacitor-passkey'
     - '@capgo/capacitor-crisp'
     - '@capgo/capacitor-updater'
+    # next 16.5.2 (published 2026-12-15) fixes the Dec 2026 Next.js advisories,
+    # incl. GHSA-v7pf-f7p7-pj9g (XSS via cross-origin link prefetch). It and its
+    # lockstep @next/env and @next/swc-* binaries are under the 14-day floor.
+    # Remove these three entries on 2026-12-29, when 16.5.2 clears the floor.
+    - next
+    - '@next/env'
+    - '@next/swc-*'

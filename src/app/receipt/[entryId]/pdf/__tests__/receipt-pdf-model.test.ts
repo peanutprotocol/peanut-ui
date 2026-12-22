@@ -574,7 +574,7 @@ describe('buildReceiptPdfModel — provider', () => {
     test('a card spend names rain as the card provider and keeps the issuer legal name and office', () => {
         const model = buildReceiptPdfModel(withOverrides({}, { provider: 'RAIN' }), t, 'en')
         expect(row(model, 'provider.label.cardProvider')).toBe('Rain')
-        expect(model.provider?.name).toBe('Nimbus LLC, doing business as Third National')
+        expect(model.provider?.name).toBe('Nimbus LLC d/b/a Third National')
         expect(model.provider?.addressLines).toContain('San Juan, PR 00917')
     })
 

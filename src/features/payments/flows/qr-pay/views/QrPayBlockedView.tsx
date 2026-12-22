@@ -10,6 +10,7 @@ import { Icon, type IconName } from '@/components/Global/Icons/Icon'
 import { useModalsContext } from '@/context/ModalsContext'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
+import { useVerificationDrawer } from '@/features/verification/verificationDrawerParams'
 import { refusalLineKey } from '@/utils/identity-rejection.utils'
 import { useTranslations } from 'next-intl'
 import { useQrPayFlow } from '../QrPayFlowContext'
@@ -22,12 +23,15 @@ export function QrPayBlockedView() {
     const t = useAppTranslations('qrPay')
     const tCommon = useAppTranslations('common')
     const tRoot = useTranslations()
+    const tLimits = useTranslations('limits')
+    const { openLimitIncrease } = useVerificationDrawer()
     const {
         view,
         paymentMethodName,
         errorInitiatingPayment,
         initErrorNeedsSupport,
         initErrorKycStep,
+        fundOriginLimitIncrease,
         gate,
         onBack,
         retryOrderNotReady,
@@ -56,6 +60,8 @@ export function QrPayBlockedView() {
         // a final QR-start refusal on a final ID decision keeps the prefilled support entry
         const offersRefusalSupport = isVerificationClosed || (refused && gate.isTerminalFailure)
         const needsAccountSupport = initErrorKycStep === 'support'
+        const canIncreaseLimit =
+            !!fundOriginLimitIncrease?.canRequestLimitIncrease && !canVerify && !needsAccountSupport
         return (
             <PageStack>
                 <PageStack.Center className="gap-4">
@@ -82,12 +88,26 @@ export function QrPayBlockedView() {
                                 {t('kyc.unlockCta')}
                             </Button>
                         ) : null}
+                        {canIncreaseLimit ? (
+                            <Button
+                                onClick={() =>
+                                    void openLimitIncrease(fundOriginLimitIncrease?.geo ?? 'AR', 'uif_block')
+                                }
+                                variant="primary"
+                                data-testid="qr-pay-blocked-increase-limits-cta"
+                            >
+                                {tLimits('increase.cta')}
+                            </Button>
+                        ) : null}
                         {needsAccountSupport ? (
                             <Button onClick={() => setIsSupportModalOpen(true)} variant="primary">
                                 {tCommon('contactSupport')}
                             </Button>
                         ) : null}
-                        <Button onClick={onBack} variant={canVerify || needsAccountSupport ? 'secondary' : 'primary'}>
+                        <Button
+                            onClick={onBack}
+                            variant={canVerify || needsAccountSupport || canIncreaseLimit ? 'secondary' : 'primary'}
+                        >
                             {t('maintenance.goBack')}
                         </Button>
                     </CenteredStatusCard>

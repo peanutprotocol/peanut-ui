@@ -1,6 +1,5 @@
 /**
- * decision D12: Home's invite card promises rewards as friends pay only to a user the api has put on the old
- * rewards, in every locale. the gate is the one InviteFriendsModal uses.
+ * decision D12: Home's invite card uses neutral no-promise copy in every locale.
  */
 import type { ComponentType, ReactNode } from 'react'
 import { render, screen } from '@testing-library/react'
@@ -9,11 +8,6 @@ import en from '@/i18n/app/messages/en.json'
 import es419 from '@/i18n/app/messages/es-419.json'
 import ptBR from '@/i18n/app/messages/pt-BR.json'
 
-// true only once the api has put the user on the old rewards; false while it loads, fails, or says new
-let mockOldPromise = true
-let mockCountry: string | null = 'AR'
-jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({ useOldRewardsPromise: () => mockOldPromise }))
-jest.mock('../../../AttentionProvider', () => ({ useAttention: () => ({ state: { geoCountry: mockCountry } }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
 jest.mock('@/utils/native-platform', () => ({
     ...jest.requireActual('@/utils/native-platform'),
@@ -47,27 +41,13 @@ function renderCard(locale: keyof typeof LOCALES) {
     return screen.getByTestId('invite-card')
 }
 
-beforeEach(() => {
-    mockOldPromise = true
-    mockCountry = 'AR'
-})
-
 describe('InviteCard', () => {
-    it('keeps the cashback copy in Argentina and Brazil for a user on the rewards screen of before', () => {
-        expect(renderCard('en')).toHaveTextContent('The more they use, the more you earn!')
-    })
-
     it.each(Object.keys(LOCALES) as (keyof typeof LOCALES)[])(
-        'on the new rewards screen, and until the api answers, promises no earnings anywhere (%s)',
+        'promises no earnings and uses neutral invite copy (%s)',
         (locale) => {
-            mockOldPromise = false
-            for (const country of ['AR', 'BR', 'US', null]) {
-                mockCountry = country
-                const card = renderCard(locale)
-                expect(card.textContent).not.toMatch(PROMISES_EARNINGS)
-                expect(card).toHaveTextContent(LOCALES[locale].global.inviteFriendsModal.descriptionNoRewards)
-                document.body.innerHTML = ''
-            }
+            const card = renderCard(locale)
+            expect(card.textContent).not.toMatch(PROMISES_EARNINGS)
+            expect(card).toHaveTextContent(LOCALES[locale].global.inviteFriendsModal.descriptionNoRewards)
         }
     )
 })
