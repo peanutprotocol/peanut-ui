@@ -187,6 +187,21 @@ it('stays unknown when the device status cannot be read', async () => {
     expect(new Set(seen)).toEqual(new Set(['unknown']))
 })
 
+it('asks only once a failed opt-in read is read again', async () => {
+    mockAdapter.isOptedIn.mockRejectedValueOnce(new Error('bridge unavailable'))
+    const seen = mount()
+    const { useNotifications } = require('../../../hooks/useNotifications') as typeof import('@/hooks/useNotifications')
+    const view = renderHook(() => useNotifications())
+    await waitFor(() => expect(mockAdapter.isOptedIn).toHaveBeenCalled())
+    await act(async () => {})
+    expect(new Set(seen)).toEqual(new Set(['unknown']))
+
+    await act(async () => {
+        await view.result.current.refreshPermissionState()
+    })
+    await waitFor(() => expect(seen.at(-1)).toBe('prompt'))
+})
+
 it.each([
     ['default', 'prompt'],
     ['granted', 'done'],
