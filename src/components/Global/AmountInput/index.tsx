@@ -405,6 +405,9 @@ const AmountInput = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fillBalanceRequest])
 
+    // a denomination with no decimals (COP) invites a whole number
+    const wholeUnits = denominations[displaySymbol]?.decimals === 0
+
     const inputRef = useRef<HTMLInputElement>(null)
     // set input width based on display value length
     // add extra space for decimal numbers to prevent cutoff
@@ -412,10 +415,11 @@ const AmountInput = ({
         if (inputRef.current) {
             const length = fieldText.length
             // add 0.6ch extra width to prevent cutoff, minimum 4ch
-            const width = length ? `${length + 0.6}ch` : '4ch'
+            // an empty field is as wide as its placeholder, so "0" stays centred
+            const width = length ? `${length + 0.6}ch` : wholeUnits ? '1.6ch' : '4ch'
             inputRef.current.style.width = width
         }
-    }, [fieldText])
+    }, [fieldText, wholeUnits])
 
     // Autofocus the amount field on mount (desktop only). Done explicitly via the
     // ref instead of React's `autoFocus` prop, which only fires at the exact moment
@@ -452,9 +456,7 @@ const AmountInput = ({
                             // h-16, not h-12: text-heading-big-input is 52px on a 64px line box, so a
                             // 48px input clipped the digits at the baseline
                             className={`h-16 max-w-80 bg-transparent text-heading-big-input text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
-                            placeholder={
-                                denominations[displaySymbol]?.decimals === 0 ? '0' : commaLocale ? '0,00' : '0.00'
-                            }
+                            placeholder={wholeUnits ? '0' : commaLocale ? '0,00' : '0.00'}
                             onChange={(e) => {
                                 const other = otherCurrencyInAmountText(e.target.value, displaySymbol)
                                 setOtherCurrency(other)
