@@ -17,9 +17,18 @@ import { useHydrationSnapshot } from '@/utils/native-platform'
 
 const ownerHistoryEntryDecoder = customDecoder<HistoryEntry>('HistoryEntry', parseHistoryEntry)
 
+/** Kinds whose receipt the server cannot finish for its owner (see OwnerReceiptView). */
+const OWNER_READ_KINDS: ReadonlySet<IntentKind> = new Set<IntentKind>(['CRYPTO_DEPOSIT', 'SEND_LINK'])
+
 /**
  * The receipt page, with one client-side read for the signed-in owner.
  *
+ * SEND_LINK: only the sender's device holds the link's password, in
+ * localStorage, so only a browser read can rebuild the link that Share and
+ * Cancel need. The unclaimed-link reminder opens this page (TASK-26228). Until
+ * that read lands, the receipt must not say that the link is on another device.
+ *
+ * CRYPTO_DEPOSIT:
  * The page renders on the server, and the server render is always anonymous:
  * `serverFetch` reads the session through `getAuthToken()`, which reads
  * js-cookie, which no-ops in a server component. The API is fine with that —
@@ -38,7 +47,7 @@ const ownerHistoryEntryDecoder = customDecoder<HistoryEntry>('HistoryEntry', par
  *
  * Bounded on purpose — one request, no polling, no retry, and only where the
  * answer can differ:
- *   - `CRYPTO_DEPOSIT` only. That is the one kind the owner alias applies to.
+ *   - `OWNER_READ_KINDS` only.
  *   - Only after the authenticated user is known. Anonymous viewers and non-owner
  *     holders of an old link keep the public view, which is the whole point of
  *     a shared receipt.
@@ -54,8 +63,8 @@ export function OwnerReceiptView({
     /** what the anonymous server render produced; shown until an owner read lands */
     serverDetails: TransactionDetails
 }) {
-    const { userId } = useAuth()
-    const ownerReadEnabled = !!userId && kind === 'CRYPTO_DEPOSIT'
+    const { userId, isFetchingUser } = useAuth()
+    const ownerReadEnabled = !!userId && OWNER_READ_KINDS.has(kind)
 
     const { data } = useQuery({
         queryKey: [TRANSACTIONS, 'entry', entryId, kind, 'owner', userId],
@@ -83,5 +92,17 @@ export function OwnerReceiptView({
         () => serverDetails
     )
 
-    return <TransactionDetailsReceipt className="w-full" transaction={details} isPublic />
+    const isLinkLookupPending = useHydrationSnapshot(
+        () => kind === 'SEND_LINK' && !data && (ownerReadEnabled || isFetchingUser),
+        () => kind === 'SEND_LINK'
+    )
+
+    return (
+        <TransactionDetailsReceipt
+            className="w-full"
+            transaction={details}
+            isPublic
+            isLinkLookupPending={isLinkLookupPending}
+        />
+    )
 }

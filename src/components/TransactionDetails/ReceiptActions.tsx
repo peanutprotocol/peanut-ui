@@ -16,6 +16,7 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import ShareButton from '@/components/Global/ShareButton'
 import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts'
 import { captureShareEvent } from '@/utils/share-events.utils'
+import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import { PasskeyDocsLink } from '@/components/Setup/components/PasskeyDocsLink'
 import { useModalsContext } from '@/context/ModalsContext'
 import { CancelDepositActions } from './provider-actions/CancelDepositActions'
@@ -34,7 +35,6 @@ import { type TransactionDetails } from './transactionTransformer'
 import {
     hasPublicReceipt,
     isInsufficientBalanceCardDecline,
-    isRequestEntry,
     isRewardPayback,
     isSendLinkEntry,
     isSplittable,
@@ -85,6 +85,7 @@ export function ReceiptActions({
     isPublic,
     amountDisplay,
     shouldShowQrShare,
+    isLinkLookupPending = false,
     isLoading,
     setIsLoading,
     onClose,
@@ -95,6 +96,8 @@ export function ReceiptActions({
     isPublic: boolean
     amountDisplay: string
     shouldShowQrShare: boolean
+    /** True until this device was asked for the link's password: only then is it known whether the link can be cancelled here. */
+    isLinkLookupPending?: boolean
     isLoading?: boolean
     setIsLoading?: (isLoading: boolean) => void
     onClose?: () => void
@@ -269,12 +272,18 @@ export function ReceiptActions({
         void pdfFile.share()
     }
 
+    // The cancel owns its loading state, so it works on every page that shows a
+    // receipt. The drawer's handlers are extras: a page has nothing to close,
+    // and its entry is refetched as cancelled (TASK-26228).
+    const isSentLink =
+        isSendLinkEntry(transaction) && transaction.extraDataForDrawer?.originalUserRole === EHistoryUserRole.SENDER
+    const isCancelLinkLoading = isLoading || cancelLinkState === 'cancelling'
+
     const handleCancelSendLink = async () => {
-        if (!setIsLoading || !onClose) return
-        setIsLoading(true)
+        setIsLoading?.(true)
         setCancelLinkState('cancelling')
         const result = await cancelSendLink()
-        setIsLoading(false)
+        setIsLoading?.(false)
         if (result === 'failed') {
             setCancelLinkState('idle')
             return
@@ -283,13 +292,13 @@ export function ReceiptActions({
         if (result === 'already-claimed') {
             // nothing was cancelled — the refetched entry renders as claimed
             setCancelLinkState('idle')
-            onClose()
+            onClose?.()
             return
         }
         setCancelLinkState('cancelled')
         // Brief delay for toast visibility before the drawer closes.
         await new Promise((resolve) => setTimeout(resolve, 1500))
-        onClose()
+        onClose?.()
     }
 
     // the overflow rows, in menu order: a payback's link share, repeat the payment, split and the pdf
@@ -388,8 +397,17 @@ export function ReceiptActions({
     // state keeps the visible support/passkey footer.
     const supportInDrawer = moreActions.some((action) => action['data-testid'] === 'more-action-support')
 
+    const linkQr = shouldShowQrShare && transaction.extraDataForDrawer?.link && (
+        <QRCodeWrapper url={transaction.extraDataForDrawer.link} />
+    )
+
     return (
         <>
+            {/* a request is paid from its QR, so the QR leads. a sent link is
+                reopened to share or cancel it: its buttons lead, above the fold
+                and clear of the app's bottom bar (TASK-26228) */}
+            {!isSentLink && linkQr}
+
             {/* share and cancel buttons section (only if qr is shown) */}
             {shouldShowQrShare && transaction.extraDataForDrawer?.link && (
                 <div className="flex flex-col gap-2 print:hidden">
@@ -412,27 +430,27 @@ export function ReceiptActions({
                     >
                         {t('actions.shareLink')}
                     </ShareButton>
-                    {/* show cancel button only if the current user sent the link/request */}
-                    {(isSendLinkEntry(transaction) || isRequestEntry(transaction)) &&
-                        transaction.extraDataForDrawer.originalUserRole === EHistoryUserRole.SENDER &&
-                        setIsLoading &&
-                        onClose && (
-                            <Button
-                                disabled={isLoading || cancelLinkState === 'cancelled'}
-                                onClick={() => setShowCancelLinkDrawer(true)}
-                                loading={isLoading}
-                                variant="secondary"
-                                className="flex w-full items-center gap-1"
-                                shadowSize="4"
-                            >
-                                <div className="flex items-center">{!isLoading && <Icon name="ban" size={20} />}</div>
-                                <span>{t(CANCEL_LINK_KEYS[cancelLinkState])}</span>
-                            </Button>
-                        )}
+                    {isSentLink && (
+                        <Button
+                            disabled={isCancelLinkLoading || cancelLinkState === 'cancelled'}
+                            onClick={() => setShowCancelLinkDrawer(true)}
+                            loading={isCancelLinkLoading}
+                            variant="secondary"
+                            className="flex w-full items-center gap-1"
+                            shadowSize="4"
+                        >
+                            <div className="flex items-center">
+                                {!isCancelLinkLoading && <Icon name="ban" size={20} />}
+                            </div>
+                            <span>{t(CANCEL_LINK_KEYS[cancelLinkState])}</span>
+                        </Button>
+                    )}
                 </div>
             )}
 
-            {isPendingSentLink && !shouldShowQrShare && (
+            {isSentLink && linkQr}
+
+            {isPendingSentLink && !shouldShowQrShare && !isLinkLookupPending && (
                 <div className="flex items-center justify-center gap-1 text-center text-label-m text-foreground-secondary">
                     {t('pendingLinkDeviceNote')}
                 </div>
@@ -621,14 +639,14 @@ export function ReceiptActions({
             />
 
             {/* Cancel Link Drawer */}
-            {setIsLoading && onClose && (
+            {isSentLink && (
                 <CancelSendLinkDrawer
                     // same NestedRoot rule as the more-actions drawer above
                     nested={!!setIsModalOpen}
                     showCancelLinkDrawer={showCancelLinkDrawer}
                     setShowCancelLinkDrawer={setShowCancelLinkDrawer}
                     amount={amountDisplay}
-                    isLoading={isLoading}
+                    isLoading={isCancelLinkLoading}
                     onClick={handleCancelSendLink}
                 />
             )}

@@ -5,9 +5,13 @@
  *  - already-claimed → close the receipt, never show "Cancelled"
  *  - failed          → stay open for a retry, label back to idle
  *  - cancelled       → "Cancelled" label, then close
+ *
+ * The receipt also renders as a page, which passes no loading or close handler.
+ * The unclaimed-link reminder opens that page, so the cancel must work there
+ * too, above the QR (TASK-26228).
  */
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
 import type { TransactionDetails } from '../transactionTransformer'
 import type { ReceiptViewModel } from '../useReceiptViewModel'
@@ -51,7 +55,14 @@ jest.mock('@/components/Global/CancelSendLinkDrawer', () => ({
         ) : null,
 }))
 jest.mock('@/components/Global/Icons/Icon', () => ({ Icon: () => null }))
-jest.mock('@/components/Global/ShareButton', () => ({ __esModule: true, default: () => null }))
+jest.mock('@/components/Global/ShareButton', () => ({
+    __esModule: true,
+    default: ({ children }: { children?: React.ReactNode }) => <button>{children}</button>,
+}))
+jest.mock('@/components/Global/QRCodeWrapper', () => ({
+    __esModule: true,
+    default: ({ url }: { url: string }) => <div data-testid="link-qr">{url}</div>,
+}))
 jest.mock('@/components/Setup/components/PasskeyDocsLink', () => ({ PasskeyDocsLink: () => null }))
 jest.mock('../provider-actions/CancelDepositActions', () => ({ CancelDepositActions: () => null }))
 jest.mock('../useReceiptReferralAction', () => ({ useReceiptReferralAction: () => null }))
@@ -141,5 +152,85 @@ describe('ReceiptActions — cancel send link outcomes', () => {
         await renderAndCancel()
 
         expect(await screen.findByText('actions.cancelled')).toBeInTheDocument()
+    })
+})
+
+describe('ReceiptActions on a receipt page, which passes no handlers', () => {
+    const renderPage = (props: Partial<React.ComponentProps<typeof ReceiptActions>> = {}) =>
+        render(
+            <ReceiptActions
+                transaction={transaction}
+                vm={vm}
+                isPublic={false}
+                amountDisplay="$10"
+                shouldShowQrShare
+                {...props}
+            />
+        )
+    const isBefore = (first: HTMLElement, second: HTMLElement) =>
+        Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+    test.each([false, true])('the sender can cancel the link (isPublic=%s)', async (isPublic) => {
+        mockCancelSendLink.mockResolvedValue('cancelled')
+        renderPage({ isPublic })
+
+        fireEvent.click(screen.getByText('actions.cancelLink'))
+        fireEvent.click(await screen.findByTestId('confirm-cancel'))
+
+        expect(await screen.findByText('actions.cancelled')).toBeInTheDocument()
+        expect(mockCancelSendLink).toHaveBeenCalledTimes(1)
+    })
+
+    test('the button is busy while the cancel runs, and a failure can be retried', async () => {
+        let finish!: (result: string) => void
+        mockCancelSendLink.mockReturnValue(new Promise((resolve) => (finish = resolve)))
+        renderPage()
+
+        fireEvent.click(screen.getByText('actions.cancelLink'))
+        fireEvent.click(await screen.findByTestId('confirm-cancel'))
+        expect(screen.getByText('actions.cancelling').closest('button')).toBeDisabled()
+
+        await act(async () => finish('failed'))
+        expect(screen.getByText('actions.cancelLink').closest('button')).toBeEnabled()
+        expect(screen.getByTestId('confirm-cancel')).toBeInTheDocument()
+    })
+
+    test('a sent link shows Share and Cancel above its QR', () => {
+        renderPage()
+
+        const qr = screen.getByTestId('link-qr')
+        expect(isBefore(screen.getByText('actions.shareLink'), screen.getByText('actions.cancelLink'))).toBe(true)
+        expect(isBefore(screen.getByText('actions.cancelLink'), qr)).toBe(true)
+    })
+
+    test('a request keeps its QR above Share, and has no Cancel link', () => {
+        const request = {
+            ...transaction,
+            extraDataForDrawer: {
+                ...transaction.extraDataForDrawer,
+                kind: 'P2P_REQUEST_FULFILL',
+                originalUserRole: EHistoryUserRole.RECIPIENT,
+            },
+        } as unknown as TransactionDetails
+        renderPage({ transaction: request, vm: { ...vm, isPendingSentLink: false } })
+
+        expect(isBefore(screen.getByTestId('link-qr'), screen.getByText('actions.shareLink'))).toBe(true)
+        expect(screen.queryByText('actions.cancelLink')).toBeNull()
+    })
+
+    test('names the other device only once this one was asked for the link', () => {
+        const { rerender } = renderPage({ shouldShowQrShare: false, isLinkLookupPending: true })
+        expect(screen.queryByText('pendingLinkDeviceNote')).toBeNull()
+
+        rerender(
+            <ReceiptActions
+                transaction={transaction}
+                vm={vm}
+                isPublic={false}
+                amountDisplay="$10"
+                shouldShowQrShare={false}
+            />
+        )
+        expect(screen.getByText('pendingLinkDeviceNote')).toBeInTheDocument()
     })
 })
