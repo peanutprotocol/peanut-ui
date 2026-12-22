@@ -74,10 +74,16 @@ describe('DataRow', () => {
         expect(button).toHaveAttribute('aria-describedby')
     })
 
-    test('copyable row exposes button role for full-row tap to copy', () => {
-        const { container } = render(<DataRow label="Alias" value="peanut.alias" allowCopy />)
+    test('copyOnRowTap makes the whole row the copy button', () => {
+        const { container } = render(<DataRow label="Alias" value="peanut.alias" allowCopy copyOnRowTap />)
         const row = container.querySelector('.ds-data-row')
         expect(row).toHaveAttribute('role', 'button')
         expect(row).toHaveAttribute('tabindex', '0')
+    })
+
+    test('without copyOnRowTap only the icon copies', () => {
+        const { container } = render(<DataRow label="Alias" value="peanut.alias" allowCopy />)
+        const row = container.querySelector('.ds-data-row')
+        expect(row).not.toHaveAttribute('role')
     })
 })

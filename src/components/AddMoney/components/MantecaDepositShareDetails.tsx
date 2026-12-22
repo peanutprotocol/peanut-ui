@@ -336,6 +336,7 @@ const MantecaDepositShareDetails = ({
                                 value={shortenedAddress}
                                 copyValue={depositAddress}
                                 allowCopy
+                                copyOnRowTap
                                 onCopy={() => {
                                     toast.success(t('manteca.cvuCopiedToast'))
                                     track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_COPIED, { field: 'cvu' })
@@ -347,6 +348,7 @@ const MantecaDepositShareDetails = ({
                                 label={t('manteca.alias')}
                                 value={depositAlias}
                                 allowCopy
+                                copyOnRowTap
                                 onCopy={() => {
                                     toast.success(t('manteca.aliasCopiedToast'))
                                     track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_COPIED, { field: 'alias' })

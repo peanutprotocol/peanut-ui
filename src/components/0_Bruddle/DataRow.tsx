@@ -19,6 +19,8 @@ interface DataRowProps {
     trailing?: React.ReactNode
     /** A long label (the Profile details rows) wraps instead of pushing the value out. */
     wrapLabel?: boolean
+    /** The whole row copies on tap, not only its icon. For a screen whose job is to copy these values. */
+    copyOnRowTap?: boolean
     /** A copyable value the reader must see whole (a Pix key, a Pix transaction ID) wraps; the
      *  receipt card otherwise cuts a copyable value to one line. */
     wrapValue?: boolean
@@ -45,6 +47,7 @@ export const DataRow = ({
     allowCopy,
     copyValue,
     onCopy,
+    copyOnRowTap = false,
     onClick,
     trailing,
     wrapLabel = false,
@@ -54,9 +57,9 @@ export const DataRow = ({
 }: DataRowProps) => {
     const tooltipId = useId()
     const copyRef = useRef<CopyToClipboardRef>(null)
-    // Make the entire row tappable to copy when there is no competing interactive control on the row.
+    // never around another control on the row: a button inside a button is invalid
     const rowCopyable = Boolean(
-        allowCopy && typeof value === 'string' && !loading && !onClick && !moreInfoText && !trailing
+        copyOnRowTap && allowCopy && typeof value === 'string' && !loading && !onClick && !moreInfoText && !trailing
     )
     const handleRowActivate = onClick ?? (rowCopyable ? () => copyRef.current?.copy() : undefined)
     return (
