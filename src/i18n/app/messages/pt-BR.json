@@ -2462,6 +2462,7 @@
             "maxDepositFor": "Depósito máximo para {network}:",
             "minDepositForLabel": "Mínimo recebido em {network}",
             "maxDepositForLabel": "Depósito máximo para {network}",
+            "belowMinimumLoss": "Depósitos abaixo do mínimo, mesmo os de teste, podem ser perdidos para sempre.",
             "bridgingVarianceNote": "Os depósitos passam por ponte até a Arbitrum e podem variar um pouco (±0,1%).",
             "bridgingVarianceNoteEvm": "Depósitos de USDC na Arbitrum são creditados pelo valor total. Depósitos de outras redes ou tokens passam por ponte e podem variar um pouco (±0,1%).",
             "addressErrorTitle": "Não conseguimos preparar o endereço de depósito",

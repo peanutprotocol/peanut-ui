@@ -2462,6 +2462,7 @@
             "maxDepositFor": "Max deposit for {network}:",
             "minDepositForLabel": "Minimum received on {network}",
             "maxDepositForLabel": "Max deposit for {network}",
+            "belowMinimumLoss": "Deposits under the minimum, even test ones, can be lost for good.",
             "bridgingVarianceNote": "Deposits are bridged to Arbitrum and can vary slightly (±0.1%).",
             "bridgingVarianceNoteEvm": "USDC on Arbitrum arrives at the full amount. Deposits from other chains or tokens are bridged and can vary slightly (±0.1%).",
             "addressErrorTitle": "We couldn't prepare the deposit address",
