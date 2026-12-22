@@ -23,6 +23,10 @@ export const API_ERROR_CODES = {
     WITHDRAWAL_COOLDOWN_ACTIVE: WireCode.WITHDRAWAL_COOLDOWN_ACTIVE,
     WITHDRAWAL_SIGNATURE_COOLDOWN: WireCode.WITHDRAWAL_SIGNATURE_COOLDOWN,
     WITHDRAWAL_SIGNATURE_EXPIRED: WireCode.WITHDRAWAL_SIGNATURE_EXPIRED,
+    /** The passkey signature over a card withdrawal does not verify against the
+     *  wallet. Refused before any order and before any send: no money moved, and
+     *  a retry signs a new withdrawal. */
+    WITHDRAWAL_SIGNATURE_REJECTED: WireCode.WITHDRAWAL_SIGNATURE_REJECTED,
     WITHDRAWAL_SUBMISSION_FAILED: WireCode.WITHDRAWAL_SUBMISSION_FAILED,
     /** A withdrawal for this user was sent and has not settled yet. Do not send
      *  it (or another one) again until it has. */

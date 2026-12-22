@@ -273,8 +273,15 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     // Dropped and explained on the amount step the same way.
     const [overLimitQuote, setOverLimitQuote] = useState<{
         request: WithdrawInitRequest
-        lock: WithdrawPriceLock
+        lock: ReceivedLock<WithdrawPriceLock>
     } | null>(null)
+    // An expired quote says nothing about today's rate, so the same amount may ask for a new one.
+    useEffect(() => {
+        const deadline = overLimitQuote?.lock.deadline
+        if (deadline === undefined) return
+        const timer = setTimeout(() => setOverLimitQuote(null), Math.max(0, deadline - Date.now()))
+        return () => clearTimeout(timer)
+    }, [overLimitQuote])
     // Neutral notice shown on review after a controller-rotation re-quote.
     const [quoteUpdatedNotice, setQuoteUpdatedNotice] = useState<string | null>(null)
     /** The replacement quote could not be minted: the review control retries the
@@ -769,7 +776,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
             if (result.data) {
                 // Over a limit adding money cannot help, so this comes before the balance.
                 if (validateAmount(lockedAmounts(result.data)).isBlocking) {
-                    setOverLimitQuote({ request: requestOnScreen, lock: result.data })
+                    setOverLimitQuote({ request: requestOnScreen, lock: receiveLock(result.data) })
                     return
                 }
                 setOverLimitQuote(null)
@@ -1016,7 +1023,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     // Grant prompt was attempted inside signSpend and failed.
                     // Telling the user "you'll be asked" is misleading — they
                     // may retry and hit the same loop. Give an actionable hint.
-                    setErrorMessage(t('errors.cardAuthFailed'))
+                    setErrorMessage(tErrors('cardAuthorizationFailed'))
                 } else if ((error as Error).toString().includes('not allowed')) {
                     setErrorMessage(t('errors.confirmTransaction'))
                 } else if (classified.kind === 'code' && classified.code === 'genericSupport') {
@@ -1178,6 +1185,13 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
 
                 if (result.code === API_ERROR_CODES.USER_OP_REVERTED) {
                     setErrorMessage(toFriendlyError(result), 'userOpReverted')
+                } else if (result.code === API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED) {
+                    // The API checks the signature before it funds or orders anything,
+                    // so this 400 is a definite refusal (`clean_fail` in
+                    // MantecaWithdrawRecovery.tla): the send guard is already clear and
+                    // Withdraw stays on. A tap signs a new card withdrawal; the refused
+                    // one is never sent again.
+                    setErrorMessage(tErrors('cardAuthorizationFailed'), 'paymentNotSent')
                 } else {
                     setErrorMessage(result.message ?? result.error)
                 }

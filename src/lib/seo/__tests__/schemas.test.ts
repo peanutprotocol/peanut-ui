@@ -36,27 +36,36 @@ describe('articleSchema dates', () => {
             datePublished: '2026-03-20',
             dateModified: '2026-04-15',
             inLanguage: 'pt-br',
+            image: expect.stringMatching(/\/metadata-img\.png$/),
+            mainEntityOfPage: {
+                '@type': 'WebPage',
+                '@id': expect.stringMatching(/\/en\/stories\/example$/),
+            },
+            author: {
+                '@type': 'Organization',
+                '@id': expect.stringMatching(/\/#organization$/),
+            },
         })
     })
 })
 
 describe('faqSchema', () => {
-    it('strips markdown links and emphasis from emitted JSON-LD answers', () => {
+    it('strips markdown links, emphasis, strikethrough, and extra whitespace from emitted JSON-LD answers', () => {
         const schema = faqSchema(
             [
                 {
-                    question: 'Do I have to **KYC**?',
-                    answer: 'Apply at [peanut.me/peanut-card](https://peanut.me/peanut-card) or read our [help center](/en/help).',
+                    question: 'Do I have to **KYC** or __verify__?',
+                    answer: 'Apply at [peanut.me/peanut-card](https://peanut.me/peanut-card) for *fast* _setup_, ~~not slow~~,\n  and read our [help center](/en/help).',
                 },
             ],
             'en'
         )
         expect(schema?.mainEntity[0]).toEqual({
             '@type': 'Question',
-            name: 'Do I have to KYC?',
+            name: 'Do I have to KYC or verify?',
             acceptedAnswer: {
                 '@type': 'Answer',
-                text: 'Apply at peanut.me/peanut-card or read our help center.',
+                text: 'Apply at peanut.me/peanut-card for fast setup, not slow, and read our help center.',
             },
         })
     })

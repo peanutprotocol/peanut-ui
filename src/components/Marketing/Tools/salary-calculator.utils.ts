@@ -2,6 +2,39 @@ import { clampNumber } from './calculator.utils'
 
 export type SalaryCorridor = 'ARS' | 'BRL' | 'EUR'
 
+const MAX_INTEGER_DIGITS = 9
+const PLAIN_DOT_AMOUNT = /^\d{0,9}(?:\.\d{0,2})?$/
+const PLAIN_COMMA_AMOUNT = /^\d{0,9},\d{0,2}$/
+const US_GROUPED_AMOUNT = /^\d{1,3}(?:,\d{3})+(?:\.\d{0,2})?$/
+const COMMA_DECIMAL_GROUPED_AMOUNT = /^\d{1,3}(?:\.\d{3})+(?:,\d{0,2})?$/
+
+/**
+ * Parse a monthly USD salary input into a canonical dot-decimal string.
+ * Supports decimal-comma locales ("3000,50", "3.000,50") without stripping
+ * commas into 100x amounts, while also accepting US-grouped ("3,000.50") and
+ * plain dot-decimal ("3000.50") inputs. Returns null to reject invalid edits.
+ */
+export function parseFreelancerAmountInput(input: string, useDecimalComma: boolean): string | null {
+    const text = input.trim()
+    if (text === '') return ''
+
+    let normalized: string | null = null
+    if (US_GROUPED_AMOUNT.test(text) && (!useDecimalComma || text.includes('.'))) {
+        normalized = text.replaceAll(',', '')
+    } else if (COMMA_DECIMAL_GROUPED_AMOUNT.test(text) && (useDecimalComma || text.includes(','))) {
+        normalized = text.replaceAll('.', '').replace(',', '.')
+    } else if (PLAIN_COMMA_AMOUNT.test(text)) {
+        normalized = text.replace(',', '.')
+    } else if (PLAIN_DOT_AMOUNT.test(text)) {
+        normalized = text
+    }
+
+    if (normalized === null) return null
+    const [whole = ''] = normalized.split('.')
+    if (whole.length > MAX_INTEGER_DIGITS) return null
+    return normalized
+}
+
 export interface FreelancerSalaryInput {
     /** Monthly gross USD payout from client/employer. */
     usdAmount: number

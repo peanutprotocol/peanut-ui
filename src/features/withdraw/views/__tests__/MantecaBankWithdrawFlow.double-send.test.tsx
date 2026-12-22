@@ -544,6 +544,25 @@ it('a refusal the provider names keeps its message and the review (no regression
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
 })
 
+it('a refused card withdrawal signature shows our copy and Withdraw signs again', async () => {
+    mockWithdrawWithSignedTx
+        .mockResolvedValueOnce({ error: 'refused', code: 'WITHDRAWAL_SIGNATURE_REJECTED', status: 400 })
+        .mockResolvedValue({ data: {} })
+    await openReview()
+
+    fireEvent.click(withdrawButton())
+    await flush()
+
+    expect(screen.getByRole('alert')).toHaveTextContent('errors.cardAuthorizationFailed')
+    expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
+    expect(withdrawButton()).not.toBeDisabled()
+
+    fireEvent.click(withdrawButton())
+    await flush()
+    expect(mockSignSpend).toHaveBeenCalledTimes(2)
+    expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(2)
+})
+
 // complete-with-signed-tx answers these 5xx after it broadcast the funding leg;
 // the Manteca order POST may still have landed, so a retry could pay twice.
 it.each(['Manteca withdraw failed', 'Withdraw cancelled'])(
