@@ -54,6 +54,10 @@ export interface RainCardBalance {
     pendingCharges: number
     postedCharges: number
     balanceDue: number
+    /** Card top-up money that `spendingPower` does not hold yet. Read it through `inTransitCentsToShow`. Absent from an older API. */
+    inTransitToCollateralCents?: number
+    /** The wallet balance, in whole cents, in the block that money landed in. */
+    inTransitWalletCents?: number
 }
 
 /**

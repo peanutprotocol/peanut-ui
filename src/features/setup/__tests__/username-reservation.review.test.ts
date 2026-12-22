@@ -123,6 +123,36 @@ it.each([null, '', 'short', 'A'.repeat(42), 'A'.repeat(44), '!'.repeat(43)])(
     }
 )
 
+describe('handing the username to a browser signup', () => {
+    beforeEach(() => localStorage.setItem(KEY, STORED_TOKEN))
+
+    it('forgets the token once a retried release is confirmed', async () => {
+        mockApiFetch.mockResolvedValueOnce(response(500)).mockResolvedValueOnce(response(204))
+        await reservation.handOffUsernameReservation()
+        expect(mockApiFetch).toHaveBeenCalledTimes(2)
+        expect(localStorage.getItem(KEY)).toBeNull()
+    })
+
+    it.each([
+        ['HTTP 500', () => mockApiFetch.mockResolvedValue(response(500))],
+        ['a timeout', () => mockApiFetch.mockRejectedValue(new Error('timeout'))],
+    ])('keeps the token after %s, so the next handoff releases the same hold', async (_case, fail) => {
+        fail()
+        await reservation.handOffUsernameReservation()
+        expect(mockApiFetch).toHaveBeenCalledTimes(2)
+        expect(localStorage.getItem(KEY)).toBe(STORED_TOKEN)
+        expect(await reservation.getUsernameHoldToken()).toBe(STORED_TOKEN)
+
+        mockApiFetch.mockReset().mockResolvedValue(response(204))
+        await reservation.handOffUsernameReservation()
+        expect(mockApiFetch).toHaveBeenCalledWith(
+            '/users/username/reservations',
+            expect.objectContaining({ method: 'DELETE', headers: { 'x-username-hold': STORED_TOKEN } })
+        )
+        expect(localStorage.getItem(KEY)).toBeNull()
+    })
+})
+
 describe('hold failures the fetch layer no longer reports', () => {
     it('stays quiet while the API has no hold endpoint (404)', async () => {
         mockApiFetch.mockResolvedValue(response(404))

@@ -1,0 +1,84 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`the markup of the slider 1`] = `
+<div
+  class="w-full"
+>
+  <div
+    class="mb-2 flex w-full items-center justify-between text-body-s text-foreground-primary"
+  >
+    <p>
+      0%
+    </p>
+    <p>
+      120%
+    </p>
+  </div>
+  <span
+    aria-disabled="false"
+    class="relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50"
+    data-orientation="horizontal"
+    data-slot="slider"
+    dir="ltr"
+    style="--radix-slider-thumb-transform: translateX(-50%);"
+  >
+    <span
+      class="relative h-1.5 w-full overflow-visible rounded-full bg-border-disabled"
+      data-orientation="horizontal"
+      data-slot="slider-track"
+    >
+      <span
+        class="absolute h-full rounded-full bg-action-primary transition-all duration-fast ease-out"
+        data-orientation="horizontal"
+        data-slot="slider-range"
+        style="left: 0%; right: 42.10391386087848%;"
+      />
+    </span>
+    <span
+      style="transform: var(--radix-slider-thumb-transform); position: absolute; left: calc(57.89608613912152% + 0px);"
+    >
+      <span
+        aria-orientation="horizontal"
+        aria-valuemax="120"
+        aria-valuemin="0"
+        aria-valuenow="69.47530336694582"
+        class="relative isolate block size-4 cursor-pointer rounded-full transition-all duration-fast ease-out outline-none after:absolute after:-inset-3.5 focus-visible:outline-[3px] focus-visible:outline-action-focus focus-visible:outline-solid disabled:pointer-events-none disabled:opacity-50"
+        data-orientation="horizontal"
+        data-radix-collection-item=""
+        data-slot="slider-thumb"
+        role="slider"
+        style=""
+        tabindex="0"
+      >
+        <div
+          class="shadow-2 absolute inset-0 z-10 rounded-full border border-border-default bg-background-default"
+        />
+        <div
+          class="absolute top-full left-1/2 z-20 mt-2 -translate-x-1/2 text-label-l whitespace-nowrap text-foreground-primary"
+        >
+          69.48
+          %
+        </div>
+      </span>
+      <input
+        style="display: none;"
+        value="69.47530336694582"
+      />
+    </span>
+  </span>
+</div>
+`;
+
+exports[`the range, the snaps and the amounts they give 1`] = `
+[
+  "Home 0 0",
+  "ArrowRight 0.9912835412749957 0.58",
+  "PageUp 10.989574431721074 6.43",
+  "PageUp 25 14.62",
+  "PageUp 33.333333333333336 19.50",
+  "PageUp 42.98410528114852 25.15",
+  "ArrowRight 43.99247991796274 25.74",
+  "End 119.99658178089214 70.21",
+  "ArrowLeft 118.98820714407793 69.62",
+]
+`;

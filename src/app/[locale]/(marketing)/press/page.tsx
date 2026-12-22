@@ -11,6 +11,7 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { getCardPosition } from '@/components/Global/Card/card.utils'
 import { SUPPORTED_LOCALES, getAlternatesFor, isValidLocale } from '@/i18n/config'
+import { BASE_URL } from '@/constants/general.consts'
 import type { Locale } from '@/i18n/types'
 import { getTranslations } from '@/i18n'
 import {
@@ -113,11 +114,13 @@ export default async function PressPage({ params }: PageProps) {
     const team = readSingletonContentLocalized<TeamFrontmatter>('team', locale)
     const members = team?.frontmatter.members ?? []
 
+    const baseUrl = BASE_URL || 'https://peanut.me'
     const orgSchema = {
         '@context': 'https://schema.org',
         '@type': 'Organization',
+        '@id': `${baseUrl}/#organization`,
         name: 'Peanut',
-        url: 'https://peanut.me',
+        url: baseUrl,
         description: fm.boilerplate?.press,
         member: members.map((member) => {
             const linkedin = safeHttpUrl(member.social?.linkedin)

@@ -37,9 +37,6 @@ export default function RulesLegend({ rules, specError }: { rules: SpecRules | n
             <Rule label="freshness">
                 <span className="text-label-m">{rules.freshnessDays}d in the step</span>
             </Rule>
-            <Rule label="dormancy">
-                <span className="text-label-m">{rules.dormancyDays}d silent → win_back</span>
-            </Rule>
             <Rule label="holdout">
                 <span className="text-label-m">{Math.round(rules.holdoutFraction * 100)}% control</span>
             </Rule>
