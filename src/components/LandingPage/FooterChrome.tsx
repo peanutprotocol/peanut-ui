@@ -19,7 +19,7 @@ const SOCIALS = [
     { href: 'https://github.com/peanutprotocol', labelKey: 'footerViewGithub', icon: GITHUB_WHITE_ICON },
 ] as const
 
-// The hands are decorative: the two links carry their name in aria-label, so
+// The hands are decorative: the link carries its name in aria-label, so
 // every image takes alt="" and nothing English reaches a screen reader.
 const HandSigns = ({ i18n }: { i18n: Translations }) => (
     <section className="flex items-center gap-3">
@@ -32,14 +32,7 @@ const HandSigns = ({ i18n }: { i18n: Translations }) => (
             <Image src={handPeace} alt="" width={20} height={20} />
         </a>
         <Image src={handThumbsUp.src} alt="" width={20} height={20} />
-        <a
-            href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={i18n.footerRickrollLabel}
-        >
-            <Image src={handMiddleFinger.src} alt="" width={20} height={20} />
-        </a>
+        <Image src={handMiddleFinger.src} alt="" width={20} height={20} />
         <Image src={handWaving.src} alt="" width={25} height={25} />
     </section>
 )

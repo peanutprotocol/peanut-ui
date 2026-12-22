@@ -201,7 +201,6 @@ export interface Translations {
     footerGoogleFavorites: string
     footerCareers: string
     footerTeaserLabel: string
-    footerRickrollLabel: string
     footerFollowOnX: string
     footerViewGithub: string
 
