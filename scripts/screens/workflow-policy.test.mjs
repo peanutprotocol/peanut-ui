@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { currentCaptureReview } from './check-review-current.mjs'
 
@@ -354,4 +357,34 @@ test('every npm-installed Screen Library package passes the minimum release age 
     assert.match(checked[2], /check-min-release-age\.mjs --head "scripts\/screens\/\$package\/package\.json" --base /)
     for (const file of ['package.json', 'package-lock.json'])
         assert.ok(supplyChain.includes(`- 'scripts/screens/*/${file}'`), `a ${file} change must start the check`)
+})
+
+test('the release age check still runs for a package that the base branch does not have', () => {
+    const loop = supplyChain.match(/for package in [^\n]+; do\n[\s\S]*?\n\s+done/)
+    assert.ok(loop)
+    const directory = mkdtempSync(join(tmpdir(), 'screen-library-age-'))
+    try {
+        const command = (name, body) => {
+            writeFileSync(join(directory, name), `#!/bin/sh\n${body}\n`)
+            chmodSync(join(directory, name), 0o755)
+        }
+        command('npm', 'exit 0')
+        command('git', 'case "$2" in *new-package*) exit 128 ;; *) echo "{}" ;; esac')
+        // The arguments are: script --head <path> --base <path>
+        command('node', 'if [ -e "$5" ]; then echo "$3 with base"; else echo "$3 without base"; fi')
+        const script = loop[0]
+            .replace(/for package in [^;]+;/, 'for package in new-package old-package;')
+            .replaceAll('/tmp/', `${directory}/`)
+        const run = spawnSync('bash', ['-e', '-c', script], {
+            encoding: 'utf8',
+            env: { ...process.env, BASE_REF: 'dev', PATH: `${directory}:${process.env.PATH}` },
+        })
+        assert.equal(run.status, 0, run.stderr)
+        assert.deepEqual(run.stdout.trim().split('\n'), [
+            'scripts/screens/new-package/package.json without base',
+            'scripts/screens/old-package/package.json with base',
+        ])
+    } finally {
+        rmSync(directory, { recursive: true, force: true })
+    }
 })

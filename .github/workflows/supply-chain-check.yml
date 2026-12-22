@@ -68,6 +68,8 @@ jobs:
               run: |
                   for package in mcp deploy publisher; do
                       npm ci --ignore-scripts --no-audit --no-fund --prefix "scripts/screens/$package"
-                      git show "origin/$BASE_REF:scripts/screens/$package/package.json" > "/tmp/base-$package.json"
+                      # A package that is new in this PR has no base file; the script then checks all its dependencies.
+                      git show "origin/$BASE_REF:scripts/screens/$package/package.json" > "/tmp/base-$package.json" ||
+                          rm -f "/tmp/base-$package.json"
                       node scripts/check-min-release-age.mjs --head "scripts/screens/$package/package.json" --base "/tmp/base-$package.json"
                   done
