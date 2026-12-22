@@ -224,7 +224,6 @@ import { getCurrencyPrice } from '@/app/actions/currency'
 import { convertDecimalAmount } from '@/lib/money'
 import { ApiError } from '@/services/api-error'
 import { SpendRecoveryQuoteReviewError } from '@/hooks/wallet/signSpendRetry'
-import { ApiError } from '@/services/api-error'
 import type { QrPayFlowSurface } from '../useQrPayFlow'
 
 const mockResolveSpendStrategy = resolveSpendStrategy as jest.Mock
