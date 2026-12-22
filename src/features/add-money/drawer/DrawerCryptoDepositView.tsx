@@ -598,13 +598,16 @@ export function DrawerCryptoDepositView({
                             : tCrypto('sendAsk', { amount: usd(ask.askUsd) })}
                     </p>
                     {ask.raisedToMinimum && (
-                        <p className="text-body-s text-foreground-secondary">
-                            {t('raisedToMinimum', {
-                                network: familyLabel,
-                                minimum: usd(ask.askUsd),
-                                extra: usd(cents(ask.askUsd - gapUsd)),
-                            })}
-                        </p>
+                        <>
+                            <p className="text-body-s text-foreground-secondary">
+                                {t('raisedToMinimum', {
+                                    network: familyLabel,
+                                    minimum: usd(ask.askUsd),
+                                    extra: usd(cents(ask.askUsd - gapUsd)),
+                                })}
+                            </p>
+                            <p className="text-body-s text-foreground-secondary">{tCrypto('belowMinimumLoss')}</p>
+                        </>
                     )}
                 </div>
             )}
@@ -624,6 +627,7 @@ export function DrawerCryptoDepositView({
                             {tCrypto('minDepositFor', { network: familyLabel })}{' '}
                             {usd(cryptoAskUsd(0, data.minDepositLimitUsd).askUsd)}
                             <p>{tCrypto('sendExtraForFees')}</p>
+                            <p>{tCrypto('belowMinimumLoss')}</p>
                         </div>
                     )}
                     <p>{tCrypto('warningDescription')}</p>

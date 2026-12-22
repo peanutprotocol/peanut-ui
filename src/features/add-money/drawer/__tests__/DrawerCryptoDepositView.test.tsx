@@ -729,6 +729,7 @@ describe('the address view', () => {
         renderView()
         const address = await screen.findByTestId('card-add-money-address')
         expect(address).toHaveTextContent('minDepositFor(Tron) $4.01')
+        expect(address).toHaveTextContent('belowMinimumLoss')
         expect(address).toHaveTextContent('sendExtraForFees')
         expect(address).toHaveTextContent('warningDescription')
     })
@@ -737,7 +738,17 @@ describe('the address view', () => {
         live = 10
         mockCreateDepositAddress.mockResolvedValue({ depositAddress: ADDRESS, minDepositLimitUsd: 0 })
         renderView()
-        expect(await screen.findByTestId('card-add-money-address')).not.toHaveTextContent('minDepositFor')
+        const address = await screen.findByTestId('card-add-money-address')
+        expect(address).not.toHaveTextContent('minDepositFor')
+        expect(address).not.toHaveTextContent('belowMinimumLoss')
+    })
+
+    it('leaves the under-minimum warning out where no minimum is shown', async () => {
+        renderView()
+        // a $7.50 gap over a $5 minimum: the ask names no minimum
+        const address = await screen.findByTestId('card-add-money-address')
+        expect(address).toHaveTextContent('sendAsk($7.50)')
+        expect(address).not.toHaveTextContent('belowMinimumLoss')
     })
 
     it('uses the balance instruction for the deposit gate regardless of existing balance', async () => {
@@ -749,7 +760,9 @@ describe('the address view', () => {
     it('names the EVM family, not "EVM", in the minimum note', async () => {
         live = 8
         renderView('EVM')
-        expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('raisedToMinimum(evmNetworks|$5|$3)')
+        const ask = await screen.findByTestId('card-add-money-ask')
+        expect(ask).toHaveTextContent('raisedToMinimum(evmNetworks|$5|$3)')
+        expect(ask).toHaveTextContent('belowMinimumLoss')
     })
 
     it.each(['card', 'kyc_gate'] as const)(

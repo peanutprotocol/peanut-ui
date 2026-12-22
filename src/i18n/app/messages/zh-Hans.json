@@ -2448,6 +2448,7 @@
             "maxDepositFor": "{network}最高充值额：",
             "minDepositForLabel": "{network} 最低到账金额",
             "maxDepositForLabel": "{network}最高充值额",
+            "belowMinimumLoss": "低于最低金额的充值（包括测试充值）可能永久丢失。",
             "bridgingVarianceNote": "充值会跨链到Arbitrum，金额可能略有差异（±0.1%）。",
             "bridgingVarianceNoteEvm": "通过 Arbitrum 网络转入的 USDC 将全额到账。从其他网络转入或使用其他代币时，跨链兑换可能导致到账金额略有差异（±0.1%）。",
             "addressErrorTitle": "无法准备充值地址",
