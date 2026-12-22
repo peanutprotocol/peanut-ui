@@ -2368,6 +2368,8 @@ const VA_READY_RESPONSE = {
     'GET /users/me': { capabilities: VA_READY_CAPABILITIES, depositAccounts: { enabled: true } },
 }
 
+const EUR_WITH_FEE = { ...CLAIMABLE_EUR.rules!, feePercent: '0.3' }
+
 // The celebration only appears for a claim in this session. The first read
 // offers the account and the refetch after the claim returns its details.
 function accountOpened(offer: ClaimableCorridor, account: DepositAccount, about: string): Fixture {
@@ -7978,6 +7980,11 @@ export const FIXTURES: Record<string, Fixture> = {
         CLAIMABLE_EUR,
         DEPOSIT_ACCOUNT_EUR,
         'New EUR account with a SEPA example and a copy IBAN button.'
+    ),
+    'get-paid-opened-eur-fee': accountOpened(
+        { ...CLAIMABLE_EUR, rules: EUR_WITH_FEE },
+        { ...DEPOSIT_ACCOUNT_EUR, rules: EUR_WITH_FEE },
+        'New EUR account showing the current fee alongside the SEPA example.'
     ),
     'get-paid-opened-usd': accountOpened(
         CLAIMABLE_USD_PREVIEW,

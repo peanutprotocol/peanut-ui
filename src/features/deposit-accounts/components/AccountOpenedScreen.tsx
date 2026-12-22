@@ -56,6 +56,10 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
     const celebrated = useRef(false)
     const { currency, rules } = account
     const transfer = firstTransfer(account)
+    const fee =
+        transfer && rules?.feePercent
+            ? addMoney('eurDepositFee', { percent: formatFeePercent(rules.feePercent) })
+            : undefined
     const description = transfer
         ? t(transfer.corridor === 'SEPA_EU' ? 'opened.sepa' : 'opened.ach', {
               amount: formatBankAmount(EXAMPLE_AMOUNT, currency),
@@ -72,17 +76,21 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
         <PageStack gap="6">
             <NavHeader title={t('title')} hideBackBtn />
             <div className="flex flex-col items-center gap-6 text-center">
-                <PeanutMascot pose="cheering" alt="" className="size-[200px] [@media(max-height:659px)]:size-28" />
+                <PeanutMascot
+                    pose="cheering"
+                    alt=""
+                    className={
+                        fee
+                            ? 'size-40 [@media(max-height:659px)]:size-20'
+                            : 'size-[200px] [@media(max-height:659px)]:size-28'
+                    }
+                />
                 <TitleBlock
                     size="s"
                     title={<h1 data-testid="account-opened">{t('opened.heading', { currency })}</h1>}
                     description={description}
                 >
-                    {transfer && rules?.feePercent && (
-                        <p className="text-body-s text-foreground-secondary">
-                            {addMoney('eurDepositFee', { percent: formatFeePercent(rules.feePercent) })}
-                        </p>
-                    )}
+                    {fee && <p className="text-body-s text-foreground-secondary">{fee}</p>}
                 </TitleBlock>
             </div>
             <PageStack.Footer>
