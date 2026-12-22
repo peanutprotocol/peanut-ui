@@ -71,6 +71,28 @@ describe('invite link preview (TASK-25435)', () => {
         expect(preview.title).toBe('konrad invited you to join Peanut')
     })
 
+    it('names nobody for the company code and keeps the default image', async () => {
+        mockValidateInviteCode.mockResolvedValue({
+            data: {
+                success: true,
+                onboardingResolved: true,
+                attributionResolved: true,
+                username: 'squirrel',
+                isSystemInvite: true,
+            },
+        })
+
+        const metadata = await generateMetadata({
+            params: Promise.resolve({}),
+            searchParams: Promise.resolve({ code: 'SQUIRRELINVITESYOU' }),
+        })
+
+        expect(metadata.title).toBe('Get the Peanut app')
+        expect(metadata.description).toMatch(/^Join Peanut/)
+        expect(JSON.stringify(metadata)).not.toMatch(/squirrel/i)
+        expect(metadata.openGraph?.images).toEqual([expect.objectContaining({ url: '/metadata-img.png' })])
+    })
+
     it('never looks up a profile for a plain invite', async () => {
         const preview = await metadataFor({ code: 'konrad' })
 
