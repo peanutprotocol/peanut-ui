@@ -152,8 +152,9 @@ test('a lock over the cap stays on the amount step with the limit reason, and is
 
     expect(screen.getByText(CAP_REASON)).toBeInTheDocument()
     expect(screen.getByText(/amount to withdraw/i)).toBeInTheDocument()
-    expect(continueButton()).toBeDisabled()
-    await act(async () => fireEvent.click(continueButton()))
+    // over the limit the primary is the limit action, never a second price lock (Release 174 review)
+    expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('over-limit-action')).toBeInTheDocument()
     expect(mockInitiateWithdraw).toHaveBeenCalledTimes(1)
 })
 
@@ -165,7 +166,8 @@ test('once the refused quote expires, the same amount can ask for a new one', as
     try {
         await act(async () => fireEvent.click(continueButton()))
         await act(async () => jest.advanceTimersByTime(119_000))
-        expect(continueButton()).toBeDisabled()
+        expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument()
+        expect(screen.getByTestId('over-limit-action')).toBeInTheDocument()
         await act(async () => jest.advanceTimersByTime(1_000))
         expect(screen.queryByText(CAP_REASON)).not.toBeInTheDocument()
         expect(continueButton()).toBeEnabled()
@@ -210,7 +212,7 @@ test('a refreshed quote over the cap returns to the amount step with the reason,
     await act(async () => fireEvent.click(withdraw()))
 
     expect(await screen.findByText(CAP_REASON)).toBeInTheDocument()
-    expect(continueButton()).toBeDisabled()
+    expect(screen.getByTestId('over-limit-action')).toBeInTheDocument()
     expect(mockSignSpend).toHaveBeenCalledTimes(1)
 })
 
