@@ -1597,6 +1597,12 @@
             "triggerLabel": "请求币种：{currency}",
             "exactNote": "通过银行以{currency}付款的付款人会看到这个确切金额。其他付款人看到的是估算金额。"
         },
+        "split": {
+            "label": "分摊人数",
+            "people": "{count} 人",
+            "shares": "账单 ${bill}，每人 ${share}",
+            "partOfBill": "账单 ${bill} 中的 ${amount}"
+        },
         "bankInstructions": {
             "title": "接受银行转账",
             "disclosure": "付款人会看到你的全名和银行账户信息。"

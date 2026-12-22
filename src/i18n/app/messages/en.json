@@ -1597,6 +1597,12 @@
             "triggerLabel": "Request currency: {currency}",
             "exactNote": "A payer who pays by bank in {currency} sees this exact amount. Other payers see an estimate."
         },
+        "split": {
+            "label": "Split between",
+            "people": "{count, plural, one {# person} other {# people}}",
+            "shares": "${bill} bill, ${share} each",
+            "partOfBill": "${amount} of the ${bill} bill"
+        },
         "bankInstructions": {
             "title": "Accept bank transfer",
             "disclosure": "Payers see your full name and bank details."
