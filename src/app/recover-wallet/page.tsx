@@ -235,7 +235,7 @@ function RecoverWalletInner() {
                 ) : (
                     <>
                         <GeneralRecipientInput
-                            placeholder="Address to receive the funds"
+                            placeholder="Wallet address"
                             recipient={recipient}
                             onUpdate={(update: GeneralRecipientUpdate) => {
                                 setRecipient(update.recipient)

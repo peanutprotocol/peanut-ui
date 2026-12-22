@@ -434,7 +434,6 @@ const DirectRequestInitialView = ({ username }: DirectRequestInitialViewProps) =
                             disabled={isButtonDisabled || isButtonLoading}
                             loading={isButtonLoading}
                             icon="arrow-down-left"
-                            iconSize={12}
                         >
                             {isButtonLoading ? tLoading(loadingStateKey(loadingState)) : tNav('request')}
                         </Button>
