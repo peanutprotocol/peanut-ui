@@ -66,7 +66,7 @@ describe('QR payments drawer', () => {
         expect(within(section).getByText('Withdraw and pay')).toBeInTheDocument()
         expect(within(section).getByText('R$ 104,200')).toBeInTheDocument()
         expect(within(section).getByText('ARS 184,000')).toBeInTheDocument()
-        expect(within(section).getByText('ARS 2.5M')).toBeInTheDocument()
+        expect(within(section).getByText('ARS 2,500,000')).toBeInTheDocument()
     })
 
     it('keeps ARS alone when the residence blocks Pix payments', () => {
@@ -86,14 +86,11 @@ describe('QR payments drawer', () => {
         expect(screen.queryByRole('heading', { name: 'Limits' })).not.toBeInTheDocument()
     })
 
-    it('has no Close control and no link to the old Payment limits page', () => {
+    // Release 174 review: no "Got it" either; with no limit request to make, the drawer has no button
+    it('has no Close or Got it control and no link to the old Payment limits page', () => {
         render('available')
         const drawer = screen.getByTestId('verification-qr-drawer')
-        expect(
-            within(drawer)
-                .getAllByRole('button')
-                .map((button) => button.textContent)
-        ).toEqual(['Got it'])
+        expect(within(drawer).queryAllByRole('button')).toEqual([])
         expect(within(drawer).queryByRole('link')).not.toBeInTheDocument()
     })
 })

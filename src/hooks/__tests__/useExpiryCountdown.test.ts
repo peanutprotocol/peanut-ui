@@ -31,4 +31,18 @@ describe('useExpiryCountdown', () => {
         const { result } = renderHook(() => useExpiryCountdown(null, true))
         expect(result.current).toEqual({ timeLeft: null, isExpired: false })
     })
+
+    it('refreshes immediately when the tab becomes visible again after backgrounding', () => {
+        const expiresAt = Date.now() + 60_000
+        const { result } = renderHook(() => useExpiryCountdown(expiresAt, true))
+        expect(result.current.timeLeft).toBe('1:00')
+
+        // Simulate OS suspending timers while backgrounded for 25s
+        jest.setSystemTime(new Date(Date.now() + 25_000))
+        act(() => {
+            Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+            document.dispatchEvent(new Event('visibilitychange'))
+        })
+        expect(result.current.timeLeft).toBe('0:35')
+    })
 })

@@ -38,7 +38,8 @@ import { useRainControllerRepair } from '@/hooks/wallet/useRainControllerRepair'
 import { useSignedSpendRecovery } from '@/hooks/wallet/useSignedSpendRecovery'
 import { useStaleSessionGuard } from '@/hooks/wallet/useStaleSessionGuard'
 import { SessionKeyGrantRequiredError } from '@/hooks/wallet/spendPreflight'
-import { friendlyError } from '@/utils/friendly-error.utils'
+import { friendlyError, type FriendlyErrorCode } from '@/utils/friendly-error.utils'
+import { isCeremonyTimeoutError } from '@/utils/webauthn.utils'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { resolveOfframpSpendRecipient } from '@/utils/manteca.utils'
 import { rainCentsToUsdcUnits, isAmountWithinBalance, parseUsdAmountToUnits } from '@/utils/balance.utils'
@@ -101,7 +102,8 @@ import { MIN_MANTECA_WITHDRAW_AMOUNT } from '@/constants/payment.consts'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
-import { getLimitsWarningCardProps, isBrUserEligibleForLimitIncrease } from '@/features/limits/utils'
+import OverLimitButton from '@/features/limits/components/OverLimitButton'
+import { getLimitsWarningCardProps, isBrUserEligibleForLimitIncrease, overLimitAction } from '@/features/limits/utils'
 import { isPeriodLimitConstraint } from '@/features/limits/providerLimits'
 import { useSumsubActionFlow } from '@/hooks/useSumsubActionFlow'
 import { initiateIncreaseLimits } from '@/app/actions/increase-limits'
@@ -142,6 +144,21 @@ import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction
 import { estimatedTargetUsd } from '@/features/add-money/drawer/addMoneyDrawerPlan'
 import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
 import { spendableBalanceOffer } from '@/features/withdraw/amount-validation'
+
+/**
+ * Passkey failures whose copy tells the user to try again. They end the signature, before
+ * anything is ordered or sent, so Withdraw stays enabled for the next try. A failure after the
+ * submit never carries these codes: it goes to recovery (MantecaWithdrawRecovery.tla).
+ */
+const RETRYABLE_PASSKEY_CODES: ReadonlySet<string> = new Set<FriendlyErrorCode>([
+    'passkeyNotCompleted',
+    'passkeyVerificationIncomplete',
+    'passkeyAssociationUnavailable',
+    'passkeyDeviceLocked',
+    'passkeyBiometryRequired',
+    'passkeySettling',
+    'passkeyStillOpen',
+])
 
 /** The order a signed withdrawal pays: the card preparation when it has one, else the price lock. */
 const withdrawalOrderId = (artifact: SignedSpendArtifact, priceLockCode: string) =>
@@ -1044,8 +1061,9 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     // (backend wire code, or a user action). Network-layer
                     // failures are the exception: once `connectionLost` existed
                     // they classified HERE instead of genericSupport above, which
-                    // silently ended their Sentry reporting (TASK-21956).
-                    if (isNetworkLayerFailure(error)) {
+                    // silently ended their Sentry reporting (TASK-21956). A
+                    // passkey timeout is reported for the same reason.
+                    if (isNetworkLayerFailure(error) || isCeremonyTimeoutError(error)) {
                         void captureNetworkTriagedFailure(error, {
                             tags: { ...criticalFlowTags('withdraw-manteca'), withdraw_step: 'sign' },
                         })
@@ -1377,6 +1395,17 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         limitsValidation.isBlocking ||
         isLockingPrice ||
         pendingSend.isPending
+    const onIncreaseLimits = !isPeriodLimitConstraint(limitsValidation)
+        ? undefined
+        : isBrEligible && limitsValidation.isBlocking
+          ? limitIncreaseFlow.handleInitiate
+          : inAppLimitIncrease.canRequest && limitsValidation.isMantecaUser && mantecaGeo
+            ? () => void openLimitIncrease(mantecaGeo, limitsValidation.isBlocking ? 'cap_block' : 'close_to_limit')
+            : undefined
+    const increaseLimitsLoading = isBrEligible ? limitIncreaseFlow.isLoading : false
+    // over the limit the primary button is the way on (Continue would stay disabled), so the card drops its
+    // link. it never locks a price or sends: it opens support or the limit request
+    const overLimit = overLimitAction(limitsCardProps, !!onIncreaseLimits)
     const withdrawBalance = (usd: number) => {
         setUsdAmount(usd.toFixed(2))
         if (currencyPrice) setCurrencyAmount((usd * currencyPrice.sell).toFixed(2))
@@ -1667,20 +1696,9 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     {limitsCardProps && (
                         <LimitsWarningCard
                             {...limitsCardProps}
-                            onIncreaseLimits={
-                                !isPeriodLimitConstraint(limitsValidation)
-                                    ? undefined
-                                    : isBrEligible && limitsValidation.isBlocking
-                                      ? limitIncreaseFlow.handleInitiate
-                                      : inAppLimitIncrease.canRequest && limitsValidation.isMantecaUser && mantecaGeo
-                                        ? () =>
-                                              void openLimitIncrease(
-                                                  mantecaGeo,
-                                                  limitsValidation.isBlocking ? 'cap_block' : 'close_to_limit'
-                                              )
-                                        : undefined
-                            }
-                            isIncreaseLimitsLoading={isBrEligible ? limitIncreaseFlow.isLoading : false}
+                            showSupportLink={!overLimit && limitsCardProps.showSupportLink}
+                            onIncreaseLimits={overLimit ? undefined : onIncreaseLimits}
+                            isIncreaseLimitsLoading={increaseLimitsLoading}
                         />
                     )}
                     {fundOriginBlockedGeo && (
@@ -1712,16 +1730,24 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                         fromSendFlow={isFromSendFlow}
                         testId="withdraw-manteca-add-money"
                     >
-                        <Button
-                            variant="primary"
-                            shadowSize="4"
-                            onClick={handlePrepareReview}
-                            loading={isLockingPrice}
-                            disabled={continueDisabled}
-                            className="w-full"
-                        >
-                            {tCommon('continue')}
-                        </Button>
+                        {overLimit ? (
+                            <OverLimitButton
+                                action={overLimit}
+                                onIncreaseLimits={onIncreaseLimits}
+                                loading={increaseLimitsLoading}
+                            />
+                        ) : (
+                            <Button
+                                variant="primary"
+                                shadowSize="4"
+                                onClick={handlePrepareReview}
+                                loading={isLockingPrice}
+                                disabled={continueDisabled}
+                                className="w-full"
+                            >
+                                {tCommon('continue')}
+                            </Button>
+                        )}
                     </WithdrawAddMoneyActions>
                     {/* The price lock runs from this step, so its failure shows here.
                         An amount error already shows under the input. */}
@@ -1879,6 +1905,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                             (!!errorMessage &&
                                 errorCode !== 'balanceSettling' &&
                                 errorCode !== 'paymentNotSent' &&
+                                !(errorCode && RETRYABLE_PASSKEY_CODES.has(errorCode)) &&
                                 !requoteFailed) ||
                             isLoading ||
                             isLockingPrice ||
