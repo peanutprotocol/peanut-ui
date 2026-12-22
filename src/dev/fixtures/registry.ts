@@ -2383,6 +2383,7 @@ function accountOpened(offer: ClaimableCorridor, account: DepositAccount, about:
             },
             'POST /users/deposit-accounts': { outcome: 'opened', depositAccount: account },
         },
+        completeResponses: ['POST /users/deposit-accounts'],
         sequences: {
             'GET /users/deposit-accounts': [
                 { depositAccounts: [], claimable: [offer] },

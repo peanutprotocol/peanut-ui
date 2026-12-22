@@ -363,25 +363,30 @@ test('each capture starts before the claim and keeps the opened account on subse
             '-e',
             `
             import adapter from './scripts/screens/adapter.ts'
-            const fixture = 'get-paid-opened-eur'
-            const first = adapter.answerForScreen(fixture)
-            const second = adapter.answerForScreen(fixture)
             const read = async (send) => (await send('/users/deposit-accounts', 'GET')).json()
-            const before = await read(first)
-            const claim = await (await first('/users/deposit-accounts', 'POST')).json()
-            const after = await read(first)
-            console.log('RESULT:' + JSON.stringify({
-                before, claim, after, again: await read(first), fresh: await read(second),
-            }))
+            const results = []
+            for (const variant of ['eur', 'eur-fee', 'usd', 'cop']) {
+                const fixture = 'get-paid-opened-' + variant
+                const first = adapter.answerForScreen(fixture)
+                const second = adapter.answerForScreen(fixture)
+                const before = await read(first)
+                const claim = await (await first('/users/deposit-accounts', 'POST')).json()
+                const after = await read(first)
+                results.push({ before, claim, after, again: await read(first), fresh: await read(second) })
+            }
+            console.log('RESULT:' + JSON.stringify(results))
             `,
         ],
         { encoding: 'utf8' }
     )
-    const { before, claim, after, again, fresh } = JSON.parse(output.split('RESULT:')[1])
-    assert.deepEqual(before.depositAccounts, [])
-    assert.equal(before.claimable[0].method, 'SEPA_EU')
-    assert.equal(claim.outcome, 'opened')
-    assert.deepEqual(after.depositAccounts, [claim.depositAccount])
-    assert.deepEqual(again, after)
-    assert.deepEqual(fresh, before)
+    const results = JSON.parse(output.split('RESULT:')[1])
+    assert.equal(results.length, 4)
+    for (const { before, claim, after, again, fresh } of results) {
+        assert.deepEqual(before.depositAccounts, [])
+        assert.equal(before.claimable.length, 1)
+        assert.equal(claim.outcome, 'opened')
+        assert.deepEqual(after.depositAccounts, [claim.depositAccount])
+        assert.deepEqual(again, after)
+        assert.deepEqual(fresh, before)
+    }
 })
