@@ -736,14 +736,15 @@
             "limitsHeader": "{asset} · {operations}",
             "leftThisMonthRow": "Left this month",
             "leftThisYearRow": "Left this year",
-            "requestHigherLimit": "Request higher limit",
+            "requestHigherLimit": "Increase limits",
+            "increaseFor": "Increase {currency} limit",
             "uploadNewDocument": "Upload new document",
             "increaseUnderReview": "Limit increase under review",
             "increaseAdditionalDocNeeded": "Additional document needed"
         },
         "capNudge": {
             "description": "You've hit your monthly limit. Verify your income to request a higher one.",
-            "cta": "Verify income",
+            "cta": "Increase limits",
             "underReview": "Income verification received. Our team is reviewing your limit.",
             "closeToLimitDescription": "You're close to your limit. Upload proof of funds to request a higher one."
         },
@@ -766,7 +767,8 @@
             "title": "Request a higher limit",
             "intro": "Upload proof of income. Our payments partner reviews your document and sets your new limit.",
             "acceptedTitle": "Accepted documents",
-            "pickerRule": "Up to 8 files (PDF, JPG, PNG, HEIC) — we combine multiple files into one PDF.",
+            "pickerTitle": "Add proof of income",
+            "pickerRule": "PDF, JPG, PNG or HEIC. Up to 8 files.",
             "noteLabel": "Note (optional)",
             "notePlaceholder": "Add context about your income source if needed",
             "noteCounter": "{count} / {max}",
@@ -816,7 +818,7 @@
             "errors": {
                 "invalidFiles": "Please choose valid PDF, JPG, PNG, or HEIC files up to 10 MB each.",
                 "unreadablePdf": "One of the PDF files could not be read or is password-protected. Please upload an unlocked copy.",
-                "mergedTooLarge": "Your combined files exceed the 10 MB limit. Try fewer or smaller files.",
+                "mergedTooLarge": "Your files are too large to send together. Try fewer or smaller files.",
                 "invalidComment": "Please keep your note under 500 characters.",
                 "alreadyInProgress": "You already have a limit increase under review.",
                 "tooManyPending": "Too many pending documents. Please wait for the current review to finish.",
@@ -825,7 +827,7 @@
                 "ineligible": "This account is not eligible for in-app limit increases right now.",
                 "unknown": "We couldn't confirm your upload. Please check your status or try again.",
                 "tooManyFiles": "You can attach up to {max} files.",
-                "heicMultiUnsupported": "Upload one HEIC photo at a time, or use JPG, PNG, or PDF to combine multiple files."
+                "heicMultiUnsupported": "Upload one HEIC photo at a time, or use JPG, PNG, or PDF for several files."
             },
             "loadError": {
                 "title": "Couldn't load your limit details",
@@ -5260,7 +5262,7 @@
             "revokedBody": "Anything sent to them is returned to the sender. Tell anyone who pays you to stop using them, then contact support to have them replaced.",
             "revokedCta": "Contact support",
             "topUpCta": "Add {currency} instead",
-            "achPushOnly": "Send money from your bank or app (push).",
+            "achPushOnly": "Start the transfer from your bank or app. Apps that take money by direct debit cannot use these details.",
             "referenceRequired": "Every transfer needs this reference.",
             "termsToggle": "Limits and fees",
             "residenceCta": "Update residence",

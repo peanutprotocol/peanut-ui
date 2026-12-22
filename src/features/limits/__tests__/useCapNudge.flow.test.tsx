@@ -145,12 +145,12 @@ describe('CapNudgeCard', () => {
         test('shows the raise copy and a tappable CTA', () => {
             render(<CapNudgeCard />)
             expect(screen.getByText(/hit your monthly limit/i)).toBeInTheDocument()
-            expect(screen.getByRole('button', { name: /verify income/i })).toBeEnabled()
+            expect(screen.getByRole('button', { name: /increase limits/i })).toBeEnabled()
         })
 
         test('tapping the CTA starts the source-of-funds flow and opens the SDK', async () => {
             render(<CapNudgeCard />)
-            fireEvent.click(screen.getByRole('button', { name: /verify income/i }))
+            fireEvent.click(screen.getByRole('button', { name: /increase limits/i }))
 
             await waitFor(() => expect(screen.getByTestId('sumsub-sdk')).toBeInTheDocument())
             expect(mockStartKycAction).toHaveBeenCalledWith('sumsub:source_of_funds')
@@ -161,7 +161,7 @@ describe('CapNudgeCard', () => {
             const capture = posthog.capture as jest.Mock
             capture.mockClear()
             render(<CapNudgeCard />)
-            fireEvent.click(screen.getByRole('button', { name: /verify income/i }))
+            fireEvent.click(screen.getByRole('button', { name: /increase limits/i }))
             fireEvent.click(await screen.findByText('sdk-help'))
             expect(capture.mock.calls.filter(([event]) => event === 'control_used')).toEqual([
                 [
@@ -188,7 +188,7 @@ describe('CapNudgeCard', () => {
             )
 
             render(<CapNudgeCard />)
-            const cta = screen.getByRole('button', { name: /verify income/i })
+            const cta = screen.getByRole('button', { name: /increase limits/i })
             // BOTH dispatches inside ONE act, so React has not re-rendered
             // between them. Two `fireEvent.click` calls flush in between, the
             // disabled prop lands, and the second click is swallowed by the
@@ -209,7 +209,7 @@ describe('CapNudgeCard', () => {
         test('a failed start surfaces inline instead of a dead CTA', async () => {
             mockStartKycAction.mockResolvedValue({ error: 'Sumsub is down' })
             render(<CapNudgeCard />)
-            fireEvent.click(screen.getByRole('button', { name: /verify income/i }))
+            fireEvent.click(screen.getByRole('button', { name: /increase limits/i }))
 
             expect(await screen.findByText('Sumsub is down')).toBeInTheDocument()
             expect(screen.queryByTestId('sumsub-sdk')).not.toBeInTheDocument()
@@ -217,11 +217,11 @@ describe('CapNudgeCard', () => {
 
         test('submitting flips to the review state without waiting for the webhook', async () => {
             render(<CapNudgeCard />)
-            fireEvent.click(screen.getByRole('button', { name: /verify income/i }))
+            fireEvent.click(screen.getByRole('button', { name: /increase limits/i }))
             fireEvent.click(await screen.findByText('submit-document'))
 
             expect(await screen.findByText(/reviewing your limit/i)).toBeInTheDocument()
-            expect(screen.queryByRole('button', { name: /verify income/i })).not.toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: /increase limits/i })).not.toBeInTheDocument()
             expect(mockFetchUser).toHaveBeenCalled()
             expect(mockRefetchLimits).toHaveBeenCalled()
         })
@@ -232,7 +232,7 @@ describe('CapNudgeCard', () => {
             // the webhook, and losing that race parks the actionable hint in the
             // user cache for its full staleTime with nothing to correct it.
             render(<CapNudgeCard />)
-            fireEvent.click(screen.getByRole('button', { name: /verify income/i }))
+            fireEvent.click(screen.getByRole('button', { name: /increase limits/i }))
             fireEvent.click(await screen.findByText('submit-document'))
 
             expect(mockMarkSubmitted).toHaveBeenCalled()
@@ -246,7 +246,7 @@ describe('CapNudgeCard', () => {
             jest.useFakeTimers()
             try {
                 render(<CapNudgeCard />)
-                fireEvent.click(screen.getByRole('button', { name: /verify income/i }))
+                fireEvent.click(screen.getByRole('button', { name: /increase limits/i }))
                 await act(async () => {})
                 fireEvent.click(screen.getByText('submit-document'))
 
@@ -266,7 +266,7 @@ describe('CapNudgeCard', () => {
             jest.useFakeTimers()
             try {
                 const { unmount } = render(<CapNudgeCard />)
-                fireEvent.click(screen.getByRole('button', { name: /verify income/i }))
+                fireEvent.click(screen.getByRole('button', { name: /increase limits/i }))
                 await act(async () => {})
                 fireEvent.click(screen.getByText('submit-document'))
                 unmount()
@@ -295,7 +295,7 @@ describe('CapNudgeCard', () => {
             jest.useFakeTimers()
             try {
                 render(<CapNudgeCard />)
-                fireEvent.click(screen.getByRole('button', { name: /verify income/i }))
+                fireEvent.click(screen.getByRole('button', { name: /increase limits/i }))
                 await act(async () => {})
                 fireEvent.click(screen.getByText('submit-document'))
                 expect(screen.getByText(/reviewing your limit/i)).toBeInTheDocument()
@@ -305,7 +305,7 @@ describe('CapNudgeCard', () => {
                     jest.advanceTimersByTime(11 * 60 * 1000)
                 })
 
-                expect(screen.getByRole('button', { name: /verify income/i })).toBeInTheDocument()
+                expect(screen.getByRole('button', { name: /increase limits/i })).toBeInTheDocument()
                 expect(screen.queryByText(/reviewing your limit/i)).not.toBeInTheDocument()
             } finally {
                 jest.useRealTimers()
@@ -316,7 +316,7 @@ describe('CapNudgeCard', () => {
             jest.useFakeTimers()
             try {
                 render(<CapNudgeCard />)
-                fireEvent.click(screen.getByRole('button', { name: /verify income/i }))
+                fireEvent.click(screen.getByRole('button', { name: /increase limits/i }))
                 await act(async () => {})
                 fireEvent.click(screen.getByText('submit-document'))
 
@@ -336,7 +336,7 @@ describe('CapNudgeCard', () => {
 
         test('the suppression survives a remount, so the same upload is not re-offered', async () => {
             const { unmount } = render(<CapNudgeCard />)
-            fireEvent.click(screen.getByRole('button', { name: /verify income/i }))
+            fireEvent.click(screen.getByRole('button', { name: /increase limits/i }))
             fireEvent.click(await screen.findByText('submit-document'))
             await screen.findByText(/reviewing your limit/i)
             unmount()
@@ -344,7 +344,7 @@ describe('CapNudgeCard', () => {
             // The backend still says `raise` — the webhook has not landed yet.
             render(<CapNudgeCard />)
             expect(await screen.findByText(/reviewing your limit/i)).toBeInTheDocument()
-            expect(screen.queryByRole('button', { name: /verify income/i })).not.toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: /increase limits/i })).not.toBeInTheDocument()
         })
 
         test('a stale local submission ages out and the upload is offered again', async () => {
@@ -354,7 +354,7 @@ describe('CapNudgeCard', () => {
             mockPrefs = { capNudgeSubmittedAt: new Date(Date.now() - 60 * 60 * 1000).toISOString() }
 
             render(<CapNudgeCard />)
-            expect(await screen.findByRole('button', { name: /verify income/i })).toBeInTheDocument()
+            expect(await screen.findByRole('button', { name: /increase limits/i })).toBeInTheDocument()
             // and the dead marker is cleared, not left to shadow a later block
             expect(mockUpdatePrefs).toHaveBeenCalledWith('user-1', { capNudgeSubmittedAt: undefined })
         })
@@ -383,7 +383,7 @@ describe('CapNudgeCard', () => {
         test('does not re-ask for the document, and claims no raise', () => {
             render(<CapNudgeCard />)
             expect(screen.queryByText(/hit your monthly limit/i)).not.toBeInTheDocument()
-            expect(screen.queryByText(/verify income/i)).not.toBeInTheDocument()
+            expect(screen.queryByText(/increase limits/i)).not.toBeInTheDocument()
             expect(screen.queryByTestId('sumsub-sdk')).not.toBeInTheDocument()
         })
     })
@@ -395,6 +395,6 @@ describe('CapNudgeCard', () => {
         ]
         mockNextActions = [reviewAction, raiseAction]
         render(<CapNudgeCard />)
-        expect(screen.getByRole('button', { name: /verify income/i })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /increase limits/i })).toBeInTheDocument()
     })
 })
