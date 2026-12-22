@@ -408,3 +408,21 @@ describe('withdraw-ars and withdraw-pix add-money fixtures', () => {
         expect(addMoneyGapUsd(targetUsd, spendableUsd())).toBe(0)
     })
 })
+
+// "I've sent the transfer" closes the drawer; the step under it already shows the note while the drawer slides out
+describe('bank-sent views', () => {
+    const views = Object.entries(FIXTURES)
+        .filter(([name]) => name.endsWith('-add-money-bank-sent'))
+        .flatMap(([, fixture]) => fixture.views ?? [])
+
+    it.each(views.map((view) => [view.id, view.expectSelector!]))(
+        '%s waits for the drawer to leave',
+        (id, selector) => {
+            const note = `<div data-testid="${id.replace(/-view$/, '')}"></div>`
+            document.body.innerHTML = `${note}<div data-vaul-drawer data-state="closed"></div>`
+            expect(document.querySelector(selector)).toBeNull()
+            document.body.innerHTML = note
+            expect(document.querySelector(selector)).not.toBeNull()
+        }
+    )
+})

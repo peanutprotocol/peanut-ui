@@ -1248,7 +1248,8 @@ const OPEN_CANCEL_DEPOSIT_CONFIRM = {
         { clickSelector: '[data-testid="more-actions-trigger"]' },
         { clickSelector: '[data-testid="more-action-cancel"]' },
     ],
-    expectSelector: '[data-testid="cancel-deposit-confirm"]',
+    // the menu that opened it slides out behind the confirm: frozen there, it darkens the picture
+    expectSelector: 'body:not(:has([data-vaul-drawer][data-state="closed"])) [data-testid="cancel-deposit-confirm"]',
 }
 
 // A PIX-key payment the payer looked up first (TASK-23198): the API sends the
@@ -3244,6 +3245,8 @@ const SEND_ADD_MONEY_ROUTE = '/send?recipient=alice&amount=10'
 // Send a link, the same $10 short by $6.80
 const SEND_LINK_ADD_MONEY_ROUTE = '/send?view=link&amount=10'
 const OPEN_DRAWER = '[role="dialog"][data-state="open"]'
+// A closing drawer stays on the page until its animation ends, over a step that already counts as in view.
+const DRAWER_GONE = 'body:not(:has([data-vaul-drawer]))'
 const sendAddMoney = (
     about: string,
     user: Record<string, unknown>,
@@ -3325,7 +3328,7 @@ const SEND_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     flow: 'Send',
                     route: SEND_ADD_MONEY_ROUTE,
                     clickTestIds: ['send-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    expectSelector: '[data-testid="send-add-money-bank-sent"]',
+                    expectSelector: `${DRAWER_GONE} [data-testid="send-add-money-bank-sent"]`,
                 },
             ],
         }
@@ -3384,7 +3387,7 @@ const SEND_LINK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     flow: 'Send',
                     route: SEND_LINK_ADD_MONEY_ROUTE,
                     clickTestIds: ['send-link-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    expectSelector: '[data-testid="send-link-add-money-bank-sent"]',
+                    expectSelector: `${DRAWER_GONE} [data-testid="send-link-add-money-bank-sent"]`,
                 },
             ],
         }
@@ -3480,7 +3483,7 @@ const QR_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     'qr-pay-add-money-bank-sent-view',
                     'QR pay: the bank transfer on its way, back on the payment',
                     ['qr-pay-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    '[data-testid="qr-pay-add-money-bank-sent"]'
+                    `${DRAWER_GONE} [data-testid="qr-pay-add-money-bank-sent"]`
                 ),
             ],
         }
@@ -3601,7 +3604,7 @@ const REQUEST_PAY_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     flow: 'Pay a request',
                     route: REQUEST_PAY_ADD_MONEY_ROUTE,
                     clickTestIds: ['request-pay-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    expectSelector: '[data-testid="request-pay-add-money-bank-sent"]',
+                    expectSelector: `${DRAWER_GONE} [data-testid="request-pay-add-money-bank-sent"]`,
                 },
             ],
         }
@@ -3686,7 +3689,7 @@ const POT_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     'pot-add-money-bank-sent-view',
                     'Pot: the bank transfer on its way, back on the pot',
                     ['pot-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    '[data-testid="pot-add-money-bank-sent"]'
+                    `${DRAWER_GONE} [data-testid="pot-add-money-bank-sent"]`
                 ),
             ],
         }
@@ -3779,7 +3782,7 @@ const WITHDRAW_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     flow: 'Withdraw',
                     route: WITHDRAW_ADD_MONEY_ROUTE,
                     clickTestIds: ['withdraw-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    expectSelector: '[data-testid="withdraw-add-money-bank-sent"]',
+                    expectSelector: `${DRAWER_GONE} [data-testid="withdraw-add-money-bank-sent"]`,
                 },
             ],
         },
@@ -3864,7 +3867,7 @@ const WITHDRAW_BANK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     flow: 'Withdraw',
                     route: WITHDRAW_BANK_ADD_MONEY_ROUTE,
                     clickTestIds: ['withdraw-bank-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    expectSelector: '[data-testid="withdraw-bank-add-money-bank-sent"]',
+                    expectSelector: `${DRAWER_GONE} [data-testid="withdraw-bank-add-money-bank-sent"]`,
                 },
             ],
         }
