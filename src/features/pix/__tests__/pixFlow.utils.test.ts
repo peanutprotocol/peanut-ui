@@ -145,6 +145,7 @@ describe('pixWithdrawRefusalKey', () => {
         expect(pixWithdrawRefusalKey('PIX_QUOTE_CHANGED')).toBe('withdraw.errors.quoteChanged')
         expect(pixWithdrawRefusalKey('PIX_MIN_AMOUNT')).toBe('minimum')
         expect(pixWithdrawRefusalKey('PROVIDER_REJECTED')).toBe('providerRejected')
+        expect(pixWithdrawRefusalKey('WITHDRAWAL_SIGNATURE_REJECTED')).toBe('cardAuthorizationFailed')
         expect(pixWithdrawRefusalKey('PROVIDER_UNAVAILABLE')).toBe('unavailable')
         expect(pixWithdrawRefusalKey(undefined)).toBe('unavailable')
     })

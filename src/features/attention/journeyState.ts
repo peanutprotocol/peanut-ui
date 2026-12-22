@@ -38,8 +38,9 @@ import { closeRefusedCorridors } from '@/features/deposit-accounts/reportClosure
 import type { FeatureReport, RailCapability } from '@/types/capabilities'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { pointsApi } from '@/services/points'
+import { REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
 import { inviteTriggerFact } from '@/features/rewards/v3/inviteTrigger'
-import { rewardsWaitingUsd } from '@/features/rewards/v3/rewardsView'
+import { rewardsOfferStopped, rewardsWaitingUsd } from '@/features/rewards/v3/rewardsView'
 import { rewardsQueryOptions } from '@/features/rewards/v3/useRewards'
 import { useRewardsV3ScreenFrom } from '@/features/rewards/v3/useRewardsV3Screen'
 import type { HistoryEntry } from '@/utils/history.utils'
@@ -240,6 +241,8 @@ export interface JourneyInputs {
     hasEmail: boolean
     hasFullName: boolean
     rewardsPendingUsd: number | undefined
+    myFriendOffer?: JourneyState['myFriendOffer']
+    rewardsOfferStopped?: boolean
     referralInviteTrigger?: JourneyState['referralInviteTrigger']
     serverLedger: unknown
     arrival: JourneyState['arrival']
@@ -319,6 +322,8 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
         hasEmail: input.hasEmail,
         hasFullName: input.hasFullName,
         rewardsPendingUsd: input.rewardsPendingUsd,
+        rewardsOfferStopped: input.rewardsOfferStopped ?? false,
+        myFriendOffer: input.rewardsOfferStopped ? null : (input.myFriendOffer ?? null),
         referralInviteTrigger: input.referralInviteTrigger,
         serverLedger: input.serverLedger,
         arrival: input.arrival,
@@ -651,6 +656,15 @@ export function useJourneyState(): JourneyState {
                         rewardsV3On,
                         cashStatus.isError ? 0 : cashStatus.data?.data?.rewards?.pendingUsd
                     ),
+                    rewardsOfferStopped: rewardsOfferStopped(
+                        rewardsV3.data?.offerStopped ?? false,
+                        REFERRAL_V3_OFFER_STOPPED
+                    ),
+                    myFriendOffer:
+                        rewardsV3On &&
+                        !rewardsOfferStopped(rewardsV3.data?.offerStopped ?? false, REFERRAL_V3_OFFER_STOPPED)
+                            ? (rewardsV3.data?.myFriendOffer ?? null)
+                            : null,
                     referralInviteTrigger,
                     serverLedger: user?.attention,
                     arrival: !arrivalChecked ? 'unknown' : arrival ? 'raised' : 'none',

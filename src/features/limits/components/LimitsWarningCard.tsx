@@ -109,7 +109,9 @@ export default function LimitsWarningCard({
 
     return type === 'error' ? (
         <div role="alert" className={className}>
-            <CenteredStatusCard title={heading}>{content}</CenteredStatusCard>
+            <CenteredStatusCard title={heading} mascot={false}>
+                {content}
+            </CenteredStatusCard>
         </div>
     ) : (
         <Callout priority="attention" hideIcon title={heading} className={className}>

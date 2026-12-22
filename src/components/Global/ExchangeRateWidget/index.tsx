@@ -195,13 +195,22 @@ const ExchangeRateWidget: FC<IExchangeRateWidgetProps> = ({
         setIsEditingDestination(false)
         skipNextDebounceSyncRef.current = true
         // Use the displayed amount as the new source so post-swap values match
-        // what the user saw in "Recipient Gets" before swapping.
-        const newAmount =
-            typeof destinationAmount === 'number' && destinationAmount > 0
-                ? Math.round(destinationAmount * 100) / 100
-                : undefined
+        // what the user saw in "Recipient Gets" before swapping. An amount that
+        // rounds to zero is no amount: a 0 in the top field would empty both.
+        const shownAmount = typeof destinationAmount === 'number' ? Math.round(destinationAmount * 100) / 100 : 0
+        const newAmount = shownAmount > 0 ? shownAmount : undefined
+        // The amount now lives in the top field, so that is the edited one. Otherwise the hook
+        // recalculates the top from the old bottom figure when the new rate lands.
+        handleSourceAmountChange(newAmount ?? sourceAmount)
         updateUrlParams({ from: destinationCurrency, to: sourceCurrency, amount: newAmount })
-    }, [sourceCurrency, destinationCurrency, destinationAmount, updateUrlParams])
+    }, [
+        sourceCurrency,
+        destinationCurrency,
+        sourceAmount,
+        destinationAmount,
+        handleSourceAmountChange,
+        updateUrlParams,
+    ])
 
     // clear swapping state once exchange rate hook finishes recalculating
     useEffect(() => {
@@ -303,7 +312,7 @@ const ExchangeRateWidget: FC<IExchangeRateWidgetProps> = ({
                         label={l.selectCurrency}
                         // excludeCurrencies={[destinationCurrency]}
                         trigger={
-                            <button className="flex w-20 items-center gap-2">
+                            <button className="flex w-20 items-center gap-2 text-body-m-semibold">
                                 <Image
                                     src={getFlagUrl(sourceCurrencyFlag)}
                                     alt={`${sourceCurrencyFlag} flag`}
@@ -360,7 +369,7 @@ const ExchangeRateWidget: FC<IExchangeRateWidgetProps> = ({
                         setSelectedCurrency={setDestinationCurrency}
                         label={l.selectCurrency}
                         trigger={
-                            <button className="flex w-20 items-center gap-2">
+                            <button className="flex w-20 items-center gap-2 text-body-m-semibold">
                                 <Image
                                     src={getFlagUrl(destinationCurrencyFlag)}
                                     alt={`${destinationCurrencyFlag} flag`}

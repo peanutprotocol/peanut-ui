@@ -12,4 +12,14 @@ describe('useQrFailureCopy', () => {
         expect(result.current.scanFailureCopy[QR_INIT_CODE.PIX_RESIDENCE]).toBe(en.pix.payResidence)
         expect(result.current.scanFailureCopy[QR_INIT_CODE.PIX_RESIDENCE]).not.toBe(en.brazilPause.body)
     })
+
+    it.each([
+        ['a refused amount, no upload', false, false, en.errors.mantecaFundOriginRequired],
+        ['a refused amount, upload offered', false, true, en.errors.mantecaFundOriginRequired],
+        ['a refused account, no upload', true, false, en.errors.providerRejected],
+        ['a refused account, upload offered', true, true, en.limits.increaseDrawer.allOperationsBlockedError],
+    ])('words a fund-origin refusal: %s', (_case, allOperationsBlocked, canRequestLimitIncrease, copy) => {
+        const { result } = renderHook(() => useQrFailureCopy('PIX', 'Pix'), { wrapper: IntlWrapper })
+        expect(result.current.fundOriginCopy({ allOperationsBlocked, canRequestLimitIncrease })).toBe(copy)
+    })
 })

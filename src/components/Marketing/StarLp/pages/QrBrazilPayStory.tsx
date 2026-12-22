@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { motion, MotionConfig } from 'framer-motion'
 import { PhoneFrame } from '@/components/Marketing/StarLp/PhoneFrame'
 import { ShopLockScreen } from '@/components/Marketing/StarLp/ShopLockScreen'
+import { useFreshStarLpFxRate } from '@/components/Marketing/StarLp/useFreshStarLpFx'
 import { useStoryStep } from '@/components/Marketing/StarLp/useStoryStep'
 import { STAR_LP_SPRING } from '@/components/Marketing/StarLp/starLp.consts'
 import { QrBrazilAppLink } from './QrBrazilAppLink'
@@ -26,7 +27,8 @@ const SHOP_BUZZ = { x: 0, rotate: [3, -3, 5, -1, 3], opacity: 1 }
  * from the top and buzzes the phone as it lands. A tap on your phone opens
  * signup; a tap anywhere else on the story shows the rest at once.
  */
-export function QrBrazilPayStory({ usdBrl }: QrBrazilPayStoryProps) {
+export function QrBrazilPayStory({ usdBrl: serverUsdBrl }: QrBrazilPayStoryProps) {
+    const usdBrl = useFreshStarLpFxRate(serverUsdBrl)
     const { ref, step, complete } = useStoryStep(3, STEP_MS)
     const [landed, setLanded] = useState(false)
     const usd = usdBrl ? `, about USD ${qrBrazilUsdFor(QR_BRAZIL_AMOUNT_BRL, usdBrl.rate)}` : ''

@@ -7,7 +7,6 @@ import { twMerge } from '@/utils/tw'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { RequestBankTransferCard } from '@/features/deposit-accounts/components/RequestBankTransferCard'
 import Card from '@/components/Global/Card'
-import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
 import { getBankAccountCountryCode } from '@/constants/countryCurrencyMapping'
@@ -52,6 +51,7 @@ export const TransactionDetailsReceipt = ({
     isPublic = false,
     showPublicIssuer = false,
     isActive = true,
+    isLinkLookupPending = false,
 }: {
     transaction: TransactionDetails | null
     onClose?: () => void
@@ -67,6 +67,8 @@ export const TransactionDetailsReceipt = ({
     showPublicIssuer?: boolean
     /** the drawer becomes inactive before its closing animation unmounts it. */
     isActive?: boolean
+    /** the page has not read yet whether this device holds a sent link's password. */
+    isLinkLookupPending?: boolean
 }) => {
     const t = useAppTranslations('transaction')
     const tRequest = useAppTranslations('request')
@@ -341,18 +343,15 @@ export const TransactionDetailsReceipt = ({
                 LocalRailNudge already fires. */}
             {!isPublic && <CardUsdAbroadNotice transaction={transaction} />}
 
-            {/* CTA zone (board): QR for shareable pending links/requests sits
-                with the CTAs, not above the head. */}
-            {shouldShowQrShare && transaction.extraDataForDrawer?.link && (
-                <QRCodeWrapper url={transaction.extraDataForDrawer.link} />
-            )}
-
+            {/* CTA zone (board): the QR of a shareable pending link or request
+                sits with the CTAs, not above the head, so ReceiptActions owns it. */}
             <ReceiptActions
                 transaction={transaction}
                 vm={vm}
                 isPublic={isPublic}
                 amountDisplay={amountDisplay}
                 shouldShowQrShare={shouldShowQrShare}
+                isLinkLookupPending={isLinkLookupPending}
                 isLoading={isLoading}
                 setIsLoading={setIsLoading}
                 onClose={onClose}
