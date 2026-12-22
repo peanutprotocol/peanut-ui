@@ -46,13 +46,15 @@ export function RewardsCircleScreen() {
     const me = useSelfPerson()
     const onBack = useSafeBack('/rewards/friends')
     const [listOpen, setListOpen] = useState(false)
-    const [friend, setFriend] = useState<InvitedFriend | null>(null)
+    const [friendId, setFriendId] = useState<string | null>(null)
     const panZoom = usePanZoom()
     const { query, noUser, retry } = useRewards({ refresh: true })
     const { data, isPending, isError } = query
 
     if (isError || noUser) return <RewardsLoadFailed title={t('yourCircle')} onPrev={onBack} onRetry={retry} />
     if (isPending) return <Loading variant="mascot" />
+    // the id, not the friend: a refresh under an open sheet must reach it (a closed account loses its link)
+    const friend = data.friends.find((f) => f.id === friendId) ?? null
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
     // no next step on a friend until money is on for this user, like a stopped offer
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED) || !offerLive
@@ -64,7 +66,7 @@ export function RewardsCircleScreen() {
     // a row of the list opens the friend sheet in its place, so two sheets never stack
     const openFriend = (selected: InvitedFriend) => {
         setListOpen(false)
-        setFriend(selected)
+        setFriendId(selected.id)
     }
 
     return (
@@ -94,7 +96,7 @@ export function RewardsCircleScreen() {
                                         me={me}
                                         showMoney={showMoney}
                                         offerStopped={offerStopped}
-                                        onSelect={setFriend}
+                                        onSelect={(selected) => setFriendId(selected.id)}
                                         fit
                                     />
                                 </div>
@@ -143,7 +145,7 @@ export function RewardsCircleScreen() {
                 totals={friend ? friendRewardTotals(friend.id, data.rewards) : null}
                 showMoney={showMoney}
                 offerStopped={offerStopped}
-                onClose={() => setFriend(null)}
+                onClose={() => setFriendId(null)}
             />
         </PageContainer>
     )

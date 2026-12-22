@@ -22,7 +22,6 @@ import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { personFrom } from '@/lib/person/person'
-import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
 import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
@@ -73,7 +72,7 @@ export function RewardsV3Screen() {
     const onBack = useSafeBack('/home')
     const [inviteOpen, setInviteOpen] = useState(false)
     const [historyOpen, setHistoryOpen] = useState(false)
-    const [friend, setFriend] = useState<InvitedFriend | null>(null)
+    const [friendId, setFriendId] = useState<string | null>(null)
     const [howItWorksOpen, setHowItWorksOpen] = useState(false)
     const [seasonOpen, setSeasonOpen] = useState(false)
     const [notApprovedUsd, setNotApprovedUsd] = useState<number | null>(null)
@@ -86,6 +85,8 @@ export function RewardsV3Screen() {
     if (isError || noUser) return <RewardsLoadFailed title={t('title')} onPrev={onBack} onRetry={retry} />
     if (isPending) return <Loading variant="mascot" />
 
+    // the id, not the friend: a refresh under an open sheet must reach it (a closed account loses its link)
+    const friend = data.friends.find((f) => f.id === friendId) ?? null
     const expiry = balanceExpiry(data.balance)
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED)
     const rows = rewardHistoryRows(data.rewards, data.friends, data.paybacks)
@@ -241,7 +242,7 @@ export function RewardsV3Screen() {
                                 friends={data.friends.slice(0, REWARDS_FRIENDS_PREVIEW)}
                                 showMoney={showMoney}
                                 offerStopped={noSteps}
-                                onSelect={setFriend}
+                                onSelect={(selected) => setFriendId(selected.id)}
                             />
                         </Section>
                     )}
@@ -253,7 +254,7 @@ export function RewardsV3Screen() {
                 totals={friend ? friendRewardTotals(friend.id, data.rewards) : null}
                 showMoney={showMoney}
                 offerStopped={noSteps}
-                onClose={() => setFriend(null)}
+                onClose={() => setFriendId(null)}
             />
             {showMoney && (
                 <>

@@ -1,7 +1,7 @@
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createEvent, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import type { RewardsResponse } from '@/services/rewards'
 import en from '@/i18n/app/messages/en.json'
@@ -424,6 +424,29 @@ describe('circle of friends on /rewards/friends', () => {
         fireEvent.click(await screen.findByTestId('rewards-circle-friend-sam'))
         fireEvent.click(within(await screen.findByTestId('rewards-friend-sheet')).getByTestId('rewards-friend-profile'))
         expect(mockPush.mock.calls.map(([path]) => path)).toEqual(opened)
+    })
+
+    // the routes paint the cached answer first, so a sheet can be open when the refresh reports the closure
+    it.each([
+        ['/rewards', RewardsRoute, 'rewards-friend-sam'],
+        ['/rewards/friends', RewardsFriendsRoute, 'rewards-friend-sam'],
+        ['/rewards/friends/circle', RewardsCircleRoute, 'rewards-circle-friend-sam'],
+    ])('%s: an open sheet follows a refresh that reports the account closed', async (_route, Route, friendId) => {
+        const cache = client()
+        mockGetRewards.mockResolvedValue(REWARDS_EXAMPLE)
+        renderWithIntl(
+            <QueryClientProvider client={cache}>
+                <Route />
+            </QueryClientProvider>
+        )
+        fireEvent.click(await screen.findByTestId(friendId))
+        const sheet = await screen.findByTestId('rewards-friend-sheet')
+        const friends = REWARDS_EXAMPLE.friends.map((f) => (f.handle === 'sam' ? { ...f, profileAvailable: false } : f))
+        mockGetRewards.mockResolvedValue({ ...REWARDS_EXAMPLE, friends })
+        await act(() => cache.refetchQueries())
+        expect(await within(sheet).findByText('This account is closed')).toBeInTheDocument()
+        fireEvent.click(within(sheet).getByTestId('rewards-friend-profile'))
+        expect(mockPush).not.toHaveBeenCalled()
     })
 
     it('with 220 friends says how many the circle shows, 8px under it, and titles the full list', async () => {

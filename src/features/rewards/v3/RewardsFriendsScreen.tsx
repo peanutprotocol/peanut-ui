@@ -15,7 +15,6 @@ import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { useSelfPerson } from '@/lib/person/useSelfPerson'
-import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { CircleGraph } from './CircleGraph'
 import { CircleNewest } from './CircleNewest'
@@ -42,12 +41,14 @@ export function RewardsFriendsScreen() {
     const me = useSelfPerson()
     // a deep link has no rewards entry in history to go back to
     const onBack = useSafeBack('/rewards')
-    const [friend, setFriend] = useState<InvitedFriend | null>(null)
+    const [friendId, setFriendId] = useState<string | null>(null)
     const { query, noUser, retry } = useRewards({ refresh: true })
     const { data, isPending, isError } = query
 
     if (isError || noUser) return <RewardsLoadFailed title={t('peopleInvited')} onPrev={onBack} onRetry={retry} />
     if (isPending) return <Loading variant="mascot" />
+    // the id, not the friend: a refresh under an open sheet must reach it (a closed account loses its link)
+    const friend = data.friends.find((f) => f.id === friendId) ?? null
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
     // no next step on a friend until money is on for this user, like a stopped offer
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED) || !offerLive
@@ -78,7 +79,7 @@ export function RewardsFriendsScreen() {
                                     me={me}
                                     showMoney={showMoney}
                                     offerStopped={offerStopped}
-                                    onSelect={setFriend}
+                                    onSelect={(selected) => setFriendId(selected.id)}
                                     className="h-64"
                                 />
                                 <Button
@@ -99,7 +100,7 @@ export function RewardsFriendsScreen() {
                                 friends={data.friends}
                                 showMoney={showMoney}
                                 offerStopped={offerStopped}
-                                onSelect={setFriend}
+                                onSelect={(selected) => setFriendId(selected.id)}
                             />
                         </Section>
                     </div>
@@ -110,7 +111,7 @@ export function RewardsFriendsScreen() {
                 totals={friend ? friendRewardTotals(friend.id, data.rewards) : null}
                 showMoney={showMoney}
                 offerStopped={offerStopped}
-                onClose={() => setFriend(null)}
+                onClose={() => setFriendId(null)}
             />
         </PageContainer>
     )
