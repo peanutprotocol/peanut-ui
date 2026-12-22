@@ -1,6 +1,6 @@
 {
     "source": "peanut-api-ts/src/attention/catalogue.ts",
-    "sourceDigest": "e9f32788d4c0c47d52ea614ff1d992482091c9705d877321579413a23f41a925",
+    "sourceDigest": "b7b1d5cc567e13118b71802322526bbf4ca2ff390ef25e7ebde6779e8fe59b1b",
     "catalogueVersion": 1,
     "settings": {
         "settleMs": 4000,
@@ -197,7 +197,7 @@
             "surfaces": ["zone"],
             "policy": { "interrupt": "session" },
             "analyticsKey": "next_payment",
-            "emailMappings": [{ "prefix": "lifecycle.win_back_" }]
+            "emailMappings": []
         },
         {
             "id": "share-bank-details",
