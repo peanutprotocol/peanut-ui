@@ -18,6 +18,7 @@ import { useSupportClientContext } from '@/hooks/useSupportClientContext'
 import { useCrispUserData } from '@/hooks/useCrispUserData'
 import { RAIN_CARD_OVERVIEW_QUERY_KEY } from '@/hooks/useRainCardOverview'
 import { AccountType } from '@/interfaces/interfaces'
+import { supportSessionFields } from '@/utils/crisp'
 
 jest.mock('@/context/authContext', () => ({ useAuth: jest.fn() }))
 jest.mock('@/hooks/useSupportClientContext', () => ({ useSupportClientContext: jest.fn() }))
@@ -123,6 +124,35 @@ describe('useCrispUserData', () => {
                 .findAll()
                 .every((query) => query.state.fetchStatus === 'idle')
         ).toBe(true)
+    })
+
+    it.each([
+        ['shows the id on the profile', { mantecaUserId: 'manteca-user-1' }, 'manteca-user-1'],
+        ['is empty when the profile holds null', { mantecaUserId: null }, ''],
+        ['is empty when the API sends no id', {}, ''],
+    ])('the Manteca user id row %s', (_name, profile, row) => {
+        mockUseAuth.mockReturnValue({
+            username: 'glorfindel',
+            userId: 'user-1',
+            user: { user: { userId: 'user-1', ...profile }, accounts: [] },
+        } as unknown as ReturnType<typeof useAuth>)
+
+        const { result } = renderHook(() => useCrispUserData(), { wrapper: wrapper(client) })
+
+        expect(result.current.mantecaUserId).toBe(row || undefined)
+        expect(supportSessionFields(result.current)).toContainEqual(['manteca_user_id', row])
+    })
+
+    it('has no Manteca user id for a signed-out visitor', () => {
+        mockUseAuth.mockReturnValue({
+            username: undefined,
+            userId: undefined,
+            user: null,
+        } as unknown as ReturnType<typeof useAuth>)
+
+        const { result } = renderHook(() => useCrispUserData(), { wrapper: wrapper(client) })
+
+        expect(result.current.mantecaUserId).toBeUndefined()
     })
 
     // The segment means "has a card application", held card or not, as before the served card state.
