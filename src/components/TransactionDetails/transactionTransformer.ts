@@ -471,13 +471,14 @@ export interface TransactionDetails {
         returnedBeforeConversion?: true
         /** Why the bank sent the deposit back; picks the receipt's reason line. */
         returnReasonCode?: DepositReturnReasonCode
-        /** A bank deposit that never reaches the balance — a bank's
-         *  verification micro-deposit, or one under the rail minimum. */
-        depositKind?: 'verification' | 'below_minimum'
+        /** A bank deposit with no credit of its own: a bank's verification
+         *  micro-deposit, one under the rail minimum, or one a later deposit's
+         *  credit includes. */
+        depositKind?: 'verification' | 'below_minimum' | 'added_to_next_deposit'
         /** The exact amount the bank sent ("$0.07", "€0.05"), shown instead
-         *  of the converted USD amount on those two kinds. */
+         *  of the converted USD amount on those kinds. */
         depositAmountDisplay?: string
-        /** `below_minimum` only: the rail minimum, e.g. "€1". */
+        /** Both below-minimum kinds: the rail minimum, e.g. "€1". */
         minimumAmountDisplay?: string
         /** The reference we sent out on a fiat payout — the user's own text
          *  when they typed one, otherwise the default our payment partner
@@ -668,7 +669,10 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
     // money goes back to the sender and never reaches the balance.
     const wireDepositKind = entry.extraData?.depositKind
     const depositKind =
-        direction === 'bank_deposit' && (wireDepositKind === 'verification' || wireDepositKind === 'below_minimum')
+        direction === 'bank_deposit' &&
+        (wireDepositKind === 'verification' ||
+            wireDepositKind === 'below_minimum' ||
+            wireDepositKind === 'added_to_next_deposit')
             ? wireDepositKind
             : undefined
     if (depositKind === 'verification') {
@@ -683,13 +687,17 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             ? formatBankAmount(entry.extraData.depositAmount, depositCurrency)
             : undefined
     const minimumAmountDisplay =
-        depositKind === 'below_minimum' && depositCurrency && entry.extraData?.minimumAmount
+        depositKind && depositKind !== 'verification' && depositCurrency && entry.extraData?.minimumAmount
             ? formatBankAmount(entry.extraData.minimumAmount, depositCurrency)
             : undefined
 
     // Strategy uiStatus wins (e.g. SEND_LINK BOTH → 'cancelled'); otherwise
     // map raw entry.status via the shared helper.
     if (!strategyOverrodeUiStatus) uiStatus = mapEntryStatusToUiStatus(entry, direction)
+    // The wire status is CANCELLED because the later deposit holds the credit,
+    // but the user did get this money (TASK-25496).
+    const isAddedToNextDeposit = depositKind === 'added_to_next_deposit'
+    if (isAddedToNextDeposit) uiStatus = 'completed'
 
     // A deposit whose refund is on its way back to the payer. The intent stays
     // non-terminal on purpose, so the status alone reads as an ordinary deposit
@@ -996,7 +1004,7 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
                 : undefined,
         claimedAt: entry.claimedAt,
         createdAt: entry.createdAt,
-        completedAt: entry.completedAt,
+        completedAt: isAddedToNextDeposit ? entry.cancelledAt : entry.completedAt,
         haveSentMoneyToUser: entry.extraData?.haveSentMoneyToUser as boolean,
         isRequestPotLink: entry.isRequestLink,
         requestPotPayments: entry.charges,

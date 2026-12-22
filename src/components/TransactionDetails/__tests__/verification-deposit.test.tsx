@@ -1,7 +1,7 @@
 /**
- * TASK-23245: a bank's verification micro-deposit and a deposit under the rail
- * minimum never reach the balance. The row and the receipt show the exact
- * amount the bank sent, and a verification deposit is never struck through.
+ * TASK-23245, TASK-25496: a bank's verification micro-deposit never reaches the
+ * balance, and a deposit under the rail minimum reaches it with a later one. The
+ * row and the receipt show the exact amount the bank sent, never struck through.
  * Each case starts from a wire entry and goes through the real transformer.
  */
 import React from 'react'
@@ -63,6 +63,14 @@ const belowMinimum = deposit(EHistoryStatus.PAYMENT_SUBMITTED, {
     minimumAmount: '1',
 })
 
+// The API closes it as cancelled: the later deposit holds the credit.
+const addedToNext = deposit(EHistoryStatus.CANCELED, {
+    depositKind: 'added_to_next_deposit',
+    depositAmount: '0.05',
+    depositCurrency: 'EUR',
+    minimumAmount: '1',
+})
+
 const renderRow = (tx: TransactionDetails) =>
     render(
         <TransactionCard
@@ -103,6 +111,12 @@ describe('history row', () => {
         expect(screen.getByText('€0.05')).toBeInTheDocument()
         expect(screen.queryByText(/\$0\.0/)).not.toBeInTheDocument()
     })
+
+    it('shows a small deposit added to the next one as done: native amount, unsigned, not struck', () => {
+        renderRow(addedToNext)
+        expect(screen.getByText('€0.05')).not.toHaveClass('line-through')
+        expect(screen.queryByText('Cancelled')).not.toBeInTheDocument()
+    })
 })
 
 describe('receipt', () => {
@@ -116,16 +130,32 @@ describe('receipt', () => {
         expect(screen.queryByText('Cancelled')).not.toBeInTheDocument()
     })
 
-    it('says a deposit under the minimum can neither be added nor returned, with the rail minimum', () => {
+    it('says a deposit under the minimum is added with the next one, with the rail minimum', () => {
         renderReceipt(belowMinimum)
         expect(screen.getByRole('heading', { name: '€0.05' })).toBeInTheDocument()
         expect(
-            screen.getByText("This deposit was below the €1 minimum, so it can't be added or returned.")
+            screen.getByText(
+                "This deposit was below the €1 minimum, so it's not in your balance yet. We'll add it with your next deposit of €1 or more."
+            )
         ).toBeInTheDocument()
     })
 
-    it('offers no PDF, share or public link for a verification deposit', () => {
-        const { result } = renderHook(() => useReceiptViewModel(verification, { isPublic: false, surface: 'drawer' }))
+    it('says a small deposit was added with the next one, with no badge, like any completed receipt', () => {
+        renderReceipt(addedToNext)
+        expect(screen.getByRole('heading', { name: '€0.05' })).not.toHaveClass('line-through')
+        expect(
+            screen.getByText(
+                'This deposit was below the €1 minimum, so it was added to your balance with your next deposit.'
+            )
+        ).toBeInTheDocument()
+        expect(screen.queryByText('Cancelled')).not.toBeInTheDocument()
+    })
+
+    it.each([
+        ['a verification deposit', verification],
+        ['a small deposit added to the next one', addedToNext],
+    ])('offers no PDF, share or public link for %s', (_name, tx) => {
+        const { result } = renderHook(() => useReceiptViewModel(tx, { isPublic: false, surface: 'drawer' }))
         expect(result.current.shouldShowShareReceipt).toBe(false)
         expect(result.current.shouldShowDownloadPdf).toBe(false)
     })

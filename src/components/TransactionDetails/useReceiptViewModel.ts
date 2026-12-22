@@ -341,6 +341,8 @@ export function useReceiptViewModel(
             // a verification deposit only confirms an account elsewhere: no
             // PDF, no share and no public link (TASK-23245)
             transaction.extraDataForDrawer?.depositKind !== 'verification' &&
+            // the receipt of the later deposit already states this money
+            transaction.extraDataForDrawer?.depositKind !== 'added_to_next_deposit' &&
             // no document affordance where the document cannot be fetched
             hasResolvableReceiptDocument(transaction),
         [transaction, isPendingSentLink, isPendingRequester, isPendingRequestee]

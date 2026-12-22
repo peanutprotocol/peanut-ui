@@ -796,10 +796,14 @@ describe('mapTransactionDataForDrawer', () => {
         })
     })
 
-    // TASK-23245: deposits that never reach the balance
+    // TASK-23245, TASK-25496: deposits with no credit of their own
     describe('bank verification deposits and deposits under the minimum', () => {
         const bankSender: Account = { identifier: '', type: 'ach', isUser: false, fullName: 'Schwab Bank' }
-        const bridgeDeposit = (status: EHistoryStatus, extraData: HistoryEntry['extraData']) =>
+        const bridgeDeposit = (
+            status: EHistoryStatus,
+            extraData: HistoryEntry['extraData'],
+            overrides: Partial<HistoryEntry> = {}
+        ) =>
             mapTransactionDataForDrawer(
                 baseEntry({
                     userRole: EHistoryUserRole.RECIPIENT,
@@ -807,6 +811,7 @@ describe('mapTransactionDataForDrawer', () => {
                     recipientAccount: aliceUser,
                     status,
                     extraData: { kind: 'ONRAMP', provider: 'BRIDGE', usdAmount: '0.07', ...extraData },
+                    ...overrides,
                 })
             ).transactionDetails
 
@@ -838,6 +843,23 @@ describe('mapTransactionDataForDrawer', () => {
             })
             expect(tx.nameKey).toBe('name.bankAccount')
             expect(tx.extraDataForDrawer?.depositKind).toBe('below_minimum')
+            expect(tx.extraDataForDrawer?.depositAmountDisplay).toBe('€0.05')
+            expect(tx.extraDataForDrawer?.minimumAmountDisplay).toBe('€1')
+        })
+
+        it('shows a small deposit added to the next one as completed on the day it was added', () => {
+            const tx = bridgeDeposit(
+                EHistoryStatus.CANCELLED,
+                {
+                    depositKind: 'added_to_next_deposit',
+                    depositAmount: '0.05',
+                    depositCurrency: 'EUR',
+                    minimumAmount: '1',
+                },
+                { cancelledAt: '2026-12-21T10:00:00Z' }
+            )
+            expect(tx.status).toBe('completed')
+            expect(tx.completedAt).toBe('2026-12-21T10:00:00Z')
             expect(tx.extraDataForDrawer?.depositAmountDisplay).toBe('€0.05')
             expect(tx.extraDataForDrawer?.minimumAmountDisplay).toBe('€1')
         })

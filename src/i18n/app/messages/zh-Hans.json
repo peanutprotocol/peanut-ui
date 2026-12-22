@@ -2994,7 +2994,8 @@
         "returnedStatus": "已退回",
         "awaitingTransferNote": "发送银行转账时请附上以下入账信息。如果不打算发送，请点击更多操作，然后取消入账。",
         "verificationDepositNote": "用于确认你的账户。不会添加到余额中。",
-        "belowMinimumNote": "这笔入账低于 {min} 的最低限额，因此无法添加或退回。",
+        "belowMinimumNote": "这笔入账低于 {min} 的最低限额，因此尚未计入你的余额。你下次入账达到 {min} 或以上时，我们会一并添加。",
+        "addedToNextDepositNote": "这笔入账低于 {min} 的最低限额，已随你的下一笔入账一并添加到余额中。",
         "perkBanner": {
             "title": "你获得了奖励！",
             "capped": "${amount} 奖励。活动上限已达！",
