@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useAuth } from '@/context/authContext'
 import { Button } from '@/components/0_Bruddle/Button'
@@ -16,7 +16,10 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
  * `timeout`: the auth gate stopped waiting. the cause is unknown (weak
  * connection, stuck token, account check), so the copy blames no server.
  */
-export default function BackendErrorScreen({ reason }: { reason: 'timeout' | 'fetch_error' }) {
+export default function BackendErrorScreen({ reason: currentReason }: { reason: 'timeout' | 'fetch_error' }) {
+    // a request can still fail after the timeout text is up. keep the first
+    // explanation, so one load shows one text and sends one event.
+    const [reason] = useState(currentReason)
     const t = useTranslations('global')
     const { logoutUser, isLoggingOut } = useAuth()
 

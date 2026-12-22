@@ -29,6 +29,19 @@ describe('BackendErrorScreen', () => {
         expect(posthog.capture).toHaveBeenCalledWith('backend_error_shown', { reason: 'timeout' })
     })
 
+    it('a request that fails after the timeout keeps the first text and sends one event', () => {
+        const { rerender } = renderScreen('timeout')
+
+        rerender(
+            <IntlWrapper>
+                <BackendErrorScreen reason="fetch_error" />
+            </IntlWrapper>
+        )
+
+        expect(screen.getByRole('heading', { name: 'This is taking longer than usual' })).toBeInTheDocument()
+        expect(posthog.capture).toHaveBeenCalledTimes(1)
+    })
+
     it('a failed request keeps the server text', () => {
         renderScreen('fetch_error')
 
