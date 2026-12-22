@@ -583,8 +583,9 @@ export function useBridgeOfframpFlow() {
                 ...createPayload,
                 idempotencyKey: submissionKey({
                     ...createPayload,
-                    // the payout is fixed when the transfer is made: a new quote needs a new transfer
+                    // the payout and the fee are fixed when the transfer is made: a new one needs a new transfer
                     quotedPayout: bankQuote.quote?.destinationAmount,
+                    speedFeeUsd,
                     keysUsedUp: keysUsedUp.current,
                 }),
             })

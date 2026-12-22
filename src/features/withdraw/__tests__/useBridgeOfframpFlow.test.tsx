@@ -678,6 +678,21 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
 
         expect(new Set(keys()).size).toBe(3)
     })
+
+    it('a changed wire fee gets a new key, because the transfer keeps the fee it was made with', async () => {
+        armHappyOfframp()
+        mockSendMoney.mockRejectedValue(new Error('NotAllowedError'))
+        const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = [{ speed: 'wire', feeUsd: '25.00', minimumUsd: '26.00', block: null }]
+        view.rerender()
+        await confirm(view)
+
+        expect(keys()).toHaveLength(2)
+        expect(keys()[1]).not.toBe(keys()[0])
+        // the fee is the backend's to set: it is part of the key only
+        expect(JSON.stringify(mockCreateOfframp.mock.calls[1][0])).not.toContain('25.00')
+    })
 })
 
 describe('useBridgeOfframpFlow — saved account the provider refused (TASK-23054)', () => {
