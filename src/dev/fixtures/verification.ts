@@ -518,7 +518,7 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
     ),
     'verification-providers-manteca-at-limit': {
         ...providers(
-            'At Manteca\'s monthly limit: Manteca\'s info drawer offers "Verify income", as the old limits page did.',
+            'At Manteca\'s monthly limit: Manteca\'s info drawer offers "Increase limits", as the old limits page did.',
             {
                 residence: 'AR',
                 local: ON,
