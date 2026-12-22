@@ -462,7 +462,11 @@ export function playStoreUrlWithReferrer(payload: string): string {
     let referrer = payload
     if (encodeURIComponent(payload).length > MAX_PLAY_REFERRER_LENGTH) {
         const params = new URLSearchParams(payload)
+        // older links spell the badge campaign `campaign` or `campaignTag`; read it before the unknown keys go
+        const badgeCampaigns = badgeCampaignIdentitiesFromDeferredSearchParams(params)
         for (const key of [...params.keys()]) if (!PAYLOAD_PARAMS.has(key)) params.delete(key)
+        params.delete(BADGE_CAMPAIGN_QUERY_PARAM)
+        for (const campaign of badgeCampaigns) params.append(BADGE_CAMPAIGN_QUERY_PARAM, campaign)
         referrer = fitPlayReferrer(params, parseAttributionHandoff(params.get(ATTRIBUTION_PARAM)))
     }
     return referrer ? `${PLAY_STORE_URL}&referrer=${encodeURIComponent(referrer)}` : PLAY_STORE_URL

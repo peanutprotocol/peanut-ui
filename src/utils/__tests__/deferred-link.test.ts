@@ -652,6 +652,18 @@ describe('buildDeferredPayload / parseDeferredPayload round-trip', () => {
         expect(parseDeferredPayload(tagged)).toEqual({ invite: 'alice', dest: '/send' })
     })
 
+    it.each([
+        ['campaign=legacy', ['legacy']],
+        ['campaign=first&campaign=second', ['first', 'second']],
+        ['campaignTag=legacy', ['legacy']],
+        ['campaign=legacy&badge_campaign=canonical', ['canonical']],
+    ])('keeps the badge campaign of an older link (%s) when it trims the payload', (query, badgeCampaigns) => {
+        const payload = `pnutdl=1&invite=alice&${query}&utm_id=${'x'.repeat(MAX_PLAY_REFERRER_LENGTH)}`
+        const referrer = new URL(playStoreUrlWithReferrer(payload)).searchParams.get('referrer')!
+        expect(encodeURIComponent(referrer).length).toBeLessThanOrEqual(MAX_PLAY_REFERRER_LENGTH)
+        expect(parseDeferredPayload(referrer)).toEqual({ invite: 'alice', badgeCampaigns })
+    })
+
     it('round-trips a full payload including an encoded dest with query', () => {
         window.history.replaceState({}, '', '/es-419/some-page')
         stashInvite('abc123', EInviteType.DIRECT)
