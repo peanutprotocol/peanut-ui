@@ -7256,6 +7256,8 @@ export const FIXTURES: Record<string, Fixture> = {
                 ...PENDING_EUR_DEPOSIT_ENTRY,
                 uuid: id,
                 status,
+                amount: '0.40',
+                ...(status === 'CANCELED' && { cancelledAt: new Date('2026-09-04T09:30:00.000Z') }),
                 currency: { amount: '0.40', code: 'EUR' },
                 extraData: {
                     kind: 'ONRAMP',

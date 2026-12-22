@@ -204,8 +204,13 @@ export function useReceiptViewModel(
 
         // Conversion: one row for one conversion. A settled one folds the
         // rate into the "Converted" row; a pending one keeps the estimate
-        // and the rate as two rows that say different things.
-        const showsConversion = !!receiptConvertedAmount(transaction) && transaction.status !== 'cancelled'
+        // and the rate as two rows that say different things. A small deposit
+        // added to the next one was converted inside that one, so its own USD
+        // amount is only today's estimate and is never stated (TASK-25496).
+        const showsConversion =
+            !!receiptConvertedAmount(transaction) &&
+            transaction.status !== 'cancelled' &&
+            transaction.extraDataForDrawer?.depositKind !== 'added_to_next_deposit'
         const foldsRateIntoConversion = showsConversion && isSettledConversion(transaction)
 
         // A failed, cancelled or refunded transfer delivered nothing, so it
