@@ -602,9 +602,9 @@ export function useSignupPasskey(username: string) {
         signUpInBrowser: async () => {
             try {
                 await openExternalUrl(keepWebSignupUrl())
-                setProviderUnsupportedPlatform(null)
                 // The browser has its own hold token, so this app's hold would refuse the person their own username.
-                void handOffUsernameReservation()
+                // The screen stays until the hold is gone: its browser button is how they retry a failed release.
+                if (await handOffUsernameReservation()) setProviderUnsupportedPlatform(null)
             } catch (error) {
                 // The drawer stays open, so retry and support still work.
                 Sentry.captureException(error, { tags: { error_type: 'passkey_provider_browser_open_failed' } })

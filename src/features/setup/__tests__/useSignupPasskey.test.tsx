@@ -1098,6 +1098,25 @@ describe('Android failures that are not cancels', () => {
             await signUpInBrowser()
             await waitFor(() => expect(holdCalls()).toEqual([['DELETE', HOLD]]))
             await waitFor(() => expect(localStorage.getItem(HOLD_KEY)).toBeNull())
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        })
+
+        it('keeps the browser button after two failed releases, and a second tap releases the username', async () => {
+            const answer = mockApiFetch.getMockImplementation()
+            mockApiFetch.mockResolvedValue({ ok: false, status: 500 })
+            renderWithIntl(<Harness />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() => expect(holdCalls()).toHaveLength(2))
+            await act(async () => {})
+            expect(screen.getByRole('button', { name: 'Sign up in a browser' })).toBeInTheDocument()
+
+            mockApiFetch.mockImplementation(answer)
+            await signUpInBrowser()
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+            expect(holdCalls()).toEqual(Array(3).fill(['DELETE', HOLD]))
+            expect(localStorage.getItem(HOLD_KEY)).toBeNull()
+            expect(open).toHaveBeenCalledTimes(2)
         })
 
         it('is kept when the server does not confirm the release, so the app can still use the username', async () => {

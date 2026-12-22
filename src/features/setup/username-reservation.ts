@@ -140,7 +140,10 @@ export async function releaseUsernameReservation(): Promise<void> {
 /**
  * Frees the username for a signup that continues in the browser, which has its own token. The token stays until the
  * server confirms: without it, a failed release would lock this app out of the name too, and it could not try again.
+ * False when the browser would still find the username taken.
  */
-export async function handOffUsernameReservation(): Promise<void> {
-    if ((await deleteHold()) || (await deleteHold())) await clearUsernameHoldToken()
+export async function handOffUsernameReservation(): Promise<boolean> {
+    const released = (await deleteHold()) || (await deleteHold())
+    if (released) await clearUsernameHoldToken()
+    return released
 }
