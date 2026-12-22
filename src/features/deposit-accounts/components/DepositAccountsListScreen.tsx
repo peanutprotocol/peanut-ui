@@ -159,10 +159,7 @@ export function DepositAccountsListScreen({
                 bodyWrap
                 chevron
                 leading={<IconBubble {...CONCEPT_ICONS.crypto} size="s" />}
-                onClick={() => {
-                    trackAddMoney(ANALYTICS_EVENTS.DEPOSIT_METHOD_SELECTED, { method_type: 'crypto' })
-                    router.push(CRYPTO_HREF)
-                }}
+                onClick={() => router.push(CRYPTO_HREF)}
                 data-testid="add-money-crypto"
             />
         ) : null

@@ -1,5 +1,5 @@
 /**
- * A deposit under the minimum is never credited: the screen says so beside the
+ * A deposit under the minimum can be lost: the screen says so beside the
  * minimum (TASK-25139).
  */
 import { render, screen } from '@testing-library/react'

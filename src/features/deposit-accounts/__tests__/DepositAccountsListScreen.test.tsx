@@ -1894,14 +1894,3 @@ describe('the peso row where ARS leads the Add list', () => {
         expect(bankRow('ars')).toBeInTheDocument()
     })
 })
-
-describe('the crypto row', () => {
-    it('opens the crypto deposit and counts the tap once, as crypto', () => {
-        const capture = (jest.requireMock('posthog-js') as { default: { capture: jest.Mock } }).default.capture
-        list(false)
-        capture.mockClear()
-        fireEvent.click(screen.getByTestId('add-money-crypto'))
-        expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
-        expect(capture.mock.calls).toEqual([['deposit_method_selected', { method_type: 'crypto' }]])
-    })
-})

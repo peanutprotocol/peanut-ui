@@ -195,7 +195,7 @@ describe('RhinoDepositView native coin warning', () => {
     })
 })
 
-// A deposit under the minimum is never credited: the screen says so beside the minimum (TASK-25139).
+// A deposit under the minimum can be lost: the screen says so beside the minimum (TASK-25139).
 describe('RhinoDepositView under-minimum warning', () => {
     const warning = () => screen.queryByText(en.addMoney.crypto.belowMinimumLoss)
 
