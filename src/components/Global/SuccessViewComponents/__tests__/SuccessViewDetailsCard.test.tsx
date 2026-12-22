@@ -14,7 +14,7 @@ describe('SuccessViewDetailsCard', () => {
         // "$ 25.00" had a breaking space and wrapped onto two lines on a 320px phone
         const amount = screen.getByRole('heading', { level: 2 })
         expect(amount.textContent).toBe('$25.00')
-        expect(amount).toHaveClass('whitespace-nowrap', 'tabular-nums')
+        expect(amount).toHaveClass('text-heading-m', 'xs:text-heading-l', 'whitespace-nowrap', 'tabular-nums')
     })
 
     it('keeps the badge on the title row only, so the amount gets the full column width', () => {
@@ -44,9 +44,7 @@ describe('SuccessViewDetailsCard', () => {
         const { container, rerender } = render(<SuccessViewDetailsCard title="Link created!" />)
         const card = () => container.firstChild as HTMLElement
 
-        // only the horizontal padding changes with width. a responsive p-* here would
-        // set padding-top inside a media query and beat the caller's plain pt-*
-        expect(card()).toHaveClass('px-4', 'py-6', 'min-[360px]:px-6')
+        expect(card()).toHaveClass('p-6')
 
         rerender(
             <SuccessViewDetailsCard
@@ -54,12 +52,6 @@ describe('SuccessViewDetailsCard', () => {
                 className="pt-16 [@media_screen_and_(max-height:740px)]:pt-10"
             />
         )
-        expect(card()).toHaveClass(
-            'px-4',
-            'py-6',
-            'min-[360px]:px-6',
-            'pt-16',
-            '[@media_screen_and_(max-height:740px)]:pt-10'
-        )
+        expect(card()).toHaveClass('p-6', 'pt-16', '[@media_screen_and_(max-height:740px)]:pt-10')
     })
 })

@@ -23,9 +23,7 @@ export const SuccessViewDetailsCard: React.FC<SuccessViewDetailsCardProps> = ({
 }) => {
     const t = useTranslations('global')
     return (
-        // px-4 below 360px gives the text column 16px more on a 320px phone. only the
-        // horizontal padding changes with width, so a caller's pt-* always wins
-        <Card className={twMerge('px-4 py-6 min-[360px]:px-6', className)}>
+        <Card className={twMerge('p-6', className)}>
             <div className="flex items-start gap-3">
                 <IconBubble {...CONCEPT_ICONS.sendLink} size="m" className="shrink-0" />
                 <div className="space-y-1 min-w-0 flex-1">
@@ -34,9 +32,11 @@ export const SuccessViewDetailsCard: React.FC<SuccessViewDetailsCardProps> = ({
                         <h1 className="text-heading-card">{title}</h1>
                         {status && <Badge status={status} className="shrink-0" />}
                     </div>
-                    {/* no space after the $: a space is a break point, and the amount must stay on one line */}
+                    {/* no space after the $: a space is a break point; step to heading-m below xs so long amounts fit p-6 on 320px */}
                     {amountDisplay && (
-                        <h2 className="text-heading-l whitespace-nowrap tabular-nums">${amountDisplay}</h2>
+                        <h2 className="text-heading-m whitespace-nowrap tabular-nums xs:text-heading-l">
+                            ${amountDisplay}
+                        </h2>
                     )}
                     {description && (
                         <p className="line-clamp-3 text-body-s text-foreground-secondary">

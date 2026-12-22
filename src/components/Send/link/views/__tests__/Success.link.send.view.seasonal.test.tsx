@@ -63,7 +63,7 @@ describe('LinkSendSuccessView — christmas seated santa', () => {
         expect(screen.getByTestId('seated-santa-edge')).toBeInTheDocument()
         expect(screen.getByTestId('success-details-card')).toHaveClass('pt-16', `${SHORT_SCREEN}:pt-10`)
         // the tighter page gap is what keeps Cancel link above the bottom nav on an iphone se
-        expect(container.firstChild).toHaveClass('space-y-8', `${SHORT_SCREEN}:space-y-4`)
+        expect(container.firstChild).toHaveClass('gap-8', `${SHORT_SCREEN}:gap-4`)
         expect(screen.getByTestId('seated-santa-edge').closest('.gap-4')).toHaveClass(`${SHORT_SCREEN}:gap-3`)
     })
 
@@ -74,8 +74,8 @@ describe('LinkSendSuccessView — christmas seated santa', () => {
         expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
         expect(screen.getByTestId('success-details-card')).not.toHaveClass('pt-16')
         expect(screen.getByTestId('success-details-card')).not.toHaveClass(`${SHORT_SCREEN}:pt-10`)
-        expect(container.firstChild).toHaveClass('space-y-8')
-        expect(container.firstChild).not.toHaveClass(`${SHORT_SCREEN}:space-y-4`)
+        expect(container.firstChild).toHaveClass('gap-8')
+        expect(container.firstChild).not.toHaveClass(`${SHORT_SCREEN}:gap-4`)
         expect(container.querySelector(`[class*="max-height:740px"]`)).toBeNull()
     })
 })

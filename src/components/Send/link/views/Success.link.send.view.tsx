@@ -61,10 +61,10 @@ const LinkSendSuccessView = () => {
     return (
         <div
             className={twMerge(
-                'space-y-8 flex w-full flex-col justify-start',
+                'flex w-full flex-col justify-start gap-8',
                 // with santa on the card, a short screen needs the tighter gaps (here and on the two
                 // stacks below) to keep both buttons above the bottom nav
-                christmasActive && '[@media_screen_and_(max-height:740px)]:space-y-4'
+                christmasActive && '[@media_screen_and_(max-height:740px)]:gap-4'
             )}
         >
             <NavHeader
