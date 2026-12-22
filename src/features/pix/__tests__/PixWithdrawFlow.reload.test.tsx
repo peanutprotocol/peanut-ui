@@ -174,9 +174,10 @@ const renderAt = (
     onUrlUpdate?: (event: UrlUpdateEvent) => void,
     keepMountUpdates = false,
     at: CapabilityRoute = route
-) =>
-    renderWithIntl(
-        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const tree = () => (
+        <QueryClientProvider client={client}>
             <NuqsTestingAdapter
                 searchParams={searchParams}
                 onUrlUpdate={onUrlUpdate}
@@ -187,6 +188,10 @@ const renderAt = (
             </NuqsTestingAdapter>
         </QueryClientProvider>
     )
+    const view = renderWithIntl(tree())
+    // a new element of the same tree: the screen reads the wallet mock again
+    return { ...view, readWalletAgain: () => view.rerender(tree()) }
+}
 
 // The form lives in the account's draft in this tab's session, never in the URL (`pixWithdrawDraft`).
 const KEY = '11144477735'
@@ -340,7 +345,7 @@ describe('PixWithdrawFlow after a reload', () => {
         expect(screen.queryByText(en.pix.withdraw.unconfirmed)).toBeNull()
     })
 
-    it('puts the opened id in the URL at Confirm and keeps the review while the new quote waits', async () => {
+    it('puts the opened id in the URL at Confirm and keeps the review while the new quote waits, then signs it once', async () => {
         const display = {
             amountBrl: '503.00',
             pixKey: '11144477735',
@@ -371,7 +376,7 @@ describe('PixWithdrawFlow after a reload', () => {
         })
         const urls: string[] = []
         withForm(REVIEW_FORM)
-        renderAt('?step=review', (event) => urls.push(event.queryString))
+        const view = renderAt('?step=review', (event) => urls.push(event.queryString))
 
         const confirm = await screen.findByRole('button', { name: en.common.confirm })
         await waitFor(() => expect(confirm).toBeEnabled())
@@ -389,6 +394,19 @@ describe('PixWithdrawFlow after a reload', () => {
         expect(storedForm()).toBeNull()
         expect(screen.getByRole('button', { name: en.common.confirm })).toBeEnabled()
         expect(screen.queryByText(en.pix.withdraw.unconfirmed)).toBeNull()
+
+        // the balance stops being readable: the opened withdrawal still signs, from its own numbers, and the
+        // wallet's own reads decide whether it pays (TASK-24350)
+        mockSendTransactions.mockReset().mockResolvedValue({
+            receipt: { transactionHash: '0x1', status: 'success', logs: [] },
+        })
+        mockBalanceUsd = undefined
+        view.readWalletAgain()
+        fireEvent.click(screen.getByRole('button', { name: en.common.confirm }))
+
+        await waitFor(() => expect(mockSendTransactions).toHaveBeenCalledTimes(1))
+        expect(mockSendTransactions.mock.calls[0][1]).toMatchObject({ requiredUsdcAmount: 93_100_000n })
+        expect(mockInit).toHaveBeenCalledTimes(1)
     })
 
     // the other sign kind: nothing opens until the API takes the signed transfer, and its answer names the withdrawal
