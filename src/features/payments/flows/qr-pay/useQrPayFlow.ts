@@ -40,7 +40,7 @@ import {
     type SpendStrategy,
 } from '@/hooks/wallet/spendPreflight'
 import { friendlyError } from '@/utils/friendly-error.utils'
-import { isPasskeyBusyError, isPasskeyCleanupPendingError } from '@/utils/webauthn.utils'
+import { isCeremonyTimeoutError, isPasskeyBusyError, isPasskeyCleanupPendingError } from '@/utils/webauthn.utils'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { useCooldownRemaining } from '@/hooks/useCooldownRemaining'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
@@ -1279,7 +1279,11 @@ export function useQrPayFlowController(
                     tags: { ...criticalFlowTags('qr-pay'), qr_pay_step: 'sign', qr_pay_failure: 'passkey_busy' },
                 })
                 setErrorMessage(t('errors.passkeyBusy'), 'signRetryable')
-            } else if (classified.kind === 'code' && classified.code === 'genericSupport') {
+            } else if (
+                // The shared copy for a passkey timeout does not say "You weren't charged".
+                isCeremonyTimeoutError(error) ||
+                (classified.kind === 'code' && classified.code === 'genericSupport')
+            ) {
                 // Keep the flow-specific fallback — "couldn't sign" beats the
                 // generic support copy on a signing failure — and the Sentry report.
                 void captureNetworkTriagedFailure(error, {
