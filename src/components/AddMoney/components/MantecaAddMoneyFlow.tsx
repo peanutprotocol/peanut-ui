@@ -577,6 +577,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             captureAccountRejected,
             openDeposit,
             openDepositUnsettled,
+            queryClient,
             locale,
             t,
             mantecaGeo,
