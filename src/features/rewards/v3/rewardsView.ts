@@ -50,6 +50,14 @@ const FRIEND_STATUS_KEYS: Record<InvitedFriendStatus, 'statusSignedUp' | 'status
 }
 export const friendStatusKey = (status: InvitedFriendStatus) => FRIEND_STATUS_KEYS[status]
 
+/** an older api sends no field: only an explicit false means the account is closed */
+export const isFriendClosed = (friend: Pick<InvitedFriend, 'profileAvailable'>): boolean =>
+    friend.profileAvailable === false
+
+/** the api keeps ACTIVE for 30 days after the last spend, also when the account is closed in between */
+export const isFriendActive = (friend: Pick<InvitedFriend, 'status' | 'profileAvailable'>): boolean =>
+    friend.status === 'ACTIVE' && !isFriendClosed(friend)
+
 // the api's friends[].earnedUsd counts every state but FORFEITED, waiting ones included; the sheet splits it by
 // state so a locked reward reads "On the way" there as it does in the history (round 6 F2)
 const EARNED_STATES: ReadonlySet<RewardDisplayState> = new Set([
@@ -367,16 +375,23 @@ export const friendFacts = (showMoney: boolean, offerStopped: boolean) => ({
 export type FriendRowLine =
     | { key: 'friendNext'; spendUsd: number; inviterRewardUsd: number }
     | { key: 'friendAllStepsDone' }
+    | { key: 'friendAccountClosed' }
     | { key: ReturnType<typeof friendStatusKey> }
 
+/** only the friend's activity, or that the account is closed */
+export const friendActivityLine = (friend: Pick<InvitedFriend, 'status' | 'profileAvailable'>): FriendRowLine => ({
+    key: isFriendClosed(friend) ? 'friendAccountClosed' : friendStatusKey(friend.status),
+})
+
 export function friendRowLine(
-    friend: Pick<InvitedFriend, 'status' | 'nextStep' | 'allStepsDone'>,
+    friend: Pick<InvitedFriend, 'status' | 'nextStep' | 'allStepsDone' | 'profileAvailable'>,
     showMoney: boolean,
     offerStopped: boolean
 ): FriendRowLine {
-    if (!friendFacts(showMoney, offerStopped).nextStep) return { key: friendStatusKey(friend.status) }
+    // the api sends a closed account no next step, so without this its row reads as its last activity
+    if (isFriendClosed(friend) || !friendFacts(showMoney, offerStopped).nextStep) return friendActivityLine(friend)
     if (friend.nextStep) return { key: 'friendNext', ...friend.nextStep }
-    return { key: friend.allStepsDone ? 'friendAllStepsDone' : friendStatusKey(friend.status) }
+    return friend.allStepsDone ? { key: 'friendAllStepsDone' } : friendActivityLine(friend)
 }
 
 /** how far the ring on a friend's avatar reaches toward the next step, 0 to 1; 0 draws no ring */

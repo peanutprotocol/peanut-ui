@@ -15,6 +15,8 @@ import {
     friendFacts,
     friendRingProgress,
     friendStatusKey,
+    isFriendActive,
+    isFriendClosed,
     rewardBadge,
     spendBandKey,
     type FriendRewardTotals,
@@ -48,8 +50,7 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
     const inReviewUsd = showMoney && friend?.inReview ? (totals?.inReviewUsd ?? 0) : 0
     // ios and a stopped offer can leave nothing to list: then no empty card
     const hasCard = !!next || earnedUsd > 0 || onTheWayUsd > 0 || inReviewUsd > 0
-    // an older api sends no field: only an explicit false means the profile no longer opens
-    const isClosed = friend?.profileAvailable === false
+    const isClosed = !!friend && isFriendClosed(friend)
 
     return (
         <Drawer open={!!friend} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -64,7 +65,7 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
                                         avatarKey: friend.avatarKey,
                                     })}
                                     progress={friendRingProgress(friend, showMoney, offerStopped)}
-                                    activeLabel={!isClosed && friend.status === 'ACTIVE' ? t('statusActive') : null}
+                                    activeLabel={isFriendActive(friend) ? t('statusActive') : null}
                                 />
                             }
                             title={friend.handle}

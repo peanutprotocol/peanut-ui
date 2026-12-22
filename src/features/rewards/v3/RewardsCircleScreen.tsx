@@ -25,6 +25,7 @@ import {
     earnedFromFriendsUsd,
     friendFacts,
     friendRewardTotals,
+    isFriendActive,
     rewardsOfferStopped,
     rewardsShowMoney,
 } from './rewardsView'
@@ -56,7 +57,7 @@ export function RewardsCircleScreen() {
     // no next step on a friend until money is on for this user, like a stopped offer
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED) || !offerLive
     const seasonEarnedUsd = showMoney && data.season ? earnedFromFriendsUsd(data.rewards, data.season.id) : 0
-    const activeCount = data.friends.filter((f) => f.status === 'ACTIVE').length
+    const activeCount = data.friends.filter(isFriendActive).length
     const friendsTitle = t('circleFriends', { count: data.friends.length })
     // the legend's faded avatar is a real friend's: a dormant one where there is one
     const sample = data.friends.find((f) => f.status === 'DORMANT') ?? data.friends[0]

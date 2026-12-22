@@ -381,6 +381,19 @@ describe('circle of friends on /rewards/friends', () => {
         expect(circle).not.toHaveTextContent(/sam|ben/)
     })
 
+    // the api keeps ACTIVE for 30 days after the last spend, also when the account is closed in between
+    it('a closed friend who spent recently has no green dot in the circle or the list, and its row says closed', async () => {
+        const friends = REWARDS_EXAMPLE.friends.map((f) => (f.handle === 'sam' ? { ...f, profileAvailable: false } : f))
+        renderRoute({ ...REWARDS_EXAMPLE, friends }, RewardsFriendsRoute)
+        const dots = (testId: string) => within(screen.getByTestId(testId)).queryAllByRole('img', { name: 'Active' })
+        await screen.findByTestId('rewards-circle')
+        expect(dots('rewards-circle-friend-sam')).toHaveLength(0)
+        expect(dots('rewards-circle-friend-mia')).toHaveLength(1)
+        expect(dots('rewards-friend-sam')).toHaveLength(0)
+        expect(dots('rewards-friend-mia')).toHaveLength(1)
+        expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent(/^samThis account is closed$/)
+    })
+
     it("a tap on a friend opens that friend's sheet", async () => {
         renderRoute(REWARDS_EXAMPLE, RewardsFriendsRoute)
         fireEvent.click(await screen.findByTestId('rewards-circle-friend-sam'))
@@ -518,6 +531,16 @@ describe('Your circle on /rewards/friends/circle', () => {
         expect(lines).toEqual(['samActive', 'miaActive', 'tomSigned up', 'benDormant'])
         fireEvent.click(within(list).getByTestId('rewards-friend-tom'))
         expect(await screen.findByTestId('rewards-friend-sheet')).toHaveTextContent('tom')
+    })
+
+    it('does not count or list a closed friend as active', async () => {
+        const friends = REWARDS_EXAMPLE.friends.map((f) => (f.handle === 'sam' ? { ...f, profileAvailable: false } : f))
+        renderRoute({ ...REWARDS_EXAMPLE, friends }, RewardsCircleRoute)
+        const row = await screen.findByTestId('rewards-circle-friends')
+        expect(row).toHaveTextContent('4 friends1 active')
+        fireEvent.click(row)
+        const list = await screen.findByTestId('rewards-circle-list')
+        expect(within(list).getByTestId('rewards-friend-sam')).toHaveTextContent(/^samThis account is closed$/)
     })
 
     it('shows no money on ios with the ios money switch off', async () => {

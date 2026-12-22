@@ -8,7 +8,7 @@ import type { Person } from '@/lib/person/person.types'
 import type { InvitedFriend } from '@/services/rewards'
 import { twMerge } from '@/utils/tw'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
-import { CIRCLE_CENTRE, circleBounds, circleLayout, friendRingProgress, type CircleBounds } from './rewardsView'
+import { CIRCLE_CENTRE, circleBounds, circleLayout, friendRingProgress, isFriendActive, type CircleBounds } from './rewardsView'
 
 interface CircleGraphProps {
     friends: InvitedFriend[]
@@ -90,7 +90,7 @@ export function CircleGraph({ friends, me, showMoney, offerStopped, onSelect, cl
                         <FriendProgressAvatar
                             person={personFrom({ username: friend.handle, avatarKey: friend.avatarKey })}
                             progress={friendRingProgress(friend, showMoney, offerStopped)}
-                            activeLabel={friend.status === 'ACTIVE' ? t('statusActive') : null}
+                            activeLabel={isFriendActive(friend) ? t('statusActive') : null}
                         />
                     </span>
                 </button>

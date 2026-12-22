@@ -6,14 +6,14 @@ import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslatio
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
-import { friendRingProgress, friendRowLine, friendStatusKey, type FriendRowLine } from './rewardsView'
+import { friendActivityLine, friendRingProgress, friendRowLine, isFriendActive, type FriendRowLine } from './rewardsView'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface InvitedFriendsListProps {
     friends: InvitedFriend[]
     showMoney: boolean
     offerStopped: boolean
-    /** each row says only the friend's activity ("Active", "Signed up", "Dormant"), as Your circle's list does */
+    /** each row says only the friend's activity ("Active", "Signed up", "Dormant", or a closed account), as Your circle's list does */
     statusLine?: boolean
     onSelect: (friend: InvitedFriend) => void
 }
@@ -35,7 +35,7 @@ export function InvitedFriendsList({
         <ListGroup data-testid="rewards-friends">
             {friends.map((invited) => {
                 const line: FriendRowLine = statusLine
-                    ? { key: friendStatusKey(invited.status) }
+                    ? friendActivityLine(invited)
                     : friendRowLine(invited, showMoney, offerStopped)
                 return (
                     <ListItem
@@ -45,7 +45,7 @@ export function InvitedFriendsList({
                             <FriendProgressAvatar
                                 person={personFrom({ username: invited.handle, avatarKey: invited.avatarKey })}
                                 progress={friendRingProgress(invited, showMoney, offerStopped)}
-                                activeLabel={invited.status === 'ACTIVE' ? t('statusActive') : null}
+                                activeLabel={isFriendActive(invited) ? t('statusActive') : null}
                             />
                         }
                         title={invited.handle}
