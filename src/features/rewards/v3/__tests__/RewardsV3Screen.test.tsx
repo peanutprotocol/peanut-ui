@@ -178,7 +178,8 @@ describe('the balance card', () => {
     it('seats santa on the active balance card during the christmas window and adds top padding', async () => {
         const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
         expect(screen.getByTestId('seated-santa-edge')).toBeInTheDocument()
-        expect(card).toHaveClass('pt-16')
+        // the short-screen santa is smaller, so the card pads less for its feet there
+        expect(card).toHaveClass('pt-16', '[@media_screen_and_(max-height:740px)]:pt-10')
     })
 
     it('omits seated santa on the active balance card outside the christmas window', async () => {
@@ -755,8 +756,15 @@ describe('empty', () => {
         expect(within(card).getByTestId('rewards-invite-chain')).toHaveTextContent(/^marceyouyour friend$/)
     })
 
-    it('says only "share your link" in a market with no offer, with no season row', async () => {
+    it('shows the offer for non-uk rest-of-world sharers (e.g. india)', async () => {
         mockCountry = 'IN'
+        const card = await renderScreen(REWARDS_NEW_INVITER)
+        expect(within(card).getByText('Give $10.00 back, get $20.00 this Navidad.')).toBeInTheDocument()
+        expect(screen.getByTestId('rewards-season')).toBeInTheDocument()
+    })
+
+    it('says only "share your link" in an excluded country (uk), with no season row', async () => {
+        mockCountry = 'GB'
         const card = await renderScreen(REWARDS_NEW_INVITER)
         expect(within(card).getByText('Share your link so friends can join you on Peanut.')).toBeInTheDocument()
         expect(screen.queryByText(/\$/)).not.toBeInTheDocument()

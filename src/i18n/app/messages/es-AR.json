@@ -985,6 +985,7 @@
             "requestNotFoundDescription": "Esta solicitud de pago no existe o fue eliminada. Pedile un nuevo enlace a quien la envió.",
             "externalPaymentNotConfirmed": "No se pudo confirmar este pago. Si el dinero salió de tu billetera, contactá a soporte.",
             "paymentNotSent": "Este pago no se completó y no salió dinero de tu billetera. Podés intentarlo de nuevo.",
+            "paymentReturned": "Este pago no se completó. La plata ya volvió a tu saldo. Podés intentarlo de nuevo.",
             "requestTokenRetired": "Esta solicitud ya no se puede pagar. Pedí una nueva en USDC.",
             "requestTokenNotAccepted": "{symbol} no es compatible. Pedile a quien lo envió un enlace en USDC o USDT."
         },
@@ -1491,7 +1492,10 @@
             "confirmTransaction": "Confirmá la transacción.",
             "unexpected": "El retiro falló inesperadamente. Si el problema continúa, contactá a soporte",
             "completeAccountSetup": "Completá la configuración de tu cuenta. Andá a Ajustes para actualizar tu perfil.",
-            "feeExceedsAmount": "La comisión de red supera este retiro. Ingresá un monto mayor o elegí una red más barata."
+            "feeExceedsAmount": "La comisión de red supera este retiro. Ingresá un monto mayor o elegí una red más barata.",
+            "refusedCurrency": "La moneda del retiro no coincide con esta cuenta. La plata está volviendo a tu saldo.",
+            "refusedTaxId": "Solo podés retirar a cuentas a tu nombre. La plata está volviendo a tu saldo.",
+            "refused": "Nuestro socio de pagos no pudo aceptar este retiro. La plata está volviendo a tu saldo."
         }
     },
     "pix": {
@@ -1619,7 +1623,7 @@
         "unlock": {
             "identityVerification": "Completá la verificación de identidad.",
             "cardPurchase": "Hacé tu primera compra con la Peanut Card.",
-            "cardSpend": "Gastá USD {targetUsd} con la Peanut Card.",
+            "cardSpend": "Gastá USD {amount} con la Peanut Card.",
             "ensPayment": "Enviá o recibí un pago usando un nombre ENS."
         }
     },

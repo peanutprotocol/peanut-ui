@@ -45,15 +45,8 @@ describe('journeyData', () => {
 
     it('maps each lifecycle spec stage to exactly one column', () => {
         const mapped = FUNNEL_STATES.flatMap((s) => s.specStages)
-        // the nudge engine's six steps (api#2307), each mapped once
-        expect([...mapped].sort()).toEqual([
-            'add_money',
-            'finish_verify',
-            'first_spend',
-            'no_method',
-            'start_verify',
-            'win_back',
-        ])
+        // the nudge engine's five steps (api#2307), each mapped once
+        expect([...mapped].sort()).toEqual(['add_money', 'finish_verify', 'first_spend', 'no_method', 'start_verify'])
     })
 
     it('keeps remaining inventory findings source-file-annotated', () => {

@@ -71,7 +71,6 @@ export const useClaimFlow = () => {
 
     const [initialKYCStep, setInitialKYCStep] = useState<number>(0)
 
-    const [userType, setUserType] = useState<'NEW' | 'EXISTING' | undefined>(undefined)
     const [userId, setUserId] = useState<string | undefined>(undefined)
     const { address } = useWallet()
     const { user, isFetchingUser } = useAuth()
@@ -477,8 +476,6 @@ export const useClaimFlow = () => {
         setRecipientType,
         offrampForm,
         setOfframpForm,
-        userType,
-        setUserType,
         userId,
         setUserId,
         initialKYCStep,
