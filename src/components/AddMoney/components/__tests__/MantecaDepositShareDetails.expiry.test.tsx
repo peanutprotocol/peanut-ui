@@ -10,9 +10,11 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Profile/AvatarWithBadge', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Provider/ProviderHelp', () => ({ ProviderHelp: () => null }))
-jest.mock('@/components/Global/ShareButton', () => ({
-    __esModule: true,
-    default: ({ children }: { children: React.ReactNode }) => <button>{children}</button>,
+jest.mock('@/components/0_Bruddle/Toast', () => ({
+    useToast: () => ({ success: jest.fn(), error: jest.fn() }),
+}))
+jest.mock('@/components/Global/ShareButton/useShareAction', () => ({
+    useShareAction: () => jest.fn().mockResolvedValue(undefined),
 }))
 jest.mock('@/components/Global/CopyToClipboard', () => ({ __esModule: true, default: () => null }))
 

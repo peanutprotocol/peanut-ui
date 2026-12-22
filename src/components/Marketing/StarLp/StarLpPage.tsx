@@ -10,15 +10,24 @@ import type { StarLpPageProps } from './starLp.types'
  * useStoryStep), so no-JS visitors need no extra style. The Knerd variables
  * point at the preloaded faces (starLpFonts).
  */
-export function StarLpPage({ children, siteDirectory = true, localeSwitcher = true, marketingPage }: StarLpPageProps) {
+export function StarLpPage({
+    children,
+    siteDirectory = true,
+    localeSwitcher = true,
+    marketingPage,
+    locale = 'en',
+}: StarLpPageProps) {
     return (
         <LandingPageShell>
-            <AppModalProvider marketingPage={marketingPage} marketingLocale="en">
-                <main className={`${starLpKnerdOutline.variable} ${starLpKnerdFilled.variable} bg-background-page`}>
+            <AppModalProvider marketingPage={marketingPage} marketingLocale={locale}>
+                <main
+                    lang={locale}
+                    className={`${starLpKnerdOutline.variable} ${starLpKnerdFilled.variable} bg-background-page`}
+                >
                     {children}
                 </main>
             </AppModalProvider>
-            <Footer showSiteDirectory={siteDirectory} showLocaleSwitcher={localeSwitcher} />
+            <Footer locale={locale} showSiteDirectory={siteDirectory} showLocaleSwitcher={localeSwitcher} />
         </LandingPageShell>
     )
 }

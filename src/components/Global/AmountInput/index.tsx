@@ -7,7 +7,7 @@ import { convertDecimalAmount } from '@/lib/money'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon as IconComponent } from '@/components/Global/Icons/Icon'
 import Loading from '@/components/Global/Loading'
-import { Slider } from '../Slider'
+import { Slider, type SliderProps } from '../Slider'
 import { DeviceType, useDeviceType } from '@/hooks/useGetDeviceType'
 import { useTranslations } from 'next-intl'
 import { finiteAmountText } from '@/utils/amount-param'
@@ -59,6 +59,11 @@ interface AmountInputProps {
     amountCollected?: number
     defaultSliderValue?: number
     defaultSliderSuggestedAmount?: number
+    /** The slider's own range, stops and labels; omit for the payer's 0% to 120%. */
+    sliderProps?: Pick<
+        SliderProps,
+        'aria-label' | 'max' | 'stops' | 'startLabel' | 'endLabel' | 'valueLabel' | 'disabled'
+    >
 }
 
 const AmountInput = ({
@@ -90,6 +95,7 @@ const AmountInput = ({
     amountCollected = 0,
     defaultSliderValue,
     defaultSliderSuggestedAmount,
+    sliderProps,
 }: AmountInputProps) => {
     const t = useTranslations('global')
     const [isFocused, setIsFocused] = useState(false)
@@ -281,6 +287,7 @@ const AmountInput = ({
         primaryDenomination.symbol,
     ])
 
+    const hasOwnSlider = !!sliderProps
     const onSliderValueChange = useCallback(
         (value: number[]) => {
             if (maxAmount && Number.isFinite(maxAmount) && Number.isFinite(value[0])) {
@@ -305,11 +312,9 @@ const AmountInput = ({
 
                 if (!Number.isFinite(selectedAmount)) return
                 const selectedAmountStr = parseFloat(selectedAmount.toFixed(4)).toString()
-                const formattedAmount = formatTokenAmount(
-                    selectedAmountStr,
-                    denominations[displaySymbol]?.decimals,
-                    true
-                )
+                const sliderText = formatTokenAmount(selectedAmountStr, denominations[displaySymbol]?.decimals, true)
+                // "22.50", never "22.5" (design.md, amounts)
+                const formattedAmount = hasOwnSlider ? sliderText?.replace(/\.\d$/, '$&0') : sliderText
                 if (formattedAmount && finiteAmountText(formattedAmount)) {
                     suggestionArmedRef.current = false
                     setDisplayValue(formattedAmount)
@@ -319,7 +324,7 @@ const AmountInput = ({
                 }
             }
         },
-        [maxAmount, amountCollected, denominations, displaySymbol]
+        [maxAmount, amountCollected, denominations, displaySymbol, hasOwnSlider]
     )
 
     // The suggestion fills the field only while the field holds nothing of the
@@ -613,8 +618,9 @@ const AmountInput = ({
             {showSlider && !!maxAmount && Number.isFinite(maxAmount) && maxAmount > 0 && (
                 <div className="mt-2 h-14">
                     <Slider
+                        {...sliderProps}
                         onValueChange={onSliderValueChange}
-                        value={[Math.min(120, (Number(exactAmount) / maxAmount) * 100)]}
+                        value={[Math.min(sliderProps?.max ?? 120, (Number(exactAmount) / maxAmount) * 100)]}
                         defaultValue={[defaultSliderValue ? defaultSliderValue : 100]}
                     />
                 </div>

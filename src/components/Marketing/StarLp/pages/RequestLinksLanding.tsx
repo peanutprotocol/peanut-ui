@@ -173,7 +173,7 @@ export function RequestLinksLanding() {
 
             <StarLpMarquee between={['yellow', 'black']} ground="pink" words={SMALL_PRINT_SEAM} />
             <TrustBand text={STAR_LP_TRUST_LINE} />
-            <StarLpFaq items={FAQ} />
+            <StarLpFaq items={FAQ} inLanguage="en" />
             <StarLpMarquee between={['cream', 'pink']} words={FAQ_SEAM} />
 
             {/*

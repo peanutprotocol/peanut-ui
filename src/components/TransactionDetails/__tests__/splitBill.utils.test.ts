@@ -1,29 +1,150 @@
-// Locks the "Split this bill" CTA URL build — the merchant fallback + URL-encoding
-// (the latter was a CodeRabbit finding: "Tigers & Lions" must not break the query).
-import { buildSplitBillRequestUrl } from '../splitBill.utils'
+// Locks the "Split this bill" deep link — the merchant fallback + URL-encoding
+// (the latter was a CodeRabbit finding: "Tigers & Lions" must not break the query) —
+// and the share math the request screen runs on it (TASK-25900).
+import {
+    amountToCents,
+    buildSplitBillRequestUrl,
+    centsToAmountText,
+    splitRequestCents,
+    splitShareCents,
+    splitStops,
+} from '../splitBill.utils'
 
 describe('buildSplitBillRequestUrl', () => {
-    test('includes amount + merchant for a normal merchant', () => {
-        expect(buildSplitBillRequestUrl(15, 'Cafe Tortoni')).toBe('/request?amount=15&merchant=Cafe%20Tortoni')
+    const card = (amount: number | bigint | string, payeeName?: string | null) =>
+        buildSplitBillRequestUrl({ kind: 'CARD_SPEND_CLEAR', amount, payeeName })
+
+    test.each(['CARD_SPEND_AUTH', 'CARD_SPEND_CLEAR'])('a %s names its merchant', (kind) => {
+        expect(buildSplitBillRequestUrl({ kind, amount: 15, payeeName: 'Cafe Tortoni' })).toBe(
+            '/request?bill=15&merchant=Cafe%20Tortoni'
+        )
+    })
+
+    // the name of a QR payee can be a person's, and a url reaches analytics
+    test.each(['QR_PAY', 'OFFRAMP', undefined])('a payment of kind %s names nobody', (kind) => {
+        expect(buildSplitBillRequestUrl({ kind, amount: 15, payeeName: 'Jane Doe' })).toBe('/request?bill=15')
     })
 
     test('URL-encodes reserved characters in the merchant name', () => {
-        expect(buildSplitBillRequestUrl(20, 'Tigers & Lions')).toBe('/request?amount=20&merchant=Tigers%20%26%20Lions')
+        expect(card(20, 'Tigers & Lions')).toBe('/request?bill=20&merchant=Tigers%20%26%20Lions')
     })
 
-    test('omits the merchant param for the "Card payment" fallback', () => {
-        expect(buildSplitBillRequestUrl(12.5, 'Card payment')).toBe('/request?amount=12.5')
+    test.each(['Card payment', '', ' ', null, undefined])('omits the merchant when its name is %p', (name) => {
+        expect(card(12.5, name)).toBe('/request?bill=12.5')
     })
 
-    test('omits the merchant param when there is no merchant name', () => {
-        expect(buildSplitBillRequestUrl(8)).toBe('/request?amount=8')
-        expect(buildSplitBillRequestUrl(8, null)).toBe('/request?amount=8')
-        expect(buildSplitBillRequestUrl(8, '')).toBe('/request?amount=8')
+    test('strips a leading minus so the bill is never negative', () => {
+        expect(card(-15)).toBe('/request?bill=15')
+        expect(card('-12.5')).toBe('/request?bill=12.5')
+        expect(card(-20n)).toBe('/request?bill=20')
+    })
+})
+
+describe('amountToCents', () => {
+    test.each([
+        ['30', 3000],
+        ['12.5', 1250],
+        ['12.34', 1234],
+        ['0.01', 1],
+        ['.5', 50],
+        ['7.', 700],
+    ])('reads %s as %i cents', (bill, cents) => {
+        expect(amountToCents(bill)).toBe(cents)
     })
 
-    test('strips a leading minus so the prefill amount is never negative', () => {
-        expect(buildSplitBillRequestUrl(-15, 'Cafe Tortoni')).toBe('/request?amount=15&merchant=Cafe%20Tortoni')
-        expect(buildSplitBillRequestUrl('-12.5')).toBe('/request?amount=12.5')
-        expect(buildSplitBillRequestUrl(-20n)).toBe('/request?amount=20')
+    test('rounds a finer amount half-up to the cent', () => {
+        expect(amountToCents('12.345')).toBe(1235)
+        expect(amountToCents('12.344999')).toBe(1234)
+        expect(amountToCents('0.005')).toBe(1)
+    })
+
+    test.each([null, '', '.', '0', '0.00', '0.004', '-5', 'abc', '1e3', '1,5', '9'.repeat(30)])(
+        'refuses %p',
+        (bill) => {
+            expect(amountToCents(bill)).toBeNull()
+        }
+    )
+})
+
+describe('the split', () => {
+    test('two people: the request is exactly half the bill', () => {
+        expect(splitShareCents(3000, 2)).toBe(1500)
+        expect(splitRequestCents(3000, 2)).toBe(1500)
+        expect(splitRequestCents(1251, 2)).toBe(625)
+    })
+
+    test.each([
+        // [bill cents, people, share cents, request cents]
+        [3000, 3, 1000, 2000],
+        [3000, 4, 750, 2250],
+        [1000, 3, 333, 666],
+        [1000, 6, 166, 830],
+        [3000, 5, 600, 2400],
+    ])('%i cents between %i people: share %i, request %i', (bill, people, share, request) => {
+        expect(splitShareCents(bill, people)).toBe(share)
+        expect(splitRequestCents(bill, people)).toBe(request)
+    })
+
+    // rounding down means the friends never pay more than the bill between them
+    test('the request never covers more than the friends’ part of the bill', () => {
+        for (let bill = 1; bill <= 500; bill++) {
+            for (let people = 2; people <= 5; people++) {
+                const request = splitRequestCents(bill, people)
+                expect(request).toBeLessThanOrEqual((bill * (people - 1)) / people)
+                expect(bill - request).toBeGreaterThanOrEqual(splitShareCents(bill, people))
+            }
+        }
+    })
+
+    test('has a stop for 2 to 5 people', () => {
+        expect(splitStops(3000)).toEqual([
+            { people: 2, requestCents: 1500 },
+            { people: 3, requestCents: 2000 },
+            { people: 4, requestCents: 2250 },
+            { people: 5, requestCents: 2400 },
+        ])
+    })
+
+    // a share of 0, or a larger group asking for no more, has no position of its own
+    test.each([
+        [1, []],
+        [2, [[2, 1]]],
+        [
+            3,
+            [
+                [2, 1],
+                [3, 2],
+            ],
+        ],
+        [
+            5,
+            [
+                [2, 2],
+                [4, 3],
+                [5, 4],
+            ],
+        ],
+        [
+            14,
+            [
+                [2, 7],
+                [3, 8],
+                [4, 9],
+            ],
+        ],
+    ])('a bill of %i cents keeps only stops that ask for more', (bill, stops) => {
+        expect(splitStops(bill).map((stop) => [stop.people, stop.requestCents])).toEqual(stops)
+    })
+})
+
+describe('centsToAmountText', () => {
+    test.each([
+        [1500, '15'],
+        [1550, '15.50'],
+        [1505, '15.05'],
+        [5, '0.05'],
+        [0, '0'],
+    ])('writes %i cents as %s', (cents, text) => {
+        expect(centsToAmountText(cents)).toBe(text)
     })
 })
