@@ -575,6 +575,36 @@ describe('useCreateRequestLink', () => {
             expect(result.current.requestAmount).toBe('42.49')
         })
 
+        // TASK-25632: COP has no minor unit, and the API refuses "12.34"
+        it('rounds a dollar amount up to whole pesos when the currency changes to COP', async () => {
+            mockExchangeRate = 4000
+            const { result } = renderHook(() => useCreateRequestLink(), { wrapper: splitWrapper('') })
+            act(() => result.current.handleRequestAmountChange('12.34'))
+            act(() => result.current.handleCurrencyChange('COP'))
+            expect(result.current.requestAmount).toBe('13')
+
+            await act(async () => {
+                await result.current.generateLink()
+            })
+            expect(apiCreate.mock.calls[0][0].requestedAmount).toEqual({ amount: '13', currency: 'COP' })
+        })
+
+        it.each([
+            ['?amount=12.34&currency=COP', '13'],
+            ['?amount=12&currency=COP', '12'],
+            ['?amount=12.34&currency=EUR', '12.34'],
+        ])('a link with %s opens at %s', (search, amount) => {
+            const { result } = renderHook(() => useCreateRequestLink(), { wrapper: currencyWrapper(search) })
+            expect(result.current.requestAmount).toBe(amount)
+        })
+
+        it('keeps the cents when the currency changes to one that has them', () => {
+            const { result } = renderHook(() => useCreateRequestLink(), { wrapper: splitWrapper('') })
+            act(() => result.current.handleRequestAmountChange('12.34'))
+            act(() => result.current.handleCurrencyChange('EUR'))
+            expect(result.current.requestAmount).toBe('12.34')
+        })
+
         it('sends no currency on an open-amount request', async () => {
             mockExchangeRate = 0.8
             const { result } = renderHook(() => useCreateRequestLink(), {

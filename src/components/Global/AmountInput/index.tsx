@@ -452,7 +452,9 @@ const AmountInput = ({
                             // h-16, not h-12: text-heading-big-input is 52px on a 64px line box, so a
                             // 48px input clipped the digits at the baseline
                             className={`h-16 max-w-80 bg-transparent text-heading-big-input text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
-                            placeholder={commaLocale ? '0,00' : '0.00'}
+                            placeholder={
+                                denominations[displaySymbol]?.decimals === 0 ? '0' : commaLocale ? '0,00' : '0.00'
+                            }
                             onChange={(e) => {
                                 const other = otherCurrencyInAmountText(e.target.value, displaySymbol)
                                 setOtherCurrency(other)

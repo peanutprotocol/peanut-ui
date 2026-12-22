@@ -65,6 +65,10 @@ describe('CreateRequestLinkView — a currency with no minor unit', () => {
         expect(lastSides().primary).toBe('50000')
     })
 
+    it('invites whole pesos in an empty field', () => {
+        expect(renderCop().placeholder).toBe('0')
+    })
+
     it('shows and sends whole pesos after the dollar toggle', () => {
         const field = renderCop()
         swap()

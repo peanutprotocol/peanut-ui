@@ -134,3 +134,12 @@ it('a decimal-point currency keeps the decimal point', () => {
     expect(field.value).toBe('15.5')
     expect(primary).toHaveBeenLastCalledWith('15.5')
 })
+
+it.each([
+    ['$', 2, '0.00'],
+    ['ARS', 2, '0,00'],
+    ['COP', 0, '0'],
+])('an empty %s field with %s decimals shows "%s"', (symbol, decimals, placeholder) => {
+    renderWithIntl(<AmountInput primaryDenomination={{ symbol, price: 1, decimals }} setPrimaryAmount={jest.fn()} />)
+    expect(screen.getByRole('textbox')).toHaveAttribute('placeholder', placeholder)
+})
