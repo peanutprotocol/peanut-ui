@@ -200,8 +200,18 @@ const ExchangeRateWidget: FC<IExchangeRateWidgetProps> = ({
             typeof destinationAmount === 'number' && destinationAmount > 0
                 ? Math.round(destinationAmount * 100) / 100
                 : undefined
+        // The amount now lives in the top field, so that is the edited one. Otherwise the hook
+        // recalculates the top from the old bottom figure when the new rate lands.
+        handleSourceAmountChange(newAmount ?? sourceAmount)
         updateUrlParams({ from: destinationCurrency, to: sourceCurrency, amount: newAmount })
-    }, [sourceCurrency, destinationCurrency, destinationAmount, updateUrlParams])
+    }, [
+        sourceCurrency,
+        destinationCurrency,
+        sourceAmount,
+        destinationAmount,
+        handleSourceAmountChange,
+        updateUrlParams,
+    ])
 
     // clear swapping state once exchange rate hook finishes recalculating
     useEffect(() => {
