@@ -2512,7 +2512,7 @@
             "howToTransferStep3": "等待几分钟 — 余额会自动更新",
             "partnerLabel": "Manteca · Peanut 合规合作伙伴",
             "replaceOpenTitle": "替换进行中的转账？",
-            "replaceOpenDescription": "你的 {currency} {amount} 转账仍在进行中。发起新转账将取消之前的 CVU 和别名。",
+            "replaceOpenDescription": "你的 {currency} {amount} 转账仍在进行中。如果你已经发起转账，请不要开始新的转账。发起新转账将取消之前的 CVU 和别名；如果取消后你的比索到账，我们会将其兑换成美元并加入你的 Peanut 余额，通常在几小时内完成。",
             "replaceOpenConfirm": "发起新转账",
             "changeAmount": "更改金额",
             "orderCheckFailedTitle": "无法加载您的转账",

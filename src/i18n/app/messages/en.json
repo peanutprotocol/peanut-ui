@@ -2512,7 +2512,7 @@
             "howToTransferStep3": "Wait a few minutes — your balance updates automatically",
             "partnerLabel": "Manteca · Peanut's regulated partner",
             "replaceOpenTitle": "Replace your open transfer?",
-            "replaceOpenDescription": "Your {currency} {amount} transfer is still open. Starting a new one cancels the previous CVU and alias.",
+            "replaceOpenDescription": "Your {currency} {amount} transfer is still open. If you already sent the transfer, don't start a new one. Starting a new one cancels the previous CVU and alias; if your pesos arrive after you cancel, we convert them to dollars and add them to your Peanut balance, usually within a few hours.",
             "replaceOpenConfirm": "Start new transfer",
             "changeAmount": "Change amount",
             "orderCheckFailedTitle": "Couldn't load your transfer",

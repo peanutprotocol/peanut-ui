@@ -2512,7 +2512,7 @@
             "howToTransferStep3": "Espera unos minutos — tu saldo se actualiza automáticamente",
             "partnerLabel": "Manteca · partner regulado de Peanut",
             "replaceOpenTitle": "¿Reemplazar tu transferencia abierta?",
-            "replaceOpenDescription": "Tu transferencia de {currency} {amount} sigue abierta. Iniciar una nueva cancela el CVU y el alias anteriores.",
+            "replaceOpenDescription": "Tu transferencia de {currency} {amount} sigue abierta. Si ya enviaste la transferencia, no inicies una nueva. Iniciar una nueva cancela el CVU y el alias anteriores; si tus pesos llegan después de cancelar, los convertimos a dólares y los acreditamos en tu saldo de Peanut, normalmente en unas horas.",
             "replaceOpenConfirm": "Iniciar nueva transferencia",
             "changeAmount": "Cambiar monto",
             "orderCheckFailedTitle": "No pudimos cargar tu transferencia",

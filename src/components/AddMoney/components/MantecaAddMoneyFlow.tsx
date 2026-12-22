@@ -425,6 +425,9 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                     if (!mountedRef.current) return
                     if (open.data) {
                         recheckOpenOrderRef.current = false
+                        queryClient.setQueryData(['manteca-open-deposit', selectedCountry.currency], {
+                            data: open.data,
+                        })
                         setDepositDetails(open.data)
                         setUrlState({ step: 'depositDetails', amount: null })
                         return
@@ -456,6 +459,9 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                     country: selectedCountryPath,
                 })
                 writeCachedMantecaDeposit(userId, selectedCountry.currency, depositData)
+                queryClient.setQueryData(['manteca-open-deposit', selectedCountry.currency], {
+                    data: depositData,
+                })
                 setDepositDetails(depositData)
                 setUrlState({ step: 'depositDetails' })
             } catch (error) {
@@ -472,10 +478,17 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                             method_type: 'manteca',
                             country: selectedCountryPath,
                         })
+                        writeCachedMantecaDeposit(userId, selectedCountry.currency, open.data)
+                        queryClient.setQueryData(['manteca-open-deposit', selectedCountry.currency], {
+                            data: open.data,
+                        })
                         setDepositDetails(open.data)
                         setUrlState({ step: 'depositDetails' })
                         return
                     }
+                    void queryClient.invalidateQueries({
+                        queryKey: ['manteca-open-deposit', selectedCountry.currency],
+                    })
                     recheckOpenOrderRef.current = !!open.error
                     console.error('Manteca deposit outcome unknown:', error)
                     posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
