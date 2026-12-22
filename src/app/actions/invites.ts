@@ -19,6 +19,8 @@ export async function validateInviteCode(
         onboardingResolved: boolean
         username: string
         legacyAcquisition?: LegacyInviteAcquisition
+        /** The code belongs to the company account (`SQUIRRELINVITESYOU`, merchant codes), not to a person. */
+        isSystemInvite?: boolean
         referralOfferEligible: boolean
     }
     error?: string
@@ -70,6 +72,7 @@ export async function validateInviteCode(
                 ...resolution,
                 username,
                 legacyAcquisition,
+                ...(body.attributionKind === 'SYSTEM' ? { isSystemInvite: true } : {}),
                 referralOfferEligible: body.referralOfferEligible === true,
             },
         }
