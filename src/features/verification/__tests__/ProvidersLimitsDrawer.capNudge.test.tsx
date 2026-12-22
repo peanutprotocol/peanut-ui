@@ -1,7 +1,7 @@
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 
 /**
- * "Verify income" at Manteca's monthly limit (Aleks, 30 Nov 2026): it was on the old limits page and now
+ * "Increase limits" at Manteca's monthly limit (Aleks, 30 Nov 2026): it was on the old limits page and now
  * shows in Manteca's info drawer, the (?) beside Manteca in "Providers and limits". Below the limit it
  * does not show, and no other provider's info drawer carries it.
  */
@@ -94,7 +94,7 @@ describe("Manteca's info drawer in Providers and limits", () => {
         mockStartKycAction.mockResolvedValue({ data: { token: 'tok-1' } })
     })
 
-    it('at the monthly limit, offers "Verify income" and opens the SDK after the drawers close', async () => {
+    it('at the monthly limit, offers "Increase limits" and opens the SDK after the drawers close', async () => {
         mockRails = [{ ...mantecaRail, hintActions: [raiseAction.key] }]
         mockNextActions = [raiseAction]
         const beforeOpen = jest.fn(() => Promise.resolve())
@@ -102,7 +102,7 @@ describe("Manteca's info drawer in Providers and limits", () => {
         openInfo('manteca-ar')
 
         expect(screen.getByText(/hit your monthly limit/i)).toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: 'Verify income' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Increase limits' }))
         expect(await screen.findByTestId('sumsub-sdk')).toBeInTheDocument()
         expect(mockStartKycAction).toHaveBeenCalledWith('sumsub:source_of_funds')
         expect(beforeOpen).toHaveBeenCalledTimes(1)
@@ -111,14 +111,14 @@ describe("Manteca's info drawer in Providers and limits", () => {
     // design.md: a dismiss is the primary only when it is the only action; beside another it is the tertiary link
     const isLink = (button: HTMLElement) => button.className.includes('underline')
 
-    it('at the monthly limit, "Verify income" is the one primary and "Got it" the tertiary link', () => {
+    it('at the monthly limit, "Increase limits" is the one primary and "Got it" the tertiary link', () => {
         mockRails = [{ ...mantecaRail, hintActions: [raiseAction.key] }]
         mockNextActions = [raiseAction]
         renderWithIntl(<Harness beforeOpen={jest.fn()} />)
         openInfo('manteca-ar')
 
         const sheet = screen.getByRole('dialog', { name: 'Manteca' })
-        expect(isLink(within(sheet).getByRole('button', { name: 'Verify income' }))).toBe(false)
+        expect(isLink(within(sheet).getByRole('button', { name: 'Increase limits' }))).toBe(false)
         expect(isLink(within(sheet).getByRole('button', { name: 'Got it' }))).toBe(true)
     })
 
@@ -128,7 +128,7 @@ describe("Manteca's info drawer in Providers and limits", () => {
         mockStartKycAction.mockResolvedValue({ error: 'The check could not start.' })
         renderWithIntl(<Harness beforeOpen={jest.fn()} />)
         openInfo('manteca-ar')
-        fireEvent.click(screen.getByRole('button', { name: 'Verify income' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Increase limits' }))
         expect(await screen.findByText('The check could not start.')).toBeInTheDocument()
 
         fireEvent.click(within(screen.getByRole('dialog', { name: 'Manteca' })).getByRole('button', { name: 'Got it' }))
@@ -143,7 +143,7 @@ describe("Manteca's info drawer in Providers and limits", () => {
         openInfo('manteca-ar')
 
         expect(screen.queryByText(/hit your monthly limit/i)).not.toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: 'Verify income' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Increase limits' })).not.toBeInTheDocument()
         const sheet = screen.getByRole('dialog', { name: 'Manteca' })
         expect(isLink(within(sheet).getByRole('button', { name: 'Got it' }))).toBe(false)
     })
@@ -155,7 +155,7 @@ describe("Manteca's info drawer in Providers and limits", () => {
         openInfo('manteca-br')
 
         const sheet = screen.getAllByRole('dialog').at(-1) as HTMLElement
-        expect(within(sheet).queryByRole('button', { name: 'Verify income' })).not.toBeInTheDocument()
+        expect(within(sheet).queryByRole('button', { name: 'Increase limits' })).not.toBeInTheDocument()
         expect(screen.queryByText(/hit your monthly limit/i)).not.toBeInTheDocument()
     })
 
@@ -171,7 +171,7 @@ describe("Manteca's info drawer in Providers and limits", () => {
         expect(within(drawer).getAllByText('Transfers')).toHaveLength(1)
         expect(within(drawer).getAllByText('Limits').length).toBeGreaterThan(0)
         openInfo('manteca-br')
-        fireEvent.click(screen.getByRole('button', { name: 'Verify income' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Increase limits' }))
         expect(await screen.findByTestId('sumsub-sdk')).toBeInTheDocument()
     })
 
@@ -190,6 +190,6 @@ describe("Manteca's info drawer in Providers and limits", () => {
         openInfo('avenia-br')
 
         const sheet = screen.getByRole('dialog', { name: 'Avenia' })
-        expect(within(sheet).queryByRole('button', { name: 'Verify income' })).not.toBeInTheDocument()
+        expect(within(sheet).queryByRole('button', { name: 'Increase limits' })).not.toBeInTheDocument()
     })
 })
