@@ -245,6 +245,8 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     // Auto-resume an active open ARS order ONLY after the authenticated open-order lookup
     // returns it (so account switches and remote replacements never show stale cached instructions).
     useEffect(() => {
+        // an amount, typed or prefilled, means the user is editing: clearing it must not open the old order
+        if (step === 'inputAmount' && urlState.amount) didAutoResumeRef.current = true
         if (!openDeposit) return
         if (step === 'depositDetails' && !depositDetails) {
             const cachedMatch = readCachedMantecaDeposit(userId, selectedCountry?.currency, openDeposit.id)
@@ -253,7 +255,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             setDepositDetails(resolved)
             return
         }
-        if (step === 'inputAmount' && !didAutoResumeRef.current && !urlState.amount) {
+        if (step === 'inputAmount' && !didAutoResumeRef.current) {
             didAutoResumeRef.current = true
             setDepositDetails(openDeposit)
             void setUrlState({ step: 'depositDetails', amount: null })

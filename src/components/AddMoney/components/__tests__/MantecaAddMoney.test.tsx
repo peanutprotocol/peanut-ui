@@ -1655,6 +1655,20 @@ describe('open ARS order cache security, lookup recovery, change amount, and rep
         expect(mockDeposit).not.toHaveBeenCalled()
     })
 
+    test('clearing a prefilled amount keeps the user on the amount step', () => {
+        setCountry('argentina')
+        mockQueryState.amount = '75000'
+        mockOpenDepositLookup = { data: { data: makeOpenOrder('open-order-1') }, isFetching: false, isError: false }
+        const view = render(<MantecaAddMoney />)
+
+        mockSetQueryState.mockClear()
+        mockQueryState.amount = null
+        view.rerender(<MantecaAddMoney />)
+
+        expect(screen.getByTestId('input-amount-step')).toBeInTheDocument()
+        expect(mockSetQueryState).not.toHaveBeenCalledWith({ step: 'depositDetails', amount: null })
+    })
+
     test('replacement confirmation guards POST on submit, dismiss, view existing, and double-confirm', async () => {
         const openOrder = makeOpenOrder('open-order-1', '50000.00')
         setCountry('argentina')
