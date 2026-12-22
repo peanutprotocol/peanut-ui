@@ -75,19 +75,20 @@ jest.mock('@/features/pix/usePixQuoteCurrency', () => ({
 }))
 const mockSendTransactions = jest.fn()
 // the spendable balance, displayed and live alike; the add-money cases (TASK-25467) lower it
-let mockBalanceUsd = 100
+// undefined: the balance is not read yet, or its read failed
+let mockBalanceUsd: number | undefined = 100
 let mockLiveUsd: number | undefined
 jest.mock('@/hooks/wallet/useWallet', () => ({
     useWallet: () => {
-        const units = BigInt(Math.round(mockBalanceUsd * 1e6))
+        const units = mockBalanceUsd === undefined ? undefined : BigInt(Math.round(mockBalanceUsd * 1e6))
         return {
             spendableBalance: units,
-            formattedSpendableBalance: String(mockBalanceUsd),
+            formattedSpendableBalance: mockBalanceUsd === undefined ? '' : String(mockBalanceUsd),
             spendableBalanceDecimal: mockBalanceUsd,
             // the live total; a test splits it from the displayed one to model a refetch
             availableSpendableBalance: mockLiveUsd === undefined ? units : BigInt(Math.round(mockLiveUsd * 1e6)),
-            isSpendableBalanceReady: true,
-            isSpendableBalanceSettled: true,
+            isSpendableBalanceReady: units !== undefined,
+            isSpendableBalanceSettled: units !== undefined,
             sendTransactions: (...args: unknown[]) => mockSendTransactions(...args),
         }
     },
@@ -932,6 +933,31 @@ describe('PixWithdrawFlow short balance', () => {
         renderAt('?step=review')
         expect(await screen.findByText(en.errors.insufficientBalance)).toBeInTheDocument()
         expect(screen.queryByTestId('withdraw-pix-add-money')).toBeNull()
+        expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
+    })
+
+    // TASK-24350: a balance not read yet, or a read that failed, is not a short one
+    it.each<[string, Partial<PixWithdrawDraft>]>([
+        ['reais', { amountBrl: '503' }],
+        ['USD', { amountUsd: '50' }],
+    ])('an unread balance, an amount in %s: no shortage, no "Add money", Confirm off', async (_, amount) => {
+        mockBalanceUsd = undefined
+        withForm({ destination: KEY, ...amount })
+        renderAt('?step=review')
+        // the quote is in hand, so only the unread balance holds Confirm
+        expect(await screen.findByText('$92.50')).toBeInTheDocument()
+        expect(screen.getByText(en.errors.balanceSettling)).toBeInTheDocument()
+        expect(screen.queryByText(en.errors.insufficientBalance)).toBeNull()
+        expect(screen.queryByTestId('withdraw-pix-add-money')).toBeNull()
+        expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
+    })
+
+    it('an unread balance and no amount: no message at all, Confirm off', () => {
+        mockBalanceUsd = undefined
+        withForm({ destination: KEY })
+        renderAt('?step=review')
+        expect(screen.queryByText(en.errors.balanceSettling)).toBeNull()
+        expect(screen.queryByText(en.errors.insufficientBalance)).toBeNull()
         expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
     })
 
