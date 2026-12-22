@@ -38,8 +38,8 @@ describe('AppWalkthrough', () => {
         expect(container.textContent).toContain(getTranslations('pt-br').walkthroughNotePix)
     })
 
-    it('renders nothing for a flow name content got wrong', () => {
-        const { container } = render(<AppWalkthrough flow={'pix' as AppWalkthroughFlow} />)
+    it.each(['pix', 'constructor'])('renders nothing for the unknown flow "%s"', (flow) => {
+        const { container } = render(<AppWalkthrough flow={flow as AppWalkthroughFlow} />)
         expect(container.childElementCount).toBe(0)
     })
 

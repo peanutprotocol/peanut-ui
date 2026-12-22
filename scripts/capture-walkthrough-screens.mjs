@@ -72,6 +72,12 @@ const usdDeposit = {
     },
 }
 
+// the fixture holds the EUR account only; step 2 opens the USD one
+const usdAccountToo = {
+    match: 'depositAccounts',
+    data: { id: 'fixture-deposit-usd', railId: 'bridge.ach_us', country: 'USA', currency: 'USD' },
+}
+
 const MP_QR =
     '00020101021226340015com.mercadopago0111AR123456789520458125303032540812000.005802AR5913PANADERIALIMA6004CABA6304A1B2'
 const PIX_QR =
@@ -122,7 +128,14 @@ const SCREENS = [
         ready: '[role="dialog"] button',
         patch: qrReceipt(...BR),
     },
-    { id: 'bank-accounts-1', route: '/add-money?method=bank', fixture: 'get-paid', ready: 'text=EUR' },
+    {
+        id: 'bank-accounts-1',
+        route: '/add-money?method=bank',
+        fixture: 'get-paid',
+        // without the USD account its row sits below BRL, under "Other ways"
+        ready: ':text-is("USD"):above(:text-is("BRL"))',
+        patch: usdAccountToo,
+    },
     {
         id: 'bank-accounts-2',
         route: '/add-money?method=bank&step=details&corridor=ACH_US',
@@ -144,6 +157,12 @@ function patchResponses(patch) {
     const apply = (value) => {
         if (Array.isArray(value)) return value.map(apply)
         if (!value || typeof value !== 'object') return value
+        if (patch.match === 'depositAccounts' && Array.isArray(value.depositAccounts)) {
+            return {
+                ...value,
+                depositAccounts: [{ ...value.depositAccounts[0], ...patch.data }, ...value.depositAccounts],
+            }
+        }
         if (patch.match === value.uuid) return { ...value, ...patch.data }
         if (patch.match === 'manteca/qr-payment/init' && 'paymentRecipientName' in value) {
             return { ...value, paymentRecipientLegalId: '', paymentRecipientBankName: '', ...patch.data }

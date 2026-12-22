@@ -34,9 +34,10 @@ const STEPS: Record<AppWalkthroughFlow, ReadonlyArray<{ caption: keyof Translati
  *   <AppWalkthrough flow="qr-argentina" />
  */
 export function AppWalkthrough({ flow, title, locale = DEFAULT_LOCALE }: AppWalkthroughProps) {
-    const screens = WALKTHROUGH_SCREENS[flow]
-    if (!screens) return null
+    // Own keys only: MDX can pass any string, "constructor" included.
+    if (!Object.hasOwn(WALKTHROUGH_SCREENS, flow)) return null
 
+    const screens = WALKTHROUGH_SCREENS[flow]
     const i18n = getTranslations(locale)
     const heading = title ?? i18n.walkthroughTitle
     const capturedOn = new Intl.DateTimeFormat(HREFLANG_MAP[locale], { dateStyle: 'long', timeZone: 'UTC' }).format(
@@ -61,16 +62,12 @@ export function AppWalkthrough({ flow, title, locale = DEFAULT_LOCALE }: AppWalk
             >
                 <ol className="mx-auto flex w-max gap-4 px-6 pb-2 md:w-full md:max-w-[1280px] md:justify-center md:gap-8 md:px-4">
                     {STEPS[flow].map((step, i) => (
-                        <li key={step.alt} className="w-[72vw] max-w-72 shrink-0 snap-center md:w-72 md:shrink">
-                            <div className="mb-4 flex min-h-12 items-center gap-3">
-                                <span
-                                    aria-hidden
-                                    className="flex size-10 shrink-0 items-center justify-center rounded-full bg-action-primary text-body-m-semibold"
-                                >
-                                    {i + 1}
-                                </span>
-                                <h3 className="text-heading-card text-foreground-primary">{i18n[step.caption]}</h3>
-                            </div>
+                        <li
+                            key={step.alt}
+                            className="relative w-[72vw] max-w-72 shrink-0 snap-center md:w-72 md:shrink"
+                        >
+                            {/* the steps above the strip already say this; the screens show it */}
+                            <h3 className="sr-only">{i18n[step.caption]}</h3>
                             {/* `interactive` without a label drops the frame's own role, so the image's alt is read */}
                             <PhoneFrame interactive className="max-w-none" screenClassName="block p-0">
                                 <Image
