@@ -113,6 +113,7 @@ const renderAndCancel = async () => {
             isLoading={false}
             setIsLoading={setIsLoading}
             onClose={onClose}
+            setIsModalOpen={jest.fn()}
         />
     )
     fireEvent.click(screen.getByText('actions.cancelLink'))
@@ -197,6 +198,38 @@ describe('ReceiptActions on a receipt page, which passes no handlers', () => {
         expect(await screen.findByText('actions.cancelled')).toBeInTheDocument()
         expect(screen.queryAllByText('actions.shareLink')).toHaveLength(shareButtons)
         expect(screen.queryAllByTestId('link-qr')).toHaveLength(shareButtons)
+    })
+
+    test('a link the recipient claimed first is retired, and never called cancelled', async () => {
+        mockCancelSendLink.mockResolvedValue('already-claimed')
+        renderPage()
+
+        fireEvent.click(screen.getByText('actions.cancelLink'))
+        fireEvent.click(await screen.findByTestId('confirm-cancel'))
+
+        // the entry still says pending here, as it does while the refetch is late
+        await waitFor(() => expect(screen.queryByText('actions.shareLink')).toBeNull())
+        expect(screen.queryByTestId('link-qr')).toBeNull()
+        expect(screen.queryByText('actions.cancelLink')).toBeNull()
+        expect(screen.queryByText('actions.cancelled')).toBeNull()
+    })
+
+    test('the confirm closes once the link is no longer pending', async () => {
+        const page = (shouldShowQrShare: boolean) => (
+            <ReceiptActions
+                transaction={transaction}
+                vm={vm}
+                isPublic={false}
+                amountDisplay="$10"
+                shouldShowQrShare={shouldShowQrShare}
+            />
+        )
+        const { rerender } = render(page(true))
+        fireEvent.click(screen.getByText('actions.cancelLink'))
+        expect(await screen.findByTestId('confirm-cancel')).toBeInTheDocument()
+
+        rerender(page(false))
+        expect(screen.queryByTestId('confirm-cancel')).toBeNull()
     })
 
     test('the button is busy while the cancel runs, and a failure can be retried', async () => {

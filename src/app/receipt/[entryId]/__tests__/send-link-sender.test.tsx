@@ -8,7 +8,7 @@
  * store, transformer and receipt; only the network and the wallet are faked.
  */
 import React from 'react'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ToastProvider } from '@/components/0_Bruddle/Toast'
 import { IntlWrapper } from '@/test-utils/intl'
@@ -146,6 +146,35 @@ describe.each(PAGES)('a pending sent link on the %s receipt', (_name, page) => {
         expect(screen.queryByRole('button', { name: /share link/i })).toBeNull()
         expect(container.innerHTML).not.toContain('link-password')
     })
+})
+
+it('on the web, a link claimed since the last visit never comes back as pending from the cache', async () => {
+    mockUserId = SENDER
+    const claimed = { ...linkEntry(''), status: 'CLAIMED' }
+    const page = (entry: ReturnType<typeof linkEntry>) => (
+        <OwnerReceiptView
+            entryId={PUB_KEY}
+            kind="SEND_LINK"
+            serverDetails={mapTransactionDataForDrawer(entry as unknown as HistoryEntry).transactionDetails}
+        />
+    )
+    const { show } = open(page(linkEntry('')))
+    expect(await screen.findByRole('button', { name: /cancel link/i })).toBeEnabled()
+    show(<></>)
+
+    // the second visit: the server knows, and this browser's own read has not landed yet
+    let land!: (response: Response) => void
+    jest.mocked(apiFetch).mockReturnValue(new Promise((resolve) => (land = resolve)))
+    show(page(claimed))
+    expect(screen.queryByRole('button', { name: /cancel link/i })).toBeNull()
+    expect(screen.queryByTestId('link-qr')).toBeNull()
+
+    // and it does read again, instead of trusting the cached entry
+    expect(apiFetch).toHaveBeenCalledTimes(2)
+    await act(async () =>
+        land({ ok: true, status: 200, json: async () => ({ ...linkEntry(SENDER), status: 'CLAIMED' }) } as Response)
+    )
+    expect(screen.queryByRole('button', { name: /cancel link/i })).toBeNull()
 })
 
 it('in the app, going back from a cancelled link to another one still offers its cancel', async () => {

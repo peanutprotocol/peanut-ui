@@ -46,8 +46,9 @@ const OWNER_READ_KINDS: ReadonlySet<IntentKind> = new Set<IntentKind>(['CRYPTO_D
  * a public `s-maxage`, and an owner-only body in that cache is a stranger's
  * bank details served to whoever asks next.
  *
- * Bounded on purpose — one request (SEND_LINK may retry it once), no polling,
- * and only where the answer can differ:
+ * Bounded on purpose — one request (SEND_LINK may retry it once, and reads
+ * again on each visit, because anyone may claim the link in between), no
+ * polling, and only where the answer can differ:
  *   - `OWNER_READ_KINDS` only.
  *   - Only after the authenticated user is known. Anonymous viewers and non-owner
  *     holders of an old link keep the public view, which is the whole point of
@@ -71,7 +72,7 @@ export function OwnerReceiptView({
         queryKey: [TRANSACTIONS, 'entry', entryId, kind, 'owner', userId],
         enabled: ownerReadEnabled,
         retry: kind === 'SEND_LINK' ? 1 : false,
-        staleTime: Infinity,
+        staleTime: kind === 'SEND_LINK' ? 0 : Infinity,
         refetchOnWindowFocus: false,
         queryFn: async (): Promise<TransactionDetails> => {
             const query = new URLSearchParams({ kind }).toString()
@@ -88,8 +89,10 @@ export function OwnerReceiptView({
         },
     })
 
+    // a cached link that was pending never hides that the server now has it as settled
+    const isOutdatedLink = kind === 'SEND_LINK' && data?.status === 'pending' && serverDetails.status !== 'pending'
     const details = useHydrationSnapshot(
-        () => (ownerReadEnabled ? (data ?? serverDetails) : serverDetails),
+        () => (ownerReadEnabled && !isOutdatedLink ? (data ?? serverDetails) : serverDetails),
         () => serverDetails
     )
 

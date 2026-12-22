@@ -55,12 +55,13 @@ const ReceiptAddMoneyAction = dynamic(
 import { resolveInAppNavigation } from '@/utils/native-routes'
 import { formatBankAmount } from '@/utils/currency'
 
-type CancelLinkState = 'idle' | 'cancelling' | 'cancelled'
+type CancelLinkState = 'idle' | 'cancelling' | 'cancelled' | 'already-claimed'
 
 const CANCEL_LINK_KEYS = {
     idle: 'actions.cancelLink',
     cancelling: 'actions.cancelling',
     cancelled: 'actions.cancelled',
+    'already-claimed': 'actions.cancelLink',
 } as const satisfies Record<CancelLinkState, string>
 
 /** The one primary button of a final-state receipt in the app. */
@@ -290,8 +291,9 @@ export function ReceiptActions({
         }
         setShowCancelLinkDrawer(false)
         if (result === 'already-claimed') {
-            // nothing was cancelled — the refetched entry renders as claimed
-            setCancelLinkState('idle')
+            // nothing was cancelled — the refetched entry renders as claimed.
+            // the details drawer closes; a page stays, so its link is retired
+            setCancelLinkState(setIsModalOpen ? 'idle' : 'already-claimed')
             onClose?.()
             return
         }
@@ -398,10 +400,12 @@ export function ReceiptActions({
     const supportInDrawer = moreActions.some((action) => action['data-testid'] === 'more-action-support')
 
     const sharedLink = shouldShowQrShare ? transaction.extraDataForDrawer?.link : undefined
-    // a page stays open after the cancel, and a late refetch can still say
-    // pending: never offer the dead link there. the details drawer (the one
-    // caller with setIsModalOpen) closes itself.
-    const canOpenLink = !!sharedLink && !(cancelLinkState === 'cancelled' && !setIsModalOpen)
+    // a page stays open after the money left the link, and a late refetch can
+    // still say pending: never offer the dead link there. the details drawer
+    // (the one caller with setIsModalOpen) closes itself.
+    const isLinkSpent = cancelLinkState === 'cancelled' || cancelLinkState === 'already-claimed'
+    const canOpenLink = !!sharedLink && !(isLinkSpent && !setIsModalOpen)
+    const showCancelLink = isSentLink && cancelLinkState !== 'already-claimed'
     const linkQr = canOpenLink && <QRCodeWrapper url={sharedLink} />
 
     return (
@@ -409,7 +413,7 @@ export function ReceiptActions({
             {linkQr}
 
             {/* share and cancel buttons section (only if qr is shown) */}
-            {sharedLink && (
+            {sharedLink && (canOpenLink || showCancelLink) && (
                 <div className="flex flex-col gap-2 print:hidden">
                     {canOpenLink && (
                         <ShareButton
@@ -432,7 +436,7 @@ export function ReceiptActions({
                             {t('actions.shareLink')}
                         </ShareButton>
                     )}
-                    {isSentLink && (
+                    {showCancelLink && (
                         <Button
                             disabled={isCancelLinkLoading || cancelLinkState === 'cancelled'}
                             onClick={() => setShowCancelLinkDrawer(true)}
@@ -643,7 +647,8 @@ export function ReceiptActions({
                 <CancelSendLinkDrawer
                     // same NestedRoot rule as the more-actions drawer above
                     nested={!!setIsModalOpen}
-                    showCancelLinkDrawer={showCancelLinkDrawer}
+                    // a link that settles while this is open has nothing left to cancel
+                    showCancelLinkDrawer={showCancelLinkDrawer && !!sharedLink}
                     setShowCancelLinkDrawer={setShowCancelLinkDrawer}
                     amount={amountDisplay}
                     isLoading={isCancelLinkLoading}
