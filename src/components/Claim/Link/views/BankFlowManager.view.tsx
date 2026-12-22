@@ -7,7 +7,7 @@ import { useCallback, useContext, useEffect, useMemo, useState, useRef } from 'r
 import { loadingStateContext } from '@/context/loadingStates.context'
 import { createGuestClaimExternalAccount } from '@/app/actions/external-accounts'
 import { confirmOfframp, createOfframp, createOfframpForGuest } from '@/app/actions/offramp'
-import { API_ERROR_CODES, ApiError } from '@/services/api-error'
+import { API_ERROR_CODES } from '@/services/api-error'
 import { type Address, formatUnits } from 'viem'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { formatTokenAmount } from '@/utils/general.utils'
@@ -27,6 +27,7 @@ import {
     getOfframpConfigFromAccount,
 } from '@/utils/bridge.utils'
 import { getBridgeChainName, getBridgeTokenName } from '@/utils/bridge-accounts.utils'
+import { bankPayoutCreateError } from '@/utils/bank-payout-error.utils'
 import { resolveBridgeTosActionKey } from '@/utils/bridge-tos.utils'
 import { generateKeysFromString, getParamsFromLink } from '@/utils/peanut-link.utils'
 import { getContractAddress } from '@/utils/peanut-claim.utils'
@@ -87,7 +88,9 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     // A refused guest claim has a stable code; show its copy, else the API's message.
     const guestClaimError = (response: { error?: string; code?: string; status?: number }) => {
         const kind = guestClaimErrorKind(response.code, response.status)
-        return kind ? t(`bank.guestErrors.${kind}`) : (response.error ?? t('bank.processAccountFailed'))
+        if (kind) return t(`bank.guestErrors.${kind}`)
+        const payoutError = bankPayoutCreateError(response)
+        return payoutError ? toFriendlyError(payoutError) : (response.error ?? t('bank.processAccountFailed'))
     }
     // props and basic setup
     const { onCustom, claimLinkData, setTransactionHash } = props
@@ -363,15 +366,16 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 offrampResponse = await createOfframp(offrampRequestParams)
             }
 
-            if (offrampResponse.code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE) {
-                // The API switched the account off: refetch so the saved list drops
-                // it, and let the wire code pick the copy in toFriendlyError below.
-                void fetchUser()
-                throw new ApiError(offrampResponse.error ?? '', {
-                    status: offrampResponse.status ?? 409,
-                    code: offrampResponse.code,
-                })
+            // the API switched the account off: refetch so the saved list drops it
+            if (offrampResponse.code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE) void fetchUser()
+            // a link's amount is fixed, so "try another amount" does not help here
+            if (offrampResponse.code === API_ERROR_CODES.BANK_PAYOUT_AMOUNT_REFUSED) {
+                setError(guestClaimError(offrampResponse))
+                return
             }
+            // the wire code picks the copy in toFriendlyError below
+            const payoutError = bankPayoutCreateError(offrampResponse)
+            if (payoutError) throw payoutError
             if (offrampResponse.error || !offrampResponse.data) {
                 throw new Error(offrampResponse.error || 'Failed to create offramp')
             }

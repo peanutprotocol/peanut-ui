@@ -259,6 +259,7 @@ test.each([
     ['over the limit', 'GUEST_CLAIM_OVER_LIMIT', 400, 'bank.guestErrors.overLimit'],
     ['a duplicate claim', 'GUEST_CLAIM_ALREADY_CLAIMED', 409, 'bank.guestErrors.alreadyClaimed'],
     ['an ineligible sender', 'GUEST_CLAIM_SENDER_NOT_ELIGIBLE', 409, 'bank.guestErrors.unsupported'],
+    ['an amount banks cannot receive', 'BANK_PAYOUT_AMOUNT_REFUSED', 422, 'bank.guestErrors.amountNotPayable'],
     ['the residence block (403, no code)', undefined, 403, 'bank.guestErrors.unsupported'],
 ])('%s shows its own copy', async (_case, code, status, copy) => {
     mockCreateGuestOfframp.mockResolvedValue({ error: 'raw API message', code, status })
@@ -318,4 +319,25 @@ test('a signed-in claim signs the claim for its account with the link key', asyn
         })
     )
     expect(await signedBy(linkPubKey, guestBankClaimMessage(linkPubKey, 'ext-1'), body.sendLinkSignature)).toBe(true)
+})
+
+test('a signed-in claim of an amount banks cannot receive points to a wallet and claims nothing', async () => {
+    Object.assign(mockSignedIn, {
+        claimType: 'user-bank-claim',
+        user: { user: { userId: 'claimer-1', bridgeCustomerId: 'cust-claimer', fullName: 'Link Claimer' } },
+        gateKind: 'ready',
+    })
+    ;(addBankAccount as jest.Mock).mockResolvedValue({
+        data: { id: 'account-1', type: 'us', identifier: '123456789', bridgeAccountId: 'ext-1', details: {} },
+    })
+    ;(createOfframp as jest.Mock).mockResolvedValue({
+        error: 'raw API message',
+        code: 'BANK_PAYOUT_AMOUNT_REFUSED',
+        status: 422,
+    })
+    render(<BankFlowManager {...props} />)
+    await reachConfirmAndClaim()
+
+    expect(screen.getByTestId('claim-error')).toHaveTextContent('bank.guestErrors.amountNotPayable')
+    expect(mockClaimLink).not.toHaveBeenCalled()
 })

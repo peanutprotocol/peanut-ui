@@ -53,6 +53,9 @@ export type FriendlyErrorCode =
     | 'mantecaAccountRejected'
     | 'mantecaFundOriginRequired'
     | 'bankAccountNotUsable'
+    | 'bankPayoutAmountRefused'
+    | 'bankPayoutAccountRefused'
+    | 'bankPayoutRefused'
     | 'belowMinBridgeAmount'
     | 'transferTemporarilyUnavailable'
     | 'userOpReverted'
@@ -153,6 +156,11 @@ const WIRE_CODE_MAP: Partial<Record<ApiErrorCode, FriendlyErrorCode>> = {
     // A saved bank account the provider refused for good (TASK-23054). The API
     // has already switched it off, so a retry cannot help: add it again.
     [API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE]: 'bankAccountNotUsable',
+    // The provider refused the data of a bank payout before anything moved
+    // (TASK-22271); the code says what the user can change.
+    [API_ERROR_CODES.BANK_PAYOUT_AMOUNT_REFUSED]: 'bankPayoutAmountRefused',
+    [API_ERROR_CODES.BANK_PAYOUT_ACCOUNT_REFUSED]: 'bankPayoutAccountRefused',
+    [API_ERROR_CODES.BANK_PAYOUT_REFUSED]: 'bankPayoutRefused',
     // the backend's sentence names the minimum but is English only, and the
     // response carries no minimum field to fill a localized one (TASK-23877)
     [API_ERROR_CODES.BELOW_MIN_BRIDGE_AMOUNT]: 'belowMinBridgeAmount',

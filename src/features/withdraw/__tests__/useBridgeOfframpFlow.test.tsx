@@ -615,6 +615,57 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
         expect(view.result.current.onAddBankAccountAgain).toBeUndefined()
     })
 
+    it('refused bank details offer to add the account again, and keep the saved account', async () => {
+        mockCreateOfframp.mockResolvedValue({
+            error: 'The bank details of this account were refused.',
+            code: 'BANK_PAYOUT_ACCOUNT_REFUSED',
+            status: 422,
+        })
+        const view = renderFlow({ amount: '50', step: 'review' })
+        mockFetchUser.mockClear()
+
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+
+        expect(mockSendMoney).not.toHaveBeenCalled()
+        expect(view.result.current.onAddBankAccountAgain).toBeDefined()
+        expect(mockFetchUser).not.toHaveBeenCalled()
+    })
+
+    it('a refused amount keeps Retry, not the account action', async () => {
+        mockCreateOfframp.mockResolvedValue({
+            error: 'This amount cannot be sent to a bank.',
+            code: 'BANK_PAYOUT_AMOUNT_REFUSED',
+            status: 422,
+        })
+        const view = renderFlow({ amount: '50', step: 'review' })
+
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+
+        expect(mockSendMoney).not.toHaveBeenCalled()
+        expect(view.result.current.onAddBankAccountAgain).toBeUndefined()
+    })
+
+    // Bridge refuses a third decimal; the review shows the cents that leave (TASK-22271).
+    it('a USD account is sent, and shown, the amount rounded down to the cent', async () => {
+        mockCreateOfframp.mockResolvedValue({
+            data: { depositInstructions: { toAddress: '0xdead' }, transferId: 'tr-1' },
+        })
+        const view = renderFlow({ amount: '3.998', step: 'review' })
+        expect(view.result.current.amountToWithdraw).toBe('3.99')
+        expect(view.result.current.isSubmitReady).toBe(true)
+
+        await act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+
+        expect(mockCreateOfframp).toHaveBeenCalledWith(expect.objectContaining({ amount: '3.99' }))
+        expect(mockSendMoney).toHaveBeenCalledWith('0xdead', '3.99', expect.anything())
+    })
+
     it('any other create error keeps Retry', async () => {
         mockCreateOfframp.mockResolvedValue({ error: 'Bridge is down', status: 502 })
         const view = renderFlow({ amount: '50', step: 'review' })
