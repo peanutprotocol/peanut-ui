@@ -43,6 +43,11 @@ describe('extractPaymentValue', () => {
         'Sort code 12 34-56 Reference 654321',
         'Reference 654321 Sort code 12-34-56',
         'Sort code 12 34 56 78 Reference 654321',
+        'Sort code 12.34.56 Reference 654321',
+        'Sort code 12/34/56 Reference 654321',
+        'Sort code 12\u201334\u201356 Reference 654321',
+        'Sort code 12\u201134\u201156 Reference 654321',
+        'Sort code 12\u00a034\u00a056 Reference 654321',
     ])('leaves the text alone when another number could be the sort code: %s', (text) => {
         expect(extractPaymentValue(text, 'ukSortCode')).toBeNull()
     })
@@ -63,6 +68,20 @@ describe('extractPaymentValue', () => {
     it('extracts the UK account number, not the sort code beside it', () => {
         expect(extractPaymentValue('Sort code 123456 Account 12345678', 'ukAccount')).toBe('12345678')
         expect(extractPaymentValue('account 1234567', 'ukAccount')).toBe('1234567')
+        expect(extractPaymentValue('Sort code 123456 Account 1234567', 'ukAccount')).toBe('1234567')
+        expect(extractPaymentValue('12-34-56\n1234567', 'ukAccount')).toBe('1234567')
+        expect(extractPaymentValue('account 123456', 'ukAccount')).toBe('123456')
+        expect(extractPaymentValue('Account 12345678 IBAN GB29NWBK60161331926819', 'ukAccount')).toBe('12345678')
+    })
+
+    it.each([
+        'Account 1234567 Ref 20261222',
+        'Sort code 12-34-56 Account 1234567 Ref 98765432',
+        'Account 1234 5678 Ref 654321',
+        'Account 123456 Ref 654321',
+        'Sort code 12 34 56',
+    ])('leaves the text alone when no single unbroken number can be the account: %s', (text) => {
+        expect(extractPaymentValue(text, 'ukAccount')).toBeNull()
     })
 
     it('extracts a CLABE by exact 18-digit group', () => {

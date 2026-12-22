@@ -1,7 +1,7 @@
 import { Clipboard } from '@capacitor/clipboard'
 import { isAddress } from 'viem'
 import { isIBAN } from 'validator'
-import { isValidRoutingNumber, isValidUKAccountNumber } from '@/utils/bridge-accounts.utils'
+import { isValidRoutingNumber } from '@/utils/bridge-accounts.utils'
 import {
     isPixEmvcoQr,
     normalizePixInput,
@@ -32,6 +32,18 @@ const firstMatch = (text: string, regex: RegExp, accept: (candidate: string) => 
 }
 
 const digitGroups = (text: string): string[] => text.match(/\d+/g) ?? []
+
+const countDigits = (text: string): number => text.replace(/\D/g, '').length
+
+/**
+ * Numbers of six or more digits. Digits on one line stay together whatever separates them
+ * (dots, any dash, no-break spaces), so a code never falls apart and leaves the reference
+ * beside it as the only number. An unbroken 8-digit account number stands on its own.
+ */
+const longNumbers = (text: string): string[] =>
+    (text.replace(/\b\d{8}\b/g, '\n$&\n').match(/\d+(?:[^\p{L}\d\r\n]+\d+)*/gu) ?? []).filter(
+        (n) => countDigits(n) >= 6
+    )
 
 /**
  * Finds the relevant payment token inside arbitrary pasted text and returns it cleaned,
@@ -77,17 +89,18 @@ export function extractPaymentValue(text: string, kind: PasteFieldKind): string 
         case 'ukSortCode': {
             // Any six digits pass as a sort code, so a wrong pick sends the money somewhere
             // else. Take it only when it is the one long number beside 8-digit account numbers.
-            const longNumbers = (text.replace(/(?<!\d)\d{8}(?!\d)/g, '|').match(/\d+(?:[- ]+\d+)*/g) ?? []).filter(
-                (n) => n.replace(/\D/g, '').length >= 6
-            )
-            if (longNumbers.length !== 1 || !/^\d{2}[- ]?\d{2}[- ]?\d{2}$/.test(longNumbers[0])) return null
-            return longNumbers[0].replace(/\D/g, '')
+            const numbers = longNumbers(text).filter((n) => !/^\d{8}$/.test(n))
+            if (numbers.length !== 1 || !/^\d{2}[- ]?\d{2}[- ]?\d{2}$/.test(numbers[0])) return null
+            return numbers[0].replace(/\D/g, '')
         }
 
         case 'ukAccount': {
-            // a sort code also passes as an old six-digit account number
-            const groups = digitGroups(text)
-            return groups.find((g) => g.length === 8) ?? groups.find((g) => isValidUKAccountNumber(g)) ?? null
+            // A sort code also passes as an old six-digit account number, so it counts only
+            // when no longer one is there. Longer than 8 digits is an IBAN, not a rival.
+            const numbers = longNumbers(text).filter((n) => countDigits(n) <= 8)
+            const longer = numbers.filter((n) => countDigits(n) > 6)
+            const candidates = longer.length ? longer : numbers
+            return candidates.length === 1 && /^\d+$/.test(candidates[0]) ? candidates[0] : null
         }
 
         case 'clabe':
