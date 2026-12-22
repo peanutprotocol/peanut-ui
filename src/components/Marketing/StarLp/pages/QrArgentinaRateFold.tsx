@@ -15,7 +15,7 @@ import type { QrArgentinaRateFoldProps } from './qrArgentina.types'
  * dated example pricing.md allows, its footnote right under it, before the
  * rate: see qrArgentinaRate.consts), the live rate as the big support line, and the pay
  * screen that proves the rate. The rate's tier comes from the server (the
- * backend's timestamps, never the visitor's clock). Live: the exact rate,
+ * backend's timestamps); on the live page the visitor's clock can only lower it. Live: the exact rate,
  * counted up once on scroll-in, and the pay screen's "Exchange rate" row prints
  * the same value. Last-known: "≈" and the rate rounded, at rest, and the row
  * prints no rate. None: "Best rate". The saving never moves with the rate.

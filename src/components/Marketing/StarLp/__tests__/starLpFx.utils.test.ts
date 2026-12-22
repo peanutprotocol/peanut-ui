@@ -1,4 +1,4 @@
-import { starLpFxQuoteAgeMs, starLpFxReading } from '@/components/Marketing/StarLp/starLpFx.utils'
+import { agedStarLpFxReading, starLpFxQuoteAgeMs, starLpFxReading } from '@/components/Marketing/StarLp/starLpFx.utils'
 import type { StarLpFxRate } from '@/components/Marketing/StarLp/starLp.types'
 
 const quote: StarLpFxRate = {
@@ -47,5 +47,19 @@ describe('starLpFxReading', () => {
     it('is none without a quote, or with an unreadable stamp', () => {
         expect(starLpFxReading(null, at('2026-10-21T10:00:00.000Z'))).toEqual({ tier: 'none', quote: null })
         expect(starLpFxReading({ ...quote, effectiveAt: 'x' }, at('2026-10-21T10:00:31.000Z')).tier).toBe('none')
+    })
+})
+
+describe('agedStarLpFxReading', () => {
+    const live = starLpFxReading(quote, at('2026-10-21T10:05:00.000Z'))
+    const lastKnown = starLpFxReading(quote, at('2026-10-21T15:00:00.000Z'))
+
+    it.each([
+        ['stays live inside 30 minutes', live, '2026-10-21T10:20:00.000Z', 'live'],
+        ['steps down to last-known', live, '2026-10-21T11:00:00.000Z', 'lastKnown'],
+        ['steps down to none after 12 hours', live, '2026-10-22T10:00:00.000Z', 'none'],
+        ['never steps up on a slow device clock', lastKnown, '2026-10-21T10:05:00.000Z', 'lastKnown'],
+    ])('%s', (_label, reading, now, tier) => {
+        expect(agedStarLpFxReading(reading, at(now)).tier).toBe(tier)
     })
 })

@@ -387,6 +387,10 @@ describe('returnCardCollateral — with a stored withdrawal permission', () => {
             new ApiError('expired', { status: 410, code: API_ERROR_CODES.WITHDRAWAL_SIGNATURE_EXPIRED }),
         ],
         ['a moved controller', new ApiError('updated', { status: 409, code: API_ERROR_CODES.RAIN_CONTROLLER_CHANGED })],
+        [
+            'a refused passkey signature',
+            new ApiError('refused', { status: 400, code: API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED }),
+        ],
     ])('%s does not prove the stored permission unusable: the retry uses it again', async (_l, err) => {
         const submit = jest.fn().mockRejectedValueOnce(err).mockResolvedValueOnce({ txHash: TX })
         const deps = setup({ submit })

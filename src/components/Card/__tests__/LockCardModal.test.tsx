@@ -24,6 +24,7 @@ import LockCardModal from '@/components/Card/LockCardModal'
 import CancelCardModal from '@/components/Card/CancelCardModal'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
 import { useWallet } from '@/hooks/wallet/useWallet'
+import { SessionKeyGrantRequiredError } from '@/hooks/wallet/spendPreflight'
 import { useSignSpendBundle } from '@/hooks/wallet/useSignSpendBundle'
 import { ApiError } from '@/services/api-error'
 import { rainApi } from '@/services/rain'
@@ -664,6 +665,40 @@ describe('CancelCardModal: the cancel waits for the card balance', () => {
         // the backend did not run the signed return, so the same one goes again
         expect(mockSignSpend).toHaveBeenCalledTimes(1)
         expect(mockCancelCard).toHaveBeenLastCalledWith('card-1', { verifiedWithdrawal: RAIN_WITHDRAWAL })
+    })
+
+    it('WITHDRAWAL_SIGNATURE_REJECTED: says so in our own words, and the retry signs again', async () => {
+        setup(OVERVIEW)
+        mockCancelCard
+            .mockRejectedValueOnce(refusal('WITHDRAWAL_SIGNATURE_REJECTED', 400))
+            .mockResolvedValue(stopped('not_applicable'))
+        renderCancel()
+        fireEvent.click(slide())
+
+        expect(
+            await screen.findByText('Card authorization failed. No money moved. Try again or contact support.')
+        ).toBeInTheDocument()
+        expect(screen.queryByText(BACKEND_SENTENCE)).not.toBeInTheDocument()
+
+        fireEvent.click(slide())
+        expect(await screen.findByText('Card canceled')).toBeInTheDocument()
+        expect(mockSignSpend).toHaveBeenCalledTimes(2)
+    })
+
+    it.each([
+        ['lock', renderLock, 'Slide to freeze', mockLockCard],
+        ['cancel', renderCancel, 'Slide to cancel', mockCancelCard],
+    ])('a failed card authorization before the %s names it in the same words and sends nothing', async (...args) => {
+        const [, renderModal, label, send] = args
+        setup(OVERVIEW)
+        mockSignSpend.mockRejectedValueOnce(new SessionKeyGrantRequiredError({ kind: 'user-cancelled' }))
+        renderModal()
+        fireEvent.click(screen.getByText(label))
+
+        expect(
+            await screen.findByText('Card authorization failed. No money moved. Try again or contact support.')
+        ).toBeInTheDocument()
+        expect(send).not.toHaveBeenCalled()
     })
 
     it('a wait with no time from the backend invents no countdown and does not hold the slide', async () => {

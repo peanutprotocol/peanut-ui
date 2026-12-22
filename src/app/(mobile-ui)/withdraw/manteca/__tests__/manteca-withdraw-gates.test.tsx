@@ -369,6 +369,8 @@ const mockLimitsValidation = {
     daysUntilReset: null,
     currency: 'ARS',
     limitCurrency: null,
+    // the verdict on a price lock, before the review opens
+    validateAmount: () => ({ isBlocking: false }),
 }
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
     useLimitsValidation: () => mockLimitsValidation,
