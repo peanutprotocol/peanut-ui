@@ -1,57 +1,64 @@
 'use client'
 
-import { DataRow } from '@/components/0_Bruddle/DataRow'
+import { Callout } from '@/components/0_Bruddle/Callout'
 import { Card } from '@/components/0_Bruddle/Card'
+import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import ProgressBar from '@/components/0_Bruddle/ProgressBar'
 import Badge from '@/components/Global/Badges/Badge'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
+import ShareButton from '@/components/Global/ShareButton'
+import { RewardDisplayState } from '@/constants/api-enums.generated'
+import {
+    REFERRAL_V3_FRIEND_REWARD_USD,
+    REFERRAL_V3_FRIEND_SPEND_USD,
+    REFERRAL_V3_SPEND_END_DATE,
+} from '@/constants/referral-v3.consts'
 import { useRouter } from 'next/navigation'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { personFrom } from '@/lib/person/person'
-import type { InvitedFriend } from '@/services/rewards'
+import type { InvitedFriend, Reward, RewardsSeason } from '@/services/rewards'
 import { profileUrl } from '@/utils/native-routes'
-import {
-    friendFacts,
-    friendRingProgress,
-    friendStatusKey,
-    rewardBadge,
-    spendBandKey,
-    type FriendRewardTotals,
-} from './rewardsView'
+import { friendRingProgress, friendSheetModel, rewardBadge } from './rewardsView'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface FriendSheetProps {
     friend: InvitedFriend | null
-    /** what this friend brought the inviter, by state */
-    totals: FriendRewardTotals | null
+    rewards: Reward[]
+    season: RewardsSeason | null
     showMoney: boolean
     offerStopped: boolean
     onClose: () => void
 }
 
 /**
- * one friend: a row with the avatar, the name and the spend band (the activity without money) that opens the friend's
- * profile, then one card with the next step and its bar first, what the inviter earned, and what still waits
+ * one friend: header row opening the friend's profile, one dashed card of step rows with the same label
+ * in every state (badges once earned, progress bar and helper on the active step, total only when all
+ * rewards are ready), or the pre-season ineligible callout. eligible <$100 friends get Share $10 offer
  */
-export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }: FriendSheetProps) {
+export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, onClose }: FriendSheetProps) {
     const t = useReferralOfferTranslations('referralRewards')
     const router = useRouter()
-    const { money } = useRewardsFormat()
-    const facts = friendFacts(showMoney, offerStopped)
-    const next = facts.nextStep ? friend?.nextStep : null
-    const earnedUsd = facts.earned ? (totals?.earnedUsd ?? 0) : 0
-    // a waiting reward shows its amount, so ios (no money) has no row: the line under the card says a reward is held
-    const onTheWayUsd = showMoney ? (totals?.onTheWayUsd ?? 0) : 0
-    const inReviewUsd = showMoney && friend?.inReview ? (totals?.inReviewUsd ?? 0) : 0
-    // ios and a stopped offer can leave nothing to list: then no empty card
-    const hasCard = !!next || earnedUsd > 0 || onTheWayUsd > 0 || inReviewUsd > 0
+    const { compactMoney, calendarDay } = useRewardsFormat()
+    const model = friend ? friendSheetModel(friend, rewards, season, showMoney, offerStopped) : null
+    const spendEndDay = calendarDay(season?.spendEndDate ?? REFERRAL_V3_SPEND_END_DATE)
+    const maxSpendUsd = season?.steps[season.steps.length - 1]?.spendUsd ?? 250
+
+    // one label per step in every state; a later step carries the plus the season sheet uses
+    const stepLabel = (spendUsd: number, rewardUsd: number) => {
+        const later = (season?.steps.findIndex((step) => step.spendUsd === spendUsd) ?? -1) > 0
+        const reward = compactMoney(rewardUsd)
+        return t('stepMilestoneForSpent', {
+            reward: later ? t('stepRewardMore', { reward }) : reward,
+            spend: compactMoney(spendUsd),
+        })
+    }
 
     return (
         <Drawer open={!!friend} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent accessibleTitle={friend?.handle ?? ''} className="py-4">
-                {friend && (
+                {friend && model && (
                     <div className="flex flex-col gap-4" data-testid="rewards-friend-sheet">
                         <ListItem
                             leading={
@@ -61,14 +68,13 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
                                         avatarKey: friend.avatarKey,
                                     })}
                                     progress={friendRingProgress(friend, showMoney, offerStopped)}
-                                    activeLabel={friend.status === 'ACTIVE' ? t('statusActive') : null}
+                                    activeLabel={null}
                                 />
                             }
                             title={friend.handle}
+                            body={model.headerLineKey ? t(model.headerLineKey) : undefined}
+                            bodyWrap
                             truncate
-                            body={
-                                facts.spendBand ? t(spendBandKey(friend.spendBand)) : t(friendStatusKey(friend.status))
-                            }
                             chevron
                             // the drawer closes first, so it is not open over the profile or on the way back
                             onClick={() => {
@@ -77,78 +83,166 @@ export function FriendSheet({ friend, totals, showMoney, offerStopped, onClose }
                             }}
                             data-testid="rewards-friend-profile"
                         />
-                        {hasCard && (
+                        {model.hasCard && (
                             <Card className="w-full divide-y divide-dashed divide-border-default px-4 py-0">
-                                {/* the next step leads: its bar shows how close the friend is, never the spend */}
-                                {next && (
-                                    <div className="pb-3" data-testid="rewards-friend-next-step">
+                                {model.rewardRows.map((row) => {
+                                    const showBadge =
+                                        row.state === RewardDisplayState.LOCKED ||
+                                        row.state === RewardDisplayState.IN_REVIEW ||
+                                        row.state === RewardDisplayState.FORFEITED
+                                    const badge = showBadge ? rewardBadge(row.state, row.partlySpent) : null
+                                    const isUnlocking = row.state === RewardDisplayState.LOCKED
+                                    const labelText =
+                                        row.stepSpendUsd !== null
+                                            ? stepLabel(row.stepSpendUsd, row.amountUsd)
+                                            : t('rewardAmount', { amount: compactMoney(row.amountUsd) })
+                                    return (
                                         <DataRow
-                                            label={t('friendNextLabel', { spend: money(next.spendUsd) })}
-                                            value={t('stepRewardMore', { reward: money(next.inviterRewardUsd) })}
+                                            key={row.id}
+                                            wrapLabel
+                                            label={
+                                                <span className="text-label-l text-foreground-primary">
+                                                    {labelText}
+                                                </span>
+                                            }
+                                            moreInfoText={isUnlocking ? t('unlockingTooltip') : undefined}
+                                            moreInfoTestId={
+                                                isUnlocking ? `friend-sheet-unlocking-tooltip-${row.id}` : undefined
+                                            }
+                                            value={
+                                                badge ? <Badge status={badge.status} customText={t(badge.key)} /> : null
+                                            }
                                         />
-                                        <div
-                                            role="progressbar"
-                                            aria-label={t('friendNextProgress', {
-                                                percent: Math.round(next.progress * 100),
-                                            })}
-                                            aria-valuenow={Math.round(next.progress * 100)}
-                                            aria-valuemin={0}
-                                            aria-valuemax={100}
-                                        >
-                                            <ProgressBar
-                                                value={next.progress * 100}
-                                                fillClassName="bg-action-primary"
-                                            />
-                                        </div>
+                                    )
+                                })}
+                                {model.pendingSteps.map((step) => (
+                                    <div key={step.spendUsd} data-testid="rewards-friend-presweep">
+                                        <DataRow
+                                            wrapLabel
+                                            label={
+                                                <span className="text-label-l text-foreground-primary">
+                                                    {stepLabel(step.spendUsd, step.inviterRewardUsd)}
+                                                </span>
+                                            }
+                                            moreInfoText={t('unlockingTooltip')}
+                                            moreInfoTestId={`friend-sheet-presweep-tooltip-${step.spendUsd}`}
+                                            value={<Badge status="pending" customText={t('stateLocked')} />}
+                                        />
                                     </div>
-                                )}
-                                {/* next to the next step, what was earned is a row like it; alone it is a sentence */}
-                                {earnedUsd > 0 &&
-                                    (next ? (
-                                        <DataRow label={t('earnedLabel')} value={money(earnedUsd)} />
-                                    ) : (
-                                        <p
-                                            className="py-3 text-body-s text-foreground-primary"
-                                            data-testid="rewards-friend-earned"
+                                ))}
+                                {model.nextStep &&
+                                    (model.showShareOffer ? (
+                                        <div
+                                            className="flex flex-col gap-2 py-4"
+                                            data-testid="rewards-friend-next-step"
                                         >
-                                            {t('earnedFromFriend', {
-                                                amount: money(earnedUsd),
-                                                handle: friend.handle,
-                                            })}
-                                        </p>
-                                    ))}
-                                {/* a waiting reward is its own row with the badge the history gives it */}
-                                {onTheWayUsd > 0 && (
-                                    <DataRow
-                                        label={t('rewardAmount', { amount: money(onTheWayUsd) })}
-                                        value={
-                                            <Badge
-                                                status={rewardBadge('LOCKED').status}
-                                                customText={t(rewardBadge('LOCKED').key)}
+                                            <p className="text-label-l text-foreground-primary">
+                                                {t('friendFirstTargetTitle', {
+                                                    reward: compactMoney(model.nextStep.inviterRewardUsd),
+                                                })}
+                                            </p>
+                                            <p className="text-body-xs text-foreground-secondary">
+                                                {t('friendFirstTargetBody', {
+                                                    handle: friend.handle,
+                                                    friendReward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
+                                                    spend: compactMoney(model.nextStep.spendUsd),
+                                                })}
+                                            </p>
+                                            <div
+                                                className="mt-1"
+                                                role="progressbar"
+                                                aria-label={t('friendNextProgress', {
+                                                    percent: Math.round(model.nextStep.progress * 100),
+                                                })}
+                                                aria-valuenow={Math.round(model.nextStep.progress * 100)}
+                                                aria-valuemin={0}
+                                                aria-valuemax={100}
+                                            >
+                                                <ProgressBar
+                                                    value={model.nextStep.progress * 100}
+                                                    fillClassName="bg-action-primary"
+                                                />
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="pb-3" data-testid="rewards-friend-next-step">
+                                            <DataRow
+                                                wrapLabel
+                                                label={
+                                                    <span className="text-label-l text-foreground-primary">
+                                                        {stepLabel(
+                                                            model.nextStep.spendUsd,
+                                                            model.nextStep.inviterRewardUsd
+                                                        )}
+                                                    </span>
+                                                }
+                                                value={null}
                                             />
+                                            <div
+                                                role="progressbar"
+                                                aria-label={t('friendNextProgress', {
+                                                    percent: Math.round(model.nextStep.progress * 100),
+                                                })}
+                                                aria-valuenow={Math.round(model.nextStep.progress * 100)}
+                                                aria-valuemin={0}
+                                                aria-valuemax={100}
+                                            >
+                                                <ProgressBar
+                                                    value={model.nextStep.progress * 100}
+                                                    fillClassName="bg-action-primary"
+                                                />
+                                            </div>
+                                            <p className="mt-2 text-body-xs text-foreground-secondary">
+                                                {t('friendLaterStepHelper')}
+                                            </p>
+                                        </div>
+                                    ))}
+                                {model.thenStep && (
+                                    <DataRow
+                                        wrapLabel
+                                        label={
+                                            <span className="text-label-l text-foreground-primary">
+                                                {stepLabel(model.thenStep.spendUsd, model.thenStep.inviterRewardUsd)}
+                                            </span>
                                         }
+                                        value={null}
                                     />
                                 )}
-                                {inReviewUsd > 0 && (
-                                    <DataRow
-                                        label={t('rewardAmount', { amount: money(inReviewUsd) })}
-                                        value={
-                                            <Badge
-                                                status={rewardBadge('IN_REVIEW').status}
-                                                customText={t(rewardBadge('IN_REVIEW').key)}
-                                            />
-                                        }
-                                    />
+                                {model.earnedSummaryUsd > 0 && (
+                                    <div data-testid="rewards-friend-earned">
+                                        <DataRow
+                                            label={t('earnedThisSeasonLabel')}
+                                            value={compactMoney(model.earnedSummaryUsd)}
+                                        />
+                                    </div>
                                 )}
                             </Card>
                         )}
-                        {friend.inReview && (
-                            <p
-                                className="text-body-s text-foreground-secondary"
-                                data-testid="rewards-friend-under-review"
-                            >
+                        {model.ineligible === 'PRE_SEASON_PASSED' && (
+                            <Callout priority="info" data-testid="rewards-friend-ineligible">
+                                {t('ineligiblePreSeason', { maxSpend: compactMoney(maxSpendUsd) })}
+                            </Callout>
+                        )}
+                        {model.showUnderReviewCallout && (
+                            <Callout priority="info" data-testid="rewards-friend-under-review">
                                 {t('underReviewBody')}
-                            </p>
+                            </Callout>
+                        )}
+                        {model.showShareOffer && (
+                            <ShareButton
+                                className="w-full"
+                                generateText={async () =>
+                                    t('shareFriendOfferText', {
+                                        reward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
+                                        spend: compactMoney(REFERRAL_V3_FRIEND_SPEND_USD),
+                                        day: spendEndDay,
+                                    })
+                                }
+                            >
+                                {t('shareFriendOfferCta', {
+                                    reward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
+                                })}
+                            </ShareButton>
                         )}
                     </div>
                 )}

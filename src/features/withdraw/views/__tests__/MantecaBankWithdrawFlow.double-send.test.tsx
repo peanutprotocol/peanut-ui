@@ -145,6 +145,7 @@ jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
             isBlocking: mockLimitsBlocking,
             currency: 'ARS',
             servedByAvenia: false,
+            validateAmount: () => ({ isBlocking: false }),
         }
     },
 }))
@@ -230,9 +231,18 @@ jest.mock('@/components/Global/RainCooldown/CooldownErrorText', () => ({
 }))
 jest.mock('@/components/Global/EmptyStates/CenteredStatusCard', () => ({
     __esModule: true,
-    default: ({ title, children }: { title: string; children?: React.ReactNode }) => (
+    default: ({
+        title,
+        description,
+        children,
+    }: {
+        title: string
+        description?: React.ReactNode
+        children?: React.ReactNode
+    }) => (
         <div>
             <h1>{title}</h1>
+            <p>{description}</p>
             {children}
         </div>
     ),
@@ -823,6 +833,165 @@ it('routes USER_OP_RECEIPT_TIMEOUT and MutationResponseTimeoutError to recovery 
     view.unmount()
     await act(async () => {
         await jest.advanceTimersByTimeAsync(5_000)
+    })
+})
+
+// TASK-24853: Manteca can refuse the order after its USDC arrived. The money comes back by an automatic refund.
+describe('a withdrawal refused after the money arrived', () => {
+    const REFUSED_500 = { error: 'Manteca withdraw failed', status: 500 }
+    /** A refund row; the API names the transfer whose money it gives back. */
+    const refund = (status: string, refundedTxHash?: string) => ({
+        uuid: 'refund-1',
+        status,
+        extraData: { provider: 'MANTECA', kind: 'REFUND', isRefund: true, refundedTxHash },
+    })
+    const closedRow = withdrawalTo(DESTINATION, 'CANCELLED')
+
+    /** The submit answers a 500 without a code, its recovery ends, and the user leaves the screen. */
+    async function submitAndLeave(params: URLSearchParams = searchParams, typedDestination?: string) {
+        mockWithdrawWithSignedTx.mockResolvedValue(REFUSED_500)
+        const view = await openReview(params, typedDestination)
+        fireEvent.click(withdrawButton())
+        await act(async () => {
+            await jest.advanceTimersByTimeAsync(65_000)
+        })
+        view.rerender(<MantecaBankWithdrawFlow searchParams={params} />)
+        expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
+        expect(screen.queryByText('payment.errors.paymentNotSent')).toBeNull()
+        view.unmount()
+        mockStepper.step = 'amount'
+    }
+    async function revisit() {
+        const view = render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+        await flush()
+        // a new visit has no quote, so the review's guard falls back to the amount step
+        if (mockStepper.step === 'review') mockStepper.step = 'amount'
+        view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+    }
+    const expectReleased = (markerKey: string) => {
+        expect(window.localStorage.getItem(markerKey)).toBeNull()
+        expect(screen.queryByTestId('payment-confirming')).toBeNull()
+        expect(screen.getByRole('alert')).toHaveTextContent('payment.errors.paymentReturned')
+        expect(screen.getByText('common.continue')).toBeInTheDocument()
+    }
+
+    it.each([
+        ['MANTECA_WITHDRAW_REFUSED_CURRENCY', 'withdraw.errors.refusedCurrency'],
+        ['MANTECA_WITHDRAW_REFUSED_TAX_ID', 'withdraw.errors.refusedTaxId'],
+        ['MANTECA_WITHDRAW_REFUSED', 'withdraw.errors.refused'],
+    ])('%s ends the hold and says why, and that the money is coming back', async (code, message) => {
+        mockWithdrawWithSignedTx.mockResolvedValue({ ...REFUSED_500, code, message: 'provider prose' })
+        const view = await openReview()
+
+        fireEvent.click(withdrawButton())
+        await flush()
+        view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+
+        expect(mockStepper.step).toBe('failure')
+        expect(screen.getByText(message)).toBeInTheDocument()
+        expect(screen.queryByText('provider prose')).toBeNull()
+        expect(screen.queryByTestId('payment-confirming')).toBeNull()
+        expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
+        expect(mockWithdrawWithSignedTx).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+        ['no refund yet', []],
+        ['a refund still on its way', [refund('PENDING', '0xfound')]],
+        ['the refund of another transfer', [refund('COMPLETED', '0xother')]],
+        ['a refund an older API does not link', [refund('COMPLETED')]],
+    ])('a failed withdrawal keeps the hold: %s', async (_name, refunds) => {
+        mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
+        mockHistory.mockReturnValue([closedRow])
+        await submitAndLeave()
+
+        mockHistory.mockReturnValue([...refunds, closedRow])
+        await revisit()
+
+        expect(screen.getByTestId('payment-confirming')).toBeInTheDocument()
+        expect(screen.queryByText('common.continue')).toBeNull()
+        expect(window.localStorage.getItem(MARKER_KEY)).not.toBeNull()
+    })
+
+    it.each(['CANCELLED', 'REFUNDED'])(
+        'the completed refund of its transfer ends the hold of a %s withdrawal, and the user can withdraw again',
+        async (status) => {
+            mockReadUserOpOutcome.mockResolvedValue({ executed: '0xFOUND' })
+            mockHistory.mockReturnValue([closedRow])
+            await submitAndLeave()
+
+            mockHistory.mockReturnValue([refund('COMPLETED', '0xfound'), withdrawalTo(DESTINATION, status)])
+            await revisit()
+
+            expectReleased(MARKER_KEY)
+        }
+    )
+
+    // the app was closed before it learned the transfer: the visit that finds it reads the refund too
+    it('that refund ends the hold on the visit that first finds its transfer', async () => {
+        mockReadUserOpOutcome.mockResolvedValue('not-found')
+        await submitAndLeave()
+
+        mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
+        mockHistory.mockReturnValue([refund('COMPLETED', '0xfound'), closedRow])
+        await revisit()
+
+        expectReleased(MARKER_KEY)
+    })
+
+    it('that refund also ends the hold of an unsaved destination, in a tab that never saw it', async () => {
+        mockReadUserOpOutcome.mockResolvedValue({ executed: '0xfound' })
+        await submitAndLeave(new URLSearchParams({ country: 'argentina' }), 'otra.cuenta.peanut')
+        window.sessionStorage.clear()
+
+        mockHistory.mockReturnValue([refund('COMPLETED', '0xfound')])
+        await revisit()
+
+        expectReleased(NEW_DESTINATION_KEY)
+    })
+
+    describe('paid from the card balance', () => {
+        beforeEach(() => {
+            mockSignSpend.mockResolvedValue({
+                strategy: 'collateral-only',
+                rainWithdrawal: { preparationId: 'prep-1' },
+            })
+            mockHistory.mockReturnValue([closedRow])
+        })
+
+        it('never says that no money left the wallet; the refund ends the hold', async () => {
+            ;(rainApi.getWithdrawalStatus as jest.Mock).mockResolvedValue({ state: 'completed', txHash: '0xcard' })
+            await submitAndLeave()
+            expect(window.localStorage.getItem(MARKER_KEY)).not.toBeNull()
+
+            mockHistory.mockReturnValue([refund('COMPLETED', '0xcard'), closedRow])
+            await revisit()
+
+            expectReleased(MARKER_KEY)
+        })
+
+        it('the refund ends the hold on the visit that first finds the card transfer', async () => {
+            ;(rainApi.getWithdrawalStatus as jest.Mock).mockResolvedValue({ state: 'pending', txHash: null })
+            await submitAndLeave()
+            ;(rainApi.getWithdrawalStatus as jest.Mock).mockResolvedValue({ state: 'completed', txHash: '0xcard' })
+            mockHistory.mockReturnValue([refund('COMPLETED', '0xcard'), closedRow])
+            await revisit()
+
+            expectReleased(MARKER_KEY)
+        })
+
+        it('still says so when the card payment itself failed', async () => {
+            ;(rainApi.getWithdrawalStatus as jest.Mock).mockResolvedValue({ state: 'failed' })
+            mockWithdrawWithSignedTx.mockResolvedValue(REFUSED_500)
+            const view = await openReview()
+
+            fireEvent.click(withdrawButton())
+            await flush()
+            view.rerender(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+
+            expect(screen.getByRole('alert')).toHaveTextContent('payment.errors.paymentNotSent')
+            expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
+        })
     })
 })
 

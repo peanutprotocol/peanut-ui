@@ -1877,6 +1877,22 @@ export const SURFACES: Record<string, Surface> = {
             </SetupScreen>
         ),
     },
+    'setup-redesign-passkey-failed-android': {
+        ...SETUP_REDESIGN_SURFACES['setup-redesign-passkey-failed-android'],
+        render: () => (
+            <SetupScreen screenId="passkey" username="luckyotter">
+                <PasskeyScreenView passkey={previewPasskey('android-setup')} />
+            </SetupScreen>
+        ),
+    },
+    'setup-redesign-passkey-cannot-create-other': {
+        ...SETUP_REDESIGN_SURFACES['setup-redesign-passkey-cannot-create-other'],
+        render: () => (
+            <SetupScreen screenId="passkey" username="luckyotter">
+                <PasskeyScreenView passkey={previewPasskey(null, { isProviderUnsupportedOpen: true })} />
+            </SetupScreen>
+        ),
+    },
     'setup-redesign-passkey-login-recovery': {
         ...SETUP_REDESIGN_SURFACES['setup-redesign-passkey-login-recovery'],
         render: () => {

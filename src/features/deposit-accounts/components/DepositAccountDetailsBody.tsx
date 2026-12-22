@@ -1,7 +1,6 @@
 'use client'
 
 import { Accordion } from '@/components/0_Bruddle/Accordion'
-import { Callout } from '@/components/0_Bruddle/Callout'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { instructionRows } from '../instructionRows'
@@ -85,7 +84,6 @@ export function DepositAccountDetailsBody({
             ) : (
                 <>
                     <div className="flex flex-col gap-2">
-                        {rail.currency === 'USD' && <Callout priority="info">{t('details.achPushOnly')}</Callout>}
                         <DepositDetailsCard
                             rows={rows}
                             providerId={rail.provider === 'bridge' ? bridgeProviderId : null}
@@ -116,6 +114,9 @@ export function DepositAccountDetailsBody({
                                     <DepositFeeLine rail={rail} />
                                 </p>
                                 <p className="text-body-xs text-foreground-secondary">{arrivalDetail(rail.corridor)}</p>
+                                {rail.currency === 'USD' && (
+                                    <p className="text-body-xs text-foreground-secondary">{t('details.achPushOnly')}</p>
+                                )}
                             </Accordion.Content>
                         </Accordion.Item>
                     </Accordion>
