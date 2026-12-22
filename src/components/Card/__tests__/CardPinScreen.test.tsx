@@ -37,8 +37,10 @@ describe('CardPinScreen', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Show pin' }))
         expect(await screen.findByText('4321')).toBeInTheDocument()
         expect(mockGetPin).toHaveBeenCalledWith('card-1')
+        expect(screen.queryByText(/hidden for security/)).not.toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'Hide pin' }))
         expect(screen.getByText('****')).toBeInTheDocument()
+        expect(screen.getByText(/hidden for security/)).toBeInTheDocument()
     })
 
     it('shows Change pin when editing an existing pin', async () => {
