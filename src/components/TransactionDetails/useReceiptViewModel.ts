@@ -190,11 +190,13 @@ export function useReceiptViewModel(
     const owner = isPublic ? null : viewerProfile?.user
     const pixRows = useMemo(() => (transaction ? pixPayoutRows(transaction, owner) : null), [transaction, owner])
 
-    // The drawer of a sent crypto withdrawal opens with the explorer link: it proves the payment, and
-    // the title already names the address. Without a link the address row stays.
+    // The drawer of a completed crypto withdrawal opens with the explorer link, the proof of the payment;
+    // the title already names the recipient. Before that the hash can be the source leg of a cross-chain
+    // payout, which proves no delivery, so the address row stays.
     const leadsWithTxId =
         surface === 'drawer' &&
-        !!transaction?.txHash &&
+        transaction?.status === 'completed' &&
+        !!transaction.txHash &&
         !!transaction.explorerUrl &&
         isCryptoWithdrawal(transaction) &&
         // to a Peanut user who receives it, the same entry is a deposit

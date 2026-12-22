@@ -471,6 +471,8 @@ describe('a crypto withdrawal drawer leads with the Transaction ID', () => {
     test.each([
         ['no hash yet', { status: 'pending', txHash: undefined, explorerUrl: undefined }],
         ['a hash with no explorer link', { explorerUrl: undefined }],
+        ['on its way, with the source hash only', { status: 'pending' }],
+        ['failed after the source transaction', { status: 'failed' }],
     ])('%s: the address stays', (_label, overrides) => {
         expect(rowsOf(withdrawal(overrides))).toEqual({ leadsWithTxId: false, txId: false, address: true })
     })
