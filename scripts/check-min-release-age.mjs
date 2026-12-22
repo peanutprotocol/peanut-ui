@@ -11,7 +11,8 @@
 //
 //   --head and --base also take an npm package-lock.json. Then every locked
 //   version that the base does not have is checked, transitive ones too, and
-//   nothing has to be installed.
+//   nothing has to be installed. A locked version whose release date the
+//   registry does not give fails the check.
 //
 // Env knobs:
 //   MIN_RELEASE_AGE_DAYS    floor in days (default 14)
@@ -36,6 +37,7 @@ const ALLOWLIST = new Set(
 )
 const REGISTRY = (process.env.NPM_REGISTRY ?? 'https://registry.npmjs.org').replace(/\/$/, '')
 const CONCURRENCY = 10
+const MAX_ATTEMPTS = 3
 
 const head = readPkg(headPath)
 const isLockfile = head.lockfileVersion !== undefined
@@ -73,6 +75,7 @@ if (!targets.length) {
 }
 
 const violations = []
+const unverified = []
 const queue = targets.slice()
 await Promise.all(
     Array.from({ length: CONCURRENCY }, async () => {
@@ -85,7 +88,14 @@ await Promise.all(
                     violations.push({ ...t, ageDays: (ageMs / 86_400_000).toFixed(1) })
                 }
             } catch (err) {
+                const attempt = t.attempt ?? 1
+                if (attempt < MAX_ATTEMPTS) {
+                    await new Promise((wake) => setTimeout(wake, attempt * 1000))
+                    queue.push({ ...t, attempt: attempt + 1 })
+                    continue
+                }
                 console.warn(`warn ${t.name}@${t.version}: ${err.message}`)
+                unverified.push(t)
             }
         }
     })
@@ -98,6 +108,12 @@ if (violations.length) {
     }
     console.error(`\nPolicy: dependencies must be ≥${MIN_AGE_DAYS} days old before install.`)
     console.error(`Emergency override: set MIN_RELEASE_AGE_EXCLUDE=pkg1,pkg2 in CI env.`)
+    process.exit(1)
+}
+
+if (isLockfile && unverified.length) {
+    console.error(`\n✗ no release date for ${unverified.length} locked version(s), listed above`)
+    console.error('Run the check again. If the registry answered, the version is not on it.')
     process.exit(1)
 }
 

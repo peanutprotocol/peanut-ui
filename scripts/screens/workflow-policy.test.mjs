@@ -400,15 +400,17 @@ test('the release age check finds a new indirect version when only the lockfile 
     const registry = createServer((request, response) => {
         const name = request.url.slice(1)
         asked.push(name)
+        if (name === 'throttled') response.statusCode = 429
         response.end(JSON.stringify({ time: published[name] }))
     })
     await new Promise((ready) => registry.listen(0, '127.0.0.1', ready))
-    const lockfile = (file, indirect) => {
+    const lockfile = (file, indirect, extra = {}) => {
         const path = join(directory, file)
         const packages = {
             '': { dependencies: { direct: '1.0.0' } },
             'node_modules/direct': { version: '1.0.0' },
             'node_modules/direct/node_modules/indirect': { version: indirect },
+            ...extra,
         }
         writeFileSync(path, JSON.stringify({ lockfileVersion: 3, packages }))
         return path
@@ -427,6 +429,16 @@ test('the release age check finds a new indirect version when only the lockfile 
         assert.deepEqual(asked, ['indirect'], 'an unchanged version is not checked again')
         assert.match((await check(base, base)).stdout, /nothing to check/)
         assert.match((await check(base, join(directory, 'missing.json'))).stdout, /all 2 dep\(s\) meet/)
+        // The first is refused with HTTP 429, the second has no release date.
+        for (const name of ['throttled', 'undated']) {
+            const head = lockfile('unverified.json', '2.0.0', { [`node_modules/${name}`]: { version: '3.0.0' } })
+            await assert.rejects(check(head, base), (error) => {
+                assert.equal(error.code, 1)
+                assert.match(error.stderr, new RegExp(`warn ${name}@3\\.0\\.0`))
+                return true
+            })
+            assert.equal(asked.filter((asking) => asking === name).length, 3, 'a failed lookup is tried again')
+        }
     } finally {
         registry.close()
         rmSync(directory, { recursive: true, force: true })
