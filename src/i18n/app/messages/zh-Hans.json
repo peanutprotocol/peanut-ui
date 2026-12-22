@@ -2540,7 +2540,7 @@
             "doubleCheckSenderName": "汇款人：请使用你本人名下的银行账户（姓名不符会导致转账退回）",
             "doubleCheckRecipientName": "收款人：请按上方显示的名称准确填写",
             "etaAch": "通常1个工作日到账，有时最长3个工作日。",
-            "etaSepa": "通常1个工作日内到账。",
+            "etaSepa": "通常同一工作日到账，最迟两个工作日。",
             "etaSpei": "通常几分钟内到账。",
             "etaFps": "通常几分钟内到账。"
         },

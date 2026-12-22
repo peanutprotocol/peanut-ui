@@ -2540,7 +2540,7 @@
             "doubleCheckSenderName": "Remetente: use uma conta bancária no seu próprio nome (se o nome não corresponder, a transferência é devolvida)",
             "doubleCheckRecipientName": "Destinatário: digite o nome exatamente como mostrado acima",
             "etaAch": "Costuma chegar em 1 dia útil, às vezes até 3.",
-            "etaSepa": "Costuma chegar em 1 dia útil.",
+            "etaSepa": "Costuma chegar no mesmo dia útil, no máximo em dois.",
             "etaSpei": "Costuma chegar em minutos.",
             "etaFps": "Costuma chegar em minutos."
         },

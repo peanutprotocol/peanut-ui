@@ -2540,7 +2540,7 @@
             "doubleCheckSenderName": "Sender: use a bank account in your own name (a name mismatch bounces the transfer)",
             "doubleCheckRecipientName": "Recipient: enter the name exactly as shown above",
             "etaAch": "Usually arrives in 1 business day, sometimes up to 3.",
-            "etaSepa": "Usually arrives within 1 business day.",
+            "etaSepa": "Usually arrives the same business day, at most in two.",
             "etaSpei": "Usually arrives within minutes.",
             "etaFps": "Usually arrives within minutes."
         },
