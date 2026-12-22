@@ -330,7 +330,7 @@ export const GLOVE_ENTRIES: ArtEntry[] = [
         label: 'hand-middle-finger',
         asset: handMiddleFinger,
         path: 'assets/illustrations/hand-middle-finger.svg',
-        usedIn: 'FooterChrome hand row',
+        usedIn: 'FooterChrome hand row (easter egg)',
     },
     {
         label: 'hand-thumbs-up',
