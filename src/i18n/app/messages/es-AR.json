@@ -1489,6 +1489,7 @@
             "enterAccountAddress": "Ingresá la dirección de tu cuenta",
             "completeBankDetails": "Completá los datos bancarios",
             "lockRateFailed": "No pudimos fijar el tipo de cambio. Intentalo de nuevo.",
+            "overRemainingLimit": "Este monto supera tu límite disponible. Probá con uno menor o contactá a soporte.",
             "confirmTransaction": "Confirmá la transacción.",
             "unexpected": "El retiro falló inesperadamente. Si el problema continúa, contactá a soporte",
             "completeAccountSetup": "Completá la configuración de tu cuenta. Andá a Ajustes para actualizar tu perfil.",

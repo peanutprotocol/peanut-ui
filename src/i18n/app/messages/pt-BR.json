@@ -2774,6 +2774,7 @@
             "enterAccountAddress": "Digite o endereço da sua conta",
             "completeBankDetails": "Complete os dados bancários",
             "lockRateFailed": "Não conseguimos travar a taxa de câmbio. Tente de novo.",
+            "overRemainingLimit": "Este valor passa do seu limite disponível. Tente um valor menor ou fale com o suporte.",
             "confirmTransaction": "Confirme a transação.",
             "signFailed": "Não foi possível assinar a transação.",
             "unexpected": "O saque falhou inesperadamente. Se o problema continuar, fale com o suporte",

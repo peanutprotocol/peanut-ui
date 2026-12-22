@@ -2774,6 +2774,7 @@
             "enterAccountAddress": "Please enter your account address",
             "completeBankDetails": "Please complete the bank details",
             "lockRateFailed": "Couldn't lock exchange rate. Try again.",
+            "overRemainingLimit": "This is over your remaining limit. Try a smaller amount or contact support.",
             "confirmTransaction": "Please confirm the transaction.",
             "signFailed": "Could not sign the transaction.",
             "unexpected": "Withdraw failed unexpectedly. If problem persists contact support",

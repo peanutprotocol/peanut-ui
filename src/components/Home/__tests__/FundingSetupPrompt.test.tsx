@@ -26,6 +26,9 @@ import type { RainFundingError } from '@/utils/rain-funding.utils'
 
 const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: IntlWrapper })
 
+let mockPathname = '/home'
+jest.mock('next/navigation', () => ({ usePathname: () => mockPathname }))
+
 const AUTHORIZATION = 'I authorize transfers according to the Real-Time Funding Terms.'
 type Status = 'required' | 'migration_required' | 'pending' | 'ready' | 'temporarily_unavailable' | undefined
 
@@ -148,6 +151,7 @@ const boxes = () => screen.getAllByRole('checkbox') as HTMLInputElement[]
 const tickBoth = () => boxes().forEach((box) => fireEvent.click(box))
 
 beforeEach(() => {
+    mockPathname = '/home'
     jest.clearAllMocks()
     resetFundingPromptHoldsForTests()
     mockStatus = 'required'

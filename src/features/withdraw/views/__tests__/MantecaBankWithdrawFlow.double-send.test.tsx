@@ -686,6 +686,18 @@ it('the marker names the saved account by its id, so it outlives sign-out: the s
     })
 })
 
+it('a quote that lands over the remaining limit says so in words, never as a raw code', async () => {
+    const code = 'MANTECA_SOURCE_OVER_MONTHLY_CAP'
+    mockInitiateWithdraw.mockResolvedValue({ error: code, code })
+    render(<MantecaBankWithdrawFlow searchParams={searchParams} />)
+    await flush()
+    fireEvent.click(screen.getByText('common.continue'))
+    await flush()
+    expect(screen.getByText(/overRemainingLimit/)).toBeInTheDocument()
+    expect(screen.queryByText(code)).toBeNull()
+    expect(mockStepper.step).not.toBe('review')
+})
+
 it('another account on the same device is not held by that marker', async () => {
     await loseTheAnswerAndLeave()
 

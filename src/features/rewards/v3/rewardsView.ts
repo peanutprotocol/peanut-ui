@@ -669,7 +669,9 @@ export function friendSheetModel(
     rewards: Reward[],
     season: RewardsSeason | null,
     showMoney: boolean,
-    offerStopped: boolean
+    offerStopped: boolean,
+    /** false where the $10 offer may not be shared (`sharerSeesReferralOffer`) */
+    maySharePromo = true
 ): FriendSheetModel {
     const facts = friendFacts(showMoney, offerStopped)
     const seasonId = season?.id
@@ -732,6 +734,7 @@ export function friendSheetModel(
             : []
 
     const showShareOffer =
+        maySharePromo &&
         showMoney &&
         !offerStopped &&
         !!nextStep &&

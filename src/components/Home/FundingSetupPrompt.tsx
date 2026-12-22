@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import ActionModal, { type ActionModalButtonProps, type ActionModalTertiaryCta } from '@/components/Global/ActionModal'
 import CardFundingConsent from '@/components/Card/CardFundingConsent'
 import { findActiveCard } from '@/components/Card/cardState.utils'
+import { isCardRoute } from '@/constants/routes'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
 import { useCardFundingAccess } from '@/hooks/useCardFundingAccess'
 import { useRainFunding } from '@/hooks/wallet/useRainFunding'
@@ -72,6 +74,7 @@ export default function FundingSetupPrompt({ onActed, onSnoozed }: AskSurfacePro
     const tFunding = useTranslations('card.funding')
     const tCard = useTranslations('card.yourCard')
     const tCommon = useTranslations('common')
+    const onCardPage = isCardRoute(usePathname())
     const { overview } = useRainCardOverview()
     const card = findActiveCard(overview)
     const hasActiveCard = card?.status === 'ACTIVE'
@@ -257,9 +260,9 @@ export default function FundingSetupPrompt({ onActed, onSnoozed }: AskSurfacePro
                 },
     ]
     // Escape hatch after a failure or a stalled wait, so the non-dismissible
-    // modal never traps the user.
+    // modal never traps the user. On the Card page it shows at once: the modal covers Freeze and PIN.
     const tertiaryCta: ActionModalTertiaryCta | undefined =
-        finishingReturn || errorForThisCard || stalled
+        finishingReturn || errorForThisCard || stalled || onCardPage
             ? {
                   text: tCommon('skipForNow'),
                   disabled: busy,

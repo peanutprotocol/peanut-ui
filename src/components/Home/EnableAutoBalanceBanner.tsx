@@ -1,9 +1,11 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { captureMessage } from '@sentry/nextjs'
 import type { ActionModalButtonProps, ActionModalTertiaryCta } from '@/components/Global/ActionModal'
+import { isCardRoute } from '@/constants/routes'
 import { AskShell } from '@/features/attention/AskShell'
 import { findActiveCard } from '@/components/Card/cardState.utils'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
@@ -56,6 +58,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export default function EnableAutoBalanceBanner({ onActed, onSnoozed, presentation }: AskSurfaceProps) {
     const t = useTranslations('home.fundingSetup')
     const tCommon = useTranslations('common')
+    const onCardPage = isCardRoute(usePathname())
     const { overview } = useRainCardOverview()
     const card = findActiveCard(overview)
     const { setupPath } = useCardFundingAccess({ enabled: card?.status === 'ACTIVE' })
@@ -155,9 +158,10 @@ export default function EnableAutoBalanceBanner({ onActed, onSnoozed, presentati
     ]
     // Escape hatch, shown once a grant has failed — or "succeeded" without
     // clearing the modal — so the user is never trapped behind this
-    // non-dismissible modal.
+    // non-dismissible modal. On the Card page it shows at once: the modal covers
+    // Freeze and PIN, which a user with a lost card needs first.
     const tertiaryCta: ActionModalTertiaryCta | undefined =
-        errorForThisCard || stuckAfterSuccess
+        errorForThisCard || stuckAfterSuccess || onCardPage
             ? {
                   text: tCommon('skipForNow'),
                   disabled: isGranting,

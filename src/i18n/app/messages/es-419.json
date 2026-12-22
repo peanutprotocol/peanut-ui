@@ -2774,6 +2774,7 @@
             "enterAccountAddress": "Ingresa la dirección de tu cuenta",
             "completeBankDetails": "Completa los datos bancarios",
             "lockRateFailed": "No pudimos fijar el tipo de cambio. Inténtalo de nuevo.",
+            "overRemainingLimit": "Este monto supera tu límite disponible. Prueba con uno menor o contacta a soporte.",
             "confirmTransaction": "Confirma la transacción.",
             "signFailed": "No se pudo firmar la transacción.",
             "unexpected": "El retiro falló inesperadamente. Si el problema continúa, contacta a soporte",

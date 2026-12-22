@@ -2774,6 +2774,7 @@
             "enterAccountAddress": "请输入你的账户地址",
             "completeBankDetails": "请填写完整的银行信息",
             "lockRateFailed": "无法锁定汇率。请重试。",
+            "overRemainingLimit": "此金额超出您的剩余限额。请减少金额或联系客服。",
             "confirmTransaction": "请确认这笔交易。",
             "signFailed": "无法签署交易。",
             "unexpected": "提现意外失败。如果问题持续，请联系客服",

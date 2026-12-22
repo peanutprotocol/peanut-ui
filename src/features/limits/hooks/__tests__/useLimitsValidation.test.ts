@@ -217,7 +217,7 @@ describe('useLimitsValidation: Manteca currency conversion (TASK-26136)', () => 
         })
         expect(cardProps?.type).toBe('attention')
         expect(cardProps?.items[0]?.text).not.toContain('ARS 2,000')
-        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to ARS 1.73M')
+        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to ARS 1,725,000')
     })
 
     it('blocks when ARS amount exceeds availableMonthlyLimit even though USD amount < raw ARS number', () => {
