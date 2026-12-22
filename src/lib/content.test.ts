@@ -98,12 +98,6 @@ describe('resolveContentHref', () => {
     it('keeps locale-neutral app routes bare — /{locale}/card would 404 in the country catch-all', () => {
         expect(resolveContentHref('/card', 'es-ar')).toBe('/card')
         expect(resolveContentHref('/peanut-card', 'es-ar')).toBe('/peanut-card')
-        expect(resolveContentHref('/tools/argentina-tourist-payment-calculator', 'es-ar')).toBe(
-            '/tools/argentina-tourist-payment-calculator'
-        )
-        expect(resolveContentHref('/tools/brazil-pix-tourist-calculator', 'pt-br')).toBe(
-            '/tools/brazil-pix-tourist-calculator'
-        )
         expect(resolveContentHref('/qr-payments/argentina', 'es-419')).toBe('/qr-payments/argentina')
         expect(resolveContentHref('/us-europe-accounts', 'pt-br')).toBe('/us-europe-accounts')
         expect(resolveContentHref('/self-custody', 'en')).toBe('/self-custody')
@@ -112,6 +106,33 @@ describe('resolveContentHref', () => {
         )
         expect(resolveContentHref('https://peanut.me/card', 'es-ar')).toBe('https://peanut.me/card')
         expect(resolveContentHref('https://peanut.me/en/card', 'es-ar')).toBe('https://peanut.me/card')
+    })
+
+    it('localizes known calculator tool routes for es-ar, es-419, and pt-br, and keeps en/zh-hans bare', () => {
+        expect(resolveContentHref('/tools/argentina-tourist-payment-calculator', 'es-ar')).toBe(
+            '/es-ar/tools/argentina-tourist-payment-calculator'
+        )
+        expect(resolveContentHref('/es-ar/tools/argentina-tourist-payment-calculator', 'es-ar')).toBe(
+            '/es-ar/tools/argentina-tourist-payment-calculator'
+        )
+        expect(resolveContentHref('/tools/brazil-pix-tourist-calculator', 'pt-br')).toBe(
+            '/pt-br/tools/brazil-pix-tourist-calculator'
+        )
+        expect(resolveContentHref('/tools/freelancer-usd-salary-calculator', 'es-419')).toBe(
+            '/es-419/tools/freelancer-usd-salary-calculator'
+        )
+        expect(resolveContentHref('/tools/argentina-tourist-payment-calculator', 'en')).toBe(
+            '/tools/argentina-tourist-payment-calculator'
+        )
+        expect(resolveContentHref('/tools/argentina-tourist-payment-calculator', 'zh-hans')).toBe(
+            '/tools/argentina-tourist-payment-calculator'
+        )
+        expect(resolveContentHref('https://peanut.me/tools/argentina-tourist-payment-calculator', 'es-ar')).toBe(
+            'https://peanut.me/es-ar/tools/argentina-tourist-payment-calculator'
+        )
+        expect(resolveContentHref('https://peanut.me/pt-br/tools/brazil-pix-tourist-calculator', 'es-ar')).toBe(
+            'https://peanut.me/pt-br/tools/brazil-pix-tourist-calculator'
+        )
     })
 
     it.each([

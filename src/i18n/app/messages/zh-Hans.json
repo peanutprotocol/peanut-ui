@@ -270,6 +270,13 @@
             "completeProfile": {
                 "title": "完善你的个人资料",
                 "description": "添加你的姓名，这样朋友收到你的付款时就能认出你。"
+            },
+            "friendOffer": {
+                "title": "累计消费满 {target} 拿回 {reward}",
+                "desc": "用卡或扫码付款 · 截止至 {day}",
+                "rewardTitle": "{reward} 奖励",
+                "inReviewTitle": "{reward} 审核中",
+                "inReviewDesc": "我们正在审核这笔奖励。"
             }
         },
         "pendingTasks": {
@@ -1156,7 +1163,7 @@
         },
         "landing": {
             "title": "接收美国和欧洲的付款",
-            "sub": "在阿根廷和巴西扫码支付。申卡获批后，可在接受 Visa 的商户刷卡。",
+            "sub": "接收境外付款，在阿根廷和巴西扫码支付，或在接受 Visa 的地方刷卡消费。",
             "cta": "注册",
             "loginBtn": "登录",
             "recover": "需要找回 Peanut 账户？",
@@ -1597,6 +1604,12 @@
             "triggerLabel": "请求币种：{currency}",
             "exactNote": "通过银行以{currency}付款的付款人会看到这个确切金额。其他付款人看到的是估算金额。"
         },
+        "split": {
+            "label": "分摊人数",
+            "people": "{count} 人",
+            "shares": "账单 ${bill}，每人 ${share}",
+            "partOfBill": "账单 ${bill} 中的 ${amount}"
+        },
         "bankInstructions": {
             "title": "接受银行转账",
             "disclosure": "付款人会看到你的全名和银行账户信息。"
@@ -1705,6 +1718,7 @@
             "requestClosedTitle": "此请求已关闭",
             "externalPaymentNotConfirmed": "无法确认这笔付款。如果资金已从你的钱包转出，请联系客服。",
             "paymentNotSent": "这笔付款未完成，资金未从你的钱包转出。你可以重试。",
+            "paymentReturned": "这笔付款未成功。款项已退回你的余额。你可以重试。",
             "requestTokenNotAccepted": "不支持 {symbol}。请向发送方索取 USDC 或 USDT 链接。",
             "requestTokenRetired": "此请求已无法支付。请索取一个新的 USDC 请求。"
         },
@@ -2766,7 +2780,10 @@
             "unexpected": "提现意外失败。如果问题持续，请联系客服",
             "completeAccountSetup": "请完成账户设置。前往“设置”更新你的个人资料。",
             "minWithdrawAmount": "提现金额不得低于 {amount} 美元",
-            "feeExceedsAmount": "网络手续费高于本次提现金额。请输入更大金额或选择更便宜的网络。"
+            "feeExceedsAmount": "网络手续费高于本次提现金额。请输入更大金额或选择更便宜的网络。",
+            "refusedCurrency": "提现币种与此账户不符。款项正在退回你的余额。",
+            "refusedTaxId": "你只能提现到本人名下的银行账户。款项正在退回你的余额。",
+            "refused": "我们的支付合作伙伴无法接受这笔提现。款项正在退回你的余额。"
         },
         "resolvesTo": "解析为",
         "withdrawToBank": "添加新的银行账户",
@@ -3216,7 +3233,7 @@
             "rewards": "赚取 ${targetUsd} 奖励。",
             "identityVerification": "完成身份验证。",
             "cardPurchase": "使用 Peanut Card 完成首笔消费。",
-            "cardSpend": "使用 Peanut Card 消费 ${targetUsd}。",
+            "cardSpend": "使用 Peanut Card 消费 ${amount}。",
             "ensPayment": "使用 ENS 名称发送或接收一笔付款。",
             "campaign": "参加符合条件的 Peanut 活动。",
             "specialRecognition": "通过 Peanut 里程碑、贡献或特别表彰获得此徽章。"
@@ -5047,6 +5064,9 @@
             "CARD_SPENT_1K": {
                 "stack": "消费达人系列"
             },
+            "CARD_SPENT_10K": {
+                "bag": "钱袋"
+            },
             "DEVCONNECT_BA_2025": {
                 "sun": "Devconnect 太阳"
             },
@@ -5224,7 +5244,7 @@
             "revokedBody": "汇入该账户的款项会退回给付款人。请通知所有向你付款的人停止使用该账户，然后联系客服更换。",
             "revokedCta": "联系客服",
             "topUpCta": "改添加{currency}账户",
-            "achPushOnly": "请从转出方银行或应用发起转账（push）。其他平台无法通过 ACH 从这些收款信息扣款（pull）。",
+            "achPushOnly": "请从转出方银行或应用发起转账（push）。",
             "referenceRequired": "每笔转账都需要填写此附言。",
             "termsToggle": "限额与手续费",
             "residenceCta": "更新居住地",
@@ -5614,10 +5634,9 @@
         "spendUnder100": "消费低于$100",
         "spend100To10k": "消费$100或以上",
         "spend10kPlus": "消费$10,000或以上",
-        "earnedLabel": "已获得",
-        "earnedFromFriend": "本赛季你从{handle}赚取了{amount}",
-        "underReviewBody": "这笔奖励需要进一步审核。暂时无需操作。",
-        "stateLocked": "正在路上",
+        "underReviewBody": "我们正在审核这笔奖励。无需操作，准备就绪后我们会通知你。",
+        "stateLocked": "即将到账",
+        "unlockingTooltip": "奖励约需 1 天后才能使用。",
         "stateAvailable": "可用",
         "statePartlySpent": "部分已使用",
         "lastSeason": "上一季",
@@ -5661,8 +5680,6 @@
         "notApprovedBody": "这笔奖励未通过审核。客服可以说明原因。",
         "paidBackFromRewards": "奖励",
         "paidBackAmount": "+{amount}",
-        "paybackPaid": "{kind, select, QR_PAY {扫码付款} other {用卡付款}} · 已用奖励返还",
-        "paybackPending": "{kind, select, QR_PAY {扫码付款} other {用卡付款}} · 正在用奖励返还",
         "iosCopy": {
             "underReviewBody": "Peanut 正在审核。暂时无需操作。",
             "loadFailed": "此页面未能加载。",
@@ -5671,7 +5688,9 @@
             "emptyOffer": "分享你的链接，让好友加入 Peanut。",
             "emptyInvitedOffer": "{inviter} 邀请了你。分享你的链接，让朋友也能加入 Peanut。",
             "paidBackAmount": "{amount}",
-            "earnedFromFriends": "你的人脉"
+            "earnedFromFriends": "你的人脉",
+            "seasonEarlierFriends": "此前加入的好友也会包含在内。",
+            "historyInviteReward": "邀请"
         },
         "circleTitle": "朋友圈",
         "circleShowing": "显示 {shown} / {total} 位好友",
@@ -5691,21 +5710,46 @@
         "seasonStepsTitle": "好友消费时",
         "stepSpent": "已消费 {spend}",
         "stepRewardMore": "+{reward}",
-        "seasonFriendGets": "好友累计有效消费满 {spend}，可获 {reward} 奖励。",
+        "seasonFriendGets": "好友用卡或扫码累计消费满 {spend}，可获 {reward} 奖励。",
         "seasonSpendUntil": "其消费在 {day} 前均计入。",
         "seasonRewardLife": "奖励在 {days, plural, one {# 天} other {# 天}}后解锁，并在 {months, plural, one {# 个月} other {# 个月}}后过期。",
         "nextSeasonTitle": "下一季",
         "nextSeasonBody": "即将推出",
-        "friendNext": "下一步：消费 {spend} → +{reward}",
+        "friendNotEligibleThisSeason": "本季不符合条件",
         "friendAllStepsDone": "所有步骤已完成",
-        "friendNextLabel": "下一步：消费 {spend}",
         "friendNextProgress": "距下一步的进度为 {percent}%",
         "friendAccountClosed": "此账户已关闭",
         "emptyTitle": "和朋友一起更好",
         "emptyOffer": "{season} 活动期间，邀请好友达成消费目标，好友可获 {reward}，你可获 {inviterReward}。",
         "emptyInvitedOffer": "{inviter} 邀请了你。{season} 活动期间，邀请好友达成消费目标，好友可获 {reward}，你可获 {inviterReward}。",
         "chainYou": "你",
-        "chainYourFriend": "你的朋友"
+        "chainYourFriend": "你的朋友",
+        "unlocksTomorrowPeriod": "明天可用。",
+        "unlocksOnDayPeriod": "将于 {day} 可用。",
+        "unlocksSoonPeriod": "即将可用。",
+        "seasonEarlierFriends": "你在本季前邀请的好友同样可计入奖励。",
+        "ineligiblePreSeason": "不符合本季条件。在活动开始前消费已满 {maxSpend}。",
+        "stepMilestoneForSpent": "消费满 {spend} 得 {reward}",
+        "friendLaterStepHelper": "用卡或扫码付款均计入。",
+        "earnedThisSeasonLabel": "本季已获得",
+        "shareFriendOfferCta": "分享 {reward} 优惠",
+        "shareFriendOfferText": "嗨！别忘了截至 {day} 用 Peanut Card 或扫码累计消费满 {spend}，即可拿回 {reward}。",
+        "friendOfferTitle": "累计消费满 {target} 拿回 {reward}",
+        "friendOfferInvitedBy": "{inviter} 邀请 · {day} 前用卡或扫码消费",
+        "historyWaiting": "等待中",
+        "historyInviteReward": "邀请奖励",
+        "historyReward": "奖励",
+        "historyExpiredTitle": "奖励已过期",
+        "historyExpiredBody": "未使用的奖励",
+        "historyPaybackTitle": "{kind, select, QR_PAY {扫码付款} other {用卡付款}}",
+        "historyRewardsUsed": "已用奖励",
+        "notApprovedBodyKept": "已返还的 {kept} 会保留在你的钱包中。客服可以说明原因。",
+        "friendAmountUnderReview": "{amount} 审核中",
+        "friendAmountOnTheWay": "{amount} 即将到账",
+        "friendTargetReached": "已达成 {spend} 目标",
+        "friendAmountEarned": "已赚取 {amount}",
+        "friendFirstTargetTitle": "赚取 {reward}",
+        "friendFirstTargetBody": "{handle} 用卡或扫码累计消费满 {spend} 可拿回 {friendReward}。"
     },
     "verification": {
         "screen": {

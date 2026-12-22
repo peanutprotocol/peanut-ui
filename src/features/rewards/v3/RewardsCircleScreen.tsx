@@ -21,14 +21,7 @@ import { CircleNewest } from './CircleNewest'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { RewardsLoadFailed } from './RewardsLoadFailed'
-import {
-    earnedFromFriendsUsd,
-    friendFacts,
-    friendRewardTotals,
-    isFriendActive,
-    rewardsOfferStopped,
-    rewardsShowMoney,
-} from './rewardsView'
+import { earnedFromFriendsUsd, friendFacts, isFriendActive, rewardsOfferStopped, rewardsShowMoney } from './rewardsView'
 import { useRewards } from './useRewards'
 import { usePanZoom } from './usePanZoom'
 import { useRewardsFormat } from './useRewardsFormat'
@@ -142,7 +135,8 @@ export function RewardsCircleScreen() {
             </Drawer>
             <FriendSheet
                 friend={friend}
-                totals={friend ? friendRewardTotals(friend.id, data.rewards) : null}
+                rewards={data.rewards}
+                season={data.season}
                 showMoney={showMoney}
                 offerStopped={offerStopped}
                 onClose={() => setFriendId(null)}

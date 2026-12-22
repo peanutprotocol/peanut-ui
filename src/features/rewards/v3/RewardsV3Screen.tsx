@@ -28,6 +28,7 @@ import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
 import { useChristmasThemeActive } from '@/features/seasonal/useChristmasThemeActive'
 import { SeatedSantaEdge } from '@/features/seasonal/SeatedSantaEdge'
 import { twMerge } from '@/utils/tw'
+import { FriendOfferProgressCard } from './FriendOfferProgressCard'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { LastSeasonSheet } from './LastSeasonSheet'
@@ -41,13 +42,14 @@ import { RewardsSeasonSheet } from './RewardsSeasonSheet'
 import {
     balanceExpiry,
     earnedLastSeasonRow,
-    friendRewardTotals,
+    previewInvitedFriends,
     REWARDS_FRIENDS_PREVIEW,
     rewardHistoryRows,
     rewardsEmpty,
     rewardsOfferStopped,
     rewardsShowMoney,
     rewardsSpendUsd,
+    sortInvitedFriends,
     type RewardHistoryRow,
 } from './rewardsView'
 import { useRewards } from './useRewards'
@@ -75,7 +77,7 @@ export function RewardsV3Screen() {
     const [friendId, setFriendId] = useState<string | null>(null)
     const [howItWorksOpen, setHowItWorksOpen] = useState(false)
     const [seasonOpen, setSeasonOpen] = useState(false)
-    const [notApprovedUsd, setNotApprovedUsd] = useState<number | null>(null)
+    const [notApproved, setNotApproved] = useState<{ refusedUsd: number; keptUsd: number } | null>(null)
     const [lastSeasonOpen, setLastSeasonOpen] = useState(false)
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
 
@@ -102,6 +104,15 @@ export function RewardsV3Screen() {
     // the empty card shows the offer only where it runs: the sharer's own market, as the share text decides
     const showsOffer = showMoney && !offerStopped && sharerSeesReferralOffer(user?.residence, offerLive)
     const offerCard = empty && showsOffer ? data.season : null
+    const showEarnedRow =
+        !empty &&
+        showMoney &&
+        (data.earnedSoFarUsd > 0 || data.balance.lockedUsd > 0 || data.balance.inReviewUsd > 0 || !!openHistory)
+    const sortedFriends =
+        showMoney && !noSteps ? sortInvitedFriends(data.friends, data.rewards, data.season?.id) : data.friends
+    const previewFriends =
+        showMoney && !noSteps ? previewInvitedFriends(sortedFriends) : sortedFriends.slice(0, REWARDS_FRIENDS_PREVIEW)
+    const myFriendOffer = showMoney && !offerStopped ? (data.myFriendOffer ?? null) : null
     // the season sheet is all money, so ios gets the row without it
     const seasonRow = (
         <RewardsSeasonRow
@@ -114,7 +125,7 @@ export function RewardsV3Screen() {
     const explain = (row: RewardHistoryRow, explainer: 'howItWorks' | 'notApproved') => {
         setHistoryOpen(false)
         if (explainer === 'howItWorks') setHowItWorksOpen(true)
-        else setNotApprovedUsd(row.refusedUsd)
+        else setNotApproved({ refusedUsd: row.refusedUsd, keptUsd: row.keptUsd })
     }
     const openLastSeason = () => {
         setHistoryOpen(false)
@@ -138,6 +149,7 @@ export function RewardsV3Screen() {
                                 me={personFrom(user?.user)}
                                 onInvite={() => setInviteOpen(true)}
                             />
+                            {myFriendOffer && <FriendOfferProgressCard offer={myFriendOffer} />}
                             {seasonRow}
                             <LinkButton
                                 className="self-center"
@@ -149,12 +161,17 @@ export function RewardsV3Screen() {
                         </div>
                     ) : (
                         <div className="flex flex-col gap-4">
-                            <SeatedSantaEdge enabled={christmasActive}>
+                            {myFriendOffer && <FriendOfferProgressCard offer={myFriendOffer} />}
+                            {/* only seat santa on the balance card when it is the top card; below FriendOfferProgressCard the overhang would open a 128px gap */}
+                            <SeatedSantaEdge enabled={christmasActive && !myFriendOffer}>
                                 <Card
                                     className={twMerge(
                                         'flex flex-col items-center gap-4 p-6 text-center',
-                                        // extra top padding keeps santa's dangling feet clear of the balance amount
-                                        christmasActive && 'pt-16'
+                                        // extra top padding keeps santa's dangling feet clear of the balance amount;
+                                        // the short-screen santa is smaller, so its feet need less
+                                        christmasActive &&
+                                            !myFriendOffer &&
+                                            'pt-16 [@media_screen_and_(max-height:740px)]:pt-10'
                                     )}
                                     data-testid="rewards-balance"
                                 >
@@ -205,7 +222,7 @@ export function RewardsV3Screen() {
                                 </Card>
                             </SeatedSantaEdge>
                             {/* everything peanut ever paid the user; its tap opens the history (decision D2) */}
-                            {!empty && showMoney && (data.earnedSoFarUsd > 0 || openHistory) && (
+                            {showEarnedRow && (
                                 <ListItem
                                     data-testid="rewards-earned"
                                     leading={<IconBubble {...CONCEPT_ICONS.rewards} size="s" />}
@@ -239,7 +256,9 @@ export function RewardsV3Screen() {
                                 </span>
                             </Link>
                             <InvitedFriendsList
-                                friends={data.friends.slice(0, REWARDS_FRIENDS_PREVIEW)}
+                                friends={previewFriends}
+                                rewards={data.rewards}
+                                seasonId={data.season?.id}
                                 showMoney={showMoney}
                                 offerStopped={noSteps}
                                 onSelect={(selected) => setFriendId(selected.id)}
@@ -251,7 +270,8 @@ export function RewardsV3Screen() {
 
             <FriendSheet
                 friend={friend}
-                totals={friend ? friendRewardTotals(friend.id, data.rewards) : null}
+                rewards={data.rewards}
+                season={data.season}
                 showMoney={showMoney}
                 offerStopped={noSteps}
                 onClose={() => setFriendId(null)}
@@ -279,10 +299,11 @@ export function RewardsV3Screen() {
                         />
                     )}
                     <RewardNotApprovedSheet
-                        amountUsd={notApprovedUsd}
-                        onClose={() => setNotApprovedUsd(null)}
+                        amountUsd={notApproved?.refusedUsd ?? null}
+                        keptUsd={notApproved?.keptUsd ?? 0}
+                        onClose={() => setNotApproved(null)}
                         onContactSupport={() => {
-                            setNotApprovedUsd(null)
+                            setNotApproved(null)
                             modals?.openSupportWithMessage('')
                         }}
                     />

@@ -6,6 +6,29 @@ import { twMerge } from '@/utils/tw'
 
 const SNAP_POINTS = [25, 100 / 3, 50, 100] // 100/3 = 33.333...% for equal 3-person splits
 const SNAP_THRESHOLD = 5 // ±5% proximity to trigger snap
+const STOP_THRESHOLD = 2 // caller-given stops can sit 5% apart, with values between them
+
+export interface SliderProps extends React.ComponentProps<typeof SliderPrimitive.Root> {
+    /**
+     * Marked positions that replace the default snap points. The thumb snaps
+     * to them and the arrow keys go from one to the next.
+     */
+    stops?: number[]
+    /** The two ends of the track; "0%" and "120%" by default. */
+    startLabel?: string
+    endLabel?: string
+    /** What the thumb says instead of its percentage. */
+    valueLabel?: string
+}
+
+/**
+ * A caller's label can be wide ("$1,234.56"). Centred under the thumb it would
+ * leave the box at the ends of the track, so there it leans inwards.
+ */
+const labelShift = (position: number) => {
+    const lean = Math.max(0, position - 0.9) - Math.max(0, 0.1 - position)
+    return `${-50 - Math.max(-1, Math.min(1, lean * 10)) * 35}% 0`
+}
 
 function Slider({
     className,
@@ -14,8 +37,14 @@ function Slider({
     onValueChange,
     // radix renders role="slider" on the Thumb, so the accessible name must land there
     'aria-label': ariaLabel,
+    max = 120,
+    stops,
+    startLabel = '0%',
+    endLabel = '120%',
+    valueLabel,
     ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root>) {
+}: SliderProps) {
+    const snapPoints = stops ?? SNAP_POINTS
     // Use internal state for the slider value to enable magnetic snapping.
     // Seed from the controlled value when given, so a controlled slider does
     // not first paint at defaultValue (100) and visibly jump after mount.
@@ -29,15 +58,15 @@ function Slider({
     // already resting on (the amount stays correct; only the label was wrong).
     React.useEffect(() => {
         if (controlledValue === undefined || controlledValue[0] === internalValue[0]) return
-        const restingSnap = SNAP_POINTS.find((snapPoint) => Math.abs(internalValue[0] - snapPoint) < 0.5)
+        const restingSnap = snapPoints.find((snapPoint) => Math.abs(internalValue[0] - snapPoint) < 0.5)
         if (restingSnap !== undefined && Math.abs(controlledValue[0] - restingSnap) < 0.5) return
         setInternalValue(controlledValue)
     }, [controlledValue])
 
     // Check if current value is at a snap point (exact match)
     const activeSnapPoint = React.useMemo(() => {
-        return SNAP_POINTS.find((snapPoint) => Math.abs(internalValue[0] - snapPoint) < 0.5)
-    }, [internalValue])
+        return snapPoints.find((snapPoint) => Math.abs(internalValue[0] - snapPoint) < 0.5)
+    }, [internalValue, snapPoints])
 
     // Soft snap to nearby snap points with ±5% threshold
     const handleValueChange = React.useCallback(
@@ -46,8 +75,9 @@ function Slider({
             let finalValue = rawValue
 
             // Check if we're within snap threshold of any snap point
-            for (const snapPoint of SNAP_POINTS) {
-                if (Math.abs(rawValue - snapPoint) <= SNAP_THRESHOLD) {
+            const threshold = stops ? STOP_THRESHOLD : SNAP_THRESHOLD
+            for (const snapPoint of snapPoints) {
+                if (Math.abs(rawValue - snapPoint) <= threshold) {
                     finalValue = snapPoint
                     break
                 }
@@ -61,22 +91,37 @@ function Slider({
                 onValueChange?.(finalArray)
             }
         },
-        [onValueChange, internalValue]
+        [onValueChange, internalValue, snapPoints, stops]
     )
+
+    // One step of an arrow key would land inside the snap range of the stop it
+    // left and go nowhere, so with stops the arrows go from stop to stop.
+    const handleStopKeys = (event: React.KeyboardEvent) => {
+        if (!stops || props.disabled) return
+        const now = internalValue[0]
+        let next: number
+        if (event.key === 'ArrowRight' || event.key === 'ArrowUp') next = stops.find((stop) => stop > now + 0.5) ?? max
+        else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown')
+            next = stops.filter((stop) => stop < now - 0.5).at(-1) ?? 0
+        else return
+        event.preventDefault()
+        handleValueChange([next])
+    }
 
     return (
         <div className="w-full">
             <div className="mb-2 flex w-full items-center justify-between text-body-s text-foreground-primary">
-                <p>0%</p>
-                <p>120%</p>
+                <p>{startLabel}</p>
+                <p>{endLabel}</p>
             </div>
             <SliderPrimitive.Root
                 data-slot="slider"
                 value={internalValue}
                 onValueChange={handleValueChange}
                 min={0}
-                max={120}
+                max={max}
                 step={1}
+                onKeyDown={handleStopKeys}
                 className={twMerge(
                     'relative flex w-full touch-none items-center select-none data-[disabled]:opacity-50',
                     className
@@ -91,11 +136,25 @@ function Slider({
                         data-slot="slider-range"
                         className="absolute h-full rounded-full bg-action-primary transition-all duration-fast ease-out"
                     />
+                    {/* the snap tick of the thumb, shown at every stop */}
+                    {stops?.map((stop) => (
+                        <span
+                            key={stop}
+                            data-slot="slider-stop"
+                            aria-hidden
+                            style={{ left: `${(stop / max) * 100}%` }}
+                            className={twMerge(
+                                'absolute top-1/2 h-4 w-1 -translate-x-1/2 -translate-y-1/2 rounded-sm bg-border-disabled',
+                                stop <= internalValue[0] && 'bg-action-primary'
+                            )}
+                        />
+                    ))}
                 </SliderPrimitive.Track>
 
                 <SliderPrimitive.Thumb
                     data-slot="slider-thumb"
                     aria-label={ariaLabel}
+                    aria-valuetext={valueLabel}
                     className={twMerge(
                         // after: pseudo-element extends the 16px thumb to a 44px hit area
                         // outline-none poisons --tw-outline-style, so the ring needs an
@@ -112,8 +171,16 @@ function Slider({
                     <div className="shadow-2 absolute inset-0 z-10 rounded-full border border-border-default bg-background-default" />
 
                     {/* Current value label */}
-                    <div className="absolute top-full left-1/2 z-20 mt-2 -translate-x-1/2 text-label-l whitespace-nowrap text-foreground-primary">
-                        {internalValue[0] % 1 === 0 ? internalValue[0].toFixed(0) : internalValue[0].toFixed(2)}%
+                    <div
+                        className="absolute top-full left-1/2 z-20 mt-2 -translate-x-1/2 text-label-l whitespace-nowrap text-foreground-primary"
+                        style={valueLabel === undefined ? undefined : { translate: labelShift(internalValue[0] / max) }}
+                    >
+                        {valueLabel ?? (
+                            <>
+                                {internalValue[0] % 1 === 0 ? internalValue[0].toFixed(0) : internalValue[0].toFixed(2)}
+                                %
+                            </>
+                        )}
                     </div>
                 </SliderPrimitive.Thumb>
             </SliderPrimitive.Root>

@@ -25,9 +25,10 @@ export interface RecoveryRead {
 }
 
 /**
- * What recovery does next. The names are the model's actions; `ReadUserOps`
- * and `Wait` are steps inside one model action.
- * - `Recover`: proof. The order is booked (`completed`), or nothing moved (`not-sent`).
+ * What recovery does next. The names are the model's actions; `ReadUserOps`,
+ * `ReadOrder` and `Wait` are steps inside one model action.
+ * - `Recover`: proof. The order is booked (`completed`), nothing moved (`not-sent`), or
+ *   the order's owner gave the money back (`returned`).
  * - `RecoverRecord`: money moved and the order is unbooked: book the hash.
  * - `RecoverTimeout`: the deadline passed, money moved into a closed order, or
  *   money moved and the wait window passed: the confirming screen shows and
@@ -38,19 +39,22 @@ export interface RecoveryRead {
  *   tap opens a new order: it shows as sent, and Pay comes back for a new
  *   order. This one is never sent again.
  * - `ReadUserOps`: no hash is known: read each saved op on chain, then decide again.
+ * - `ReadOrder`: `RecoverTimeout` with a hash the order was read without: its owner may name the
+ *   money it gave back only by that hash, so read the order once more with it.
  * - `Wait`: read the order and the chain again after {@link RECOVERY_INTERVAL_MS}.
  *
  * `foundTxHash` is a hash the marker does not hold yet: save it before acting.
  */
 export type RecoveryAction = (
     | { action: 'Recover'; outcome: 'completed'; txHash?: Hash }
-    | { action: 'Recover'; outcome: 'not-sent'; txHash?: undefined }
+    | { action: 'Recover'; outcome: 'not-sent' | 'returned'; txHash?: undefined }
     | { action: 'RecoverRecord'; txHash: Hash }
     | { action: 'RecoverTimeout'; outcome: 'sent'; txHash: Hash }
     | { action: 'RecoverTimeout'; outcome: 'in-flight'; txHash?: undefined }
     | { action: 'ReleaseWarned' }
     | { action: 'ReleaseSent'; txHash: Hash }
     | { action: 'ReadUserOps' }
+    | { action: 'ReadOrder' }
     | { action: 'Wait' }
 ) & { foundTxHash?: Hash }
 
@@ -81,6 +85,8 @@ export function decideRecovery({
 }: RecoveryRead): RecoveryAction {
     if (order?.state === 'completed')
         return { action: 'Recover', outcome: 'completed', txHash: send.txHash ?? order.txHash }
+    // the transfer is undone, so Pay again repeats nothing, whatever the chain says of it
+    if (order?.state === 'returned') return { action: 'Recover', outcome: 'returned' }
 
     let txHash = send.txHash
     let foundTxHash: Hash | undefined
@@ -108,8 +114,11 @@ export function decideRecovery({
         // Money left the wallet, so Pay never comes back for this order, not
         // even past the wait window: that would send it twice. The confirming
         // screen sends the payer to support if it never shows, and a closed
-        // order cannot book it.
-        const sent = { action: 'RecoverTimeout', outcome: 'sent', txHash, ...found } as const
+        // order cannot book it. An order read without this hash is read once
+        // more first: it may say that the money is back.
+        const sent = foundTxHash
+            ? ({ action: 'ReadOrder', foundTxHash } as const)
+            : ({ action: 'RecoverTimeout', outcome: 'sent', txHash } as const)
         if (order?.state === 'closed') return sent
         // `unbooked` means no payment was recorded. The owner answers a
         // repeated hash idempotently, so every recovery tries once more.

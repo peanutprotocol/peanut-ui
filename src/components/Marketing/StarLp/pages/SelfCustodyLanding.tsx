@@ -174,7 +174,7 @@ export function SelfCustodyLanding() {
 
             <StarLpMarquee between={['sky', 'cream']} words={COMPARE_SEAM_WORDS} />
 
-            <StarLpFaq items={FAQ} />
+            <StarLpFaq items={FAQ} inLanguage="en" />
 
             <StarLpMarquee between={['cream', 'pink']} ground="sky" words={FAQ_SEAM_WORDS} />
 

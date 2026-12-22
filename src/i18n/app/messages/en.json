@@ -270,6 +270,13 @@
             "completeProfile": {
                 "title": "Complete your profile",
                 "description": "Add your name so friends recognize you when you pay them."
+            },
+            "friendOffer": {
+                "title": "Spend {target} to get {reward} back",
+                "desc": "Card or QR payments · By {day}",
+                "rewardTitle": "{reward} reward",
+                "inReviewTitle": "{reward} pending",
+                "inReviewDesc": "We are reviewing this reward."
             }
         },
         "pendingTasks": {
@@ -1156,7 +1163,7 @@
         },
         "landing": {
             "title": "Get paid from the US and Europe.",
-            "sub": "Pay by QR in Argentina and Brazil. If approved, pay wherever Visa is accepted.",
+            "sub": "Receive from abroad. Pay by QR in Argentina and Brazil, or anywhere Visa is accepted.",
             "cta": "Sign up",
             "loginBtn": "Log in",
             "recover": "Need to recover a Peanut account?",
@@ -1597,6 +1604,12 @@
             "triggerLabel": "Request currency: {currency}",
             "exactNote": "A payer who pays by bank in {currency} sees this exact amount. Other payers see an estimate."
         },
+        "split": {
+            "label": "Split between",
+            "people": "{count, plural, one {# person} other {# people}}",
+            "shares": "${bill} bill, ${share} each",
+            "partOfBill": "${amount} of the ${bill} bill"
+        },
         "bankInstructions": {
             "title": "Accept bank transfer",
             "disclosure": "Payers see your full name and bank details."
@@ -1705,6 +1718,7 @@
             "requestClosedTitle": "This request is closed",
             "externalPaymentNotConfirmed": "This payment could not be confirmed. If money left your wallet, contact support.",
             "paymentNotSent": "This payment did not go through, and no money left your wallet. You can try again.",
+            "paymentReturned": "This payment didn't go through. The money is back in your balance. You can try again.",
             "requestTokenNotAccepted": "{symbol} isn’t supported. Ask the sender for a USDC or USDT link.",
             "requestTokenRetired": "This request can't be paid anymore. Ask for a new one in USDC."
         },
@@ -2766,7 +2780,10 @@
             "unexpected": "Withdraw failed unexpectedly. If problem persists contact support",
             "completeAccountSetup": "Please complete your account setup. Go to Settings to update your profile.",
             "minWithdrawAmount": "Withdraw amount must be at least USD {amount}",
-            "feeExceedsAmount": "The network fee is more than this withdrawal. Enter a larger amount or pick a cheaper network."
+            "feeExceedsAmount": "The network fee is more than this withdrawal. Enter a larger amount or pick a cheaper network.",
+            "refusedCurrency": "The withdrawal currency does not match this account. The money is on its way back to your balance.",
+            "refusedTaxId": "You can only withdraw to accounts under your name. The money is on its way back to your balance.",
+            "refused": "Our payment partner couldn't accept this withdrawal. The money is on its way back to your balance."
         },
         "resolvesTo": "resolves to",
         "withdrawToBank": "Add new bank account",
@@ -3216,7 +3233,7 @@
             "rewards": "Earn ${targetUsd} in rewards.",
             "identityVerification": "Complete identity verification.",
             "cardPurchase": "Make your first purchase with the Peanut Card.",
-            "cardSpend": "Spend ${targetUsd} with the Peanut Card.",
+            "cardSpend": "Spend ${amount} with the Peanut Card.",
             "ensPayment": "Send or receive a payment using an ENS name.",
             "campaign": "Join an eligible Peanut campaign or event.",
             "specialRecognition": "Earn this through a Peanut milestone, contribution, or special recognition."
@@ -5047,6 +5064,9 @@
             "CARD_SPENT_1K": {
                 "stack": "Spender Stack"
             },
+            "CARD_SPENT_10K": {
+                "bag": "Money Bag"
+            },
             "DEVCONNECT_BA_2025": {
                 "sun": "Devconnect Sun"
             },
@@ -5224,7 +5244,7 @@
             "revokedBody": "Anything sent to them is returned to the sender. Tell anyone who pays you to stop using them, then contact support to have them replaced.",
             "revokedCta": "Contact support",
             "topUpCta": "Add {currency} instead",
-            "achPushOnly": "Send money from your bank or app (push). Other platforms can't pull money from these details by ACH.",
+            "achPushOnly": "Send money from your bank or app (push).",
             "referenceRequired": "Every transfer needs this reference.",
             "termsToggle": "Limits and fees",
             "residenceCta": "Update residence",
@@ -5614,10 +5634,9 @@
         "spendUnder100": "Spent under $100",
         "spend100To10k": "Spent $100 or more",
         "spend10kPlus": "Spent $10,000 or more",
-        "earnedLabel": "Earned",
-        "earnedFromFriend": "You earned {amount} from {handle} this season",
-        "underReviewBody": "This reward needs a closer look. Nothing to do for now.",
+        "underReviewBody": "We are reviewing this reward. No action needed, and we will notify you once it is ready.",
         "stateLocked": "On the way",
+        "unlockingTooltip": "Rewards take about 1 day before you can spend them.",
         "stateAvailable": "Available",
         "statePartlySpent": "Partly spent",
         "lastSeason": "Last season",
@@ -5661,8 +5680,6 @@
         "notApprovedBody": "This reward did not pass review. Support can say why.",
         "paidBackFromRewards": "Rewards",
         "paidBackAmount": "+{amount}",
-        "paybackPaid": "Paid back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
-        "paybackPending": "Paying back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
         "iosCopy": {
             "underReviewBody": "Peanut is checking this. Nothing to do for now.",
             "loadFailed": "This page did not load.",
@@ -5671,7 +5688,9 @@
             "emptyOffer": "Share your link so friends can join you on Peanut.",
             "emptyInvitedOffer": "{inviter} invited you. Share your link so friends can join you on Peanut.",
             "paidBackAmount": "{amount}",
-            "earnedFromFriends": "Your network"
+            "earnedFromFriends": "Your network",
+            "seasonEarlierFriends": "Friends who joined earlier are included too.",
+            "historyInviteReward": "Invite"
         },
         "circleTitle": "Circle of friends",
         "circleShowing": "Showing {shown} of {total} friends",
@@ -5691,21 +5710,46 @@
         "seasonStepsTitle": "When a friend spends",
         "stepSpent": "{spend} spent",
         "stepRewardMore": "+{reward}",
-        "seasonFriendGets": "Your friend gets {reward} back on their first {spend}.",
+        "seasonFriendGets": "Your friend gets {reward} back on their first {spend} spent on card or QR.",
         "seasonSpendUntil": "Their spend counts until {day}.",
         "seasonRewardLife": "Rewards unlock after {days, plural, one {# day} other {# days}} and expire {months, plural, one {# month} other {# months}} later.",
         "nextSeasonTitle": "Next season",
         "nextSeasonBody": "Coming soon",
-        "friendNext": "Next: {spend} spent → +{reward}",
+        "friendNotEligibleThisSeason": "Not eligible this season",
         "friendAllStepsDone": "All steps done",
-        "friendNextLabel": "Next: {spend} spent",
         "friendNextProgress": "{percent}% of the way to the next step",
         "friendAccountClosed": "This account is closed",
         "emptyTitle": "Better with friends",
         "emptyOffer": "Give {reward} back, get {inviterReward} this {season}.",
         "emptyInvitedOffer": "{inviter} invited you. Give {reward} back, get {inviterReward} this {season}.",
         "chainYou": "you",
-        "chainYourFriend": "your friend"
+        "chainYourFriend": "your friend",
+        "unlocksTomorrowPeriod": "Ready tomorrow.",
+        "unlocksOnDayPeriod": "Ready on {day}.",
+        "unlocksSoonPeriod": "Ready soon.",
+        "seasonEarlierFriends": "Friends you invited before this season also count for rewards.",
+        "ineligiblePreSeason": "Does not qualify for this season. Already reached {maxSpend} before the season started.",
+        "stepMilestoneForSpent": "{reward} for {spend} spent",
+        "friendLaterStepHelper": "Card or QR payments count.",
+        "earnedThisSeasonLabel": "Earned this season",
+        "shareFriendOfferCta": "Share {reward} offer",
+        "shareFriendOfferText": "Hey! Don't forget you get {reward} back on your first {spend} spent with your Peanut Card or QR by {day}.",
+        "friendOfferTitle": "Spend {target} to get {reward} back",
+        "friendOfferInvitedBy": "Invited by {inviter} · spend on card or QR by {day}",
+        "historyWaiting": "Waiting",
+        "historyInviteReward": "Invite reward",
+        "historyReward": "Reward",
+        "historyExpiredTitle": "Rewards expired",
+        "historyExpiredBody": "Unused rewards",
+        "historyPaybackTitle": "{kind, select, QR_PAY {QR payment} other {Card payment}}",
+        "historyRewardsUsed": "Rewards used",
+        "notApprovedBodyKept": "{kept} already paid back stays in your wallet. Support can say why.",
+        "friendAmountUnderReview": "{amount} under review",
+        "friendAmountOnTheWay": "{amount} on the way",
+        "friendTargetReached": "{spend} target reached",
+        "friendAmountEarned": "{amount} earned",
+        "friendFirstTargetTitle": "Earn {reward}",
+        "friendFirstTargetBody": "{handle} gets {friendReward} back on the first {spend} spent by card or QR."
     },
     "verification": {
         "screen": {

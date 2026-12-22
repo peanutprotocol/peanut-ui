@@ -270,6 +270,13 @@
             "completeProfile": {
                 "title": "Completa tu perfil",
                 "description": "Agrega tu nombre para que tus amigos te reconozcan cuando les pagues."
+            },
+            "friendOffer": {
+                "title": "Gasta {target} para recibir {reward} de vuelta",
+                "desc": "Pagos con tarjeta o QR · Hasta el {day}",
+                "rewardTitle": "Recompensa de {reward}",
+                "inReviewTitle": "{reward} pendientes",
+                "inReviewDesc": "Estamos revisando esta recompensa."
             }
         },
         "pendingTasks": {
@@ -1156,7 +1163,7 @@
         },
         "landing": {
             "title": "Cobra desde EE. UU. y Europa.",
-            "sub": "QR en Argentina y Brasil. Si te aprueban, paga donde acepten Visa.",
+            "sub": "Recibe desde el exterior. Paga con QR en Argentina y Brasil, o donde se acepte Visa.",
             "cta": "Regístrate",
             "loginBtn": "Iniciar sesión",
             "recover": "¿Necesitas recuperar una cuenta de Peanut?",
@@ -1597,6 +1604,12 @@
             "triggerLabel": "Moneda de la solicitud: {currency}",
             "exactNote": "Quien paga por banco en {currency} ve este monto exacto. Los demás ven un estimado."
         },
+        "split": {
+            "label": "Dividir entre",
+            "people": "{count, plural, one {# persona} other {# personas}}",
+            "shares": "Cuenta de ${bill}, ${share} por persona",
+            "partOfBill": "${amount} de la cuenta de ${bill}"
+        },
         "bankInstructions": {
             "title": "Aceptar transferencia bancaria",
             "disclosure": "Quien paga ve tu nombre completo y tus datos bancarios."
@@ -1705,6 +1718,7 @@
             "requestClosedTitle": "Esta solicitud está cerrada",
             "externalPaymentNotConfirmed": "No se pudo confirmar este pago. Si el dinero salió de tu billetera, contacta a soporte.",
             "paymentNotSent": "Este pago no se completó y no salió dinero de tu billetera. Puedes intentarlo de nuevo.",
+            "paymentReturned": "Este pago no se completó. El dinero ya volvió a tu saldo. Puedes intentarlo de nuevo.",
             "requestTokenNotAccepted": "{symbol} no es compatible. Pide a quien lo envió un enlace en USDC o USDT.",
             "requestTokenRetired": "Esta solicitud ya no se puede pagar. Pide una nueva en USDC."
         },
@@ -2766,7 +2780,10 @@
             "unexpected": "El retiro falló inesperadamente. Si el problema continúa, contacta a soporte",
             "completeAccountSetup": "Completa la configuración de tu cuenta. Ve a Ajustes para actualizar tu perfil.",
             "minWithdrawAmount": "El monto del retiro debe ser de al menos USD {amount}",
-            "feeExceedsAmount": "La comisión de red supera este retiro. Ingresa un monto mayor o elige una red más barata."
+            "feeExceedsAmount": "La comisión de red supera este retiro. Ingresa un monto mayor o elige una red más barata.",
+            "refusedCurrency": "La moneda del retiro no coincide con esta cuenta. El dinero está volviendo a tu saldo.",
+            "refusedTaxId": "Solo puedes retirar a cuentas a tu nombre. El dinero está volviendo a tu saldo.",
+            "refused": "Nuestro socio de pagos no pudo aceptar este retiro. El dinero está volviendo a tu saldo."
         },
         "resolvesTo": "se resuelve a",
         "withdrawToBank": "Agregar nueva cuenta bancaria",
@@ -3216,7 +3233,7 @@
             "rewards": "Gana ${targetUsd} en recompensas.",
             "identityVerification": "Completa la verificación de identidad.",
             "cardPurchase": "Haz tu primera compra con la Peanut Card.",
-            "cardSpend": "Gasta USD {targetUsd} con la Peanut Card.",
+            "cardSpend": "Gasta USD {amount} con la Peanut Card.",
             "ensPayment": "Envía o recibe un pago usando un nombre ENS.",
             "campaign": "Participa en una campaña o evento elegible de Peanut.",
             "specialRecognition": "Obtén esta insignia por un hito, una contribución o un reconocimiento especial en Peanut."
@@ -5047,6 +5064,9 @@
             "CARD_SPENT_1K": {
                 "stack": "Pila del gastador"
             },
+            "CARD_SPENT_10K": {
+                "bag": "Bolsa de dinero"
+            },
             "DEVCONNECT_BA_2025": {
                 "sun": "Sol de Devconnect"
             },
@@ -5224,7 +5244,7 @@
             "revokedBody": "Lo que envíen a esos datos vuelve a quien lo mandó. Avisa a quien te paga que deje de usarlos y escribe a soporte para reemplazarlos.",
             "revokedCta": "Contactar soporte",
             "topUpCta": "Ingresar {currency} de otra forma",
-            "achPushOnly": "Envía el dinero desde tu banco o app (push). Otras apps no pueden usar estos datos para retirar dinero por ACH (pull).",
+            "achPushOnly": "Envía el dinero desde tu banco o app (push).",
             "referenceRequired": "Cada transferencia necesita esta referencia.",
             "termsToggle": "Límites y comisiones",
             "residenceCta": "Actualizar residencia",
@@ -5614,10 +5634,9 @@
         "spendUnder100": "Gastó menos de $100",
         "spend100To10k": "Gastó $100 o más",
         "spend10kPlus": "Gastó $10,000 o más",
-        "earnedLabel": "Ganado",
-        "earnedFromFriend": "Ganaste {amount} con {handle} esta temporada",
-        "underReviewBody": "Esta recompensa necesita una revisión más detallada. No tienes que hacer nada por ahora.",
+        "underReviewBody": "Estamos revisando esta recompensa. No hace falta hacer nada; te avisaremos cuando esté lista.",
         "stateLocked": "En camino",
+        "unlockingTooltip": "Las recompensas tardan alrededor de 1 día antes de que puedas gastarlas.",
         "stateAvailable": "Disponible",
         "statePartlySpent": "Gastado en parte",
         "lastSeason": "Temp. pasada",
@@ -5661,8 +5680,6 @@
         "notApprovedBody": "Esta recompensa no pasó la revisión. Soporte puede decirte por qué.",
         "paidBackFromRewards": "Recompensas",
         "paidBackAmount": "+{amount}",
-        "paybackPaid": "Devuelto en un {kind, select, QR_PAY {pago QR} other {pago con tarjeta}}",
-        "paybackPending": "A devolver en un {kind, select, QR_PAY {pago QR} other {pago con tarjeta}}",
         "iosCopy": {
             "underReviewBody": "Peanut está revisando esto. No tienes que hacer nada por ahora.",
             "loadFailed": "No se pudo cargar esta página.",
@@ -5671,7 +5688,9 @@
             "emptyOffer": "Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
             "emptyInvitedOffer": "{inviter} te invitó. Comparte tu enlace para que tus amigos se unan a ti en Peanut.",
             "paidBackAmount": "{amount}",
-            "earnedFromFriends": "Tu red"
+            "earnedFromFriends": "Tu red",
+            "seasonEarlierFriends": "Quienes se unieron antes también están incluidos.",
+            "historyInviteReward": "Invitación"
         },
         "circleTitle": "Círculo de amigos",
         "circleShowing": "Mostrando {shown} de {total} amigos",
@@ -5691,21 +5710,46 @@
         "seasonStepsTitle": "Cuando un amigo gasta",
         "stepSpent": "{spend} gastados",
         "stepRewardMore": "+{reward}",
-        "seasonFriendGets": "Tu amigo recibe {reward} de vuelta en sus primeros {spend}.",
+        "seasonFriendGets": "Tu amigo recibe {reward} de vuelta en sus primeros {spend} gastados con tarjeta o QR.",
         "seasonSpendUntil": "Sus gastos cuentan hasta el {day}.",
         "seasonRewardLife": "Las recompensas se desbloquean después de {days, plural, one {# día} other {# días}} y vencen {months, plural, one {# mes} other {# meses}} después.",
         "nextSeasonTitle": "Próxima temporada",
         "nextSeasonBody": "Próximamente",
-        "friendNext": "Siguiente: {spend} gastados → +{reward}",
+        "friendNotEligibleThisSeason": "No califica esta temporada",
         "friendAllStepsDone": "Todos los pasos completos",
-        "friendNextLabel": "Siguiente: {spend} gastados",
         "friendNextProgress": "{percent}% del camino al siguiente paso",
         "friendAccountClosed": "Esta cuenta está cerrada",
         "emptyTitle": "Mejor con amigos",
         "emptyOffer": "Regala {reward} de vuelta, gana {inviterReward} esta {season}.",
         "emptyInvitedOffer": "{inviter} te invitó. Regala {reward} de vuelta, gana {inviterReward} esta {season}.",
         "chainYou": "tú",
-        "chainYourFriend": "tu amigo"
+        "chainYourFriend": "tu amigo",
+        "unlocksTomorrowPeriod": "Lista mañana.",
+        "unlocksOnDayPeriod": "Lista el {day}.",
+        "unlocksSoonPeriod": "Lista pronto.",
+        "seasonEarlierFriends": "Los amigos que invitaste antes de esta temporada también cuentan para recompensas.",
+        "ineligiblePreSeason": "No califica para esta temporada. Ya gastó al menos {maxSpend} antes de que empezara.",
+        "stepMilestoneForSpent": "{reward} por {spend} gastados",
+        "friendLaterStepHelper": "Cuentan pagos con tarjeta o QR.",
+        "earnedThisSeasonLabel": "Ganado esta temporada",
+        "shareFriendOfferCta": "Compartir oferta de {reward}",
+        "shareFriendOfferText": "¡Hola! No olvides que recibes {reward} de vuelta en tus primeros {spend} gastados con tu Peanut Card o QR hasta el {day}.",
+        "friendOfferTitle": "Gasta {target} para recibir {reward} de vuelta",
+        "friendOfferInvitedBy": "Invitación de {inviter} · gasta con tarjeta o QR hasta el {day}",
+        "historyWaiting": "En espera",
+        "historyInviteReward": "Recompensa por invitación",
+        "historyReward": "Recompensa",
+        "historyExpiredTitle": "Recompensas vencidas",
+        "historyExpiredBody": "Recompensas sin usar",
+        "historyPaybackTitle": "{kind, select, QR_PAY {Pago QR} other {Pago con tarjeta}}",
+        "historyRewardsUsed": "Recompensas usadas",
+        "notApprovedBodyKept": "{kept} ya devuelto queda en tu billetera. Soporte puede decirte por qué.",
+        "friendAmountUnderReview": "{amount} en revisión",
+        "friendAmountOnTheWay": "{amount} en camino",
+        "friendTargetReached": "Meta de {spend} alcanzada",
+        "friendAmountEarned": "{amount} ganado",
+        "friendFirstTargetTitle": "Gana {reward}",
+        "friendFirstTargetBody": "{handle} recibe {friendReward} de vuelta en sus primeros {spend} gastados con tarjeta o QR."
     },
     "verification": {
         "screen": {
