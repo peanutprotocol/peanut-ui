@@ -542,6 +542,14 @@ export default function WithdrawCryptoPage() {
                 if (failedDraft && !failedDraft.signingStarted) cancelUnpaidDraft(failedDraft.id)
                 void captureNetworkTriagedFailure(err, {
                     tags: { ...criticalFlowTags('withdraw-crypto'), withdraw_step: 'setup-review' },
+                    analytics: {
+                        event: ANALYTICS_EVENTS.WITHDRAW_FAILED,
+                        props: {
+                            method_type: 'crypto',
+                            stage: 'setup',
+                            error_name: err instanceof Error ? err.name : 'unknown',
+                        },
+                    },
                 })
                 console.error('Error during setup review (charge creation):', err)
                 const errorMessage = err instanceof Error && err.message ? err.message : t('errors.prepareFailed')

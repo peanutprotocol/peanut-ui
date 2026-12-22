@@ -2120,6 +2120,32 @@ describe('unpaid withdrawal draft cleanup', () => {
         expect(mockSendMoney).not.toHaveBeenCalled()
     })
 
+    it('reports a failed setup once to the withdrawal funnel, without the address or the amount', async () => {
+        jest.mocked(chargesApi.create).mockRejectedValueOnce(new Error(`create failed for ${RECIPIENT}`))
+        render(<WithdrawCryptoPage />)
+        selectDestinationAndReview()
+        await waitFor(() => expect(mockPosthogCapture).toHaveBeenCalled())
+        expect(mockPosthogCapture.mock.calls).toEqual([
+            ['withdraw_failed', { method_type: 'crypto', stage: 'setup', error_name: 'Error' }],
+        ])
+    })
+
+    it('reports nothing for a setup the user already left', async () => {
+        let rejectCreate!: (error: Error) => void
+        jest.mocked(chargesApi.create).mockImplementationOnce(
+            () =>
+                new Promise((_resolve, reject) => {
+                    rejectCreate = reject
+                })
+        )
+        const view = render(<WithdrawCryptoPage />)
+        selectDestinationAndReview()
+        view.unmount()
+        await act(async () => rejectCreate(new Error('create failed')))
+        expect(mockPosthogCapture).not.toHaveBeenCalled()
+        expect(mockCaptureException).not.toHaveBeenCalled()
+    })
+
     it('cancels the unpaid charge on unmount', async () => {
         const view = render(<WithdrawCryptoPage />)
         selectDestinationAndReview()
