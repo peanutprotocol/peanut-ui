@@ -1392,6 +1392,21 @@
         "permanent": true
     },
     {
+        "source": "/en/tools/argentina-tourist-payment-calculator",
+        "destination": "/tools/argentina-tourist-payment-calculator",
+        "permanent": true
+    },
+    {
+        "source": "/en/tools/brazil-pix-tourist-calculator",
+        "destination": "/tools/brazil-pix-tourist-calculator",
+        "permanent": true
+    },
+    {
+        "source": "/en/tools/freelancer-usd-salary-calculator",
+        "destination": "/tools/freelancer-usd-salary-calculator",
+        "permanent": true
+    },
+    {
         "source": "/:locale(en|es-419|es-ar|pt-br|zh-hans)/:path+/",
         "destination": "/:locale/:path+",
         "permanent": true
