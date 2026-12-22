@@ -31,6 +31,7 @@ import {
     MANTECA_ARG_DEPOSIT_NAME,
     MANTECA_COUNTRIES_CONFIG,
 } from '@/constants/manteca.consts'
+import { PROVIDERS } from '@/constants/providers.consts'
 import { middleEllipsisAccount } from '@/utils/general.utils'
 import { formatAmountNumber, formatFiatRate } from '@/utils/currency'
 import { useLocale, useTranslations } from 'next-intl'
@@ -350,7 +351,7 @@ const MantecaDepositShareDetails = ({
                             <>
                                 <DataRow
                                     label={t('manteca.razonSocial')}
-                                    value={`${MANTECA_ARG_DEPOSIT_NAME} (${t('manteca.partnerLabel')})`}
+                                    value={`${MANTECA_ARG_DEPOSIT_NAME} (${PROVIDERS[providerId].brand})`}
                                     wrapValue
                                 />
                                 <DataRow label={t('manteca.cuit')} value={MANTECA_ARG_DEPOSIT_CUIT} />
