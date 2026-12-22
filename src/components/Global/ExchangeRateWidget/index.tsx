@@ -195,11 +195,10 @@ const ExchangeRateWidget: FC<IExchangeRateWidgetProps> = ({
         setIsEditingDestination(false)
         skipNextDebounceSyncRef.current = true
         // Use the displayed amount as the new source so post-swap values match
-        // what the user saw in "Recipient Gets" before swapping.
-        const newAmount =
-            typeof destinationAmount === 'number' && destinationAmount > 0
-                ? Math.round(destinationAmount * 100) / 100
-                : undefined
+        // what the user saw in "Recipient Gets" before swapping. An amount that
+        // rounds to zero is no amount: a 0 in the top field would empty both.
+        const shownAmount = typeof destinationAmount === 'number' ? Math.round(destinationAmount * 100) / 100 : 0
+        const newAmount = shownAmount > 0 ? shownAmount : undefined
         // The amount now lives in the top field, so that is the edited one. Otherwise the hook
         // recalculates the top from the old bottom figure when the new rate lands.
         handleSourceAmountChange(newAmount ?? sourceAmount)

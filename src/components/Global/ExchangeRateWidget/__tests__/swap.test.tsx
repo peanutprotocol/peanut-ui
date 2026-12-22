@@ -19,7 +19,11 @@ jest.mock('next/image', () => ({
 
 jest.mock('@/utils/fx.utils', () => ({
     ...jest.requireActual('@/utils/fx.utils'),
-    fetchDisplayRate: async (from: string) => (from === 'USD' ? 0.5 : 2),
+    fetchDisplayRate: async (from: string, to: string) => {
+        if (from === 'COP') return 0.00025
+        if (to === 'COP') return 4000
+        return from === 'USD' ? 0.5 : 2
+    },
 }))
 
 // [top field, bottom field]
@@ -30,15 +34,15 @@ const swap = () => fireEvent.click(screen.getByRole('button', { name: 'Swap curr
 // past the hook's 500ms debounce and the widget's own
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 1200)))
 
-const renderWidget = async () => {
+const renderWidget = async (from = 'USD', to = 'EUR', quoted = '5.00') => {
     render(
         <QueryClientProvider client={new QueryClient()}>
-            <NuqsTestingAdapter hasMemory searchParams={{ from: 'USD', to: 'EUR', amount: '10' }}>
+            <NuqsTestingAdapter hasMemory searchParams={{ from, to, amount: '10' }}>
                 <ExchangeRateWidget ctaLabel="Go" ctaIcon="arrow-down" ctaAction={jest.fn()} />
             </NuqsTestingAdapter>
         </QueryClientProvider>
     )
-    await waitFor(() => expect(amounts()).toEqual(['10', '5.00']))
+    await waitFor(() => expect(amounts()).toEqual(['10', quoted]))
 }
 
 describe('ExchangeRateWidget swap', () => {
@@ -76,5 +80,15 @@ describe('ExchangeRateWidget swap', () => {
         await settle()
 
         expect(amounts()).toEqual(['200', '400.00'])
+    })
+
+    // 10 COP quotes as 0.0025 USD, which rounds to nothing: there is no amount to move up
+    it('keeps the top amount when the bottom amount rounds to zero', async () => {
+        await renderWidget('COP', 'USD', '0.00')
+
+        swap()
+        await settle()
+
+        expect(amounts()).toEqual(['10', '40000.00'])
     })
 })
