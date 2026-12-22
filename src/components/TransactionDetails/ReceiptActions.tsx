@@ -406,10 +406,7 @@ export function ReceiptActions({
 
     return (
         <>
-            {/* a request is paid from its QR, so the QR leads. a sent link is
-                reopened to share or cancel it: its buttons lead, above the fold
-                and clear of the app's bottom bar (TASK-26228) */}
-            {!isSentLink && linkQr}
+            {linkQr}
 
             {/* share and cancel buttons section (only if qr is shown) */}
             {sharedLink && (
@@ -452,8 +449,6 @@ export function ReceiptActions({
                     )}
                 </div>
             )}
-
-            {isSentLink && linkQr}
 
             {isPendingSentLink && !shouldShowQrShare && !isLinkLookupPending && (
                 <div className="flex items-center justify-center gap-1 text-center text-label-m text-foreground-secondary">

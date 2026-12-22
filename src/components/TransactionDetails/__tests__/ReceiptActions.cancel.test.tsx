@@ -8,7 +8,7 @@
  *
  * The receipt also renders as a page, which passes no loading or close handler.
  * The unclaimed-link reminder opens that page, so the cancel must work there
- * too, above the QR (TASK-26228).
+ * too (TASK-26228).
  */
 import React from 'react'
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
@@ -213,12 +213,11 @@ describe('ReceiptActions on a receipt page, which passes no handlers', () => {
         expect(screen.getByTestId('confirm-cancel')).toBeInTheDocument()
     })
 
-    test('a sent link shows Share and Cancel above its QR', () => {
+    test('a sent link shows its QR, then Share, then Cancel', () => {
         renderPage()
 
-        const qr = screen.getByTestId('link-qr')
+        expect(isBefore(screen.getByTestId('link-qr'), screen.getByText('actions.shareLink'))).toBe(true)
         expect(isBefore(screen.getByText('actions.shareLink'), screen.getByText('actions.cancelLink'))).toBe(true)
-        expect(isBefore(screen.getByText('actions.cancelLink'), qr)).toBe(true)
     })
 
     test('a request keeps its QR above Share, and has no Cancel link', () => {
