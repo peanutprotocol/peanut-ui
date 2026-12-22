@@ -736,14 +736,15 @@
             "limitsHeader": "{asset} · {operations}",
             "leftThisMonthRow": "Disponível neste mês",
             "leftThisYearRow": "Disponível neste ano",
-            "requestHigherLimit": "Solicitar limite maior",
+            "requestHigherLimit": "Aumentar limites",
+            "increaseFor": "Aumentar limite em {currency}",
             "uploadNewDocument": "Enviar novo documento",
             "increaseUnderReview": "Aumento de limite em análise",
             "increaseAdditionalDocNeeded": "Documento adicional necessário"
         },
         "capNudge": {
             "description": "Você atingiu seu limite mensal. Verifique sua renda para solicitar um limite maior.",
-            "cta": "Verificar renda",
+            "cta": "Aumentar limites",
             "underReview": "Recebemos a verificação da sua renda: nossa equipe está revisando seu limite.",
             "closeToLimitDescription": "Você está perto do seu limite. Envie um comprovante de renda para solicitar um limite maior."
         },
@@ -766,7 +767,8 @@
             "title": "Solicitar um limite maior",
             "intro": "Envie um comprovante de renda. Nosso parceiro de pagamentos analisa seu documento e define seu novo limite.",
             "acceptedTitle": "Documentos aceitos",
-            "pickerRule": "Até 8 arquivos (PDF, JPG, PNG, HEIC) — combinamos vários arquivos em um único PDF.",
+            "pickerTitle": "Adicionar comprovante de renda",
+            "pickerRule": "PDF, JPG, PNG ou HEIC. Até 8 arquivos.",
             "noteLabel": "Observação (opcional)",
             "notePlaceholder": "Adicione contexto sobre a origem da sua renda, se necessário",
             "noteCounter": "{count} / {max}",
@@ -816,7 +818,7 @@
             "errors": {
                 "invalidFiles": "Escolha arquivos PDF, JPG, PNG ou HEIC válidos de até 10 MB cada.",
                 "unreadablePdf": "Não foi possível ler um dos PDFs ou ele está protegido por senha. Envie uma cópia desbloqueada.",
-                "mergedTooLarge": "Os arquivos combinados ultrapassam o limite de 10 MB. Tente menos arquivos ou arquivos menores.",
+                "mergedTooLarge": "Seus arquivos são grandes demais para enviar juntos. Tente menos arquivos ou arquivos menores.",
                 "invalidComment": "Mantenha sua observação abaixo de 500 caracteres.",
                 "alreadyInProgress": "Você já tem um aumento de limite em análise.",
                 "tooManyPending": "Muitos documentos pendentes. Aguarde a análise atual terminar.",
@@ -825,7 +827,7 @@
                 "ineligible": "Esta conta não está elegível para aumento de limite no app no momento.",
                 "unknown": "Não conseguimos confirmar o envio. Verifique o status ou tente novamente.",
                 "tooManyFiles": "Você pode anexar até {max} arquivos.",
-                "heicMultiUnsupported": "Envie uma foto HEIC por vez ou use JPG, PNG ou PDF para combinar vários arquivos."
+                "heicMultiUnsupported": "Envie uma foto HEIC por vez ou use JPG, PNG ou PDF se forem vários arquivos."
             },
             "loadError": {
                 "title": "Não foi possível carregar os detalhes do seu limite",
@@ -5265,7 +5267,7 @@
             "revokedBody": "O que for enviado para eles volta para quem enviou. Avise quem paga você para parar de usá-los e fale com o suporte para substituí-los.",
             "revokedCta": "Falar com o suporte",
             "topUpCta": "Depositar {currency} de outro jeito",
-            "achPushOnly": "Envie o dinheiro pelo seu banco ou app (push).",
+            "achPushOnly": "Inicie a transferência pelo seu banco ou app. Apps que cobram por débito automático não podem usar estes dados.",
             "referenceRequired": "Toda transferência precisa desta referência.",
             "termsToggle": "Limites e tarifas",
             "residenceCta": "Atualizar residência",
