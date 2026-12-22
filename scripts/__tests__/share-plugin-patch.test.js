@@ -18,10 +18,22 @@ it('the Android build compiles a share plugin that cancels an unanswered share o
         'utf8'
     )
 
-    expect(source).toContain('presentingCall = call;')
-    const onResume = source.match(/void handleOnResume\(\) \{([^}]*)\}/)
+    // the launch is a main-thread step like onResume, and starts from a resumed activity only, so
+    // a resume can meet neither a half-started share nor a sheet that is still opening
+    const launch = source.match(/executeOnMainThread\(\(\) -> \{([\s\S]*?)\n {12}\}\);/)?.[1]
+    expect(launch).toMatch(
+        /isAtLeast\(Lifecycle\.State\.RESUMED\)\) \{[^}]*call\.reject\("Share canceled"\);\s*return;/
+    )
+    expect(launch).toMatch(/presentingCall = call;\s*startActivityForResult\(call, chooser, "activityResult"\);/)
+
+    const onResume = source.match(/void handleOnResume\(\) \{([^}]*)\}/)?.[1]
+    expect(onResume).toContain('if (presentingCall == null) return;')
     // the app's share callers treat exactly this message as a dismissed sheet
-    expect(onResume?.[1]).toContain('if (isPresenting) presentingCall.reject("Share canceled");')
-    expect(onResume?.[1]).toContain('isPresenting = false;')
-    expect(onResume?.[1]).toContain('expectedNonce = null;')
+    expect(onResume).toContain('presentingCall.reject("Share canceled");')
+    const onResult = source.match(/void activityResult\([\s\S]*?\n {4}\}/)?.[0]
+    for (const answered of [onResume, onResult]) {
+        expect(answered).toContain('presentingCall = null;')
+        expect(answered).toContain('isPresenting = false;')
+        expect(answered).toContain('expectedNonce = null;')
+    }
 })
