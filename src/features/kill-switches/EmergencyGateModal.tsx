@@ -179,7 +179,8 @@ export function EmergencyGateModal({ gate }: { gate: EmergencyGate }) {
             aria-labelledby="emergency-gate-title"
             className="flex h-dvh w-full flex-col items-center justify-center gap-6 bg-background-page p-6"
         >
-            <PeanutMascot pose="sad" className={MASCOT_STATE_CLASS} />
+            {/* a new version is good news; only a freeze (paused) reads as sad */}
+            <PeanutMascot pose={gate.mode === 'freeze' ? 'sad' : 'waving-chill'} className={MASCOT_STATE_CLASS} />
             <div className="flex max-w-md flex-col items-center gap-2 text-center">
                 <h1 id="emergency-gate-title" className="text-heading-s">
                     {gate.title}

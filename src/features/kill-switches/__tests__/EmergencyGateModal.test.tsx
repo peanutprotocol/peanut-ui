@@ -9,7 +9,10 @@ const mockBrowserOpen = jest.fn()
 const mockCaptureException = jest.fn()
 jest.mock('@capacitor/app-launcher', () => ({ AppLauncher: { openUrl: (arg: unknown) => mockLauncherOpenUrl(arg) } }))
 jest.mock('@capacitor/browser', () => ({ Browser: { open: (arg: unknown) => mockBrowserOpen(arg) } }))
-jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => <div /> }))
+jest.mock('@/components/Global/PeanutMascot', () => ({
+    __esModule: true,
+    default: ({ pose }: { pose: string }) => <div data-testid="mascot" data-pose={pose} />,
+}))
 jest.mock('@/utils/sentry-lazy', () => ({
     captureException: (...args: unknown[]) => mockCaptureException(...args),
 }))
@@ -73,5 +76,16 @@ describe('EmergencyGateModal support', () => {
         tapSupport()
         await waitFor(() => expect(mockCaptureException).toHaveBeenCalledWith(error, expect.anything()))
         expect(screen.getByText('help@peanut.me')).toBeInTheDocument()
+    })
+})
+
+describe('EmergencyGateModal mascot', () => {
+    it.each([
+        ['freeze', 'sad'],
+        ['ota_now', 'waving-chill'],
+        ['store_update', 'waving-chill'],
+    ] as const)('a %s gate shows the %s peanut', (mode, pose) => {
+        render(<EmergencyGateModal gate={{ ...freeze, mode }} />)
+        expect(screen.getByTestId('mascot')).toHaveAttribute('data-pose', pose)
     })
 })
