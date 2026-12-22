@@ -2150,8 +2150,7 @@
             "retryNow": "The card balance can move now. Try again."
         },
         "errors": {
-            "balanceReturnFailed": "Could not return your card balance. Please try again or contact support.",
-            "authorizationFailed": "Card authorization failed. Please try again or contact support.",
+            "balanceReturnFailed": "Couldn't return your card balance. Try again or contact support.",
             "walletNotReady": "Wallet not ready. Please retry in a moment.",
             "unexpectedStrategy": "Unexpected withdrawal strategy. Please contact support.",
             "cardDetailsLoading": "Card details still loading. Please retry in a moment."
@@ -2774,8 +2773,7 @@
             "depositAddressFailed": "Failed to get deposit address from the backend.",
             "enterAccountAddress": "Please enter your account address",
             "completeBankDetails": "Please complete the bank details",
-            "lockRateFailed": "Could not lock exchange rate. Please try again.",
-            "cardAuthFailed": "Card authorization failed. Please try again or contact support.",
+            "lockRateFailed": "Couldn't lock exchange rate. Try again.",
             "confirmTransaction": "Please confirm the transaction.",
             "signFailed": "Could not sign the transaction.",
             "unexpected": "Withdraw failed unexpectedly. If problem persists contact support",
@@ -4938,6 +4936,7 @@
         "rainCooldownRetryNow": "The card cool-down has ended. You can try again now.",
         "rainInsufficientCollateral": "Your card doesn’t have enough collateral for this withdrawal.",
         "staleCardApproval": "Your card needs to be re-enabled before you can withdraw. It only takes one passkey tap.",
+        "cardAuthorizationFailed": "Card authorization failed. No money moved. Try again or contact support.",
         "providerRejected": "Our payment partner couldn't accept this for your account. No money moved. Contact support.",
         "mantecaAccountRejected": "Deposits and withdrawals in this country aren’t available for your account. You can still pay with QR. Contact support for help.",
         "mantecaAccountRejectedForCountry": "You can’t add or withdraw money in {country}. QR payments still work.",
