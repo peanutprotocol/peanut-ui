@@ -26,6 +26,8 @@ export default function OverLimitButton({
             className="w-full"
             data-testid="over-limit-action"
             loading={increase && loading}
+            // a second tap while the request starts would send a second request
+            disabled={increase && loading}
             onClick={increase ? onIncreaseLimits : () => openSupportWithMessage(LIMITS_COPY.SUPPORT_MESSAGE)}
         >
             {increase ? t('increase.cta') : tCommon('contactSupport')}

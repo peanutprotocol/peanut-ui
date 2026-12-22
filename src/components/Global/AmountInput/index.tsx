@@ -415,16 +415,25 @@ const AmountInput = ({
         }
     }, [fieldText])
 
-    // the room the amount has: the centered row keeps clear of the swap icon on both sides (35px each, when it
-    // shows), less the currency label. the amount font steps down to fit it (amountFontClass)
+    // the room the amount has: the centered row keeps clear of the swap icon on both sides (when it shows), less
+    // the currency label. the amount font steps down to fit it (amountFontClass). per side: the 32px icon and
+    // half its rem margin reach 48px + root/2 in from the form edge, the padding is 1px + 1.5 root, 4px air
+    // between: 51px - root (35px at a 16px root)
     const rowRef = useRef<HTMLDivElement>(null)
     const symbolRef = useRef<HTMLLabelElement>(null)
     const [amountRoom, setAmountRoom] = useState<number | null>(null)
+    const [rootPx, setRootPx] = useState(16)
     useEffect(() => {
         const row = rowRef.current
         if (!row || typeof ResizeObserver === 'undefined') return
-        const measure = () =>
-            setAmountRoom(row.clientWidth - (showConversion ? 70 : 0) - (symbolRef.current?.offsetWidth ?? 0) - 4)
+        const measure = () => {
+            // a raised root font size scales the tokens and the rem-based gaps around the swap icon
+            const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+            setRootPx(root)
+            setAmountRoom(
+                row.clientWidth - (showConversion ? 2 * (51 - root) : 0) - (symbolRef.current?.offsetWidth ?? 0) - 4
+            )
+        }
         measure()
         const observer = new ResizeObserver(measure)
         observer.observe(row)
@@ -466,7 +475,7 @@ const AmountInput = ({
                         <input
                             // h-16, not h-12: text-heading-big-input is 52px on a 64px line box, so a
                             // 48px input clipped the digits at the baseline
-                            className={`h-16 max-w-80 bg-transparent ${amountFontClass(fieldText, amountRoom)} text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
+                            className={`h-16 max-w-80 bg-transparent ${amountFontClass(fieldText, amountRoom, rootPx)} text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
                             placeholder={commaLocale ? '0,00' : '0.00'}
                             onChange={(e) => {
                                 const other = otherCurrencyInAmountText(e.target.value, displaySymbol)

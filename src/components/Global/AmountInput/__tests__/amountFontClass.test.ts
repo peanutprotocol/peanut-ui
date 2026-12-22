@@ -33,3 +33,10 @@ it('never returns a token wider than the room, down to the smallest step', () =>
         }
     }
 })
+
+// Chip on ui#4778: a 20px root renders the rem tokens 25% larger. 375px at a 20px root leaves the row 159px
+it('sizes by the rendered font scale, not the 16px default', () => {
+    expect(amountFontClass('236.000,50', 159)).toBe('text-heading-s')
+    expect(amountFontClass('236.000,50', 159, 20)).toBe('text-heading-xs')
+    expect(amountWidthCh('236.000,50') * 0.58 * 1.25 * 20).toBeLessThanOrEqual(159)
+})

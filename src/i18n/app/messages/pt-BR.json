@@ -761,7 +761,7 @@
             "intro": "Envie um comprovante de renda. Nosso parceiro de pagamentos analisa seu documento e define seu novo limite.",
             "acceptedTitle": "Documentos aceitos",
             "pickerTitle": "Adicionar comprovante de renda",
-            "pickerRule": "PDF, JPG, PNG ou HEIC. Até 8 arquivos, enviados em um único PDF.",
+            "pickerRule": "PDF, JPG, PNG ou HEIC. Até 8 arquivos. Vários arquivos são combinados.",
             "noteLabel": "Observação (opcional)",
             "notePlaceholder": "Adicione contexto sobre a origem da sua renda, se necessário",
             "noteCounter": "{count} / {max}",

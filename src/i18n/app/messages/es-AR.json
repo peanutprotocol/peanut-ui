@@ -462,7 +462,8 @@
             },
             "loadError": {
                 "description": "Revisá tu conexión e intentá de nuevo."
-            }
+            },
+            "pickerRule": "PDF, JPG, PNG o HEIC. Hasta 8 archivos. Si subís varios, se combinan."
         }
     },
     "exchangeRate": {

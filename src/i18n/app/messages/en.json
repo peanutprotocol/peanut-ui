@@ -761,7 +761,7 @@
             "intro": "Upload proof of income. Our payments partner reviews your document and sets your new limit.",
             "acceptedTitle": "Accepted documents",
             "pickerTitle": "Add proof of income",
-            "pickerRule": "PDF, JPG, PNG or HEIC. Up to 8 files, sent as one PDF.",
+            "pickerRule": "PDF, JPG, PNG or HEIC. Up to 8 files. Multiple files are combined.",
             "noteLabel": "Note (optional)",
             "notePlaceholder": "Add context about your income source if needed",
             "noteCounter": "{count} / {max}",

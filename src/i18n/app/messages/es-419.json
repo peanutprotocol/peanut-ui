@@ -761,7 +761,7 @@
             "intro": "Sube tu comprobante de ingresos. Nuestro socio de pagos revisa tu documento y define tu nuevo límite.",
             "acceptedTitle": "Documentos aceptados",
             "pickerTitle": "Agregar comprobante de ingresos",
-            "pickerRule": "PDF, JPG, PNG o HEIC. Hasta 8 archivos, enviados en un solo PDF.",
+            "pickerRule": "PDF, JPG, PNG o HEIC. Hasta 8 archivos. Si subes varios, se combinan.",
             "noteLabel": "Nota (opcional)",
             "notePlaceholder": "Agrega contexto sobre el origen de tus ingresos si lo necesitas",
             "noteCounter": "{count} / {max}",
