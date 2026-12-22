@@ -75,7 +75,9 @@ export function extractPaymentValue(text: string, kind: PasteFieldKind): string 
             return digitGroups(text).find((g) => validateUSBankAccount(g).isValid) ?? null
 
         case 'ukSortCode':
-            return firstMatch(text, /\d{2}[- ]?\d{2}[- ]?\d{2}/g, (c) => {
+            // no digit on either side: six digits cut out of an account number or an IBAN
+            // look like a real sort code and send the money somewhere else
+            return firstMatch(text, /(?<!\d)\d{2}([- ]?)\d{2}\1\d{2}(?!\d)/g, (c) => {
                 const cleaned = c.replace(/[- ]/g, '')
                 return isValidSortCode(cleaned) ? cleaned : null
             })
