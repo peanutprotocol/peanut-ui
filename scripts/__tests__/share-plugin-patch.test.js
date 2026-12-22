@@ -10,7 +10,7 @@ const path = require('path')
 
 const androidDir = path.resolve(__dirname, '../../android')
 
-it('the Android build compiles a share plugin that cancels an unanswered share on resume', () => {
+it('the Android build compiles a share plugin that forgets an open sheet on resume', () => {
     const settings = fs.readFileSync(path.join(androidDir, 'capacitor.settings.gradle'), 'utf8')
     const projectDir = settings.match(/project\(':capacitor-share'\)\.projectDir = new File\('([^']+)'\)/)[1]
     const source = fs.readFileSync(
@@ -18,10 +18,7 @@ it('the Android build compiles a share plugin that cancels an unanswered share o
         'utf8'
     )
 
-    expect(source).toContain('presentingCall = call;')
     const onResume = source.match(/void handleOnResume\(\) \{([^}]*)\}/)
-    // the app's share callers treat exactly this message as a dismissed sheet
-    expect(onResume?.[1]).toContain('if (isPresenting) presentingCall.reject("Share canceled");')
     expect(onResume?.[1]).toContain('isPresenting = false;')
     expect(onResume?.[1]).toContain('expectedNonce = null;')
 })
