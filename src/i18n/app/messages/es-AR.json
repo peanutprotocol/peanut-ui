@@ -2486,7 +2486,8 @@
             "railPausedTitle": "Cuentas en {currency} pausadas",
             "railPausedBody": "Nuestro proveedor pausó las cuentas en {currency} por ahora, también las que ya existen. Vuelven cuando las reabra. ¿Dudas? Escribinos.",
             "informationRequestPausedBody": "Nuestro socio de pagos devuelve los depósitos a quien los envió hasta que respondas su solicitud de información. Los retiros funcionan como siempre. Escribí a soporte para responderla.",
-            "regionUnavailableBody": "Nuestro socio de pagos no ofrece cuentas en {currency} donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados."
+            "regionUnavailableBody": "Nuestro socio de pagos no ofrece cuentas en {currency} donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
+            "accountLimitNotice": "{left, plural, one {Podés abrir # cuenta bancaria más, y después no vas a poder cambiar su moneda.} other {Podés abrir # cuentas bancarias, y después no vas a poder cambiar sus monedas.}}"
         },
         "claim": {
             "heading": "Recibí pagos en {currency}",
@@ -2661,7 +2662,8 @@
             "arsPayNote": "Pagá un QR de Mercado Pago",
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
-            "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
+            "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación.",
+            "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te vamos a avisar cuando termine."
         },
         "actionSummary": {
             "takeSelfie": "Sacar una selfie"

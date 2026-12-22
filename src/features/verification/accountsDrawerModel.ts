@@ -98,6 +98,12 @@ export interface AccountsDrawerModel {
     sharedStep?: AccountRow
     /** True when two or more bank rows share `sharedStep`, so the drawer explains one step unlocks them. */
     sharedStepMultiple?: boolean
+    /**
+     * Accounts the user can still open, while a row offers Set up: the drawer states the limit before the tap,
+     * because an opened account's currency cannot be changed. Counted as the backend's cap counts: a currency in
+     * review holds no slot until the user opens its account.
+     */
+    slotsLeft?: number
 }
 
 export interface AccountsDrawerInput {
@@ -109,6 +115,8 @@ export interface AccountsDrawerInput {
     /** the standing-accounts rollout (`useDepositAccountsEnabled`): off means the claim step redirects away */
     claimsEnabled: boolean
     slotsHeld: number
+    /** the standing-accounts read failed: `slotsHeld` is then an empty default, not a count */
+    readFailed: boolean
     accountLimit?: number
     residenceIso2s: readonly string[]
     routes?: readonly CapabilityRoute[]
@@ -262,5 +270,8 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         hasWorkingBank,
         lateWait: [...mine, ...transfers].some(late),
         ...(sharedStep ? { sharedStep, sharedStepMultiple: actionMine.length > 1 } : {}),
+        ...(!input.readFailed && !full && mine.some((row) => row.link === 'set-up')
+            ? { slotsLeft: limit - slotsHeld }
+            : {}),
     }
 }

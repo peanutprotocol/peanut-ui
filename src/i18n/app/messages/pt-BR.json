@@ -5232,7 +5232,8 @@
             "errorTitle": "Não conseguimos carregar as contas",
             "errorBody": "Suas contas estão bem. Verifique a conexão e tente de novo.",
             "errorRetry": "Tentar de novo",
-            "badgeUnderReview": "Em análise"
+            "badgeUnderReview": "Em análise",
+            "accountLimitNotice": "{left, plural, one {Você pode abrir mais # conta bancária, e depois não dá para mudar a moeda dela.} other {Você pode abrir # contas bancárias, e depois não dá para mudar a moeda delas.}}"
         },
         "claim": {
             "heading": "Receba pagamentos em {currency}",
@@ -5377,7 +5378,7 @@
             "limitBody": "No momento, você não pode abrir outra conta bancária. Suas contas atuais não são afetadas.",
             "limitBodyHeld": "Esse é o seu limite atual. Adicione dinheiro com uma delas.",
             "reviewTitle": "Estamos criando a conta em {currency}",
-            "reviewBody": "Costuma levar alguns minutos, mas em alguns casos pode demorar mais. A gente avisa quando estiver pronta.",
+            "reviewBody": "Costuma levar alguns minutos, mas pode demorar mais, às vezes vários dias úteis. A gente avisa quando estiver pronta.",
             "reviewCta": "Voltar para Adicionar dinheiro",
             "blockedBody": "Não conseguimos abrir esta conta, e não é algo que dê para resolver pelo app. Fale com o suporte e a gente verifica.",
             "finishReviewTitle": "Mais uma checagem para a conta em {currency}",
@@ -5396,7 +5397,8 @@
             "addressRetryCta": "Enviar de novo",
             "addressReviewTitle": "Estamos verificando o endereço",
             "addressReviewBody": "Você não precisa fazer nada. As contas em {currency} abrem quando ele for aprovado, e esta página se atualiza sozinha.",
-            "addressSent": "Endereço residencial enviado para verificação"
+            "addressSent": "Endereço residencial enviado para verificação",
+            "reviewDeleteNote": "Excluir sua conta não acelera a análise."
         },
         "senderLimit": {
             "businessOnly": {
@@ -5826,7 +5828,8 @@
             "bankTitle": "Transferência bancária",
             "afterIdCheck": "Fica disponível depois da verificação de identidade.",
             "afterIdRefused": "Os documentos não foram aceitos, então não dá para configurar isso.",
-            "sharedStepBody": "Uma única etapa libera estas contas."
+            "sharedStepBody": "Uma única etapa libera estas contas.",
+            "bankReviewing": "Nosso provedor está analisando a solicitação. Algumas análises levam vários dias úteis, e a gente avisa quando terminar."
         },
         "actionSummary": {
             "answerQuestions": "Responder perguntas",

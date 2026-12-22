@@ -5232,7 +5232,8 @@
             "errorTitle": "我们无法加载账户",
             "errorBody": "你的账户没有问题。检查一下连接，然后再试一次。",
             "errorRetry": "重试",
-            "badgeUnderReview": "审核中"
+            "badgeUnderReview": "审核中",
+            "accountLimitNotice": "{left, plural, other {你还可以开通 # 个银行账户，开通后无法更换币种。}}"
         },
         "claim": {
             "heading": "以{currency}收款",
@@ -5377,7 +5378,7 @@
             "limitBody": "暂时无法增开银行账户。现有账户不受影响。",
             "limitBodyHeld": "这是你当前的限额。用其中一个账户充值即可。",
             "reviewTitle": "正在为你创建{currency}账户",
-            "reviewBody": "通常需要几分钟，有时可能更久。准备好后我们会通知你。",
+            "reviewBody": "通常需要几分钟，有时可能更久，甚至需要几个工作日。准备好后我们会通知你。",
             "reviewCta": "返回充值",
             "blockedBody": "无法开通此账户，应用内无法解决。请联系客服，我们会帮你查看。",
             "finishReviewTitle": "{currency}账户还需一次确认",
@@ -5396,7 +5397,8 @@
             "addressRetryCta": "再次发送",
             "addressReviewTitle": "正在核验地址",
             "addressReviewBody": "你无需操作。地址通过审核后，{currency}账户即可开通，此页面会自动更新。",
-            "addressSent": "家庭住址已提交核验"
+            "addressSent": "家庭住址已提交核验",
+            "reviewDeleteNote": "注销账户不会加快审核。"
         },
         "senderLimit": {
             "businessOnly": {
@@ -5826,7 +5828,8 @@
             "bankTitle": "银行转账",
             "afterIdCheck": "身份验证通过后即可使用。",
             "afterIdRefused": "文件未被接受，因此无法设置。",
-            "sharedStepBody": "一步即可解锁这些账户。"
+            "sharedStepBody": "一步即可解锁这些账户。",
+            "bankReviewing": "我们的服务商正在审核请求。部分审核需要几个工作日，完成后我们会通知你。"
         },
         "actionSummary": {
             "answerQuestions": "回答问题",
