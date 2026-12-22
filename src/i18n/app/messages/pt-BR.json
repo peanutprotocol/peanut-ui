@@ -5243,7 +5243,7 @@
             "benefitStable": "Compartilhe uma vez e use em todos os pagamentos",
             "benefitBalance": "Chega em USD no saldo do Peanut",
             "conditionNoReference": "Sem referência nem código para lembrar.",
-            "conditionReference": "Toda transferência precisa da referência mostrada com seus dados; sem ela não dá para associá-la à sua conta.",
+            "conditionReference": "Se seus dados mostrarem uma referência, toda transferência precisa dela para ser associada à sua conta.",
             "cta": "Abrir conta em {currency}",
             "errorTitle": "Não conseguimos abrir a conta",
             "faqSepaShared": "Uma conta em euros (SEPA) funciona em toda a zona do euro. O IBAN pode ser emitido em outro país da UE.",

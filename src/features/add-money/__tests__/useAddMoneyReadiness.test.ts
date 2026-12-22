@@ -100,7 +100,8 @@ it('requires transfer coordinates before calling a held COP account usable', () 
                 {
                     railId: 'bridge.bank_transfer_co',
                     status: 'active',
-                    instructions: { breBKey: 'key', depositMessage: 'reference' },
+                    // Bridge gives a COP account no payment reference
+                    instructions: { breBKey: 'key' },
                 },
             ],
             unavailable: [],
