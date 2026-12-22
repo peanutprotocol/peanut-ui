@@ -158,7 +158,8 @@ export function ReceiptDetailsCard({
                         href={transaction.explorerUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex max-w-full min-w-0 items-center gap-2 hover:underline"
+                        // the pseudo-element extends the 20px line into the row's padding: a 44px hit area
+                        className="relative flex max-w-full min-w-0 items-center gap-2 after:absolute after:inset-x-0 after:-inset-y-3 hover:underline"
                     >
                         <span className="min-w-0 truncate">{shortenStringLong(transaction.txHash)}</span>
                         <Icon name="external-link" size={14} className="shrink-0" />
