@@ -2445,7 +2445,9 @@
         },
         "opened": {
             "heading": "Cuenta en {currency} lista",
-            "body": "Tus propios datos bancarios, listos para tu próximo pago.",
+            "body": "Consultá cómo hacer la transferencia y quién puede enviar dinero a esta cuenta.",
+            "sepa": "Copiá el IBAN, abrí la app de tu banco y probá con una transferencia SEPA de {amount}.",
+            "ach": "Abrí los datos bancarios y probá enviar {amount} por ACH desde la app de tu banco.",
             "cta": "Ver datos bancarios"
         },
         "list": {

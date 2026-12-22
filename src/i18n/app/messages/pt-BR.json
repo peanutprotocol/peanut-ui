@@ -5168,7 +5168,10 @@
         },
         "opened": {
             "heading": "Conta em {currency} pronta",
-            "body": "Seus próprios dados bancários, prontos para o próximo pagamento.",
+            "body": "Confira como fazer a transferência e quem pode enviar dinheiro para esta conta.",
+            "sepa": "Copie o IBAN, abra o app do seu banco e teste uma transferência SEPA de {amount}.",
+            "ach": "Abra os dados bancários e tente enviar {amount} via ACH pelo app do seu banco.",
+            "copyIban": "Copiar IBAN",
             "cta": "Ver dados bancários"
         },
         "title": "Dados bancários",
