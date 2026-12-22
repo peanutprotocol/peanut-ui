@@ -789,10 +789,14 @@ describe('mapTransactionDataForDrawer', () => {
                     kind: 'ONRAMP',
                     provider: 'BRIDGE',
                     returnReason: { code: 'third_party', text: 'Risk Rejection: Third Party Payment' },
+                    returnReference: ' TEST-RETURN-REF ',
+                    returnedAt: '2026-09-02T15:04:00.000Z',
                 },
             })
             const result = mapTransactionDataForDrawer(returned).transactionDetails
             expect(result.extraDataForDrawer?.returnReasonCode).toBe('third_party')
+            expect(result.extraDataForDrawer?.returnReference).toBe('TEST-RETURN-REF')
+            expect(result.extraDataForDrawer?.returnedAt).toBe('2026-09-02T15:04:00.000Z')
         })
     })
 

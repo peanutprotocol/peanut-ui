@@ -150,6 +150,27 @@ describe("ReceiptDetailsCard — deposit into the user's bank details", () => {
     })
 })
 
+describe('ReceiptDetailsCard — a deposit the bank sent back (TASK-25464)', () => {
+    const returned = vaDeposit(
+        { status: 'refunded', actionLabelKey: 'type.returnedToSender' },
+        { returnReference: 'TEST-RETURN-REF-0123456789' }
+    )
+
+    it('prints the return reference whole and copies it', async () => {
+        renderWithIntl(<Card transaction={returned} />)
+        expect(screen.getByText('Return reference')).toBeInTheDocument()
+        const value = screen.getByText('TEST-RETURN-REF-0123456789')
+        expect(value.closest('.ds-data-row-copyable-value')).toBeNull()
+        fireEvent.click(value.parentElement!.querySelector('button')!)
+        await waitFor(() => expect(mockCopy).toHaveBeenCalledWith('TEST-RETURN-REF-0123456789'))
+    })
+
+    it('a shared receipt never shows it', () => {
+        renderWithIntl(<Card transaction={returned} isPublic />)
+        expect(screen.queryByText('Return reference')).not.toBeInTheDocument()
+    })
+})
+
 describe('ReceiptDetailsCard — token rows', () => {
     it('never prints a Token amount row, even on a cancelled non-stable withdraw', () => {
         const tokenDetails = { tokenSymbol: 'ETH', chainName: 'Base', tokenIcon: 'x', chainIconUrl: '' }

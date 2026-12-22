@@ -256,6 +256,10 @@ export interface HistoryEntryExtraData {
     /** Why a standing-account deposit went back to the payer, once the API
      *  knows. Owner-only. `text` is the provider's wording, for support. */
     returnReason?: { code: DepositReturnReasonCode; text: string | null } | null
+    /** The reference the payer's bank finds that returned deposit by, and when it was sent back.
+     *  Owner-only; absent until the provider gives them. */
+    returnReference?: string | null
+    returnedAt?: string | null
     /** A Bridge deposit that never reaches the balance (TASK-23245):
      *  `verification` is a bank's account-check micro-deposit the user reads
      *  and types into the other app; `below_minimum` is under the rail

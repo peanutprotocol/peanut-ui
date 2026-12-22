@@ -125,6 +125,27 @@ it.each([
     expect(screen.queryByText(/The bank sent this payment back/)).not.toBeInTheDocument()
 })
 
+it('says the timing is up to the sender bank once the return has a reference', () => {
+    const withReference = {
+        ...returned,
+        extraDataForDrawer: {
+            originalType: 'TRANSACTION_INTENT',
+            originalUserRole: EHistoryUserRole.RECIPIENT,
+            returnReasonCode: 'other',
+            returnReference: 'TEST-RETURN-REF',
+        },
+    } as TransactionDetails
+    render(
+        <ToastProvider>
+            <TransactionDetailsReceipt transaction={withReference} isPublic={false} />
+        </ToastProvider>,
+        { wrapper: IntlWrapper }
+    )
+    expect(
+        screen.getByText("The bank sent this payment back. When the money arrives depends on the sender's bank.")
+    ).toBeInTheDocument()
+})
+
 it('keeps the general reason for a code this build does not know', () => {
     const newerCode = {
         ...returned,

@@ -287,6 +287,8 @@ export function useReceiptViewModel(
             // this same component tree, so the gate is repeated here rather
             // than resting on one side alone.
             paymentReference: !!(!isPublic && transaction.extraDataForDrawer?.paymentReference),
+            // The payer's bank finds the returned payment by it. Owner-only, as above.
+            returnReference: !!(!isPublic && transaction.extraDataForDrawer?.returnReference),
             depositInstructions: !!(
                 (isOnrampEntry(transaction) ||
                     (isPendingBankRequest &&
