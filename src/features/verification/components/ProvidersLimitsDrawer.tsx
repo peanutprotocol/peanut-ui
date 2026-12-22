@@ -34,7 +34,7 @@ export function ProvidersLimitsDrawer({
     transferProviders: ProviderId[]
     /**
      * added to the info drawer of the Manteca entity (ARS or BRL) whose rail hit its monthly limit: the
-     * "Verify income" nudge (Aleks, 30 Nov 2026)
+     * "Increase limits" nudge (Aleks, 30 Nov 2026)
      */
     mantecaHelp?: { providerId: ProviderId | null; content: ReactNode; hasAction: boolean; onSheetChange?: () => void }
     onRequestHigherLimit?: (geo: MantecaLimitIncreaseGeo) => void
@@ -43,7 +43,7 @@ export function ProvidersLimitsDrawer({
     const { limits } = useLimits({ enabled: open })
     const { capabilities } = useCapabilities()
     // The Manteca entity at its monthly limit may serve none of the rows above: a resident of Brazil reads
-    // Avenia on BRL. It then gets a row of its own, under its limit, so "Verify income" has a place.
+    // Avenia on BRL. It then gets a row of its own, under its limit, so "Increase limits" has a place.
     const capProvider = mantecaHelp?.providerId
     const capRow =
         capProvider && capProvider !== accountsProvider && !transferProviders.includes(capProvider)

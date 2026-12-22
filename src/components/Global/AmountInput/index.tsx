@@ -12,7 +12,7 @@ import { DeviceType, useDeviceType } from '@/hooks/useGetDeviceType'
 import { useTranslations } from 'next-intl'
 import { finiteAmountText } from '@/utils/amount-param'
 import { decimalCommaLocale, readDecimalCommaEdit, toDecimalCommaText, type DecimalMark } from '@/utils/amount-notation'
-import { amountFontClass } from './amountFontClass'
+import { amountFontClass, amountWidthCh } from './amountFontClass'
 
 // State is raw decimal text (finiteAmountText). Localized labels never enter arithmetic.
 
@@ -407,16 +407,29 @@ const AmountInput = ({
     }, [fillBalanceRequest])
 
     const inputRef = useRef<HTMLInputElement>(null)
-    // set input width based on display value length
-    // add extra space for decimal numbers to prevent cutoff
+    // set input width based on display value length: a separator takes about half a digit, so it no longer
+    // pushes a large amount into the swap icon; minimum 4ch
     useEffect(() => {
         if (inputRef.current) {
-            const length = fieldText.length
-            // add 0.6ch extra width to prevent cutoff, minimum 4ch
-            const width = length ? `${length + 0.6}ch` : '4ch'
-            inputRef.current.style.width = width
+            inputRef.current.style.width = fieldText.length ? `${amountWidthCh(fieldText)}ch` : '4ch'
         }
     }, [fieldText])
+
+    // the room the amount has: the centered row keeps clear of the swap icon on both sides (35px each, when it
+    // shows), less the currency label. the amount font steps down to fit it (amountFontClass)
+    const rowRef = useRef<HTMLDivElement>(null)
+    const symbolRef = useRef<HTMLLabelElement>(null)
+    const [amountRoom, setAmountRoom] = useState<number | null>(null)
+    useEffect(() => {
+        const row = rowRef.current
+        if (!row || typeof ResizeObserver === 'undefined') return
+        const measure = () =>
+            setAmountRoom(row.clientWidth - (showConversion ? 70 : 0) - (symbolRef.current?.offsetWidth ?? 0) - 4)
+        measure()
+        const observer = new ResizeObserver(measure)
+        observer.observe(row)
+        return () => observer.disconnect()
+    }, [displaySymbol, showConversion])
 
     // Autofocus the amount field on mount (desktop only). Done explicitly via the
     // ref instead of React's `autoFocus` prop, which only fires at the exact moment
@@ -439,9 +452,10 @@ const AmountInput = ({
             action=""
             onClick={() => inputRef.current?.focus()}
         >
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-2">
+            <div ref={rowRef} className="flex h-full w-full flex-col items-center justify-center gap-2 p-2">
                 <div className="flex items-center gap-1 font-bold">
                     <label
+                        ref={symbolRef}
                         className={`text-heading-xs ${displayValue ? 'text-foreground-primary' : 'text-foreground-secondary'}`}
                     >
                         {displaySymbol}
@@ -452,7 +466,7 @@ const AmountInput = ({
                         <input
                             // h-16, not h-12: text-heading-big-input is 52px on a 64px line box, so a
                             // 48px input clipped the digits at the baseline
-                            className={`h-16 max-w-80 bg-transparent ${amountFontClass(fieldText)} text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
+                            className={`h-16 max-w-80 bg-transparent ${amountFontClass(fieldText, amountRoom)} text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
                             placeholder={commaLocale ? '0,00' : '0.00'}
                             onChange={(e) => {
                                 const other = otherCurrencyInAmountText(e.target.value, displaySymbol)
