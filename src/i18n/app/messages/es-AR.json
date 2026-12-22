@@ -1237,7 +1237,6 @@
         },
         "errors": {
             "balanceReturnFailed": "No pudimos devolver el saldo de tu tarjeta. Intentalo de nuevo o contactá a soporte.",
-            "authorizationFailed": "Falló la autorización de la tarjeta. Intentalo de nuevo o contactá a soporte.",
             "walletNotReady": "La billetera no está lista. Volvé a intentarlo en un momento.",
             "unexpectedStrategy": "Estrategia de retiro inesperada. Contactá a soporte.",
             "cardDetailsLoading": "Los datos de la tarjeta todavía se están cargando. Volvé a intentarlo en un momento."
@@ -1381,7 +1380,23 @@
             "seeTransferDetails": "Ver detalles",
             "fundOriginLimit": "Este monto requiere comprobante de origen de fondos. Probá hasta {currency} {amount} o contactá a soporte para aumentar tu límite.",
             "fundOriginLimitReached": "Alcanzaste tu límite de {currency} y necesitás comprobante de origen de fondos para agregar más. Contactá a soporte para aumentar tu límite.",
-            "fundOriginAllBlocked": "Se requiere comprobante de origen de fondos antes de agregar dinero. Subí un documento para continuar."
+            "fundOriginAllBlocked": "Se requiere comprobante de origen de fondos antes de agregar dinero. Subí un documento para continuar.",
+            "sendOnlyOwnAccountDescription": "No se aceptan transferencias desde cuentas de terceros y no se pueden acreditar en tu saldo de Peanut.",
+            "copyAlias": "Copiar Alias",
+            "copyCvu": "Copiar CVU",
+            "aliasCopiedToast": "Alias copiado",
+            "cvuCopiedToast": "CVU copiado",
+            "amountCopiedToast": "Monto copiado",
+            "howToTransferTitle": "Cómo transferir",
+            "howToTransferStep1": "Copiá el Alias o CVU de abajo",
+            "howToTransferStep2": "Abrí Mercado Pago o tu banco y transferí el monto exacto",
+            "howToTransferStep3": "Esperá unos minutos — tu saldo se actualiza automáticamente",
+            "replaceOpenTitle": "¿Reemplazar tu transferencia abierta?",
+            "replaceOpenDescription": "Tu transferencia de {currency} {amount} sigue abierta. Una nueva la cancela. Si ya enviaste el dinero, esperá a que llegue.",
+            "replaceOpenConfirm": "Iniciar nueva transferencia",
+            "changeAmount": "Cambiar monto",
+            "orderCheckFailedTitle": "No pudimos cargar tu transferencia",
+            "orderCheckFailedDescription": "Revisá tu conexión e intentá de nuevo para ver los datos de tu transferencia."
         },
         "pix": {
             "scanWithBankApp": "Escaneá con la app de tu banco o copiá el código Pix."
@@ -1490,7 +1505,6 @@
             "enterAccountAddress": "Ingresá la dirección de tu cuenta",
             "completeBankDetails": "Completá los datos bancarios",
             "lockRateFailed": "No pudimos fijar el tipo de cambio. Intentalo de nuevo.",
-            "cardAuthFailed": "Falló la autorización de la tarjeta. Intentalo de nuevo o contactá a soporte.",
             "confirmTransaction": "Confirmá la transacción.",
             "unexpected": "El retiro falló inesperadamente. Si el problema continúa, contactá a soporte",
             "completeAccountSetup": "Completá la configuración de tu cuenta. Andá a Ajustes para actualizar tu perfil.",
@@ -2362,6 +2376,7 @@
         "rainCooldownRetryLive": "Un retiro anterior con la tarjeta sigue activo. Volvé a intentarlo en {time}.",
         "rainCooldownRetryNow": "El enfriamiento de la tarjeta terminó. Ya podés volver a intentarlo.",
         "staleCardApproval": "Necesitás volver a habilitar tu tarjeta antes de retirar. Solo toma un toque con tu passkey.",
+        "cardAuthorizationFailed": "Falló la autorización de la tarjeta. No se movió plata. Intentalo de nuevo o contactá a soporte.",
         "providerRejected": "Nuestro socio de pagos no pudo aceptar esta operación para tu cuenta. No se movió plata. Contactá a soporte.",
         "mantecaFundOriginRequired": "Este monto requiere comprobante de origen de fondos. Probá con un monto menor o contactá a soporte para aumentar tu límite.",
         "bankAccountNotUsable": "Esta cuenta bancaria ya no se puede usar. Agregala de nuevo.",

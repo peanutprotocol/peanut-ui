@@ -66,6 +66,20 @@ describe('invite attribution contract', () => {
         expect(result.referralOfferEligible).toBe(true)
     })
 
+    it('tells the pages that a code belongs to the company account', async () => {
+        mockValidateInviteCode.mockResolvedValue({
+            data: {
+                success: true,
+                attributionResolved: true,
+                onboardingResolved: true,
+                username: 'squirrel',
+                isSystemInvite: true,
+                referralOfferEligible: false,
+            },
+        })
+        expect((await invitesApi.validateInviteCode('SQUIRRELINVITESYOU')).isSystemInvite).toBe(true)
+    })
+
     it('normalizes and submits inviter attribution without campaign acquisition fields', async () => {
         mockServerFetch.mockResolvedValue(
             response(200, {

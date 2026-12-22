@@ -11,14 +11,19 @@ import { useQuery } from '@tanstack/react-query'
  * amount step asks again before it creates one.
  */
 export function useOpenMantecaDeposit(currency: string | undefined, enabled: boolean) {
-    const { data, isFetching } = useQuery({
+    const { data, isFetching, isError, refetch } = useQuery({
         queryKey: ['manteca-open-deposit', currency],
         queryFn: () => mantecaApi.getOpenDeposit(currency!),
         enabled: enabled && !!currency,
+        staleTime: 0,
         gcTime: 0,
     })
-    if (!enabled) return { order: null, unsettled: false }
+    const retry = () => {
+        void refetch()
+    }
+    if (!enabled) return { order: null, unsettled: false, hasError: false, retry }
     // a cached order may have expired or been replaced since; only a settled lookup counts
-    if (isFetching || !data || data.error) return { order: null, unsettled: true }
-    return { order: data.data ?? null, unsettled: false }
+    if (isFetching) return { order: null, unsettled: true, hasError: false, retry }
+    if (isError || !data || data.error) return { order: null, unsettled: true, hasError: true, retry }
+    return { order: data.data ?? null, unsettled: false, hasError: false, retry }
 }
