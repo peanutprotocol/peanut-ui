@@ -58,6 +58,8 @@ const definitions: Screen[] = [
         (definition.views ?? []).map((view) => ({
             ...view,
             fixture,
+            // a view opens with its fixture's session values too
+            sessionStorage: definition.sessionStorage,
             kind: (view.route.startsWith('/dev/') ? 'component' : 'route') as Screen['kind'],
             defaultScreen: false,
             clicks: [],

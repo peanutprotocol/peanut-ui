@@ -529,6 +529,7 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
             actions: [
                 { clickSelector: '[data-testid="verification-providers-link"]' },
                 { clickSelector: '[data-testid="verification-providers-drawer"] [data-provider="manteca-ar"]' },
+                { reveal: '[data-testid="cap-nudge-verify"]' },
             ],
             expectSelector: '[data-testid="cap-nudge-verify"]',
         },

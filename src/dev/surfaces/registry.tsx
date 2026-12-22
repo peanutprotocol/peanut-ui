@@ -308,7 +308,7 @@ function RedesignStepBody({
             progress={!seed.signupCompleted && !finishRoute ? dots : null}
         >
             {/* as /setup passes it: without it 11 treats the demo account as a log-in and leaves for /home */}
-            {finishRoute ? <FinalConfirmScreen showLogout /> : <View onComplete={noop} />}
+            {finishRoute ? <FinalConfirmScreen showLogout onComplete={noop} /> : <View onComplete={noop} />}
         </SetupShell>
     )
 }

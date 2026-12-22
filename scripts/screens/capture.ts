@@ -10,7 +10,7 @@ import sharp from 'sharp'
 import { SCREENS } from '../../src/dev/screens/catalogue'
 import { APP_LOCALES, type AppLocale } from '../../src/i18n/app/config'
 import { answer, ADAPTER_VERSION } from './adapter'
-import { answerRpc, isChainRpc, isRhinoTokenConfigs } from './rpc'
+import { answerRpc, isChainRpc, isRhinoTokenConfigs, walletStorage } from './rpc'
 import { freezeDate } from './freeze-date.mjs'
 import { FLAG_READERS, FLAG_RECORDER_MARKER, installFlagRecorder } from './flag-recorder.mjs'
 import { hash, storeAsset, validateCapture } from './core.mjs'
@@ -289,7 +289,7 @@ async function main() {
                 await page.addInitScript(freezeDate, Date.parse(screen.now ?? '2026-09-01T12:00:00Z'))
                 if (flagsSettable) await page.addInitScript(installFlagRecorder, screen.flags ?? {})
                 await page.addInitScript(
-                    ({ locale, geoCountry }) => {
+                    ({ locale, geoCountry, wallet }) => {
                         ;(window as unknown as { __screenCapture: boolean }).__screenCapture = true
                         // A constant draw is independent of unrelated startup call order.
                         Math.random = () => 0.42
@@ -307,13 +307,18 @@ async function main() {
                             'demo-user:user-preferences',
                             JSON.stringify({ hasSeenBalanceWarning: { value: true, expiry: 4102444800000 } })
                         )
+                        for (const [key, value] of Object.entries(wallet)) localStorage.setItem(key, value)
                         sessionStorage.setItem('user_geo_country_code', geoCountry)
                         sessionStorage.setItem('user_geo_country_code_timestamp', String(Date.now()))
                         document.cookie = 'jwt-token=fixture; path=/'
                         document.cookie = `app-locale=${locale}; path=/`
                         document.cookie = `NEXT_LOCALE=${locale}; path=/`
                     },
-                    { locale: captureLocale, geoCountry: screen.geoCountry ?? 'DE' }
+                    {
+                        locale: captureLocale,
+                        geoCountry: screen.geoCountry ?? 'DE',
+                        wallet: walletStorage(screen.fixture),
+                    }
                 )
                 if (screen.camera)
                     await page.addInitScript((mode) => {

@@ -122,9 +122,9 @@ const KYC_FEATURE_ACTIVATION_FIXTURES: Record<string, Fixture> = Object.fromEntr
                 `feature-activation-${feature}-${state.replaceAll('_', '-')}`,
                 {
                     route,
-                    // ARS Add money starts the peso account on arrival (TASK-25059): only bank waits for the tap
+                    // Bank and ARS open the account on arrival (TASK-25059, TASK-25694): only missing answers wait for a tap
                     capture:
-                        feature === 'bank' && !['ready', 'on'].includes(state)
+                        feature !== 'card' && state === 'questions_missing'
                             ? { actions: [{ clickSelector: '[data-testid="kyc-activation-continue"]' }] }
                             : undefined,
                     // ARS waits on its progress screen, so the shot is of the loader (TASK-25059)
@@ -2987,7 +2987,6 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
         'final-finish',
         '11 Final confirm on /setup/finish, with Log out.',
         {
-            responses: { 'GET /users/me': { accounts: [] } },
             capture: { expectSelector: '[data-testid="setup-redesign-below"]' },
         }
     ),
@@ -2998,6 +2997,8 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
         { capture: { expectSelector: '[data-testid="setup-redesign-celebration"]' } }
     ),
     'setup-redesign-celebration-claim-link': setupRedesign('celebration-claim', '12 Celebration after a claim link.', {
+        // it says "taking you back" over a spinner
+        isLoadingState: true,
         capture: { expectSelector: '[data-testid="setup-redesign-celebration"][data-setup-state="claim-link"]' },
     }),
 }
@@ -3403,7 +3404,24 @@ const SEND_LINK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
  */
 const QR_ADD_MONEY_USER = {
     ...CARD_US_USER,
-    capabilities: { ...CARD_US_USER.capabilities, routes: [PIX_PAY_READY_ROUTE] },
+    capabilities: {
+        ...CARD_US_USER.capabilities,
+        rails: [
+            ...US_ACH_RAILS,
+            // the rail that pays the code: without it the ID check covers the payment
+            {
+                id: 'manteca.pix_br',
+                provider: 'manteca',
+                method: 'PIX_BR',
+                channel: 'qr-only',
+                country: 'BR',
+                currency: 'BRL',
+                status: 'enabled',
+                operations: { pay: 'enabled' },
+            },
+        ],
+        routes: [PIX_PAY_READY_ROUTE],
+    },
 }
 const QR_ADD_MONEY_LOCK = {
     'POST /manteca/qr-payment/init': {
@@ -3803,8 +3821,8 @@ const WITHDRAW_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
  * spendable: "Add $6.80" leads and "Withdraw $3.20" follows. The account rides by id (`?account=`), as on
  * the way back from a bank page.
  */
-const WITHDRAW_BANK_ADD_MONEY_ROUTE = '/withdraw/us/bank?step=review&amount=10&account=fixture-us-1'
-const WITHDRAW_BANK_USER = { ...CARD_US_USER, accounts: [BANK_ACCOUNTS[1]] }
+const WITHDRAW_BANK_ADD_MONEY_ROUTE = '/withdraw/usa/bank?step=review&amount=10&account=fixture-us-1'
+const WITHDRAW_BANK_USER = { ...CARD_US_USER, accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] }
 const withdrawBankAddMoney = (
     about: string,
     depositAccounts: Record<string, unknown>,
@@ -4515,6 +4533,8 @@ export const FIXTURES: Record<string, Fixture> = {
                 name: 'Rewards: People invited, every friend',
                 flow: 'Rewards',
                 route: '/rewards/friends',
+                // the list sits under the circle
+                actions: [{ reveal: '[data-testid="rewards-friend-friend220"]' }],
                 expectSelector: '[data-testid="rewards-friend-friend220"]',
             },
         ],
@@ -4836,6 +4856,8 @@ export const FIXTURES: Record<string, Fixture> = {
             {
                 capture: { actions: [{ clickSelector: '[data-testid="deposit-amount-continue"]' }] },
                 route: '/add-money/argentina/manteca?step=inputAmount&amount=10000&currency=ARS',
+                // the wait for the credit is a loader
+                ...(state === 'received' ? { isLoadingState: true as const } : {}),
                 geoCountry: 'AR',
                 about: `ARS deposit ${state}: continue to ${shows}.`,
                 responses: {
@@ -5388,7 +5410,11 @@ export const FIXTURES: Record<string, Fixture> = {
         sessionStorage: PIX_WITHDRAW_REVIEW_FORM,
         balance: '40.50',
         about: 'Pix withdrawal of R$503 ($92.50) with $40.50 spendable: the error stays, "Add $52.93" leads and "Withdraw $40.50" follows.',
-        capture: { expectSelector: '[data-testid="withdraw-pix-add-money"]' },
+        // the buttons sit under the form's rows: scroll them in
+        capture: {
+            actions: [{ reveal: '[data-testid="withdraw-pix-add-money"]' }],
+            expectSelector: '[data-testid="withdraw-pix-add-money"]',
+        },
         views: [
             {
                 id: 'pix-withdraw-add-money-methods',
