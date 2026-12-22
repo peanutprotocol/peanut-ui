@@ -721,6 +721,21 @@ export async function completeHistoryEntry(entry: HistoryEntry): Promise<History
 }
 
 /**
+ * Drops the rebuilt claim link from a sent link that is not the viewer's own.
+ *
+ * A device keeps a link's password after its sender signs out, and the API
+ * gives every viewer who is not a participant the sender's side of the receipt
+ * (`userRole` SENDER). Without this, the next account on the device could
+ * cancel someone else's link, and a cancel pays whoever is signed in. Only the
+ * sender's own read carries their user id as the sender (TASK-26228).
+ */
+export function withOwnSendLinkOnly(entry: HistoryEntry, viewerUserId: string | undefined): HistoryEntry {
+    if (entry.extraData?.kind !== 'SEND_LINK' || !entry.extraData.link) return entry
+    if (viewerUserId && entry.senderAccount?.identifier === viewerUserId) return entry
+    return { ...entry, extraData: { ...entry.extraData, link: undefined } }
+}
+
+/**
  * Drops repeats of a history entry the API served on more than one page.
  *
  * `useInfiniteQuery` concatenates pages, so anything the cursor hands back
