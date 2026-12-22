@@ -64,6 +64,15 @@ export interface BankCorridorSpec {
      * owner's own, in any country, and the form asks which country.
      */
     addressCountries?: ReadonlySet<string>
+    /**
+     * Present where the account can belong to a company, with the provider's
+     * limits on the length of its name. Absent: people only.
+     *
+     * The US limits are the provider's own refusals (sandbox, 21 Dec 2026).
+     * IBAN, UK and Mexican accounts took every length and character tried, so
+     * they carry none.
+     */
+    companyName?: { minLength?: number; maxLength?: number }
     fields: BankCorridorField[]
 }
 
@@ -146,6 +155,7 @@ const IBAN_SPEC: BankCorridorSpec = {
     // state concept, so the form collects street/city/postal and skips state.
     needsAddress: true,
     addressCountries: SEPA_ALPHA2,
+    companyName: {},
     fields: [],
 }
 
@@ -159,6 +169,7 @@ const SPECS: Record<string, BankCorridorSpec> = {
         accountTest: (value) => validateMXCLabeAccount(value).isValid,
         needsAddress: true,
         addressCountries: new Set(['MX']),
+        companyName: {},
         fields: [],
     },
     USA: {
@@ -172,6 +183,7 @@ const SPECS: Record<string, BankCorridorSpec> = {
         // any country (apidocs: beneficiary address validation). A Wise USD
         // account held by someone in Lisbon has a Lisbon address.
         needsAddress: true,
+        companyName: { minLength: 3, maxLength: 35 },
         fields: [
             {
                 name: 'routingNumber',
@@ -195,6 +207,7 @@ const SPECS: Record<string, BankCorridorSpec> = {
         // has no state concept, so the form collects street/city/postal only.
         needsAddress: true,
         addressCountries: new Set(['GB']),
+        companyName: {},
         fields: [
             {
                 name: 'sortCode',
@@ -246,6 +259,24 @@ export function findSavedBankAccount(
                 return saved !== '' && saved === comparable(details[field.name])
             })
     )
+}
+
+const comparableName = (name: string | null | undefined) => (name ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
+
+/**
+ * Is this account saved under another owner name than the one typed?
+ *
+ * The provider keeps one account per number: adding the number again under
+ * another name answers with the saved account and its old name (sandbox,
+ * 21 Dec 2026), so a payment would go out under a name the user did not type.
+ * An account saved without a name says nothing, so it answers no.
+ */
+export function hasAnotherOwnerName(
+    account: { details?: { accountOwnerName?: string | null } | null },
+    ownerName: string
+): boolean {
+    const saved = comparableName(account.details?.accountOwnerName)
+    return saved !== '' && saved !== comparableName(ownerName)
 }
 
 /** Countries that reach the same corridor under more than one code. */

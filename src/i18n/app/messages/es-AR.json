@@ -1446,6 +1446,9 @@
         "bankForm": {
             "heading": "Ingresá los datos bancarios",
             "accountOwnerNameFull": "Ingresá nombre y apellido",
+            "companyNameShort": "Usá al menos {min} caracteres, por ejemplo con Inc. o LLC.",
+            "companyNameLong": "Usá {max} caracteres o menos. Abreviá las palabras largas.",
+            "companySavedOtherName": "Esta cuenta ya está guardada con otro nombre. Para cambiar el nombre, contactá a soporte.",
             "state": "Seleccioná el estado",
             "countryPlaceholder": "Seleccioná el país",
             "accountNumberCo": "El número de cuenta debe tener entre 5 y 20 dígitos",

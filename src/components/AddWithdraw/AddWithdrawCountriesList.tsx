@@ -35,7 +35,13 @@ import { withdrawAmountStepUrl } from '@/features/withdraw/routes'
 import { liveRailsForCountry } from '@/features/destinations/country-rails'
 import { type Account } from '@/interfaces/interfaces'
 import { getCountryCodeForWithdraw } from '@/utils/withdraw.utils'
-import { hasBridgeBankCorridor, SEPA_DESTINATION, SEPA_PATH } from '@/components/AddWithdraw/bank-corridors'
+import { accountOwnerNameOf } from '@/utils/guest-claim.utils'
+import {
+    hasAnotherOwnerName,
+    hasBridgeBankCorridor,
+    SEPA_DESTINATION,
+    SEPA_PATH,
+} from '@/components/AddWithdraw/bank-corridors'
 import { DeviceType, useDeviceType } from '@/hooks/useGetDeviceType'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
@@ -454,6 +460,10 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
         if (!result.data) {
             return { error: tAddMoney('errors.bankAccountFailed') }
         }
+        const { businessName } = payload.accountOwnerName
+        if (businessName && hasAnotherOwnerName(result.data, businessName)) {
+            return { error: t('bankForm.companySavedOtherName') }
+        }
         if (flow === 'withdraw') kycDraft?.clear()
 
         // after successfully adding, we refetch user data to get the new account.
@@ -489,7 +499,7 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                 countryCode: payload.countryCode,
                 countryName: payload.countryName,
                 bankName: newAccountFromResponse.details?.bankName || null,
-                accountOwnerName: `${payload.accountOwnerName.firstName} ${payload.accountOwnerName.lastName}`,
+                accountOwnerName: accountOwnerNameOf(payload.accountOwnerName),
             }
             withdrawFlow?.setSelectedBankAccount(newAccountFromResponse)
         }
