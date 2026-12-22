@@ -313,7 +313,7 @@ const ExchangeRateWidget: FC<IExchangeRateWidgetProps> = ({
                         label={l.selectCurrency}
                         // excludeCurrencies={[destinationCurrency]}
                         trigger={
-                            <button className="flex w-20 items-center gap-2">
+                            <button className="flex w-20 items-center gap-2 text-body-m-semibold">
                                 <Image
                                     src={getFlagUrl(sourceCurrencyFlag)}
                                     alt={`${sourceCurrencyFlag} flag`}
@@ -370,7 +370,7 @@ const ExchangeRateWidget: FC<IExchangeRateWidgetProps> = ({
                         setSelectedCurrency={setDestinationCurrency}
                         label={l.selectCurrency}
                         trigger={
-                            <button className="flex w-20 items-center gap-2">
+                            <button className="flex w-20 items-center gap-2 text-body-m-semibold">
                                 <Image
                                     src={getFlagUrl(destinationCurrencyFlag)}
                                     alt={`${destinationCurrencyFlag} flag`}
