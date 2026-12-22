@@ -85,7 +85,7 @@ export type PixWithdrawStep = (typeof PIX_WITHDRAW_STEPS)[number]
 
 /**
  * What explains a refused withdrawal preview or init, by wire code: an
- * `pix` catalog key, or `pixKeyNotFound` / `providerRejected` / `withdrawalSignatureRejected` / `minimum`,
+ * `pix` catalog key, or `pixKeyNotFound` / `providerRejected` / `cardAuthorizationFailed` / `minimum`,
  * which `usePixRefusalMessage` reads from the shared catalogs.
  */
 export type PixWithdrawRefusal =
@@ -98,7 +98,7 @@ export type PixWithdrawRefusal =
     | 'pixKeyNotFound'
     | 'minimum'
     | 'providerRejected'
-    | 'withdrawalSignatureRejected'
+    | 'cardAuthorizationFailed'
     | 'unavailable'
 
 /** The query key of a withdrawal's review (`POST /pix/withdraw/preview`), read again when its quote moved. */
@@ -127,7 +127,7 @@ export function pixWithdrawRefusalKey(code: string | undefined): PixWithdrawRefu
             return 'providerRejected'
         // the card-funded submit: the wallet did not accept the passkey signature
         case API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED:
-            return 'withdrawalSignatureRejected'
+            return 'cardAuthorizationFailed'
         default:
             return 'unavailable'
     }

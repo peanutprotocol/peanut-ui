@@ -100,7 +100,7 @@ export type FriendlyErrorCode =
     | 'genericSupport'
     // Mapped from backend wire codes — see WIRE_CODE_MAP below.
     | 'staleCardApproval'
-    | 'withdrawalSignatureRejected'
+    | 'cardAuthorizationFailed'
     | 'rainInsufficientCollateral'
     | 'rainCooldownRetryShortly'
     | 'cardRateLimited'
@@ -142,7 +142,7 @@ const WIRE_CODE_MAP: Partial<Record<ApiErrorCode, FriendlyErrorCode>> = {
     [API_ERROR_CODES.INSUFFICIENT_COLLATERAL]: 'rainInsufficientCollateral',
     [API_ERROR_CODES.CARD_SECRETS_RATE_LIMITED]: 'cardRateLimited',
     [API_ERROR_CODES.WITHDRAWAL_SIGNATURE_EXPIRED]: 'nonceExpired',
-    [API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED]: 'withdrawalSignatureRejected',
+    [API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED]: 'cardAuthorizationFailed',
     [API_ERROR_CODES.WITHDRAWAL_SUBMISSION_FAILED]: 'sendTransactionError',
     // Paymaster/bundler outage. The API rolls the claim back before sending
     // this, so the operation provably did not happen and a retry is the right

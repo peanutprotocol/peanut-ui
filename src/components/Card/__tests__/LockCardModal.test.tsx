@@ -24,6 +24,7 @@ import LockCardModal from '@/components/Card/LockCardModal'
 import CancelCardModal from '@/components/Card/CancelCardModal'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
 import { useWallet } from '@/hooks/wallet/useWallet'
+import { SessionKeyGrantRequiredError } from '@/hooks/wallet/spendPreflight'
 import { useSignSpendBundle } from '@/hooks/wallet/useSignSpendBundle'
 import { ApiError } from '@/services/api-error'
 import { rainApi } from '@/services/rain'
@@ -675,15 +676,29 @@ describe('CancelCardModal: the cancel waits for the card balance', () => {
         fireEvent.click(slide())
 
         expect(
-            await screen.findByText(
-                'The passkey signature could not be verified. No money moved. Try again, and contact support if it happens again.'
-            )
+            await screen.findByText('Card authorization failed. No money moved. Try again or contact support.')
         ).toBeInTheDocument()
         expect(screen.queryByText(BACKEND_SENTENCE)).not.toBeInTheDocument()
 
         fireEvent.click(slide())
         expect(await screen.findByText('Card canceled')).toBeInTheDocument()
         expect(mockSignSpend).toHaveBeenCalledTimes(2)
+    })
+
+    it.each([
+        ['lock', renderLock, 'Slide to freeze', mockLockCard],
+        ['cancel', renderCancel, 'Slide to cancel', mockCancelCard],
+    ])('a failed card authorization before the %s names it in the same words and sends nothing', async (...args) => {
+        const [, renderModal, label, send] = args
+        setup(OVERVIEW)
+        mockSignSpend.mockRejectedValueOnce(new SessionKeyGrantRequiredError({ kind: 'user-cancelled' }))
+        renderModal()
+        fireEvent.click(screen.getByText(label))
+
+        expect(
+            await screen.findByText('Card authorization failed. No money moved. Try again or contact support.')
+        ).toBeInTheDocument()
+        expect(send).not.toHaveBeenCalled()
     })
 
     it('a wait with no time from the backend invents no countdown and does not hold the slide', async () => {

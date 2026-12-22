@@ -183,7 +183,7 @@ describe('friendly error copy catalog', () => {
         'sessionExpired',
         'genericSupport',
         'staleCardApproval',
-        'withdrawalSignatureRejected',
+        'cardAuthorizationFailed',
         'rainInsufficientCollateral',
         'rainCooldownRetryShortly',
         'cardRateLimited',
@@ -347,9 +347,9 @@ describe('backend wire codes', () => {
             status: 400,
             code: 'WITHDRAWAL_SIGNATURE_REJECTED',
         })
-        expect(friendlyError(err)).toEqual({ kind: 'code', code: 'withdrawalSignatureRejected' })
+        expect(friendlyError(err)).toEqual({ kind: 'code', code: 'cardAuthorizationFailed' })
         for (const locale of APP_LOCALES) {
-            expect((await loadMessages(locale)).errors.withdrawalSignatureRejected).toMatch(CONTACT_SUPPORT_PHRASE)
+            expect((await loadMessages(locale)).errors.cardAuthorizationFailed).toMatch(CONTACT_SUPPORT_PHRASE)
         }
     })
 

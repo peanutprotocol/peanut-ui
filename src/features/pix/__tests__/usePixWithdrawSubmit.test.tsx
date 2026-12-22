@@ -695,7 +695,7 @@ describe('usePixWithdrawSubmit', () => {
             })
 
             expect(result.current.phase).toBe('idle')
-            expect(result.current.error).toBe('withdrawalSignatureRejected')
+            expect(result.current.error).toBe('cardAuthorizationFailed')
             expect(pendingMark()).toBeNull()
         })
 

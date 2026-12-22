@@ -106,7 +106,7 @@
         "rainCooldownRetryNow": "The card cool-down has ended. You can try again now.",
         "rainInsufficientCollateral": "Your card doesn’t have enough collateral for this withdrawal.",
         "staleCardApproval": "Your card needs to be re-enabled before you can withdraw. It only takes one passkey tap.",
-        "withdrawalSignatureRejected": "The passkey signature could not be verified. No money moved. Try again, and contact support if it happens again.",
+        "cardAuthorizationFailed": "Card authorization failed. No money moved. Try again or contact support.",
         "providerRejected": "Our payment partner couldn't accept this for your account. No money moved. Contact support.",
         "mantecaAccountRejected": "Deposits and withdrawals in this country aren’t available for your account. You can still pay with QR. Contact support for help.",
         "mantecaAccountRejectedForCountry": "You can’t add or withdraw money in {country}. QR payments still work.",

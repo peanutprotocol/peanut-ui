@@ -112,6 +112,6 @@ describe('useCardRecoveryFlow', () => {
             await result.current.handleRecover()
         })
         expect(result.current.step).toBe('preview')
-        expect(result.current.error).toBe('withdrawalSignatureRejected')
+        expect(result.current.error).toBe('cardAuthorizationFailed')
     })
 })

@@ -543,7 +543,7 @@ it('a refused card withdrawal signature shows our copy and Withdraw signs again'
     fireEvent.click(withdrawButton())
     await flush()
 
-    expect(screen.getByRole('alert')).toHaveTextContent('errors.withdrawalSignatureRejected')
+    expect(screen.getByRole('alert')).toHaveTextContent('errors.cardAuthorizationFailed')
     expect(window.localStorage.getItem(MARKER_KEY)).toBeNull()
     expect(withdrawButton()).not.toBeDisabled()
 

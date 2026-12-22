@@ -88,7 +88,7 @@ export function useCardRecoveryFlow() {
         } catch (e) {
             setError(
                 wireErrorCode(e) === API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED
-                    ? tErrors('withdrawalSignatureRejected')
+                    ? tErrors('cardAuthorizationFailed')
                     : (e as Error).message || t('failed')
             )
             setStep('preview')

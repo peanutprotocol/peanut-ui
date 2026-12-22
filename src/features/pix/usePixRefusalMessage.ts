@@ -19,7 +19,7 @@ export function usePixRefusalMessage(minimumBrl: string | null = null): (caught:
     return useCallback(
         (caught: unknown) => {
             const key = pixWithdrawRefusalKey(wireErrorCode(caught))
-            if (key === 'providerRejected' || key === 'withdrawalSignatureRejected') return tErrors(key)
+            if (key === 'providerRejected' || key === 'cardAuthorizationFailed') return tErrors(key)
             if (key === 'pixKeyNotFound') return tWithdraw('pixKey.notFound')
             if (key === 'minimum') {
                 const stated = caught instanceof ApiError && caught.minimum?.currency === 'BRL' ? caught.minimum : null

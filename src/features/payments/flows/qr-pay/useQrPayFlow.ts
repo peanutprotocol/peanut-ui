@@ -1474,7 +1474,7 @@ export function useQrPayFlowController(
                 // Refused before anything was sent or ordered: Pay stays on and signs again.
                 submittedPaymentRef.current = false
                 setMantecaSigningStarted(false)
-                setErrorMessage(tErrors('withdrawalSignatureRejected'), 'signRetryable')
+                setErrorMessage(tErrors('cardAuthorizationFailed'), 'signRetryable')
                 finishAttempt('failed')
             } else if (errorMsg.toLowerCase().includes('nonce')) {
                 setErrorMessage(t('errors.accountStateChanged'))

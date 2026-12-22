@@ -730,9 +730,7 @@ describe('Pay on a locked amount', () => {
 
         expect(stageOutline().slice(-1)).toEqual([['attempt_finished', 'failed']])
         expectNoSuccessReported()
-        expect(surface?.errorMessage).toBe(
-            'The passkey signature could not be verified. No money moved. Try again, and contact support if it happens again.'
-        )
+        expect(surface?.errorMessage).toBe('Card authorization failed. No money moved. Try again or contact support.')
         expect(surface?.isBlockingError).toBe(false)
 
         await pay()

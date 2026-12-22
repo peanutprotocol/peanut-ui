@@ -2137,7 +2137,6 @@
         },
         "errors": {
             "balanceReturnFailed": "无法退回你的卡内余额。请重试或联系客服。",
-            "authorizationFailed": "卡片授权失败。请重试或联系客服。",
             "walletNotReady": "钱包尚未就绪。请稍后重试。",
             "unexpectedStrategy": "提现方式异常，请联系客服。",
             "cardDetailsLoading": "卡片详情仍在加载。请稍后重试。"
@@ -2760,7 +2759,6 @@
             "enterAccountAddress": "请输入你的账户地址",
             "completeBankDetails": "请填写完整的银行信息",
             "lockRateFailed": "无法锁定汇率。请重试。",
-            "cardAuthFailed": "卡片授权失败。请重试或联系客服。",
             "confirmTransaction": "请确认这笔交易。",
             "signFailed": "无法签署交易。",
             "unexpected": "提现意外失败。如果问题持续，请联系客服",
@@ -4920,7 +4918,7 @@
         "rainCooldownRetryNow": "银行卡冷却时间已结束。你现在可以重试。",
         "rainInsufficientCollateral": "你的银行卡没有足够的抵押品来完成这笔提现。",
         "staleCardApproval": "请先重新启用卡片，再提现。只需点按一次，用通行密钥验证即可。",
-        "withdrawalSignatureRejected": "无法验证通行密钥签名。没有资金变动。请重试，如果再次出现，请联系客服。",
+        "cardAuthorizationFailed": "卡片授权失败。没有资金变动。请重试或联系客服。",
         "providerRejected": "我们的支付合作伙伴无法为你的账户接受这笔交易。没有资金变动。请联系客服。",
         "mantecaAccountRejected": "你的账户无法在此国家/地区充值或提现。你仍然可以使用 QR 支付。如需帮助，请联系客服。",
         "mantecaAccountRejectedForCountry": "你无法在{country}充值或提现。QR 支付仍然可用。",
