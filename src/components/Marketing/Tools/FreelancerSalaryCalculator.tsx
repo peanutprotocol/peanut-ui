@@ -12,7 +12,11 @@ import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
 import type { ToolLocale } from '@/lib/seo/tools.types'
 import { parseAsAmount } from '@/utils/amount-param'
 import { formatAmountNumber, formatFiatRate } from '@/utils/currency'
-import { calculateFreelancerSalaryComparison, type SalaryCorridor } from './salary-calculator.utils'
+import {
+    calculateFreelancerSalaryComparison,
+    parseFreelancerAmountInput,
+    type SalaryCorridor,
+} from './salary-calculator.utils'
 import { FREELANCER_CALCULATOR_COPY } from './toolsCopy'
 
 export interface FreelancerSalaryCalculatorProps {
@@ -41,6 +45,7 @@ function StepPill({ text }: { text: string }) {
 
 export function FreelancerSalaryCalculator({ locale = 'en', rates, fallbackRates }: FreelancerSalaryCalculatorProps) {
     const copy = FREELANCER_CALCULATOR_COPY[locale]
+    const useDecimalComma = locale === 'pt-br' || locale === 'es-ar'
     // content/use-cases/remote-workers and content/help/get-paid publish en, es-419, and pt-br (no es-ar).
     const guideLocale = locale === 'es-ar' ? 'es-419' : locale
 
@@ -53,6 +58,7 @@ export function FreelancerSalaryCalculator({ locale = 'en', rates, fallbackRates
         },
         { shallow: true, history: 'replace' }
     )
+    const [amountDraft, setAmountDraft] = useState<string | null>(null)
     const [showCompare, setShowCompare] = useState(params.fee > 0 || params.flat > 0)
 
     const corridor = params.corridor
@@ -114,12 +120,15 @@ export function FreelancerSalaryCalculator({ locale = 'en', rates, fallbackRates
                         inputMode="decimal"
                         placeholder="3000"
                         aria-label={copy.invoiceAriaLabel}
-                        value={params.amount}
+                        value={amountDraft ?? (useDecimalComma ? params.amount.replace('.', ',') : params.amount)}
                         onChange={(event) => {
-                            const raw = event.target.value.replaceAll(',', '').trim()
-                            if (!/^\d{0,9}(?:\.\d{0,2})?$/.test(raw)) return
-                            void setParams({ amount: raw })
+                            const nextDraft = event.target.value
+                            const normalized = parseFreelancerAmountInput(nextDraft, useDecimalComma)
+                            if (normalized === null) return
+                            setAmountDraft(nextDraft)
+                            void setParams({ amount: normalized === '.' ? '' : normalized })
                         }}
+                        onBlur={() => setAmountDraft(null)}
                         className="mt-1 block h-10 w-full min-w-0 bg-transparent text-heading-m text-foreground-primary tabular-nums outline-none sm:text-heading-l"
                     />
                 </span>
@@ -138,7 +147,10 @@ export function FreelancerSalaryCalculator({ locale = 'en', rates, fallbackRates
                             key={preset}
                             type="button"
                             aria-pressed={active}
-                            onClick={() => void setParams({ amount: String(preset) })}
+                            onClick={() => {
+                                setAmountDraft(null)
+                                void setParams({ amount: String(preset) })
+                            }}
                             className={`h-9 rounded-full border border-border-default px-3 text-label-l text-foreground-primary tabular-nums transition-colors duration-instant active:translate-y-0.5 ${
                                 active
                                     ? 'bg-background-selection'

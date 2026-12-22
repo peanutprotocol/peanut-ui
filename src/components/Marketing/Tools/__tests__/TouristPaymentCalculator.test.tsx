@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { TOOL_LOCALES } from '@/lib/seo/tools.types'
 import { TouristPaymentCalculator } from '../TouristPaymentCalculator'
-import { ARGENTINA_CALCULATOR_COPY } from '../toolsCopy'
+import { ARGENTINA_CALCULATOR_COPY, BRAZIL_CALCULATOR_COPY } from '../toolsCopy'
 
 jest.mock('@/components/Marketing/ProductSplitHero', () => ({
     ProductSplitHero: ({ lead, tool }: { lead: string; tool: ReactNode }) => (
@@ -61,4 +61,32 @@ describe.each(TOOL_LOCALES)('Argentina calculator in %s', (locale) => {
             expect(container).not.toHaveTextContent('1 USD =')
         }
     )
+})
+
+describe('TouristPaymentCalculator decimal-comma input', () => {
+    it('interprets 3000,50 in ARS (es-ar) and BRL (pt-br) as 3000.50, not 300050', () => {
+        const arCopy = ARGENTINA_CALCULATOR_COPY['es-ar']
+        const ar = renderArs({ liveRate: 1000, liveCardRate: 900 }, 'es-ar')
+        fireEvent.change(screen.getByLabelText(arCopy.amountAriaLabel('ARS')), { target: { value: '3000,50' } })
+        expect(ar.container).toHaveTextContent('$3.00')
+        expect(ar.container).not.toHaveTextContent('$300.05')
+        ar.unmount()
+
+        const brCopy = BRAZIL_CALCULATOR_COPY['pt-br']
+        const br = render(
+            <NuqsTestingAdapter>
+                <TouristPaymentCalculator
+                    localCurrencyCode="BRL"
+                    locale="pt-br"
+                    liveRate={5}
+                    fallbackRate={5}
+                    qrPageHref="/qr-payments/brazil"
+                    guideHref="/pt-br/pay-with/pix"
+                />
+            </NuqsTestingAdapter>
+        )
+        fireEvent.change(screen.getByLabelText(brCopy.amountAriaLabel('BRL')), { target: { value: '3000,50' } })
+        expect(br.container).toHaveTextContent('$600.10')
+        expect(br.container).not.toHaveTextContent('$60,010.00')
+    })
 })
