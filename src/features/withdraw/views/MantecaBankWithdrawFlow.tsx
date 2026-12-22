@@ -101,7 +101,8 @@ import { MIN_MANTECA_WITHDRAW_AMOUNT } from '@/constants/payment.consts'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
-import { getLimitsWarningCardProps, isBrUserEligibleForLimitIncrease } from '@/features/limits/utils'
+import OverLimitButton from '@/features/limits/components/OverLimitButton'
+import { getLimitsWarningCardProps, isBrUserEligibleForLimitIncrease, overLimitAction } from '@/features/limits/utils'
 import { isPeriodLimitConstraint } from '@/features/limits/providerLimits'
 import { useSumsubActionFlow } from '@/hooks/useSumsubActionFlow'
 import { initiateIncreaseLimits } from '@/app/actions/increase-limits'
@@ -1370,6 +1371,17 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         limitsValidation.isBlocking ||
         isLockingPrice ||
         pendingSend.isPending
+    const onIncreaseLimits = !isPeriodLimitConstraint(limitsValidation)
+        ? undefined
+        : isBrEligible && limitsValidation.isBlocking
+          ? limitIncreaseFlow.handleInitiate
+          : inAppLimitIncrease.canRequest && limitsValidation.isMantecaUser && mantecaGeo
+            ? () => void openLimitIncrease(mantecaGeo, limitsValidation.isBlocking ? 'cap_block' : 'close_to_limit')
+            : undefined
+    const increaseLimitsLoading = isBrEligible ? limitIncreaseFlow.isLoading : false
+    // over the limit the primary button is the way on (Continue would stay disabled), so the card drops its
+    // link. it never locks a price or sends: it opens support or the limit request
+    const overLimit = overLimitAction(limitsCardProps, !!onIncreaseLimits)
     const withdrawBalance = (usd: number) => {
         setUsdAmount(usd.toFixed(2))
         if (currencyPrice) setCurrencyAmount((usd * currencyPrice.sell).toFixed(2))
@@ -1660,20 +1672,9 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     {limitsCardProps && (
                         <LimitsWarningCard
                             {...limitsCardProps}
-                            onIncreaseLimits={
-                                !isPeriodLimitConstraint(limitsValidation)
-                                    ? undefined
-                                    : isBrEligible && limitsValidation.isBlocking
-                                      ? limitIncreaseFlow.handleInitiate
-                                      : inAppLimitIncrease.canRequest && limitsValidation.isMantecaUser && mantecaGeo
-                                        ? () =>
-                                              void openLimitIncrease(
-                                                  mantecaGeo,
-                                                  limitsValidation.isBlocking ? 'cap_block' : 'close_to_limit'
-                                              )
-                                        : undefined
-                            }
-                            isIncreaseLimitsLoading={isBrEligible ? limitIncreaseFlow.isLoading : false}
+                            showSupportLink={!overLimit && limitsCardProps.showSupportLink}
+                            onIncreaseLimits={overLimit ? undefined : onIncreaseLimits}
+                            isIncreaseLimitsLoading={increaseLimitsLoading}
                         />
                     )}
                     {fundOriginBlockedGeo && (
@@ -1705,16 +1706,24 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                         fromSendFlow={isFromSendFlow}
                         testId="withdraw-manteca-add-money"
                     >
-                        <Button
-                            variant="primary"
-                            shadowSize="4"
-                            onClick={handlePrepareReview}
-                            loading={isLockingPrice}
-                            disabled={continueDisabled}
-                            className="w-full"
-                        >
-                            {tCommon('continue')}
-                        </Button>
+                        {overLimit ? (
+                            <OverLimitButton
+                                action={overLimit}
+                                onIncreaseLimits={onIncreaseLimits}
+                                loading={increaseLimitsLoading}
+                            />
+                        ) : (
+                            <Button
+                                variant="primary"
+                                shadowSize="4"
+                                onClick={handlePrepareReview}
+                                loading={isLockingPrice}
+                                disabled={continueDisabled}
+                                className="w-full"
+                            >
+                                {tCommon('continue')}
+                            </Button>
+                        )}
                     </WithdrawAddMoneyActions>
                     {/* The price lock runs from this step, so its failure shows here.
                         An amount error already shows under the input. */}
