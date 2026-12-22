@@ -11,64 +11,32 @@ import {
 } from '../splitBill.utils'
 
 describe('buildSplitBillRequestUrl', () => {
-    test('carries the bill and the merchant', () => {
-        expect(buildSplitBillRequestUrl(15, 'Cafe Tortoni')).toBe('/request?bill=15&merchant=Cafe%20Tortoni')
+    const card = (amount: number | bigint | string, payeeName?: string | null) =>
+        buildSplitBillRequestUrl({ kind: 'CARD_SPEND_CLEAR', amount, payeeName })
+
+    test.each(['CARD_SPEND_AUTH', 'CARD_SPEND_CLEAR'])('a %s names its merchant', (kind) => {
+        expect(buildSplitBillRequestUrl({ kind, amount: 15, payeeName: 'Cafe Tortoni' })).toBe(
+            '/request?bill=15&merchant=Cafe%20Tortoni'
+        )
+    })
+
+    // the name of a QR payee can be a person's, and a url reaches analytics
+    test.each(['QR_PAY', 'OFFRAMP', undefined])('a payment of kind %s names nobody', (kind) => {
+        expect(buildSplitBillRequestUrl({ kind, amount: 15, payeeName: 'Jane Doe' })).toBe('/request?bill=15')
     })
 
     test('URL-encodes reserved characters in the merchant name', () => {
-        expect(buildSplitBillRequestUrl(20, 'Tigers & Lions')).toBe('/request?bill=20&merchant=Tigers%20%26%20Lions')
+        expect(card(20, 'Tigers & Lions')).toBe('/request?bill=20&merchant=Tigers%20%26%20Lions')
     })
 
-    test('omits the merchant param for the "Card payment" fallback', () => {
-        expect(buildSplitBillRequestUrl(12.5, 'Card payment')).toBe('/request?bill=12.5')
-    })
-
-    test('omits the merchant param when there is no merchant name', () => {
-        expect(buildSplitBillRequestUrl(8)).toBe('/request?bill=8')
-        expect(buildSplitBillRequestUrl(8, null)).toBe('/request?bill=8')
-        expect(buildSplitBillRequestUrl(8, '')).toBe('/request?bill=8')
-    })
-
-    test('omits the "Merchant" fallback', () => {
-        expect(buildSplitBillRequestUrl(8, 'Merchant')).toBe('/request?bill=8')
-    })
-
-    // a url reaches analytics and request logs; a cut form is the first 25 characters
-    test.each([
-        '11144477735',
-        '111.444.777-35',
-        '***.444.777-**',
-        '12345678000195',
-        '12.345.678/0001-95',
-        '+5511999999999',
-        '5511999999999',
-        '11 99999-9999',
-        '(11) 99999-9999',
-        'someone@example.com',
-        'SOMEONE@EXAMPLE.COM',
-        'a.long.address@example.com'.slice(0, 25),
-        'a.very.long.address.of.someone@example.com'.slice(0, 25),
-        '123e4567-e89b-42d3-a456-426614174000',
-        '123e4567-e89b-42d3-a456-426614174000'.slice(0, 25),
-    ])('omits a merchant that is a payment key: %s', (key) => {
-        expect(buildSplitBillRequestUrl(8, key)).toBe('/request?bill=8')
-    })
-
-    test.each(['7-Eleven', 'Store 24', '1882', 'Bar @ Home', 'Corner Cafe And Restaurant Ltd'])(
-        'keeps a merchant that only resembles one: %s',
-        (name) => {
-            expect(buildSplitBillRequestUrl(8, name)).toBe(`/request?bill=8&merchant=${encodeURIComponent(name)}`)
-        }
-    )
-
-    test('writes an all-caps merchant as the receipt does', () => {
-        expect(buildSplitBillRequestUrl(8, 'CORNER CAFE')).toBe('/request?bill=8&merchant=Corner%20Cafe')
+    test.each(['Card payment', '', ' ', null, undefined])('omits the merchant when its name is %p', (name) => {
+        expect(card(12.5, name)).toBe('/request?bill=12.5')
     })
 
     test('strips a leading minus so the bill is never negative', () => {
-        expect(buildSplitBillRequestUrl(-15, 'Cafe Tortoni')).toBe('/request?bill=15&merchant=Cafe%20Tortoni')
-        expect(buildSplitBillRequestUrl('-12.5')).toBe('/request?bill=12.5')
-        expect(buildSplitBillRequestUrl(-20n)).toBe('/request?bill=20')
+        expect(card(-15)).toBe('/request?bill=15')
+        expect(card('-12.5')).toBe('/request?bill=12.5')
+        expect(card(-20n)).toBe('/request?bill=20')
     })
 })
 

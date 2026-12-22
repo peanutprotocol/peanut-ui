@@ -65,6 +65,13 @@ jest.mock('../QrPayFlowContext', () => ({
     }),
 }))
 
+// the real function, watched: both entry points must hand it the payment and add no rule of their own
+jest.mock('@/components/TransactionDetails/splitBill.utils', () => {
+    const actual = jest.requireActual('@/components/TransactionDetails/splitBill.utils')
+    return { ...actual, buildSplitBillRequestUrl: jest.fn(actual.buildSplitBillRequestUrl) }
+})
+
+import { buildSplitBillRequestUrl } from '@/components/TransactionDetails/splitBill.utils'
 import { QrPaySuccessView } from '../views/QrPaySuccessView'
 
 beforeEach(() => {
@@ -80,25 +87,21 @@ test('a double tap on Split this bill navigates once', () => {
     fireEvent.click(split)
     fireEvent.click(split)
     expect(mockPush).toHaveBeenCalledTimes(1)
-    expect(mockPush).toHaveBeenCalledWith('/request?bill=1&merchant=Shop')
-})
-
-// A person's name paid by Pix key stays out of the URL (analytics records it)
-test('Split this bill after a Pix key payment leaves the payee name out', () => {
-    mockPixKeyOwner = { name: 'Jane Doe' }
-    mockPixKeyLabel = 'jane@example.com'
-    mockPaidTo = 'Jane Doe'
-    renderWithIntl(<QrPaySuccessView />)
-    fireEvent.click(screen.getByRole('button', { name: /split this bill/i }))
     expect(mockPush).toHaveBeenCalledWith('/request?bill=1')
 })
 
-// the provider names the payee whatever it likes when the owner lookup failed
-test('Split this bill after a Pix key payment with no owner found leaves the payee out', () => {
-    mockPixKeyLabel = 'jane@example.com'
-    mockPaidTo = 'Jane Doe'
+// a QR payee can be a person, and nothing the screen knows says otherwise
+test.each([
+    ['a Pix key with its owner', { name: 'Jane Doe' }, 'jane@example.com', 'Jane Doe'],
+    ['a Pix key without an owner', null, 'jane@example.com', 'Jane Doe'],
+    ['a scanned code', null, null, 'Corner Cafe'],
+])('Split this bill after paying %s leaves the payee out of the link', (_, owner, key, paidTo) => {
+    mockPixKeyOwner = owner
+    mockPixKeyLabel = key
+    mockPaidTo = paidTo
     renderWithIntl(<QrPaySuccessView />)
     fireEvent.click(screen.getByRole('button', { name: /split this bill/i }))
+    expect(buildSplitBillRequestUrl).toHaveBeenCalledWith({ kind: 'QR_PAY', amount: '1', payeeName: paidTo })
     expect(mockPush).toHaveBeenCalledWith('/request?bill=1')
 })
 

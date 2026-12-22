@@ -1,5 +1,3 @@
-import { normalizeMerchantName } from './transaction-details.utils'
-
 /**
  * The "Split this bill" deep link (shown on QR payments and card spends) and
  * the share math the request screen runs on it (TASK-25900).
@@ -19,54 +17,52 @@ const DEFAULT_SPLIT_PEOPLE = 2
  */
 const MAX_SPLIT_PEOPLE = 5
 
-/** What a receipt calls a payment whose merchant is unknown: a placeholder, not a name. */
-const UNNAMED_MERCHANTS = ['Card payment', 'Merchant']
+/** What a receipt calls a card spend whose merchant is unknown: a placeholder, not a name. */
+const UNNAMED_CARD_SPEND = 'Card payment'
 
-/**
- * Whether a merchant name is really a payment key. A bare Pix key payment
- * names its merchant by the key itself, cut to 25 characters (pixKeyToBRCode),
- * so a cut email or random key is told by its length without a space. Errs on
- * the side of dropping a real name: that only leaves the comment empty.
- */
-function looksLikePaymentKey(name: string): boolean {
-    // an email, whole or cut after the @
-    if (/\S@/.test(name)) return true
-    // a random key (UUID), or any key cut at 25 characters
-    if (/^\S{25,}$/.test(name)) return true
-    // a CPF, CNPJ or phone, bare, punctuated or masked
-    return /^[\d\s+().*/-]+$/.test(name) && name.replace(/\D/g, '').length >= 6
-}
-
-/** The merchant as the link may carry it, or null when there is no name or it is a payment key. */
-function shareableMerchant(merchantName?: string | null): string | null {
-    const name = merchantName?.trim()
-    if (!name || UNNAMED_MERCHANTS.includes(name) || looksLikePaymentKey(name)) return null
-    return normalizeMerchantName(name)
+/** The payment a bill is split from, as the receipt and the QR success screen know it. */
+export interface SplitBillPayment {
+    /** The history kind: QR_PAY, CARD_SPEND_CLEAR… */
+    kind: string | undefined
+    /** What was paid, in dollars. */
+    amount: number | bigint | string
+    /** Who was paid, as the screen names them. */
+    payeeName: string | null | undefined
 }
 
 /**
- * Build the `/request` deep link for the "Split this bill" CTA. The request
- * screen reads `bill` and `merchant` from the query, and adds `amount` once the
- * requester moves off the opening split.
+ * The payee as the link may name them, or null. A URL reaches analytics and
+ * request logs, so it never names a person.
  *
- * Rules baked in (each had a real bug):
- *  - Omit `merchant` for the "Card payment" and "Merchant" fallbacks so the
- *    request comment isn't "Bill split for Card payment".
- *  - Omit a `merchant` shaped like a payment key: a URL reaches analytics and
- *    request logs. A person's name has no shape, so the caller passes null
- *    for a payment to a Pix key.
- *  - URL-encode the merchant so reserved chars (e.g. "Tigers & Lions") can't
- *    break the query string.
- *  - Strip a leading sign so the bill can never be negative.
+ * Only a card spend names a business: the card network's merchant. A QR
+ * payment never does as far as the app can tell. Its name is whatever the
+ * code or the key's owner lookup says, and a person can be behind a Pix key, a
+ * Pix code or a Mercado Pago code alike. The receipt gets no field that tells
+ * a shop from a person, so no QR payment carries a name.
  */
-export function buildSplitBillRequestUrl(bill: number | bigint | string, merchantName?: string | null): string {
-    const merchant = shareableMerchant(merchantName)
+function shareableMerchant({ kind, payeeName }: SplitBillPayment): string | null {
+    if (kind !== 'CARD_SPEND_AUTH' && kind !== 'CARD_SPEND_CLEAR') return null
+    const name = payeeName?.trim()
+    return name && name !== UNNAMED_CARD_SPEND ? name : null
+}
+
+/**
+ * Build the `/request` deep link for the "Split this bill" CTA. The one place
+ * that decides what the link says about a payment: every entry point hands
+ * over the payment as it is. The request screen reads `bill` and `merchant`
+ * from the query, and adds `amount` once the requester moves off the opening
+ * split.
+ *
+ *  - The merchant is URL-encoded, so reserved chars ("Tigers & Lions") can't
+ *    break the query string.
+ *  - A leading sign is stripped, so the bill can never be negative. Done on
+ *    the string form to stay exact for bigint and string inputs.
+ */
+export function buildSplitBillRequestUrl(payment: SplitBillPayment): string {
+    const merchant = shareableMerchant(payment)
     const merchantParam = merchant ? `&merchant=${encodeURIComponent(merchant)}` : ''
-    // A split request must never carry a negative amount — strip a leading sign
-    // so a stray "-15" can't seed `/request?bill=-15`. Done on the string form
-    // to stay exact for bigint/string inputs.
-    const positiveBill = String(bill).replace(/^-/, '')
-    return `/request?bill=${encodeURIComponent(positiveBill)}${merchantParam}`
+    const bill = String(payment.amount).replace(/^-/, '')
+    return `/request?bill=${encodeURIComponent(bill)}${merchantParam}`
 }
 
 /** An amount in whole cents, rounded half-up, or null when it is not a positive amount. */
