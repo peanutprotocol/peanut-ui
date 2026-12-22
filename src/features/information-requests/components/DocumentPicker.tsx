@@ -121,7 +121,7 @@ export function DocumentPicker({
                     type="button"
                     disabled={disabled}
                     onClick={() => input.current?.click()}
-                    className="flex w-full flex-col items-center gap-1 rounded-sm border border-dashed border-border-default bg-background-page px-4 py-5 text-center disabled:opacity-50"
+                    className="flex w-full flex-col items-center gap-1 rounded-sm border border-dashed border-border-default bg-background-page px-4 py-6 text-center disabled:opacity-50"
                     data-testid="information-request-add-file"
                 >
                     <Icon name="upload-cloud" size={24} />

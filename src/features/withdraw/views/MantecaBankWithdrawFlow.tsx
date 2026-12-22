@@ -1365,7 +1365,8 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
             ? () => void openLimitIncrease(mantecaGeo, limitsValidation.isBlocking ? 'cap_block' : 'close_to_limit')
             : undefined
     const increaseLimitsLoading = isBrEligible ? limitIncreaseFlow.isLoading : false
-    // over the limit the primary button is the way on (Continue would stay disabled), so the card drops its link
+    // over the limit the primary button is the way on (Continue would stay disabled), so the card drops its
+    // link. it never locks a price or sends: it opens support or the limit request
     const overLimit = overLimitAction(limitsCardProps, !!onIncreaseLimits)
     const withdrawBalance = (usd: number) => {
         setUsdAmount(usd.toFixed(2))
