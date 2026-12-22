@@ -152,6 +152,9 @@
             "completeProfile": {
                 "title": "Completá tu perfil",
                 "description": "Agregá tu nombre para que tus amigos te reconozcan cuando les pagués."
+            },
+            "friendOffer": {
+                "title": "Gastá {target} para recibir {reward} de vuelta"
             }
         },
         "pendingTasks": {
@@ -2612,7 +2615,6 @@
     },
     "referralRewards": {
         "inviteFriends": "Invitá amigos",
-        "underReviewBody": "Esta recompensa necesita una revisión más detallada. No tenés que hacer nada por ahora.",
         "offerNone": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
         "offerNoneHeading": "Invitá a tus amigos",
         "iosCopy": {
@@ -2627,7 +2629,11 @@
         "emptyInvitedOffer": "{inviter} te invitó. Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
         "chainYou": "vos",
         "nextSeasonBody": "Próximamente",
-        "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}."
+        "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}.",
+        "shareFriendOfferText": "¡Hola! No te olvides de que recibís {reward} de vuelta en tus primeros {spend} gastados con tu Peanut Card o QR hasta el {day}.",
+        "friendOfferInvitedBy": "Invitación de {inviter} · gastá con tarjeta o QR hasta el {day}",
+        "friendFirstTargetTitle": "Ganá {reward}",
+        "friendOfferTitle": "Gastá {target} para recibir {reward} de vuelta"
     },
     "verification": {
         "drawers": {

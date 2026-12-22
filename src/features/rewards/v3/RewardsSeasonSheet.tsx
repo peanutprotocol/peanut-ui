@@ -15,11 +15,11 @@ import {
     REFERRAL_V3_UNLOCK_WAIT_DAYS,
 } from '@/constants/referral-v3.consts'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
-import type { RewardsResponse } from '@/services/rewards'
+import type { RewardsSeason } from '@/services/rewards'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface RewardsSeasonSheetProps {
-    season: NonNullable<RewardsResponse['season']>
+    season: RewardsSeason
     open: boolean
     onClose: () => void
 }
@@ -31,7 +31,7 @@ interface RewardsSeasonSheetProps {
  */
 export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheetProps) {
     const t = useReferralOfferTranslations('referralRewards')
-    const { money, calendarDay } = useRewardsFormat()
+    const { money, compactMoney, calendarDay } = useRewardsFormat()
     const title = t('seasonTitle', { name: season.name })
 
     return (
@@ -64,14 +64,15 @@ export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheet
                     <BulletList
                         items={[
                             t('seasonFriendGets', {
-                                reward: money(REFERRAL_V3_FRIEND_REWARD_USD),
-                                spend: money(REFERRAL_V3_FRIEND_SPEND_USD),
+                                reward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
+                                spend: compactMoney(REFERRAL_V3_FRIEND_SPEND_USD),
                             }),
                             t('seasonSpendUntil', { day: calendarDay(season.spendEndDate) }),
                             t('seasonRewardLife', {
                                 days: REFERRAL_V3_UNLOCK_WAIT_DAYS,
                                 months: REFERRAL_V3_REWARD_LIFE_MONTHS,
                             }),
+                            t('seasonEarlierFriends'),
                         ]}
                     />
                 </div>
