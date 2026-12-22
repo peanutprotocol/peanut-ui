@@ -1378,7 +1378,21 @@
             "seeTransferDetails": "Ver detalles",
             "fundOriginLimit": "Este monto requiere comprobante de origen de fondos. Probá hasta {currency} {amount} o contactá a soporte para aumentar tu límite.",
             "fundOriginLimitReached": "Alcanzaste tu límite de {currency} y necesitás comprobante de origen de fondos para agregar más. Contactá a soporte para aumentar tu límite.",
-            "fundOriginAllBlocked": "Se requiere comprobante de origen de fondos antes de agregar dinero. Subí un documento para continuar."
+            "fundOriginAllBlocked": "Se requiere comprobante de origen de fondos antes de agregar dinero. Subí un documento para continuar.",
+            "sendOnlyOwnAccountDescription": "Las transferencias desde cuentas de terceros no se pueden acreditar y se devuelven.",
+            "copyAlias": "Copiar Alias",
+            "copyCvu": "Copiar CVU",
+            "aliasCopiedToast": "Alias copiado — pegalo en Mercado Pago o tu banco",
+            "cvuCopiedToast": "CVU copiado — pegalo en Mercado Pago o tu banco",
+            "amountCopiedToast": "Monto copiado",
+            "howToTransferTitle": "Cómo transferir",
+            "howToTransferStep1": "Copiá el Alias o CVU de abajo",
+            "howToTransferStep2": "Abrí Mercado Pago o tu banco y transferí el monto exacto",
+            "howToTransferStep3": "Esperá unos minutos — tu saldo se actualiza automáticamente",
+            "partnerLabel": "Manteca · partner regulado de Peanut",
+            "replaceOpenTitle": "¿Reemplazar tu transferencia abierta?",
+            "replaceOpenDescription": "Tu transferencia de {currency} {amount} sigue abierta. Iniciar una nueva cancela el CVU y el alias anteriores.",
+            "replaceOpenConfirm": "Iniciar nueva transferencia"
         },
         "pix": {
             "scanWithBankApp": "Escaneá con la app de tu banco o copiá el código Pix."

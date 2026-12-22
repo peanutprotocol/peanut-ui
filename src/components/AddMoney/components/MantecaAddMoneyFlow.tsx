@@ -51,8 +51,54 @@ import { KycFailedModal } from '@/components/Kyc/modals/KycFailedModal'
 import { kycFeatureRefusalCopy } from '@/utils/kyc-feature-outcome.utils'
 import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import NavHeader from '@/components/Global/NavHeader'
+import ActionModal from '@/components/Global/ActionModal'
+import ProcessingScreen from '@/components/Global/ProcessingScreen'
+import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
+
+// Session cache for the active Manteca deposit order so Android WebView reloads
+// recover the CVU/Alias without bouncing back to inputAmount and creating a new order.
+const MANTECA_DEPOSIT_CACHE_PREFIX = 'peanut:manteca-open-deposit:'
+
+function readCachedMantecaDeposit(currency: string | undefined): MantecaDepositResponseData | undefined {
+    if (!currency || typeof window === 'undefined') return undefined
+    try {
+        const raw = window.sessionStorage.getItem(`${MANTECA_DEPOSIT_CACHE_PREFIX}${currency}`)
+        if (!raw) return undefined
+        const parsed = JSON.parse(raw) as MantecaDepositResponseData
+        if (!parsed?.id || !parsed?.stages?.['1']) return undefined
+        const expireAt = parsed.stages['1'].expireAt
+        if (expireAt) {
+            const ms = Date.parse(expireAt)
+            if (Number.isFinite(ms) && ms <= Date.now()) {
+                window.sessionStorage.removeItem(`${MANTECA_DEPOSIT_CACHE_PREFIX}${currency}`)
+                return undefined
+            }
+        }
+        return parsed
+    } catch {
+        return undefined
+    }
+}
+
+function writeCachedMantecaDeposit(currency: string | undefined, data: MantecaDepositResponseData): void {
+    if (!currency || typeof window === 'undefined') return
+    try {
+        window.sessionStorage.setItem(`${MANTECA_DEPOSIT_CACHE_PREFIX}${currency}`, JSON.stringify(data))
+    } catch {
+        // storage unavailable (private mode / quota)
+    }
+}
+
+function clearCachedMantecaDeposit(currency: string | undefined): void {
+    if (!currency || typeof window === 'undefined') return
+    try {
+        window.sessionStorage.removeItem(`${MANTECA_DEPOSIT_CACHE_PREFIX}${currency}`)
+    } catch {
+        // ignore
+    }
+}
 
 // Step type for URL state
 type MantecaStep = 'inputAmount' | 'depositDetails'
@@ -108,6 +154,8 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     // client-side minimum-amount validation — rendered as the field's own error
     const [validationError, setValidationError] = useState<string | null>(null)
     const [depositDetails, setDepositDetails] = useState<MantecaDepositResponseData>()
+    const [confirmReplaceOpenOrder, setConfirmReplaceOpenOrder] = useState(false)
+    const didAutoResumeRef = useRef(false)
 
     // path params (web) or query params (native static export)
     const selectedCountryPath = (params.country as string) || searchParams.get('country') || ''
@@ -183,12 +231,64 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         }
     }, [])
     const isUserMantecaKycApprovedForCountry = selectedCountry ? canUse('deposit', selectedCountry.id) : false
+    // Fetch the open deposit on inputAmount AND on depositDetails when local state was lost
+    // (Android WebView reload or ?step=depositDetails reminder deep-link).
+    const shouldLookupOpenDeposit =
+        !!residenceGatedCountry &&
+        isUserMantecaKycApprovedForCountry &&
+        (step === 'inputAmount' || (step === 'depositDetails' && !depositDetails))
     const { order: openDeposit, unsettled: openDepositUnsettled } = useOpenMantecaDeposit(
         selectedCountry?.currency,
-        !!residenceGatedCountry && step === 'inputAmount' && isUserMantecaKycApprovedForCountry
+        shouldLookupOpenDeposit
     )
+
+    // Hydrate from sessionStorage when depositDetails is missing (e.g. Android WebView reload)
+    // so the user recovers the active CVU/Alias immediately without waiting for network or bouncing.
+    useEffect(() => {
+        if (step !== 'depositDetails' || depositDetails || !selectedCountry?.currency) return
+        const cached = readCachedMantecaDeposit(selectedCountry.currency)
+        if (cached) {
+            setDepositDetails(cached)
+        }
+    }, [step, depositDetails, selectedCountry?.currency])
+
+    // Persist active depositDetails in sessionStorage; clear once completed, expired, or failed.
+    useEffect(() => {
+        if (!selectedCountry?.currency) return
+        if (
+            depositDetails &&
+            arsDepositStatus !== 'expired' &&
+            arsDepositStatus !== 'completed' &&
+            arsDepositStatus !== 'failed'
+        ) {
+            writeCachedMantecaDeposit(selectedCountry.currency, depositDetails)
+        } else if (
+            arsDepositStatus === 'expired' ||
+            arsDepositStatus === 'completed' ||
+            arsDepositStatus === 'failed'
+        ) {
+            clearCachedMantecaDeposit(selectedCountry.currency)
+        }
+    }, [selectedCountry?.currency, depositDetails, arsDepositStatus])
+
+    // Auto-resume an active open ARS order when landing on depositDetails (reload / deep-link)
+    // or on inputAmount without a pre-typed amount, so users don't accidentally mint a second CVU.
+    useEffect(() => {
+        if (!openDeposit) return
+        if (step === 'depositDetails' && !depositDetails) {
+            setDepositDetails(openDeposit)
+            return
+        }
+        if (step === 'inputAmount' && !didAutoResumeRef.current && !urlState.amount) {
+            didAutoResumeRef.current = true
+            setDepositDetails(openDeposit)
+            void setUrlState({ step: 'depositDetails', amount: null })
+        }
+    }, [openDeposit, step, depositDetails, urlState.amount, setUrlState])
+
     const showOpenDeposit = useCallback(() => {
         if (!openDeposit) return
+        setConfirmReplaceOpenOrder(false)
         setDepositDetails(openDeposit)
         void setUrlState({ step: 'depositDetails', amount: null })
     }, [openDeposit, setUrlState])
@@ -307,187 +407,221 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         })
     }, [selectedCountryPath])
 
-    const handleAmountSubmit = useCallback(async () => {
-        if (!selectedCountry?.currency) return
-        if (depositInFlightRef.current) return
-        if (accountRejected) return
+    const executeAmountSubmit = useCallback(
+        async (skipReplaceConfirm = false) => {
+            if (!selectedCountry?.currency) return
+            if (depositInFlightRef.current) return
+            if (accountRejected) return
 
-        if (!isUserMantecaKycApprovedForCountry) {
-            posthog.capture(ANALYTICS_EVENTS.DEPOSIT_SUBMIT_BLOCKED, {
-                method_type: 'manteca',
-                country: selectedCountryPath,
-                reason: 'verification_required',
-            })
-            setShowKycModal(true)
-            return
-        }
+            if (!isUserMantecaKycApprovedForCountry) {
+                posthog.capture(ANALYTICS_EVENTS.DEPOSIT_SUBMIT_BLOCKED, {
+                    method_type: 'manteca',
+                    country: selectedCountryPath,
+                    reason: 'verification_required',
+                })
+                setShowKycModal(true)
+                return
+            }
 
-        depositInFlightRef.current = true
-        try {
-            setError(null)
-            setFundOriginGeo(null)
-            setIsCreatingDeposit(true)
+            // Creating a new order cancels the active open order on Manteca. Ask for explicit
+            // confirmation instead of silently minting a new CVU and invalidating the old one.
+            if (!skipReplaceConfirm && openDeposit) {
+                setConfirmReplaceOpenOrder(true)
+                return
+            }
 
-            posthog.capture(ANALYTICS_EVENTS.DEPOSIT_AMOUNT_ENTERED, {
-                amount_usd: usdAmount,
-                method_type: 'manteca',
-                country: selectedCountryPath,
-                denomination: currentDenomination,
-            })
+            depositInFlightRef.current = true
+            try {
+                setError(null)
+                setFundOriginGeo(null)
+                setIsCreatingDeposit(true)
 
-            // A new order makes Manteca cancel the open one, which may already be paid. While the lookup
-            // has no answer (pending, failed, or after a create whose outcome is unknown), ask again first:
-            // show an open order, and create one only on an explicit "none".
-            if (openDepositUnsettled || recheckOpenOrderRef.current) {
-                const open = await mantecaApi.getOpenDeposit(selectedCountry.currency)
-                if (!mountedRef.current) return
-                if (open.data) {
+                posthog.capture(ANALYTICS_EVENTS.DEPOSIT_AMOUNT_ENTERED, {
+                    amount_usd: usdAmount,
+                    method_type: 'manteca',
+                    country: selectedCountryPath,
+                    denomination: currentDenomination,
+                })
+
+                // A new order makes Manteca cancel the open one, which may already be paid. While the lookup
+                // has no answer (pending, failed, or after a create whose outcome is unknown), ask again first:
+                // show an open order, and create one only on an explicit "none".
+                if (openDepositUnsettled || recheckOpenOrderRef.current) {
+                    const open = await mantecaApi.getOpenDeposit(selectedCountry.currency)
+                    if (!mountedRef.current) return
+                    if (open.data) {
+                        recheckOpenOrderRef.current = false
+                        setDepositDetails(open.data)
+                        setUrlState({ step: 'depositDetails', amount: null })
+                        return
+                    }
+                    if (open.error) {
+                        posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
+                            method_type: 'manteca',
+                            country: selectedCountryPath,
+                            error_message: 'open_order_unknown',
+                        })
+                        setError(toFriendlyError(new Error(open.error)))
+                        return
+                    }
                     recheckOpenOrderRef.current = false
-                    setDepositDetails(open.data)
-                    setUrlState({ step: 'depositDetails', amount: null })
-                    return
                 }
-                if (open.error) {
+
+                const isUsdDenominated = currentDenomination === 'USD'
+                // Use the displayed amount for the API call
+                const amount = displayedAmount
+                const depositData = await mantecaApi.deposit({
+                    amount: amount!,
+                    isUsdDenominated,
+                    currency: selectedCountry.currency,
+                })
+                if (!mountedRef.current) return
+                posthog.capture(ANALYTICS_EVENTS.DEPOSIT_CONFIRMED, {
+                    amount_usd: usdAmount,
+                    method_type: 'manteca',
+                    country: selectedCountryPath,
+                })
+                writeCachedMantecaDeposit(selectedCountry.currency, depositData)
+                setDepositDetails(depositData)
+                setUrlState({ step: 'depositDetails' })
+            } catch (error) {
+                if (!mountedRef.current) return
+                // The create may have opened the order (an unreadable 200, a timeout, a transport failure, a 5xx).
+                // Show the open order if there is one; never create a second one blind (Manteca would cancel the
+                // first). Until a lookup answers, the next tap asks again before it creates anything.
+                if (isDepositOutcomeUnknown(error)) {
+                    const open = await mantecaApi.getOpenDeposit(selectedCountry.currency)
+                    if (!mountedRef.current) return
+                    if (open.data) {
+                        posthog.capture(ANALYTICS_EVENTS.DEPOSIT_CONFIRMED, {
+                            amount_usd: usdAmount,
+                            method_type: 'manteca',
+                            country: selectedCountryPath,
+                        })
+                        setDepositDetails(open.data)
+                        setUrlState({ step: 'depositDetails' })
+                        return
+                    }
+                    recheckOpenOrderRef.current = !!open.error
+                    console.error('Manteca deposit outcome unknown:', error)
                     posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
                         method_type: 'manteca',
                         country: selectedCountryPath,
-                        error_message: 'open_order_unknown',
+                        error_message: error instanceof Error ? error.message : String(error),
                     })
-                    setError(toFriendlyError(new Error(open.error)))
+                    setError(
+                        error instanceof MantecaDepositOutcomeUnknownError
+                            ? t('manteca.orderFailedDescription')
+                            : toFriendlyError(error)
+                    )
                     return
                 }
-                recheckOpenOrderRef.current = false
-            }
-
-            const isUsdDenominated = currentDenomination === 'USD'
-            // Use the displayed amount for the API call
-            const amount = displayedAmount
-            const depositData = await mantecaApi.deposit({
-                amount: amount!,
-                isUsdDenominated,
-                currency: selectedCountry.currency,
-            })
-            if (!mountedRef.current) return
-            posthog.capture(ANALYTICS_EVENTS.DEPOSIT_CONFIRMED, {
-                amount_usd: usdAmount,
-                method_type: 'manteca',
-                country: selectedCountryPath,
-            })
-            setDepositDetails(depositData)
-            setUrlState({ step: 'depositDetails' })
-        } catch (error) {
-            if (!mountedRef.current) return
-            // The create may have opened the order (an unreadable 200, a timeout, a transport failure, a 5xx).
-            // Show the open order if there is one; never create a second one blind (Manteca would cancel the
-            // first). Until a lookup answers, the next tap asks again before it creates anything.
-            if (isDepositOutcomeUnknown(error)) {
-                const open = await mantecaApi.getOpenDeposit(selectedCountry.currency)
-                if (!mountedRef.current) return
-                if (open.data) {
-                    posthog.capture(ANALYTICS_EVENTS.DEPOSIT_CONFIRMED, {
-                        amount_usd: usdAmount,
-                        method_type: 'manteca',
-                        country: selectedCountryPath,
-                    })
-                    setDepositDetails(open.data)
-                    setUrlState({ step: 'depositDetails' })
+                const code = wireErrorCode(error)
+                if (code === API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED) {
+                    captureAccountRejected()
+                    setShowKycModal(false)
+                    // The API's report now carries the closure; re-read it so this and every later visit say so.
+                    await fetchUser()
                     return
                 }
-                recheckOpenOrderRef.current = !!open.error
-                console.error('Manteca deposit outcome unknown:', error)
+                // the raw text goes to the console (and Sentry) and analytics; the user reads friendly copy
+                console.error('Manteca deposit failed:', error)
                 posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
                     method_type: 'manteca',
                     country: selectedCountryPath,
-                    error_message: error instanceof Error ? error.message : String(error),
+                    error_message:
+                        code === API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED
+                            ? API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED
+                            : error instanceof Error
+                              ? error.message
+                              : String(error),
                 })
-                setError(
-                    error instanceof MantecaDepositOutcomeUnknownError
-                        ? t('manteca.orderFailedDescription')
-                        : toFriendlyError(error)
-                )
-                return
-            }
-            const code = wireErrorCode(error)
-            if (code === API_ERROR_CODES.MANTECA_ACCOUNT_REJECTED) {
-                captureAccountRejected()
-                setShowKycModal(false)
-                // The API's report now carries the closure; re-read it so this and every later visit say so.
-                await fetchUser()
-                return
-            }
-            // the raw text goes to the console (and Sentry) and analytics; the user reads friendly copy
-            console.error('Manteca deposit failed:', error)
-            posthog.capture(ANALYTICS_EVENTS.DEPOSIT_FAILED, {
-                method_type: 'manteca',
-                country: selectedCountryPath,
-                error_message:
-                    code === API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED
-                        ? API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED
-                        : error instanceof Error
-                          ? error.message
-                          : String(error),
-            })
-            if (code === API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED) {
-                const fundOrigin = apiErrorFundOrigin(error)
-                const targetGeo = fundOrigin?.geo ?? mantecaGeo
-                const canUpload = !!targetGeo && (fundOrigin?.canRequestLimitIncrease || limitIncrease.canRequest)
-                if (canUpload) setFundOriginGeo(targetGeo)
-                if (fundOrigin?.allOperationsBlocked) {
-                    setError(canUpload ? t('manteca.fundOriginAllBlocked') : tErrors('providerRejected'))
+                if (code === API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED) {
+                    const fundOrigin = apiErrorFundOrigin(error)
+                    const targetGeo = fundOrigin?.geo ?? mantecaGeo
+                    const canUpload = !!targetGeo && (fundOrigin?.canRequestLimitIncrease || limitIncrease.canRequest)
+                    if (canUpload) setFundOriginGeo(targetGeo)
+                    if (fundOrigin?.allOperationsBlocked) {
+                        setError(canUpload ? t('manteca.fundOriginAllBlocked') : tErrors('providerRejected'))
+                        return
+                    }
+                    const limit = apiErrorLimit(error)
+                    const limitValue = limit ? parseFiniteNumber(limit.amount) : null
+                    // Never show a fallback currency like USDT when the user typed ARS or BRL.
+                    const matchesDepositCurrency =
+                        !!limit && limit.currency.toUpperCase() === selectedCountry.currency.toUpperCase()
+                    if (limit && limitValue !== null && matchesDepositCurrency) {
+                        if (limitValue <= 0) {
+                            setError(t('manteca.fundOriginLimitReached', { currency: limit.currency }))
+                        } else {
+                            const formatted = formatAmountNumber(limitValue, 2, 2, locale)
+                            setError(
+                                formatted !== '—'
+                                    ? t('manteca.fundOriginLimit', { currency: limit.currency, amount: formatted })
+                                    : toFriendlyError(error)
+                            )
+                        }
+                    } else {
+                        setError(toFriendlyError(error))
+                    }
                     return
                 }
-                const limit = apiErrorLimit(error)
-                const limitValue = limit ? parseFiniteNumber(limit.amount) : null
-                // Never show a fallback currency like USDT when the user typed ARS or BRL.
-                const matchesDepositCurrency =
-                    !!limit && limit.currency.toUpperCase() === selectedCountry.currency.toUpperCase()
-                if (limit && limitValue !== null && matchesDepositCurrency) {
-                    if (limitValue <= 0) {
-                        setError(t('manteca.fundOriginLimitReached', { currency: limit.currency }))
-                    } else {
-                        const formatted = formatAmountNumber(limitValue, 2, 2, locale)
-                        setError(
-                            formatted !== '—'
-                                ? t('manteca.fundOriginLimit', { currency: limit.currency, amount: formatted })
-                                : toFriendlyError(error)
-                        )
-                    }
-                } else {
-                    setError(toFriendlyError(error))
-                }
-                return
+                setError(
+                    code === API_ERROR_CODES.PROVIDER_REJECTED ? tErrors('providerRejected') : toFriendlyError(error)
+                )
+            } finally {
+                depositInFlightRef.current = false
+                setIsCreatingDeposit(false)
             }
-            setError(code === API_ERROR_CODES.PROVIDER_REJECTED ? tErrors('providerRejected') : toFriendlyError(error))
-        } finally {
-            depositInFlightRef.current = false
-            setIsCreatingDeposit(false)
-        }
-    }, [
-        currentDenomination,
-        selectedCountry,
-        displayedAmount,
-        isUserMantecaKycApprovedForCountry,
-        accountRejected,
-        setUrlState,
-        usdAmount,
-        selectedCountryPath,
-        tErrors,
-        toFriendlyError,
-        fetchUser,
-        captureAccountRejected,
-        openDepositUnsettled,
-        locale,
-        t,
-        mantecaGeo,
-        limitIncrease.canRequest,
-    ])
+        },
+        [
+            currentDenomination,
+            selectedCountry,
+            displayedAmount,
+            isUserMantecaKycApprovedForCountry,
+            accountRejected,
+            setUrlState,
+            usdAmount,
+            selectedCountryPath,
+            tErrors,
+            toFriendlyError,
+            fetchUser,
+            captureAccountRejected,
+            openDeposit,
+            openDepositUnsettled,
+            locale,
+            t,
+            mantecaGeo,
+            limitIncrease.canRequest,
+        ]
+    )
 
-    // Redirect to inputAmount if depositDetails is accessed without required data (deep link / back navigation)
+    const handleAmountSubmit = useCallback(() => {
+        void executeAmountSubmit(false)
+    }, [executeAmountSubmit])
+
+    const handleConfirmReplaceOpenOrder = useCallback(() => {
+        setConfirmReplaceOpenOrder(false)
+        clearCachedMantecaDeposit(selectedCountry?.currency)
+        void executeAmountSubmit(true)
+    }, [executeAmountSubmit, selectedCountry?.currency])
+
+    // Redirect to inputAmount if depositDetails is accessed without required data,
+    // ONLY after the open-deposit lookup has settled with no active order (and no session cache).
     useEffect(() => {
-        if (step === 'depositDetails' && !depositDetails) {
-            setUrlState({ step: 'inputAmount' })
-        }
-    }, [step, depositDetails, setUrlState])
+        if (step !== 'depositDetails' || depositDetails) return
+        if (readCachedMantecaDeposit(selectedCountry?.currency)) return
+        if (shouldLookupOpenDeposit && (openDepositUnsettled || openDeposit)) return
+        setUrlState({ step: 'inputAmount' })
+    }, [
+        step,
+        depositDetails,
+        selectedCountry?.currency,
+        shouldLookupOpenDeposit,
+        openDepositUnsettled,
+        openDeposit,
+        setUrlState,
+    ])
 
     if (!selectedCountry) return null
 
@@ -623,6 +757,29 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                     verifyEntry={{ intent: 'LATAM', targetCountry: selectedCountry?.id }}
                 />
                 <SumsubKycModals flow={sumsubFlow} onCooldownClose={closeKycModal} />
+                {openDeposit && (
+                    <ActionModal
+                        visible={confirmReplaceOpenOrder}
+                        onClose={() => setConfirmReplaceOpenOrder(false)}
+                        tone="attention"
+                        title={t('manteca.replaceOpenTitle')}
+                        description={t('manteca.replaceOpenDescription', {
+                            currency: openDeposit.stages['1'].asset,
+                            amount: formatAmountNumber(openDeposit.stages['1'].thresholdAmount, 2, 2, locale),
+                        })}
+                        ctas={[
+                            {
+                                text: t('manteca.replaceOpenConfirm'),
+                                variant: 'primary',
+                                onClick: handleConfirmReplaceOpenOrder,
+                            },
+                        ]}
+                        tertiaryCta={{
+                            text: t('manteca.openTransferCta'),
+                            onClick: showOpenDeposit,
+                        }}
+                    />
+                )}
                 {!documentRequest && (
                     <InputAmountStep
                         tokenAmount={displayedAmount}
@@ -695,8 +852,19 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     }
 
     if (step === 'depositDetails') {
-        // Show nothing while useEffect redirects if data is missing
+        // Wait for open-order lookup on Android WebView reload or ?step=depositDetails deep-link
         if (!depositDetails) {
+            if (shouldLookupOpenDeposit && (openDepositUnsettled || openDeposit)) {
+                return (
+                    <PageStack>
+                        <NavHeader title={t('title')} onPrev={onBack} />
+                        <ProcessingScreen
+                            title={t('manteca.orderCheckingTitle')}
+                            description={t('manteca.orderCheckingDescription')}
+                        />
+                    </PageStack>
+                )
+            }
             return null
         }
         return (
@@ -705,6 +873,8 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                 arsStatus={arsDeposit ? arsDepositStatus : undefined}
                 // the new order starts from the old one's amount, in its currency, so one tap makes it again
                 onStartOver={() => {
+                    didAutoResumeRef.current = true
+                    clearCachedMantecaDeposit(selectedCountry?.currency)
                     setDepositDetails(undefined)
                     void setUrlState({
                         step: 'inputAmount',

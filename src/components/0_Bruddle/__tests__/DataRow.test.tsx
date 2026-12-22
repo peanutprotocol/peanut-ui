@@ -73,4 +73,11 @@ describe('DataRow', () => {
         expect(button).toHaveClass('relative', 'after:absolute', 'after:-inset-3.5')
         expect(button).toHaveAttribute('aria-describedby')
     })
+
+    test('copyable row exposes button role for full-row tap to copy', () => {
+        const { container } = render(<DataRow label="Alias" value="peanut.alias" allowCopy />)
+        const row = container.querySelector('.ds-data-row')
+        expect(row).toHaveAttribute('role', 'button')
+        expect(row).toHaveAttribute('tabindex', '0')
+    })
 })
