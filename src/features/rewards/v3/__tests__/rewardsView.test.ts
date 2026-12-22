@@ -220,7 +220,7 @@ describe('rewardExplainer', () => {
 })
 
 describe('rewardHistoryRows', () => {
-    it('puts waiting rows first, then dated transactions (approved by unlocksAt, refused by closedAt, expired deductions)', () => {
+    it('puts waiting rows first, then dated transactions (rewards by earnedAt, refused by closedAt, expired deductions)', () => {
         const rows = rewardHistoryRows(REWARDS_ALL_STATES.rewards, REWARDS_ALL_STATES.friends, [])
         expect(rows.map((row) => (row.kind === 'reward' ? [row.kind, row.state] : [row.kind, row.amountUsd]))).toEqual([
             ['reward', 'IN_REVIEW'],
@@ -257,7 +257,7 @@ describe('rewardHistoryRows', () => {
                 keptUsd: 0,
                 partlySpent: false,
                 expiresAt: '2027-03-09T12:00:00.000Z',
-                at: '2026-12-09T12:00:00.000Z',
+                at: '2026-12-08T12:00:00.000Z',
             },
         ])
     })
@@ -294,7 +294,7 @@ describe('rewardHistoryRows', () => {
 })
 
 describe('rewardHistoryRows with paybacks (TASK-25308)', () => {
-    it('puts a payback on its way with the waiting rewards and a paid one by its date among approved unlocks', () => {
+    it('puts a payback on its way with the waiting rewards and a paid one by its date among rewards', () => {
         const rows = rewardHistoryRows(REWARDS_PAYBACKS.rewards, REWARDS_PAYBACKS.friends, REWARDS_PAYBACKS.paybacks)
         expect(
             rows.map((row) => (row.kind === 'expired' ? ['expired', row.amountUsd] : [row.kind, row.state]))
@@ -303,8 +303,8 @@ describe('rewardHistoryRows with paybacks (TASK-25308)', () => {
             ['payback', 'PENDING'],
             ['reward', 'AVAILABLE'],
             ['reward', 'AVAILABLE'],
-            ['reward', 'SPENT'],
             ['payback', 'PAID'],
+            ['reward', 'SPENT'],
             ['reward', 'SPENT'],
         ])
     })
@@ -815,7 +815,7 @@ describe('rewards v3 ux clarity helpers', () => {
         new Date(year, month - 1, day, hour, 0, 0).toISOString()
     const NOW = new Date(2026, 11, 15, 22, 0, 0).getTime()
 
-    it('friendEligibility uses api eligibility when present and infers fallback for older apis', () => {
+    it('friendEligibility uses api eligibility when present and returns null when omitted without nextStep/allStepsDone', () => {
         expect(friendEligibility({ eligibility: 'UNSUPPORTED_REGION', nextStep: null, allStepsDone: false })).toBe(
             'UNSUPPORTED_REGION'
         )
@@ -826,7 +826,7 @@ describe('rewards v3 ux clarity helpers', () => {
             })
         ).toBe('ELIGIBLE')
         expect(friendEligibility({ nextStep: null, allStepsDone: true })).toBe('ALL_STEPS_DONE')
-        expect(friendEligibility({ nextStep: null, allStepsDone: false })).toBe('NOT_ELIGIBLE')
+        expect(friendEligibility({ nextStep: null, allStepsDone: false })).toBeNull()
     })
 
     it('unlockTiming compares local calendar days for tomorrow, later day, and same-day/past as soon', () => {
@@ -1041,6 +1041,23 @@ describe('rewards v3 ux clarity helpers', () => {
                 false
             )
         ).toEqual({ key: 'friendNotEligibleThisSeason' })
+        // older API omitting eligibility and pendingSteps falls back to spend band instead of "Not eligible"
+        expect(
+            friendRowDisplay(
+                {
+                    ...tom,
+                    status: 'ACTIVE',
+                    spendBand: 'FROM_100_TO_10K',
+                    nextStep: null,
+                    allStepsDone: false,
+                    eligibility: undefined,
+                    pendingSteps: undefined,
+                },
+                { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 },
+                true,
+                false
+            )
+        ).toEqual({ key: 'spend100To10k' })
         // money off or offer stopped falls back to the activity line
         expect(friendRowDisplay(sam, { earnedUsd: 0, onTheWayUsd: 20, inReviewUsd: 0 }, false, false)).toEqual({
             key: 'statusActive',
@@ -1053,6 +1070,43 @@ describe('rewards v3 ux clarity helpers', () => {
     it('friendSheetModel uses api-backed pendingSteps, hides total until all rewards are ready, and sets headerLineKey', () => {
         const [, , tom, ben] = REWARDS_EXAMPLE.friends
         const season = REWARDS_EXAMPLE.season!
+        // re-earned first step after partial low-spend forfeit ($10 remaining while $250 is still nextStep)
+        // must not mislabel the $10 reward as the $250 milestone
+        const forfeitedAndReEarned = [
+            {
+                ...REWARDS_EXAMPLE.rewards[4],
+                id: 'forfeited-step-1',
+                friendId: tom.id,
+                seasonId: season.id,
+                state: RewardDisplayState.FORFEITED,
+                amountUsd: 20,
+                spentUsd: 10,
+            },
+            {
+                ...REWARDS_EXAMPLE.rewards[4],
+                id: 're-earned-step-1',
+                friendId: tom.id,
+                seasonId: season.id,
+                state: RewardDisplayState.AVAILABLE,
+                amountUsd: 10,
+                spentUsd: 0,
+            },
+        ]
+        const reEarnedModel = friendSheetModel(
+            {
+                ...tom,
+                status: 'ACTIVE',
+                spendBand: 'FROM_100_TO_10K',
+                nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0 },
+            },
+            forfeitedAndReEarned,
+            season,
+            true,
+            false
+        )
+        expect(reEarnedModel.rewardRows).toHaveLength(1)
+        expect(reEarnedModel.rewardRows[0]).toMatchObject({ amountUsd: 10, stepSpendUsd: null })
+
         // $0 signed-up friend: next $100, hides $250 until $100 is reached, share offer CTA enabled
         const signedUp = friendSheetModel(tom, [], season, true, false)
         expect(signedUp.headerLineKey).toBe('statusSignedUp')

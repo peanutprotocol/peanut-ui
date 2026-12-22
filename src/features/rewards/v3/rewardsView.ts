@@ -22,14 +22,14 @@ const localDayIndex = (ms: number): number => {
     return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS)
 }
 
-/** a friend's eligibility for this season; inferred from nextStep / allStepsDone when an older api omits it */
+/** a friend's eligibility for this season; null when an older api omits eligibility and no nextStep/allStepsDone proves it */
 export function friendEligibility(
     friend: Pick<InvitedFriend, 'eligibility' | 'nextStep' | 'allStepsDone'>
-): FriendEligibility {
+): FriendEligibility | null {
     if (friend.eligibility) return friend.eligibility
     if (friend.nextStep) return 'ELIGIBLE'
     if (friend.allStepsDone) return 'ALL_STEPS_DONE'
-    return 'NOT_ELIGIBLE'
+    return null
 }
 
 export type UnlockTiming = { kind: 'tomorrow' } | { kind: 'day'; at: string } | { kind: 'soon' }
@@ -248,7 +248,7 @@ const isLegacy = (reason: RewardReason) => reason === 'LEGACY_REFERRAL' || reaso
 const isUsable = (state: RewardDisplayState) => state === 'AVAILABLE' || state === 'EXPIRING'
 
 /**
- * the rewards history: waiting rows first, then dated transactions newest-first (approved rewards by unlocksAt,
+ * the rewards history: waiting rows first, then dated transactions newest-first (rewards by earnedAt,
  * refused rewards by closedAt, expired unused deductions by closedAt/expiresAt, paybacks by date).
  * moved legacy lots stay folded into earnedLastSeasonRow
  */
@@ -281,11 +281,11 @@ export function rewardHistoryRows(
     for (const lot of rewards) {
         if (isLegacy(lot.reason)) continue
         const refused = lot.state === 'FORFEITED'
-        const waiting = lot.state === 'LOCKED' || lot.state === 'IN_REVIEW'
         const usable = isUsable(lot.state)
         const matchedFriend =
             lot.reason === 'REFERRAL_INVITER' && lot.friendId ? friendById.get(lot.friendId) : undefined
-        const at = waiting ? lot.earnedAt : refused ? (lot.closedAt ?? lot.earnedAt) : lot.unlocksAt || lot.earnedAt
+        // use earnedAt rather than scheduled unlocksAt so a reward held in review never dates before it was released
+        const at = refused ? (lot.closedAt ?? lot.earnedAt) : lot.earnedAt
         rows.push({
             kind: 'reward',
             id: lot.id,
@@ -586,7 +586,13 @@ export function friendHeaderDisplayKey(
     // only mark done when the api says all steps are done
     if (friend.allStepsDone || eligibility === 'ALL_STEPS_DONE') return 'friendAllStepsDone'
     const waitingUsd = totals.onTheWayUsd + totals.inReviewUsd + friendPendingLockedUsd(friend)
-    if (!friend.nextStep && eligibility !== 'ELIGIBLE' && totals.earnedUsd === 0 && waitingUsd === 0) {
+    if (
+        !friend.nextStep &&
+        eligibility !== null &&
+        eligibility !== 'ELIGIBLE' &&
+        totals.earnedUsd === 0 &&
+        waitingUsd === 0
+    ) {
         return 'friendNotEligibleThisSeason'
     }
     return friend.status === 'SIGNED_UP' ? 'statusSignedUp' : spendBandKey(friend.spendBand)
@@ -628,7 +634,7 @@ export function friendRowDisplay(
             ? { key: 'friendAmountEarned', amountUsd: totals.earnedUsd }
             : { key: 'friendAllStepsDone' }
     }
-    if (!friend.nextStep && eligibility !== 'ELIGIBLE' && totals.earnedUsd === 0) {
+    if (!friend.nextStep && eligibility !== null && eligibility !== 'ELIGIBLE' && totals.earnedUsd === 0) {
         return { key: 'friendNotEligibleThisSeason' }
     }
     return { key: friend.status === 'SIGNED_UP' ? 'statusSignedUp' : spendBandKey(friend.spendBand) }
@@ -675,6 +681,13 @@ export function friendSheetModel(
     const rewardRows: FriendSheetRewardRow[] = []
     if (showMoney) {
         const matchedStepIndices = new Set<number>()
+        const hasForfeitedReward = rewards.some(
+            (reward) =>
+                reward.friendId === friend.id &&
+                reward.reason === 'REFERRAL_INVITER' &&
+                reward.state === RewardDisplayState.FORFEITED &&
+                (seasonId === undefined || reward.seasonId === seasonId)
+        )
         const friendSeasonRewards = rewards
             .filter(
                 (reward) =>
@@ -686,9 +699,16 @@ export function friendSheetModel(
             .sort((a, b) => (a.earnedAt < b.earnedAt ? -1 : a.earnedAt > b.earnedAt ? 1 : 0))
 
         for (const reward of friendSeasonRewards) {
-            const matchIdx = steps.findIndex(
-                (step, idx) => !matchedStepIndices.has(idx) && step.inviterRewardUsd === reward.amountUsd
-            )
+            // a re-earned low-spend forfeit has a reduced amount (e.g. $10 for step 1), which could collide with a
+            // later step's amount; never match steps at/above nextStep or when a forfeiture makes matching ambiguous
+            const matchIdx = hasForfeitedReward
+                ? -1
+                : steps.findIndex(
+                      (step, idx) =>
+                          !matchedStepIndices.has(idx) &&
+                          step.inviterRewardUsd === reward.amountUsd &&
+                          (!nextStep || step.spendUsd < nextStep.spendUsd)
+                  )
             if (matchIdx >= 0) matchedStepIndices.add(matchIdx)
             const usable = isUsable(reward.state)
             rewardRows.push({

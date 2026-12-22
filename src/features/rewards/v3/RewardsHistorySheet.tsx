@@ -5,7 +5,7 @@ import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { Section } from '@/components/0_Bruddle/Section'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
-import { DateGroup, getDateGroup, getDateGroupKey } from '@/utils/dateGrouping.utils'
+import { DateGroup, getDateGroup } from '@/utils/dateGrouping.utils'
 import { twMerge } from '@/utils/tw'
 import { ExpiredHistoryItem } from './ExpiredHistoryItem'
 import { LastSeasonHistoryItem } from './LastSeasonHistoryItem'
@@ -51,7 +51,8 @@ export function RewardsHistorySheet({
     for (const row of datedRows) {
         const date = new Date(row.at)
         const group = getDateGroup(date, today)
-        const key = getDateGroupKey(date, group)
+        // key every group by local calendar day so older dates in the same month/year never collapse under one day's label
+        const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
         const last = datedGroups[datedGroups.length - 1]
         if (last && last.key === key) {
             last.rows.push(row)

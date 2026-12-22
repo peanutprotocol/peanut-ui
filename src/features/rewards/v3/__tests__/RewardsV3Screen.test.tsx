@@ -859,7 +859,7 @@ describe('people invited', () => {
         expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^miaSpent \$100 or more$/)
         expect(sheet).toHaveTextContent('$20 rewardPending')
         expect(within(sheet).getAllByText('Pending')).toHaveLength(1)
-        expect(sheet).toHaveTextContent('+$10 for $250 spentOn the way')
+        expect(sheet).toHaveTextContent('$10 rewardOn the way')
         expect(sheet).not.toHaveTextContent(/Ready tomorrow/)
         expect(screen.getByTestId('rewards-friend-under-review')).toHaveTextContent(
             'We are reviewing this reward. No action needed, and we will notify you once it is ready.'
@@ -1114,5 +1114,31 @@ describe('empty', () => {
         expect(within(offer).getByText('Invite your friends')).toHaveClass('text-heading-s')
         expect(within(offer).getByText('Share your link so friends can join you on Peanut.')).toBeInTheDocument()
         expect(offer).not.toHaveTextContent('$')
+    })
+
+    it('groups older history transactions by individual calendar day rather than collapsing a whole month', async () => {
+        const available = REWARDS_EXAMPLE.rewards.find((r) => r.state === 'AVAILABLE')!
+        await renderScreen({
+            ...REWARDS_EXAMPLE,
+            rewards: [
+                {
+                    ...available,
+                    id: 'older-12',
+                    earnedAt: '2026-10-12T12:00:00.000Z',
+                    unlocksAt: '2026-10-13T12:00:00.000Z',
+                },
+                {
+                    ...available,
+                    id: 'older-10',
+                    earnedAt: '2026-10-10T12:00:00.000Z',
+                    unlocksAt: '2026-10-11T12:00:00.000Z',
+                },
+            ],
+            paybacks: [],
+        })
+        fireEvent.click(screen.getByTestId('rewards-earned'))
+        const sheet = await screen.findByTestId('rewards-history-sheet')
+        expect(within(sheet).getByText('October 12, 2026')).toBeInTheDocument()
+        expect(within(sheet).getByText('October 10, 2026')).toBeInTheDocument()
     })
 })
