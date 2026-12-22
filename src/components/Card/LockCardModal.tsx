@@ -52,6 +52,7 @@ const COPY_KEYS = {
 const LockCardModal: FC<Props> = ({ cardId, mode, isOpen, onClose, onStopAttempt }) => {
     const t = useTranslations('card')
     const tCommon = useTranslations('common')
+    const tErrors = useTranslations('errors')
     const [phase, setPhase] = useState<Phase>('prompt')
     const [error, setError] = useState<string | null>(null)
     const queryClient = useQueryClient()
@@ -180,7 +181,7 @@ const LockCardModal: FC<Props> = ({ cardId, mode, isOpen, onClose, onStopAttempt
             if (e instanceof InsufficientSpendableError) {
                 message = t('errors.balanceReturnFailed')
             } else if (e instanceof SessionKeyGrantRequiredError) {
-                message = t('errors.authorizationFailed')
+                message = tErrors('cardAuthorizationFailed')
             }
             setError(message)
             posthog.capture(ANALYTICS_EVENTS.CARD_LOCK_FAILED, { mode, error_message: message })
