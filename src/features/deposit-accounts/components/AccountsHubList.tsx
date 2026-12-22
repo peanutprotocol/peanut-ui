@@ -224,9 +224,9 @@ export function AccountsHubList({
         ) : undefined
 
     // Before each pick, above the rows it is about: an opened account's currency cannot be changed (Dec 19 China wave).
-    // Only where a row opens: a refused identity or a closed residence has no pick to make.
+    // Only where a listed row opens: a refused identity, a closed residence or a search can leave no pick to make.
     const limitNotice =
-        counter && accountLimit !== undefined && !atLimit && open.some((row) => row.openable) ? (
+        counter && accountLimit !== undefined && !atLimit && shownOpen.some((row) => row.openable) ? (
             <p className="text-body-s text-foreground-secondary" data-testid="account-limit-notice">
                 {t('list.accountLimitNotice', { left: accountLimit - slotsHeld })}
             </p>

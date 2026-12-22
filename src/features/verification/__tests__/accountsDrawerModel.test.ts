@@ -31,6 +31,7 @@ const model = (over: Partial<AccountsDrawerInput>) =>
         held: [],
         claimsEnabled: true,
         slotsHeld: 0,
+        readFailed: false,
         residenceIso2s: ['DE'],
         locked: false,
         ...over,
@@ -83,6 +84,12 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         const m = model({ report: report({ USD: inReview, EUR: inReview }) })
         expect(m.mine.find((row) => row.currency === 'GBP')?.link).toBe('set-up')
         expect(m.slotsLeft).toBe(2)
+    })
+
+    it('states no count when the accounts could not be read, though rows still offer Set up (Chip, ui#4716)', () => {
+        const m = model({ readFailed: true })
+        expect(m.mine.some((row) => row.link === 'set-up')).toBe(true)
+        expect(m.slotsLeft).toBeUndefined()
     })
 
     it('lists every bank currency under one heading, USD and EUR first', () => {

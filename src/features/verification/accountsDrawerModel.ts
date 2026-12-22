@@ -115,6 +115,8 @@ export interface AccountsDrawerInput {
     /** the standing-accounts rollout (`useDepositAccountsEnabled`): off means the claim step redirects away */
     claimsEnabled: boolean
     slotsHeld: number
+    /** the standing-accounts read failed: `slotsHeld` is then an empty default, not a count */
+    readFailed: boolean
     accountLimit?: number
     residenceIso2s: readonly string[]
     routes?: readonly CapabilityRoute[]
@@ -268,6 +270,8 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         hasWorkingBank,
         lateWait: [...mine, ...transfers].some(late),
         ...(sharedStep ? { sharedStep, sharedStepMultiple: actionMine.length > 1 } : {}),
-        ...(!full && mine.some((row) => row.link === 'set-up') ? { slotsLeft: limit - slotsHeld } : {}),
+        ...(!input.readFailed && !full && mine.some((row) => row.link === 'set-up')
+            ? { slotsLeft: limit - slotsHeld }
+            : {}),
     }
 }

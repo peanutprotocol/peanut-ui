@@ -1511,6 +1511,16 @@ describe('the account counter', () => {
         expect(screen.getByTestId('account-limit-notice')).toBeInTheDocument()
     })
 
+    it('drops the notice while a search lists only accounts that cannot open (Chip, ui#4716)', () => {
+        list(false, { unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') } })
+        expect(screen.getByTestId('account-limit-notice')).toBeInTheDocument()
+        search('cop')
+        expect(corridorsIn('open-virtual-accounts')).toEqual(['BANK_TRANSFER_CO'])
+        expect(screen.queryByTestId('account-limit-notice')).toBeNull()
+        search('')
+        expect(screen.getByTestId('account-limit-notice')).toBeInTheDocument()
+    })
+
     it('keeps one count when search hides the held section', () => {
         list(false, { accounts: holding, accountLimit: 4 })
         search('gbp')
