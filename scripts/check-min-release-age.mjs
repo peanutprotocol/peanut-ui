@@ -9,6 +9,10 @@
 //   When --base is given, only deps that were added or had their version
 //   spec changed are checked. Without --base, every direct dep is checked.
 //
+//   --head and --base also take an npm package-lock.json. Then every locked
+//   version that the base does not have is checked, transitive ones too, and
+//   nothing has to be installed.
+//
 // Env knobs:
 //   MIN_RELEASE_AGE_DAYS    floor in days (default 14)
 //   MIN_RELEASE_AGE_EXCLUDE comma-separated package names to skip (emergency)
@@ -34,26 +38,28 @@ const REGISTRY = (process.env.NPM_REGISTRY ?? 'https://registry.npmjs.org').repl
 const CONCURRENCY = 10
 
 const head = readPkg(headPath)
-const headDeps = directDeps(head)
+const isLockfile = head.lockfileVersion !== undefined
+const headDeps = isLockfile ? lockedDeps(head) : directDeps(head)
 
 let candidates
 if (basePath && existsSync(basePath)) {
     const base = readPkg(basePath)
-    const baseDeps = directDeps(base)
+    const baseDeps = isLockfile ? lockedDeps(base) : directDeps(base)
     candidates = Object.keys(headDeps).filter((name) => headDeps[name] !== baseDeps[name])
     console.log(`comparing against base: ${candidates.length} added/changed dep(s)`)
 } else {
     candidates = Object.keys(headDeps)
-    console.log(`no base ref: checking all ${candidates.length} direct dep(s)`)
+    console.log(`no base ref: checking all ${candidates.length} ${isLockfile ? 'locked' : 'direct'} dep(s)`)
 }
 
 const targets = []
-for (const name of candidates) {
+for (const key of candidates) {
+    const name = isLockfile ? key.slice(0, key.lastIndexOf('@')) : key
     if (ALLOWLIST.has(name)) {
         console.log(`skip ${name}: on MIN_RELEASE_AGE_EXCLUDE allowlist`)
         continue
     }
-    const installed = installedVersion(name)
+    const installed = isLockfile ? headDeps[key] : installedVersion(name)
     if (!installed) {
         console.warn(`warn ${name}: not installed (run install before this check)`)
         continue
@@ -119,6 +125,16 @@ function directDeps(pkg) {
         ...pkg.devDependencies,
         ...pkg.optionalDependencies,
     }
+}
+
+// A package can be locked at several versions, so the key holds the version too.
+function lockedDeps(lockfile) {
+    const locked = {}
+    for (const [path, entry] of Object.entries(lockfile.packages)) {
+        if (!path.includes('node_modules/') || !entry.version) continue
+        locked[`${entry.name ?? path.split('node_modules/').pop()}@${entry.version}`] = entry.version
+    }
+    return locked
 }
 
 function installedVersion(name) {

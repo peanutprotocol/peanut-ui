@@ -1,9 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { execFile, spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { runInNewContext } from 'node:vm'
 import { currentCaptureReview } from './check-review-current.mjs'
 
@@ -353,8 +355,10 @@ test('every npm-installed Screen Library package passes the minimum release age 
     const checked = supplyChain.match(/for package in ([^;\n]+); do\n([\s\S]*?)\n\s+done/)
     assert.ok(checked, 'the workflow must check the packages that pnpm does not install')
     assert.deepEqual(checked[1].trim().split(/\s+/).sort(), packages.sort())
-    assert.match(checked[2], /npm ci --ignore-scripts .*--prefix "scripts\/screens\/\$package"/)
-    assert.match(checked[2], /check-min-release-age\.mjs --head "scripts\/screens\/\$package\/package\.json" --base /)
+    assert.match(
+        checked[2],
+        /check-min-release-age\.mjs --head "scripts\/screens\/\$package\/package-lock\.json" --base /
+    )
     for (const file of ['package.json', 'package-lock.json'])
         assert.ok(supplyChain.includes(`- 'scripts/screens/*/${file}'`), `a ${file} change must start the check`)
 })
@@ -368,7 +372,6 @@ test('the release age check still runs for a package that the base branch does n
             writeFileSync(join(directory, name), `#!/bin/sh\n${body}\n`)
             chmodSync(join(directory, name), 0o755)
         }
-        command('npm', 'exit 0')
         command('git', 'case "$2" in *new-package*) exit 128 ;; *) echo "{}" ;; esac')
         // The arguments are: script --head <path> --base <path>
         command('node', 'if [ -e "$5" ]; then echo "$3 with base"; else echo "$3 without base"; fi')
@@ -381,10 +384,51 @@ test('the release age check still runs for a package that the base branch does n
         })
         assert.equal(run.status, 0, run.stderr)
         assert.deepEqual(run.stdout.trim().split('\n'), [
-            'scripts/screens/new-package/package.json without base',
-            'scripts/screens/old-package/package.json with base',
+            'scripts/screens/new-package/package-lock.json without base',
+            'scripts/screens/old-package/package-lock.json with base',
         ])
     } finally {
+        rmSync(directory, { recursive: true, force: true })
+    }
+})
+
+test('the release age check finds a new indirect version when only the lockfile changes', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'lockfile-age-'))
+    const daysAgo = (days) => new Date(Date.now() - days * 86_400_000).toISOString()
+    const published = { direct: { '1.0.0': daysAgo(90) }, indirect: { '2.0.0': daysAgo(60), '2.0.1': daysAgo(1) } }
+    const asked = []
+    const registry = createServer((request, response) => {
+        const name = request.url.slice(1)
+        asked.push(name)
+        response.end(JSON.stringify({ time: published[name] }))
+    })
+    await new Promise((ready) => registry.listen(0, '127.0.0.1', ready))
+    const lockfile = (file, indirect) => {
+        const path = join(directory, file)
+        const packages = {
+            '': { dependencies: { direct: '1.0.0' } },
+            'node_modules/direct': { version: '1.0.0' },
+            'node_modules/direct/node_modules/indirect': { version: indirect },
+        }
+        writeFileSync(path, JSON.stringify({ lockfileVersion: 3, packages }))
+        return path
+    }
+    const check = (head, base) =>
+        promisify(execFile)(process.execPath, ['scripts/check-min-release-age.mjs', '--head', head, '--base', base], {
+            env: { ...process.env, NPM_REGISTRY: `http://127.0.0.1:${registry.address().port}` },
+        })
+    try {
+        const base = lockfile('base.json', '2.0.0')
+        await assert.rejects(check(lockfile('head.json', '2.0.1'), base), (error) => {
+            assert.equal(error.code, 1)
+            assert.match(error.stderr, /indirect@2\.0\.1/)
+            return true
+        })
+        assert.deepEqual(asked, ['indirect'], 'an unchanged version is not checked again')
+        assert.match((await check(base, base)).stdout, /nothing to check/)
+        assert.match((await check(base, join(directory, 'missing.json'))).stdout, /all 2 dep\(s\) meet/)
+    } finally {
+        registry.close()
         rmSync(directory, { recursive: true, force: true })
     }
 })
