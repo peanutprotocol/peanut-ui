@@ -265,7 +265,8 @@
             "brace-expansion": "^2.0.3",
             "yaml": "^2.8.3",
             "serialize-javascript": "^7.0.5",
-            "protobufjs": "^7.5.5"
+            "protobufjs": "^7.5.5",
+            "tar": "^8.0.2"
         },
         "patchedDependencies": {
             "@capgo/capacitor-passkey@8.2.2": "patches/@capgo__capacitor-passkey.patch",
