@@ -96,6 +96,7 @@ jest.mock('@/components/Claim/Link/views/Confirm.bank-claim.view', () => ({
                 Confirm
             </button>
             {props.error && <p data-testid="claim-error">{props.error}</p>}
+            {props.onOtherMethod && <button data-testid="other-method" onClick={props.onOtherMethod} />}
         </div>
     ),
 }))
@@ -340,4 +341,21 @@ test('a signed-in claim of an amount banks cannot receive points to a wallet and
 
     expect(screen.getByTestId('claim-error')).toHaveTextContent('bank.guestErrors.amountNotPayable')
     expect(mockClaimLink).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByTestId('other-method'))
+    expect(ctx.flowStep).toBeNull()
+})
+
+test('a guest claim of an amount banks cannot receive leads back to the claim methods; an outage keeps Retry', async () => {
+    mockCreateGuestOfframp.mockResolvedValueOnce({ error: 'down', status: 502 })
+    render(<BankFlowManager {...props} />)
+    await reachConfirmAndClaim()
+    expect(screen.getByTestId('claim-error')).toBeInTheDocument()
+    expect(screen.queryByTestId('other-method')).not.toBeInTheDocument()
+
+    mockCreateGuestOfframp.mockResolvedValueOnce({ error: 'raw', code: 'BANK_PAYOUT_AMOUNT_REFUSED', status: 422 })
+    await act(async () => {
+        fireEvent.click(screen.getByTestId('confirm-claim'))
+    })
+    fireEvent.click(screen.getByTestId('other-method'))
+    expect(ctx.flowStep).toBeNull()
 })

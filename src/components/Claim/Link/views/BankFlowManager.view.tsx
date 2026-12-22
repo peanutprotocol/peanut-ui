@@ -128,6 +128,8 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     const [localBankDetails, setLocalBankDetails] = useState<BankAccountWithId | null>(null)
     const [receiverFullName, setReceiverFullName] = useState<string>('')
     const [error, setError] = useState<string | null>(null)
+    // No bank account can receive this link's amount: the confirm step offers the other claim methods, not Retry.
+    const [isAmountRefused, setIsAmountRefused] = useState(false)
     const formRef = useRef<{ handleSubmit: () => void }>(null)
     const [isProcessingKycSuccess, setIsProcessingKycSuccess] = useState(false)
     const [_offrampData, setOfframpData] = useState<TCreateOfframpResponse | null>(null)
@@ -261,6 +263,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     const handleCreateOfframpAndClaim = async (account: BankAccountWithId) => {
         try {
             setError(null)
+            setIsAmountRefused(false)
 
             // for logged-in users, check bank-rail readiness before proceeding
             const isGuestFlow = bankClaimType === BankClaimType.GuestBankClaim
@@ -340,10 +343,6 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                         }),
                 }
                 offrampResponse = await createOfframpForGuest(guestRequest)
-                if (offrampResponse.error || !offrampResponse.data) {
-                    setError(guestClaimError(offrampResponse))
-                    return
-                }
             } else {
                 const userForOfframp = user?.user
                 if (!userForOfframp) throw new Error('Failed to get user info')
@@ -369,7 +368,9 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
             // the API switched the account off: refetch so the saved list drops it
             if (offrampResponse.code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE) void fetchUser()
             // a link's amount is fixed, so "try another amount" does not help here
-            if (offrampResponse.code === API_ERROR_CODES.BANK_PAYOUT_AMOUNT_REFUSED) {
+            const amountRefused = offrampResponse.code === API_ERROR_CODES.BANK_PAYOUT_AMOUNT_REFUSED
+            setIsAmountRefused(amountRefused)
+            if (amountRefused || (isGuestFlow && (offrampResponse.error || !offrampResponse.data))) {
                 setError(guestClaimError(offrampResponse))
                 return
             }
@@ -709,6 +710,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                                 )
                                 setError(null)
                             }}
+                            onOtherMethod={isAmountRefused ? () => setClaimBankFlowStep(null) : undefined}
                             isProcessing={isLoading}
                             error={error}
                             bankDetails={localBankDetails}
