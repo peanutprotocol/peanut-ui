@@ -261,22 +261,29 @@ export function findSavedBankAccount(
     )
 }
 
-const comparableName = (name: string | null | undefined) => (name ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
+/** Two names that read the same compare equal, whichever keyboard typed them. */
+const comparableName = (name: string | null | undefined) =>
+    (name ?? '')
+        .normalize('NFKC')
+        .replace(/[\u2018\u2019\u02bc]/g, "'")
+        .replace(/[\u201c\u201d]/g, '"')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase()
 
 /**
- * Is this account saved under another owner name than the one typed?
+ * Does a payout to this account go out under the name the user typed?
  *
  * The provider keeps one account per number: adding the number again under
  * another name answers with the saved account and its old name (sandbox,
- * 21 Dec 2026), so a payment would go out under a name the user did not type.
- * An account saved without a name says nothing, so it answers no.
+ * 21 Dec 2026). An account saved without a name answers no: nobody can tell
+ * which name the bank would get.
  */
-export function hasAnotherOwnerName(
+export function isSavedUnderName(
     account: { details?: { accountOwnerName?: string | null } | null },
     ownerName: string
 ): boolean {
-    const saved = comparableName(account.details?.accountOwnerName)
-    return saved !== '' && saved !== comparableName(ownerName)
+    return comparableName(account.details?.accountOwnerName) === comparableName(ownerName)
 }
 
 /** Countries that reach the same corridor under more than one code. */

@@ -585,6 +585,16 @@ describe('cleanSensitiveHeaders — step-up proofs and Sumsub tokens (TASK-24812
         expect(event.contexts).toEqual({ requestHeaders: { 'x-step-up-token': '[REDACTED]' } })
     })
 
+    it('redacts the owner of a bank account, a company as much as a person (TASK-24177)', () => {
+        const event = {
+            extra: { payload: { accountOwnerName: { businessName: 'Acme' } }, details: { accountOwnerName: 'Acme' } },
+            contexts: { account: { business_name: 'Acme', type: 'us' } },
+        } as unknown as ErrorEvent
+        cleanSensitiveHeaders(event)
+        expect(JSON.stringify(event)).not.toContain('Acme')
+        expect(event.contexts?.account).toEqual({ business_name: '[REDACTED]', type: 'us' })
+    })
+
     it('drops every crumb that carries a Sumsub token, in the Sentry 8.55 console crumb shape', () => {
         const initConfig = { accessToken: '_act-jwt-eyJabc.def', email: 'a@b.co' }
         const event = {

@@ -27,8 +27,8 @@ import {
     corridorAcceptsAddressCountry,
     findSavedBankAccount,
     fixedAddressCountry,
-    hasAnotherOwnerName,
     isOwnerAddressCountryAccepted,
+    isSavedUnderName,
     usStreetLacksLeadingNumber,
     usStreetProblem,
     type BankCorridorField,
@@ -501,14 +501,14 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                 // Without a handler (claim flow) submission proceeds normally —
                 // the old behavior pushed a claim user into the withdraw flow,
                 // which dead-ended on its no-amount guard.
-                // A company typed under another name than the saved one goes to the
-                // API too: only the API's answer says which name the payout carries.
+                // A company goes to the API too unless the account is saved under
+                // that name: only the API's answer says which name the payout carries.
                 const companyName = isCompany ? (data.accountOwnerName ?? '').trim() : null
                 const existingAccount = findSavedBankAccount(savedAccounts, corridor, cleanedAccountNumber, data)
                 if (
                     existingAccount &&
                     onExistingAccount &&
-                    !(companyName && hasAnotherOwnerName(existingAccount, companyName))
+                    (!companyName || isSavedUnderName(existingAccount, companyName))
                 ) {
                     onExistingAccount(existingAccount)
                     return

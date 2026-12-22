@@ -1656,22 +1656,22 @@ describe('DynamicBankAccountForm — a company as the account owner', () => {
             delete SAVED_US_ACCOUNT.details.accountOwnerName
         })
 
-        it.each(['ACME  Trading LLC', undefined])('saved as "%s": reuses it', async (savedName) => {
-            SAVED_US_ACCOUNT.details.accountOwnerName = savedName
+        it('saved under the same name: reuses it', async () => {
+            SAVED_US_ACCOUNT.details.accountOwnerName = 'ACME  Trading LLC'
             const { onSuccess, onExistingAccount } = await payCompany()
             expect(onExistingAccount).toHaveBeenCalledWith(SAVED_US_ACCOUNT)
             expect(onSuccess).not.toHaveBeenCalled()
         })
 
-        it('saved under another name: the API decides, not the old name', async () => {
-            SAVED_US_ACCOUNT.details.accountOwnerName = 'Acme Acme'
+        it.each(['Acme Acme', undefined])('saved as "%s": the API decides which name it carries', async (savedName) => {
+            SAVED_US_ACCOUNT.details.accountOwnerName = savedName
             const { onSuccess, onExistingAccount } = await payCompany()
             expect(onExistingAccount).not.toHaveBeenCalled()
             expect(payloadOf(onSuccess).accountOwnerName).toEqual({ businessName: 'Acme Trading LLC' })
         })
     })
 
-    it('the name is not captured, not reported, and not in the URL', async () => {
+    it('the name is not in the URL', async () => {
         const onSuccess = jest.fn(async () => ({}))
         const ref = renderCorridor('SEPA', onSuccess)
         await pickOwner('Company')
@@ -1679,8 +1679,6 @@ describe('DynamicBankAccountForm — a company as the account owner', () => {
         await submit(ref)
         await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
 
-        const reported = [mockPosthogCapture, mockSentryCapture, mockSentryBreadcrumb].flatMap((fn) => fn.mock.calls)
-        expect(JSON.stringify(reported)).not.toContain('Acme')
         expect(window.location.search).not.toContain('Acme')
     })
 })

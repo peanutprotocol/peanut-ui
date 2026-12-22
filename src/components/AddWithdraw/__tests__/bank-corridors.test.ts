@@ -9,6 +9,7 @@ import {
     fixedAddressCountry,
     hasBridgeBankCorridor,
     isOwnerAddressCountryAccepted,
+    isSavedUnderName,
     usStreetLacksLeadingNumber,
     usStreetProblem,
 } from '../bank-corridors'
@@ -402,5 +403,29 @@ describe('which saved account typed bank details name (TASK-23891)', () => {
                 phoneNumber: '+573001234567',
             })
         ).toBeUndefined()
+    })
+})
+
+describe('isSavedUnderName (TASK-24177)', () => {
+    const savedAs = (accountOwnerName?: string | null) => ({ details: { accountOwnerName } })
+
+    it.each([
+        ['case and spacing', 'ACME  Trading LLC ', 'Acme Trading LLC'],
+        ['a curly apostrophe', "Acme's Ltd", 'Acme\u2019s Ltd'],
+        ['curly quotes', 'OOO "Acme"', 'OOO \u201cAcme\u201d'],
+        ['an accent typed as a separate mark', 'M\u00fcller GmbH', 'Mu\u0308ller GmbH'],
+        ['full-width brackets', 'Acme (HK) Ltd', 'Acme \uff08HK\uff09 Ltd'],
+    ])('takes two names that read the same as one: %s', (_, saved, typed) => {
+        expect(isSavedUnderName(savedAs(saved), typed)).toBe(true)
+        expect(isSavedUnderName(savedAs(typed), saved)).toBe(true)
+    })
+
+    it.each([
+        ['a typo', 'Acme Tradng LLC', 'Acme Trading LLC'],
+        ['a missing accent', 'Muller GmbH', 'M\u00fcller GmbH'],
+        ['no saved name', '', 'Acme'],
+        ['an unknown saved name', undefined, 'Acme'],
+    ])('never takes another name for the typed one: %s', (_, saved, typed) => {
+        expect(isSavedUnderName(savedAs(saved), typed)).toBe(false)
     })
 })

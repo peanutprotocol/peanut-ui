@@ -37,8 +37,8 @@ import { type Account } from '@/interfaces/interfaces'
 import { getCountryCodeForWithdraw } from '@/utils/withdraw.utils'
 import { accountOwnerNameOf } from '@/utils/guest-claim.utils'
 import {
-    hasAnotherOwnerName,
     hasBridgeBankCorridor,
+    isSavedUnderName,
     SEPA_DESTINATION,
     SEPA_PATH,
 } from '@/components/AddWithdraw/bank-corridors'
@@ -461,8 +461,13 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
             return { error: tAddMoney('errors.bankAccountFailed') }
         }
         const { businessName } = payload.accountOwnerName
-        if (businessName && hasAnotherOwnerName(result.data, businessName)) {
-            return { error: t('bankForm.companySavedOtherName') }
+        if (businessName && !isSavedUnderName(result.data, businessName)) {
+            const savedName = result.data.details?.accountOwnerName?.trim()
+            return {
+                error: savedName
+                    ? t('bankForm.companySavedOtherName', { name: savedName })
+                    : tAddMoney('errors.bankAccountFailed'),
+            }
         }
         if (flow === 'withdraw') kycDraft?.clear()
 

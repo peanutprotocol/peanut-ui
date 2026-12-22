@@ -519,7 +519,11 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                     }
                     setLocalBankDetails(bankDetails)
                     setBankDetails(bankDetails)
-                    setReceiverFullName(`${bankDetails.firstName} ${bankDetails.lastName}`)
+                    // A number saved before keeps its saved owner, whatever name was typed here.
+                    setReceiverFullName(
+                        addBankAccountResponse.data.details.accountOwnerName ||
+                            `${bankDetails.firstName} ${bankDetails.lastName}`
+                    )
                     setClaimBankFlowStep(ClaimBankFlowStep.BankConfirmClaim)
                 } else {
                     return { error: t('bank.processAccountFailed') }
@@ -608,7 +612,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                     onPrev={() => setClaimBankFlowStep(null)}
                     savedAccounts={savedAccounts}
                     onAccountClick={async (account) => {
-                        // for saved accounts, use the user's full name (these are assumed to be user's own accounts)
+                        // A saved account can belong to someone else or to a company. `name` below holds its owner.
                         const fullNameToUse = user?.user.fullName || ''
                         const [firstName, ...lastNameParts] = fullNameToUse.split(' ')
                         const lastName = lastNameParts.join(' ')
@@ -643,7 +647,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                         if (resolvedCountry) setSelectedCountry(resolvedCountry)
 
                         if (bankClaimType !== BankClaimType.GuestBankClaim && user?.user) {
-                            setReceiverFullName(user.user.fullName ?? '')
+                            setReceiverFullName(bankDetails.name)
                         }
 
                         setClaimBankFlowStep(ClaimBankFlowStep.BankConfirmClaim)

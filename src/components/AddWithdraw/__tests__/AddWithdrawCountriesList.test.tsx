@@ -721,6 +721,9 @@ describe('AddWithdrawCountriesList — new-account submit hand-off (Chip round 1
     })
 
     it('a company account the refetch does not show yet carries the company name to the review', async () => {
+        ;(addBankAccount as jest.Mock).mockResolvedValue({
+            data: { ...newAccount, details: { accountOwnerName: 'Acme' } },
+        })
         mockFetchUser.mockResolvedValue(fetchedProfile([]))
         render(<AddWithdrawCountriesList flow="withdraw" />)
 
@@ -730,14 +733,17 @@ describe('AddWithdrawCountriesList — new-account submit hand-off (Chip round 1
         )
     })
 
-    it('a number already saved under another name: says so, and never pays under the old name', async () => {
+    it.each([
+        ['under another name', 'Acme Acme', /already saved as Acme Acme/],
+        ['without a name', '', /try again or contact support/],
+    ])('a number already saved %s: says so, and never pays under a name nobody typed', async (_, name, message) => {
         // the provider keeps one account per number, so the API answers with the saved one
-        const saved = { ...newAccount, details: { accountOwnerName: 'Acme Acme' } }
+        const saved = { ...newAccount, details: { accountOwnerName: name } }
         ;(addBankAccount as jest.Mock).mockResolvedValue({ data: saved })
         mockFetchUser.mockResolvedValue(fetchedProfile([saved]))
         render(<AddWithdrawCountriesList flow="withdraw" />)
 
-        expect((await submitForm(companyPayload))?.error).toMatch(/already saved under another name/)
+        expect((await submitForm(companyPayload))?.error).toMatch(message)
         expect(mockSetSelectedBankAccount).not.toHaveBeenCalled()
         expect(mockPush).not.toHaveBeenCalled()
     })

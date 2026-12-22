@@ -2673,7 +2673,7 @@
             "companyNameHelper": "A razão social exata da conta bancária.",
             "companyNameShort": "Use pelo menos {min} caracteres, por exemplo com Inc. ou LLC.",
             "companyNameLong": "Use {max} caracteres ou menos. Abrevie as palavras longas.",
-            "companySavedOtherName": "Esta conta já está salva com outro nome. Para mudar o nome, fale com o suporte.",
+            "companySavedOtherName": "Esta conta já está salva como {name}. Digite esse nome para usá-la ou fale com o suporte para mudá-lo.",
             "companyUnavailable": "Aqui só podemos pagar a conta de uma pessoa, não a de uma empresa.",
             "email": "E-mail",
             "emailRequired": "O email é obrigatório",

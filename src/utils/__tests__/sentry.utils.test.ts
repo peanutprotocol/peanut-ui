@@ -926,6 +926,43 @@ describe('the step-up proof never reaches Sentry (TASK-24812)', () => {
     })
 })
 
+describe('the owner of a bank account never reaches Sentry (TASK-24177)', () => {
+    it.each([
+        ['a company', { businessName: 'Acme Trading LLC' }],
+        ['a person', { firstName: 'Ada', lastName: 'Lovelace' }],
+    ])('a refused add of the account of %s is reported without the name', async (_, accountOwnerName) => {
+        jest.clearAllMocks()
+        jest.spyOn(console, 'info').mockImplementation(() => {})
+        const refusal = {
+            error: 'Some of your bank details could not be validated.',
+            accountOwnerName: 'Acme Lovelace',
+        }
+        global.fetch = jest.fn().mockResolvedValue({
+            ok: false,
+            status: 422,
+            clone: () => ({ json: () => Promise.resolve(refusal), text: () => Promise.resolve('') }),
+        } as unknown as Response)
+
+        await fetchWithSentry('https://api.peanut.me/users/accounts', {
+            method: 'POST',
+            body: JSON.stringify({ accountType: 'us', accountOwnerName }),
+        })
+
+        const { calls } = (Sentry.captureMessage as jest.Mock).mock
+        expect(calls).toHaveLength(1)
+        expect(calls[0][1].extra.requestBody).toContain('"accountType":"us"')
+        expect(JSON.stringify(calls)).not.toMatch(/Acme|Ada|Lovelace/)
+    })
+
+    it('hides the company name wherever it is nested', () => {
+        expect(scrubObject({ owner: { businessName: 'Acme' }, business_name: 'Acme', bankName: 'Test Bank' })).toEqual({
+            owner: { businessName: '[REDACTED]' },
+            business_name: '[REDACTED]',
+            bankName: 'Test Bank',
+        })
+    })
+})
+
 describe('Manteca limit-increase PII redaction in Sentry (CG3)', () => {
     it('redacts request and response bodies for /users/manteca/limit-increase and scrubs comment fields', () => {
         expect(

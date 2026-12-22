@@ -2673,7 +2673,7 @@
             "companyNameHelper": "银行账户上登记的公司法定全称。",
             "companyNameShort": "请至少输入 {min} 个字符，例如加上 Inc. 或 LLC。",
             "companyNameLong": "不能超过 {max} 个字符。请缩写较长的词。",
-            "companySavedOtherName": "此账户已用其他名称保存。如需更改名称，请联系客服。",
+            "companySavedOtherName": "此账户已保存为“{name}”。输入该名称即可使用；如需更改，请联系客服。",
             "companyUnavailable": "此处只能向个人账户付款，不能向公司账户付款。",
             "email": "电子邮箱",
             "emailRequired": "电子邮箱为必填项",
