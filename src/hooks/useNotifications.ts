@@ -533,7 +533,9 @@ async function refreshPermissionState() {
     if (typeof window === 'undefined') return
     try {
         const adapter = await getOneSignalAdapter()
-        setState({ permissionState: await adapter.getPermission() })
+        const permission = await adapter.getPermission()
+        // as in evaluateVisibility: a late 'default' never replaces the answer the OS dialog just returned
+        if (permission !== 'default') setState({ permissionState: permission })
         await evaluateVisibility()
     } catch {
         // adapter unavailable (e.g. SDK blocked) — leave state as-is

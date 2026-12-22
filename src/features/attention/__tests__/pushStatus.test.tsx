@@ -204,4 +204,10 @@ it('keeps a grant the OS dialog returned while the SDK still reads it as unanswe
         await view.result.current.requestPermission()
     })
     expect(view.result.current.permissionState).toBe('granted')
+
+    // every screen that asks then calls this, which reads the SDK again
+    await act(async () => {
+        await view.result.current.afterPermissionAttempt()
+    })
+    expect(view.result.current.permissionState).toBe('granted')
 })
