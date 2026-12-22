@@ -110,7 +110,7 @@ export async function QrArgentinaLanding() {
                 </div>
             </Band>
 
-            <StarLpFaq items={FAQ} />
+            <StarLpFaq items={FAQ} inLanguage="en" />
             <TrustBand text={STAR_LP_TRUST_LINE} />
             <StarLpMarquee between={['black', 'pink']} ground="sky" words={TRUST_SEAM} />
             <QrArgentinaClose />

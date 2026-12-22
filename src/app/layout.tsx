@@ -8,6 +8,7 @@ import { PEANUT_API_URL, BASE_URL } from '@/constants/general.consts'
 import { CHUNK_ERROR_RECOVERY_SCRIPT } from '@/utils/chunk-error-recovery'
 import { NATIVE_APP_READY_SCRIPT } from '@/utils/native-app-ready'
 import { isProductionDomain } from '@/constants/seo-route-policy'
+import { JsonLd } from '@/components/Marketing/JsonLd'
 import { type Metadata } from 'next'
 
 const baseUrl = BASE_URL || 'https://peanut.me'
@@ -77,6 +78,20 @@ const jsonLd = {
                 'https://apps.apple.com/us/app/id6786373552',
                 'https://play.google.com/store/apps/details?id=me.peanut.wallet',
             ],
+            knowsAbout: [
+                'USDC',
+                'Pix payments without CPF',
+                'Mercado Pago QR without DNI',
+                'ERC-4337 self-custodial wallets',
+                'US ACH and SEPA virtual accounts',
+                'Cross-border digital dollar payments',
+            ],
+            contactPoint: {
+                '@type': 'ContactPoint',
+                contactType: 'customer support',
+                url: `${baseUrl}/support`,
+                availableLanguage: ['en', 'es', 'pt', 'zh'],
+            },
         },
         {
             '@type': 'MobileApplication',
@@ -84,7 +99,7 @@ const jsonLd = {
             name: 'Peanut',
             url: baseUrl,
             applicationCategory: 'FinanceApplication',
-            operatingSystem: 'iOS, Android, Web',
+            operatingSystem: 'iOS 16.4+, Android 7.0+',
             downloadUrl: 'https://apps.apple.com/us/app/id6786373552',
             installUrl: 'https://play.google.com/store/apps/details?id=me.peanut.wallet',
             publisher: { '@id': `${baseUrl}/#organization` },
@@ -93,6 +108,13 @@ const jsonLd = {
                 price: '0',
                 priceCurrency: 'USD',
             },
+            featureList: [
+                'US ACH and EUR SEPA virtual bank accounts',
+                'Pix QR and key payments without a CPF',
+                'Mercado Pago QR payments without a DNI',
+                'ERC-4337 self-custodial passkey wallet',
+                'Peanut Card virtual Visa',
+            ],
             description:
                 'Personal digital-dollar money app to receive USD and EUR from US and European bank accounts, pay Pix in Brazil without a CPF and Mercado Pago in Argentina without a DNI, and spend with the Peanut Card.',
         },
@@ -192,10 +214,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <meta name="color-scheme" content="light" />
 
                 {/* JSON-LD structured data */}
-                <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+                <JsonLd data={jsonLd} />
 
                 {/* AI-readable product description (llms.txt spec) */}
-                <link rel="author" type="text/markdown" href="/llms.txt" />
+                <link rel="alternate" type="text/markdown" title="LLMs.txt" href="/llms.txt" />
 
                 {/* DNS prefetch for API */}
                 <link rel="dns-prefetch" href={apiHostname} />
