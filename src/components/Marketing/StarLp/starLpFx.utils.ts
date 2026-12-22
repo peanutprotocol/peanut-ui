@@ -8,8 +8,8 @@ export const STAR_LP_FX_LAST_KNOWN_MAX_AGE_MS = 12 * 60 * 60 * 1000
 /**
  * How old the quote is at `nowMs`, measured from the older of the backend's two
  * stamps (`effectiveAt`, when the provider observed it, and `generatedAt`). Both
- * come from the backend, so the visitor's device clock never moves a quote
- * between tiers; `nowMs` is the server's clock at render.
+ * come from the backend. `nowMs` is the server's clock at render; in the browser
+ * it is the visitor's, which may only lower a tier (agedStarLpFxReading).
  */
 export function starLpFxQuoteAgeMs(quote: StarLpFxRate, nowMs: number): number {
     return nowMs - Math.min(Date.parse(quote.effectiveAt), Date.parse(quote.fetchedAt))
@@ -23,4 +23,12 @@ export function starLpFxReading(quote: StarLpFxRate | null, nowMs: number): Star
     if (age <= STAR_LP_FX_LIVE_MAX_AGE_MS) return { tier: 'live', quote }
     if (age <= STAR_LP_FX_LAST_KNOWN_MAX_AGE_MS) return { tier: 'lastKnown', quote }
     return { tier: 'none', quote: null }
+}
+
+const TIER_RANK = { none: 0, lastKnown: 1, live: 2 } as const
+
+/** The server's reading at a later `nowMs`: a lower tier once the quote has aged, never a higher one. */
+export function agedStarLpFxReading(reading: StarLpFxReading, nowMs: number): StarLpFxReading {
+    const aged = starLpFxReading(reading.quote, nowMs)
+    return TIER_RANK[aged.tier] < TIER_RANK[reading.tier] ? aged : reading
 }

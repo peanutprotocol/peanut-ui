@@ -222,6 +222,7 @@ import { QrPayFlowProvider, useQrPayFlow } from '../QrPayFlowContext'
 import { QrPayPage } from '../QrPayPage'
 import { getCurrencyPrice } from '@/app/actions/currency'
 import { convertDecimalAmount } from '@/lib/money'
+import { ApiError } from '@/services/api-error'
 import { SpendRecoveryQuoteReviewError } from '@/hooks/wallet/signSpendRetry'
 import type { QrPayFlowSurface } from '../useQrPayFlow'
 
@@ -716,6 +717,27 @@ describe('Pay on a locked amount', () => {
         expectNoSuccessReported()
     })
 
+    test('a refused card withdrawal signature is failed, names the reason and leaves Pay usable', async () => {
+        mockResolveSpendStrategy.mockResolvedValue({ strategy: 'collateral-only', smartBalance: 0n })
+        mockPrepareWithdrawal.mockResolvedValue({ ...RAIN_PREP, directTransfer: true })
+        mockMantecaApi.completeQrPaymentWithSignedTx.mockRejectedValueOnce(
+            new ApiError('refused', { status: 400, code: 'WITHDRAWAL_SIGNATURE_REJECTED' })
+        )
+        renderFlow()
+        await waitForLockedForm()
+        await waitForWarmup()
+        await pay()
+
+        expect(stageOutline().slice(-1)).toEqual([['attempt_finished', 'failed']])
+        expectNoSuccessReported()
+        expect(surface?.errorMessage).toBe('Card authorization failed. No money moved. Try again or contact support.')
+        expect(surface?.isBlockingError).toBe(false)
+
+        await pay()
+        expect(mockMantecaApi.completeQrPaymentWithSignedTx).toHaveBeenCalledTimes(2)
+        expect(surface?.isSuccess).toBe(true)
+    })
+
     test('a transport failure after the request left: no response stage at all, outcome unknown', async () => {
         const timeout = new Error('timed out')
         timeout.name = 'ConnectionTimeoutError'
@@ -820,6 +842,65 @@ describe('open-amount QR (no lock until Pay)', () => {
         ])
         expect(fakeClient.account.signUserOperation).not.toHaveBeenCalled()
         expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
+    })
+})
+
+describe('fund-origin refusal', () => {
+    const refusal = (fundOrigin?: { allOperationsBlocked: boolean; canRequestLimitIncrease: boolean }) =>
+        new ApiError('MANTECA_FUND_ORIGIN_REQUIRED', {
+            status: 422,
+            code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+            ...(fundOrigin ? { fundOrigin } : {}),
+        })
+    const { mantecaFundOriginRequired, providerRejected } = en.errors
+    const uploadCopy = en.limits.increaseDrawer.allOperationsBlockedError
+
+    test.each([
+        [{ allOperationsBlocked: false, canRequestLimitIncrease: false }, mantecaFundOriginRequired, false],
+        [{ allOperationsBlocked: true, canRequestLimitIncrease: false }, providerRejected, false],
+        [{ allOperationsBlocked: true, canRequestLimitIncrease: true }, uploadCopy, true],
+        // an answer without the metadata offers no upload it cannot promise
+        [undefined, providerRejected, false],
+    ])('at scan, %j', async (fundOrigin, copy, offersUpload) => {
+        mockMantecaApi.initiateQrPayment.mockRejectedValue(refusal(fundOrigin))
+        renderFlow()
+
+        await waitFor(() => expect(surface?.errorInitiatingPayment).toBe(copy))
+        expect(surface?.initErrorNeedsSupport).toBe(true)
+        expect(surface?.fundOriginLimitIncrease?.canRequestLimitIncrease).toBe(offersUpload)
+    })
+
+    const payTypedAmount = async (fundOrigin?: Parameters<typeof refusal>[0]) => {
+        mockMantecaApi.initiateQrPayment.mockResolvedValueOnce(lockFixture({ code: '', paymentAgainstAmount: '0' }))
+        renderFlow()
+        await waitFor(() => expect(surface?.paymentLock).not.toBeNull())
+        await act(async () => surface!.handleCurrencyAmountChange('5000'))
+        await waitFor(() => expect(surface?.currencyAmount).toBe('5000'))
+        mockMantecaApi.initiateQrPayment.mockRejectedValueOnce(refusal(fundOrigin))
+        await pay()
+    }
+
+    test('a refused typed amount keeps Pay open, and a smaller one clears the message and the upload offer', async () => {
+        await payTypedAmount({ allOperationsBlocked: false, canRequestLimitIncrease: true })
+        expect(surface?.errorMessage).toBe(mantecaFundOriginRequired)
+        expect(surface?.isBlockingError).toBe(false)
+        expect(surface?.fundOriginLimitIncrease).not.toBeNull()
+
+        await act(async () => surface!.handleCurrencyAmountChange('1000'))
+        expect(surface?.errorMessage).toBeNull()
+        expect(surface?.fundOriginLimitIncrease).toBeNull()
+        expect(fakeClient.account.signUserOperation).not.toHaveBeenCalled()
+    })
+
+    test.each([
+        [{ allOperationsBlocked: true, canRequestLimitIncrease: false }, providerRejected, false],
+        [{ allOperationsBlocked: true, canRequestLimitIncrease: true }, uploadCopy, true],
+        [undefined, providerRejected, false],
+    ])('a refused account stops Pay for any typed amount, %j', async (fundOrigin, copy, offersUpload) => {
+        await payTypedAmount(fundOrigin)
+        expect(surface?.errorMessage).toBe(copy)
+        expect(surface?.isBlockingError).toBe(true)
+        expect(surface?.fundOriginLimitIncrease?.canRequestLimitIncrease).toBe(offersUpload)
     })
 })
 

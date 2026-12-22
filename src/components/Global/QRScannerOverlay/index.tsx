@@ -38,6 +38,7 @@ const qrRedirectLookupDecoder = customDecoder<{ claimed?: boolean; redirectUrl?:
 )
 import { pixKeyToQrPayUrl } from '@/utils/pix.utils'
 import { extractPaymentValue } from '@/utils/clipboard-extract.utils'
+import { sanitizeRedirectURL } from '@/utils/cookie-url.utils'
 import { recipientPayUrl, qrClaimUrl, deepLinkToNativePath } from '@/utils/native-routes'
 import { qrTelemetry, reportQrScanError } from '@/components/Global/QRScanner/utils'
 import { stashScannedDestination, withdrawScanEntryUrl, withdrawTokenForRequest } from '@/features/withdraw/destination'
@@ -325,6 +326,13 @@ export default function QRScannerOverlay() {
                         // opened from a notification or an App Link.
                         redirectUrl = deepLinkToNativePath(path) ?? path
                     }
+
+                    const safePath = sanitizeRedirectURL(redirectUrl)
+                    if (!safePath) {
+                        showModal(EModalType.UNRECOGNIZED)
+                        return { success: true }
+                    }
+                    redirectUrl = safePath
                 }
                 break
             case EQrType.EVM_ADDRESS: {

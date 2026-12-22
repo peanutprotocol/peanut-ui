@@ -9,6 +9,9 @@ import { fetchPreviewBadge } from '@/components/og/preview-badge'
 
 export const dynamic = 'force-dynamic'
 
+const JOIN_DESCRIPTION =
+    'Join Peanut to send and receive money instantly, shop with merchants, and move funds across borders.'
+
 async function getInviteCodeData(inviteCode: string) {
     if (!inviteCode) return null
 
@@ -19,6 +22,7 @@ async function getInviteCodeData(inviteCode: string) {
     if (response.data?.success && response.data.onboardingResolved) {
         return {
             username: response.data.username,
+            isSystemInvite: response.data.isSystemInvite,
         }
     }
 
@@ -45,7 +49,11 @@ export async function generateMetadata({
 
     let description = 'Invalid invite link'
 
-    if (inviteCodeData) {
+    if (inviteCodeData?.isSystemInvite) {
+        // the company account's code: links on our own pages carry it, and no person invited the reader
+        title = 'Get the Peanut app'
+        description = JOIN_DESCRIPTION
+    } else if (inviteCodeData) {
         const badgeParam = resolvedSearchParams[SHARED_BADGE_PARAM]
         const sharedBadge = await fetchPreviewBadge(
             inviteCodeData.username,
@@ -54,8 +62,7 @@ export async function generateMetadata({
         title = sharedBadge
             ? `${inviteCodeData.username} earned the ${sharedBadge.name} badge on Peanut`
             : `${inviteCodeData.username} invited you to join Peanut`
-        description =
-            'Join Peanut to send and receive money instantly, shop with merchants, and move funds across borders.'
+        description = JOIN_DESCRIPTION
 
         if (!siteUrl) {
             console.error('Error: Unable to determine site origin')

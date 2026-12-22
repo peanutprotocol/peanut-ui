@@ -12,12 +12,14 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Profile/AvatarWithBadge', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Provider/ProviderHelp', () => ({ ProviderHelp: () => null }))
-// the real button runs onClick on the tap, before the share sheet or the clipboard
-jest.mock('@/components/Global/ShareButton', () => ({
-    __esModule: true,
-    default: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => (
-        <button onClick={onClick}>{children}</button>
-    ),
+jest.mock('@/components/0_Bruddle/Toast', () => ({
+    useToast: () => ({ success: jest.fn(), error: jest.fn() }),
+}))
+jest.mock('@/utils/clipboard.utils', () => ({
+    copyTextToClipboard: jest.fn().mockResolvedValue(true),
+}))
+jest.mock('@/components/Global/ShareButton/useShareAction', () => ({
+    useShareAction: () => jest.fn().mockResolvedValue(undefined),
 }))
 // the real control runs onCopy once the text reached the clipboard
 jest.mock('@/components/Global/CopyToClipboard', () => ({
@@ -57,12 +59,14 @@ describe('what the user did with the peso transfer details', () => {
         )
         expect(captured()).toEqual([])
 
+        fireEvent.click(screen.getByRole('button', { name: 'copy 10000,00' }))
         fireEvent.click(screen.getByRole('button', { name: `copy ${CVU}` }))
         fireEvent.click(screen.getByRole('button', { name: `copy ${ALIAS}` }))
         fireEvent.click(screen.getByRole('button', { name: 'Share details' }))
         fireEvent.click(screen.getByRole('button', { name: "I've sent the transfer" }))
 
         expect(captured()).toEqual([
+            ['deposit_details_copied', { ...base, field: 'amount' }],
             ['deposit_details_copied', { ...base, field: 'cvu' }],
             ['deposit_details_copied', { ...base, field: 'alias' }],
             ['deposit_details_shared', base],
@@ -87,6 +91,25 @@ describe('what the user did with the peso transfer details', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Start a new deposit' }))
         expect(captured()[1]).toEqual(['deposit_restart_tapped', base])
         expect(onStartOver).toHaveBeenCalledTimes(1)
+    })
+
+    it('copies ARS amounts with a decimal comma and no thousands separator for Argentine bank apps', () => {
+        const decimalOrder = {
+            ...order,
+            stages: {
+                ...order.stages,
+                '1': { ...order.stages['1'], thresholdAmount: '1777.34', asset: 'ARS' },
+            },
+        } as unknown as MantecaDepositResponseData
+        renderWithIntl(
+            <MantecaDepositShareDetails
+                depositDetails={decimalOrder}
+                arsStatus="pending"
+                onBack={jest.fn()}
+                onDone={jest.fn()}
+            />
+        )
+        expect(screen.getByRole('button', { name: 'copy 1777,34' })).toBeInTheDocument()
     })
 
     it('a failed order is not reported as expired', () => {

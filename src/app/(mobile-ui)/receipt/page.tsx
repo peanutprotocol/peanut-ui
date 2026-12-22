@@ -9,7 +9,9 @@ import { TransactionDetailsReceipt } from '@/components/TransactionDetails/Trans
 import { ReceiptUnavailable } from '@/components/TransactionDetails/ReceiptUnavailable'
 import { mapTransactionDataForDrawer } from '@/components/TransactionDetails/transactionTransformer'
 import { resolveReceiptKind } from '@/components/TransactionDetails/strategies/registry'
+import { useAuth } from '@/context/authContext'
 import { useHistoryEntry } from '@/hooks/useHistoryEntry'
+import { withOwnSendLinkOnly } from '@/utils/history.utils'
 
 // Client twin of the web /receipt/[entryId] page. That one is a server component
 // and is stripped from the static export (scripts/native-build.js), so a receipt
@@ -17,6 +19,7 @@ import { useHistoryEntry } from '@/hooks/useHistoryEntry'
 // deepLinkToNativePath maps /receipt/<id>?kind=X onto this route's query params.
 export default function NativeReceiptPage() {
     const searchParams = useSearchParams()
+    const { userId } = useAuth()
     const entryId = searchParams.get('id')
     const kind = resolveReceiptKind(searchParams.get('kind') ?? undefined, searchParams.get('t') ?? undefined)
 
@@ -61,8 +64,12 @@ export default function NativeReceiptPage() {
                     </div>
                 ) : (
                     <TransactionDetailsReceipt
+                        // only the query changes between two receipts, so without a key
+                        // the next one would open with the last one's "Cancelled"
+                        key={entryId}
                         className="my-auto w-full"
-                        transaction={mapTransactionDataForDrawer(entry).transactionDetails}
+                        transaction={mapTransactionDataForDrawer(withOwnSendLinkOnly(entry, userId)).transactionDetails}
+                        isLinkLookupPending={!userId}
                     />
                 )}
             </div>

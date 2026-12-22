@@ -793,6 +793,14 @@ export const SETUP_REDESIGN_SURFACES: Record<string, SurfaceMeta> = {
         name: 'Sign-up redesign: 03 Passkey, pre-check found no password manager',
         path: 'Setup/redesign/Passkey/PasskeyScreenView.tsx',
     },
+    'setup-redesign-passkey-failed-android': {
+        name: 'Sign-up redesign: 03 Passkey, Android could not set one up',
+        path: 'Setup/redesign/Passkey/PasskeyScreenView.tsx',
+    },
+    'setup-redesign-passkey-cannot-create-other': {
+        name: 'Sign-up redesign: 03 Passkey, password manager refused on Android web',
+        path: 'Setup/redesign/Passkey/PasskeyScreenView.tsx',
+    },
     'setup-redesign-passkey-login-recovery': {
         name: 'Sign-up redesign: 03 Passkey, Log in found no passkey',
         path: 'Setup/redesign/Passkey/PasskeyScreenView.tsx',

@@ -60,10 +60,12 @@ export interface OnboardingState {
  */
 export function holdsMoney(
     walletBalance: bigint | string | number | null | undefined,
-    cardBalance: { spendingPower?: number | null } | null | undefined
+    cardBalance: { spendingPower?: number | null; inTransitToCollateralCents?: number } | null | undefined
 ): boolean {
     if (walletBalance != null && Number(walletBalance) > 0) return true
-    return computeAvailableSpendable(0n, cardBalance?.spendingPower) > 0n
+    // money on its way to the card is held too, or "Add money" reopens for a few seconds
+    const cardCents = (cardBalance?.spendingPower ?? 0) + (cardBalance?.inTransitToCollateralCents ?? 0)
+    return computeAvailableSpendable(0n, cardCents) > 0n
 }
 
 /**

@@ -8,6 +8,7 @@ import { LOCALE_META } from '@/i18n/localeMeta'
 import { toAppLocale } from '@/i18n/localeBridge'
 import { persistLocale } from '@/i18n/app/locale-store'
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from '@/i18n/types'
+import { isToolLocale, isToolSlug, toolPath } from '@/lib/seo/tools'
 import { CARD_SURFACE } from '@/components/0_Bruddle/Card'
 import { Icon } from '@/components/Global/Icons/Icon'
 
@@ -23,9 +24,19 @@ import { Icon } from '@/components/Global/Icons/Icon'
  */
 export function localeHref(pathname: string, target: Locale): string {
     const segments = pathname.split('/').filter(Boolean)
-    const rest = isValidLocale(segments[0] ?? '') ? segments.slice(1) : []
-    if (rest.length === 0) return target === DEFAULT_LOCALE ? '/lp' : `/${target}`
-    return `/${target}/${rest.join('/')}`
+    // English calculators live at /tools/{slug}; localized calculators live at /{locale}/tools/{slug}.
+    if (segments[0] === 'tools' && segments.length === 2 && isToolSlug(segments[1])) {
+        return isToolLocale(target) ? toolPath(segments[1], target) : `/${target}`
+    }
+    if (isValidLocale(segments[0] ?? '')) {
+        const rest = segments.slice(1)
+        if (rest[0] === 'tools' && rest.length === 2 && isToolSlug(rest[1])) {
+            return isToolLocale(target) ? toolPath(rest[1], target) : `/${target}`
+        }
+        if (rest.length === 0) return target === DEFAULT_LOCALE ? '/lp' : `/${target}`
+        return `/${target}/${rest.join('/')}`
+    }
+    return target === DEFAULT_LOCALE ? '/lp' : `/${target}`
 }
 
 // Fixed so the trigger keeps its size whichever language is selected. 176px

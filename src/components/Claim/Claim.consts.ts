@@ -74,8 +74,6 @@ export interface IClaimScreenProps {
     offrampForm: IOfframpForm
     setOfframpForm: (form: IOfframpForm) => void
     isOfframpPossible: boolean
-    userType: 'NEW' | 'EXISTING' | undefined
-    setUserType: (type: 'NEW' | 'EXISTING' | undefined) => void
     userId: string | undefined
     setUserId: (id: string | undefined) => void
     initialKYCStep: number
