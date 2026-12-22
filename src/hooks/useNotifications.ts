@@ -58,6 +58,8 @@ interface NotificationsState {
     isPushOptedIn: boolean
     sdkReady: boolean
     oneSignalInitialized: boolean
+    /** permission and opt-in were read at least once; until then they are guesses */
+    pushStatusRead: boolean
     showPermissionModal: boolean
     /** the moment that opened the pre-prompt; kept after it closes so the
      *  closing modal keeps its copy */
@@ -72,6 +74,7 @@ const INITIAL_STATE: NotificationsState = {
     isPushOptedIn: false,
     sdkReady: false,
     oneSignalInitialized: false,
+    pushStatusRead: false,
     showPermissionModal: false,
     promptTrigger: null,
     promptShownThisSession: false,
@@ -248,13 +251,19 @@ function isPushUnanswered({ permission, optedIn }: PushStatus): boolean {
     return permission === 'default' && !optedIn && state.permissionState !== 'denied'
 }
 
-// hide the pre-prompt once push is answered
+// store what the device already answered, and hide the pre-prompt once push is answered
 async function evaluateVisibility() {
     if (!state.sdkReady || !state.oneSignalInitialized) return
     const userId = currentExternalId
     const status = await readPushStatus()
     if (!status || currentExternalId !== userId) return
-    setState({ isPushOptedIn: status.optedIn })
+    // Native has no browser Notification API, so this read is how an earlier answer is learned. 'default' never
+    // replaces an answer: a grant the OS dialog just returned can reach the SDK late.
+    setState({
+        isPushOptedIn: status.optedIn,
+        pushStatusRead: true,
+        ...(status.permission !== 'default' && { permissionState: status.permission }),
+    })
     if (!isPushUnanswered(status) && (!heldContextualPromptUser || heldContextualPromptUser !== currentExternalId))
         setState({ showPermissionModal: false })
 }
@@ -687,5 +696,6 @@ export function useNotifications() {
         isRequestingPermission: snapshot.isRequestingPermission,
         refreshPermissionState,
         oneSignalInitialized: snapshot.oneSignalInitialized,
+        pushStatusRead: snapshot.pushStatusRead,
     }
 }

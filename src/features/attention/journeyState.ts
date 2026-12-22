@@ -391,6 +391,7 @@ export function useJourneyState(): JourneyState {
     const migrationOn = useHydrationSnapshot(downloadPromptAllowedByFixture, () => false)
     const {
         oneSignalInitialized,
+        pushStatusRead,
         isPermissionGranted,
         isPermissionDenied,
         isPushOptedIn,
@@ -621,7 +622,7 @@ export function useJourneyState(): JourneyState {
                     redirectDestination: fact('storedRedirect', () => getStoredRedirect()?.destination, undefined),
                     balanceUnits: balance,
                     migrationOn,
-                    pushReady: oneSignalInitialized,
+                    pushReady: oneSignalInitialized && pushStatusRead,
                     pushUnanswered: !isPermissionGranted && !isPermissionDenied && !isPushOptedIn,
                     pushPromptedThisSession: promptShownThisSession,
                     pushNotEnabled: !isPermissionGranted && !isPushOptedIn,
@@ -686,6 +687,7 @@ export function useJourneyState(): JourneyState {
             balance,
             migrationOn,
             oneSignalInitialized,
+            pushStatusRead,
             isPermissionGranted,
             isPermissionDenied,
             isPushOptedIn,
