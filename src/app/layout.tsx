@@ -8,7 +8,6 @@ import { PEANUT_API_URL, BASE_URL } from '@/constants/general.consts'
 import { CHUNK_ERROR_RECOVERY_SCRIPT } from '@/utils/chunk-error-recovery'
 import { NATIVE_APP_READY_SCRIPT } from '@/utils/native-app-ready'
 import { isProductionDomain } from '@/constants/seo-route-policy'
-import { JsonLd } from '@/components/Marketing/JsonLd'
 import { type Metadata } from 'next'
 
 const baseUrl = BASE_URL || 'https://peanut.me'
@@ -214,7 +213,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <meta name="color-scheme" content="light" />
 
                 {/* JSON-LD structured data */}
-                <JsonLd data={jsonLd} />
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+                />
 
                 {/* AI-readable product description (llms.txt spec) */}
                 <link rel="alternate" type="text/markdown" title="LLMs.txt" href="/llms.txt" />
