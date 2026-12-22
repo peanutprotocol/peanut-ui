@@ -67,6 +67,7 @@ export default function EnableAutoBalanceBanner({ onActed, onSnoozed, presentati
     // stuck card A never suppresses the prompt for a different card B that
     // legitimately needs its own setup later in the same session.
     const [dismissedFor, setDismissedFor] = useState<string | null>(null)
+    const [skippedOnCardPage, setSkippedOnCardPage] = useState(false)
     // Card id the last SUCCESSFUL grant (with a fresh overview) was tapped
     // for — keyed by identity so a later re-issued card never inherits the
     // stuck signal from an old card's grant.
@@ -159,7 +160,8 @@ export default function EnableAutoBalanceBanner({ onActed, onSnoozed, presentati
     // Escape hatch, shown once a grant has failed — or "succeeded" without
     // clearing the modal — so the user is never trapped behind this
     // non-dismissible modal. On the Card page it shows at once: the modal covers
-    // Freeze and PIN, which a user with a lost card needs first.
+    // Freeze and PIN, which a user with a lost card needs first. That skip holds for
+    // the Card page alone: a declined payment sends the user Home to finish the setup.
     const tertiaryCta: ActionModalTertiaryCta | undefined =
         errorForThisCard || stuckAfterSuccess || onCardPage
             ? {
@@ -167,13 +169,14 @@ export default function EnableAutoBalanceBanner({ onActed, onSnoozed, presentati
                   disabled: isGranting,
                   onClick: () => {
                       setDismissedFor(card?.id ?? null)
+                      setSkippedOnCardPage(onCardPage)
                       // the grant is re-prompted on the first card spend regardless
-                      onSnoozed(Date.now() + DAY_MS)
+                      if (!onCardPage) onSnoozed(Date.now() + DAY_MS)
                   },
               }
             : undefined
 
-    const dismissed = dismissedFor !== null && dismissedFor === (card?.id ?? null)
+    const dismissed = dismissedFor !== null && dismissedFor === (card?.id ?? null) && (!skippedOnCardPage || onCardPage)
 
     return (
         <AskShell

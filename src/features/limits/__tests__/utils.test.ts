@@ -38,4 +38,8 @@ describe('a limit is stated in full and never above the real one', () => {
         })
         expect(card?.items[0]?.amount).toBe(text)
     })
+
+    it('an unreadable figure is a dash, never 0', () => {
+        expect(formatAmountWithCurrency(NaN, 'ARS')).toBe('ARS —')
+    })
 })

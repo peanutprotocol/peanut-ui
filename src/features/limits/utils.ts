@@ -198,7 +198,8 @@ export function getFlagUrlForCurrency(currency: string): string | null {
  * A limit in full and never above the real one: "ARS 3M" for 2,996,540.25 names an amount that is then refused.
  */
 function formatLimitAmount(amount: number): string {
-    return formatAmountNumber(floorLimitToTwoDecimals(String(amount), amount))
+    // an unreadable figure stays unreadable ("—"): the floor would turn it into 0
+    return formatAmountNumber(Number.isFinite(amount) ? floorLimitToTwoDecimals(String(amount), amount) : amount)
 }
 
 /**

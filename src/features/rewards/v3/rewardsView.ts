@@ -670,7 +670,7 @@ export function friendSheetModel(
     season: RewardsSeason | null,
     showMoney: boolean,
     offerStopped: boolean,
-    /** false where the $10 offer may not be shared (`sharerSeesReferralOffer`) */
+    /** false where the $10 offer may not be shared (`sharerCountryAllowsOffer`) */
     maySharePromo = true
 ): FriendSheetModel {
     const facts = friendFacts(showMoney, offerStopped)
