@@ -397,9 +397,11 @@ export function ReceiptActions({
     // state keeps the visible support/passkey footer.
     const supportInDrawer = moreActions.some((action) => action['data-testid'] === 'more-action-support')
 
-    const linkQr = shouldShowQrShare && transaction.extraDataForDrawer?.link && (
-        <QRCodeWrapper url={transaction.extraDataForDrawer.link} />
-    )
+    const sharedLink = shouldShowQrShare ? transaction.extraDataForDrawer?.link : undefined
+    // a page stays open after the cancel, and a late refetch can still say
+    // pending: never offer the dead link there. a drawer closes itself.
+    const canOpenLink = !!sharedLink && !(cancelLinkState === 'cancelled' && !onClose)
+    const linkQr = canOpenLink && <QRCodeWrapper url={sharedLink} />
 
     return (
         <>
@@ -409,27 +411,29 @@ export function ReceiptActions({
             {!isSentLink && linkQr}
 
             {/* share and cancel buttons section (only if qr is shown) */}
-            {shouldShowQrShare && transaction.extraDataForDrawer?.link && (
+            {sharedLink && (
                 <div className="flex flex-col gap-2 print:hidden">
-                    <ShareButton
-                        url={transaction.extraDataForDrawer.link}
-                        title={t('actions.shareLinkTitle')}
-                        onSuccess={(channel) =>
-                            isSendLinkEntry(transaction)
-                                ? captureShareEvent(ANALYTICS_EVENTS.SEND_LINK_SHARED, {
-                                      amount: transaction.amount.toString(),
-                                      channel,
-                                  })
-                                : // a request link credits its sharer as inviter, as on the request's created screen
-                                  captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, {
-                                      source: REFERRAL_SOURCES.TRANSACTION_RECEIPT,
-                                      link_type: 'payment_link',
-                                      channel,
-                                  })
-                        }
-                    >
-                        {t('actions.shareLink')}
-                    </ShareButton>
+                    {canOpenLink && (
+                        <ShareButton
+                            url={sharedLink}
+                            title={t('actions.shareLinkTitle')}
+                            onSuccess={(channel) =>
+                                isSendLinkEntry(transaction)
+                                    ? captureShareEvent(ANALYTICS_EVENTS.SEND_LINK_SHARED, {
+                                          amount: transaction.amount.toString(),
+                                          channel,
+                                      })
+                                    : // a request link credits its sharer as inviter, as on the request's created screen
+                                      captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, {
+                                          source: REFERRAL_SOURCES.TRANSACTION_RECEIPT,
+                                          link_type: 'payment_link',
+                                          channel,
+                                      })
+                            }
+                        >
+                            {t('actions.shareLink')}
+                        </ShareButton>
+                    )}
                     {isSentLink && (
                         <Button
                             disabled={isCancelLinkLoading || cancelLinkState === 'cancelled'}

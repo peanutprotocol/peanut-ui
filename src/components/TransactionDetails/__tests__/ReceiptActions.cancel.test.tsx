@@ -179,6 +179,9 @@ describe('ReceiptActions on a receipt page, which passes no handlers', () => {
 
         expect(await screen.findByText('actions.cancelled')).toBeInTheDocument()
         expect(mockCancelSendLink).toHaveBeenCalledTimes(1)
+        // the refetch may still say pending: the page must not offer the dead link
+        expect(screen.queryByText('actions.shareLink')).toBeNull()
+        expect(screen.queryByTestId('link-qr')).toBeNull()
     })
 
     test('the button is busy while the cancel runs, and a failure can be retried', async () => {

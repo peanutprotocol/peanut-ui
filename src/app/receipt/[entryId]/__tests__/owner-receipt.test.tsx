@@ -17,8 +17,9 @@ import type { TransactionDetails } from '@/components/TransactionDetails/transac
 
 let mockUserId: string | undefined
 let mockIsFetchingUser = false
+let mockUserFetchError: Error | null = null
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ userId: mockUserId, isFetchingUser: mockIsFetchingUser }),
+    useAuth: () => ({ userId: mockUserId, isFetchingUser: mockIsFetchingUser, userFetchError: mockUserFetchError }),
 }))
 
 jest.mock('@/app/actions/history', () => ({ getHistoryEntry: jest.fn() }))
@@ -89,6 +90,7 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockUserId = undefined
     mockIsFetchingUser = false
+    mockUserFetchError = null
     mockMap.mockImplementation(
         (entry: unknown) =>
             ({
@@ -181,10 +183,23 @@ describe('a sent link opened from the unclaimed-link reminder', () => {
         mockUserId = 'sender'
         mockApiFetch.mockResolvedValue({ ok: false, status: 503 } as unknown as Response)
 
-        renderClient(view())
+        jest.useFakeTimers()
+        try {
+            renderClient(view())
+            // past the one retry, so the read has really failed
+            await act(async () => void (await jest.advanceTimersByTimeAsync(10_000)))
+        } finally {
+            jest.useRealTimers()
+        }
 
-        await waitFor(() => expect(mockApiFetch).toHaveBeenCalled())
+        expect(mockApiFetch).toHaveBeenCalledTimes(2)
         expect(screen.getByTestId('receipt')).toHaveTextContent(ENTRY_ID)
+        expect(lookupPending()).toBe('true')
+    })
+
+    it('a session that failed to load is not an anonymous viewer', () => {
+        mockUserFetchError = new Error('backend down')
+        renderClient(view())
         expect(lookupPending()).toBe('true')
     })
 

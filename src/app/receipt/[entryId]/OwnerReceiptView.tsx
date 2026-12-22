@@ -12,7 +12,7 @@ import { TRANSACTIONS } from '@/constants/query.consts'
 import { parseHistoryEntry } from '@/services/history-response'
 import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
-import { completeHistoryEntry, type HistoryEntry } from '@/utils/history.utils'
+import { completeHistoryEntry, withOwnSendLinkOnly, type HistoryEntry } from '@/utils/history.utils'
 import { useHydrationSnapshot } from '@/utils/native-platform'
 
 const ownerHistoryEntryDecoder = customDecoder<HistoryEntry>('HistoryEntry', parseHistoryEntry)
@@ -27,6 +27,7 @@ const OWNER_READ_KINDS: ReadonlySet<IntentKind> = new Set<IntentKind>(['CRYPTO_D
  * localStorage, so only a browser read can rebuild the link that Share and
  * Cancel need. The unclaimed-link reminder opens this page (TASK-26228). Until
  * that read lands, the receipt must not say that the link is on another device.
+ * Without it the sender has no way to cancel, so a failed read is tried once more.
  *
  * CRYPTO_DEPOSIT:
  * The page renders on the server, and the server render is always anonymous:
@@ -45,8 +46,8 @@ const OWNER_READ_KINDS: ReadonlySet<IntentKind> = new Set<IntentKind>(['CRYPTO_D
  * a public `s-maxage`, and an owner-only body in that cache is a stranger's
  * bank details served to whoever asks next.
  *
- * Bounded on purpose — one request, no polling, no retry, and only where the
- * answer can differ:
+ * Bounded on purpose — one request (SEND_LINK may retry it once), no polling,
+ * and only where the answer can differ:
  *   - `OWNER_READ_KINDS` only.
  *   - Only after the authenticated user is known. Anonymous viewers and non-owner
  *     holders of an old link keep the public view, which is the whole point of
@@ -63,13 +64,13 @@ export function OwnerReceiptView({
     /** what the anonymous server render produced; shown until an owner read lands */
     serverDetails: TransactionDetails
 }) {
-    const { userId, isFetchingUser } = useAuth()
+    const { userId, isFetchingUser, userFetchError } = useAuth()
     const ownerReadEnabled = !!userId && OWNER_READ_KINDS.has(kind)
 
     const { data } = useQuery({
         queryKey: [TRANSACTIONS, 'entry', entryId, kind, 'owner', userId],
         enabled: ownerReadEnabled,
-        retry: false,
+        retry: kind === 'SEND_LINK' ? 1 : false,
         staleTime: Infinity,
         refetchOnWindowFocus: false,
         queryFn: async (): Promise<TransactionDetails> => {
@@ -82,7 +83,7 @@ export function OwnerReceiptView({
                 fallbackMessage: `Failed to fetch history entry: ${response.status}`,
             })
             if (!decoded.ok) throw new Error(decoded.error)
-            const entry = await completeHistoryEntry(decoded.data)
+            const entry = withOwnSendLinkOnly(await completeHistoryEntry(decoded.data), userId)
             return mapTransactionDataForDrawer(entry).transactionDetails
         },
     })
@@ -92,8 +93,9 @@ export function OwnerReceiptView({
         () => serverDetails
     )
 
+    // a failed session read is not an anonymous viewer: it may still be the sender
     const isLinkLookupPending = useHydrationSnapshot(
-        () => kind === 'SEND_LINK' && !data && (ownerReadEnabled || isFetchingUser),
+        () => kind === 'SEND_LINK' && !data && (ownerReadEnabled || isFetchingUser || !!userFetchError),
         () => kind === 'SEND_LINK'
     )
 
