@@ -453,7 +453,7 @@
             "errors": {
                 "invalidFiles": "Elegí archivos PDF, JPG, PNG o HEIC válidos de hasta 10 MB cada uno.",
                 "unreadablePdf": "No se pudo leer uno de los PDF o está protegido con contraseña. Subí una copia sin contraseña.",
-                "mergedTooLarge": "Los archivos combinados superan el límite de 10 MB. Probá con menos archivos o más livianos.",
+                "mergedTooLarge": "Tus archivos son demasiado pesados para enviarlos juntos. Probá con menos archivos o más livianos.",
                 "invalidComment": "Mantené tu nota por debajo de los 500 caracteres.",
                 "alreadyInProgress": "Ya tenés un aumento de límite en revisión.",
                 "tooManyPending": "Hay demasiados documentos pendientes. Esperá a que termine la revisión actual.",
@@ -461,12 +461,11 @@
                 "providerUnavailable": "Nuestro socio de pagos no está disponible temporalmente. Probá en unos minutos.",
                 "unknown": "No pudimos confirmar tu carga. Revisá el estado o probá de nuevo.",
                 "tooManyFiles": "Podés adjuntar hasta {max} archivos.",
-                "heicMultiUnsupported": "Subí una foto HEIC a la vez, o usá JPG, PNG o PDF para combinar varios archivos."
+                "heicMultiUnsupported": "Subí una foto HEIC a la vez, o usá JPG, PNG o PDF si son varios archivos."
             },
             "loadError": {
                 "description": "Revisá tu conexión e intentá de nuevo."
-            },
-            "pickerRule": "PDF, JPG, PNG o HEIC. Hasta 8 archivos. Si subís varios, se combinan."
+            }
         }
     },
     "exchangeRate": {

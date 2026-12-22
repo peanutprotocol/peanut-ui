@@ -768,7 +768,7 @@
             "intro": "请上传收入证明。我们的支付合作伙伴将审核您的文件并设定新额度。",
             "acceptedTitle": "接受的文件",
             "pickerTitle": "添加收入证明",
-            "pickerRule": "PDF、JPG、PNG 或 HEIC。最多 8 个文件，多个文件会合并。",
+            "pickerRule": "PDF、JPG、PNG 或 HEIC。最多 8 个文件。",
             "noteLabel": "备注（可选）",
             "notePlaceholder": "如有需要，可补充说明收入来源",
             "noteCounter": "{count} / {max}",
@@ -818,7 +818,7 @@
             "errors": {
                 "invalidFiles": "请选择有效的 PDF、JPG、PNG 或 HEIC 文件，每个不超过 10 MB。",
                 "unreadablePdf": "其中一个 PDF 无法读取或受密码保护。请上传未加密的副本。",
-                "mergedTooLarge": "合并后的文件超过 10 MB 限制。请减少文件数量或压缩文件大小。",
+                "mergedTooLarge": "文件总大小过大，无法一起发送。请减少文件数量或压缩文件大小。",
                 "invalidComment": "请将备注控制在 500 字以内。",
                 "alreadyInProgress": "您已有正在审核中的提额申请。",
                 "tooManyPending": "待审核文件过多。请等待当前审核完成。",
@@ -827,7 +827,7 @@
                 "ineligible": "此账户目前不符合应用内提额申请条件。",
                 "unknown": "无法确认上传是否成功。请检查状态或重试。",
                 "tooManyFiles": "最多可附加 {max} 个文件。",
-                "heicMultiUnsupported": "每次请仅上传一张 HEIC 照片，或使用 JPG、PNG 或 PDF 来合并多个文件。"
+                "heicMultiUnsupported": "每次请仅上传一张 HEIC 照片；如需上传多个文件，请使用 JPG、PNG 或 PDF。"
             },
             "loadError": {
                 "title": "无法加载限额详情",

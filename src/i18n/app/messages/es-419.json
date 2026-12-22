@@ -768,7 +768,7 @@
             "intro": "Sube tu comprobante de ingresos. Nuestro socio de pagos revisa tu documento y define tu nuevo límite.",
             "acceptedTitle": "Documentos aceptados",
             "pickerTitle": "Agregar comprobante de ingresos",
-            "pickerRule": "PDF, JPG, PNG o HEIC. Hasta 8 archivos. Si subes varios, se combinan.",
+            "pickerRule": "PDF, JPG, PNG o HEIC. Hasta 8 archivos.",
             "noteLabel": "Nota (opcional)",
             "notePlaceholder": "Agrega contexto sobre el origen de tus ingresos si lo necesitas",
             "noteCounter": "{count} / {max}",
@@ -818,7 +818,7 @@
             "errors": {
                 "invalidFiles": "Elige archivos PDF, JPG, PNG o HEIC válidos de hasta 10 MB cada uno.",
                 "unreadablePdf": "No se pudo leer uno de los PDF o está protegido con contraseña. Sube una copia sin contraseña.",
-                "mergedTooLarge": "Los archivos combinados superan el límite de 10 MB. Prueba con menos archivos o más livianos.",
+                "mergedTooLarge": "Tus archivos son demasiado pesados para enviarlos juntos. Prueba con menos archivos o más livianos.",
                 "invalidComment": "Mantén tu nota por debajo de los 500 caracteres.",
                 "alreadyInProgress": "Ya tienes un aumento de límite en revisión.",
                 "tooManyPending": "Hay demasiados documentos pendientes. Espera a que termine la revisión actual.",
@@ -827,7 +827,7 @@
                 "ineligible": "Esta cuenta no es elegible para aumentos de límite en la app en este momento.",
                 "unknown": "No pudimos confirmar tu carga. Revisa el estado o inténtalo de nuevo.",
                 "tooManyFiles": "Puedes adjuntar hasta {max} archivos.",
-                "heicMultiUnsupported": "Sube una foto HEIC a la vez, o usa JPG, PNG o PDF para combinar varios archivos."
+                "heicMultiUnsupported": "Sube una foto HEIC a la vez, o usa JPG, PNG o PDF si son varios archivos."
             },
             "loadError": {
                 "title": "No pudimos cargar los detalles de tu límite",
