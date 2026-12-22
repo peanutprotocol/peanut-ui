@@ -95,9 +95,11 @@ export const sanitizeRedirectURL = (redirectUrl: string, browserOrigin?: string 
         // Router navigation reparses the path, so validate that representation too.
         const decodedPath = decodeURIComponent(u.pathname)
         if (!decodedPath.startsWith('/') || /^\/[\\/]/.test(decodedPath)) return null
-        if (new URL(decodedPath, origin).origin !== origin) return null
+        const reparsed = new URL(decodedPath, origin)
+        if (reparsed.origin !== origin) return null
         // The native shell reserves these paths for itself and matches them decoded; no page lives there.
-        if (decodedPath.startsWith('/_capacitor_')) return null
+        // Decoding can reveal new `..` segments, so the resolved path is checked as well.
+        if ([decodedPath, reparsed.pathname].some((path) => path.startsWith('/_capacitor_'))) return null
         return u.pathname + u.search + u.hash
     } catch {
         return null

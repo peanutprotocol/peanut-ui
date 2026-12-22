@@ -57,6 +57,7 @@ describe('same-origin redirect serialization', () => {
         '/%5Fcapacitor%5Finternal_/page',
         '/_capacitor_internal_/..%2F..%2Fhome',
         '/home/../_capacitor_internal_/',
+        '/home/..%2F_capacitor_internal_/page',
         `${window.location.origin}/_capacitor_internal_/page`,
     ])('does not return a router path for %s', (target) => {
         expect(sanitizeRedirectURL(target)).toBeNull()
