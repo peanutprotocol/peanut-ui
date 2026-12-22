@@ -2,7 +2,9 @@
 
 import { Component, Suspense, useEffect, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
 import * as Sentry from '@sentry/nextjs'
+import posthog from 'posthog-js'
 import { useTranslations } from 'next-intl'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { REFERRAL_V3_IOS_SHOWS_MONEY } from '@/constants/referral-v3.consts'
 import { rewardsShowMoney } from '@/features/rewards/v3/rewardsView'
 import { recoverFromChunkError } from '@/utils/chunk-error-recovery'
@@ -77,6 +79,15 @@ function ZoneHost({ attention }: { attention: AttentionContextValue }) {
         })
     }, [showFriendOffer, id, Surface])
 
+    const friendOfferShownFor = useRef<string | null>(null)
+    useEffect(() => {
+        if (!showFriendOffer || !offerVersion || !state.userId) return
+        const key = `${state.userId}:${offerVersion}`
+        if (friendOfferShownFor.current === key) return
+        friendOfferShownFor.current = key
+        posthog.capture(ANALYTICS_EVENTS.ATTENTION_SHOWN, { ask: 'friend-offer', surface: 'zone', tier: 3 })
+    }, [showFriendOffer, offerVersion, state.userId])
+
     useEffect(() => {
         if (!showFriendOffer && id && Surface) openedZone(id)
     }, [showFriendOffer, id, Surface, openedZone])
@@ -92,7 +103,20 @@ function ZoneHost({ attention }: { attention: AttentionContextValue }) {
                     <FriendOfferCard
                         offer={offer}
                         nowMs={state.now}
+                        onActed={() =>
+                            posthog.capture(ANALYTICS_EVENTS.ATTENTION_ACTED, {
+                                ask: 'friend-offer',
+                                surface: 'zone',
+                                tier: 3,
+                                settled: false,
+                            })
+                        }
                         onClose={() => {
+                            posthog.capture(ANALYTICS_EVENTS.ATTENTION_SNOOZED, {
+                                ask: 'friend-offer',
+                                surface: 'zone',
+                                tier: 3,
+                            })
                             snoozeFriendOffer(state.userId, offerVersion, state.now)
                             setDismissedOfferVersion(offerVersion)
                         }}

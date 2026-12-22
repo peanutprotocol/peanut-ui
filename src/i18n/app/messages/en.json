@@ -5719,7 +5719,7 @@
         "friendLaterStepHelper": "Card or QR payments count.",
         "earnedThisSeasonLabel": "Earned this season",
         "shareFriendOfferCta": "Share {reward} offer",
-        "shareFriendOfferText": "Hey! Don't forget you get {reward} back on your first {spend} spent with your Peanut Card or QR before {day}.",
+        "shareFriendOfferText": "Hey! Don't forget you get {reward} back on your first {spend} spent with your Peanut Card or QR by {day}.",
         "friendOfferTitle": "Spend {target} to get {reward} back",
         "friendOfferInvitedBy": "Invited by {inviter} · spend on card or QR by {day}",
         "historyWaiting": "Waiting",

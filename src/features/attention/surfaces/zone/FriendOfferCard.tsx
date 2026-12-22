@@ -12,6 +12,7 @@ import type { MyFriendOffer } from '@/services/rewards'
 interface FriendOfferCardProps {
     offer: MyFriendOffer
     nowMs?: number
+    onActed?: () => void
     onClose: () => void
 }
 
@@ -19,7 +20,7 @@ interface FriendOfferCardProps {
  * home attention card for an invited friend's $10 back progress: bar-only progress toward the
  * first-spend target, on-the-way badge with ready timing once reached, or pending review status; tap opens /rewards
  */
-export default function FriendOfferCard({ offer, nowMs, onClose }: FriendOfferCardProps) {
+export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: FriendOfferCardProps) {
     const t = useReferralOfferTranslations('home.carousel')
     const tRewards = useReferralOfferTranslations('referralRewards')
     const router = useRouter()
@@ -60,7 +61,10 @@ export default function FriendOfferCard({ offer, nowMs, onClose }: FriendOfferCa
             progress={offer.state === 'IN_PROGRESS' ? percent : undefined}
             concept="rewards"
             onClose={onClose}
-            onClick={() => router.push('/rewards')}
+            onClick={() => {
+                onActed?.()
+                router.push('/rewards')
+            }}
         />
     )
 }

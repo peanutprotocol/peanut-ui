@@ -617,7 +617,11 @@ export function friendRowDisplay(
         return { key: 'friendAmountOnTheWay', amountUsd: totals.onTheWayUsd }
     }
     if (!isAllStepsDone && (friend.pendingSteps?.length ?? 0) > 0) {
-        return { key: 'friendTargetReached', spendUsd: friend.pendingSteps![0].spendUsd }
+        const highestSpendUsd = friend.pendingSteps!.reduce(
+            (max, step) => (step.spendUsd > max ? step.spendUsd : max),
+            friend.pendingSteps![0].spendUsd
+        )
+        return { key: 'friendTargetReached', spendUsd: highestSpendUsd }
     }
     if (isAllStepsDone) {
         return totals.earnedUsd > 0

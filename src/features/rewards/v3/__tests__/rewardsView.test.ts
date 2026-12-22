@@ -936,7 +936,7 @@ describe('rewards v3 ux clarity helpers', () => {
             key: 'friendAmountOnTheWay',
             amountUsd: 20,
         })
-        // pre-sweep pendingSteps leads with the first target reached
+        // pre-sweep pendingSteps leads with the highest target reached
         expect(
             friendRowDisplay(
                 {
@@ -949,6 +949,21 @@ describe('rewards v3 ux clarity helpers', () => {
                         { spendUsd: 100, inviterRewardUsd: 20 },
                         { spendUsd: 250, inviterRewardUsd: 10 },
                     ],
+                },
+                { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 },
+                true,
+                false
+            )
+        ).toEqual({ key: 'friendTargetReached', spendUsd: 250 })
+        expect(
+            friendRowDisplay(
+                {
+                    ...tom,
+                    status: 'ACTIVE',
+                    spendBand: 'FROM_100_TO_10K',
+                    nextStep: null,
+                    eligibility: 'ELIGIBLE',
+                    pendingSteps: [{ spendUsd: 100, inviterRewardUsd: 20 }],
                 },
                 { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 },
                 true,

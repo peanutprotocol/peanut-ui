@@ -5719,7 +5719,7 @@
         "friendLaterStepHelper": "Cuentan pagos con tarjeta o QR.",
         "earnedThisSeasonLabel": "Ganado esta temporada",
         "shareFriendOfferCta": "Compartir oferta de {reward}",
-        "shareFriendOfferText": "¡Hola! No olvides que recibes {reward} en tus primeros {spend} gastados con tu Peanut Card o QR antes del {day}.",
+        "shareFriendOfferText": "¡Hola! No olvides que recibes {reward} de vuelta en tus primeros {spend} gastados con tu Peanut Card o QR hasta el {day}.",
         "friendOfferTitle": "Gasta {target} para recibir {reward} de vuelta",
         "friendOfferInvitedBy": "Invitación de {inviter} · gasta con tarjeta o QR hasta el {day}",
         "historyWaiting": "En espera",

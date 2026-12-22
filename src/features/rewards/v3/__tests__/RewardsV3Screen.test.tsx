@@ -901,7 +901,7 @@ describe('people invited', () => {
         expect(within(sheet).getByRole('button', { name: 'Share $10 offer' })).toBeInTheDocument()
     })
 
-    it('shows "$100 target reached" in list and API-backed pre-sweep On the way rows in sheet before daily sweep', async () => {
+    it('shows highest target reached in list and API-backed pre-sweep On the way rows in sheet before daily sweep', async () => {
         const [, , tom] = REWARDS_EXAMPLE.friends
         const elena = {
             ...tom,
@@ -917,7 +917,7 @@ describe('people invited', () => {
             eligibility: 'ELIGIBLE' as const,
         }
         await renderScreen({ ...REWARDS_EXAMPLE, friends: [elena], rewards: [] })
-        expect(screen.getByTestId('rewards-friend-elena_mx')).toHaveTextContent(/^elena_mx\$100 target reached$/)
+        expect(screen.getByTestId('rewards-friend-elena_mx')).toHaveTextContent(/^elena_mx\$250 target reached$/)
         fireEvent.click(screen.getByTestId('rewards-friend-elena_mx'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
         const preSweepRows = within(sheet).getAllByTestId('rewards-friend-presweep')
@@ -940,7 +940,7 @@ describe('people invited', () => {
         await Promise.resolve()
         expect(shareSpy).toHaveBeenCalledWith(
             expect.objectContaining({
-                text: "Hey! Don't forget you get $10 back on your first $100 spent with your Peanut Card or QR before 6 Feb.",
+                text: "Hey! Don't forget you get $10 back on your first $100 spent with your Peanut Card or QR by 6 Feb.",
             })
         )
     })

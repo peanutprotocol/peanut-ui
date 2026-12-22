@@ -1,6 +1,8 @@
 /** Phase 8 §2: one Home frame; a more critical card replaces the to-do list (Slava, 2026-10-12). */
 import React from 'react'
 import { act, cleanup, screen, within } from '@testing-library/react'
+import posthog from 'posthog-js'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { renderWithIntl } from '@/test-utils/intl'
 import { checklistProgress, type OnboardingState } from '@/utils/activation-step.utils'
 import type { JourneyState, ZoneSurfaceProps } from '../types'
@@ -335,5 +337,38 @@ describe('friend-side $10 back card in Home attention zone', () => {
         mockState = state({ activated: true, invitesSent: 0, myFriendOffer: offer, route: 'other' })
         await mount()
         expect(screen.queryByText('Spend $100 to get $10 back')).not.toBeInTheDocument()
+    })
+
+    test('captures ATTENTION_SHOWN, ATTENTION_ACTED, and ATTENTION_SNOOZED for FriendOfferCard', async () => {
+        const captureMock = posthog.capture as jest.Mock
+        captureMock.mockClear()
+        mockOnboarding = onboarding({ firstPaymentDone: true, step: 'completed' })
+        mockState = state({ activated: true, invitesSent: 0, myFriendOffer: offer })
+        await mount()
+
+        expect(captureMock).toHaveBeenCalledWith(ANALYTICS_EVENTS.ATTENTION_SHOWN, {
+            ask: 'friend-offer',
+            surface: 'zone',
+            tier: 3,
+        })
+
+        await act(async () => {
+            screen.getByText('Spend $100 to get $10 back').click()
+        })
+        expect(captureMock).toHaveBeenCalledWith(ANALYTICS_EVENTS.ATTENTION_ACTED, {
+            ask: 'friend-offer',
+            surface: 'zone',
+            tier: 3,
+            settled: false,
+        })
+
+        await act(async () => {
+            screen.getByRole('button', { name: /Close/i }).click()
+        })
+        expect(captureMock).toHaveBeenCalledWith(ANALYTICS_EVENTS.ATTENTION_SNOOZED, {
+            ask: 'friend-offer',
+            surface: 'zone',
+            tier: 3,
+        })
     })
 })

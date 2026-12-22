@@ -5719,7 +5719,7 @@
         "friendLaterStepHelper": "用卡或扫码付款均计入。",
         "earnedThisSeasonLabel": "本季已获得",
         "shareFriendOfferCta": "分享 {reward} 优惠",
-        "shareFriendOfferText": "嗨！别忘了在 {day} 前用 Peanut Card 或扫码累计消费满 {spend}，即可拿回 {reward}。",
+        "shareFriendOfferText": "嗨！别忘了截至 {day} 用 Peanut Card 或扫码累计消费满 {spend}，即可拿回 {reward}。",
         "friendOfferTitle": "累计消费满 {target} 拿回 {reward}",
         "friendOfferInvitedBy": "{inviter} 邀请 · {day} 前用卡或扫码消费",
         "historyWaiting": "等待中",
