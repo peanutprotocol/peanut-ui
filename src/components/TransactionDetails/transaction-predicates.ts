@@ -35,6 +35,10 @@ export function isPixPayout(transaction: Pick<TransactionDetails, 'extraDataForD
     return !!drawer?.isPix && (drawer.kind === 'OFFRAMP' || drawer.kind === 'QR_PAY')
 }
 
+export function isCryptoWithdrawal(transaction: TransactionDetails): boolean {
+    return isKind(transaction, 'CRYPTO_WITHDRAW')
+}
+
 /** A Rain card *spend* (not a refund or reversal). Kind-based so refunds
  *  (REFUND/OTHER) and auth reversals are excluded. Card-spend eligibility for
  *  the "Split this bill" CTA layers a settled-status check on top — see

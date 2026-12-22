@@ -445,6 +445,49 @@ describe('Transaction ID row (TASK-24141)', () => {
     })
 })
 
+describe('a crypto withdrawal drawer leads with the Transaction ID', () => {
+    const withdrawal = (overrides: Record<string, unknown> = {}, drawer: Record<string, unknown> = {}) =>
+        withDrawer(
+            {
+                direction: 'withdraw',
+                status: 'completed',
+                explorerUrl: 'https://arbiscan.io/tx/0xtxhash',
+                bankAccountDetails: { identifier: '0x9e5b1f0c4a7d3286be1f05c9a2d4783e6b0faec9', type: 'address' },
+                ...overrides,
+            },
+            { kind: 'CRYPTO_WITHDRAW', ...drawer }
+        )
+    const rowsOf = (tx: TransactionDetails, surface: ReceiptSurface = 'drawer') => {
+        const { leadsWithTxId, rowVisibilityConfig } = renderHook(() =>
+            useReceiptViewModel(tx, { isPublic: false, surface })
+        ).result.current
+        return { leadsWithTxId, txId: rowVisibilityConfig.txId, address: rowVisibilityConfig.bankAccountDetails }
+    }
+
+    test('the sender sees the Transaction ID in place of the address', () => {
+        expect(rowsOf(withdrawal())).toEqual({ leadsWithTxId: true, txId: true, address: false })
+    })
+
+    test.each([
+        ['no hash yet', { status: 'pending', txHash: undefined, explorerUrl: undefined }],
+        ['a hash with no explorer link', { explorerUrl: undefined }],
+    ])('%s: the address stays', (_label, overrides) => {
+        expect(rowsOf(withdrawal(overrides))).toEqual({ leadsWithTxId: false, txId: false, address: true })
+    })
+
+    test('the full receipt page keeps both rows in their places', () => {
+        expect(rowsOf(withdrawal(), 'page')).toEqual({ leadsWithTxId: false, txId: true, address: true })
+    })
+
+    test.each([
+        ['a deposit', { kind: 'CRYPTO_DEPOSIT', originalUserRole: EHistoryUserRole.RECIPIENT }],
+        ['a withdrawal seen by the Peanut user who got it', { originalUserRole: EHistoryUserRole.RECIPIENT }],
+        ['a bank withdrawal', { kind: 'OFFRAMP' }],
+    ])('%s does not change', (_label, drawer) => {
+        expect(rowsOf(withdrawal({}, drawer))).toEqual({ leadsWithTxId: false, txId: false, address: true })
+    })
+})
+
 // TASK-25651: one row config for the Pix payout receipt, in the drawer and on the shared page
 describe('Pix payout rows (TASK-25651)', () => {
     const E2E = 'E18236120202611061000Fx0Peanut01'
