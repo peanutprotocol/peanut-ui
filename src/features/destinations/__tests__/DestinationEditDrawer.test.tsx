@@ -85,6 +85,21 @@ describe('a bank account', () => {
         expect(destination.remove).toHaveBeenCalledWith('account-1')
     })
 
+    it('is deleted once when the user taps twice', async () => {
+        let finish = () => {}
+        const destination = bankAccount(() => new Promise<void>((resolve) => (finish = resolve)))
+        const onClose = open(destination)
+
+        askToDelete()
+        const deleteButton = confirmDrawer().getByRole('button', { name: 'Delete' })
+        fireEvent.click(deleteButton)
+        fireEvent.click(deleteButton)
+
+        expect(destination.remove).toHaveBeenCalledTimes(1)
+        finish()
+        await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
+    })
+
     it('stays when the user cancels', () => {
         const destination = bankAccount(async () => undefined)
         const onClose = open(destination)

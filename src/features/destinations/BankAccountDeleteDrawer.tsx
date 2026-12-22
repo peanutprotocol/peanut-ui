@@ -42,7 +42,14 @@ export default function BankAccountDeleteDrawer({
                             {t('savedDestinations.deleteFailed')}
                         </Callout>
                     )}
-                    <Button variant="primary" shadowSize="4" className="w-full" loading={busy} onClick={onConfirm}>
+                    <Button
+                        variant="primary"
+                        shadowSize="4"
+                        className="w-full"
+                        loading={busy}
+                        disabled={busy}
+                        onClick={onConfirm}
+                    >
                         {t('savedDestinations.deleteCta')}
                     </Button>
                     {/* mt-2 on the gap-4 column: 24px above the tertiary */}
