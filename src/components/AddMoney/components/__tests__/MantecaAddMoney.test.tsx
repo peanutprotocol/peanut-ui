@@ -60,9 +60,11 @@ jest.mock('nuqs', () => ({
 // the open-order lookup's answer; every other query answers nothing
 const SETTLED_NONE = { data: { data: null }, isFetching: false, isError: false }
 const mockRefetchOpenDeposit = jest.fn()
+const mockSetQueryData = jest.fn()
+const mockInvalidateQueries = jest.fn()
 let mockOpenDepositLookup: { data?: unknown; isFetching: boolean; isError?: boolean } = SETTLED_NONE
 jest.mock('@tanstack/react-query', () => ({
-    useQueryClient: () => ({ invalidateQueries: jest.fn() }),
+    useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries, setQueryData: mockSetQueryData }),
     useQuery: ({ queryKey }: { queryKey: unknown[] }) =>
         queryKey[0] === 'manteca-open-deposit'
             ? { ...mockOpenDepositLookup, refetch: mockRefetchOpenDeposit }
@@ -1693,5 +1695,6 @@ describe('open ARS order cache security, lookup recovery, change amount, and rep
 
         expect(mockDeposit).toHaveBeenCalledTimes(1)
         expect(mockDeposit).toHaveBeenCalledWith({ amount: '75000', isUsdDenominated: false, currency: 'ARS' })
+        expect(mockSetQueryData).toHaveBeenCalledWith(['manteca-open-deposit', 'ARS'], { data: replacementOrder })
     })
 })

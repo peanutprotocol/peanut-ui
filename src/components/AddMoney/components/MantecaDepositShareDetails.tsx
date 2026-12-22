@@ -297,7 +297,13 @@ const MantecaDepositShareDetails = ({
                             </div>
                         </div>
                         <CopyToClipboard
-                            textToCopy={String(depositAmount)}
+                            textToCopy={
+                                Number.isFinite(Number(depositAmount))
+                                    ? currencySymbol === 'ARS' || currencySymbol === 'BRL'
+                                        ? Number(depositAmount).toFixed(2).replace('.', ',')
+                                        : Number(depositAmount).toFixed(2)
+                                    : String(depositAmount)
+                            }
                             onCopy={() => {
                                 toast.success(t('manteca.amountCopiedToast'))
                                 track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_COPIED, { field: 'amount' })

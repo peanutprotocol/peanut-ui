@@ -15,6 +15,7 @@ export function useOpenMantecaDeposit(currency: string | undefined, enabled: boo
         queryKey: ['manteca-open-deposit', currency],
         queryFn: () => mantecaApi.getOpenDeposit(currency!),
         enabled: enabled && !!currency,
+        staleTime: 0,
         gcTime: 0,
     })
     const retry = () => {

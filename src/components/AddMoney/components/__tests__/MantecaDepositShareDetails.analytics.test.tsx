@@ -59,7 +59,7 @@ describe('what the user did with the peso transfer details', () => {
         )
         expect(captured()).toEqual([])
 
-        fireEvent.click(screen.getByRole('button', { name: 'copy 10000' }))
+        fireEvent.click(screen.getByRole('button', { name: 'copy 10000,00' }))
         fireEvent.click(screen.getByRole('button', { name: `copy ${CVU}` }))
         fireEvent.click(screen.getByRole('button', { name: `copy ${ALIAS}` }))
         fireEvent.click(screen.getByRole('button', { name: 'Share details' }))
@@ -91,6 +91,25 @@ describe('what the user did with the peso transfer details', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Start a new deposit' }))
         expect(captured()[1]).toEqual(['deposit_restart_tapped', base])
         expect(onStartOver).toHaveBeenCalledTimes(1)
+    })
+
+    it('copies ARS amounts with a decimal comma and no thousands separator for Argentine bank apps', () => {
+        const decimalOrder = {
+            ...order,
+            stages: {
+                ...order.stages,
+                '1': { ...order.stages['1'], thresholdAmount: '1777.34', asset: 'ARS' },
+            },
+        } as unknown as MantecaDepositResponseData
+        renderWithIntl(
+            <MantecaDepositShareDetails
+                depositDetails={decimalOrder}
+                arsStatus="pending"
+                onBack={jest.fn()}
+                onDone={jest.fn()}
+            />
+        )
+        expect(screen.getByRole('button', { name: 'copy 1777,34' })).toBeInTheDocument()
     })
 
     it('a failed order is not reported as expired', () => {
