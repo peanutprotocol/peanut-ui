@@ -376,6 +376,7 @@ jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
     useLimitsValidation: () => mockLimitsValidation,
 }))
 jest.mock('@/features/limits/utils', () => ({
+    overLimitAction: jest.requireActual('@/features/limits/utils').overLimitAction,
     getLimitsWarningCardProps: () => null,
     isBrUserEligibleForLimitIncrease: () => false,
 }))
