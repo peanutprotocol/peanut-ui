@@ -224,6 +224,7 @@ import { getCurrencyPrice } from '@/app/actions/currency'
 import { convertDecimalAmount } from '@/lib/money'
 import { ApiError } from '@/services/api-error'
 import { SpendRecoveryQuoteReviewError } from '@/hooks/wallet/signSpendRetry'
+import { CeremonyTimeoutError } from '@/utils/passkeyCeremony.utils'
 import type { QrPayFlowSurface } from '../useQrPayFlow'
 
 const mockResolveSpendStrategy = resolveSpendStrategy as jest.Mock
@@ -1068,6 +1069,26 @@ describe('honest Pay failure copy', () => {
         expect(mockCaptureNetworkTriagedFailure).toHaveBeenCalledWith(cleanup, {
             tags: expect.objectContaining({ qr_pay_step: 'sign', qr_pay_failure: 'passkey_cleanup_pending' }),
         })
+    })
+
+    test('the passkey sheet never settles: "You weren\'t charged" copy, reported, and the next tap pays', async () => {
+        const timeout = new CeremonyTimeoutError(180_000)
+        fakeClient.account.signUserOperation.mockRejectedValueOnce(timeout)
+        renderFlow()
+        await waitForLockedForm()
+        await waitForWarmup()
+        await pay()
+
+        expect(surface?.errorMessage).toBe(copy.signFailed)
+        expect(surface?.errorMessage).toContain("You weren't charged")
+        expect(surface?.isBlockingError).toBe(false)
+        expect(mockCaptureNetworkTriagedFailure).toHaveBeenCalledWith(timeout, {
+            tags: expect.objectContaining({ qr_pay_step: 'sign' }),
+        })
+        expect(mockMantecaApi.completeQrPaymentWithSignedTx).not.toHaveBeenCalled()
+
+        await pay()
+        expect(mockMantecaApi.completeQrPaymentWithSignedTx).toHaveBeenCalledTimes(1)
     })
 })
 
