@@ -240,6 +240,7 @@ type InputStepProps = {
     error?: string | null
     providerFinePrint?: React.ReactElement<{ providerId: string }>
     submitLabel?: string
+    flowErrorAction?: { label: string; onClick: () => void }
 }
 let lastInputStepProps: InputStepProps | null = null
 jest.mock('@/components/AddMoney/components/InputAmountStep', () => ({
@@ -1489,6 +1490,27 @@ describe('fund-origin refusal during deposit', () => {
 
         expect(lastInputStepProps!.error).toBe(en.errors.mantecaFundOriginRequired)
         expect(lastInputStepProps!.error).not.toContain('USDT')
+    })
+
+    test.each([
+        ['no upload', false, en.errors.providerRejected],
+        ['upload offered', true, en.addMoney.manteca.fundOriginAllBlocked],
+    ])('words a refusal of every operation: %s', async (_case, canRequestLimitIncrease, copy) => {
+        setCountry('argentina')
+        mockQueryState.amount = '50000'
+        mockDeposit.mockRejectedValueOnce(
+            new ApiError('Fund origin required', {
+                status: 422,
+                code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+                fundOrigin: { allOperationsBlocked: true, canRequestLimitIncrease, geo: 'AR' },
+            })
+        )
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(lastInputStepProps!.error).toBe(copy)
+        expect(!!lastInputStepProps!.flowErrorAction).toBe(canRequestLimitIncrease)
     })
 
     test('lowering the amount after a fund-origin refusal clears the error and opens deposit details', async () => {

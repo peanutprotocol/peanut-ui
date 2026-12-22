@@ -17,6 +17,7 @@ export function useValidatedInviter(): string | null {
         queryFn: () => invitesApi.validateInviteCode(code!),
         enabled: !!code,
     })
-    if (!code || !data?.success) return null
+    // a company code credits the sign-up, but no person invited this visitor
+    if (!code || !data?.success || data.isSystemInvite) return null
     return data.username.trim() || null
 }

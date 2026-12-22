@@ -4,14 +4,16 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import PeanutMascot from '@/components/Global/PeanutMascot'
 import { MASCOT_STATE_CLASS } from '@/components/Global/PeanutMascot/PeanutMascot.consts'
+import { SUPPORT_EMAIL } from '@/constants/crisp'
 import { MIGRATION_SURFACES } from '@/constants/migration.consts'
 import { useOtaUpdate } from '@/context/OtaUpdateContext'
-import { isAndroidNative, isCapacitor, isIOSNative, openExternalUrl, openInOsApp } from '@/utils/capacitor'
+import { isAndroidNative, isCapacitor, isIOSNative, openInOsApp } from '@/utils/capacitor'
 import { openStore } from '@/utils/migration.utils'
+import * as Sentry from '@/utils/sentry-lazy'
 import type { EmergencyGate } from './kill-switches.types'
 import { isSafeEmergencyGateUrl } from './kill-switches.utils'
 
-const SUPPORT_MAILTO = 'mailto:support@peanut.me'
+const SUPPORT_MAILTO = `mailto:${SUPPORT_EMAIL}`
 const MANUAL_RESTART_COPY = 'Close Peanut completely and reopen it to finish the update.'
 const UP_TO_DATE_WAITING_COPY = 'You are on the latest version. Re-check below or wait for access to resume.'
 const CHECKING_UPDATE_LABEL = 'Checking for update...'
@@ -20,12 +22,14 @@ const CONTACT_SUPPORT_LABEL = 'Contact support'
 function openSafeUrl(url: string): void {
     if (!isSafeEmergencyGateUrl(url)) return
     if (isCapacitor()) {
-        if (url.toLowerCase().startsWith('mailto:')) {
-            void openExternalUrl(url)
-        } else {
-            // Opening in the OS browser bypasses Universal Links / App Links for https://peanut.me root `/`
-            void openInOsApp(url)
-        }
+        // Opening in the OS browser bypasses Universal Links / App Links for https://peanut.me root `/`.
+        // mailto: needs the OS too: the in-app browser rejects it on iOS.
+        openInOsApp(url).catch((error) => {
+            Sentry.captureException(error, {
+                tags: { feature: 'emergency-gate' },
+                extra: { url },
+            })
+        })
         return
     }
     if (url.toLowerCase().startsWith('mailto:')) {
@@ -185,6 +189,8 @@ export function EmergencyGateModal({ gate }: { gate: EmergencyGate }) {
             <div className="flex w-full flex-col items-center gap-4">
                 {renderPrimaryAction()}
                 <LinkButton onClick={handleSupport}>{CONTACT_SUPPORT_LABEL}</LinkButton>
+                {/* A phone with no mail app opens nothing, so the address must be readable and copyable. */}
+                <p className="text-body-xs text-foreground-secondary select-text">{SUPPORT_EMAIL}</p>
             </div>
         </div>
     )

@@ -66,10 +66,10 @@ export const FUNNEL_STATES: FunnelState[] = [
     },
     {
         id: 'spent',
-        label: 'Spent → dormant',
-        description:
-            'First real spend done — silent while active. Going quiet for 6 weeks (any formerly-transacting spender, card or QR) re-enters as win_back.',
-        specStages: ['win_back'],
+        label: 'Spent',
+        description: 'Paid by card or QR at least once, however long ago.',
+        specStages: [],
+        noEmailReason: 'The user finished the funnel. The win-back nudges were cut (api#2636).',
     },
 ]
 

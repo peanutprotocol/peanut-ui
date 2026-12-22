@@ -8,7 +8,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Title } from '@/components/0_Bruddle/Title'
 import { CloudsCss, type CloudConfig } from './CloudsCss'
 import { AnimateOnView } from '@/components/Global/AnimateOnView'
-import type { LandingStrings } from './landingStrings'
+import type { HeroStrings } from './landingStrings'
 import { type CTAButton } from '@/components/LandingPage/landing.types'
 import { CTA_MOTION } from '@/components/Marketing/constants'
 import { useHeroLayout } from './useHeroLayout'
@@ -22,7 +22,7 @@ const heroClouds: CloudConfig[] = [
 ]
 
 type HeroProps = {
-    strings: LandingStrings
+    strings: HeroStrings
     primaryCta?: CTAButton
     secondaryCta?: CTAButton
     buttonVisible?: boolean

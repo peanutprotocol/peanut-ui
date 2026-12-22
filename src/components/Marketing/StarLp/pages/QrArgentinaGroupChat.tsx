@@ -1,3 +1,5 @@
+'use client'
+
 import Link from 'next/link'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { ChatBubble } from '@/components/Marketing/StarLp/ChatBubble'
@@ -5,6 +7,7 @@ import { LinkPreviewBubble } from '@/components/Marketing/StarLp/LinkPreviewBubb
 import { PhoneFrame } from '@/components/Marketing/StarLp/PhoneFrame'
 import { StorySequence } from '@/components/Marketing/StarLp/StorySequence'
 import { STAR_LP_ROUTES } from '@/components/Marketing/StarLp/starLp.consts'
+import { useFreshStarLpFx } from '@/components/Marketing/StarLp/useFreshStarLpFx'
 import { STAR_LP_PERSONA, STAR_LP_REQUEST_LINK_TEXT } from '@/components/Marketing/StarLp/starLpPersonas.consts'
 import { qrArDinnerShareUsd } from './qrArgentinaChat.utils'
 import type { QrArgentinaGroupChatProps } from './qrArgentina.types'
@@ -22,7 +25,7 @@ const { main, payer, friend } = STAR_LP_PERSONA
  * focusable link for keyboard and screen-reader users too.
  */
 export function QrArgentinaGroupChat({ usdArs }: QrArgentinaGroupChatProps) {
-    const share = qrArDinnerShareUsd(usdArs)
+    const share = qrArDinnerShareUsd(useFreshStarLpFx(usdArs))
     return (
         // From lg the phone scales up as a whole (zoom), so the app-size chat text grows with it.
         <PhoneFrame

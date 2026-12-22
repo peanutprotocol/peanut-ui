@@ -152,6 +152,9 @@
             "completeProfile": {
                 "title": "Completá tu perfil",
                 "description": "Agregá tu nombre para que tus amigos te reconozcan cuando les pagués."
+            },
+            "friendOffer": {
+                "title": "Gastá {target} para recibir {reward} de vuelta"
             }
         },
         "pendingTasks": {
@@ -644,7 +647,7 @@
         },
         "landing": {
             "title": "Cobrá desde EE. UU. y Europa.",
-            "sub": "QR en Argentina y Brasil. Si te aprueban, pagá donde acepten Visa.",
+            "sub": "Recibí desde el exterior. Pagá con QR en Argentina y Brasil, o donde acepten Visa.",
             "cta": "Registrate",
             "loginBtn": "Iniciá sesión",
             "recover": "¿Necesitás recuperar la cuenta de Peanut?",
@@ -985,6 +988,7 @@
             "requestNotFoundDescription": "Esta solicitud de pago no existe o fue eliminada. Pedile un nuevo enlace a quien la envió.",
             "externalPaymentNotConfirmed": "No se pudo confirmar este pago. Si el dinero salió de tu billetera, contactá a soporte.",
             "paymentNotSent": "Este pago no se completó y no salió dinero de tu billetera. Podés intentarlo de nuevo.",
+            "paymentReturned": "Este pago no se completó. La plata ya volvió a tu saldo. Podés intentarlo de nuevo.",
             "requestTokenRetired": "Esta solicitud ya no se puede pagar. Pedí una nueva en USDC.",
             "requestTokenNotAccepted": "{symbol} no es compatible. Pedile a quien lo envió un enlace en USDC o USDT."
         },
@@ -1490,7 +1494,10 @@
             "confirmTransaction": "Confirmá la transacción.",
             "unexpected": "El retiro falló inesperadamente. Si el problema continúa, contactá a soporte",
             "completeAccountSetup": "Completá la configuración de tu cuenta. Andá a Ajustes para actualizar tu perfil.",
-            "feeExceedsAmount": "La comisión de red supera este retiro. Ingresá un monto mayor o elegí una red más barata."
+            "feeExceedsAmount": "La comisión de red supera este retiro. Ingresá un monto mayor o elegí una red más barata.",
+            "refusedCurrency": "La moneda del retiro no coincide con esta cuenta. La plata está volviendo a tu saldo.",
+            "refusedTaxId": "Solo podés retirar a cuentas a tu nombre. La plata está volviendo a tu saldo.",
+            "refused": "Nuestro socio de pagos no pudo aceptar este retiro. La plata está volviendo a tu saldo."
         }
     },
     "pix": {
@@ -1618,7 +1625,7 @@
         "unlock": {
             "identityVerification": "Completá la verificación de identidad.",
             "cardPurchase": "Hacé tu primera compra con la Peanut Card.",
-            "cardSpend": "Gastá USD {targetUsd} con la Peanut Card.",
+            "cardSpend": "Gastá USD {amount} con la Peanut Card.",
             "ensPayment": "Enviá o recibí un pago usando un nombre ENS."
         }
     },
@@ -2472,7 +2479,7 @@
             "timedOutBody": "No se cobró nada. Probá de nuevo en un momento o elegí otra moneda.",
             "revokedBody": "Lo que manden a esos datos vuelve a quien lo envió. Avisale a quien te paga que deje de usarlos y escribí a soporte para reemplazarlos.",
             "topUpCta": "Ingresar {currency} de otra forma",
-            "achPushOnly": "Enviá el dinero desde tu banco o app (push). Otras apps no pueden usar estos datos para retirar dinero por ACH (pull).",
+            "achPushOnly": "Enviá el dinero desde tu banco o app (push).",
             "residenceCta": "Actualizar residencia",
             "qrPayCta": "Pagá un código QR"
         },
@@ -2608,7 +2615,6 @@
     },
     "referralRewards": {
         "inviteFriends": "Invitá amigos",
-        "underReviewBody": "Esta recompensa necesita una revisión más detallada. No tenés que hacer nada por ahora.",
         "offerNone": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
         "offerNoneHeading": "Invitá a tus amigos",
         "iosCopy": {
@@ -2623,7 +2629,11 @@
         "emptyInvitedOffer": "{inviter} te invitó. Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
         "chainYou": "vos",
         "nextSeasonBody": "Próximamente",
-        "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}."
+        "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}.",
+        "shareFriendOfferText": "¡Hola! No te olvides de que recibís {reward} de vuelta en tus primeros {spend} gastados con tu Peanut Card o QR hasta el {day}.",
+        "friendOfferInvitedBy": "Invitación de {inviter} · gastá con tarjeta o QR hasta el {day}",
+        "friendFirstTargetTitle": "Ganá {reward}",
+        "friendOfferTitle": "Gastá {target} para recibir {reward} de vuelta"
     },
     "verification": {
         "drawers": {

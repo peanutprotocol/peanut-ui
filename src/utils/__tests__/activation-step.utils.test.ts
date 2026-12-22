@@ -54,6 +54,10 @@ describe('holdsMoney', () => {
     it('counts card collateral when the wallet is empty', () => {
         expect(holdsMoney(0n, { spendingPower: 2500 })).toBe(true)
     })
+
+    it('counts a top-up on its way from the wallet to the card', () => {
+        expect(holdsMoney(0n, { spendingPower: 0, inTransitToCollateralCents: 2500 })).toBe(true)
+    })
 })
 
 describe('resolveOnboarding — every state on the page', () => {

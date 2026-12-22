@@ -36,6 +36,9 @@ describe('isMarketingRoute', () => {
             ...Object.values(STAR_LP_ROUTES).filter((route) => route !== STAR_LP_ROUTES.peanutCard),
             '/lp',
             '/request-links',
+            '/tools/argentina-tourist-payment-calculator',
+            '/tools/brazil-pix-tourist-calculator',
+            '/tools/freelancer-usd-salary-calculator',
         ]
         expect(routes).toEqual(
             expect.arrayContaining([
