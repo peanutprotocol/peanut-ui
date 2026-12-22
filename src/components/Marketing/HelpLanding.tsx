@@ -11,13 +11,11 @@ import { isCapacitor } from '@/utils/capacitor'
 import { isNativeHelpContext } from '@/utils/native-help-context'
 import { showCrispLauncher } from '@/utils/crisp-launcher'
 import { isEnglishFallback } from '@/i18n/englishFallback'
+import { matchesSearch, searchWords, type SearchableArticle } from './helpSearch'
 
-interface HelpArticle {
+interface HelpArticle extends SearchableArticle {
     slug: string
     href: string
-    title: string
-    description: string
-    category: string
     /** Locale that owns the prose — differs from the hub's when the fallback served it. */
     lang: string
 }
@@ -86,15 +84,12 @@ export default function HelpLanding({ articles, categories, locale, strings }: H
     }, [searchParams])
 
     const filteredArticles = useMemo(() => {
-        if (!searchTerm.trim()) return articles
+        const words = searchWords(searchTerm)
+        if (!words.length) return articles
 
-        const lower = searchTerm.toLowerCase().trim()
-        return articles.filter(
-            (a) =>
-                a.title.toLowerCase().includes(lower) ||
-                a.description.toLowerCase().includes(lower) ||
-                a.category.toLowerCase().includes(lower)
-        )
+        const inTitle = (a: HelpArticle) => words.every((word) => a.title.toLowerCase().includes(word))
+        // a title match is most likely what the reader meant, so it leads its category
+        return articles.filter((a) => matchesSearch(a, words)).sort((a, b) => Number(inTitle(b)) - Number(inTitle(a)))
     }, [articles, searchTerm])
 
     const filteredCategories = useMemo(() => {
