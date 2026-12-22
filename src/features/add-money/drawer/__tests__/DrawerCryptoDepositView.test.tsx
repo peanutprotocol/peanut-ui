@@ -729,6 +729,7 @@ describe('the address view', () => {
         renderView()
         const address = await screen.findByTestId('card-add-money-address')
         expect(address).toHaveTextContent('minDepositFor(Tron) $4.01')
+        expect(address).toHaveTextContent('belowMinimumLoss')
         expect(address).toHaveTextContent('sendExtraForFees')
         expect(address).toHaveTextContent('warningDescription')
     })
@@ -737,7 +738,22 @@ describe('the address view', () => {
         live = 10
         mockCreateDepositAddress.mockResolvedValue({ depositAddress: ADDRESS, minDepositLimitUsd: 0 })
         renderView()
-        expect(await screen.findByTestId('card-add-money-address')).not.toHaveTextContent('minDepositFor')
+        const address = await screen.findByTestId('card-add-money-address')
+        expect(address).not.toHaveTextContent('minDepositFor')
+        expect(address).not.toHaveTextContent('belowMinimumLoss')
+    })
+
+    it.each([
+        ['card', 'sendAsk($7.50)'],
+        ['kyc_gate', 'sendAtLeast($10)'],
+    ] as const)('warns about a deposit under the minimum when the %s ask is already above it', async (place, text) => {
+        renderView('TRON', place)
+        const address = await screen.findByTestId('card-add-money-address')
+        expect(address).toHaveTextContent(text)
+        expect(address).toHaveTextContent('minDepositFor(Tron) $5')
+        expect(address).toHaveTextContent('belowMinimumLoss')
+        // the ask already speaks of fees
+        expect(address).not.toHaveTextContent('sendExtraForFees')
     })
 
     it('uses the balance instruction for the deposit gate regardless of existing balance', async () => {
@@ -749,7 +765,11 @@ describe('the address view', () => {
     it('names the EVM family, not "EVM", in the minimum note', async () => {
         live = 8
         renderView('EVM')
-        expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('raisedToMinimum(evmNetworks|$5|$3)')
+        const ask = await screen.findByTestId('card-add-money-ask')
+        expect(ask).toHaveTextContent('raisedToMinimum(evmNetworks|$5|$3)')
+        expect(ask).toHaveTextContent('belowMinimumLoss')
+        // named once: the callout below does not repeat it
+        expect(screen.getByTestId('card-add-money-address')).not.toHaveTextContent('minDepositFor')
     })
 
     it.each(['card', 'kyc_gate'] as const)(

@@ -50,4 +50,28 @@ describe('localeHref', () => {
         expect(localeHref('/es-419/help/', 'en')).toBe('/en/help')
         expect(localeHref('//es-419//help', 'en')).toBe('/en/help')
     })
+
+    it('switches calculator routes between /tools/{slug} and /{locale}/tools/{slug}, sending zh-hans to /zh-hans', () => {
+        expect(localeHref('/tools/argentina-tourist-payment-calculator', 'es-ar')).toBe(
+            '/es-ar/tools/argentina-tourist-payment-calculator'
+        )
+        expect(localeHref('/tools/argentina-tourist-payment-calculator', 'es-419')).toBe(
+            '/es-419/tools/argentina-tourist-payment-calculator'
+        )
+        expect(localeHref('/tools/argentina-tourist-payment-calculator', 'pt-br')).toBe(
+            '/pt-br/tools/argentina-tourist-payment-calculator'
+        )
+        expect(localeHref('/tools/argentina-tourist-payment-calculator', 'en')).toBe(
+            '/tools/argentina-tourist-payment-calculator'
+        )
+        expect(localeHref('/tools/argentina-tourist-payment-calculator', 'zh-hans')).toBe('/zh-hans')
+
+        expect(localeHref('/es-ar/tools/brazil-pix-tourist-calculator', 'en')).toBe(
+            '/tools/brazil-pix-tourist-calculator'
+        )
+        expect(localeHref('/es-ar/tools/brazil-pix-tourist-calculator', 'pt-br')).toBe(
+            '/pt-br/tools/brazil-pix-tourist-calculator'
+        )
+        expect(localeHref('/pt-br/tools/freelancer-usd-salary-calculator', 'zh-hans')).toBe('/zh-hans')
+    })
 })

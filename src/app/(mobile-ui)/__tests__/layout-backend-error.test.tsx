@@ -9,6 +9,7 @@
 import React from 'react'
 import { render, screen, act } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
+import type { EmergencyGate } from '@/features/kill-switches/kill-switches.types'
 
 const mockRouterReplace = jest.fn()
 let mockPathname = '/home'
@@ -23,6 +24,11 @@ jest.mock('@/hooks/wallet/useLegacyValidatorUpgrade', () => ({ useLegacyValidato
 jest.mock('@/components/Global/LegacyValidatorUpgradeModal', () => ({
     __esModule: true,
     default: () => <div data-testid="security-update" />,
+}))
+let mockEmergencyGate: EmergencyGate | null = null
+jest.mock('@/features/kill-switches/kill-switches-store', () => ({
+    ...jest.requireActual('@/features/kill-switches/kill-switches-store'),
+    getEmergencyGate: () => mockEmergencyGate,
 }))
 const mockUseAuth = jest.fn()
 jest.mock('@/context/authContext', () => ({
@@ -49,6 +55,7 @@ jest.mock('@/components/Global/BackendErrorScreen', () => ({
     __esModule: true,
     default: () => <div data-testid="backend-error-screen" />,
 }))
+jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => <div /> }))
 jest.mock('@/components/Global/OfflineScreen', () => ({ __esModule: true, default: () => <div /> }))
 jest.mock('@/components/Global/Loading', () => ({ __esModule: true, default: () => <div data-testid="loading" /> }))
 jest.mock('@/components/Global/AppShell', () => ({
@@ -58,6 +65,8 @@ jest.mock('@/components/Global/BottomNav', () => ({ BottomNav: () => <div /> }))
 jest.mock('@/components/Global/Banner', () => ({ Banner: () => <div /> }))
 jest.mock('@/components/Global/GuestLoginModal', () => ({ __esModule: true, default: () => <div /> }))
 jest.mock('@/components/Global/SupportDrawer', () => ({ __esModule: true, default: () => <div /> }))
+// the emergency gate opens support through ModalsContext; AppFlowProviders supplies it in the app
+jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ setIsSupportModalOpen: jest.fn() }) }))
 jest.mock('@/components/Global/SupportDeepLink', () => ({ __esModule: true, default: () => <div /> }))
 jest.mock('@/components/Global/QRScannerOverlay', () => ({ __esModule: true, default: () => <div /> }))
 jest.mock('@/components/Global/SecurityVerificationOverlay', () => ({ __esModule: true, default: () => <div /> }))
@@ -118,6 +127,35 @@ it.each(['needs_uninstall', 'needs_migration', 'updating', 'error'])(
         expect(screen.getByTestId('page')).toBeInTheDocument()
     }
 )
+
+describe('(mobile-ui) layout — emergency gate', () => {
+    afterEach(() => {
+        mockEmergencyGate = null
+        mockUpgrade.mockReturnValue({ status: 'safe' })
+    })
+
+    it.each(['checking', 'needs_migration'])('comes before the legacy upgrade gate (%s)', (status) => {
+        mockUseAuth.mockReturnValue(authState({ user: CACHED_USER }))
+        mockUpgrade.mockReturnValue({ status })
+        mockEmergencyGate = { active: true, mode: 'freeze', title: 'Temporarily paused', body: 'Check back shortly.' }
+
+        renderLayout()
+
+        expect(screen.getByRole('alertdialog', { name: 'Temporarily paused' })).toBeInTheDocument()
+        expect(screen.queryByTestId('security-update')).toBeNull()
+        expect(screen.queryByTestId('page')).toBeNull()
+    })
+
+    it('hands over to the legacy upgrade gate when no emergency gate is active', () => {
+        mockUseAuth.mockReturnValue(authState({ user: CACHED_USER }))
+        mockUpgrade.mockReturnValue({ status: 'needs_migration' })
+
+        renderLayout()
+
+        expect(screen.queryByRole('alertdialog')).toBeNull()
+        expect(screen.getByTestId('security-update')).toBeInTheDocument()
+    })
+})
 
 describe('(mobile-ui) layout — no user', () => {
     beforeEach(() => {

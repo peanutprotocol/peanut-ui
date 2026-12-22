@@ -74,7 +74,7 @@ export function PeanutCardLanding() {
 
             <StarLpMarquee between={['pink', 'cream']} words={PLATINUM_SEAM} />
 
-            <StarLpFaq items={FAQ} />
+            <StarLpFaq items={FAQ} inLanguage="en" />
 
             <StarLpMarquee between={['cream', 'pink']} words={FAQ_SEAM} />
 

@@ -59,7 +59,14 @@ describe('TransactionDetailsReceipt — christmas seated santa', () => {
         jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-25T12:00:00Z'))
         renderReceipt({ isPublic: true })
 
-        expect(screen.getByTestId('seated-santa-edge')).toBeInTheDocument()
+        const santa = screen.getByTestId('seated-santa-edge')
+        expect(santa).toBeInTheDocument()
+        // the card pads for santa's feet: less on a short screen, none in print
+        expect(santa.previousElementSibling).toHaveClass(
+            'pt-14',
+            '[@media_screen_and_(max-height:740px)]:pt-10',
+            'print:pt-0'
+        )
     })
 
     it('omits santa on the public receipt outside the christmas window', () => {

@@ -3,20 +3,24 @@
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import NavHeader from '@/components/Global/NavHeader'
 import { useParams } from 'next/navigation'
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { setDepositDetailsStepActive } from '@/features/stuck-detector/signalStore'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import Badge from '@/components/Global/Badges/Badge'
 import { useExpiryCountdown } from '@/hooks/useExpiryCountdown'
 import { countryData } from '@/components/AddMoney/consts'
 import { getFlagUrl } from '@/constants/countryCurrencyMapping'
-import ShareButton from '@/components/Global/ShareButton'
+import { useShareAction } from '@/components/Global/ShareButton/useShareAction'
+import CopyToClipboard from '@/components/Global/CopyToClipboard'
+import { useToast } from '@/components/0_Bruddle/Toast'
+import { copyTextToClipboard } from '@/utils/clipboard.utils'
 import { type MantecaDepositResponseData } from '@/types/manteca.types'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { Section } from '@/components/0_Bruddle/Section'
 import { Icon } from '@/components/Global/Icons/Icon'
 import AvatarWithBadge from '@/components/Profile/AvatarWithBadge'
 import { Card } from '@/components/0_Bruddle/Card'
+import { NumberedList } from '@/components/0_Bruddle/NumberedList'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
@@ -27,6 +31,7 @@ import {
     MANTECA_ARG_DEPOSIT_NAME,
     MANTECA_COUNTRIES_CONFIG,
 } from '@/constants/manteca.consts'
+import { PROVIDERS } from '@/constants/providers.consts'
 import { middleEllipsisAccount } from '@/utils/general.utils'
 import { formatAmountNumber, formatFiatRate } from '@/utils/currency'
 import { useLocale, useTranslations } from 'next-intl'
@@ -40,6 +45,7 @@ const MantecaDepositShareDetails = ({
     depositDetails,
     arsStatus,
     onStartOver,
+    onChangeAmount,
     onBack,
     onSent,
     onContactSupport,
@@ -48,6 +54,7 @@ const MantecaDepositShareDetails = ({
     depositDetails: MantecaDepositResponseData
     arsStatus?: 'pending' | 'processing' | 'completed' | 'failed' | 'expired'
     onStartOver?: () => void
+    onChangeAmount?: () => void
     // Parent owns step navigation — usually a setUrlState({ step: 'inputAmount' }).
     onBack: () => void
     // "I've sent the transfer": leaves the flow, as on Bridge's bank details
@@ -65,7 +72,10 @@ const MantecaDepositShareDetails = ({
     const t = useTranslations('addMoney')
     const tCommon = useTranslations('common')
     const tWithdraw = useTranslations('withdraw')
+    const tGlobal = useTranslations('global')
+    const toast = useToast()
     const locale = useLocale()
+    const [primaryCopied, setPrimaryCopied] = useState(false)
     const currentCountryName = params.country as string
 
     const currentCountryDetails = useMemo(() => {
@@ -142,8 +152,32 @@ const MantecaDepositShareDetails = ({
 
     // the same properties as the flow's deposit_confirmed, so these events join it on person and country
     const countryPath = currentCountryDetails?.path
-    const track = (event: string, properties?: Record<string, string>) =>
-        posthog.capture(event, { method_type: 'manteca', country: countryPath, ...properties })
+    const track = useCallback(
+        (event: string, properties?: Record<string, string>) =>
+            posthog.capture(event, { method_type: 'manteca', country: countryPath, ...properties }),
+        [countryPath]
+    )
+
+    const primaryCopyField: 'alias' | 'cvu' | null = depositAlias ? 'alias' : depositAddress ? 'cvu' : null
+    const primaryCopyValue = depositAlias || depositAddress
+
+    const handlePrimaryCopy = useCallback(async () => {
+        if (!primaryCopyValue || !primaryCopyField) return
+        const didCopy = await copyTextToClipboard(primaryCopyValue)
+        if (!didCopy) {
+            toast.error(tGlobal('copyToClipboard.copyFailed'))
+            return
+        }
+        setPrimaryCopied(true)
+        setTimeout(() => setPrimaryCopied(false), 2000)
+        toast.success(t(primaryCopyField === 'alias' ? 'manteca.aliasCopiedToast' : 'manteca.cvuCopiedToast'))
+        track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_COPIED, { field: primaryCopyField })
+    }, [primaryCopyValue, primaryCopyField, toast, tGlobal, t, track])
+
+    const handleShare = useShareAction({
+        generateText: async () => generateShareText(),
+        title: t('manteca.shareTitle'),
+    })
     const orderExpired = arsStatus === 'expired'
     useEffect(() => {
         if (!orderExpired) return
@@ -238,30 +272,60 @@ const MantecaDepositShareDetails = ({
         <div className="flex h-full w-full flex-col justify-start gap-8 self-start">
             <NavHeader title={t('title')} onPrev={onBack} />
             <div className="my-auto space-y-4 flex h-full w-full flex-col justify-center">
-                {/* Amount Display Card */}
+                {/* Amount Display Card — exact ARS amount is 1-tap copyable */}
                 <Card className="p-4">
-                    <div className="space-x-3 flex items-center">
-                        {/* a card shows its counterparty at 32, one leading element:
-                            the flag, with the bank bubble if it fails to load */}
-                        <AvatarWithBadge
-                            size="s"
-                            logo={getFlagUrl(countryCodeForFlag)}
-                            fallback={<IconBubble {...CONCEPT_ICONS.bank} size="s" />}
-                        />
-                        <div>
-                            <p className="flex items-center gap-1 text-center text-body-s text-foreground-secondary">
-                                <Icon name="arrow-down" size={10} /> {t('manteca.youreAdding')}
-                            </p>
-                            <p className="text-heading-s text-foreground-primary">
-                                {currencySymbol} {formatAmountNumber(depositAmount, 2, 2, locale)}
-                            </p>
-                            {/* no "≈": the order locked this price when it was created */}
-                            <div className="text-heading-card text-foreground-primary">
-                                {formatAmountNumber(usdAmount, 2, 2, locale)} USD
+                    <div className="flex items-center justify-between gap-3">
+                        <div className="space-x-3 flex items-center">
+                            {/* a card shows its counterparty at 32, one leading element:
+                                the flag, with the bank bubble if it fails to load */}
+                            <AvatarWithBadge
+                                size="s"
+                                logo={getFlagUrl(countryCodeForFlag)}
+                                fallback={<IconBubble {...CONCEPT_ICONS.bank} size="s" />}
+                            />
+                            <div>
+                                <p className="flex items-center gap-1 text-body-s text-foreground-secondary">
+                                    <Icon name="arrow-down" size={10} /> {t('manteca.youreAdding')}
+                                </p>
+                                <p className="text-heading-s text-foreground-primary">
+                                    {currencySymbol} {formatAmountNumber(depositAmount, 2, 2, locale)}
+                                </p>
+                                {/* no "≈": the order locked this price when it was created */}
+                                <div className="text-heading-card text-foreground-primary">
+                                    {formatAmountNumber(usdAmount, 2, 2, locale)} USD
+                                </div>
                             </div>
                         </div>
+                        <CopyToClipboard
+                            textToCopy={
+                                Number.isFinite(Number(depositAmount))
+                                    ? currencySymbol === 'ARS' || currencySymbol === 'BRL'
+                                        ? Number(depositAmount).toFixed(2).replace('.', ',')
+                                        : Number(depositAmount).toFixed(2)
+                                    : String(depositAmount)
+                            }
+                            onCopy={() => {
+                                toast.success(t('manteca.amountCopiedToast'))
+                                track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_COPIED, { field: 'amount' })
+                            }}
+                            fill="black"
+                            iconSize="5"
+                            className="shrink-0 print:hidden"
+                        />
                     </div>
                 </Card>
+                {currentCountryDetails?.id === 'AR' && (
+                    <Card className="space-y-3 p-4">
+                        <p className="text-label-l text-foreground-primary">{t('manteca.howToTransferTitle')}</p>
+                        <NumberedList
+                            items={[
+                                t('manteca.howToTransferStep1'),
+                                t('manteca.howToTransferStep2'),
+                                t('manteca.howToTransferStep3'),
+                            ]}
+                        />
+                    </Card>
+                )}
                 {/* the section title sits 8px over its card (design.md, list title to list) */}
                 <Section title={t('manteca.sendTo')}>
                     {/* compact label-left rows, the card draws the dashed dividers */}
@@ -272,7 +336,11 @@ const MantecaDepositShareDetails = ({
                                 value={shortenedAddress}
                                 copyValue={depositAddress}
                                 allowCopy
-                                onCopy={() => track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_COPIED, { field: 'cvu' })}
+                                copyOnRowTap
+                                onCopy={() => {
+                                    toast.success(t('manteca.cvuCopiedToast'))
+                                    track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_COPIED, { field: 'cvu' })
+                                }}
                             />
                         )}
                         {depositAlias && (
@@ -280,12 +348,20 @@ const MantecaDepositShareDetails = ({
                                 label={t('manteca.alias')}
                                 value={depositAlias}
                                 allowCopy
-                                onCopy={() => track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_COPIED, { field: 'alias' })}
+                                copyOnRowTap
+                                onCopy={() => {
+                                    toast.success(t('manteca.aliasCopiedToast'))
+                                    track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_COPIED, { field: 'alias' })
+                                }}
                             />
                         )}
                         {currentCountryDetails?.id === 'AR' && (
                             <>
-                                <DataRow label={t('manteca.razonSocial')} value={MANTECA_ARG_DEPOSIT_NAME} />
+                                <DataRow
+                                    label={t('manteca.razonSocial')}
+                                    value={`${MANTECA_ARG_DEPOSIT_NAME} (${PROVIDERS[providerId].brand})`}
+                                    wrapValue
+                                />
                                 <DataRow label={t('manteca.cuit')} value={MANTECA_ARG_DEPOSIT_CUIT} />
                             </>
                         )}
@@ -328,15 +404,18 @@ const MantecaDepositShareDetails = ({
 
             {/* the CTA stack: 12px between the buttons, as every pinned footer (PageStack.Footer) */}
             <PageStack.Footer>
-                <ShareButton
-                    generateText={async () => generateShareText()}
-                    title={t('manteca.shareTitle')}
-                    variant="primary"
-                    className="w-full"
-                    onClick={() => track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_SHARED)}
-                >
-                    {t('manteca.shareDetails')}
-                </ShareButton>
+                {primaryCopyValue && primaryCopyField && (
+                    <Button
+                        variant="primary"
+                        className="w-full"
+                        icon={primaryCopied ? 'check' : 'copy'}
+                        onClick={() => void handlePrimaryCopy()}
+                    >
+                        {primaryCopied
+                            ? tGlobal('copyField.copied')
+                            : t(primaryCopyField === 'alias' ? 'manteca.copyAlias' : 'manteca.copyCvu')}
+                    </Button>
+                )}
                 {onSent && (
                     <Button
                         variant="secondary"
@@ -349,6 +428,17 @@ const MantecaDepositShareDetails = ({
                         {t('bankDetails.sentTransfer')}
                     </Button>
                 )}
+                <div className="mt-2 flex items-center justify-center gap-4">
+                    <LinkButton
+                        onClick={() => {
+                            track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_SHARED)
+                            void handleShare()
+                        }}
+                    >
+                        {t('manteca.shareDetails')}
+                    </LinkButton>
+                    {onChangeAmount && <LinkButton onClick={onChangeAmount}>{t('manteca.changeAmount')}</LinkButton>}
+                </div>
                 {/* money goes to the provider from this screen, so it stays named outside the fold (Resolution 520) */}
                 <ProviderFinePrint providerId={providerId} />
             </PageStack.Footer>
