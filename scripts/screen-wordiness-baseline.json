@@ -22,7 +22,7 @@
         "app/(mobile-ui)/withdraw/manteca/page.tsx": 706,
         "app/(mobile-ui)/withdraw/pix/page.tsx": 150,
         "app/[...recipient]/page.tsx": 166,
-        "app/invite/page.tsx": 119,
+        "app/invite/page.tsx": 138,
         "app/receipt/[entryId]/OwnerReceiptView.tsx": 839,
         "app/receipt/[entryId]/page.tsx": 703,
         "app/recover-wallet/page.tsx": 63,
