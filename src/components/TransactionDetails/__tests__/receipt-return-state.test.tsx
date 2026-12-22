@@ -90,9 +90,7 @@ it('says a payment from someone else was returned, instead of the general reason
         </ToastProvider>,
         { wrapper: IntlWrapper }
     )
-    expect(
-        screen.getByText("It came from someone else's account, which this account does not accept.")
-    ).toBeInTheDocument()
+    expect(screen.getByText("This account doesn't accept transfers from someone else's account.")).toBeInTheDocument()
     expect(screen.queryByText(/The bank sent this payment back/)).not.toBeInTheDocument()
     expect(screen.getByText('Returned')).toBeInTheDocument()
 })
@@ -100,12 +98,9 @@ it('says a payment from someone else was returned, instead of the general reason
 it.each([
     [
         'too_many_recent',
-        'Too many deposits arrived in a short time. Wait before sending the next one, and talk to support if it happens again.',
+        'Too many deposits arrived in a short time. Wait before sending more. Talk to support if it happens again.',
     ],
-    [
-        'name_mismatch',
-        'The name on the transfer did not match this account. Send it again with the exact name in the bank details.',
-    ],
+    ['name_mismatch', "The name on the transfer didn't match this account. Use the exact name in the bank details."],
 ] as const)('gives a %s return its own reason line', (returnReasonCode, line) => {
     const namedRule: TransactionDetails = {
         ...returned,
@@ -142,9 +137,7 @@ it('says the timing is up to the sender bank once the return has a reference', (
         { wrapper: IntlWrapper }
     )
     expect(
-        screen.getByText(
-            "The bank sent this payment back. When the returned money shows up depends on the sender's bank."
-        )
+        screen.getByText("The bank sent this payment back. Return timing depends on the sender's bank.")
     ).toBeInTheDocument()
 })
 
