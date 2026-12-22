@@ -3216,7 +3216,7 @@
             "rewards": "Gana ${targetUsd} en recompensas.",
             "identityVerification": "Completa la verificación de identidad.",
             "cardPurchase": "Haz tu primera compra con la Peanut Card.",
-            "cardSpend": "Gasta USD {targetUsd} con la Peanut Card.",
+            "cardSpend": "Gasta USD {amount} con la Peanut Card.",
             "ensPayment": "Envía o recibe un pago usando un nombre ENS.",
             "campaign": "Participa en una campaña o evento elegible de Peanut.",
             "specialRecognition": "Obtén esta insignia por un hito, una contribución o un reconocimiento especial en Peanut."
@@ -5046,6 +5046,9 @@
             },
             "CARD_SPENT_1K": {
                 "stack": "Pila del gastador"
+            },
+            "CARD_SPENT_10K": {
+                "bag": "Bolsa de dinero"
             },
             "DEVCONNECT_BA_2025": {
                 "sun": "Sol de Devconnect"
