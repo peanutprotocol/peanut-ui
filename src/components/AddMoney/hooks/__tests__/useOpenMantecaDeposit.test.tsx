@@ -31,21 +31,30 @@ describe('useOpenMantecaDeposit', () => {
         mockGetOpenDeposit.mockResolvedValue({ data: order })
         const { result } = renderHook(() => useOpenMantecaDeposit('ARS', true), { wrapper })
 
-        await waitFor(() => expect(result.current).toEqual({ order, unsettled: false }))
+        await waitFor(() => expect(result.current).toMatchObject({ order, unsettled: false, hasError: false }))
         expect(mockGetOpenDeposit).toHaveBeenCalledWith('ARS')
     })
 
-    it('returns no order when there is none, and says so when the lookup fails', async () => {
+    it('returns no order when there is none, and exposes error + retry when the lookup fails', async () => {
         mockGetOpenDeposit.mockResolvedValueOnce({ data: null })
         const { result } = renderHook(() => useOpenMantecaDeposit('ARS', true), { wrapper })
         await waitFor(() => expect(result.current.unsettled).toBe(false))
         expect(result.current.order).toBeNull()
+        expect(result.current.hasError).toBe(false)
 
         queryClient.clear()
         mockGetOpenDeposit.mockResolvedValueOnce({ error: 'Failed' })
         const failed = renderHook(() => useOpenMantecaDeposit('ARS', true), { wrapper })
-        await waitFor(() => expect(failed.result.current.unsettled).toBe(true))
+        await waitFor(() => expect(failed.result.current.hasError).toBe(true))
+        expect(failed.result.current.unsettled).toBe(true)
         expect(failed.result.current.order).toBeNull()
+
+        const recoveredOrder = { id: 'syn-recovered', stages: { '1': { asset: 'ARS', thresholdAmount: '5000.00' } } }
+        mockGetOpenDeposit.mockResolvedValueOnce({ data: recoveredOrder })
+        failed.result.current.retry()
+        await waitFor(() => expect(failed.result.current.order).toEqual(recoveredOrder))
+        expect(failed.result.current.hasError).toBe(false)
+        expect(failed.result.current.unsettled).toBe(false)
     })
 
     it('never shows a cached order again while the lookup refreshes after leaving the amount step', async () => {
@@ -79,15 +88,15 @@ describe('useOpenMantecaDeposit', () => {
         let settle: (value: { data: null }) => void = () => {}
         mockGetOpenDeposit.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)))
         const { result } = renderHook(() => useOpenMantecaDeposit('ARS', true), { wrapper })
-        expect(result.current).toEqual({ order: null, unsettled: true })
+        expect(result.current).toMatchObject({ order: null, unsettled: true, hasError: false })
 
         settle({ data: null })
-        await waitFor(() => expect(result.current).toEqual({ order: null, unsettled: false }))
+        await waitFor(() => expect(result.current).toMatchObject({ order: null, unsettled: false, hasError: false }))
     })
 
     it('does not ask while disabled', () => {
         const { result } = renderHook(() => useOpenMantecaDeposit('ARS', false), { wrapper })
         expect(mockGetOpenDeposit).not.toHaveBeenCalled()
-        expect(result.current).toEqual({ order: null, unsettled: false })
+        expect(result.current).toMatchObject({ order: null, unsettled: false, hasError: false })
     })
 })

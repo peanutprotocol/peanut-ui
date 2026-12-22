@@ -20,6 +20,7 @@ import { Section } from '@/components/0_Bruddle/Section'
 import { Icon } from '@/components/Global/Icons/Icon'
 import AvatarWithBadge from '@/components/Profile/AvatarWithBadge'
 import { Card } from '@/components/0_Bruddle/Card'
+import { NumberedList } from '@/components/0_Bruddle/NumberedList'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
@@ -43,6 +44,7 @@ const MantecaDepositShareDetails = ({
     depositDetails,
     arsStatus,
     onStartOver,
+    onChangeAmount,
     onBack,
     onSent,
     onContactSupport,
@@ -51,6 +53,7 @@ const MantecaDepositShareDetails = ({
     depositDetails: MantecaDepositResponseData
     arsStatus?: 'pending' | 'processing' | 'completed' | 'failed' | 'expired'
     onStartOver?: () => void
+    onChangeAmount?: () => void
     // Parent owns step navigation — usually a setUrlState({ step: 'inputAmount' }).
     onBack: () => void
     // "I've sent the transfer": leaves the flow, as on Bridge's bank details
@@ -305,13 +308,15 @@ const MantecaDepositShareDetails = ({
                     </div>
                 </Card>
                 {currentCountryDetails?.id === 'AR' && (
-                    <Card className="space-y-2 p-4">
+                    <Card className="space-y-3 p-4">
                         <p className="text-label-l text-foreground-primary">{t('manteca.howToTransferTitle')}</p>
-                        <ol className="space-y-1 list-decimal pl-4 text-body-s text-foreground-secondary">
-                            <li>{t('manteca.howToTransferStep1')}</li>
-                            <li>{t('manteca.howToTransferStep2')}</li>
-                            <li>{t('manteca.howToTransferStep3')}</li>
-                        </ol>
+                        <NumberedList
+                            items={[
+                                t('manteca.howToTransferStep1'),
+                                t('manteca.howToTransferStep2'),
+                                t('manteca.howToTransferStep3'),
+                            ]}
+                        />
                     </Card>
                 )}
                 {/* the section title sits 8px over its card (design.md, list title to list) */}
@@ -414,7 +419,7 @@ const MantecaDepositShareDetails = ({
                         {t('bankDetails.sentTransfer')}
                     </Button>
                 )}
-                <div className="mt-2 flex justify-center">
+                <div className="mt-2 flex items-center justify-center gap-4">
                     <LinkButton
                         onClick={() => {
                             track(ANALYTICS_EVENTS.DEPOSIT_DETAILS_SHARED)
@@ -423,6 +428,7 @@ const MantecaDepositShareDetails = ({
                     >
                         {t('manteca.shareDetails')}
                     </LinkButton>
+                    {onChangeAmount && <LinkButton onClick={onChangeAmount}>{t('manteca.changeAmount')}</LinkButton>}
                 </div>
                 {/* money goes to the provider from this screen, so it stays named outside the fold (Resolution 520) */}
                 <ProviderFinePrint providerId={providerId} />

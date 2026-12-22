@@ -2481,7 +2481,7 @@
             "openTransferTitle": "Tu transferencia sigue abierta",
             "openTransferDescription": "{currency} {amount} esperan tu transferencia bancaria. Un nuevo monto la reemplaza.",
             "openTransferCta": "Ver datos de la transferencia",
-            "sendOnlyOwnAccountDescription": "Las transferencias desde cuentas de terceros no se pueden acreditar y se devuelven.",
+            "sendOnlyOwnAccountDescription": "No se admiten transferencias desde cuentas de terceros y no pueden acreditarse en tu saldo de Peanut.",
             "depositAddress": "Dirección de depósito",
             "alias": "Alias",
             "razonSocial": "Razón Social",
@@ -2513,7 +2513,10 @@
             "partnerLabel": "Manteca · partner regulado de Peanut",
             "replaceOpenTitle": "¿Reemplazar tu transferencia abierta?",
             "replaceOpenDescription": "Tu transferencia de {currency} {amount} sigue abierta. Iniciar una nueva cancela el CVU y el alias anteriores.",
-            "replaceOpenConfirm": "Iniciar nueva transferencia"
+            "replaceOpenConfirm": "Iniciar nueva transferencia",
+            "changeAmount": "Cambiar monto",
+            "orderCheckFailedTitle": "No pudimos cargar tu transferencia",
+            "orderCheckFailedDescription": "Revisa tu conexión e inténtalo de nuevo para ver los datos de tu transferencia."
         },
         "processingDepositTitle": "Procesando el depósito",
         "processingDepositBody": "Estamos confirmando tu depósito.",

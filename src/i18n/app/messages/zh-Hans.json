@@ -2481,7 +2481,7 @@
             "openTransferTitle": "你的转账仍在处理中",
             "openTransferDescription": "{currency} {amount} 正在等待你的银行转账。新的金额将替换它。",
             "openTransferCta": "查看转账详情",
-            "sendOnlyOwnAccountDescription": "来自他人账户的转账无法入账，将会被退回。",
+            "sendOnlyOwnAccountDescription": "不支持来自他人账户的转账，无法计入您的 Peanut 余额。",
             "depositAddress": "充值地址",
             "alias": "别名",
             "razonSocial": "公司名称",
@@ -2513,7 +2513,10 @@
             "partnerLabel": "Manteca · Peanut 合规合作伙伴",
             "replaceOpenTitle": "替换进行中的转账？",
             "replaceOpenDescription": "你的 {currency} {amount} 转账仍在进行中。发起新转账将取消之前的 CVU 和别名。",
-            "replaceOpenConfirm": "发起新转账"
+            "replaceOpenConfirm": "发起新转账",
+            "changeAmount": "更改金额",
+            "orderCheckFailedTitle": "无法加载您的转账",
+            "orderCheckFailedDescription": "请检查网络连接并重试以查看转账详情。"
         },
         "processingDepositTitle": "正在处理充值",
         "processingDepositBody": "我们正在确认你的充值。",

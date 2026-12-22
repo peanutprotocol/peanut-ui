@@ -2481,7 +2481,7 @@
             "openTransferTitle": "Your transfer is still open",
             "openTransferDescription": "{currency} {amount} is waiting for your bank transfer. A new amount replaces it.",
             "openTransferCta": "See transfer details",
-            "sendOnlyOwnAccountDescription": "Transfers from someone else's account can't be credited and will be returned.",
+            "sendOnlyOwnAccountDescription": "Transfers from someone else's account aren't supported and can't be credited to your Peanut balance.",
             "depositAddress": "Deposit address",
             "alias": "Alias",
             "razonSocial": "Razón Social",
@@ -2513,7 +2513,10 @@
             "partnerLabel": "Manteca · Peanut's regulated partner",
             "replaceOpenTitle": "Replace your open transfer?",
             "replaceOpenDescription": "Your {currency} {amount} transfer is still open. Starting a new one cancels the previous CVU and alias.",
-            "replaceOpenConfirm": "Start new transfer"
+            "replaceOpenConfirm": "Start new transfer",
+            "changeAmount": "Change amount",
+            "orderCheckFailedTitle": "Couldn't load your transfer",
+            "orderCheckFailedDescription": "Check your connection and try again to see your transfer details."
         },
         "processingDepositTitle": "Processing deposit",
         "processingDepositBody": "We're confirming your deposit.",

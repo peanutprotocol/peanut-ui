@@ -54,51 +54,16 @@ import NavHeader from '@/components/Global/NavHeader'
 import ActionModal from '@/components/Global/ActionModal'
 import ProcessingScreen from '@/components/Global/ProcessingScreen'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
+import { IconBubble } from '@/components/0_Bruddle/IconBubble'
+import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
+import { Button } from '@/components/0_Bruddle/Button'
 import { saveLastDepositMethod } from '@/features/add-money/lastUsedAddMethod'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
-
-// Session cache for the active Manteca deposit order so Android WebView reloads
-// recover the CVU/Alias without bouncing back to inputAmount and creating a new order.
-const MANTECA_DEPOSIT_CACHE_PREFIX = 'peanut:manteca-open-deposit:'
-
-function readCachedMantecaDeposit(currency: string | undefined): MantecaDepositResponseData | undefined {
-    if (!currency || typeof window === 'undefined') return undefined
-    try {
-        const raw = window.sessionStorage.getItem(`${MANTECA_DEPOSIT_CACHE_PREFIX}${currency}`)
-        if (!raw) return undefined
-        const parsed = JSON.parse(raw) as MantecaDepositResponseData
-        if (!parsed?.id || !parsed?.stages?.['1']) return undefined
-        const expireAt = parsed.stages['1'].expireAt
-        if (expireAt) {
-            const ms = Date.parse(expireAt)
-            if (Number.isFinite(ms) && ms <= Date.now()) {
-                window.sessionStorage.removeItem(`${MANTECA_DEPOSIT_CACHE_PREFIX}${currency}`)
-                return undefined
-            }
-        }
-        return parsed
-    } catch {
-        return undefined
-    }
-}
-
-function writeCachedMantecaDeposit(currency: string | undefined, data: MantecaDepositResponseData): void {
-    if (!currency || typeof window === 'undefined') return
-    try {
-        window.sessionStorage.setItem(`${MANTECA_DEPOSIT_CACHE_PREFIX}${currency}`, JSON.stringify(data))
-    } catch {
-        // storage unavailable (private mode / quota)
-    }
-}
-
-function clearCachedMantecaDeposit(currency: string | undefined): void {
-    if (!currency || typeof window === 'undefined') return
-    try {
-        window.sessionStorage.removeItem(`${MANTECA_DEPOSIT_CACHE_PREFIX}${currency}`)
-    } catch {
-        // ignore
-    }
-}
+import {
+    clearCachedMantecaDeposit,
+    readCachedMantecaDeposit,
+    writeCachedMantecaDeposit,
+} from '@/components/AddMoney/utils/mantecaOpenDepositCache'
 
 // Step type for URL state
 type MantecaStep = 'inputAmount' | 'depositDetails'
@@ -110,13 +75,15 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     const params = useParams()
     const queryClient = useQueryClient()
     const t = useTranslations('addMoney')
+    const tCommon = useTranslations('common')
     const locale = useLocale()
     const tErrors = useTranslations('errors')
     const toFriendlyError = useFriendlyError()
     const tKyc = useTranslations('kyc')
     const tIdentity = useTranslations('identity')
     const { openSupportWithMessage, setIsSupportModalOpen } = useModalsContext()
-    const { fetchUser } = useAuth()
+    const { user, fetchUser } = useAuth()
+    const userId = user?.user.userId
 
     // URL state - persisted in query params
     // Example: /add-money/argentina/manteca?step=inputAmount&amount=100&currency=ARS
@@ -237,46 +204,53 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         !!residenceGatedCountry &&
         isUserMantecaKycApprovedForCountry &&
         (step === 'inputAmount' || (step === 'depositDetails' && !depositDetails))
-    const { order: openDeposit, unsettled: openDepositUnsettled } = useOpenMantecaDeposit(
-        selectedCountry?.currency,
-        shouldLookupOpenDeposit
-    )
+    const {
+        order: openDeposit,
+        unsettled: openDepositUnsettled,
+        hasError: openDepositError,
+        retry: retryOpenDeposit,
+    } = useOpenMantecaDeposit(selectedCountry?.currency, shouldLookupOpenDeposit)
 
-    // Hydrate from sessionStorage when depositDetails is missing (e.g. Android WebView reload)
-    // so the user recovers the active CVU/Alias immediately without waiting for network or bouncing.
+    // Drop in-memory deposit instructions if the signed-in account changes in the same tab.
+    const prevUserIdRef = useRef<string | undefined>(userId)
     useEffect(() => {
-        if (step !== 'depositDetails' || depositDetails || !selectedCountry?.currency) return
-        const cached = readCachedMantecaDeposit(selectedCountry.currency)
-        if (cached) {
-            setDepositDetails(cached)
+        if (prevUserIdRef.current !== userId) {
+            prevUserIdRef.current = userId
+            setDepositDetails(undefined)
+            setConfirmReplaceOpenOrder(false)
+            didAutoResumeRef.current = false
         }
-    }, [step, depositDetails, selectedCountry?.currency])
+    }, [userId])
 
-    // Persist active depositDetails in sessionStorage; clear once completed, expired, or failed.
+    // Persist active depositDetails in sessionStorage (scoped by userId + currency + orderId);
+    // clear once completed, expired, or failed.
     useEffect(() => {
-        if (!selectedCountry?.currency) return
+        if (!userId || !selectedCountry?.currency) return
         if (
             depositDetails &&
             arsDepositStatus !== 'expired' &&
             arsDepositStatus !== 'completed' &&
             arsDepositStatus !== 'failed'
         ) {
-            writeCachedMantecaDeposit(selectedCountry.currency, depositDetails)
+            writeCachedMantecaDeposit(userId, selectedCountry.currency, depositDetails)
         } else if (
             arsDepositStatus === 'expired' ||
             arsDepositStatus === 'completed' ||
             arsDepositStatus === 'failed'
         ) {
-            clearCachedMantecaDeposit(selectedCountry.currency)
+            clearCachedMantecaDeposit(userId, selectedCountry.currency)
         }
-    }, [selectedCountry?.currency, depositDetails, arsDepositStatus])
+    }, [userId, selectedCountry?.currency, depositDetails, arsDepositStatus])
 
-    // Auto-resume an active open ARS order when landing on depositDetails (reload / deep-link)
-    // or on inputAmount without a pre-typed amount, so users don't accidentally mint a second CVU.
+    // Auto-resume an active open ARS order ONLY after the authenticated open-order lookup
+    // returns it (so account switches and remote replacements never show stale cached instructions).
     useEffect(() => {
         if (!openDeposit) return
         if (step === 'depositDetails' && !depositDetails) {
-            setDepositDetails(openDeposit)
+            const cachedMatch = readCachedMantecaDeposit(userId, selectedCountry?.currency, openDeposit.id)
+            const resolved = cachedMatch ?? openDeposit
+            writeCachedMantecaDeposit(userId, selectedCountry?.currency, resolved)
+            setDepositDetails(resolved)
             return
         }
         if (step === 'inputAmount' && !didAutoResumeRef.current && !urlState.amount) {
@@ -284,7 +258,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
             setDepositDetails(openDeposit)
             void setUrlState({ step: 'depositDetails', amount: null })
         }
-    }, [openDeposit, step, depositDetails, urlState.amount, setUrlState])
+    }, [openDeposit, step, depositDetails, userId, selectedCountry?.currency, urlState.amount, setUrlState])
 
     const showOpenDeposit = useCallback(() => {
         if (!openDeposit) return
@@ -481,7 +455,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                     method_type: 'manteca',
                     country: selectedCountryPath,
                 })
-                writeCachedMantecaDeposit(selectedCountry.currency, depositData)
+                writeCachedMantecaDeposit(userId, selectedCountry.currency, depositData)
                 setDepositDetails(depositData)
                 setUrlState({ step: 'depositDetails' })
             } catch (error) {
@@ -577,6 +551,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
         [
             currentDenomination,
             selectedCountry,
+            userId,
             displayedAmount,
             isUserMantecaKycApprovedForCountry,
             accountRejected,
@@ -602,20 +577,21 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
 
     const handleConfirmReplaceOpenOrder = useCallback(() => {
         setConfirmReplaceOpenOrder(false)
-        clearCachedMantecaDeposit(selectedCountry?.currency)
+        clearCachedMantecaDeposit(userId, selectedCountry?.currency)
         void executeAmountSubmit(true)
-    }, [executeAmountSubmit, selectedCountry?.currency])
+    }, [executeAmountSubmit, userId, selectedCountry?.currency])
 
     // Redirect to inputAmount if depositDetails is accessed without required data,
-    // ONLY after the open-deposit lookup has settled with no active order (and no session cache).
+    // ONLY after the authenticated open-deposit lookup has settled with no active order.
     useEffect(() => {
         if (step !== 'depositDetails' || depositDetails) return
-        if (readCachedMantecaDeposit(selectedCountry?.currency)) return
         if (shouldLookupOpenDeposit && (openDepositUnsettled || openDeposit)) return
+        clearCachedMantecaDeposit(userId, selectedCountry?.currency)
         setUrlState({ step: 'inputAmount' })
     }, [
         step,
         depositDetails,
+        userId,
         selectedCountry?.currency,
         shouldLookupOpenDeposit,
         openDepositUnsettled,
@@ -761,7 +737,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                     <ActionModal
                         visible={confirmReplaceOpenOrder}
                         onClose={() => setConfirmReplaceOpenOrder(false)}
-                        tone="attention"
+                        tone="error"
                         title={t('manteca.replaceOpenTitle')}
                         description={t('manteca.replaceOpenDescription', {
                             currency: openDeposit.stages['1'].asset,
@@ -854,6 +830,24 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
     if (step === 'depositDetails') {
         // Wait for open-order lookup on Android WebView reload or ?step=depositDetails deep-link
         if (!depositDetails) {
+            if (shouldLookupOpenDeposit && openDepositError) {
+                return (
+                    <PageStack>
+                        <NavHeader title={t('title')} onPrev={onBack} />
+                        <PageStack.Center className="items-center text-center">
+                            <IconBubble icon="alert" size="l" color="yellow" />
+                            <TitleBlock
+                                align="center"
+                                title={t('manteca.orderCheckFailedTitle')}
+                                description={t('manteca.orderCheckFailedDescription')}
+                            />
+                            <Button variant="primary" className="w-full" onClick={retryOpenDeposit}>
+                                {tCommon('tryAgain')}
+                            </Button>
+                        </PageStack.Center>
+                    </PageStack>
+                )
+            }
             if (shouldLookupOpenDeposit && (openDepositUnsettled || openDeposit)) {
                 return (
                     <PageStack>
@@ -874,7 +868,7 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                 // the new order starts from the old one's amount, in its currency, so one tap makes it again
                 onStartOver={() => {
                     didAutoResumeRef.current = true
-                    clearCachedMantecaDeposit(selectedCountry?.currency)
+                    clearCachedMantecaDeposit(userId, selectedCountry?.currency)
                     setDepositDetails(undefined)
                     void setUrlState({
                         step: 'inputAmount',
@@ -882,6 +876,21 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                         currency: depositDetails.stages['1'].asset as CurrencyDenomination,
                     })
                 }}
+                // Lets users return to inputAmount after an auto-resumed unpaid order without
+                // cancelling the active order until they explicitly confirm a replacement.
+                onChangeAmount={
+                    residenceGatedCountry
+                        ? () => {
+                              didAutoResumeRef.current = true
+                              setDepositDetails(undefined)
+                              void setUrlState({
+                                  step: 'inputAmount',
+                                  amount: depositDetails.stages['1'].thresholdAmount,
+                                  currency: depositDetails.stages['1'].asset as CurrencyDenomination,
+                              })
+                          }
+                        : undefined
+                }
                 // Settled screen: the deposit is already created. Leave the flow the
                 // way the input step does, not back to `inputAmount` (which would let
                 // the user start a second deposit).
