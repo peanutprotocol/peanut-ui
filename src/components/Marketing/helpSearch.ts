@@ -32,6 +32,14 @@ export interface SearchableArticle {
     searchText: string
 }
 
+/** Lower is better: every word in the title (0), else in the title, description or category (1), else the body too (2). */
+export function matchRank(article: SearchableArticle, words: string[]): number {
+    const title = article.title.toLowerCase()
+    if (words.every((word) => title.includes(word))) return 0
+    const heading = `${title} ${article.description} ${article.category}`.toLowerCase()
+    return words.every((word) => heading.includes(word)) ? 1 : 2
+}
+
 /** Every query word must appear. In a body it must start a word, or "ach" would find "each". */
 export function matchesSearch(article: SearchableArticle, words: string[]): boolean {
     const heading = `${article.title} ${article.description} ${article.category}`.toLowerCase()

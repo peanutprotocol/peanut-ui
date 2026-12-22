@@ -33,10 +33,10 @@ const ARTICLES = [
     article('deposit-bank', '银行充值', '存款', '请使用银行转账完成充值。也支持Pix付款。', 'zh-hans'),
 ]
 
-const search = (query: string) => {
+const search = (query: string, articles = ARTICLES) => {
     const view = renderWithIntl(
         <HelpLanding
-            articles={ARTICLES}
+            articles={articles}
             categories={['Conta', 'Saques', '存款']}
             locale="pt-br"
             strings={{
@@ -76,6 +76,17 @@ it.each([
     const view = search(query)
     expect(view.slugs).toEqual([])
     expect(view.getByText('Nothing matches your search.')).toBeInTheDocument()
+})
+
+it('lists a title match first, then a description match, whatever their categories', () => {
+    const articles = [
+        article('passkeys', 'Passkeys', 'Conta', 'Your limits do not change on a new device.'),
+        { ...article('fees', 'Fees', 'Saques', 'No charge.'), description: 'Fees and limits' },
+        article('limits', 'Transaction limits', '存款', 'Per day.'),
+    ]
+    const view = search('limits', articles)
+    expect(view.slugs).toEqual(['limits', 'fees', 'passkeys'])
+    expect(view.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['存款', 'Saques', 'Conta'])
 })
 
 it('shows every article for an empty query', () => {

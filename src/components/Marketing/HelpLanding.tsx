@@ -11,7 +11,7 @@ import { isCapacitor } from '@/utils/capacitor'
 import { isNativeHelpContext } from '@/utils/native-help-context'
 import { showCrispLauncher } from '@/utils/crisp-launcher'
 import { isEnglishFallback } from '@/i18n/englishFallback'
-import { matchesSearch, searchWords, type SearchableArticle } from './helpSearch'
+import { matchesSearch, matchRank, searchWords, type SearchableArticle } from './helpSearch'
 
 interface HelpArticle extends SearchableArticle {
     slug: string
@@ -83,19 +83,21 @@ export default function HelpLanding({ articles, categories, locale, strings }: H
         return () => clearInterval(interval)
     }, [searchParams])
 
-    const filteredArticles = useMemo(() => {
+    // best match first, between categories as well as inside one; equals keep the page order
+    const { filteredArticles, filteredCategories } = useMemo(() => {
         const words = searchWords(searchTerm)
-        if (!words.length) return articles
-
-        const inTitle = (a: HelpArticle) => words.every((word) => a.title.toLowerCase().includes(word))
-        // a title match is most likely what the reader meant, so it leads its category
-        return articles.filter((a) => matchesSearch(a, words)).sort((a, b) => Number(inTitle(b)) - Number(inTitle(a)))
-    }, [articles, searchTerm])
-
-    const filteredCategories = useMemo(() => {
-        const activeCats = new Set(filteredArticles.map((a) => a.category))
-        return categories.filter((c) => activeCats.has(c))
-    }, [categories, filteredArticles])
+        const matches = words.length ? articles.filter((a) => matchesSearch(a, words)) : articles
+        const ranked = [...matches].sort((a, b) => matchRank(a, words) - matchRank(b, words))
+        const bestRank = (category: string) =>
+            Math.min(...ranked.filter((a) => a.category === category).map((a) => matchRank(a, words)))
+        return {
+            filteredArticles: ranked,
+            // a category without a match ranks Infinity and is left out
+            filteredCategories: categories
+                .filter((c) => bestRank(c) < Infinity)
+                .sort((a, b) => bestRank(a) - bestRank(b)),
+        }
+    }, [articles, categories, searchTerm])
 
     return (
         <>
