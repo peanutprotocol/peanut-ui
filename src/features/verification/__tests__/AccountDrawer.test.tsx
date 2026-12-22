@@ -21,6 +21,7 @@ it('a closed account reads Closed and offers Contact support', () => {
             onClose={jest.fn()}
             title="USD account"
             word="closed"
+            feature="bank"
             providerId="bridge"
             addressStep={false}
             onStep={jest.fn()}
@@ -43,6 +44,7 @@ it('the Bridge postal code reads Action needed, says why, and its button is the 
             onClose={jest.fn()}
             title="USD account"
             word="action_needed"
+            feature="bank"
             providerId="bridge"
             addressStep={false}
             postalStep
@@ -66,6 +68,7 @@ const stepDrawer = (reasonCode: string | undefined, onStep = jest.fn()) =>
             onClose={jest.fn()}
             title="ARS account"
             word="action_needed"
+            feature="local"
             providerId="manteca-ar"
             addressStep={false}
             reasonCode={reasonCode}
@@ -108,6 +111,7 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
                 onClose={jest.fn()}
                 title="ARS"
                 word={word}
+                feature="local"
                 providerId="manteca-ar"
                 addressStep={false}
                 since={new Date(Date.now() - daysAgo * DAY).toISOString()}
@@ -121,10 +125,7 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
 
     it.each([
         ['getting_ready', `${messages.verification.drawers.settingUp} ${messages.verification.drawers.nothingToDo}`],
-        [
-            'under_review',
-            `${messages.verification.drawers.bankReviewing} ${messages.verification.drawers.nothingToDo} ${messages.depositAccounts.gate.reviewDeleteNote}`,
-        ],
+        ['under_review', `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`],
     ] as const)('%s on day 6 says there is nothing to do and offers no support', (word, expected) => {
         const { drawer } = renderWait(word, 6)
         expect(drawer).toHaveTextContent(expected)
@@ -134,7 +135,7 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
 
     it.each([
         ['getting_ready', messages.verification.drawers.settingUp],
-        ['under_review', messages.verification.drawers.bankReviewing],
+        ['under_review', messages.verification.drawers.reviewing],
     ] as const)('%s on day 8 says it is late and links to support', (word, line) => {
         const { drawer, onContactSupport } = renderWait(word, 8)
         expect(drawer).toHaveTextContent(`${line} ${messages.verification.late.body}`)
@@ -148,6 +149,13 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
         )
     })
 
+    // adversarial review, ui#4716: the days-long review and the deletion note are about a bank account
+    it.each([2, 8])('a transfer in review for %s days never gets the bank wording or the deletion note', (daysAgo) => {
+        const { drawer } = renderWait('under_review', daysAgo)
+        expect(drawer).not.toHaveTextContent(messages.verification.drawers.bankReviewing)
+        expect(drawer).not.toHaveTextContent(messages.depositAccounts.gate.reviewDeleteNote)
+    })
+
     it('a wait with no since never escalates', () => {
         renderWithIntl(
             <AccountDrawer
@@ -155,6 +163,7 @@ describe('a wait escalates after a week (Release 171 UX audit R3, as production 
                 onClose={jest.fn()}
                 title="ARS"
                 word="getting_ready"
+                feature="local"
                 providerId="manteca-ar"
                 addressStep={false}
                 onStep={jest.fn()}
@@ -176,6 +185,7 @@ describe('working route and accept-terms CTA (Release 172)', () => {
                 onClose={jest.fn()}
                 title="USD account"
                 word="under_review"
+                feature="bank"
                 providerId="bridge"
                 addressStep={false}
                 since={new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000).toISOString()}
@@ -222,6 +232,7 @@ describe('working route and accept-terms CTA (Release 172)', () => {
                 onClose={jest.fn()}
                 title="USD account"
                 word="closed"
+                feature="bank"
                 providerId="bridge"
                 addressStep={false}
                 workingRoute={{ kind: 'crypto', onOpen: jest.fn() }}
@@ -245,6 +256,7 @@ describe('working route and accept-terms CTA (Release 172)', () => {
                 onClose={jest.fn()}
                 title="EUR account"
                 word="not_approved"
+                feature="bank"
                 providerId="bridge"
                 addressStep={false}
                 workingRoute={{ kind: 'pix', onOpen: onOpenWorking }}
@@ -268,6 +280,7 @@ describe('working route and accept-terms CTA (Release 172)', () => {
                 onClose={jest.fn()}
                 title="EUR account"
                 word="action_needed"
+                feature="bank"
                 providerId="bridge"
                 addressStep={false}
                 actionSummary="acceptTerms"

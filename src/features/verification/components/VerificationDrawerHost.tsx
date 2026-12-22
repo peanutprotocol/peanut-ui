@@ -364,6 +364,7 @@ function VerificationDrawers() {
                         onClose={close}
                         title={lockedTitle(subject)}
                         word={word}
+                        feature={feature}
                         providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
                         addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
                         postalStep={isBankPostalCodeStep(entry)}

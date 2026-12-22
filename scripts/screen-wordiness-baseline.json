@@ -101,7 +101,7 @@
         "features/rewards/v3/FriendSheet.tsx": 103,
         "features/rewards/v3/RewardsHowItWorksSheet.tsx": 66,
         "features/rewards/v3/RewardsV3Screen.tsx": 101,
-        "features/verification/components/AccountDrawer.tsx": 92,
+        "features/verification/components/AccountDrawer.tsx": 98,
         "features/verification/components/AccountsDrawer.tsx": 124,
         "features/verification/components/CardDrawer.tsx": 76,
         "features/verification/components/QrPaymentsDrawer.tsx": 64,
