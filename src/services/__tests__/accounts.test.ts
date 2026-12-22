@@ -66,7 +66,7 @@ it('DELETEs the account route', async () => {
 
     await accountsApi.remove('account-1')
 
-    expect(mockApiFetch).toHaveBeenCalledWith('/users/accounts/account-1', { method: 'DELETE' })
+    expect(mockApiFetch).toHaveBeenCalledWith('/users/accounts/account-1', { method: 'DELETE', idempotent: true })
 })
 
 it('throws when the account was not removed', async () => {

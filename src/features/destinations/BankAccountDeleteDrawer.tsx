@@ -9,7 +9,8 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } f
 interface BankAccountDeleteDrawerProps {
     open: boolean
     busy: boolean
-    failed: boolean
+    /** `unconfirmed`: a withdrawal to the account is still open, so trying again does not help yet. */
+    failed: 'delete' | 'unconfirmed' | null
     onConfirm: () => void
     onClose: () => void
 }
@@ -27,7 +28,7 @@ export default function BankAccountDeleteDrawer({
     return (
         <Drawer nested open={open} dismissible={!busy} onOpenChange={(isOpen) => !isOpen && !busy && onClose()}>
             <DrawerContent>
-                <div className="flex flex-col items-center gap-4 px-4 pt-1 pb-6" data-testid="destination-delete">
+                <div className="flex flex-col items-center gap-4 pt-1 pb-6" data-testid="destination-delete">
                     <IconBubble icon="trash" color="red" />
                     <DrawerHeader className="w-full gap-1 p-0 text-center sm:text-center">
                         <DrawerTitle className="text-heading-card text-foreground-primary">
@@ -39,7 +40,11 @@ export default function BankAccountDeleteDrawer({
                     </DrawerHeader>
                     {failed && (
                         <Callout priority="error" className="w-full">
-                            {t('savedDestinations.deleteFailed')}
+                            {t(
+                                failed === 'unconfirmed'
+                                    ? 'savedAccounts.deleteUnconfirmed'
+                                    : 'savedDestinations.deleteFailed'
+                            )}
                         </Callout>
                     )}
                     <Button

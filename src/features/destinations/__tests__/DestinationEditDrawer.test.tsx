@@ -7,6 +7,7 @@ import React from 'react'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import DestinationEditDrawer, { type EditableDestination } from '../DestinationEditDrawer'
+import { WithdrawalNotConfirmedError } from '../withdrawal-not-confirmed-error'
 
 jest.mock('@/components/Global/Drawer', () => ({
     Drawer: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? <div>{children}</div> : null),
@@ -125,6 +126,42 @@ describe('a bank account', () => {
         await confirmDrawer().findByText(/could not delete it/i)
         expect(screen.queryByText(/could not save the name/i)).toBeNull()
         expect(onClose).not.toHaveBeenCalled()
+
+        fireEvent.click(confirmDrawer().getByRole('button', { name: 'Cancel' }))
+        expect(screen.queryByText(/could not delete it/i)).toBeNull()
+    })
+
+    it('says what to do first while a withdrawal to it is not confirmed', async () => {
+        const onClose = open(
+            bankAccount(async () => {
+                throw new WithdrawalNotConfirmedError()
+            })
+        )
+
+        askToDelete()
+        confirmDelete()
+
+        await confirmDrawer().findByText(/open the account to check it/i)
+        expect(screen.queryByText(/could not delete it/i)).toBeNull()
+        expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('asks again for the next account after one is deleted', async () => {
+        const onClose = jest.fn()
+        const { rerender } = render(
+            <DestinationEditDrawer destination={bankAccount(async () => undefined)} onClose={onClose} />,
+            { wrapper: IntlWrapper }
+        )
+        askToDelete()
+        confirmDelete()
+        await waitFor(() => expect(onClose).toHaveBeenCalled())
+        expect(screen.queryByTestId('destination-delete')).toBeNull()
+
+        const next = bankAccount(async () => undefined)
+        rerender(<DestinationEditDrawer destination={next} onClose={onClose} />)
+
+        expect(screen.queryByTestId('destination-delete')).toBeNull()
+        expect(next.remove).not.toHaveBeenCalled()
     })
 })
 

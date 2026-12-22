@@ -6,6 +6,7 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import BaseInput from '@/components/0_Bruddle/BaseInput'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import BankAccountDeleteDrawer from './BankAccountDeleteDrawer'
+import { WithdrawalNotConfirmedError } from './withdrawal-not-confirmed-error'
 
 /**
  * What the drawer needs to rename one destination. The adapter that builds it
@@ -38,7 +39,7 @@ export default function DestinationEditDrawer({ destination, onClose }: Destinat
     const tCommon = useTranslations('common')
     const [name, setName] = useState('')
     const [busy, setBusy] = useState<'rename' | 'delete' | null>(null)
-    const [failed, setFailed] = useState<'rename' | 'delete' | null>(null)
+    const [failed, setFailed] = useState<'rename' | 'delete' | 'unconfirmed' | null>(null)
     const [confirming, setConfirming] = useState(false)
 
     useEffect(() => {
@@ -57,11 +58,12 @@ export default function DestinationEditDrawer({ destination, onClose }: Destinat
         setFailed(null)
         try {
             await fn()
+            setConfirming(false)
             onClose()
         } catch (error) {
             // keep the drawer open so the user sees the write did not land
             console.error('[destinations] edit failed:', error)
-            setFailed(kind)
+            setFailed(error instanceof WithdrawalNotConfirmedError ? 'unconfirmed' : kind)
         } finally {
             setBusy(null)
         }
@@ -107,7 +109,7 @@ export default function DestinationEditDrawer({ destination, onClose }: Destinat
                     </Button>
                     {failed && !confirming && (
                         <Callout priority="error">
-                            {t(failed === 'delete' ? 'savedDestinations.deleteFailed' : 'savedDestinations.editFailed')}
+                            {t(failed === 'rename' ? 'savedDestinations.editFailed' : 'savedDestinations.deleteFailed')}
                         </Callout>
                     )}
                     {destination?.remove && (
@@ -128,18 +130,16 @@ export default function DestinationEditDrawer({ destination, onClose }: Destinat
                         </Button>
                     )}
                 </div>
-                {destination?.confirmRemove && (
-                    <BankAccountDeleteDrawer
-                        open={confirming}
-                        busy={busy === 'delete'}
-                        failed={failed === 'delete'}
-                        onConfirm={() => void removeDestination()}
-                        onClose={() => {
-                            setConfirming(false)
-                            setFailed(null)
-                        }}
-                    />
-                )}
+                <BankAccountDeleteDrawer
+                    open={confirming}
+                    busy={busy === 'delete'}
+                    failed={failed === 'rename' ? null : failed}
+                    onConfirm={() => void removeDestination()}
+                    onClose={() => {
+                        setConfirming(false)
+                        setFailed(null)
+                    }}
+                />
             </DrawerContent>
         </Drawer>
     )

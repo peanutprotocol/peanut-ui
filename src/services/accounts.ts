@@ -22,7 +22,8 @@ export const accountsApi = {
 
     /** Hide a saved bank account. Past payments keep it, and adding it again brings it back. */
     remove: async (id: string): Promise<void> => {
-        const response = await apiFetch(`/users/accounts/${id}`, { method: 'DELETE' })
+        // The API answers a repeated delete the same way, so a lost answer is safe to send again.
+        const response = await apiFetch(`/users/accounts/${id}`, { method: 'DELETE', idempotent: true })
         if (!response.ok) throw await apiErrorFromResponse(response, 'Failed to delete bank account')
     },
 }

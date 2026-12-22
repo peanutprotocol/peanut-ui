@@ -190,7 +190,6 @@ jest.mock('@/features/destinations/DestinationEditDrawer', () => ({
 }))
 const mockApiFetch = jest.fn()
 jest.mock('@/utils/api-fetch', () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }))
-const mockFetchUser = jest.fn(async () => null)
 
 // address book: one saved Base entry so its taps can be asserted
 const mockSavedBaseAddress = {
@@ -268,7 +267,6 @@ let mockUserAccounts: unknown[] = BANK_ACCOUNTS
 let mockRoutes: unknown[] | undefined
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
-        fetchUser: () => mockFetchUser(),
         user: {
             accounts: mockUserAccounts,
             user: { userId: 'u-saved' },
@@ -348,7 +346,7 @@ describe('WithdrawMethodView — destination state and routing (Chip review roun
         expect(mockOnMethodChosen).not.toHaveBeenCalled()
     })
 
-    it('deletes a saved bank account after asking, then reloads the list', async () => {
+    it('deletes a saved bank account after asking', async () => {
         mockApiFetch.mockResolvedValue({ ok: true, status: 200 })
         renderView()
         fireEvent.click(screen.getByTestId(`edit-${MANTECA_ACCOUNT.identifier}`))
@@ -357,8 +355,12 @@ describe('WithdrawMethodView — destination state and routing (Chip review roun
 
         fireEvent.click(deleteButton)
 
-        await waitFor(() => expect(mockFetchUser).toHaveBeenCalledTimes(1))
-        expect(mockApiFetch).toHaveBeenCalledWith(`/users/accounts/${MANTECA_ACCOUNT.id}`, { method: 'DELETE' })
+        await waitFor(() =>
+            expect(mockApiFetch).toHaveBeenCalledWith(`/users/accounts/${MANTECA_ACCOUNT.id}`, {
+                method: 'DELETE',
+                idempotent: true,
+            })
+        )
     })
 
     describe('a saved Brazil PIX key', () => {

@@ -4804,7 +4804,8 @@
             "flagAlt": "{country} flag",
             "flagAltGeneric": "Country flag",
             "deleteTitle": "Delete this bank account?",
-            "deleteBody": "Past payments stay in Activity. You can add it again."
+            "deleteBody": "Past payments stay in Activity. You can add it again.",
+            "deleteUnconfirmed": "A withdrawal to this account is not confirmed yet. Open the account to check it, then delete it."
         },
         "savedAddresses": {
             "title": "Crypto address book",

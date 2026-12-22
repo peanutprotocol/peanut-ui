@@ -4804,7 +4804,8 @@
             "flagAlt": "Bandera de {country}",
             "flagAltGeneric": "Bandera del país",
             "deleteTitle": "¿Eliminar esta cuenta bancaria?",
-            "deleteBody": "Tus pagos anteriores siguen en Actividad. Puedes volver a agregarla."
+            "deleteBody": "Tus pagos anteriores siguen en Actividad. Puedes volver a agregarla.",
+            "deleteUnconfirmed": "Un retiro a esta cuenta aún no está confirmado. Abre la cuenta para revisarlo y luego elimínala."
         },
         "savedAddresses": {
             "title": "Direcciones cripto favoritas",
