@@ -112,7 +112,7 @@
         "mantecaFundOriginRequired": "Este valor exige comprovante de origem dos fundos. Tente um valor menor ou fale com o suporte para aumentar seu limite.",
         "bankAccountNotUsable": "Esta conta bancária não pode mais ser usada. Adicione-a novamente.",
         "bankPayoutAmountRefused": "Os bancos não podem receber este valor. Tente outro com no máximo duas casas decimais.",
-        "bankPayoutAccountRefused": "Estes dados bancários foram recusados. Confira os dados e adicione a conta novamente.",
+        "bankPayoutAccountRefused": "Estes dados bancários foram recusados. Confira os dados e adicione a conta novamente, ou fale com o suporte.",
         "bankPayoutRefused": "Esta transferência bancária foi recusada. Nenhum dinheiro saiu. Confira os dados ou fale com o suporte.",
         "belowMinBridgeAmount": "Este valor está abaixo do mínimo para esta rede. Tente um valor maior ou outra rede.",
         "cardRateLimited": "Muitas solicitações com o cartão. Aguarde um momento e tente novamente.",

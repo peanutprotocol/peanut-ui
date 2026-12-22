@@ -112,7 +112,7 @@
         "mantecaFundOriginRequired": "This amount requires proof of fund origin. Try a smaller amount, or contact support to raise your limit.",
         "bankAccountNotUsable": "This bank account can't be used anymore. Add it again.",
         "bankPayoutAmountRefused": "Banks can't receive this amount. Try another one with two decimals at most.",
-        "bankPayoutAccountRefused": "These bank details were refused. Check them, then add the account again.",
+        "bankPayoutAccountRefused": "These bank details were refused. Check them and add the account again, or contact support.",
         "bankPayoutRefused": "This bank transfer was refused. No money moved. Check the details or contact support.",
         "belowMinBridgeAmount": "This amount is below the minimum for this network. Try a larger amount or another network.",
         "cardRateLimited": "Too many card requests. Please wait a moment and try again.",

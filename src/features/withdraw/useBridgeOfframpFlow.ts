@@ -123,7 +123,13 @@ export function useBridgeOfframpFlow() {
     const tErrors = useTranslations('errors')
     const toFriendlyError = useFriendlyError()
 
-    const { selectedBankAccount: bankAccount, setSelectedBankAccount, error, setError } = useWithdrawFlow()
+    const {
+        selectedBankAccount: bankAccount,
+        setSelectedBankAccount,
+        setRefusedBankAccountId,
+        error,
+        setError,
+    } = useWithdrawFlow()
     // The provider refused the saved account for good; the review offers to add it again instead of Retry.
     const [isBankAccountNotUsable, setIsBankAccountNotUsable] = useState(false)
     const [urlAmount, setUrlAmount] = useWithdrawAmount()
@@ -578,7 +584,9 @@ export function useBridgeOfframpFlow() {
 
             if (error) {
                 const notUsable = code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE
-                if (notUsable || code === API_ERROR_CODES.BANK_PAYOUT_ACCOUNT_REFUSED) setIsBankAccountNotUsable(true)
+                const detailsRefused = code === API_ERROR_CODES.BANK_PAYOUT_ACCOUNT_REFUSED
+                if (notUsable || detailsRefused) setIsBankAccountNotUsable(true)
+                if (detailsRefused) setRefusedBankAccountId(bankAccount.id)
                 // the API switched the account off: refetch so the saved list drops it
                 if (notUsable) void fetchUser()
                 const payoutError = bankPayoutCreateError({ error, code, status })

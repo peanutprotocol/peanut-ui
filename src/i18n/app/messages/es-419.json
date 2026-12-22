@@ -4929,7 +4929,7 @@
         "mantecaFundOriginRequired": "Este monto requiere comprobante de origen de fondos. Prueba con un monto menor o contacta a soporte para aumentar tu límite.",
         "bankAccountNotUsable": "Esta cuenta bancaria ya no se puede usar. Agrégala de nuevo.",
         "bankPayoutAmountRefused": "Los bancos no pueden recibir este monto. Prueba con otro de dos decimales como máximo.",
-        "bankPayoutAccountRefused": "Estos datos bancarios fueron rechazados. Revísalos y agrega la cuenta de nuevo.",
+        "bankPayoutAccountRefused": "Estos datos bancarios fueron rechazados. Revísalos y agrega la cuenta de nuevo, o contacta a soporte.",
         "bankPayoutRefused": "Esta transferencia bancaria fue rechazada. No se movió dinero. Revisa los datos o contacta a soporte.",
         "belowMinBridgeAmount": "Este monto está por debajo del mínimo para esta red. Prueba con un monto mayor o con otra red.",
         "cardRateLimited": "Demasiadas solicitudes con la tarjeta. Espera un momento e inténtalo de nuevo.",

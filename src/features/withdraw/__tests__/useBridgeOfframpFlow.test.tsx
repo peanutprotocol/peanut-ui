@@ -258,6 +258,7 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
 
 const mockSetError = jest.fn()
 const mockSetSelectedBankAccount = jest.fn()
+const mockSetRefusedBankAccountId = jest.fn()
 const bankAccount = { id: 'acct-1', bridgeAccountId: 'ext-1' }
 // mutable: the context-loss recovery cases simulate a refresh that remounted
 // the withdraw-scoped provider without a selected account
@@ -268,6 +269,7 @@ jest.mock('@/features/withdraw/WithdrawFlowContext', () => ({
         error: { showError: false, errorMessage: '' },
         setError: mockSetError,
         setSelectedBankAccount: mockSetSelectedBankAccount,
+        setRefusedBankAccountId: mockSetRefusedBankAccountId,
     }),
 }))
 
@@ -631,6 +633,8 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
         expect(mockSendMoney).not.toHaveBeenCalled()
         expect(view.result.current.onAddBankAccountAgain).toBeDefined()
         expect(mockFetchUser).not.toHaveBeenCalled()
+        // the bank form submits this account again instead of selecting it
+        expect(mockSetRefusedBankAccountId).toHaveBeenCalledWith('acct-1')
     })
 
     it('a refused amount keeps Retry, not the account action', async () => {

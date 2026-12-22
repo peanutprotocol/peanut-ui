@@ -722,6 +722,7 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                     restoredOwnIbanDraft={draftOrigin ? kycDraft?.read(draftOrigin) : undefined}
                     error={null}
                     amountDisplay={urlAmount}
+                    refusedAccountId={withdrawFlow?.refusedBankAccountId}
                     onExistingAccount={(account) => {
                         // the typed account already exists — select it and carry
                         // on to the amount step, keeping the send marker
