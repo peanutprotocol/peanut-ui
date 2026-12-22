@@ -1,11 +1,10 @@
 /**
  * One drawer serves both tables, so the thing worth pinning is that it writes
  * through the adapter it was handed — a bank account must not be renamed by
- * the address-book call, and an address-book row keeps its delete button while
- * an account, which has no delete endpoint, does not.
+ * the address-book call, and only the bank account asks before it is deleted.
  */
 import React from 'react'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import DestinationEditDrawer, { type EditableDestination } from '../DestinationEditDrawer'
 
@@ -44,21 +43,75 @@ it('renames through the adapter it was given, with the name trimmed', async () =
     await waitFor(() => expect(onClose).toHaveBeenCalled())
 })
 
-it('an address-book row can be deleted, a bank account cannot', () => {
+it('deletes an address-book row at once, and offers no delete where there is none', async () => {
     const remove = jest.fn().mockResolvedValue(undefined)
+    const onClose = jest.fn()
     const { unmount } = render(
         <DestinationEditDrawer
             destination={account({ id: 'address-1', remove, removeLabel: 'Delete address' })}
-            onClose={jest.fn()}
+            onClose={onClose}
         />,
         { wrapper: IntlWrapper }
     )
     fireEvent.click(screen.getByRole('button', { name: 'Delete address' }))
     expect(remove).toHaveBeenCalledWith('address-1')
+    await waitFor(() => expect(onClose).toHaveBeenCalled())
     unmount()
 
     open(account())
     expect(screen.queryByRole('button', { name: /delete/i })).toBeNull()
+})
+
+describe('a bank account', () => {
+    const bankAccount = (remove: () => Promise<unknown>) =>
+        account({
+            remove: jest.fn(remove),
+            removeLabel: 'Delete bank account',
+            removeConfirm: { title: 'Delete this bank account?', body: 'It leaves your saved accounts.' },
+        })
+    const askToDelete = () => fireEvent.click(screen.getByRole('button', { name: 'Delete bank account' }))
+    const confirmDrawer = () => within(screen.getByTestId('destination-delete'))
+    const confirmDelete = () => fireEvent.click(confirmDrawer().getByRole('button', { name: 'Delete bank account' }))
+
+    it('is deleted only after the confirmation', async () => {
+        const destination = bankAccount(async () => undefined)
+        const onClose = open(destination)
+
+        askToDelete()
+        expect(screen.getByText('Delete this bank account?')).toBeInTheDocument()
+        expect(destination.remove).not.toHaveBeenCalled()
+
+        confirmDelete()
+        await waitFor(() => expect(onClose).toHaveBeenCalled())
+        expect(destination.remove).toHaveBeenCalledWith('account-1')
+    })
+
+    it('stays when the user cancels', () => {
+        const destination = bankAccount(async () => undefined)
+        const onClose = open(destination)
+
+        askToDelete()
+        fireEvent.click(confirmDrawer().getByRole('button', { name: 'Cancel' }))
+
+        expect(screen.queryByTestId('destination-delete')).toBeNull()
+        expect(destination.remove).not.toHaveBeenCalled()
+        expect(onClose).not.toHaveBeenCalled()
+    })
+
+    it('says the delete failed, not that the name was not saved', async () => {
+        const onClose = open(
+            bankAccount(async () => {
+                throw new Error('nope')
+            })
+        )
+
+        askToDelete()
+        confirmDelete()
+
+        await confirmDrawer().findByText(/could not delete it/i)
+        expect(screen.queryByText(/could not save the name/i)).toBeNull()
+        expect(onClose).not.toHaveBeenCalled()
+    })
 })
 
 it('keeps the drawer open and says so when the write fails', async () => {

@@ -1,6 +1,6 @@
 /**
- * A saved bank account and a saved crypto address are renamed through two
- * different routes. This pins the account one, so a drawer wired to the wrong
+ * A saved bank account and a saved crypto address are renamed and deleted
+ * through different routes. This pins the account ones, so a drawer wired to the wrong
  * adapter fails here rather than in production.
  */
 import { accountsApi } from '../accounts'
@@ -59,4 +59,18 @@ it('throws on a rejected label rather than reporting success', async () => {
     mockApiFetch.mockResolvedValue(response(400, { message: 'too long' }))
 
     await expect(accountsApi.rename('account-1', 'x'.repeat(16))).rejects.toBeDefined()
+})
+
+it('DELETEs the account route', async () => {
+    mockApiFetch.mockResolvedValue(response(200, { deleted: true }))
+
+    await accountsApi.remove('account-1')
+
+    expect(mockApiFetch).toHaveBeenCalledWith('/users/accounts/account-1', { method: 'DELETE' })
+})
+
+it('throws when the account was not removed', async () => {
+    mockApiFetch.mockResolvedValue(response(404, { error: 'Account not found' }))
+
+    await expect(accountsApi.remove('account-1')).rejects.toBeDefined()
 })

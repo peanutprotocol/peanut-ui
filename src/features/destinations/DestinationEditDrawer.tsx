@@ -5,6 +5,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import BaseInput from '@/components/0_Bruddle/BaseInput'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
+import DestinationDeleteDrawer from './DestinationDeleteDrawer'
 
 /**
  * What the drawer needs to rename one destination. The adapter that builds it
@@ -22,6 +23,8 @@ export interface EditableDestination {
     /** Only where the table allows it — the button is hidden otherwise. */
     remove?: (id: string) => Promise<unknown>
     removeLabel?: string
+    /** Set to ask before `remove` runs. */
+    removeConfirm?: { title: string; body: string }
 }
 
 interface DestinationEditDrawerProps {
@@ -35,12 +38,14 @@ export default function DestinationEditDrawer({ destination, onClose }: Destinat
     const tCommon = useTranslations('common')
     const [name, setName] = useState('')
     const [busy, setBusy] = useState<'rename' | 'delete' | null>(null)
-    const [failed, setFailed] = useState(false)
+    const [failed, setFailed] = useState<'rename' | 'delete' | null>(null)
+    const [confirming, setConfirming] = useState(false)
 
     useEffect(() => {
         if (destination) {
             setName(destination.name)
-            setFailed(false)
+            setFailed(null)
+            setConfirming(false)
         }
     }, [destination])
 
@@ -49,18 +54,21 @@ export default function DestinationEditDrawer({ destination, onClose }: Destinat
 
     const run = async (kind: 'rename' | 'delete', fn: () => Promise<unknown>) => {
         setBusy(kind)
-        setFailed(false)
+        setFailed(null)
         try {
             await fn()
             onClose()
         } catch (error) {
             // keep the drawer open so the user sees the write did not land
             console.error('[destinations] edit failed:', error)
-            setFailed(true)
+            setFailed(kind)
         } finally {
             setBusy(null)
         }
     }
+
+    const removeDestination = () => destination?.remove && run('delete', () => destination.remove!(destination.id))
+    const removeLabel = destination?.removeLabel ?? t('savedDestinations.deleteCta')
 
     return (
         <Drawer open={!!destination} dismissible={!busy} onOpenChange={(open) => !open && !busy && onClose()}>
@@ -98,22 +106,44 @@ export default function DestinationEditDrawer({ destination, onClose }: Destinat
                     >
                         {tCommon('save')}
                     </Button>
-                    {failed && <Callout priority="error">{t('savedDestinations.editFailed')}</Callout>}
+                    {failed && !confirming && (
+                        <Callout priority="error">
+                            {t(failed === 'delete' ? 'savedDestinations.deleteFailed' : 'savedDestinations.editFailed')}
+                        </Callout>
+                    )}
                     {destination?.remove && (
                         <Button
                             variant="secondary"
                             className="w-full"
                             icon="trash"
                             disabled={!!busy}
-                            loading={busy === 'delete'}
-                            onClick={() =>
-                                destination.remove && run('delete', () => destination.remove!(destination.id))
-                            }
+                            loading={busy === 'delete' && !confirming}
+                            data-testid="destination-remove"
+                            onClick={() => {
+                                if (!destination.removeConfirm) return void removeDestination()
+                                setFailed(null)
+                                setConfirming(true)
+                            }}
                         >
-                            {destination.removeLabel ?? t('savedDestinations.deleteCta')}
+                            {removeLabel}
                         </Button>
                     )}
                 </div>
+                {destination?.removeConfirm && (
+                    <DestinationDeleteDrawer
+                        open={confirming}
+                        title={destination.removeConfirm.title}
+                        body={destination.removeConfirm.body}
+                        confirmLabel={removeLabel}
+                        busy={busy === 'delete'}
+                        failed={failed === 'delete'}
+                        onConfirm={() => void removeDestination()}
+                        onClose={() => {
+                            setConfirming(false)
+                            setFailed(null)
+                        }}
+                    />
+                )}
             </DrawerContent>
         </Drawer>
     )

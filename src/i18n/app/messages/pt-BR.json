@@ -4802,7 +4802,10 @@
             "bankSectionTitle": "Contas bancárias",
             "selectNewMethod": "Escolher outro método",
             "flagAlt": "Bandeira de {country}",
-            "flagAltGeneric": "Bandeira do país"
+            "flagAltGeneric": "Bandeira do país",
+            "deleteCta": "Excluir conta bancária",
+            "deleteTitle": "Excluir esta conta bancária?",
+            "deleteBody": "Ela sai das suas contas salvas. Seus pagamentos anteriores continuam em Atividade, e você pode adicioná-la de novo."
         },
         "savedAddresses": {
             "title": "Endereços cripto favoritos",
@@ -4819,6 +4822,7 @@
             "namePlaceholder": "ex.: Salário",
             "deleteCta": "Excluir",
             "editFailed": "Não foi possível salvar o nome. Tente de novo.",
+            "deleteFailed": "Não foi possível excluir. Tente de novo.",
             "editAria": "Editar {name}"
         },
         "pointsCard": {

@@ -2310,8 +2310,12 @@
         "savedAddresses": {
             "nicknameRequired": "Agregá un nombre para guardar esta dirección."
         },
+        "savedAccounts": {
+            "deleteBody": "Ya no aparecerá en tus cuentas guardadas. Tus pagos anteriores siguen en Actividad y podés volver a agregarla."
+        },
         "savedDestinations": {
-            "editFailed": "No pudimos guardar el nombre. Intentá de nuevo."
+            "editFailed": "No pudimos guardar el nombre. Intentá de nuevo.",
+            "deleteFailed": "No pudimos eliminarla. Intentá de nuevo."
         },
         "walletSecurity": {
             "body": "Tenemos que actualizar la seguridad de tu billetera antes de seguir. Confirmá con tu passkey. Solo lleva unos segundos y es gratis.",

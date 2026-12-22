@@ -4802,7 +4802,10 @@
             "bankSectionTitle": "Bank accounts",
             "selectNewMethod": "Select new method",
             "flagAlt": "{country} flag",
-            "flagAltGeneric": "Country flag"
+            "flagAltGeneric": "Country flag",
+            "deleteCta": "Delete bank account",
+            "deleteTitle": "Delete this bank account?",
+            "deleteBody": "It leaves your saved accounts. Past payments stay in Activity, and you can add it again."
         },
         "savedAddresses": {
             "title": "Crypto address book",
@@ -4819,6 +4822,7 @@
             "namePlaceholder": "e.g. Payroll",
             "deleteCta": "Delete",
             "editFailed": "Could not save the name. Try again.",
+            "deleteFailed": "Could not delete it. Try again.",
             "editAria": "Edit {name}"
         },
         "pointsCard": {
