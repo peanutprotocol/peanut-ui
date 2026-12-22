@@ -178,7 +178,8 @@ describe('the balance card', () => {
     it('seats santa on the active balance card during the christmas window and adds top padding', async () => {
         const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
         expect(screen.getByTestId('seated-santa-edge')).toBeInTheDocument()
-        expect(card).toHaveClass('pt-16')
+        // the short-screen santa is smaller, so the card pads less for its feet there
+        expect(card).toHaveClass('pt-16', '[@media_screen_and_(max-height:740px)]:pt-10')
     })
 
     it('omits seated santa on the active balance card outside the christmas window', async () => {
