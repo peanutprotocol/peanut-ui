@@ -62,8 +62,9 @@ interface TransactionAvatarBadgeProps {
      */
     isPeer?: boolean
     /**
-     * The row's transaction status. Read on link rows only, where it picks the
-     * bubble (LINK_STATE_BUBBLES). Omit and those rows keep their fixed icon.
+     * The row's transaction status. On link rows it picks the bubble
+     * (LINK_STATE_BUBBLES), and on a plain money-in refund the colour. Omit and
+     * those rows keep their fixed icon.
      */
     status?: StatusType
 }
@@ -150,7 +151,14 @@ const TransactionAvatarBadge: React.FC<TransactionAvatarBadgeProps> = ({
             // a refund takes the look of the payment it gave back
             if (refundOf === 'card') return conceptBubble('card')
             if (refundOf === 'qr') return conceptBubble('qrPay')
-            return <IconBubble icon="arrow-down-left" size={size} color="green" />
+            // no concept to name, so the colour is the state: green only once it is not waiting
+            return (
+                <IconBubble
+                    icon="arrow-down-left"
+                    size={size}
+                    color={status === 'pending' || status === 'processing' ? 'yellow' : 'green'}
+                />
+            )
         case 'send':
         case 'request':
         case 'receive':

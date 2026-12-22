@@ -81,6 +81,22 @@ describe('a refund row', () => {
         expect(isSplittable(transactionDetails)).toBe(false)
     })
 
+    // green means done; Manteca holds a refund PENDING until the payout is proven
+    it.each(['pending', 'processing'] as const)('a %s money-in refund draws yellow, not green', (status) => {
+        const row = render(<TransactionAvatarBadge transactionType="refund" status={status} size="s" />)
+        const expected = render(<IconBubble icon="arrow-down-left" size="s" color="yellow" />)
+
+        expect(row.container.innerHTML).toBe(expected.container.innerHTML)
+    })
+
+    it('a pending refunded Manteca bank withdrawal reaches the row as pending', () => {
+        const { transactionDetails } = mapTransactionDataForDrawer(
+            entry({ ...bankRefund('MANTECA', 'Refund'), status: EHistoryStatus.PENDING })
+        )
+
+        expect(transactionDetails.status).toBe('pending')
+    })
+
     it('leaves a card spend with its card icon and its split', () => {
         const { transactionDetails, transactionCardType } = mapTransactionDataForDrawer(
             extra({ kind: 'CARD_SPEND_CLEAR', provider: 'RAIN' }, { userRole: EHistoryUserRole.SENDER })
