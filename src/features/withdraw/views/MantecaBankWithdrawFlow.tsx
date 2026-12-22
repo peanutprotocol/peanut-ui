@@ -121,6 +121,7 @@ import {
 import {
     classifyMantecaHistoryEntries,
     isAmbiguousMantecaSubmitResult,
+    refusedAfterFundingMessage,
     resolveMantecaReadDestination,
     type BookedMantecaWithdrawal,
 } from '@/features/withdraw/manteca-withdraw-recovery'
@@ -171,22 +172,24 @@ async function readBookedWithdrawal(
     destination: string | null,
     showBooked: (booked: BookedMantecaWithdrawal) => void
 ): Promise<SendOrderRead> {
-    if (destination === null) return { state: 'settling' }
-    const query = new URLSearchParams({ from: new Date(send.startedAt).toISOString(), limit: '20' })
+    if (destination === null && !send.txHash) return { state: 'settling' }
+    const query = new URLSearchParams({ from: new Date(send.startedAt).toISOString(), limit: '100' })
     const response = await serverFetch(`/users/history?${query.toString()}`, { method: 'GET', cache: 'no-store' })
     if (!response.ok) throw new Error(`Failed to read the withdrawal: ${response.status}`)
     // a body that is not a history page throws like a failed read, so the send stays held (PEANUT-UI-V2T);
     // it threw before too, on `entries`, which keeps MantecaWithdrawRecovery.tla's ownHistory = "none"
     const page = parseHistoryPage(await response.json())
     if (!page) throw new Error('The withdrawal read has the wrong shape.')
-    return classifyMantecaHistoryEntries(page.entries, destination, showBooked)
+    return classifyMantecaHistoryEntries(page.entries, destination, showBooked, send.txHash)
 }
 
 /**
  * Where a withdrawal whose answer was lost stands. The backend submits it
  * before it creates the Manteca order, so the chain (the user op, read by the
  * recovery) or the card preparation says whether money moved, and the booked
- * order says whether it completed.
+ * order says whether it completed. A closed order alone never says that nothing
+ * moved: Manteca can refuse it after the money arrived. The hold then ends with
+ * the refund of that transfer.
  */
 async function readWithdrawal(
     send: PendingChargeSend,
@@ -194,11 +197,11 @@ async function readWithdrawal(
     showBooked: (booked: BookedMantecaWithdrawal) => void
 ): Promise<SendOrderRead> {
     const booked = await readBookedWithdrawal(send, destination, showBooked)
-    if (booked.state !== 'settling' || !send.backendBroadcast) return booked
+    if (!send.backendBroadcast || booked.state === 'completed' || booked.state === 'returned') return booked
     const preparation = await rainApi.getWithdrawalStatus(send.chargeId)
     if (preparation.state === 'failed' || preparation.state === 'cancelled') return { state: 'closed' }
     return preparation.state === 'completed' && preparation.txHash
-        ? { state: 'settling', txHash: preparation.txHash as `0x${string}` }
+        ? { state: booked.state, txHash: preparation.txHash as `0x${string}` }
         : { state: 'settling' }
 }
 
@@ -1110,6 +1113,14 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     error_message: result.error,
                 })
 
+                // The money moved and is coming back, so this is no review to confirm again.
+                const refusedMessage = refusedAfterFundingMessage(result.code)
+                if (refusedMessage) {
+                    setErrorMessage(t(refusedMessage))
+                    setOutcome('failure')
+                    void stepper.goTo('failure')
+                    return
+                }
                 if (result.code === API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE) {
                     setErrorMessage(tErrors('transferTemporarilyUnavailable'))
                     return
@@ -1126,10 +1137,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
 
                 if (handleMantecaError(result.message ?? result.error, result.code)) return
 
-                // handle third-party account error with user-friendly message
-                if (result.error === 'TAX_ID_MISMATCH' || result.error === 'CUIT_MISMATCH') {
-                    setErrorMessage(tCommon('ownAccountOnly'))
-                } else if (result.code === API_ERROR_CODES.USER_OP_REVERTED) {
+                if (result.code === API_ERROR_CODES.USER_OP_REVERTED) {
                     setErrorMessage(toFriendlyError(result), 'userOpReverted')
                 } else if (result.code === API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED) {
                     // The API checks the signature before it funds or orders anything,

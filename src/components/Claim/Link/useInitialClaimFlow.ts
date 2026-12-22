@@ -19,7 +19,6 @@ import { sendLinksApi } from '@/services/sendLinks'
 import { areEvmAddressesEqual } from '@/utils/general.utils'
 import { useRecipientDisplay } from '@/hooks/useRecipientDisplay'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
-import { apiFetch } from '@/utils/api-fetch'
 import { getBridgeChainName, getBridgeTokenName } from '@/utils/bridge-accounts.utils'
 import { NATIVE_TOKEN_ADDRESS, checkTokenSupportsXChain, getTokenSymbol } from '@/utils/token.utils'
 import * as Sentry from '@sentry/nextjs'
@@ -98,7 +97,6 @@ export const useInitialClaimFlow = (props: IClaimScreenProps, campaignTag: strin
         recipientType,
         setRecipientType,
         setOfframpForm,
-        setUserType,
         setInitialKYCStep,
     } = props
     const [isValidRecipient, setIsValidRecipient] = useState(false)
@@ -554,19 +552,6 @@ export const useInitialClaimFlow = (props: IClaimScreenProps, campaignTag: strin
             setLoadingState('Checking verification')
 
             if (!user) {
-                console.log(`user not logged in, getting account status for ${recipient.address}`)
-                const userIdResponse = await apiFetch('/get-user-id', {
-                    method: 'POST',
-                    body: JSON.stringify({
-                        accountIdentifier: recipient.address,
-                    }),
-                })
-                const response = await userIdResponse.json()
-                if (response.isNewUser) {
-                    setUserType('NEW')
-                } else {
-                    setUserType('EXISTING')
-                }
                 setOfframpForm({
                     name: '',
                     email: '',

@@ -1597,6 +1597,12 @@
             "triggerLabel": "Moneda de la solicitud: {currency}",
             "exactNote": "Quien paga por banco en {currency} ve este monto exacto. Los demás ven un estimado."
         },
+        "split": {
+            "label": "Dividir entre",
+            "people": "{count, plural, one {# persona} other {# personas}}",
+            "shares": "Cuenta de ${bill}, ${share} por persona",
+            "partOfBill": "${amount} de la cuenta de ${bill}"
+        },
         "bankInstructions": {
             "title": "Aceptar transferencia bancaria",
             "disclosure": "Quien paga ve tu nombre completo y tus datos bancarios."
@@ -1705,6 +1711,7 @@
             "requestClosedTitle": "Esta solicitud está cerrada",
             "externalPaymentNotConfirmed": "No se pudo confirmar este pago. Si el dinero salió de tu billetera, contacta a soporte.",
             "paymentNotSent": "Este pago no se completó y no salió dinero de tu billetera. Puedes intentarlo de nuevo.",
+            "paymentReturned": "Este pago no se completó. El dinero ya volvió a tu saldo. Puedes intentarlo de nuevo.",
             "requestTokenNotAccepted": "{symbol} no es compatible. Pide a quien lo envió un enlace en USDC o USDT.",
             "requestTokenRetired": "Esta solicitud ya no se puede pagar. Pide una nueva en USDC."
         },
@@ -2764,7 +2771,10 @@
             "unexpected": "El retiro falló inesperadamente. Si el problema continúa, contacta a soporte",
             "completeAccountSetup": "Completa la configuración de tu cuenta. Ve a Ajustes para actualizar tu perfil.",
             "minWithdrawAmount": "El monto del retiro debe ser de al menos USD {amount}",
-            "feeExceedsAmount": "La comisión de red supera este retiro. Ingresa un monto mayor o elige una red más barata."
+            "feeExceedsAmount": "La comisión de red supera este retiro. Ingresa un monto mayor o elige una red más barata.",
+            "refusedCurrency": "La moneda del retiro no coincide con esta cuenta. El dinero está volviendo a tu saldo.",
+            "refusedTaxId": "Solo puedes retirar a cuentas a tu nombre. El dinero está volviendo a tu saldo.",
+            "refused": "Nuestro socio de pagos no pudo aceptar este retiro. El dinero está volviendo a tu saldo."
         },
         "resolvesTo": "se resuelve a",
         "withdrawToBank": "Agregar nueva cuenta bancaria",
@@ -3214,7 +3224,7 @@
             "rewards": "Gana ${targetUsd} en recompensas.",
             "identityVerification": "Completa la verificación de identidad.",
             "cardPurchase": "Haz tu primera compra con la Peanut Card.",
-            "cardSpend": "Gasta USD {targetUsd} con la Peanut Card.",
+            "cardSpend": "Gasta USD {amount} con la Peanut Card.",
             "ensPayment": "Envía o recibe un pago usando un nombre ENS.",
             "campaign": "Participa en una campaña o evento elegible de Peanut.",
             "specialRecognition": "Obtén esta insignia por un hito, una contribución o un reconocimiento especial en Peanut."
@@ -5045,6 +5055,9 @@
             },
             "CARD_SPENT_1K": {
                 "stack": "Pila del gastador"
+            },
+            "CARD_SPENT_10K": {
+                "bag": "Bolsa de dinero"
             },
             "DEVCONNECT_BA_2025": {
                 "sun": "Sol de Devconnect"

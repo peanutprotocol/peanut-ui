@@ -75,6 +75,12 @@ export const API_ERROR_CODES = {
      *  `availableLimit` and `limitCurrency` carry the remaining cap when it
      *  explains the refusal. */
     MANTECA_FUND_ORIGIN_REQUIRED: WireCode.MANTECA_FUND_ORIGIN_REQUIRED,
+    /** Manteca refused a bank withdrawal after its USDC arrived: no order
+     *  exists and the refund is on record. Sent on the submit's 500; a 500
+     *  without one of these says nothing about the order. */
+    MANTECA_WITHDRAW_REFUSED_CURRENCY: WireCode.MANTECA_WITHDRAW_REFUSED_CURRENCY,
+    MANTECA_WITHDRAW_REFUSED_TAX_ID: WireCode.MANTECA_WITHDRAW_REFUSED_TAX_ID,
+    MANTECA_WITHDRAW_REFUSED: WireCode.MANTECA_WITHDRAW_REFUSED,
     /** The provider refused a Manteca deposit or withdrawal for a reason of the
      *  user's account (a document it still needs, a bank account it does not
      *  accept). Sent with 422 before any money moved. Deterministic: a retry

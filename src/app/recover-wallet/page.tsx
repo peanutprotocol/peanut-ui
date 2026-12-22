@@ -13,7 +13,8 @@
  * (bypassing the broken login), proves it derives to the expected wallet
  * address, and lets the user sign one withdrawal with their device. The private
  * key never leaves their authenticator, so the worst a bad/forged link can do is
- * fail to sign — it can never move anyone else's funds.
+ * fail to sign — it can never move anyone else's funds. The destination is
+ * never read from the link: the user always enters it on this page.
  *
  * Reached only via an ops-generated link: /recover-wallet?k=<base64url-blob>.
  * Must run on the production origin (peanut.me) — the browser keys WebAuthn to
@@ -97,11 +98,6 @@ function RecoverWalletInner() {
             setPhase('invalidLink')
             return
         }
-        // name MUST be undefined, not '' — GeneralRecipientInput shows
-        // `recipient.name ?? recipient.address`, and ?? only falls through on
-        // null/undefined, so an empty-string name would hide the prefilled
-        // destination while still enabling the button (invisible target).
-        if (recoveryKey.to) setRecipient({ address: recoveryKey.to, name: undefined })
 
         let cancelled = false
         ;(async () => {
