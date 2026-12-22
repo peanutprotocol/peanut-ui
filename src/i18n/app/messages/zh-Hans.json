@@ -5221,7 +5221,7 @@
             "benefitStable": "分享一次，每次收款都能用",
             "benefitBalance": "以美元到账 Peanut 余额",
             "conditionNoReference": "无需记住任何参考号或备注。",
-            "conditionReference": "每笔转账都必须填写你账户信息中显示的参考号，否则无法匹配到你的账户。",
+            "conditionReference": "如果你的账户信息中显示了参考号，每笔转账都必须填写，否则无法匹配到你的账户。",
             "cta": "开通{currency}账户",
             "errorTitle": "无法开通账户",
             "faqSepaShared": "欧元（SEPA）账户适用于整个欧元区。IBAN 可能由另一个欧盟国家签发。",
