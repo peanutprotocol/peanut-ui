@@ -1,7 +1,7 @@
 import { Clipboard } from '@capacitor/clipboard'
 import { isAddress } from 'viem'
 import { isIBAN } from 'validator'
-import { isValidRoutingNumber, isValidSortCode, isValidUKAccountNumber } from '@/utils/bridge-accounts.utils'
+import { isValidRoutingNumber, isValidUKAccountNumber } from '@/utils/bridge-accounts.utils'
 import {
     isPixEmvcoQr,
     normalizePixInput,
@@ -74,17 +74,21 @@ export function extractPaymentValue(text: string, kind: PasteFieldKind): string 
         case 'usAccount':
             return digitGroups(text).find((g) => validateUSBankAccount(g).isValid) ?? null
 
-        case 'ukSortCode':
-            // no digit on either side, and no further pair beside it ("12 34 56 78"): six
-            // digits cut out of an account number or an IBAN look like a real sort code and
-            // send the money somewhere else
-            return firstMatch(text, /(?<!\d|(?<!\d)\d{2}[- ])\d{2}([- ]?)\d{2}\1\d{2}(?!\d|\1\d{2}(?!\d))/g, (c) => {
-                const cleaned = c.replace(/[- ]/g, '')
-                return isValidSortCode(cleaned) ? cleaned : null
-            })
+        case 'ukSortCode': {
+            // Any six digits pass as a sort code, so a wrong pick sends the money somewhere
+            // else. Take it only when it is the one long number beside 8-digit account numbers.
+            const longNumbers = (text.replace(/(?<!\d)\d{8}(?!\d)/g, '|').match(/\d+(?:[- ]+\d+)*/g) ?? []).filter(
+                (n) => n.replace(/\D/g, '').length >= 6
+            )
+            if (longNumbers.length !== 1 || !/^\d{2}[- ]?\d{2}[- ]?\d{2}$/.test(longNumbers[0])) return null
+            return longNumbers[0].replace(/\D/g, '')
+        }
 
-        case 'ukAccount':
-            return digitGroups(text).find((g) => isValidUKAccountNumber(g)) ?? null
+        case 'ukAccount': {
+            // a sort code also passes as an old six-digit account number
+            const groups = digitGroups(text)
+            return groups.find((g) => g.length === 8) ?? groups.find((g) => isValidUKAccountNumber(g)) ?? null
+        }
 
         case 'clabe':
             return digitGroups(text).find((g) => g.length === 18 && validateMXCLabeAccount(g).isValid) ?? null

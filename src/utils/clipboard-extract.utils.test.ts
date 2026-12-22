@@ -35,17 +35,34 @@ describe('extractPaymentValue', () => {
         expect(extractPaymentValue('sort code 20-90-90', 'ukSortCode')).toBe('209090')
         expect(extractPaymentValue('sort 20 90 90', 'ukSortCode')).toBe('209090')
         expect(extractPaymentValue('12-34-56 12345678', 'ukSortCode')).toBe('123456')
+        expect(extractPaymentValue('Account 12345678\nSort code 123456', 'ukSortCode')).toBe('123456')
+        expect(extractPaymentValue('Sort code 12 34-56', 'ukSortCode')).toBe('123456')
+    })
+
+    it.each([
+        'Sort code 12 34-56 Reference 654321',
+        'Reference 654321 Sort code 12-34-56',
+        'Sort code 12 34 56 78 Reference 654321',
+    ])('leaves the text alone when another number could be the sort code: %s', (text) => {
+        expect(extractPaymentValue(text, 'ukSortCode')).toBeNull()
     })
 
     it.each([
         '12345678',
         '12 34 56 78',
         '12-34-56-78',
+        '123456 78',
+        '12 345678',
         '07 12 34 56 78',
         'GB29NWBK60161331926819',
         'GB29 NWBK 6016 1331 9268 19',
     ])('cuts no sort code out of the longer number in %s', (text) => {
         expect(extractPaymentValue(text, 'ukSortCode')).toBeNull()
+    })
+
+    it('extracts the UK account number, not the sort code beside it', () => {
+        expect(extractPaymentValue('Sort code 123456 Account 12345678', 'ukAccount')).toBe('12345678')
+        expect(extractPaymentValue('account 1234567', 'ukAccount')).toBe('1234567')
     })
 
     it('extracts a CLABE by exact 18-digit group', () => {
