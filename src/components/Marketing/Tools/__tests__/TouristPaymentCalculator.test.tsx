@@ -67,9 +67,9 @@ describe('TouristPaymentCalculator decimal-comma input', () => {
     it('interprets 3000,50 in ARS (es-ar) and BRL (pt-br) as 3000.50, not 300050', () => {
         const arCopy = ARGENTINA_CALCULATOR_COPY['es-ar']
         const ar = renderArs({ liveRate: 1000, liveCardRate: 900 }, 'es-ar')
-        fireEvent.change(screen.getByLabelText(arCopy.amountAriaLabel('ARS')), { target: { value: '3000,50' } })
-        expect(ar.container).toHaveTextContent('$3.00')
-        expect(ar.container).not.toHaveTextContent('$300.05')
+        fireEvent.change(screen.getByLabelText(arCopy.amountAriaLabel('ARS')), { target: { value: '3050,50' } })
+        expect(ar.container).toHaveTextContent('$3.05')
+        expect(ar.container).not.toHaveTextContent('$305.05')
         ar.unmount()
 
         const brCopy = BRAZIL_CALCULATOR_COPY['pt-br']

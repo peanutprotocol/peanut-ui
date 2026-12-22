@@ -123,10 +123,12 @@ export function FreelancerSalaryCalculator({ locale = 'en', rates, fallbackRates
                         value={amountDraft ?? (useDecimalComma ? params.amount.replace('.', ',') : params.amount)}
                         onChange={(event) => {
                             const nextDraft = event.target.value
+                            if (!/^[\d.,\s]{0,16}$/.test(nextDraft)) return
                             const normalized = parseFreelancerAmountInput(nextDraft, useDecimalComma)
-                            if (normalized === null) return
                             setAmountDraft(nextDraft)
-                            void setParams({ amount: normalized === '.' ? '' : normalized })
+                            if (normalized !== null) {
+                                void setParams({ amount: normalized === '.' ? '' : normalized })
+                            }
                         }}
                         onBlur={() => setAmountDraft(null)}
                         className="mt-1 block h-10 w-full min-w-0 bg-transparent text-heading-m text-foreground-primary tabular-nums outline-none sm:text-heading-l"

@@ -35,7 +35,7 @@ describe('FreelancerSalaryCalculator decimal-comma input', () => {
         expect(container).not.toHaveTextContent('$300,050.00')
     })
 
-    it('interprets 3.000,50 grouped notation as $3,000.50 on pt-br', () => {
+    it('preserves sequential keystrokes for grouped 1.234.567,89 on pt-br', () => {
         const copy = FREELANCER_CALCULATOR_COPY['pt-br']
         const { container } = render(
             <NuqsTestingAdapter>
@@ -44,9 +44,24 @@ describe('FreelancerSalaryCalculator decimal-comma input', () => {
         )
 
         const input = screen.getByLabelText(copy.invoiceAriaLabel)
-        fireEvent.change(input, { target: { value: '3.000,50' } })
+        for (const step of [
+            '1',
+            '1.',
+            '1.2',
+            '1.23',
+            '1.234',
+            '1.234.',
+            '1.234.5',
+            '1.234.56',
+            '1.234.567',
+            '1.234.567,',
+            '1.234.567,8',
+            '1.234.567,89',
+        ]) {
+            fireEvent.change(input, { target: { value: step } })
+        }
 
-        expect(container).toHaveTextContent('$3,000.50')
-        expect(container).not.toHaveTextContent('$300,050.00')
+        expect(input).toHaveValue('1.234.567,89')
+        expect(container).toHaveTextContent('$1,234,567.89')
     })
 })
