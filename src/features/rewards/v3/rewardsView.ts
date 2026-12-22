@@ -733,8 +733,8 @@ export function friendSheetModel(
               )
             : []
 
-    const showShareOffer =
-        maySharePromo &&
+    // a signed-up friend still on the way to the first step
+    const onFirstTarget =
         showMoney &&
         !offerStopped &&
         !!nextStep &&
@@ -745,10 +745,11 @@ export function friendSheetModel(
         totals.inReviewUsd === 0 &&
         !friend.allStepsDone &&
         (!firstStep || nextStep.spendUsd === firstStep.spendUsd)
+    const showShareOffer = maySharePromo && onFirstTarget
 
     // introduce later steps only once the first target is reached
     const thenStep =
-        nextStep && !showShareOffer ? (steps.find((step) => step.spendUsd > nextStep.spendUsd) ?? null) : null
+        nextStep && !onFirstTarget ? (steps.find((step) => step.spendUsd > nextStep.spendUsd) ?? null) : null
     // show the total row only once all steps are done and every reward is ready
     const earnedSummaryUsd =
         facts.earned &&

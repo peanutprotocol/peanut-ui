@@ -471,6 +471,25 @@ describe('FundingSetupPrompt — card balance moves back after setup is confirme
             expect(mockGrant).not.toHaveBeenCalled()
         })
 
+        it.each([
+            ['a pending grant', 'pending', false],
+            ['a withdrawal still confirming', 'temporarily_unavailable', true],
+        ] as const)('on the Card page %s can be skipped at once; Home keeps its wait', (_name, status, inFlight) => {
+            jest.useFakeTimers()
+            mockStatus = status
+            mockInFlight = inFlight
+            const home = render(<FundingSetupPrompt {...surfaceProps} />)
+            expect(screen.queryByText('Skip for now')).not.toBeInTheDocument()
+            home.unmount()
+
+            mockPathname = '/card'
+            render(<FundingSetupPrompt {...surfaceProps} />)
+            expect(screen.getByText('Skip for now')).toBeEnabled()
+            fireEvent.click(screen.getByText('Skip for now'))
+            expect(getFundingPromptHold('card-a').skippedOnCardPage).toBe(true)
+            expect(mockGrant).not.toHaveBeenCalled()
+        })
+
         it('once it settles, the normal prompt returns with no error copy', () => {
             mockStatus = 'migration_required'
             mockLastError = { kind: 'withdrawal-in-flight' }
