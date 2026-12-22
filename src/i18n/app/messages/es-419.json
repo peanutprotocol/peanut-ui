@@ -5718,7 +5718,6 @@
         "unlocksOnDayPeriod": "Lista el {day}.",
         "unlocksSoonPeriod": "Lista pronto.",
         "seasonEarlierFriends": "Los amigos que invitaste antes de esta temporada también cuentan para recompensas.",
-        "seasonEligibilityNote": "Hasta 10 amigos por año.",
         "ineligiblePreSeason": "No califica para esta temporada. Ya gastó al menos {maxSpend} antes de que empezara.",
         "stepMilestoneForSpent": "{reward} por {spend} gastados",
         "friendFirstStepHelper": "Cuentan pagos con tarjeta o QR. También reciben {friendReward}.",

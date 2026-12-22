@@ -5718,7 +5718,6 @@
         "unlocksOnDayPeriod": "将于 {day} 可用。",
         "unlocksSoonPeriod": "即将可用。",
         "seasonEarlierFriends": "你在本季前邀请的好友同样可计入奖励。",
-        "seasonEligibilityNote": "每年最多 10 位好友。",
         "ineligiblePreSeason": "不符合本季条件。在活动开始前消费已满 {maxSpend}。",
         "stepMilestoneForSpent": "消费满 {spend} 得 {reward}",
         "friendFirstStepHelper": "用卡或扫码付款均计入。对方也能拿回 {friendReward}。",

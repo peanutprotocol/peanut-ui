@@ -381,7 +381,7 @@ describe('the season', () => {
         expect(sheet).toHaveTextContent('Their spend counts until 6 Feb.')
         expect(sheet).toHaveTextContent('Rewards unlock after 1 day and expire 3 months later.')
         expect(sheet).toHaveTextContent('Friends you invited before this season also count for rewards.')
-        expect(sheet).toHaveTextContent('Up to 10 friends a year.')
+        expect(sheet).not.toHaveTextContent('10 friends')
     })
 
     it('lists the steps and the spend cutoff GET /rewards sends, not a copy in the app', async () => {

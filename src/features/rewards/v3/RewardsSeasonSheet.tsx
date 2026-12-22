@@ -73,7 +73,6 @@ export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheet
                                 months: REFERRAL_V3_REWARD_LIFE_MONTHS,
                             }),
                             t('seasonEarlierFriends'),
-                            t('seasonEligibilityNote'),
                         ]}
                     />
                 </div>
