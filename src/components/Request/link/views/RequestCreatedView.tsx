@@ -11,6 +11,7 @@ import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import ShareButton from '@/components/Global/ShareButton'
 import { RequestBankTransferCard } from '@/features/deposit-accounts/components/RequestBankTransferCard'
 import { shootDoubleStarConfetti } from '@/utils/confetti'
+import { formatAmountNumber } from '@/utils/currency'
 import { RequestFulfillmentNotice } from './RequestFulfillmentNotice'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS, REFERRAL_SOURCES, SHARE_CHANNELS } from '@/constants/analytics.consts'
@@ -51,12 +52,13 @@ export function RequestCreatedView({
         })
     }, [])
 
-    const shareLabel =
-        parseFloat(requestAmount) > 0
-            ? currency === 'USD'
-                ? t('shareAmountRequest', { amount: requestAmount })
-                : t('shareCurrencyAmountRequest', { amount: requestAmount, currency })
-            : t('shareOpenRequest')
+    // the field's own text, so ".99" is possible
+    const amount = parseFloat(requestAmount) > 0 ? formatAmountNumber(requestAmount) : null
+    const shareLabel = !amount
+        ? t('shareOpenRequest')
+        : currency === 'USD'
+          ? t('shareAmountRequest', { amount })
+          : t('shareCurrencyAmountRequest', { amount, currency })
 
     return (
         // no overflow-hidden here: it clipped the footer buttons' 4px offset shadow at the

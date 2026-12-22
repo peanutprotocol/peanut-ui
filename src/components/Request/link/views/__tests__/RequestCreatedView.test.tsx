@@ -60,6 +60,16 @@ it('makes successful creation persistent and celebrates once', () => {
     expect(shootDoubleStarConfetti).toHaveBeenCalledTimes(1)
 })
 
+it.each([
+    ['.99', 'Share $0.99 request'],
+    ['100.', 'Share $100 request'],
+    ['1500.5', 'Share $1,500.50 request'],
+])('writes the typed amount %s as money in the share button', (requestAmount, label) => {
+    renderView({ requestAmount, currency: 'USD' })
+
+    expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
+})
+
 it('shows two buttons, primary Done first, then share', () => {
     renderView({ requestAmount: '', bankPayable: false })
 
