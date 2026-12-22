@@ -222,9 +222,9 @@ import { QrPayFlowProvider, useQrPayFlow } from '../QrPayFlowContext'
 import { QrPayPage } from '../QrPayPage'
 import { getCurrencyPrice } from '@/app/actions/currency'
 import { convertDecimalAmount } from '@/lib/money'
+import { ApiError } from '@/services/api-error'
 import { SpendRecoveryQuoteReviewError } from '@/hooks/wallet/signSpendRetry'
 import { CeremonyTimeoutError } from '@/utils/passkeyCeremony.utils'
-import { ApiError } from '@/services/api-error'
 import type { QrPayFlowSurface } from '../useQrPayFlow'
 
 const mockResolveSpendStrategy = resolveSpendStrategy as jest.Mock
@@ -716,6 +716,27 @@ describe('Pay on a locked amount', () => {
         await pay()
         expect(stageOutline().slice(-1)).toEqual([['attempt_finished', 'failed']])
         expectNoSuccessReported()
+    })
+
+    test('a refused card withdrawal signature is failed, names the reason and leaves Pay usable', async () => {
+        mockResolveSpendStrategy.mockResolvedValue({ strategy: 'collateral-only', smartBalance: 0n })
+        mockPrepareWithdrawal.mockResolvedValue({ ...RAIN_PREP, directTransfer: true })
+        mockMantecaApi.completeQrPaymentWithSignedTx.mockRejectedValueOnce(
+            new ApiError('refused', { status: 400, code: 'WITHDRAWAL_SIGNATURE_REJECTED' })
+        )
+        renderFlow()
+        await waitForLockedForm()
+        await waitForWarmup()
+        await pay()
+
+        expect(stageOutline().slice(-1)).toEqual([['attempt_finished', 'failed']])
+        expectNoSuccessReported()
+        expect(surface?.errorMessage).toBe('Card authorization failed. No money moved. Try again or contact support.')
+        expect(surface?.isBlockingError).toBe(false)
+
+        await pay()
+        expect(mockMantecaApi.completeQrPaymentWithSignedTx).toHaveBeenCalledTimes(2)
+        expect(surface?.isSuccess).toBe(true)
     })
 
     test('a transport failure after the request left: no response stage at all, outcome unknown', async () => {
