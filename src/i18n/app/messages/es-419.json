@@ -2790,7 +2790,7 @@
             "reviewing": "Nuestro socio de pagos está revisando tu verificación.",
             "verifyCta": "Verificar identidad",
             "title": "Configurar Pix",
-            "notAvailable": "No se pudo configurar Pix. Contacta a soporte.",
+            "notAvailable": "No se pudo configurar Pix.",
             "slowTitle": "Está tardando más de lo normal",
             "slowDescription": "Nuestro socio de pagos todavía no respondió. Intenta de nuevo o escribe a soporte si sigue pasando."
         },
@@ -2808,7 +2808,7 @@
             "returnedBody": "Paga de nuevo desde una cuenta con tu CPF."
         },
         "withdraw": {
-            "stuck": "Este retiro no se completó. Contacta a soporte.",
+            "stuck": "Este retiro no se completó.",
             "fee": "Comisión del proveedor",
             "notACode": "Ingresa una clave Pix, no un código Pix.",
             "lookupFailed": "No pudimos revisar esta clave. Intenta de nuevo.",

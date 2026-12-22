@@ -2790,7 +2790,7 @@
             "reviewing": "我们的支付合作方正在审核你的身份验证。",
             "verifyCta": "验证身份",
             "title": "设置Pix",
-            "notAvailable": "无法设置Pix。请联系客服。",
+            "notAvailable": "无法设置Pix。",
             "slowTitle": "耗时比平时长",
             "slowDescription": "我们的支付合作方尚未回复。请重试，如果问题持续，请联系客服。"
         },
@@ -2808,7 +2808,7 @@
             "returnedBody": "请从你 CPF 名下的账户重新支付。"
         },
         "withdraw": {
-            "stuck": "这笔提现未完成。请联系客服。",
+            "stuck": "这笔提现未完成。",
             "fee": "服务商手续费",
             "notACode": "请输入 Pix 收款标识，而非 Pix 付款码。",
             "lookupFailed": "无法核验此 Pix 收款标识。请重试。",

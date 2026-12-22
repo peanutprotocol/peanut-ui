@@ -2790,7 +2790,7 @@
             "reviewing": "Nosso parceiro de pagamentos está conferindo a sua verificação.",
             "verifyCta": "Verificar identidade",
             "title": "Configurar o Pix",
-            "notAvailable": "Não foi possível configurar o Pix. Fale com o suporte.",
+            "notAvailable": "Não foi possível configurar o Pix.",
             "slowTitle": "Está demorando mais que o normal",
             "slowDescription": "Nosso parceiro de pagamentos ainda não respondeu. Tente de novo ou fale com o suporte se continuar."
         },
@@ -2808,7 +2808,7 @@
             "returnedBody": "Pague de novo de uma conta no seu CPF."
         },
         "withdraw": {
-            "stuck": "Este saque não foi concluído. Fale com o suporte.",
+            "stuck": "Este saque não foi concluído.",
             "fee": "Taxa do provedor",
             "notACode": "Digite uma chave Pix, não um código Pix.",
             "lookupFailed": "Não foi possível conferir esta chave. Tente de novo.",

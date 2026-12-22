@@ -2790,7 +2790,7 @@
             "reviewing": "Our payment partner is checking your verification.",
             "verifyCta": "Verify identity",
             "title": "Set up Pix",
-            "notAvailable": "Pix could not be set up. Contact support.",
+            "notAvailable": "Pix could not be set up.",
             "slowTitle": "This is taking longer than usual",
             "slowDescription": "Our payment partner has not answered yet. Try again, or message support if it keeps happening."
         },
@@ -2808,7 +2808,7 @@
             "returnedBody": "Pay again from an account under your CPF."
         },
         "withdraw": {
-            "stuck": "This withdrawal did not finish. Contact support.",
+            "stuck": "This withdrawal did not finish.",
             "fee": "Provider fee",
             "notACode": "Enter a Pix key, not a Pix code.",
             "lookupFailed": "This key could not be checked. Try again.",

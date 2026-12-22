@@ -1498,7 +1498,7 @@
         "payResidence": "Los pagos con Pix aún no están disponibles donde vivís.",
         "unavailable": "Pix no está disponible en este momento. Intentá de nuevo pronto.",
         "setup": {
-            "notAvailable": "No se pudo configurar Pix. Contactá a soporte.",
+            "notAvailable": "No se pudo configurar Pix.",
             "slowDescription": "Nuestro socio de pagos todavía no respondió. Intentá de nuevo o escribile a soporte si sigue pasando."
         },
         "deposit": {
@@ -1508,7 +1508,7 @@
             "codeValidFor": "Código válido por {time}"
         },
         "withdraw": {
-            "stuck": "Este retiro no se completó. Contactá a soporte.",
+            "stuck": "Este retiro no se completó.",
             "notACode": "Ingresá una clave Pix, no un código Pix.",
             "lookupFailed": "No pudimos revisar esta clave. Intentá de nuevo.",
             "quoteMoved": "La cotización cambió. Revisá los nuevos montos y confirmá de nuevo.",

@@ -65,6 +65,7 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
     const { setIsQRScannerOpen } = useModalsContext()
     const tCommon = useTranslations('common')
     const tErrors = useTranslations('errors')
+    const tHome = useTranslations('home')
     const router = useRouter()
     const { isFromSendFlow } = useSendFlowOrigin()
     const title = tNav(isFromSendFlow ? 'send' : 'withdraw')
@@ -425,7 +426,8 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
               : fundsShort
                 ? { message: insufficient }
                 : balanceUnknown && submit.phase === 'idle' && Number(enteredIn === 'local' ? typedBrl : typedUsd) > 0
-                  ? { message: tErrors('balanceSettling') }
+                  ? // the words Home uses for the same state
+                    { message: tHome('balanceUnavailable') }
                   : reconfirm || preparation.movedAgainstUser
                     ? { message: t('quoteMoved'), priority: 'attention' as const }
                     : null

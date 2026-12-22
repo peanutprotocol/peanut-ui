@@ -946,7 +946,7 @@ describe('PixWithdrawFlow short balance', () => {
         renderAt('?step=review')
         // the quote is in hand, so only the unread balance holds Confirm
         expect(await screen.findByText('$92.50')).toBeInTheDocument()
-        expect(screen.getByText(en.errors.balanceSettling)).toBeInTheDocument()
+        expect(screen.getByText(en.home.balanceUnavailable)).toBeInTheDocument()
         expect(screen.queryByText(en.errors.insufficientBalance)).toBeNull()
         expect(screen.queryByTestId('withdraw-pix-add-money')).toBeNull()
         expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
@@ -956,7 +956,7 @@ describe('PixWithdrawFlow short balance', () => {
         mockBalanceUsd = undefined
         withForm({ destination: KEY })
         renderAt('?step=review')
-        expect(screen.queryByText(en.errors.balanceSettling)).toBeNull()
+        expect(screen.queryByText(en.home.balanceUnavailable)).toBeNull()
         expect(screen.queryByText(en.errors.insufficientBalance)).toBeNull()
         expect(screen.getByRole('button', { name: en.common.confirm })).toBeDisabled()
     })
