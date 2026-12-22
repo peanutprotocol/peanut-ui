@@ -27,6 +27,7 @@ import { isCeremonyGuardError } from '@/utils/passkeyCeremony.utils'
 import { latestCeremony } from '@/utils/webauthn-ceremony-telemetry'
 import { useAccountRestore } from './useAccountRestore'
 import { useSignupControl } from './useSignupControl'
+import { handOffUsernameReservation } from './username-reservation'
 import {
     PASSKEY_NOT_SAVED_HELP,
     WebAuthnErrorName,
@@ -585,7 +586,7 @@ export function useSignupPasskey(username: string) {
             setIsHelpOpen(false)
             void claim()
         },
-        /** The pre-check screens' "Open settings": the phone's security settings, where a screen lock is set. */
+        /** "Open settings" on the Android screens: the phone's security settings, where a screen lock is set. */
         openSettings: () => {
             void openPasskeySettings().catch((error: unknown) => {
                 Sentry.captureException(error, { tags: { error_type: 'passkey_settings_open_failed' } })
@@ -601,7 +602,9 @@ export function useSignupPasskey(username: string) {
         signUpInBrowser: async () => {
             try {
                 await openExternalUrl(keepWebSignupUrl())
-                setProviderUnsupportedPlatform(null)
+                // The browser has its own hold token, so this app's hold would refuse the person their own username.
+                // The screen stays until the hold is gone: its browser button is how they retry a failed release.
+                if (await handOffUsernameReservation()) setProviderUnsupportedPlatform(null)
             } catch (error) {
                 // The drawer stays open, so retry and support still work.
                 Sentry.captureException(error, { tags: { error_type: 'passkey_provider_browser_open_failed' } })
