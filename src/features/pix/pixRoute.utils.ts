@@ -227,7 +227,8 @@ export function pixRouteReportEntry(route: CapabilityRoute): FeatureReportEntry 
         case 'paused':
             return { state: 'pending', reason }
         case 'refused':
-            return { state: 'refused', reason }
+            // refused for where the user lives: not offered there, so no screen reads it "Not approved"
+            return { state: 'refused', reason, ...(reason === 'residence_not_served' && { offered: false }) }
     }
 }
 
