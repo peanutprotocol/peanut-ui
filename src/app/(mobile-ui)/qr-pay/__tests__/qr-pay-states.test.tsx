@@ -330,6 +330,7 @@ jest.mock('@/features/limits/components/LimitsWarningCard', () => ({
 }))
 
 jest.mock('@/features/limits/utils', () => ({
+    overLimitAction: jest.requireActual('@/features/limits/utils').overLimitAction,
     getLimitsWarningCardProps: jest.fn(() => null),
     isBrUserEligibleForLimitIncrease: jest.fn(() => false),
 }))
