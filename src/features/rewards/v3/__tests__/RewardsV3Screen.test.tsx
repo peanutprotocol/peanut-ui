@@ -738,8 +738,15 @@ describe('empty', () => {
         expect(within(card).getByTestId('rewards-invite-chain')).toHaveTextContent(/^marceyouyour friend$/)
     })
 
-    it('says only "share your link" in a market with no offer, with no season row', async () => {
+    it('shows the offer for non-uk rest-of-world sharers (e.g. india)', async () => {
         mockCountry = 'IN'
+        const card = await renderScreen(REWARDS_NEW_INVITER)
+        expect(within(card).getByText('Give $10.00 back, get $20.00 this Navidad.')).toBeInTheDocument()
+        expect(screen.getByTestId('rewards-season')).toBeInTheDocument()
+    })
+
+    it('says only "share your link" in an excluded country (uk), with no season row', async () => {
+        mockCountry = 'GB'
         const card = await renderScreen(REWARDS_NEW_INVITER)
         expect(within(card).getByText('Share your link so friends can join you on Peanut.')).toBeInTheDocument()
         expect(screen.queryByText(/\$/)).not.toBeInTheDocument()
