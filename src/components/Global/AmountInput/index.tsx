@@ -227,11 +227,17 @@ const AmountInput = ({
                   roundSecondaryUp && displaySymbol === secondaryDenomination?.symbol
               ) ?? '')
 
+    // no decimals (COP): the field can hold a separator while the user types, the amount never does
+    const wholeUnits = denominations[displaySymbol]?.decimals === 0
+    const amountOf = (text: string) => (wholeUnits ? text.split('.')[0] : text === '.' ? '' : text)
+
     // Local fiat shows and reads the local way ("ARS 15.000,50"); state stays raw decimal text
     const commaLocale = decimalCommaLocale(displaySymbol)
+    // a flow can lock the field before it loses focus: it then shows the amount that was sent
+    const heldValue = disabled ? amountOf(shownValue) : shownValue
     const fieldText = commaLocale
-        ? toDecimalCommaText(shownValue, displaySymbol === exactSymbol ? decimalMark : ',')
-        : shownValue
+        ? toDecimalCommaText(heldValue, displaySymbol === exactSymbol ? decimalMark : ',')
+        : heldValue
 
     const alternativeDisplayValue = useMemo(() => {
         if (rawAlternativeAmount === null) return '—'
@@ -261,7 +267,7 @@ const AmountInput = ({
     useEffect(() => {
         const isPrimaryDenomination = displaySymbol === primaryDenomination.symbol
         // Strip commas before passing to consumers - they expect raw numeric strings
-        const rawDisplayValue = shownValue === '.' ? '' : shownValue
+        const rawDisplayValue = amountOf(shownValue)
         // Don't output "0.00" when there's no actual value - keep it empty to avoid feedback loops
         const rawAlternativeValue = hasValue ? (rawAlternativeAmount ?? '') : ''
 
@@ -406,9 +412,6 @@ const AmountInput = ({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [fillBalanceRequest])
 
-    // a denomination with no decimals (COP) invites a whole number
-    const wholeUnits = denominations[displaySymbol]?.decimals === 0
-
     const inputRef = useRef<HTMLInputElement>(null)
     // set input width based on display value length: a separator takes about half a digit, so it no longer
     // pushes a large amount into the swap icon; minimum 4ch
@@ -508,7 +511,12 @@ const AmountInput = ({
                                 // a decimal-comma field has one reading of "15.000": fifteen thousand
                                 if (!commaLocale && !typedAfterPoint && isAmbiguousAmountText(value)) return
                                 const maxDecimals = denominations[displaySymbol].decimals
-                                const formattedAmount = formatTokenAmount(value, maxDecimals, true)
+                                let formattedAmount = formatTokenAmount(value, wholeUnits ? 2 : maxDecimals, true)
+                                // whole units keep the separator and ignore the digits after it. dropped at once,
+                                // the next digits extended the amount: "50000,50" became 5.000.050. after a typed
+                                // dot two digits stay, because a third makes it the group dot of "50.000"
+                                if (wholeUnits && local?.mark !== '.')
+                                    formattedAmount = formattedAmount?.replace(/\.\d+$/, '.')
                                 if (formattedAmount !== undefined) {
                                     value = formattedAmount === '.' ? '.' : finiteAmountText(formattedAmount)
                                 }
@@ -522,7 +530,7 @@ const AmountInput = ({
                                 suggestionArmedRef.current = value === ''
                                 setDisplayValue(value)
                                 setDecimalMark(local?.mark ?? ',')
-                                setExactAmount(value === '.' ? '' : value)
+                                setExactAmount(amountOf(value))
                                 setExactSymbol(displaySymbol)
                             }}
                             ref={inputRef}
@@ -542,6 +550,10 @@ const AmountInput = ({
                             onFocus={() => setIsFocused(true)}
                             onBlur={() => {
                                 setIsFocused(false)
+                                if (wholeUnits) {
+                                    setDisplayValue(amountOf(shownValue))
+                                    setDecimalMark(',')
+                                }
                                 if (onBlur) onBlur()
                             }}
                             disabled={disabled}

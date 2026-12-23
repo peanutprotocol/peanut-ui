@@ -3,12 +3,12 @@ import { renderWithIntl } from '@/test-utils/intl'
 import AmountInput from '..'
 
 // Blind QA, release 171: in Argentina "15.000" is fifteen thousand pesos.
-function setup(symbol: string) {
+function setup(symbol: string, decimals = 2) {
     const primary = jest.fn()
     const secondary = jest.fn()
     renderWithIntl(
         <AmountInput
-            primaryDenomination={{ symbol, price: 1000, decimals: 2 }}
+            primaryDenomination={{ symbol, price: 1000, decimals }}
             secondaryDenomination={{ symbol: 'USD', price: 1, decimals: 2 }}
             setPrimaryAmount={primary}
             setSecondaryAmount={secondary}
@@ -116,9 +116,9 @@ describe.each(['ARS', 'R$', 'COP'])('a %s amount typed with a dot keypad', (symb
         expect(primary).toHaveBeenLastCalledWith(sent)
     })
 
-    it('a second typed dot changes nothing, and deleting back keeps the decimal', () => {
+    it('a second typed dot or a comma changes nothing, and deleting back keeps the decimal', () => {
         const { field, primary, type } = setup(symbol)
-        type('10.5.')
+        type('10.5.,')
         expect(field.value).toBe('10.5')
         expect(primary).toHaveBeenLastCalledWith('10.5')
         fireEvent.change(field, { target: { value: '10.' } })
@@ -133,6 +133,56 @@ it('a decimal-point currency keeps the decimal point', () => {
     type('15.5')
     expect(field.value).toBe('15.5')
     expect(primary).toHaveBeenLastCalledWith('15.5')
+})
+
+// Chip on ui#4754 (BLOCKING): the comma left the field at once, so "50000,50" typed key by key sent 5000050
+describe('a currency with no decimals', () => {
+    it.each([
+        ['COP', '50000,50', '50.000,', '50000', '50.000'],
+        ['COP', '50000.50', '50.000.50', '50000', '50.000'],
+        ['COP', '50000.50,', '50.000.50', '50000', '50.000'],
+        ['COP', '50.000', '50.000', '50000', '50.000'],
+        ['COP', '1.500.000,99', '1.500.000,', '1500000', '1.500.000'],
+        ['COP', ',5', ',', '', ''],
+        ['CLP', '5000.50', '5000.', '5000', '5000'],
+        ['CLP', '5000,50', '5000.', '5000', '5000'],
+    ])('%s typed %j shows %j and sends %j; on leaving the field it reads %j', (symbol, keys, shown, sent, left) => {
+        const { field, primary, type } = setup(symbol, 0)
+        type(keys)
+        expect(field.value).toBe(shown)
+        expect(primary).toHaveBeenLastCalledWith(sent)
+        fireEvent.blur(field)
+        expect(field.value).toBe(left)
+        expect(primary).toHaveBeenLastCalledWith(sent)
+    })
+
+    it.each([
+        ['1.234.567', '1234567'],
+        ['50.000,50', '50000'],
+        ['1,234.56', '1234'],
+    ])('pasted %j sends %j', (text, sent) => {
+        const { field, primary } = setup('COP', 0)
+        fireEvent.change(field, { target: { value: text } })
+        expect(primary).toHaveBeenLastCalledWith(sent)
+    })
+
+    it('deleting the separator lets the next digit extend the amount again', () => {
+        const { field, primary, type } = setup('COP', 0)
+        type('50000,5')
+        fireEvent.change(field, { target: { value: '50.000' } })
+        type('0')
+        expect(field.value).toBe('500.000')
+        expect(primary).toHaveBeenLastCalledWith('500000')
+    })
+
+    it('a digit deleted after leaving the field regroups the rest', () => {
+        const { field, primary, type } = setup('COP', 0)
+        type('5000.5')
+        fireEvent.blur(field)
+        fireEvent.change(field, { target: { value: '5.00' } })
+        expect(field.value).toBe('500')
+        expect(primary).toHaveBeenLastCalledWith('500')
+    })
 })
 
 it.each([

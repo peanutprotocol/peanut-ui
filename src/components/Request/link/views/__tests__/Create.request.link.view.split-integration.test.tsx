@@ -170,6 +170,23 @@ it('a dollar amount switched to COP shows and sends whole pesos', async () => {
     expect(mockCreate.mock.calls[0][0].requestedAmount).toEqual({ amount: '13', currency: 'COP' })
 })
 
+// each key sends the field's own text plus one character, as a phone does; the field keeps the focus
+it.each([
+    ['50000,50', '50000', '50.000'],
+    ['50000.50', '50000', '50.000'],
+    ['50.000', '50000', '50.000'],
+])('pesos typed as "%s" create a request for %s', async (keys, amount, shown) => {
+    mockExchangeRate = 4000
+    mockCreate.mockReturnValue(new Promise(() => {}))
+    renderView('?currency=COP')
+    for (const key of keys) type(field().value + key)
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Create request' }))
+    })
+    expect(mockCreate.mock.calls[0][0].requestedAmount).toEqual({ amount, currency: 'COP' })
+    expect(field()).toHaveValue(shown)
+})
+
 it.each([
     ['?amount=12.34&currency=COP', '13'],
     // a peso amount is usually in the thousands, and the dot groups them

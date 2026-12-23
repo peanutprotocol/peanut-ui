@@ -67,11 +67,13 @@ afterAll(() => jest.restoreAllMocks())
 beforeEach(() => jest.clearAllMocks())
 
 describe('CreateRequestLinkView — a currency with no minor unit', () => {
-    it('drops the decimals a requester types in pesos', () => {
+    it('drops the decimals a requester pastes in pesos', () => {
         const field = renderCop()
         // a peso field reads the Colombian way: the dot groups, the comma marks decimals
         fireEvent.change(field, { target: { value: '50000,50' } })
+        expect(lastSides().primary).toBe('50000')
 
+        fireEvent.blur(field)
         expect(field.value).toBe('50.000')
         expect(lastSides().primary).toBe('50000')
     })
