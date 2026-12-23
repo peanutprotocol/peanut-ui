@@ -67,6 +67,9 @@ export function AccountsDrawer({
 
     const allRows = [...model.mine, ...model.transfers]
     const isUnderReview = allRows.some((row) => row.word === 'under_review')
+    // the bank wording and the deletion note are about a bank account in review, not a transfer (ARS, BRL)
+    const bankUnderReview = model.mine.some((row) => row.word === 'under_review')
+    const reviewLine = bankUnderReview ? t('bankReviewing') : t('reviewing')
     const workingRouteLeads = model.otherWays && !model.hasWorkingBank && !!workingRoute
     const showsSharedStepCta = !workingRouteLeads && !!model.sharedStep
 
@@ -123,8 +126,9 @@ export function AccountsDrawer({
             />
         )
     }
-    const group = (title: ReactNode, rows: ReactNode, trailing?: ReactNode) => (
+    const group = (title: ReactNode, rows: ReactNode, trailing?: ReactNode, intro?: ReactNode) => (
         <Section title={title} trailing={trailing}>
+            {intro}
             <Card position="solo" className="divide-y divide-dashed divide-border-default px-4 py-0">
                 {rows}
             </Card>
@@ -133,10 +137,14 @@ export function AccountsDrawer({
 
     // with the working route as the button, "Nothing to do for now." would contradict it
     const wait = (sentence: string) => (workingRouteLeads ? sentence : `${sentence} ${t('nothingToDo')}`)
+    // A review can take days, and people deleted their account to retry it (Dec 19 China wave)
+    const reviewDeleteNote = tRoot('depositAccounts.gate.reviewDeleteNote')
     const waitMessage = model.lateWait
         ? null
         : isUnderReview
-          ? wait(t('reviewing'))
+          ? bankUnderReview
+              ? `${wait(reviewLine)} ${reviewDeleteNote}`
+              : wait(reviewLine)
           : allRows.some((row) => row.word === 'getting_ready')
             ? wait(t('settingUp'))
             : null
@@ -157,7 +165,16 @@ export function AccountsDrawer({
                                 className="relative inline-flex items-center after:absolute after:-inset-3.5"
                             >
                                 <Icon name="question-mark" size={16} />
-                            </button>
+                            </button>,
+                            // read before Set up: an opened account cannot change currency (Dec 19 China wave)
+                            model.slotsLeft !== undefined && (
+                                <p
+                                    className="text-body-s text-foreground-secondary"
+                                    data-testid="verification-accounts-limit"
+                                >
+                                    {tRoot('depositAccounts.list.accountLimitNotice', { left: model.slotsLeft })}
+                                </p>
+                            )
                         )}
                     {(model.transfers.length > 0 || model.arsPay || model.pixSend) &&
                         group(t('transfersTitle'), [
@@ -187,7 +204,9 @@ export function AccountsDrawer({
                     {model.lateWait && (
                         <p className="text-body-m text-foreground-primary">
                             {isUnderReview
-                                ? `${t('reviewing')} ${tRoot('verification.late.body')}`
+                                ? [reviewLine, tRoot('verification.late.body'), bankUnderReview && reviewDeleteNote]
+                                      .filter(Boolean)
+                                      .join(' ')
                                 : tRoot('verification.late.body')}
                         </p>
                     )}
