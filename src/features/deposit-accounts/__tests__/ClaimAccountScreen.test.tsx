@@ -59,7 +59,7 @@ describe('the claim screen when the backend refuses to open an account', () => {
 
         expect(
             screen.getByText(
-                'This account closed on January 28, 2027 because no money arrived. You can open a new one, with new bank details.'
+                'This account closed on January 28, 2027 because no money arrived. A new one comes with new bank details.'
             )
         ).toBeInTheDocument()
         expect(screen.getByRole('button', { name: /open .* account/i })).toBeEnabled()

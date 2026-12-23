@@ -5256,7 +5256,7 @@
             "whoCanPay": "Quem pode pagar",
             "termsAgreement": "Ao abrir a conta, você aceita os <terms>termos da conta em {currency}</terms>.",
             "providerTerms": "Ao abrir a conta, você aceita os <terms>{termsName}</terms>.",
-            "closedUnused": "Esta conta foi fechada em {day} porque não recebeu dinheiro. Você pode abrir uma nova, com novos dados bancários."
+            "closedUnused": "Esta conta foi fechada em {day} porque não recebeu dinheiro. Uma nova terá novos dados bancários."
         },
         "details": {
             "heading": "{currency} · {rail}",

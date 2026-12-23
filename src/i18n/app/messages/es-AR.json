@@ -2498,8 +2498,7 @@
             "subheading": "Datos bancarios para recibir pagos. Compartilos con empleadores, clientes o plataformas como Deel.",
             "subheadingBusinessPayers": "Datos bancarios para recibir pagos. Compartilos con empleadores, empresas o plataformas como Deel.",
             "termsAgreement": "Al abrir la cuenta, aceptás los <terms>términos de la cuenta en {currency}</terms>.",
-            "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>.",
-            "closedUnused": "Esta cuenta se cerró el {day} porque no recibió dinero. Podés abrir una nueva, con datos bancarios nuevos."
+            "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>."
         },
         "details": {
             "unavailableTitle": "Todavía no hay datos en {currency}",

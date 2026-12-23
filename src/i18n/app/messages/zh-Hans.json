@@ -5256,7 +5256,7 @@
             "whoCanPay": "谁可以付款",
             "termsAgreement": "开通即表示你同意<terms>{currency}账户条款</terms>。",
             "providerTerms": "开通即表示你同意<terms>{termsName}</terms>。",
-            "closedUnused": "该账户因未收到款项，已于{day}关闭。你可以开通新账户，新账户会有新的银行详情。"
+            "closedUnused": "该账户因未收到款项，已于{day}关闭。新账户会有新的银行详情。"
         },
         "details": {
             "heading": "{currency} · {rail}",
