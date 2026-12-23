@@ -7,6 +7,8 @@ import { PageStack } from '@/components/0_Bruddle/PageStack'
 import CenteredStatusCard from '@/components/Global/EmptyStates/CenteredStatusCard'
 import NoDataEmptyState from '@/components/Global/EmptyStates/NoDataEmptyState'
 import NavHeader from '@/components/Global/NavHeader'
+import { NAV_CIRCLE_BUTTON_CLASSES } from '@/components/Global/NavHeader/navHeader.consts'
+import { Icon } from '@/components/Global/Icons/Icon'
 import Loading from '@/components/Global/Loading'
 import { KycStatusItem } from '@/components/Kyc/KycStatusItem'
 import TransactionCard from '@/components/TransactionDetails/TransactionCard'
@@ -305,7 +307,21 @@ const HistoryPage = () => {
 
     return (
         <PageStack>
-            <NavHeader title={t('title')} />
+            <NavHeader
+                title={t('title')}
+                rightElement={
+                    // statements export lived only under Profile, so users thought export did not exist
+                    <Button
+                        variant="ghost"
+                        href="/profile/statements"
+                        className={NAV_CIRCLE_BUTTON_CLASSES}
+                        aria-label={t('exportStatement')}
+                        data-testid="history-export"
+                    >
+                        <Icon name="download" size={20} />
+                    </Button>
+                }
+            />
             <div className="h-full w-full">
                 {combinedAndSortedEntries.map((item, index) => {
                     const itemDate = item.timestamp ? new Date(item.timestamp) : null
