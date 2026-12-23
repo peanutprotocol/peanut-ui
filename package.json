@@ -101,6 +101,8 @@
         "@serwist/next": "^9.0.10",
         "@simplewebauthn/browser": "^8.3.7",
         "@sumsub/cordova-idensic-mobile-sdk-plugin": "1.46.1",
+        "@tanstack/query-persist-client-core": "5.8.3",
+        "@tanstack/query-sync-storage-persister": "5.8.3",
         "@tanstack/react-query": "5.8.4",
         "@typeform/embed-react": "^3.20.0",
         "@zerodev/ecdsa-validator": "^5.4.9",
