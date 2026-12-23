@@ -8,7 +8,7 @@ import { CHAIN_REGISTRY } from '@/constants/chainRegistry.consts'
 import { formatAmountNumber } from '@/utils/currency'
 import { formatFeePercent } from '@/utils/fee-percent'
 import type { FxFeeSchedule } from '@/utils/fx.utils'
-import { formatMoneyFee, usdPayoutFees } from './rates-fees.utils'
+import { formatMoneyFee, getMonthlyFreeUsd, getPctFee, usdPayoutFees } from './rates-fees.utils'
 
 /** The local rails the list groups on one $0 row, in this order. */
 const FREE_LOCAL_ROW_IDS = ['gbp-fps', 'mxn-spei', 'cop-local', 'ars-local'] as const
@@ -63,6 +63,10 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
     // a paused rail starts no transfer, so its row says Paused, not a fee
     const feeOrPaused = (id: string, fee: string) => (byId.get(id)?.paused ? tStatus('paused') : fee)
     const { ach: usdAchFee, wire: usdWireFee } = usdPayoutFees(schedule, locale)
+    // without Peanut's percentage, which the provider does not charge
+    const usdWireProviderFee = formatMoneyFee(byId.get('usd-wire-out')?.flatFee ?? '0', '$', locale)
+    const usdPctFee = getPctFee(schedule, 'USD', 'withdraw')
+    const usdFreeMonthly = getMonthlyFreeUsd(schedule, 'USD', 'withdraw')
     const eurSepaFee = formatMoneyFee(byId.get('eur-sepa')?.flatFee ?? '0', '€', locale)
     const localRows = FREE_LOCAL_ROW_IDS.flatMap((id) => {
         const row = byId.get(id)
@@ -107,7 +111,15 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
                     <DataRow label={t('rows.brlPixBr')} value={pixBrFee} />
                 </Card>
                 <p className="px-0.5 text-body-xs text-foreground-secondary">
-                    {t('notes.bankTransfers', { wireFee: usdWireFee, pixFee: pixBrFee })}
+                    {usdPctFee !== null && usdFreeMonthly > 0 && (
+                        <>
+                            {t('notes.usdFreeMonthly', {
+                                free: formatMoneyFee(String(usdFreeMonthly), '$', locale),
+                                percent: formatFeePercent(usdPctFee * 100),
+                            })}{' '}
+                        </>
+                    )}
+                    {t('notes.bankTransfers', { wireFee: usdWireProviderFee, pixFee: pixBrFee })}
                 </p>
             </div>
 

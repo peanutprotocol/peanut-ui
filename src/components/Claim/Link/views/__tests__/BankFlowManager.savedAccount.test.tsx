@@ -117,6 +117,9 @@ jest.mock('@/components/Claim/Link/views/Confirm.bank-claim.view', () => ({
 }))
 
 // --- everything else the view imports but this path never exercises
+jest.mock('@/features/withdraw/useUsdPayoutSpeeds', () => ({
+    useUsdPayoutSpeeds: () => ({ options: [], isReady: true, applyFreshFee: jest.fn() }),
+}))
 jest.mock('@/hooks/useDetermineBankClaimType', () => ({
     BankClaimType: {
         GuestBankClaim: 'guest-bank-claim',

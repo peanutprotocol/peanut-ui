@@ -106,6 +106,9 @@ export const API_ERROR_CODES = {
     /** The rail is paused for everyone (the API's kill switch, 409): no account opens on it and its
      *  existing accounts are hidden until it reopens. A retry is refused the same way. */
     RAIL_PAUSED: WireCode.RAIL_PAUSED,
+    /** The USD payout fee is not the one the review showed. Sent with 409 before
+     *  anything is created, with the fee and the bank amount as they are now. */
+    FEE_QUOTE_STALE: WireCode.FEE_QUOTE_STALE,
     /** POST /charges on a request that is no longer OPEN. Sent with 409. */
     REQUEST_CLOSED: WireCode.REQUEST_CLOSED,
     /** The provider is down, paused or not set up on this deployment (503). Retry later. */

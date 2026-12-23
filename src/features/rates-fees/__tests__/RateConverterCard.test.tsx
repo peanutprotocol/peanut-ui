@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
 import { IntlWrapper } from '@/test-utils/intl'
+import type { FxFeeSchedule } from '@/utils/fx.utils'
 import { RateConverterCard } from '../RateConverterCard'
 import { FALLBACK_FEE_SCHEDULE, type RatesDirection } from '../rates-fees.utils'
 
@@ -17,22 +18,26 @@ function Harness({
     initial,
     direction,
     onSelect,
+    feeSchedule = FALLBACK_FEE_SCHEDULE,
+    amount = '100',
 }: {
     initial: SupportedExchangeCurrency
     direction: RatesDirection
     onSelect: (currency: SupportedExchangeCurrency) => void
+    feeSchedule?: FxFeeSchedule
+    amount?: string
 }) {
     const [currency, setCurrency] = useState(initial)
     return (
         <RateConverterCard
             currency={currency}
             direction={direction}
-            amountInput="100"
+            amountInput={amount}
             onAmountChange={jest.fn()}
             onSwapDirection={jest.fn()}
             rateEntry={undefined}
             rateLoading={false}
-            feeSchedule={FALLBACK_FEE_SCHEDULE}
+            feeSchedule={feeSchedule}
             onSelectCurrency={(next) => {
                 onSelect(next)
                 setCurrency(next)
@@ -85,5 +90,75 @@ describe('RateConverterCard currency picker', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Change currency, USD' }))
 
         expect(within(screen.getByRole('dialog')).getByRole('button', { name: /^EUR · / })).toBeInTheDocument()
+    })
+})
+
+describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
+    const feeSchedule: FxFeeSchedule = {
+        ...FALLBACK_FEE_SCHEDULE,
+        bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+            row.id === 'usd-ach-out' ? { ...row, flatFee: '1', withdrawPctFee: '0.005' } : row
+        ),
+    }
+
+    it('takes the flat part and the percentage off a USD withdrawal, and shows both', () => {
+        render(<Harness initial="USD" direction="withdraw" onSelect={jest.fn()} feeSchedule={feeSchedule} />, {
+            wrapper: IntlWrapper,
+        })
+        expect(screen.getByText('98.50')).toBeInTheDocument()
+        expect(screen.getByText('0.5% ($0.50)')).toBeInTheDocument()
+        expect(screen.getByText('$1')).toBeInTheDocument()
+    })
+
+    it.each([
+        ['500', '500', '$0'],
+        ['2000', '1,995', '$5'],
+        // half a cent goes up before it comes off, as the API does
+        ['1001', '1,000.99', '$0.01'],
+    ])('charges only what is above the free month: %s', (amount, received, fee) => {
+        const withFreeMonth: FxFeeSchedule = {
+            ...feeSchedule,
+            bankTransfers: feeSchedule.bankTransfers.map((row) =>
+                row.id === 'usd-ach-out' ? { ...row, flatFee: '0', withdrawFreeMonthlyUsd: '1000.00' } : row
+            ),
+        }
+        render(
+            <Harness
+                initial="USD"
+                direction="withdraw"
+                onSelect={jest.fn()}
+                feeSchedule={withFreeMonth}
+                amount={amount}
+            />,
+            { wrapper: IntlWrapper }
+        )
+
+        expect(screen.getByText(received)).toBeInTheDocument()
+        expect(screen.getByText(fee)).toBeInTheDocument()
+    })
+
+    it.each([
+        ['500', '500', false],
+        ['1500', '1,496.50', true],
+    ])('waives a fixed part inside the free month too: %s', (amount, received, charged) => {
+        const withFreeMonth: FxFeeSchedule = {
+            ...feeSchedule,
+            bankTransfers: feeSchedule.bankTransfers.map((row) =>
+                row.id === 'usd-ach-out' ? { ...row, withdrawFreeMonthlyUsd: '1000.00' } : row
+            ),
+        }
+        render(
+            <Harness
+                initial="USD"
+                direction="withdraw"
+                onSelect={jest.fn()}
+                feeSchedule={withFreeMonth}
+                amount={amount}
+            />,
+            { wrapper: IntlWrapper }
+        )
+
+        expect(screen.getByText(received)).toBeInTheDocument()
+        expect(screen.queryAllByText('$1')).toHaveLength(charged ? 1 : 0)
     })
 })

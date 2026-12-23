@@ -96,6 +96,7 @@ jest.mock('@/components/Claim/Link/views/Confirm.bank-claim.view', () => ({
                 Confirm
             </button>
             {props.error && <p data-testid="claim-error">{props.error}</p>}
+            {props.fee && <p data-testid="claim-fee">{`${props.fee.feeUsd} ${props.fee.bankReceivesUsd}`}</p>}
         </div>
     ),
 }))
@@ -107,6 +108,15 @@ jest.mock('@/app/actions/offramp', () => ({
     createOfframpForGuest: jest.fn(),
 }))
 jest.mock('@/app/actions/users', () => ({ addBankAccount: jest.fn(), getUserById: jest.fn() }))
+// the fee table a signed-in claimer reads (TASK-26216); [] is a guest, or no answer
+let mockSpeedOptions: Array<Record<string, unknown>> = []
+const mockSpeedArgs: Array<{ enabled: boolean }> = []
+jest.mock('@/features/withdraw/useUsdPayoutSpeeds', () => ({
+    useUsdPayoutSpeeds: (args: { enabled: boolean }) => {
+        mockSpeedArgs.push(args)
+        return { options: args.enabled ? mockSpeedOptions : [], isReady: true, applyFreshFee: jest.fn() }
+    },
+}))
 jest.mock('@/hooks/useDetermineBankClaimType', () => ({
     BankClaimType: {
         GuestBankClaim: 'guest-bank-claim',
@@ -219,6 +229,8 @@ beforeEach(() => {
     resetCtx()
     Object.assign(mockSignedIn, { claimType: 'guest-bank-claim', user: null, gateKind: 'loading' })
     formResult = undefined
+    mockSpeedOptions = []
+    mockSpeedArgs.length = 0
     mockCreateAccount.mockResolvedValue({ id: 'ext-1', account_type: 'us', last_4: '6789' })
 })
 
@@ -290,7 +302,31 @@ test('claims on-chain to the deposit address and skips the login-only confirm ca
     expect(props.onCustom).toHaveBeenCalledWith('SUCCESS')
 })
 
-test('a signed-in claim signs the claim for its account with the link key', async () => {
+test('a guest learns the fee from the refusal, and only a second confirm sends it: one claim', async () => {
+    const staleFee = { feeUsd: '1.13', bankReceivesUsd: '24.37' }
+    mockCreateGuestOfframp
+        .mockResolvedValueOnce({ error: 'raw API message', code: 'FEE_QUOTE_STALE', status: 409, staleFee })
+        .mockResolvedValueOnce({
+            data: { transferId: 'transfer-1', depositInstructions: { toAddress: '0xdeposit' } },
+        })
+    mockClaimLink.mockResolvedValue('0xclaimtx')
+    render(<BankFlowManager {...props} />)
+    await reachConfirmAndClaim()
+
+    expect(mockSpeedArgs.some(({ enabled }) => enabled)).toBe(false)
+    expect(mockCreateGuestOfframp.mock.calls[0][0]).not.toHaveProperty('quotedFeeUsd')
+    expect(screen.getByTestId('claim-error')).toHaveTextContent('bank.feeChanged')
+    expect(screen.getByTestId('claim-fee')).toHaveTextContent('1.13 24.37')
+    expect(mockClaimLink).not.toHaveBeenCalled()
+
+    await act(async () => {
+        fireEvent.click(screen.getByTestId('confirm-claim'))
+    })
+    expect(mockCreateGuestOfframp.mock.calls[1][0]).toMatchObject({ quotedFeeUsd: '1.13' })
+    expect(mockClaimLink).toHaveBeenCalledTimes(1)
+})
+
+const signIn = () => {
     Object.assign(mockSignedIn, {
         claimType: 'user-bank-claim',
         user: { user: { userId: 'claimer-1', bridgeCustomerId: 'cust-claimer', fullName: 'Link Claimer' } },
@@ -305,6 +341,34 @@ test('a signed-in claim signs the claim for its account with the link key', asyn
             details: { accountOwnerName: 'Link Claimer', countryCode: 'USA' },
         },
     })
+}
+
+test('a signed-in claimer sees the fee before confirming, and sends it', async () => {
+    signIn()
+    mockSpeedOptions = [{ speed: 'ach', feeUsd: '1.13', bankReceivesUsd: '24.37', minimumUsd: '2.13', block: null }]
+    ;(createOfframp as jest.Mock).mockResolvedValue({ error: 'stop here' })
+    render(<BankFlowManager {...props} />)
+    await submitForm()
+    expect(screen.getByTestId('claim-fee')).toHaveTextContent('1.13 24.37')
+    await act(async () => {
+        fireEvent.click(screen.getByTestId('confirm-claim'))
+    })
+    expect((createOfframp as jest.Mock).mock.calls[0][0]).toMatchObject({ quotedFeeUsd: '1.13' })
+})
+
+test('a link that does not cover the fee is refused before anything is created', async () => {
+    signIn()
+    mockSpeedOptions = [
+        { speed: 'ach', feeUsd: '1.01', bankReceivesUsd: '0.49', minimumUsd: '2.01', block: 'belowMinimum' },
+    ]
+    render(<BankFlowManager {...props} />)
+    await reachConfirmAndClaim()
+    expect(screen.getByTestId('claim-error')).toHaveTextContent('errors.minimumWithdrawal')
+    expect(createOfframp).not.toHaveBeenCalled()
+})
+
+test('a signed-in claim signs the claim for its account with the link key', async () => {
+    signIn()
     ;(createOfframp as jest.Mock).mockResolvedValue({ error: 'stop here' })
     render(<BankFlowManager {...props} />)
     await reachConfirmAndClaim()

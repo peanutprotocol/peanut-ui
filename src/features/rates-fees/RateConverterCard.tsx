@@ -8,17 +8,20 @@ import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
 import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
-import { formatAmountNumber, formatFiatRate } from '@/utils/currency'
-import { formatDepositFee } from '@/utils/fee-percent'
+import { formatAmountNumber, formatBankAmount, formatFiatRate } from '@/utils/currency'
+import { formatDepositFee, formatFeePercent } from '@/utils/fee-percent'
 import type { FxBulkRateEntry, FxFeeSchedule } from '@/utils/fx.utils'
 import {
     convertCurrencyAmount,
     getActiveFlatFeeForCurrency,
-    getDepositPctFee,
+    formatMoneyFee,
+    getMonthlyFreeUsd,
+    getPctFee,
     parseLocaleAmount,
     QR_ENABLED_CURRENCIES,
     type RatesDirection,
     usdPayoutFees,
+    usdPayoutPctFee,
 } from './rates-fees.utils'
 import { RatesCurrencyPicker } from './RatesCurrencyPicker'
 
@@ -66,7 +69,11 @@ export function RateConverterCard({
     const oppositeRate = isUsd ? 1 : isAdd ? rateEntry?.sellRate : rateEntry?.buyRate
 
     const parsedAmount = parseLocaleAmount(amountInput, locale)
-    const activeFlatFee = getActiveFlatFeeForCurrency(feeSchedule, currency, direction, userCountryCode)
+    const monthlyFreeUsd = getMonthlyFreeUsd(feeSchedule, currency, direction)
+    const flatFee = getActiveFlatFeeForCurrency(feeSchedule, currency, direction, userCountryCode)
+    // inside the free month a dollar withdrawal pays only what the wire itself costs
+    const activeFlatFee =
+        monthlyFreeUsd > 0 && parsedAmount <= monthlyFreeUsd && flatFee?.railHint !== 'wire' ? null : flatFee
     const usdFees = usdPayoutFees(feeSchedule, locale)
     // Deduct mandatory local-rail flat fees (e.g. BR resident Avenia Pix R$ 0.75) on both
     // deposit and withdrawal estimates, but never deduct optional USD Wire ($20) from the default ACH estimate.
@@ -74,9 +81,13 @@ export function RateConverterCard({
         activeFlatFee && activeFlatFee.currency === currency && activeFlatFee.railHint !== 'wire'
             ? activeFlatFee.amount
             : 0
-    // Peanut's fee on euros coming in comes off the amount before it converts
-    const depositPctFee = getDepositPctFee(feeSchedule, currency, direction)
-    const depositFeeLocal = depositPctFee && parsedAmount > 0 ? parsedAmount * depositPctFee : 0
+    // Peanut's percentage comes off the amount typed: euros coming in, dollars going out
+    const pctFee = getPctFee(feeSchedule, currency, direction)
+    const pctFeeLocal = !pctFee
+        ? 0
+        : isUsd && !isAdd
+          ? usdPayoutPctFee(parsedAmount, pctFee, monthlyFreeUsd)
+          : parsedAmount * pctFee
 
     const convertedAmount =
         activeRate && activeRate > 0
@@ -84,7 +95,7 @@ export function RateConverterCard({
                   amount: parsedAmount,
                   rate: activeRate,
                   direction,
-                  flatFeeLocal: flatFeeLocal + depositFeeLocal,
+                  flatFeeLocal: flatFeeLocal + pctFeeLocal,
               })
             : null
 
@@ -207,11 +218,23 @@ export function RateConverterCard({
                 </span>
             </div>
 
-            {depositPctFee !== null && (
+            {pctFee !== null && (
                 <div className="border-t border-dashed border-border-default">
                     <DataRow
                         label={tCommon('peanutFee')}
-                        value={formatDepositFee(parsedAmount, currency, depositPctFee)}
+                        value={
+                            monthlyFreeUsd > 0
+                                ? formatBankAmount(pctFeeLocal, currency)
+                                : formatDepositFee(parsedAmount, currency, pctFee)
+                        }
+                        moreInfoText={
+                            monthlyFreeUsd > 0
+                                ? t('fees.notes.usdFreeMonthly', {
+                                      free: formatMoneyFee(String(monthlyFreeUsd), '$', locale),
+                                      percent: formatFeePercent(pctFee * 100),
+                                  })
+                                : undefined
+                        }
                     />
                 </div>
             )}

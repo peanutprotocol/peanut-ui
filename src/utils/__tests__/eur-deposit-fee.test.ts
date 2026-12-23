@@ -1,7 +1,7 @@
 // The EUR deposit fee (0.3% on euros coming in) as each screen states it: the
 // account terms, the Rates & fees converter, the one-off top-up and the receipt.
 import { depositRuleLines } from '@/features/deposit-accounts/ruleLines'
-import { FALLBACK_FEE_SCHEDULE, getDepositPctFee } from '@/features/rates-fees/rates-fees.utils'
+import { FALLBACK_FEE_SCHEDULE, getPctFee } from '@/features/rates-fees/rates-fees.utils'
 import { receiptDepositFee } from '@/components/TransactionDetails/receipt-conversion.utils'
 import type { TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import type { DepositRules } from '@/features/deposit-accounts/types'
@@ -49,7 +49,7 @@ describe('EUR account terms', () => {
     })
 })
 
-describe('getDepositPctFee — the Rates & fees converter', () => {
+describe('getPctFee — the Rates & fees converter', () => {
     const withEurFee: FxFeeSchedule = {
         ...FALLBACK_FEE_SCHEDULE,
         bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
@@ -58,13 +58,13 @@ describe('getDepositPctFee — the Rates & fees converter', () => {
     }
 
     it('applies to adding euros only', () => {
-        expect(getDepositPctFee(withEurFee, 'EUR', 'add')).toBe(0.003)
-        expect(getDepositPctFee(withEurFee, 'EUR', 'withdraw')).toBeNull()
-        expect(getDepositPctFee(withEurFee, 'GBP', 'add')).toBeNull()
+        expect(getPctFee(withEurFee, 'EUR', 'add')).toBe(0.003)
+        expect(getPctFee(withEurFee, 'EUR', 'withdraw')).toBeNull()
+        expect(getPctFee(withEurFee, 'GBP', 'add')).toBeNull()
     })
 
     it('is absent while the API does not state it', () => {
-        expect(getDepositPctFee(FALLBACK_FEE_SCHEDULE, 'EUR', 'add')).toBeNull()
+        expect(getPctFee(FALLBACK_FEE_SCHEDULE, 'EUR', 'add')).toBeNull()
     })
 })
 

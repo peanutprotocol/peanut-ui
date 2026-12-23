@@ -12,6 +12,9 @@ import { IntlWrapper } from '@/test-utils/intl'
 import { BankFlowManager } from '../views/BankFlowManager.view'
 
 let mockRestrictions = { banking: false, card: false }
+jest.mock('@/features/withdraw/useUsdPayoutSpeeds', () => ({
+    useUsdPayoutSpeeds: () => ({ options: [], isReady: true, applyFreshFee: jest.fn() }),
+}))
 jest.mock('@/hooks/useResidenceRestrictions', () => ({
     useResidenceRestrictions: () => mockRestrictions,
 }))

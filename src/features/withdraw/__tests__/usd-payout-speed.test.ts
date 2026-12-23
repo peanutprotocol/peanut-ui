@@ -43,6 +43,64 @@ describe('usdPayoutSpeedOptions — the fee comes from the backend table, never 
         expect(at(Number.NaN)).toBe('belowMinimum')
     })
 
+    it('with a payout fee, passes on what the bank receives and blocks any speed under its fee', () => {
+        const fees = {
+            minimumAfterFeeUsd: '1.00',
+            rails: [
+                { rail: 'ach', feeUsd: '1.01', bankReceivesUsd: '0.49' },
+                { rail: 'wire', feeUsd: '21.01', bankReceivesUsd: '0.00' },
+            ],
+        }
+        const options = usdPayoutSpeedOptions({ fees, amountUsd: 1.5 })
+        expect(options[0]).toEqual({
+            speed: 'ach',
+            feeUsd: '1.01',
+            bankReceivesUsd: '0.49',
+            minimumUsd: '2.01',
+            block: 'belowMinimum',
+        })
+        expect(options[1].block).toBe('belowMinimum')
+        expect(usdPayoutSpeedOptions({ fees, amountUsd: 2.01 })[0].block).toBeNull()
+    })
+
+    it('states a minimum that still covers the fee once the fee is priced for it', () => {
+        const schedule = { active: true, bps: 50, flatUsd: '0.00', freeRemainingUsd: '0.00' }
+        const at = (amountUsd: number, feeUsd: string, free = '0.00') =>
+            usdPayoutSpeedOptions({
+                fees: {
+                    minimumAfterFeeUsd: '1.00',
+                    rails: [{ rail: 'wire', feeUsd }],
+                    schedule: { ...schedule, freeRemainingUsd: free },
+                },
+                amountUsd,
+            }).find((option) => option.speed === 'wire')!
+
+        // $10 quotes $20.05; $21.05 would cost $20.11 and leave the bank $0.94
+        expect(at(10, '20.05')).toMatchObject({ minimumUsd: '21.11', block: 'belowMinimum' })
+        // the fee on $21.11 is $20.11, so the stated minimum goes through
+        expect(at(21.11, '20.11')).toMatchObject({ minimumUsd: '21.11', block: null })
+        // the free month covers it
+        expect(at(10, '20.00', '1000.00').minimumUsd).toBe('21.00')
+        // only part of it is free
+        expect(at(10, '20.00', '15.00').minimumUsd).toBe('21.03')
+    })
+
+    it('blocks an amount whose fixed fee leaves the bank too little, and states one that works', () => {
+        const at = (amountUsd: number, feeUsd: string, bankReceivesUsd: string) =>
+            usdPayoutSpeedOptions({
+                fees: {
+                    minimumAfterFeeUsd: '1.00',
+                    rails: [{ rail: 'ach', feeUsd, bankReceivesUsd }],
+                    schedule: { active: true, bps: 50, flatUsd: '1.00', freeRemainingUsd: '1.50' },
+                },
+                amountUsd,
+            })[0]
+
+        expect(at(1.6, '1.00', '0.60')).toMatchObject({ minimumUsd: '2.00', block: 'belowMinimum' })
+        expect(at(2, '1.00', '1.00').block).toBeNull()
+        expect(at(1.5, '0.00', '1.50').block).toBeNull()
+    })
+
     it("blocks a wire the account cannot take, per the provider's answer, and never an ACH speed", () => {
         const options = usdPayoutSpeedOptions({ fees: FEES, amountUsd: 0.5, supportedRails: ['ach'] })
         expect(options.map((option) => [option.speed, option.block])).toEqual([

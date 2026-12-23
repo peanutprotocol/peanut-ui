@@ -934,6 +934,7 @@
             },
             "notes": {
                 "bankTransfers": "Wire em USD ({wireFee}) e Pix para residentes no Brasil ({pixFee}) são taxas do provedor.",
+                "usdFreeMonthly": "Saques em USD: sem taxa de {percent} nos primeiros {free} por mês.",
                 "cardVisa": "A Visa pode aplicar sua própria taxa de câmbio e tarifas de rede em pagamentos internacionais ou em outras moedas.",
                 "cryptoNetworks": "{networks} e mais. Outros tokens são convertidos à taxa de mercado."
             },
@@ -2666,6 +2667,8 @@
             "speedWireBody": "Em poucas horas, em um dia útil",
             "speedFree": "Grátis",
             "speedWireBelowMinimum": "O mínimo para wire é {amount}.",
+            "feeChanged": "A taxa agora é {fee}. Confira o valor e confirme de novo.",
+            "freeMonthly": "Sem taxa de {percent} nos seus primeiros {free} por mês. Restam {left}.",
             "speedAccountCannotTake": "Esta conta não pode receber wire",
             "arrives": "Chega",
             "bankReceives": "O banco recebe",

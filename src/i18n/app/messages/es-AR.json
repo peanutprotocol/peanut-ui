@@ -1457,6 +1457,7 @@
             "notFound": "No encontramos una cuenta Pix con esta clave. Revisala e intentá de nuevo."
         },
         "bank": {
+            "feeChanged": "La comisión ahora es {fee}. Revisá el monto y confirmá de nuevo.",
             "referenceTooShort": "Mínimo {min} caracteres, o dejala vacía.",
             "confirmPending": "Tu transferencia se está procesando. Los fondos se enviaron on-chain correctamente: la confirmación puede tardar unos minutos. Si no ves el retiro en tu actividad dentro de 30 minutos, contactá a soporte."
         },

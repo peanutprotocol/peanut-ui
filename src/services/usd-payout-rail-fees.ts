@@ -1,4 +1,5 @@
 import type { UsdPayoutRailFees } from './services.types'
+import { API_ERROR_CODES } from './api-error'
 import { isRecord } from '@/utils/is-record'
 
 type UsdPayoutRail = UsdPayoutRailFees['rails'][number]['rail']
@@ -26,7 +27,36 @@ export function parseUsdPayoutRailFees(value: unknown): UsdPayoutRailFees | null
     const rails: UsdPayoutRailFees['rails'] = []
     for (const entry of value.rails) {
         if (!isRecord(entry) || typeof entry.rail !== 'string' || !isUsdAmount(entry.feeUsd)) return null
-        if (isKnownRail(entry.rail)) rails.push({ rail: entry.rail, feeUsd: entry.feeUsd })
+        if (entry.bankReceivesUsd !== undefined && !isUsdAmount(entry.bankReceivesUsd)) return null
+        if (!isKnownRail(entry.rail)) continue
+        rails.push({
+            rail: entry.rail,
+            feeUsd: entry.feeUsd,
+            ...(entry.bankReceivesUsd === undefined ? {} : { bankReceivesUsd: entry.bankReceivesUsd }),
+        })
     }
-    return { currency: 'USD', minimumAfterFeeUsd: value.minimumAfterFeeUsd, rails }
+    const schedule = parseSchedule(value.schedule)
+    return { currency: 'USD', minimumAfterFeeUsd: value.minimumAfterFeeUsd, rails, ...(schedule && { schedule }) }
+}
+
+// Words about the fee, never a price: a schedule this build cannot read leaves the fees above standing.
+function parseSchedule(value: unknown): UsdPayoutRailFees['schedule'] {
+    if (!isRecord(value) || typeof value.active !== 'boolean' || typeof value.bps !== 'number') return undefined
+    const { active, bps, effectiveFrom, flatUsd, freeMonthlyUsd, freeRemainingUsd } = value
+    if (effectiveFrom !== null && typeof effectiveFrom !== 'string') return undefined
+    if (!isUsdAmount(flatUsd) || !isUsdAmount(freeMonthlyUsd) || !isUsdAmount(freeRemainingUsd)) return undefined
+    return { active, bps, effectiveFrom, flatUsd, freeMonthlyUsd, freeRemainingUsd }
+}
+
+/** What a USD payout costs now and what reaches the bank after it. */
+export interface UsdPayoutFeeQuote {
+    feeUsd: string
+    bankReceivesUsd: string
+}
+
+/** The fresh numbers a 409 FEE_QUOTE_STALE carries, or undefined for any other refusal. */
+export function parseStaleFeeQuote(body: unknown): UsdPayoutFeeQuote | undefined {
+    if (!isRecord(body) || body.code !== API_ERROR_CODES.FEE_QUOTE_STALE) return undefined
+    if (!isUsdAmount(body.feeUsd) || !isUsdAmount(body.bankReceivesUsd)) return undefined
+    return { feeUsd: body.feeUsd, bankReceivesUsd: body.bankReceivesUsd }
 }
