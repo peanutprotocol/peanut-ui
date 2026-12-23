@@ -138,7 +138,8 @@ export function useNativeAppLinks() {
                     parsed.searchParams.get(APP_ENTRY_QUERY_PARAM) === '1' &&
                     !parsed.searchParams.has('tl')
                 ) {
-                    const payload = parseDeferredPayload(parsed.search)
+                    // The mapped target, not the raw link: it holds only the allowlisted, unrepeated fields.
+                    const payload = parseDeferredPayload(new URL(target, 'https://peanut.me').search)
                     target = payload ? (applyDeferredPayload(payload).dest ?? '/home') : '/home'
                 }
             } catch {}
