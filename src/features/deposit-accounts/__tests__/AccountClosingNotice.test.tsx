@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderWithIntl } from '@/test-utils/intl'
 import { keepDepositAccount } from '@/services/deposit-accounts'
@@ -19,15 +20,15 @@ const account: DepositAccountView = {
     isPrimary: true,
     matching: { nameOnAccount: 'user', sender: 'anyone' },
 }
+const notice = (canKeep: boolean, closesAt = '2027-01-28T00:00:00.000Z') => (
+    <AccountClosingNotice account={account} closing={{ closesAt, canKeep }} />
+)
 const show = (canKeep: boolean) => {
     const client = new QueryClient()
     const refetch = jest.spyOn(client, 'invalidateQueries')
-    renderWithIntl(
-        <QueryClientProvider client={client}>
-            <AccountClosingNotice account={account} closing={{ closesAt: '2027-01-28T00:00:00.000Z', canKeep }} />
-        </QueryClientProvider>
-    )
-    return refetch
+    const wrap = (child: ReactNode) => <QueryClientProvider client={client}>{child}</QueryClientProvider>
+    const { rerender } = renderWithIntl(wrap(notice(canKeep)))
+    return { refetch, update: (closesAt: string) => rerender(wrap(notice(false, closesAt))) }
 }
 const keepButton = () => screen.queryByRole('button', { name: 'Keep account' })
 
@@ -36,7 +37,7 @@ beforeEach(() => mockKeep.mockReset())
 describe('AccountClosingNotice', () => {
     it('names the closing day in UTC and keeps the account on one tap', async () => {
         mockKeep.mockResolvedValue(undefined)
-        const refetch = show(true)
+        const { refetch } = show(true)
         expect(screen.getByText('EUR account closes January 28, 2027')).toBeInTheDocument()
         fireEvent.click(keepButton()!)
         await waitFor(() => expect(refetch).toHaveBeenCalledWith({ queryKey: ['deposit-accounts'] }))
@@ -51,10 +52,14 @@ describe('AccountClosingNotice', () => {
 
     it('says so when keeping failed, reads the account again and offers another try', async () => {
         mockKeep.mockRejectedValue(new Error('500'))
-        const refetch = show(true)
+        const { refetch, update } = show(true)
         fireEvent.click(keepButton()!)
         expect(await screen.findByText('We couldn’t keep the account. Try again.')).toBeInTheDocument()
         expect(refetch).toHaveBeenCalled()
         expect(keepButton()).toBeInTheDocument()
+        // the API had kept it, and only its answer was lost
+        update('2027-02-27T00:00:00.000Z')
+        expect(screen.getByText('EUR account closes February 27, 2027')).toBeInTheDocument()
+        expect(screen.queryByText('We couldn’t keep the account. Try again.')).not.toBeInTheDocument()
     })
 })

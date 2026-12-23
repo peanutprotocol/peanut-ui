@@ -83,14 +83,15 @@ export function hasAddMoneyRoute(
  * payer may already have them — and yes where they can open one on this tap.
  * A corridor the backend offers but blocks (the account cap, a review still to
  * finish) is neither: the account is not there to use and the tap cannot
- * produce it, so the top-up is what actually moves money today.
+ * produce it, so the top-up is what actually moves money today. The one
+ * exception is a swap, which the tap can do: its step offers the top-up too.
  */
 export function prefersStandingAccount(
     account: DepositAccountView | undefined,
     terms: ClaimableCorridor | undefined
 ): boolean {
     if (account && !UNUSABLE_ACCOUNT_STATUSES.has(account.status)) return true
-    return !!terms && !terms.blockedBy
+    return !!terms && (!terms.blockedBy || !!terms.swapFrom)
 }
 
 /** statuses where the account cannot take money, so it is not an answer to "how do I add money" */

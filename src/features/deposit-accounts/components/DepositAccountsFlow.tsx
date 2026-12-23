@@ -489,7 +489,11 @@ export function DepositAccountsFlow({
                 userName={userName}
                 isClaiming={claimingCorridor === corridor}
                 // the localized sentence for the wire code, never the backend's own
-                error={failure && claimErrorBody(failure.code, failure.status)}
+                error={
+                    failure?.closedCurrency
+                        ? t('claim.swapHalfDone', { from: failure.closedCurrency, currency: rail.currency })
+                        : failure && claimErrorBody(failure.code, failure.status)
+                }
                 onContactSupport={
                     failure && (paused || claimErrorOffersSupport(claimErrorKey(failure.code, failure.status)))
                         ? () => onContactSupport(corridor, 'blocked')

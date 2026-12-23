@@ -30,13 +30,15 @@ export function AccountClosingNotice({
         // a refusal means our answer is old, so read it again either way
         onSettled: () => queryClient.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY }),
     })
+    // an answer we lost can still have been kept: then the new date says it, and nothing failed
+    const failed = keep.isError && closing.canKeep
     const title = t('details.closingTitle', {
         currency: account.currency,
         day: formatEffectiveDate(closing.closesAt, locale) ?? '',
     })
     return (
         <Callout
-            priority={keep.isError ? 'error' : 'attention'}
+            priority={failed ? 'error' : 'attention'}
             title={title}
             data-testid="deposit-account-closing"
             ctas={
@@ -45,7 +47,7 @@ export function AccountClosingNotice({
                     : undefined
             }
         >
-            {t(keep.isError ? 'details.closingKeepError' : 'details.closingBody')}
+            {t(failed ? 'details.closingKeepError' : 'details.closingBody')}
         </Callout>
     )
 }

@@ -435,6 +435,26 @@ describe('useDepositAccounts', () => {
         await waitFor(() => expect(claimDepositAccount).toHaveBeenLastCalledWith('SPEI_MX', undefined))
     })
 
+    it('says when a failed swap has closed the old account, and the next try is an ordinary claim', async () => {
+        const usd = { ...account({ railId: 'bridge.ach_us' }), id: 'usd' }
+        const swap = { ...CLAIMABLE_EUR, blockedBy: 'account-limit' as const, swapFrom: { id: 'usd', currency: 'USD' } }
+        resolveAccounts([usd], [swap])
+        claimDepositAccount.mockRejectedValue(new Error('500'))
+        const { result } = renderHook(() => useDepositAccounts(), { wrapper })
+        await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+        // refused before anything closed: the account is still listed
+        act(() => result.current.claim('SEPA_EU'))
+        await waitFor(() => expect(result.current.claimError?.corridor).toBe('SEPA_EU'))
+        expect(result.current.claimError?.closedCurrency).toBeUndefined()
+
+        resolveAccounts([], [CLAIMABLE_EUR])
+        act(() => result.current.claim('SEPA_EU'))
+        await waitFor(() => expect(result.current.claimError?.closedCurrency).toBe('USD'))
+        act(() => result.current.claim('SEPA_EU'))
+        await waitFor(() => expect(claimDepositAccount).toHaveBeenLastCalledWith('SEPA_EU', undefined))
+    })
+
     it('keeps a claim failure on the corridor that produced it', async () => {
         resolveAccounts([])
         claimDepositAccount.mockRejectedValue(new Error('Could not open the account'))

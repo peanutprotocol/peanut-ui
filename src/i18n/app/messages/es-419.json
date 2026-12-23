@@ -5260,7 +5260,8 @@
             "swapTitle": "Cambiar a {currency}",
             "swapBody": "Tu cuenta en {from} se cierra enseguida, porque todavía no recibió dinero. Es gratis y puedes hacerlo una sola vez.",
             "swapCloses": "El dinero enviado a los datos anteriores en {from} vuelve a quien lo envió.",
-            "closesIfUnused": "Se cierra si no recibe dinero. Te avisamos 30 días antes."
+            "closesIfUnused": "Se cierra si no recibe dinero. Te avisamos 30 días antes.",
+            "swapHalfDone": "Tu cuenta en {from} se cerró, pero la cuenta en {currency} no se abrió. Intenta de nuevo para abrirla."
         },
         "details": {
             "heading": "{currency} · {rail}",

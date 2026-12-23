@@ -5260,7 +5260,8 @@
             "swapTitle": "Switch to {currency}",
             "swapBody": "Your {from} account closes right away, because no money has arrived in it yet. This is free, and you can do it once.",
             "swapCloses": "Money sent to the old {from} details goes back to the sender.",
-            "closesIfUnused": "Closes if no money arrives. We tell you 30 days before."
+            "closesIfUnused": "Closes if no money arrives. We tell you 30 days before.",
+            "swapHalfDone": "Your {from} account is closed, but the {currency} account did not open. Try again to open it."
         },
         "details": {
             "heading": "{currency} · {rail}",

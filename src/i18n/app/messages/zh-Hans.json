@@ -5260,7 +5260,8 @@
             "swapTitle": "切换到 {currency}",
             "swapBody": "你的 {from} 账户尚未收到款项，切换后会立即关闭。切换免费，仅限一次。",
             "swapCloses": "汇入原 {from} 账户的款项会退回给付款人。",
-            "closesIfUnused": "如果一直没有收到款项，账户会关闭。我们会提前 30 天通知你。"
+            "closesIfUnused": "如果一直没有收到款项，账户会关闭。我们会提前 30 天通知你。",
+            "swapHalfDone": "你的 {from} 账户已关闭，但 {currency} 账户未能开通。请重试以开通账户。"
         },
         "details": {
             "heading": "{currency} · {rail}",
