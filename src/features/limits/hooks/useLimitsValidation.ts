@@ -134,9 +134,10 @@ function validateAmountAgainstLimits(
     const relevantMantecaLimit = findMantecaLimitForCurrency(mantecaLimits, currency)
 
     // calculate days until monthly reset (first of next month)
+    // counted in calendar days: in a month whose clocks go back, elapsed hours read one day too many at midnight
     const now = new Date()
-    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1)
-    const daysUntilMonthlyReset = Math.ceil((nextMonth.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+    const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+    const daysUntilMonthlyReset = lastDayOfMonth - now.getDate() + 1
 
     // validate for manteca users (argentina/brazil)
     const mantecaValidation = (): LimitValidationResult => {

@@ -228,7 +228,7 @@ export function hasCompleteDepositInstructions(
         case 'SPEI_MX':
             return !!instructions.clabe
         case 'BANK_TRANSFER_CO':
-            return !!instructions.breBKey && !!instructions.depositMessage
+            return !!instructions.breBKey
         default:
             return false
     }

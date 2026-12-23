@@ -369,5 +369,12 @@ export const OVERLAY_TARGETS: OverlayTarget[] = [
         clickSelectors: ['[data-testid="destination-edit"]'],
         proof: '[data-vaul-drawer], [role="dialog"]',
     },
+    {
+        id: 'withdraw-delete-account',
+        route: '/withdraw',
+        fixture: 'withdraw-destination-names',
+        clickSelectors: ['[data-testid="destination-edit"]', '[data-testid="destination-remove"]'],
+        proof: '[data-testid="destination-delete"]',
+    },
     { id: 'card-pin-set', route: '/card/pin?mode=set' },
 ]

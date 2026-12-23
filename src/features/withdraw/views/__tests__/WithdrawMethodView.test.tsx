@@ -12,7 +12,9 @@
 import React from 'react'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { type Account } from '@/interfaces/interfaces'
+import type { EditableDestination } from '@/features/destinations/DestinationEditDrawer'
 
 // ---------- module-level mocks ----------
 
@@ -69,6 +71,7 @@ jest.mock('@/components/Common/SavedAccountsView', () => ({
         onSelectNewMethodClick: () => void
         savedAddresses: { id: string; address: string; chainId: string; nickname: string }[]
         onSavedAddressClick: (saved: { id: string; address: string; chainId: string; nickname: string }) => void
+        onAccountEdit?: (account: Account) => void
     }) => (
         <div>
             <button data-testid="hub-bank-row" onClick={props.onSelectNewMethodClick}>
@@ -82,6 +85,13 @@ jest.mock('@/components/Common/SavedAccountsView', () => ({
                 >
                     {account.identifier}
                 </button>
+            ))}
+            {props.savedAccounts.map((account) => (
+                <button
+                    key={`edit-${account.identifier}`}
+                    data-testid={`edit-${account.identifier}`}
+                    onClick={() => props.onAccountEdit?.(account)}
+                />
             ))}
             {props.savedAddresses.map((saved) => (
                 <button
@@ -164,10 +174,22 @@ jest.mock('@/features/destinations/country-rails', () => ({
             BR: { id: 'br-pix-withdraw', title: 'Pix', path: '/withdraw/manteca?method=pix&country=brazil' },
         })[id] ?? null,
 }))
+// the drawer has its own tests: here, only what the view hands it
 jest.mock('@/features/destinations/DestinationEditDrawer', () => ({
     __esModule: true,
-    default: () => null,
+    default: ({ destination }: { destination: EditableDestination | null }) =>
+        destination?.remove ? (
+            <button
+                data-testid="delete-destination"
+                data-confirm={String(!!destination.confirmRemove)}
+                onClick={() => void destination.remove!(destination.id)}
+            >
+                {destination.removeLabel}
+            </button>
+        ) : null,
 }))
+const mockApiFetch = jest.fn()
+jest.mock('@/utils/api-fetch', () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }))
 
 // address book: one saved Base entry so its taps can be asserted
 const mockSavedBaseAddress = {
@@ -279,11 +301,16 @@ let mockIsBankFromSend = false
 const mockOnExit = jest.fn()
 const mockOnMethodChosen = jest.fn()
 
+const queryWrapper = ({ children }: { children: React.ReactNode }) => (
+    <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+)
+
 const renderView = (searchParams: Record<string, string> = {}) =>
     render(
         <NuqsTestingAdapter searchParams={searchParams}>
             <WithdrawMethodView pageTitle="Withdraw" onExit={mockOnExit} onMethodChosen={mockOnMethodChosen} />
-        </NuqsTestingAdapter>
+        </NuqsTestingAdapter>,
+        { wrapper: queryWrapper }
     )
 
 beforeEach(() => {
@@ -317,6 +344,23 @@ describe('WithdrawMethodView — destination state and routing (Chip review roun
         expect(pushed).not.toContain(MANTECA_ACCOUNT.identifier)
         // Manteca collects its amount locally — the shared amount step is skipped
         expect(mockOnMethodChosen).not.toHaveBeenCalled()
+    })
+
+    it('deletes a saved bank account after asking', async () => {
+        mockApiFetch.mockResolvedValue({ ok: true, status: 200 })
+        renderView()
+        fireEvent.click(screen.getByTestId(`edit-${MANTECA_ACCOUNT.identifier}`))
+        const deleteButton = screen.getByTestId('delete-destination')
+        expect(deleteButton).toHaveAttribute('data-confirm', 'true')
+
+        fireEvent.click(deleteButton)
+
+        await waitFor(() =>
+            expect(mockApiFetch).toHaveBeenCalledWith(`/users/accounts/${MANTECA_ACCOUNT.id}`, {
+                method: 'DELETE',
+                idempotent: true,
+            })
+        )
     })
 
     describe('a saved Brazil PIX key', () => {
@@ -591,7 +635,8 @@ describe('WithdrawMethodView — the chooser drops a rail the user already picke
         render(
             <NuqsTestingAdapter onUrlUpdate={onUrlUpdate}>
                 <WithdrawMethodView pageTitle="Withdraw" onExit={mockOnExit} onMethodChosen={mockOnMethodChosen} />
-            </NuqsTestingAdapter>
+            </NuqsTestingAdapter>,
+            { wrapper: queryWrapper }
         )
         fireEvent.click(screen.getByTestId('hub-bank-row'))
 
@@ -652,7 +697,8 @@ describe('WithdrawMethodView — Withdraw → Crypto shows the address book firs
         render(
             <NuqsTestingAdapter searchParams={searchParams} hasMemory>
                 <WithdrawMethodView pageTitle="Withdraw" onExit={mockOnExit} onMethodChosen={mockOnMethodChosen} />
-            </NuqsTestingAdapter>
+            </NuqsTestingAdapter>,
+            { wrapper: queryWrapper }
         )
 
     it('Crypto on the full list, with saved addresses: the saved addresses, not the form', async () => {
