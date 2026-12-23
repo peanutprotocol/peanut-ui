@@ -1,5 +1,10 @@
 import { localeHref } from '../LocaleSwitcher'
 
+// a client component: node:crypto (the card seal, reached through page metadata) breaks its bundle
+jest.mock('@/features/social-preview/seal', () => {
+    throw new Error('the card seal is server-only')
+})
+
 describe('localeHref', () => {
     it('swaps the locale segment and keeps the rest of the path', () => {
         expect(localeHref('/es-419/help', 'pt-br')).toBe('/pt-br/help')

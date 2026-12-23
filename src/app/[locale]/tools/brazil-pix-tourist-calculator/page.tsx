@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { BrazilPixTouristCalculatorView } from '@/components/Marketing/Tools/pages/BrazilPixTouristCalculatorView'
-import { buildToolMetadata, isToolLocale, toolPath } from '@/lib/seo/tools'
+import { isToolLocale, toolPath } from '@/lib/seo/tool-paths'
+import { buildToolMetadata } from '@/lib/seo/tools'
 
 export const dynamic = 'force-dynamic'
 

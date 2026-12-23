@@ -5,7 +5,7 @@ import { isGoneMarketingPath } from '@/constants/gone-routes.consts'
 import { getTranslations, t } from '@/i18n'
 import { DEFAULT_LOCALE, type Locale, type Translations } from '@/i18n/types'
 import { resolveContentHref } from '@/lib/content'
-import { isToolLocale, toolPath } from '@/lib/seo/tools'
+import { isToolLocale, toolPath } from '@/lib/seo/tool-paths'
 import { countryIso2 } from '@/data/seo/country-display'
 import { localizedCountryName, ptBrFromPreposition } from '@/utils/country-name.utils'
 

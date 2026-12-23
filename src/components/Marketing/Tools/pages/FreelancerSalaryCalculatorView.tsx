@@ -7,7 +7,8 @@ import { FreelancerSalaryCalculator } from '@/components/Marketing/Tools/Freelan
 import { FREELANCER_CALCULATOR_COPY, TOOL_METADATA_COPY } from '@/components/Marketing/Tools/toolsCopy'
 import { BASE_URL } from '@/constants/general.consts'
 import { HREFLANG_MAP } from '@/i18n/config'
-import { toolPath, type ToolLocale } from '@/lib/seo/tools'
+import { toolPath } from '@/lib/seo/tool-paths'
+import type { ToolLocale } from '@/lib/seo/tools.types'
 
 const SLUG = 'freelancer-usd-salary-calculator' as const
 

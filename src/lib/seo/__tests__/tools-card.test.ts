@@ -1,7 +1,8 @@
 /** @jest-environment node */
 import { openCard } from '@/features/social-preview/seal'
 import type { CardSpec } from '@/features/social-preview/types'
-import { buildToolMetadata, TOOL_LOCALES, type ToolLocale, type ToolSlug } from '../tools'
+import { buildToolMetadata } from '../tools'
+import { TOOL_LOCALES, type ToolLocale, type ToolSlug } from '../tools.types'
 
 function cardOf(slug: ToolSlug, locale: ToolLocale): CardSpec {
     const [image] = buildToolMetadata(slug, locale).openGraph?.images as { url: string }[]

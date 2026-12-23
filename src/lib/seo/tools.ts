@@ -5,28 +5,8 @@ import { BASE_URL } from '@/constants/general.consts'
 import { splitHeadline } from '@/features/social-preview/kinds/page'
 import type { PageCardInput } from '@/features/social-preview/types'
 import { HREFLANG_MAP } from '@/i18n/config'
-import {
-    LOCALIZED_TOOL_LOCALES,
-    TOOL_LOCALES,
-    TOOL_SLUGS,
-    type LocalizedToolLocale,
-    type ToolLocale,
-    type ToolSlug,
-} from './tools.types'
-
-export { LOCALIZED_TOOL_LOCALES, TOOL_LOCALES, TOOL_SLUGS, type LocalizedToolLocale, type ToolLocale, type ToolSlug }
-
-export function isToolLocale(locale: string): locale is ToolLocale {
-    return (TOOL_LOCALES as readonly string[]).includes(locale)
-}
-
-export function isToolSlug(slug: string): slug is ToolSlug {
-    return (TOOL_SLUGS as readonly string[]).includes(slug)
-}
-
-export function toolPath(slug: ToolSlug, locale: ToolLocale): string {
-    return locale === 'en' ? `/tools/${slug}` : `/${locale}/tools/${slug}`
-}
+import { toolPath } from './tool-paths'
+import { LOCALIZED_TOOL_LOCALES, type ToolLocale, type ToolSlug } from './tools.types'
 
 /**
  * Mutual 5-tag hreflang map for a calculator page:
