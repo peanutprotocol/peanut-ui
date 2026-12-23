@@ -63,11 +63,14 @@ function isNamedUkAccount(text: string, number: string): boolean {
     const gap = '[^\\p{L}\\d]'
     // a slash or a colon makes a date or a time
     const dash = '[-\\s\\u2010-\\u2015]'
-    // two short codes under each other can be two sort codes, so a short number needs one written in pairs
-    const sortCode = `\\d{2}${dash}\\d{2}${dash}\\d{2}${number.length === 8 ? '|\\d{6}' : ''}`
+    const inPairs = `(?:^|\\D)\\d{2}${dash}\\d{2}${dash}\\d{2}`
+    // without dashes it can be an order or phone number, so it starts a line or has its label. Two short codes
+    // under each other can be two sort codes, so a short number needs one written in pairs.
+    const undashed = '(?:^|[\\r\\n]|sort(?:\\s*code)?)[^\\p{L}\\d\\r\\n]*\\d{6}'
+    const sortCode = number.length === 8 ? `${inPairs}|${undashed}` : inPairs
     return [
         `(?:^|[^\\p{L}])(?:acc|acct|account|a/c|cuenta|conta)(?:[\\s.]*(?:number|no|nr))?(?:\\s+is)?${gap}*${number}(?!\\d)`,
-        `(?:^|\\D)(?:${sortCode})${gap}+${number}(?!\\d)`,
+        `(?:${sortCode})${gap}+${number}(?!\\d)`,
         `^${gap}*${number}${gap}*$`,
     ].some((pattern) => new RegExp(pattern, 'iu').test(text))
 }
@@ -126,6 +129,8 @@ export function extractPaymentValue(text: string, kind: PasteFieldKind): string 
             // Longer than 8 digits is an IBAN. A short number counts only when it is the one number left.
             const withoutSortCode = splitOffAccountNumbers(text).replace(LABELLED_SORT_CODE, '\n')
             const candidates = longNumbers(withoutSortCode).filter((n) => countDigits(n) <= 8 && !IN_PAIRS.test(n))
+            // a pasted list of transactions: each number costs a few searches through the whole text
+            if (candidates.length > 20) return null
             const named = [...new Set(candidates)].filter(
                 (n) => (n.length === 8 || candidates.length === 1) && /^\d+$/.test(n) && isNamedUkAccount(text, n)
             )
