@@ -46,6 +46,7 @@ jest.mock('@/components/Setup/components/PasskeyDocsLink', () => ({ PasskeyDocsL
 jest.mock('../provider-actions/CancelDepositActions', () => ({ CancelDepositActions: () => null }))
 jest.mock('../useReceiptReferralAction', () => ({ useReceiptReferralAction: () => null }))
 jest.mock('../useRepeatPayment', () => ({ useRepeatPayment: () => null }))
+jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: null }) }))
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ setIsSupportModalOpen: jest.fn() }) }))
 jest.mock('../useReceiptPdfFile', () => ({
     useReceiptPdfFile: () => ({ share: jest.fn(), download: jest.fn(), busy: null, unavailable: false, error: false }),

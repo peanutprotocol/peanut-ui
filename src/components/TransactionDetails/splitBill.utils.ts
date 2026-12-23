@@ -1,3 +1,5 @@
+import { normalizeMerchantName } from './transaction-details.utils'
+
 /**
  * The "Split this bill" deep link (shown on QR payments and card spends) and
  * the share math the request screen runs on it (TASK-25900).
@@ -17,8 +19,8 @@ const DEFAULT_SPLIT_PEOPLE = 2
  */
 const MAX_SPLIT_PEOPLE = 5
 
-/** What a receipt calls a card spend whose merchant is unknown: a placeholder, not a name. */
-const UNNAMED_CARD_SPEND = 'Card payment'
+/** What a receipt calls a payment whose payee is unknown: a placeholder, not a name. */
+const UNNAMED_PAYEES = ['Card payment', 'Merchant']
 
 /** The payment a bill is split from, as the receipt and the QR success screen know it. */
 export interface SplitBillPayment {
@@ -38,12 +40,44 @@ export interface SplitBillPayment {
  * payment never does as far as the app can tell. Its name is whatever the
  * code or the key's owner lookup says, and a person can be behind a Pix key, a
  * Pix code or a Mercado Pago code alike. The receipt gets no field that tells
- * a shop from a person, so no QR payment carries a name.
+ * a shop from a person, so no QR payment carries a name: the request screen
+ * gets it from session storage instead (`startBillSplit`).
  */
-function shareableMerchant({ kind, payeeName }: SplitBillPayment): string | null {
-    if (kind !== 'CARD_SPEND_AUTH' && kind !== 'CARD_SPEND_CLEAR') return null
+function shareableMerchant(payment: SplitBillPayment): string | null {
+    return isCardKind(payment.kind) ? knownPayee(payment) : null
+}
+
+const isCardKind = (kind: string | undefined) => kind === 'CARD_SPEND_AUTH' || kind === 'CARD_SPEND_CLEAR'
+
+function knownPayee({ payeeName }: SplitBillPayment): string | null {
     const name = payeeName?.trim()
-    return name && name !== UNNAMED_CARD_SPEND ? name : null
+    return name && !UNNAMED_PAYEES.includes(name) ? name : null
+}
+
+/**
+ * Whether a payee's name is really a payment key. A bare Pix key payment
+ * names its payee by the key itself, cut to 25 characters (pixKeyToBRCode),
+ * so a cut email or random key is told by its length without a space. Errs on
+ * the side of dropping a real name: that only leaves the comment empty.
+ */
+function looksLikePaymentKey(name: string): boolean {
+    // an email, whole or cut after the @
+    if (/\S@/.test(name)) return true
+    // a random key (UUID), or any key cut at 25 characters
+    if (/^\S{25,}$/.test(name)) return true
+    // an Argentine alias (juan.perez.mp)
+    if (/^[\w-]+(\.[\w-]+)+$/.test(name)) return true
+    // a CPF, CNPJ, CVU or phone, punctuated or masked, also beside a name: a Brazilian sole trader is
+    // registered as "FULL NAME 11144477735" or "12.345.678 FULL NAME"
+    return (name.match(/[\d*•X][\d*•X\s().+/-]*/gi) ?? []).some(
+        (run) => run.replace(/[^\d*•X]/gi, '').length >= 6 && /\d/.test(run)
+    )
+}
+
+/** The name the request comment may use although the link must not carry it, or null. Never a payment key. */
+export function splitPayeeOutsideUrl(payment: SplitBillPayment): string | null {
+    const name = isCardKind(payment.kind) ? null : knownPayee(payment)
+    return name && !looksLikePaymentKey(name) ? normalizeMerchantName(name) : null
 }
 
 /**
@@ -51,18 +85,20 @@ function shareableMerchant({ kind, payeeName }: SplitBillPayment): string | null
  * that decides what the link says about a payment: every entry point hands
  * over the payment as it is. The request screen reads `bill` and `merchant`
  * from the query, and adds `amount` once the requester moves off the opening
- * split.
+ * split. `payeeId` names the payee left in session storage, for a payment whose
+ * payee the link must not name (`startBillSplit`).
  *
  *  - The merchant is URL-encoded, so reserved chars ("Tigers & Lions") can't
  *    break the query string.
  *  - A leading sign is stripped, so the bill can never be negative. Done on
  *    the string form to stay exact for bigint and string inputs.
  */
-export function buildSplitBillRequestUrl(payment: SplitBillPayment): string {
+export function buildSplitBillRequestUrl(payment: SplitBillPayment, payeeId?: string): string {
     const merchant = shareableMerchant(payment)
     const merchantParam = merchant ? `&merchant=${encodeURIComponent(merchant)}` : ''
     const bill = String(payment.amount).replace(/^-/, '')
-    return `/request?bill=${encodeURIComponent(bill)}${merchantParam}`
+    const payeeParam = payeeId ? `&payee=${encodeURIComponent(payeeId)}` : ''
+    return `/request?bill=${encodeURIComponent(bill)}${merchantParam}${payeeParam}`
 }
 
 /** An amount in whole cents, rounded half-up, or null when it is not a positive amount. */
