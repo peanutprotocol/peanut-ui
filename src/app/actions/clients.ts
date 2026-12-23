@@ -9,6 +9,17 @@ import { getChain } from '@/utils/chain-registry'
 type ViemChains = typeof import('viem/chains')
 export type ChainId = ViemChains[keyof ViemChains]['id']
 
+const RANK_INTERVAL_MS = 5 * 60_000
+
+/**
+ * viem's ranking loop runs for the life of the page and has no stop. A hidden tab
+ * sends no probe: its sample counts every RPC as equal, so the order stays.
+ */
+export const probeWhenVisible = ({ transport }: { transport: ReturnType<Transport> }): Promise<unknown> =>
+    typeof document !== 'undefined' && document.hidden
+        ? Promise.resolve()
+        : transport.request({ method: 'net_listening' })
+
 /**
  * Returns viem transport with fallback
  *
@@ -17,15 +28,13 @@ export type ChainId = ViemChains[keyof ViemChains]['id']
 export function getTransportWithFallback(chainId: ChainId): Transport {
     const providerUrls = rpcUrls?.[chainId]
     if (!providerUrls || !Array.isArray(providerUrls) || providerUrls.length === 0) {
-        // If no premium providers are configured, viem will use a default one
+        // viem uses the chain's default RPC
         return http()
     }
     return fallback(
         providerUrls.map((u) => http(u)),
-        // Viem checks the status of the provider every 60 seconds and notes latency
-        // and stability. The provider that viem will try first depend on this
-        // ranking
-        { rank: { interval: 60_000 } }
+        // viem measures latency and stability, and asks the best RPC first
+        { rank: { interval: RANK_INTERVAL_MS, ping: probeWhenVisible } }
     )
 }
 
