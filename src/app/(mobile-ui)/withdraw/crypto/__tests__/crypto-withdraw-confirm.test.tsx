@@ -98,7 +98,11 @@ jest.mock('@/constants/analytics.consts', () => ({
     },
 }))
 
-jest.mock('@/utils/token.utils', () => jest.requireActual('@/constants/tokens.consts'))
+jest.mock('@/utils/token.utils', () => ({
+    ...jest.requireActual('@/constants/tokens.consts'),
+    // read by the real route hook, in the bridge-quote suite: an ETH withdrawal
+    getTokenSymbol: () => 'ETH',
+}))
 
 jest.mock('@/utils/api-fetch', () => ({
     apiFetch: jest.fn(),
@@ -134,6 +138,7 @@ jest.mock('@/utils/general.utils', () => ({
     isTxReverted: (receipt: { status?: string } | null) => receipt?.status === 'reverted',
     printableAddress: (address: string) => `${address.slice(0, 6)}...${address.slice(-4)}`,
     validateEnsName: (name: string | undefined) => name === 'alice.eth',
+    areEvmAddressesEqual: (a: string, b: string) => a.toLowerCase() === b.toLowerCase(),
 }))
 
 jest.mock('@/utils/url.utils', () => ({
@@ -144,8 +149,10 @@ jest.mock('@/utils/friendly-error.utils', () => ({
     ErrorHandler: (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong'),
 }))
 
+// one function for every render, like the real hook: the route hook's `calculate` depends on it
+const mockToFriendlyError = (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong')
 jest.mock('@/hooks/useFriendlyError', () => ({
-    useFriendlyError: () => (err: unknown) => (err instanceof Error ? err.message : 'Something went wrong'),
+    useFriendlyError: () => mockToFriendlyError,
 }))
 
 jest.mock('@/interfaces/peanut-sdk-types', () => ({
@@ -434,8 +441,13 @@ const mockCrossChainTransfer = {
     calculate: jest.fn(),
     reset: jest.fn(),
 }
+// the bridge-quote suite runs the page on the real route hook
+let mockUsesRealRoute = false
 jest.mock('@/features/payments/shared/hooks/useCrossChainTransfer', () => ({
-    useCrossChainTransfer: () => mockCrossChainTransfer,
+    useCrossChainTransfer: () =>
+        mockUsesRealRoute
+            ? jest.requireActual('@/features/payments/shared/hooks/useCrossChainTransfer').useCrossChainTransfer()
+            : mockCrossChainTransfer,
 }))
 
 const mockRecordPayment = jest.fn()
@@ -1343,6 +1355,139 @@ describe('crypto withdraw — a lost answer is read back, never sent again (TASK
     })
 })
 
+/**
+ * An ETH withdrawal goes through a Rhino bridge quote that the API commits to
+ * the charge, and it refuses a second commitment with 409 until that quote
+ * expires. The page runs here on the real route hook, against that rule.
+ */
+describe('crypto withdraw — a committed bridge quote survives a send that moved nothing (TASK-23300)', () => {
+    const QUOTE_LIFE_MS = 60_000
+    const prev = { chainId: chargeDetails.chainId, tokenAddress: chargeDetails.tokenAddress }
+    let committedUntil = 0
+    let calls: string[] = []
+    const reply = (status: number, body: unknown) => ({
+        ok: status < 400,
+        status,
+        headers: new Headers(),
+        json: async () => body,
+        text: async () => JSON.stringify(body),
+    })
+
+    beforeEach(() => {
+        jest.useFakeTimers({ now: new Date('2026-09-01T12:00:00Z') })
+        mockUsesRealRoute = true
+        committedUntil = 0
+        calls = []
+        let expiresAt = 0
+        Object.assign(chargeDetails, { chainId: '8453', tokenAddress: '0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE' })
+        jest.mocked(apiFetch).mockImplementation((async (path: string) => {
+            calls.push(path)
+            if (path === '/rhino/bridge/quote') {
+                expiresAt = Date.now() + QUOTE_LIFE_MS
+                return reply(200, {
+                    quoteId: `quote-${calls.length}`,
+                    isSwap: true,
+                    payAmount: '50',
+                    receiveAmount: '0.02',
+                    feeUsd: 0.1,
+                    expiresAt: new Date(expiresAt).toISOString(),
+                })
+            }
+            if (committedUntil > Date.now())
+                return reply(409, { error: 'This transfer already has a live commitment.' })
+            committedUntil = expiresAt
+            return reply(200, {
+                commitmentId: 'ab',
+                calldata: { to: '', data: '', value: '' },
+                contractAddress: '0x4444444444444444444444444444444444444444',
+                kind: 'deposit-with-id',
+            })
+        }) as never)
+    })
+    afterEach(() => {
+        jest.clearAllTimers()
+        jest.useRealTimers()
+        mockUsesRealRoute = false
+        Object.assign(chargeDetails, prev)
+        jest.mocked(apiFetch).mockReset()
+    })
+
+    const pass = (ms: number) => act(async () => void (await jest.advanceTimersByTimeAsync(ms)))
+    const review = async () => {
+        const view = render(<WithdrawCryptoPage />)
+        await pass(0)
+        expect(calls).toEqual(['/rhino/bridge/quote', '/rhino/bridge/commit'])
+        return view
+    }
+
+    it('a dismissed passkey keeps the quote, and Confirm sends the same transactions', async () => {
+        mockSendTransactions.mockRejectedValueOnce(new Error('passkey dismissed')).mockResolvedValueOnce({
+            userOpHash: '0xop',
+            receipt: { status: 'success', transactionHash: '0xmined' },
+            strategy: 'smart-only',
+        })
+        await review()
+
+        fireEvent.click(screen.getByTestId('confirm-withdraw'))
+        await pass(0)
+        expect(mockSetPaymentError).toHaveBeenCalledWith('passkey dismissed')
+        fireEvent.click(screen.getByTestId('confirm-withdraw'))
+        await pass(0)
+
+        expect(calls).toHaveLength(2)
+        expect(mockSendTransactions).toHaveBeenCalledTimes(2)
+        expect(mockSendTransactions.mock.calls[1][0]).toBe(mockSendTransactions.mock.calls[0][0])
+        expect(mockStepperGoTo).toHaveBeenCalledWith('success')
+    })
+
+    it('a tap near the expiry signs nothing, waits the commitment out, then shows one fresh quote', async () => {
+        await review()
+        await pass(QUOTE_LIFE_MS - 10_000)
+
+        fireEvent.click(screen.getByTestId('confirm-withdraw'))
+        await pass(9_000)
+        fireEvent.click(screen.getByTestId('confirm-withdraw'))
+        expect(calls).toHaveLength(2)
+
+        await pass(2_000)
+        expect(calls).toHaveLength(4)
+        expect(screen.getByTestId('receive-amount').textContent).toBe('0.02')
+        expect(mockSetPaymentError).not.toHaveBeenCalledWith(expect.any(String))
+        expect(mockSendTransactions).not.toHaveBeenCalled()
+    })
+
+    it('leaving the review during that wait quotes nothing more', async () => {
+        const view = await review()
+        await pass(QUOTE_LIFE_MS - 10_000)
+        fireEvent.click(screen.getByTestId('confirm-withdraw'))
+        await pass(0)
+
+        mockStepper.step = 'recipient'
+        view.rerender(<WithdrawCryptoPage />)
+        await pass(QUOTE_LIFE_MS)
+
+        expect(calls).toHaveLength(2)
+    })
+
+    it('a send with an unknown outcome is never quoted again, also past the expiry', async () => {
+        mockSendTransactions.mockImplementation(async (_txs: unknown, opts: { onBroadcast?: (b: unknown) => void }) => {
+            opts.onBroadcast?.({ via: 'wallet', userOp: { userOpHash: `0x${'ab'.repeat(32)}`, nonce: '7' } })
+            throw markSpendMayHaveBroadcast(new Error('bundler request timed out'))
+        })
+        jest.mocked(chargesApi.get).mockResolvedValue({ ...chargeDetails, status: 'PENDING' } as never)
+        const view = await review()
+
+        fireEvent.click(screen.getByTestId('confirm-withdraw'))
+        await pass(QUOTE_LIFE_MS * 2)
+        fireEvent.click(screen.getByTestId('confirm-withdraw'))
+        await pass(0)
+
+        expect(calls).toHaveLength(2)
+        expect(mockSendTransactions).toHaveBeenCalledTimes(1)
+        view.unmount()
+    })
+})
+
 /*
  * Release 171 review (ui-money#3): a withdrawal to an address ended in flight
  * (marker kept). On a later visit the flow had no withdrawData on the amount
@@ -1973,6 +2118,32 @@ describe('unpaid withdrawal draft cleanup', () => {
         selectDestinationAndReview()
         await waitFor(() => expect(chargesApi.cancel).toHaveBeenCalledWith(CHARGE_UUID))
         expect(mockSendMoney).not.toHaveBeenCalled()
+    })
+
+    it('reports a failed setup once to the withdrawal funnel, without the address or the amount', async () => {
+        jest.mocked(chargesApi.create).mockRejectedValueOnce(new Error(`create failed for ${RECIPIENT}`))
+        render(<WithdrawCryptoPage />)
+        selectDestinationAndReview()
+        await waitFor(() => expect(mockPosthogCapture).toHaveBeenCalled())
+        expect(mockPosthogCapture.mock.calls).toEqual([
+            ['withdraw_failed', { method_type: 'crypto', stage: 'setup', error_name: 'Error' }],
+        ])
+    })
+
+    it('reports nothing for a setup the user already left', async () => {
+        let rejectCreate!: (error: Error) => void
+        jest.mocked(chargesApi.create).mockImplementationOnce(
+            () =>
+                new Promise((_resolve, reject) => {
+                    rejectCreate = reject
+                })
+        )
+        const view = render(<WithdrawCryptoPage />)
+        selectDestinationAndReview()
+        view.unmount()
+        await act(async () => rejectCreate(new Error('create failed')))
+        expect(mockPosthogCapture).not.toHaveBeenCalled()
+        expect(mockCaptureException).not.toHaveBeenCalled()
     })
 
     it('cancels the unpaid charge on unmount', async () => {

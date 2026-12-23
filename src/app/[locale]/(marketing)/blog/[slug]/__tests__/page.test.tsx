@@ -55,7 +55,10 @@ it('uses the authored blog date while keeping regeneration separate', async () =
         datePublished: '2026-03-20T00:00:00.000Z',
         dateModified: '2026-04-15T00:00:00.000Z',
         inLanguage: 'en',
-        mainEntityOfPage: `https://peanut.me/en/blog/${ENGLISH_ONLY_SLUG}`,
+        mainEntityOfPage: {
+            '@type': 'WebPage',
+            '@id': `https://peanut.me/en/blog/${ENGLISH_ONLY_SLUG}`,
+        },
     })
 })
 

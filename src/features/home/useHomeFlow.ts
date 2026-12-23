@@ -17,7 +17,7 @@ import { useBalanceVisibility } from './useBalanceVisibility'
 export function useHomeFlow() {
     const {
         address,
-        spendableBalance,
+        totalBalance,
         spendableBalanceState,
         isFetchingSpendableBalance,
         isSpendableBalanceStale,
@@ -74,7 +74,7 @@ export function useHomeFlow() {
         onboarding,
         isIdentityVerified,
         isOnboardingComplete,
-        spendableBalance,
+        totalBalance,
         isFetchingSpendableBalance,
         isSpendableBalanceStale,
         isBalanceUnavailable,

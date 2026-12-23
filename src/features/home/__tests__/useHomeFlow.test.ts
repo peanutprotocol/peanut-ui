@@ -13,7 +13,7 @@ let mockIsFetchingUser = false
 let mockWagmiConnected = false
 
 jest.mock('@/hooks/wallet/useWallet', () => ({
-    useWallet: () => ({ spendableBalance: 123n, isFetchingSpendableBalance: false }),
+    useWallet: () => ({ totalBalance: 123n, isFetchingSpendableBalance: false }),
 }))
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({ user: mockUser, isFetchingUser: mockIsFetchingUser, fetchUser: mockFetchUser }),

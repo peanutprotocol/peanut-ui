@@ -177,9 +177,35 @@ test('shows a mixed-case symbol as the token spells it, grouped case-insensitive
     expect(fallback?.option.symbol).toBe('USDe')
 })
 
-test('filterTokenOptions matches symbol or name substrings', () => {
-    expect(filterTokenOptions(options(), 'usd').map((o) => o.symbol)).toEqual(['USDC', 'USDT'])
-    expect(filterTokenOptions(options(), '  ').length).toBe(3)
+describe('filterTokenOptions — any part of the symbol, or the start of a word in the name', () => {
+    const named = (address: string, symbol: string, name: string) => ({ ...token('1', address, symbol), name })
+    const picked = buildTokenOptions(
+        {
+            '1': chain('1', 'Ethereum', [
+                named('0xusdcEth', 'USDC', 'USD Coin'),
+                named(USDT_ETH, 'USDT', 'Tether USD'),
+                named(ETH, 'ETH', 'Ether'),
+            ]),
+        },
+        ['1'],
+        all
+    )
+
+    test.each([
+        ['eth', ['ETH']],
+        ['ETH', ['ETH']],
+        ['ether', ['ETH']],
+        ['tether', ['USDT']],
+        ['usdt', ['USDT']],
+        ['sdt', ['USDT']],
+        ['usd', ['USDC', 'USDT']],
+        ['coin', ['USDC']],
+        ['usd coin', ['USDC']],
+        ['(', []],
+        ['  ', ['USDC', 'USDT', 'ETH']],
+    ])('"%s" lists %j', (query, symbols) => {
+        expect(filterTokenOptions(picked, query).map((o) => o.symbol)).toEqual(symbols)
+    })
 })
 
 test('withWalletChain adds the wallet chain only when the record lacks it', () => {

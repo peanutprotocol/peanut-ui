@@ -1,7 +1,9 @@
+let mockUserId = 'legacy-user'
+let mockLimitBlocks = false
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
         user: {
-            user: { userId: 'legacy-user' },
+            user: { userId: mockUserId },
             capabilities: mockCapabilityBlock(),
             identityVerification: { status: mockIsIdentityVerified ? 'verified' : 'not_started' },
         },
@@ -57,12 +59,17 @@ jest.mock('nuqs', () => ({
 }))
 
 // the open-order lookup's answer; every other query answers nothing
-const SETTLED_NONE = { data: { data: null }, isFetching: false }
-let mockOpenDepositLookup: { data?: unknown; isFetching: boolean } = SETTLED_NONE
+const SETTLED_NONE = { data: { data: null }, isFetching: false, isError: false }
+const mockRefetchOpenDeposit = jest.fn()
+const mockSetQueryData = jest.fn()
+const mockInvalidateQueries = jest.fn()
+let mockOpenDepositLookup: { data?: unknown; isFetching: boolean; isError?: boolean } = SETTLED_NONE
 jest.mock('@tanstack/react-query', () => ({
-    useQueryClient: () => ({ invalidateQueries: jest.fn() }),
+    useQueryClient: () => ({ invalidateQueries: mockInvalidateQueries, setQueryData: mockSetQueryData }),
     useQuery: ({ queryKey }: { queryKey: unknown[] }) =>
-        queryKey[0] === 'manteca-open-deposit' ? mockOpenDepositLookup : { data: undefined },
+        queryKey[0] === 'manteca-open-deposit'
+            ? { ...mockOpenDepositLookup, refetch: mockRefetchOpenDeposit }
+            : { data: undefined, refetch: jest.fn() },
 }))
 
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn(), useReturnTo: () => jest.fn() }))
@@ -157,7 +164,7 @@ jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
     useMultiPhaseKycFlow: () => mockKycFlow,
 }))
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
-    useLimitsValidation: () => ({ isBlocking: false, isWarning: false, currency: 'USD' }),
+    useLimitsValidation: () => ({ isBlocking: mockLimitBlocks, isWarning: false, currency: 'USD' }),
 }))
 
 const mockDeposit = jest.fn()
@@ -224,15 +231,25 @@ jest.mock('@/components/Kyc/InitiateKycModal', () => ({
 }))
 jest.mock('@/components/AddMoney/components/MantecaDepositShareDetails', () => ({
     __esModule: true,
-    default: ({ onStartOver }: { onStartOver?: () => void }) => (
-        <div data-testid="share-details">
+    default: ({
+        depositDetails,
+        onStartOver,
+        onChangeAmount,
+    }: {
+        depositDetails?: { id?: string }
+        onStartOver?: () => void
+        onChangeAmount?: () => void
+    }) => (
+        <div data-testid="share-details" data-order-id={depositDetails?.id ?? ''}>
             <button onClick={onStartOver}>Start a new deposit</button>
+            {onChangeAmount && <button onClick={onChangeAmount}>Change amount</button>}
         </div>
     ),
 }))
 
 // records the props MantecaAddMoney hands to the amount step
 type InputStepProps = {
+    details?: React.ReactNode
     tokenAmount?: string
     initialDenomination?: string
     setCurrentDenomination: (denomination: string) => void
@@ -240,6 +257,7 @@ type InputStepProps = {
     error?: string | null
     providerFinePrint?: React.ReactElement<{ providerId: string }>
     submitLabel?: string
+    flowErrorAction?: { label: string; onClick: () => void }
 }
 let lastInputStepProps: InputStepProps | null = null
 jest.mock('@/components/AddMoney/components/InputAmountStep', () => ({
@@ -255,6 +273,9 @@ const setCountry = (path: string) => {
 }
 
 beforeEach(() => {
+    window.sessionStorage.clear()
+    mockUserId = 'legacy-user'
+    mockRefetchOpenDeposit.mockReset()
     Object.keys(mockQueryState).forEach((k) => delete mockQueryState[k])
     mockSetQueryState.mockClear()
     lastInputStepProps = null
@@ -1423,7 +1444,7 @@ describe('fund-origin refusal during deposit', () => {
         await act(() => lastInputStepProps!.onSubmit())
 
         expect(lastInputStepProps!.error).toBe(
-            'This amount requires proof of fund origin. Try up to ARS 1,500,000, or contact support to raise your limit.'
+            'This amount requires proof of fund origin. Try up to ARS 1.500.000, or contact support to raise your limit.'
         )
         expect(mockGetOpenDeposit).not.toHaveBeenCalled()
         expect(lastKycModalProps!.visible).toBe(false)
@@ -1491,6 +1512,70 @@ describe('fund-origin refusal during deposit', () => {
         expect(lastInputStepProps!.error).not.toContain('USDT')
     })
 
+    test.each([
+        ['no upload', false, en.errors.providerRejected],
+        ['upload offered', true, en.addMoney.manteca.fundOriginAllBlocked],
+    ])('words a refusal of every operation: %s', async (_case, canRequestLimitIncrease, copy) => {
+        setCountry('argentina')
+        mockQueryState.amount = '50000'
+        mockDeposit.mockRejectedValueOnce(
+            new ApiError('Fund origin required', {
+                status: 422,
+                code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+                fundOrigin: { allOperationsBlocked: true, canRequestLimitIncrease, geo: 'AR' },
+            })
+        )
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(lastInputStepProps!.error).toBe(copy)
+        expect(!!lastInputStepProps!.flowErrorAction).toBe(canRequestLimitIncrease)
+    })
+
+    test.each([
+        [
+            'an amount left',
+            { amount: '1500000', currency: 'ARS' },
+            'This amount requires proof of fund origin. Try up to ARS 1.500.000, or upload a document to raise your limit.',
+        ],
+        [
+            'nothing left',
+            { amount: '0', currency: 'ARS' },
+            'You reached your ARS limit. Upload proof of fund origin to raise it.',
+        ],
+        ['no limit named', undefined, en.addMoney.manteca.fundOriginUpload],
+    ])('never sends the user to support next to the upload link: %s', async (_case, limit, copy) => {
+        setCountry('argentina')
+        mockQueryState.amount = '2500000'
+        mockDeposit.mockRejectedValueOnce(
+            new ApiError('Fund origin required', {
+                status: 422,
+                code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+                limit,
+                fundOrigin: { allOperationsBlocked: false, canRequestLimitIncrease: true, geo: 'AR' },
+            })
+        )
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(lastInputStepProps!.error).toBe(copy)
+        expect(lastInputStepProps!.flowErrorAction).toBeTruthy()
+    })
+
+    test.each([
+        ['within the limit', false],
+        ['over the limit', true],
+    ])('says that bank details come next only when they do: %s', (_case, blocks) => {
+        setCountry('argentina')
+        mockLimitBlocks = blocks
+        render(<MantecaAddMoney />)
+        mockLimitBlocks = false
+
+        expect(!!lastInputStepProps!.details).toBe(!blocks)
+    })
+
     test('lowering the amount after a fund-origin refusal clears the error and opens deposit details', async () => {
         setCountry('argentina')
         mockQueryState.amount = '2500000'
@@ -1506,7 +1591,7 @@ describe('fund-origin refusal during deposit', () => {
         const view = render(<MantecaAddMoney />)
 
         await act(() => lastInputStepProps!.onSubmit())
-        expect(lastInputStepProps!.error).toContain('ARS 1,500,000')
+        expect(lastInputStepProps!.error).toContain('ARS 1.500.000')
 
         mockQueryState.amount = '1000000'
         view.rerender(<MantecaAddMoney />)
@@ -1518,5 +1603,157 @@ describe('fund-origin refusal during deposit', () => {
             currency: 'ARS',
         })
         expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails' })
+    })
+})
+
+describe('open ARS order cache security, lookup recovery, change amount, and replacement confirmation', () => {
+    const makeOpenOrder = (id: string, amount = '50000.00') => ({
+        id,
+        details: {
+            depositAddress: `000000310000000000${id}`,
+            depositAlias: `peanut.${id}`,
+            price: '1200',
+            withdrawCostInAsset: '0',
+        },
+        stages: {
+            '1': {
+                asset: 'ARS',
+                thresholdAmount: amount,
+                expireAt: new Date(Date.now() + 20 * 60_000).toISOString(),
+            },
+            '3': { amount: '41.67' },
+        },
+    })
+
+    test('account switching: another account never inherits a previous user cached CVU/alias', async () => {
+        const { writeCachedMantecaDeposit, forgetAllMantecaOpenDepositCaches, readCachedMantecaDeposit } =
+            jest.requireActual('@/components/AddMoney/utils/mantecaOpenDepositCache')
+        const userAOrder = makeOpenOrder('user-a-order')
+        writeCachedMantecaDeposit('user-a', 'ARS', userAOrder)
+
+        // Even before logout clear, User B cannot read User A's cached order
+        expect(readCachedMantecaDeposit('user-b', 'ARS')).toBeUndefined()
+
+        // User B opens ?step=depositDetails with no open order on their account
+        setCountry('argentina')
+        mockUserId = 'user-b'
+        mockQueryState.step = 'depositDetails'
+        mockOpenDepositLookup = SETTLED_NONE
+        render(<MantecaAddMoney />)
+
+        expect(screen.queryByTestId('share-details')).not.toBeInTheDocument()
+        await waitFor(() => expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'inputAmount' }))
+
+        // Logout clears all cached Manteca deposit entries
+        forgetAllMantecaOpenDepositCaches()
+        expect(readCachedMantecaDeposit('user-a', 'ARS')).toBeUndefined()
+    })
+
+    test('remote replacement: a newer authenticated open order supersedes a stale cached order', async () => {
+        const { writeCachedMantecaDeposit } = jest.requireActual('@/components/AddMoney/utils/mantecaOpenDepositCache')
+        const oldOrder = makeOpenOrder('order-1', '10000.00')
+        const newerOrder = makeOpenOrder('order-2', '25000.00')
+        writeCachedMantecaDeposit('legacy-user', 'ARS', oldOrder)
+
+        setCountry('argentina')
+        mockQueryState.step = 'depositDetails'
+        mockOpenDepositLookup = { data: { data: newerOrder }, isFetching: false, isError: false }
+        render(<MantecaAddMoney />)
+
+        await waitFor(() => expect(screen.getByTestId('share-details')).toHaveAttribute('data-order-id', 'order-2'))
+    })
+
+    test('lookup failure on depositDetails shows a retry screen that only repeats the read', () => {
+        setCountry('argentina')
+        mockQueryState.step = 'depositDetails'
+        mockOpenDepositLookup = { data: { error: 'Network down' }, isFetching: false, isError: false }
+        render(<MantecaAddMoney />)
+
+        expect(screen.getByText(en.addMoney.manteca.orderCheckFailedTitle)).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: en.common.tryAgain }))
+
+        expect(mockRefetchOpenDeposit).toHaveBeenCalledTimes(1)
+        expect(mockDeposit).not.toHaveBeenCalled()
+    })
+
+    test('auto-resumed unpaid order offers Change amount without re-triggering auto-resume or posting', async () => {
+        const openOrder = makeOpenOrder('open-order-1', '50000.00')
+        setCountry('argentina')
+        mockOpenDepositLookup = { data: { data: openOrder }, isFetching: false, isError: false }
+        const view = render(<MantecaAddMoney />)
+
+        // Auto-resumes to depositDetails
+        await waitFor(() => expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails', amount: null }))
+        view.rerender(<MantecaAddMoney />)
+        expect(screen.getByTestId('share-details')).toHaveAttribute('data-order-id', 'open-order-1')
+
+        // Clicking Change amount goes back to inputAmount with amount prefilled and no POST
+        mockSetQueryState.mockClear()
+        fireEvent.click(screen.getByRole('button', { name: 'Change amount' }))
+        expect(mockSetQueryState).toHaveBeenCalledWith({
+            step: 'inputAmount',
+            amount: '50000.00',
+            currency: 'ARS',
+        })
+        view.rerender(<MantecaAddMoney />)
+        expect(screen.getByTestId('input-amount-step')).toBeInTheDocument()
+        expect(mockDeposit).not.toHaveBeenCalled()
+    })
+
+    test('clearing a prefilled amount keeps the user on the amount step', () => {
+        setCountry('argentina')
+        mockQueryState.amount = '75000'
+        mockOpenDepositLookup = { data: { data: makeOpenOrder('open-order-1') }, isFetching: false, isError: false }
+        const view = render(<MantecaAddMoney />)
+
+        mockSetQueryState.mockClear()
+        mockQueryState.amount = null
+        view.rerender(<MantecaAddMoney />)
+
+        expect(screen.getByTestId('input-amount-step')).toBeInTheDocument()
+        expect(mockSetQueryState).not.toHaveBeenCalledWith({ step: 'depositDetails', amount: null })
+    })
+
+    test('replacement confirmation guards POST on submit, dismiss, view existing, and double-confirm', async () => {
+        const openOrder = makeOpenOrder('open-order-1', '50000.00')
+        setCountry('argentina')
+        mockQueryState.amount = '75000'
+        mockOpenDepositLookup = { data: { data: openOrder }, isFetching: false, isError: false }
+        render(<MantecaAddMoney />)
+
+        // Submit opens confirmation modal with zero POSTs
+        await act(() => lastInputStepProps!.onSubmit())
+        expect(screen.getByText(en.addMoney.manteca.replaceOpenTitle)).toBeInTheDocument()
+        expect(mockDeposit).not.toHaveBeenCalled()
+
+        // Viewing the existing order sends zero POSTs
+        fireEvent.click(screen.getByRole('button', { name: en.addMoney.manteca.openTransferCta }))
+        expect(mockDeposit).not.toHaveBeenCalled()
+        expect(mockSetQueryState).toHaveBeenCalledWith({ step: 'depositDetails', amount: null })
+    })
+
+    test('confirming replacement twice while creation is pending sends exactly one POST for the new amount', async () => {
+        const openOrder = makeOpenOrder('open-order-1', '50000.00')
+        const replacementOrder = makeOpenOrder('open-order-2', '75000.00')
+        let resolveDeposit: (v: unknown) => void = () => {}
+        mockDeposit.mockReturnValue(new Promise((resolve) => (resolveDeposit = resolve)))
+
+        setCountry('argentina')
+        mockQueryState.amount = '75000'
+        mockOpenDepositLookup = { data: { data: openOrder }, isFetching: false, isError: false }
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+        const confirmBtn = screen.getByRole('button', { name: en.addMoney.manteca.replaceOpenConfirm })
+        fireEvent.click(confirmBtn)
+        fireEvent.click(confirmBtn)
+
+        await act(async () => {
+            resolveDeposit(replacementOrder)
+        })
+
+        expect(mockDeposit).toHaveBeenCalledTimes(1)
+        expect(mockDeposit).toHaveBeenCalledWith({ amount: '75000', isUsdDenominated: false, currency: 'ARS' })
+        expect(mockSetQueryData).toHaveBeenCalledWith(['manteca-open-deposit', 'ARS'], { data: replacementOrder })
     })
 })

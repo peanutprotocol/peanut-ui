@@ -7,11 +7,12 @@ import { convertDecimalAmount } from '@/lib/money'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Icon as IconComponent } from '@/components/Global/Icons/Icon'
 import Loading from '@/components/Global/Loading'
-import { Slider } from '../Slider'
+import { Slider, type SliderProps } from '../Slider'
 import { DeviceType, useDeviceType } from '@/hooks/useGetDeviceType'
 import { useTranslations } from 'next-intl'
 import { finiteAmountText } from '@/utils/amount-param'
 import { decimalCommaLocale, readDecimalCommaEdit, toDecimalCommaText, type DecimalMark } from '@/utils/amount-notation'
+import { amountFontClass, amountWidthCh } from './amountFontClass'
 
 // State is raw decimal text (finiteAmountText). Localized labels never enter arithmetic.
 
@@ -59,6 +60,11 @@ interface AmountInputProps {
     amountCollected?: number
     defaultSliderValue?: number
     defaultSliderSuggestedAmount?: number
+    /** The slider's own range, stops and labels; omit for the payer's 0% to 120%. */
+    sliderProps?: Pick<
+        SliderProps,
+        'aria-label' | 'max' | 'stops' | 'startLabel' | 'endLabel' | 'valueLabel' | 'disabled'
+    >
 }
 
 const AmountInput = ({
@@ -90,6 +96,7 @@ const AmountInput = ({
     amountCollected = 0,
     defaultSliderValue,
     defaultSliderSuggestedAmount,
+    sliderProps,
 }: AmountInputProps) => {
     const t = useTranslations('global')
     const [isFocused, setIsFocused] = useState(false)
@@ -281,6 +288,7 @@ const AmountInput = ({
         primaryDenomination.symbol,
     ])
 
+    const hasOwnSlider = !!sliderProps
     const onSliderValueChange = useCallback(
         (value: number[]) => {
             if (maxAmount && Number.isFinite(maxAmount) && Number.isFinite(value[0])) {
@@ -305,11 +313,9 @@ const AmountInput = ({
 
                 if (!Number.isFinite(selectedAmount)) return
                 const selectedAmountStr = parseFloat(selectedAmount.toFixed(4)).toString()
-                const formattedAmount = formatTokenAmount(
-                    selectedAmountStr,
-                    denominations[displaySymbol]?.decimals,
-                    true
-                )
+                const sliderText = formatTokenAmount(selectedAmountStr, denominations[displaySymbol]?.decimals, true)
+                // "22.50", never "22.5" (design.md, amounts)
+                const formattedAmount = hasOwnSlider ? sliderText?.replace(/\.\d$/, '$&0') : sliderText
                 if (formattedAmount && finiteAmountText(formattedAmount)) {
                     suggestionArmedRef.current = false
                     setDisplayValue(formattedAmount)
@@ -319,7 +325,7 @@ const AmountInput = ({
                 }
             }
         },
-        [maxAmount, amountCollected, denominations, displaySymbol]
+        [maxAmount, amountCollected, denominations, displaySymbol, hasOwnSlider]
     )
 
     // The suggestion fills the field only while the field holds nothing of the
@@ -401,16 +407,38 @@ const AmountInput = ({
     }, [fillBalanceRequest])
 
     const inputRef = useRef<HTMLInputElement>(null)
-    // set input width based on display value length
-    // add extra space for decimal numbers to prevent cutoff
+    // set input width based on display value length: a separator takes about half a digit, so it no longer
+    // pushes a large amount into the swap icon; minimum 4ch
     useEffect(() => {
         if (inputRef.current) {
-            const length = fieldText.length
-            // add 0.6ch extra width to prevent cutoff, minimum 4ch
-            const width = length ? `${length + 0.6}ch` : '4ch'
-            inputRef.current.style.width = width
+            inputRef.current.style.width = fieldText.length ? `${amountWidthCh(fieldText)}ch` : '4ch'
         }
     }, [fieldText])
+
+    // the room the amount has: the centered row keeps clear of the swap icon on both sides (when it shows), less
+    // the currency label. the amount font steps down to fit it (amountFontClass). per side: the 32px icon and
+    // half its rem margin reach 48px + root/2 in from the form edge, the padding is 1px + 1.5 root, 4px air
+    // between: 51px - root (35px at a 16px root)
+    const rowRef = useRef<HTMLDivElement>(null)
+    const symbolRef = useRef<HTMLLabelElement>(null)
+    const [amountRoom, setAmountRoom] = useState<number | null>(null)
+    const [rootPx, setRootPx] = useState(16)
+    useEffect(() => {
+        const row = rowRef.current
+        if (!row || typeof ResizeObserver === 'undefined') return
+        const measure = () => {
+            // a raised root font size scales the tokens and the rem-based gaps around the swap icon
+            const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+            setRootPx(root)
+            setAmountRoom(
+                row.clientWidth - (showConversion ? 2 * (51 - root) : 0) - (symbolRef.current?.offsetWidth ?? 0) - 4
+            )
+        }
+        measure()
+        const observer = new ResizeObserver(measure)
+        observer.observe(row)
+        return () => observer.disconnect()
+    }, [displaySymbol, showConversion])
 
     // Autofocus the amount field on mount (desktop only). Done explicitly via the
     // ref instead of React's `autoFocus` prop, which only fires at the exact moment
@@ -433,9 +461,10 @@ const AmountInput = ({
             action=""
             onClick={() => inputRef.current?.focus()}
         >
-            <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-2">
+            <div ref={rowRef} className="flex h-full w-full flex-col items-center justify-center gap-2 p-2">
                 <div className="flex items-center gap-1 font-bold">
                     <label
+                        ref={symbolRef}
                         className={`text-heading-xs ${displayValue ? 'text-foreground-primary' : 'text-foreground-secondary'}`}
                     >
                         {displaySymbol}
@@ -446,7 +475,7 @@ const AmountInput = ({
                         <input
                             // h-16, not h-12: text-heading-big-input is 52px on a 64px line box, so a
                             // 48px input clipped the digits at the baseline
-                            className={`h-16 max-w-80 bg-transparent text-heading-big-input text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
+                            className={`h-16 max-w-80 bg-transparent ${amountFontClass(fieldText, amountRoom, rootPx)} text-foreground-primary caret-action-primary transition-colors outline-none placeholder:text-foreground-secondary disabled:text-foreground-secondary disabled:opacity-100 disabled:[-webkit-text-fill-color:var(--color-foreground-secondary)]`}
                             placeholder={commaLocale ? '0,00' : '0.00'}
                             onChange={(e) => {
                                 const other = otherCurrencyInAmountText(e.target.value, displaySymbol)
@@ -613,8 +642,9 @@ const AmountInput = ({
             {showSlider && !!maxAmount && Number.isFinite(maxAmount) && maxAmount > 0 && (
                 <div className="mt-2 h-14">
                     <Slider
+                        {...sliderProps}
                         onValueChange={onSliderValueChange}
-                        value={[Math.min(120, (Number(exactAmount) / maxAmount) * 100)]}
+                        value={[Math.min(sliderProps?.max ?? 120, (Number(exactAmount) / maxAmount) * 100)]}
                         defaultValue={[defaultSliderValue ? defaultSliderValue : 100]}
                     />
                 </div>

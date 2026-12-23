@@ -342,6 +342,9 @@ const RhinoDepositView = ({
                                         {depositAddressData.maxDepositLimitUsd} USD
                                     </p>
                                 </div>
+                                {depositAddressData.minDepositLimitUsd > 0 && (
+                                    <Callout priority="attention">{t('belowMinimumLoss')}</Callout>
+                                )}
                             </div>
                         )}
 
