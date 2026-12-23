@@ -2935,7 +2935,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
     ),
     'setup-redesign-email-deleted': setupRedesign(
         'email-filled',
-        '09 Email: a deleted account has the address; offer contact support.',
+        '09 Email: a deleted account has the address; log in to restore it.',
         {
             rejects: {
                 'POST /update-user': {

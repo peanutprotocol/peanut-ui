@@ -262,7 +262,7 @@ const CryptoDepositView = ({
                                 </p>
                             </div>
                             {depositAddressData.minDepositLimitUsd > 0 && (
-                                <p className="pt-1 text-body-s text-foreground-secondary">{t('belowMinimumLoss')}</p>
+                                <Callout priority="attention">{t('belowMinimumLoss')}</Callout>
                             )}
                             <p className="pt-1 text-body-s text-foreground-secondary">
                                 {isEvm ? t('bridgingVarianceNoteEvm') : t('bridgingVarianceNote')}
