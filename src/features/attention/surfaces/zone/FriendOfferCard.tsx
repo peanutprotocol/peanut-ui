@@ -8,13 +8,12 @@ import ProgressBar from '@/components/0_Bruddle/ProgressBar'
 import Badge from '@/components/Global/Badges/Badge'
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/Global/Drawer'
 import { Icon, type IconName } from '@/components/Global/Icons/Icon'
-import { CAROUSEL_CLOSE_BUTTON_POSITION, CAROUSEL_CLOSE_ICON_SIZE } from '@/constants/carousel.consts'
+import { CarouselDismissButton } from '@/components/Home/HomeCarouselCTA/CarouselDismissButton'
 import { friendOfferProgress } from '@/features/rewards/v3/rewardsView'
 import { useRewardsFormat } from '@/features/rewards/v3/useRewardsFormat'
 import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import type { MyFriendOffer } from '@/services/rewards'
-import { twMerge } from '@/utils/tw'
 
 interface FriendOfferCardProps {
     offer: MyFriendOffer
@@ -115,18 +114,7 @@ export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: Frie
                         </span>
                     )}
                 </button>
-                <button
-                    type="button"
-                    aria-label={t('closeTitled', { title })}
-                    onClick={onClose}
-                    className={twMerge(
-                        CAROUSEL_CLOSE_BUTTON_POSITION,
-                        // 16px glyph keeps its spot; pseudo-element grows the hit area past 44px (touch law)
-                        'z-10 cursor-pointer p-0 text-black transition-opacity duration-instant after:absolute after:-inset-4 focus-visible:outline-[3px] focus-visible:outline-action-focus active:opacity-60'
-                    )}
-                >
-                    <Icon name="cancel" size={CAROUSEL_CLOSE_ICON_SIZE} />
-                </button>
+                <CarouselDismissButton label={t('closeTitled', { title })} onClick={onClose} />
             </Card>
 
             <Drawer open={detailsOpen} onOpenChange={(isOpen) => !isOpen && setDetailsOpen(false)}>
