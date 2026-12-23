@@ -64,8 +64,9 @@ export function RewardsFriendsScreen() {
 
     return (
         <PageContainer>
-            <PageStack>
+            <PageStack className="@container">
                 <NavHeader
+                    titleClassName="@max-[17rem]:col-start-1 @max-[17rem]:col-end-4 @max-[17rem]:row-start-2"
                     title={t('peopleInvited')}
                     onPrev={onBack}
                     rightElement={
@@ -80,10 +81,10 @@ export function RewardsFriendsScreen() {
                     <div className="flex flex-col gap-6">
                         {showMoney && (
                             <Card
-                                className="items-center gap-1 p-6 text-center"
+                                className="items-center gap-1 p-6 text-center @max-[15rem]:px-2"
                                 data-testid="rewards-earned-from-friends"
                             >
-                                <p className="text-heading-xl text-foreground-primary">
+                                <p className="text-heading-xl text-foreground-primary @max-[15rem]:text-heading-m">
                                     {money(earnedFromFriendsUsd(data.rewards))}
                                 </p>
                                 <p className="text-body-s text-foreground-secondary">{t('earnedFromFriends')}</p>

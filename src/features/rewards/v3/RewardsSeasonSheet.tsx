@@ -39,10 +39,10 @@ export function RewardsSeasonSheet({ season, open, onClose, onInvite }: RewardsS
                             return (
                                 <div
                                     key={step.spendUsd}
-                                    className="grid grid-cols-[5rem_minmax(0,1fr)] items-baseline gap-2 px-3 py-3 text-body-s min-[360px]:text-body-m"
+                                    className="flex flex-wrap items-baseline gap-2 px-3 py-3 text-body-s min-[360px]:text-body-m"
                                 >
-                                    <b className="text-body-m-semibold">{compactMoney(step.spendUsd)}</b>
-                                    <span className="text-pretty">
+                                    <b className="min-w-20 text-body-m-semibold">{compactMoney(step.spendUsd)}</b>
+                                    <span className="min-w-0 flex-[1_1_9rem] text-pretty [overflow-wrap:anywhere]">
                                         {index === 0 && step.spendUsd === REFERRAL_V3_FRIEND_SPEND_USD
                                             ? t.rich('seasonFirstStep', {
                                                   friendReward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),

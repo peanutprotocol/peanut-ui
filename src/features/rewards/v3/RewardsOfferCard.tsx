@@ -30,7 +30,10 @@ export function RewardsOfferCard({ offer, me, sharing, onInvite }: RewardsOfferC
     )
 
     return (
-        <Card className="relative mt-25 flex flex-col items-center gap-4 px-6 pt-16 pb-6" data-testid="rewards-balance">
+        <Card
+            className="relative mt-25 flex flex-col items-center gap-4 px-6 pt-16 pb-6 @max-[15rem]:px-2"
+            data-testid="rewards-balance"
+        >
             <Image
                 src={PEANUT_SITTING_SANTA}
                 alt=""
@@ -42,12 +45,12 @@ export function RewardsOfferCard({ offer, me, sharing, onInvite }: RewardsOfferC
                 size="s"
                 data-testid="rewards-offer"
                 title={
-                    <span className="block text-balance">
+                    <span className="block text-balance [overflow-wrap:anywhere]">
                         {t('offerSpendTitle', { spend: compactMoney(offer.spend) })}
                     </span>
                 }
             />
-            <div className="my-2 grid w-full grid-cols-2 divide-x divide-border-default text-center">
+            <div className="my-2 grid w-full grid-cols-2 divide-x divide-border-default text-center @max-[15rem]:grid-cols-1 @max-[15rem]:gap-3 @max-[15rem]:divide-x-0">
                 {column(me && <UserAvatar person={me} size="s" decorative />, t('youGet'), offer.inviterReward)}
                 {column(
                     <span

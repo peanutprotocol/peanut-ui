@@ -108,6 +108,8 @@ export function RewardsV3Screen() {
             : null
     const canInviteForReward = !!offer
     const inviting = inviteView && canInviteForReward
+    // The People invited link still opens the plain share modal outside a paid campaign.
+    const sharingWithoutOffer = inviteView && !canInviteForReward
     const showOfferCard = canInviteForReward && (empty || inviting)
     const invite = () => {
         setSeasonOpen(false)
@@ -144,8 +146,9 @@ export function RewardsV3Screen() {
 
     return (
         <PageContainer>
-            <PageStack>
+            <PageStack className="@container">
                 <NavHeader
+                    titleClassName="@max-[17rem]:col-start-1 @max-[17rem]:col-end-4 @max-[17rem]:row-start-2"
                     title={inviting ? t('inviteFriends') : t('title')}
                     onPrev={inviting ? closeInvite : onBack}
                     rightElement={
@@ -173,7 +176,7 @@ export function RewardsV3Screen() {
                     ) : (
                         <div className="flex flex-col gap-4">
                             <Card
-                                className="flex flex-col items-center gap-4 p-6 text-center"
+                                className="flex flex-col items-center gap-4 p-6 text-center @max-[15rem]:px-2"
                                 data-testid="rewards-balance"
                             >
                                 {empty ? (
@@ -187,7 +190,9 @@ export function RewardsV3Screen() {
                                     showMoney && (
                                         <div className="flex flex-col items-center gap-1">
                                             {/* the amount leads, the text goes under it (Konrad's review, 8 Dec) */}
-                                            <p className="text-heading-xl text-foreground-primary">{money(spendUsd)}</p>
+                                            <p className="text-heading-xl text-foreground-primary @max-[15rem]:text-heading-m">
+                                                {money(spendUsd)}
+                                            </p>
                                             <p className="text-body-s text-foreground-secondary">{t('toSpend')}</p>
                                             {expiry && (
                                                 <p
@@ -319,10 +324,13 @@ export function RewardsV3Screen() {
                     />
                 </>
             )}
-            {inviteOpen && (
+            {(inviteOpen || sharingWithoutOffer) && (
                 <InviteFriendsModal
-                    visible={inviteOpen}
-                    onClose={() => setInviteOpen(false)}
+                    visible
+                    onClose={() => {
+                        setInviteOpen(false)
+                        if (sharingWithoutOffer) closeInvite()
+                    }}
                     username={user?.user.username ?? ''}
                     source="rewards_page"
                     inviteOffer={offer}

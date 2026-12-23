@@ -60,8 +60,9 @@ export function RewardsCircleScreen() {
 
     return (
         <PageContainer>
-            <PageStack>
+            <PageStack className="@container">
                 <NavHeader
+                    titleClassName="@max-[17rem]:col-start-1 @max-[17rem]:col-end-4 @max-[17rem]:row-start-2"
                     title={t('yourCircle')}
                     onPrev={onBack}
                     rightElement={

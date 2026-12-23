@@ -52,7 +52,17 @@ jest.mock('@/utils/native-platform', () => ({
 const mockBack = jest.fn()
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => mockBack }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }) }))
-jest.mock('next/dynamic', () => () => () => null)
+jest.mock(
+    'next/dynamic',
+    () => () =>
+        function InviteModal({ inviteOffer, onClose }: { inviteOffer: unknown; onClose: () => void }) {
+            return (
+                <button type="button" onClick={onClose}>
+                    {inviteOffer ? 'Paid invitation' : 'Plain invitation'}
+                </button>
+            )
+        }
+)
 jest.mock('@/components/Global/Icons/Icon', () => ({
     Icon: ({ name }: { name: string }) => <span data-testid={`icon-${name}`} />,
 }))
@@ -87,13 +97,13 @@ jest.mock('@/features/kill-switches/useKillSwitches', () => ({
 
 const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
 
-function renderWith(data: RewardsResponse, Screen: () => ReactNode) {
+function renderWith(data: RewardsResponse, Screen: () => ReactNode, searchParams = '') {
     mockRewards = data
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     renderWithIntl(
         <ToastProvider>
             <QueryClientProvider client={client}>
-                <NuqsTestingAdapter>
+                <NuqsTestingAdapter searchParams={searchParams}>
                     <Screen />
                 </NuqsTestingAdapter>
             </QueryClientProvider>
@@ -251,6 +261,14 @@ describe('the balance card', () => {
             fireEvent.click(within(card).getByRole('button', { name: 'Invite friends' }))
             expect(screen.queryByTestId('rewards-invite-chain')).not.toBeInTheDocument()
             expect(screen.queryByText(/marce/)).not.toBeInTheDocument()
+        })
+
+        it('opens the neutral invitation directly from People invited when the campaign has stopped', async () => {
+            mockBack.mockClear()
+            renderWith({ ...REWARDS_SCREEN_DEFAULT, offerStopped: true }, RewardsV3Screen, '?invite=true')
+            fireEvent.click(await screen.findByRole('button', { name: 'Plain invitation' }))
+            expect(mockBack).toHaveBeenCalledTimes(1)
+            expect(screen.queryByTestId('rewards-offer')).not.toBeInTheDocument()
         })
 
         it('names no money in an excluded country (uk)', async () => {
