@@ -181,6 +181,7 @@ describe('useOwnAccountIdentity — only a saved address that is the person’s 
         ['deactivated by the provider', { active: false }],
         ['with an address the provider flagged as invalid', { beneficiary_address_valid: false }],
         ['in someone else’s name', { account_owner_name: 'Bruno Bianchi' }],
+        ['of a company named after them', { account_owner_name: 'Anna Rossi Ltd', account_owner_type: 'business' }],
     ])('skips an account %s and takes the next usable one', async (_, override) => {
         setUser('Anna Rossi')
         savedAccountsReply = {

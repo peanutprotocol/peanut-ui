@@ -36,7 +36,13 @@ import { withdrawAmountStepUrl } from '@/features/withdraw/routes'
 import { liveRailsForCountry } from '@/features/destinations/country-rails'
 import { type Account } from '@/interfaces/interfaces'
 import { getCountryCodeForWithdraw } from '@/utils/withdraw.utils'
-import { hasBridgeBankCorridor, SEPA_DESTINATION, SEPA_PATH } from '@/components/AddWithdraw/bank-corridors'
+import { accountOwnerNameOf } from '@/utils/guest-claim.utils'
+import {
+    hasBridgeBankCorridor,
+    isSavedUnderName,
+    SEPA_DESTINATION,
+    SEPA_PATH,
+} from '@/components/AddWithdraw/bank-corridors'
 import { DeviceType, useDeviceType } from '@/hooks/useGetDeviceType'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
@@ -473,6 +479,15 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
         if (!result.data) {
             return { error: tAddMoney('errors.bankAccountFailed') }
         }
+        const { businessName } = payload.accountOwnerName
+        if (businessName && !isSavedUnderName(result.data, businessName)) {
+            const savedName = result.data.details?.accountOwnerName?.trim()
+            return {
+                error: savedName
+                    ? t('bankForm.companySavedOtherName', { name: savedName })
+                    : tAddMoney('errors.bankAccountFailed'),
+            }
+        }
         if (flow === 'withdraw') kycDraft?.clear()
 
         // after successfully adding, we refetch user data to get the new account.
@@ -507,7 +522,10 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                 countryCode: payload.countryCode,
                 countryName: payload.countryName,
                 bankName: newAccountFromResponse.details?.bankName || null,
-                accountOwnerName: `${payload.accountOwnerName.firstName} ${payload.accountOwnerName.lastName}`,
+                // the name the account is saved under can differ in case from the typed one
+                accountOwnerName:
+                    newAccountFromResponse.details?.accountOwnerName?.trim() ||
+                    accountOwnerNameOf(payload.accountOwnerName),
             }
             destinationAccount = newAccountFromResponse
         }

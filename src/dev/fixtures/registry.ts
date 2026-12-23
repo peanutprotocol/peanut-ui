@@ -5994,6 +5994,26 @@ export const FIXTURES: Record<string, Fixture> = {
     'withdraw-bank-form': {
         route: '/withdraw/spain?step=form',
         about: 'Bridge bank-account form for Spain — Field label/error chrome.',
+        views: [
+            {
+                id: 'withdraw-bank-form-company',
+                name: 'Bank form: the account belongs to a company',
+                flow: 'Withdraw',
+                route: '/withdraw/spain?step=form',
+                actions: [{ clickSelector: '[role="tab"][id$="-trigger-company"]' }],
+                expectSelector: '[role="tab"][id$="-trigger-company"][data-state="active"]',
+            },
+        ],
+        responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] } },
+    },
+    // TASK-24177: the one bank corridor that pays people only.
+    'withdraw-bank-form-colombia': {
+        route: '/withdraw/colombia?step=form',
+        about: 'Bank form for Colombia: no Person or Company choice, and the name field says why.',
+        capture: {
+            actions: [{ reveal: '#bank-accountOwnerName' }],
+            expectSelector: '#bank-accountOwnerName',
+        },
         responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] } },
     },
     // TASK-23054: the bank currency list, titled by currency code alone.
@@ -6007,6 +6027,27 @@ export const FIXTURES: Record<string, Fixture> = {
     'withdraw-bank-form-us-abroad': {
         route: '/withdraw/usa?step=form',
         about: 'US bank form for a Portuguese resident: country Portugal, address filled in, no state.',
+        views: [
+            {
+                id: 'withdraw-bank-form-us-company-name-long',
+                name: 'US bank form: a company name over 35 characters',
+                flow: 'Withdraw',
+                route: '/withdraw/usa?step=form',
+                actions: [
+                    { clickSelector: '[role="tab"][id$="-trigger-company"]' },
+                    {
+                        fill: {
+                            selector: '#bank-accountOwnerName',
+                            value: 'Acme International Holdings and Trading',
+                        },
+                    },
+                    // the field shows its error once the user leaves it
+                    { clickSelector: '#bank-street' },
+                    { reveal: '#bank-accountOwnerName' },
+                ],
+                expectSelector: '#bank-accountOwnerName',
+            },
+        ],
         responses: {
             'GET /users/me': {
                 accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS],

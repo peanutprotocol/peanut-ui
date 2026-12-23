@@ -52,9 +52,11 @@ function nameWords(name: string): Set<string> {
  * The provider list holds every account the person saved, including ones they
  * pay out to for someone else, and that someone else's address is not theirs.
  * A bank often drops or adds a middle name, so the words of one name only have
- * to all appear in the other.
+ * to all appear in the other. A company named after the person ("Ada Lovelace
+ * Ltd") is still not the person.
  */
 function isOwnName(account: IBridgeAccount, verifiedName: string): boolean {
+    if (account.account_owner_type === 'business') return false
     const accountName =
         account.account_owner_name?.trim() || [account.first_name, account.last_name].filter(Boolean).join(' ')
     const ours = nameWords(verifiedName)
