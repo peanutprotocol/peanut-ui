@@ -9,6 +9,31 @@ import { getChain } from '@/utils/chain-registry'
 type ViemChains = typeof import('viem/chains')
 export type ChainId = ViemChains[keyof ViemChains]['id']
 
+const RANK_INTERVAL_MS = 5 * 60_000
+
+/** Resolves at once in a visible tab and on the server, else when the tab becomes visible. */
+const tabVisible = (): Promise<void> =>
+    new Promise((resolve) => {
+        if (typeof document === 'undefined' || !document.hidden) return resolve()
+        const onChange = () => {
+            if (document.hidden) return
+            document.removeEventListener('visibilitychange', onChange)
+            resolve()
+        }
+        document.addEventListener('visibilitychange', onChange)
+    })
+
+/**
+ * viem's ranking loop runs for the life of the page and has no stop. In a hidden
+ * tab the probe waits, and the loop with it, so the tab sends nothing. It must not
+ * report a success instead: ten of those would replace every real sample and put a
+ * dead RPC back in front.
+ */
+export const probeWhenVisible = async ({ transport }: { transport: ReturnType<Transport> }): Promise<unknown> => {
+    await tabVisible()
+    return transport.request({ method: 'net_listening' })
+}
+
 /**
  * Returns viem transport with fallback
  *
@@ -17,15 +42,13 @@ export type ChainId = ViemChains[keyof ViemChains]['id']
 export function getTransportWithFallback(chainId: ChainId): Transport {
     const providerUrls = rpcUrls?.[chainId]
     if (!providerUrls || !Array.isArray(providerUrls) || providerUrls.length === 0) {
-        // If no premium providers are configured, viem will use a default one
+        // viem uses the chain's default RPC
         return http()
     }
     return fallback(
         providerUrls.map((u) => http(u)),
-        // Viem checks the status of the provider every 60 seconds and notes latency
-        // and stability. The provider that viem will try first depend on this
-        // ranking
-        { rank: { interval: 60_000 } }
+        // viem measures latency and stability, and asks the best RPC first
+        { rank: { interval: RANK_INTERVAL_MS, ping: probeWhenVisible } }
     )
 }
 

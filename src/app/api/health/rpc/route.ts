@@ -1,9 +1,6 @@
 import { NextResponse } from 'next/server'
 import { rpcUrls } from '@/constants/general.consts'
 
-const INFURA_API_KEY = process.env.NEXT_PUBLIC_INFURA_API_KEY
-const ALCHEMY_API_KEY = process.env.NEXT_PUBLIC_ALCHEMY_API_KEY
-
 /**
  * Health check for RPC providers across key chains.
  *
@@ -38,19 +35,6 @@ export async function GET() {
     const startTime = Date.now()
 
     try {
-        if (!INFURA_API_KEY && !ALCHEMY_API_KEY) {
-            return NextResponse.json(
-                {
-                    status: 'unhealthy',
-                    service: 'rpc',
-                    timestamp: new Date().toISOString(),
-                    error: 'No RPC API keys configured',
-                    responseTime: Date.now() - startTime,
-                },
-                { status: 500 }
-            )
-        }
-
         const chainResults: Record<string, ChainHealth> = {}
 
         const chainsToTest = [
@@ -72,21 +56,8 @@ export async function GET() {
 
                 // Test all providers for this chain in parallel
                 await Promise.all(
-                    chainRpcs.map(async (rpcUrl, i) => {
-                        const providerName = rpcUrl.includes('infura')
-                            ? 'infura'
-                            : rpcUrl.includes('alchemy')
-                              ? 'alchemy'
-                              : rpcUrl.includes('chainstack')
-                                ? 'chainstack'
-                                : rpcUrl.includes('publicnode')
-                                  ? 'publicnode'
-                                  : rpcUrl.includes('ankr')
-                                    ? 'ankr'
-                                    : rpcUrl.includes('bnbchain')
-                                      ? 'binance'
-                                      : `provider_${i}`
-
+                    chainRpcs.map(async (rpcUrl) => {
+                        const providerName = new URL(rpcUrl).hostname
                         const rpcTestStart = Date.now()
 
                         try {
@@ -190,10 +161,6 @@ export async function GET() {
                 responseTime: totalResponseTime,
                 details: {
                     chains: chainResults,
-                    configuration: {
-                        infuraConfigured: !!INFURA_API_KEY,
-                        alchemyConfigured: !!ALCHEMY_API_KEY,
-                    },
                 },
             },
             { status: responseCode }
