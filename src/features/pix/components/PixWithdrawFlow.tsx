@@ -446,7 +446,11 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
             }}
             title={title}
             // an opened ticket keeps its key and amount: back leaves instead of editing them
-            onBack={() => (submit.lockedAfterInit ? leaveFlow() : void stepper.goTo('pix-key'))}
+            onBack={() => {
+                submit.cancelUnsigned()
+                if (submit.lockedAfterInit) leaveFlow()
+                else void stepper.goTo('pix-key')
+            }}
             recipient={{
                 pixKey: named?.pixKey ?? pixKey ?? '',
                 holderName,

@@ -10,9 +10,8 @@ import { Checkbox } from '@/components/0_Bruddle/Checkbox'
 import CardFundingConsent from '@/components/Card/CardFundingConsent'
 import { RTF_AUTHORIZATION_TEXT } from '@/constants/rain.consts'
 import { toMarketingLocale } from '@/i18n/localeBridge'
-import type { Locale as MarketingLocale } from '@/i18n/types'
 import type { RainFundingConsent } from '@/utils/rain-funding.utils'
-import { PROVIDERS } from '@/constants/providers.consts'
+import { cardTermsLinksFor } from '@/utils/card-terms.utils'
 import { ProviderRow } from '@/components/Provider/ProviderRow'
 import Card from '@/components/Global/Card'
 
@@ -30,19 +29,6 @@ interface Props {
 // Rain partner constant — the "Partner" placeholder in the term-copy comps
 // stands in for Peanut. Swap if the partnership agreement renames the card.
 const CARD_PARTNER_NAME = 'Peanut'
-
-// US and international cardholders accept different card-terms documents.
-// The marketing pages are locale-routed and fall back to English prose when a
-// legal doc has no translation yet, so linking the user's own locale is always
-// safe — hardcoding /en/ was not.
-const linksFor = (locale: MarketingLocale) => ({
-    eSign: `https://peanut.me/${locale}/card-esign`,
-    // the registry always carries third national's policy; the card terms test pins it
-    issuerPrivacy: PROVIDERS['third-national'].privacyUrl!,
-    cardTermsUs: `https://peanut.me/${locale}/card-terms-us`,
-    cardTermsInternational: `https://peanut.me/${locale}/card-terms-international`,
-    accountOpeningPrivacy: `https://peanut.me/${locale}/card-privacy`,
-})
 
 interface Term {
     id: string
@@ -66,7 +52,7 @@ const CardTermsScreen: FC<Props> = ({ isUsResident, managedFunding, onAccept, on
     const [authorizationAccepted, setAuthorizationAccepted] = useState(false)
     const [submitting, setSubmitting] = useState(false)
 
-    const links = useMemo(() => linksFor(toMarketingLocale(locale)), [locale])
+    const links = useMemo(() => cardTermsLinksFor(toMarketingLocale(locale)), [locale])
 
     const terms = useMemo<Term[]>(() => {
         const esignTerm: Term = {

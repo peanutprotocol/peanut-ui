@@ -37,6 +37,9 @@ export type PixPayOpened = Json<paths['/pix/pay']['post']['responses'][200]>
 export type PixPayment = Json<paths['/pix/pay/{intentId}']['get']['responses'][200]>
 export type PixPayState = PixPayment['state']
 
+/** Result of cancelling an unsigned deposit-with-id payout before signing (TASK-26007). */
+export type PixCancelResult = Json<paths['/pix/withdraw/{intentId}/cancel']['post']['responses'][200]>
+
 /** One amount: reais to credit, USDC to convert, or USDC to leave the wallet with every fee (`spendUsd`, "Use balance"). */
 export type PixWithdrawRequest = { pixKey: string } & (
     | { amountBrl: string }
@@ -106,6 +109,17 @@ export const pixApi = {
         ),
 
     /**
+     * `deposit-with-id`: cancels an unsigned withdrawal when the user leaves before signing so its
+     * float advance returns at once. Idempotent; no-op when already signed, ended, or not on the float.
+     */
+    cancelWithdrawal: (intentId: string, init?: Pick<ApiFetchInit, 'keepalive'>) =>
+        call<PixCancelResult>(
+            `/pix/withdraw/${encodeURIComponent(intentId)}/cancel`,
+            { method: 'POST', idempotent: true, callerReportsFailures: true, ...init },
+            'Could not cancel the withdrawal'
+        ),
+
+    /**
      * The review of a merchant QR code: who is paid, the reais, the USDC that leaves and the fee. Opens
      * nothing. Asks the API to prepare the signature beside it unless `prepare: false`.
      */
@@ -125,6 +139,17 @@ export const pixApi = {
             `/pix/pay/${encodeURIComponent(intentId)}/funded`,
             post({ txHash }),
             'Could not report the payment'
+        ),
+
+    /**
+     * Cancels an unsigned QR payment when the user leaves or changes the amount before signing so
+     * its float advance returns at once. Idempotent; no-op when already signed, ended, or not on the float.
+     */
+    cancelPayment: (intentId: string, init?: Pick<ApiFetchInit, 'keepalive'>) =>
+        call<PixCancelResult>(
+            `/pix/pay/${encodeURIComponent(intentId)}/cancel`,
+            { method: 'POST', idempotent: true, callerReportsFailures: true, ...init },
+            'Could not cancel the payment'
         ),
 
     /** Owner only. A paid send to another person's key carries its QR reward (`perk`, null until issued). */

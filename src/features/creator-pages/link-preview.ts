@@ -1,5 +1,5 @@
 import type { PreviewSubject } from '@/features/social-preview/types'
-import type { Locale } from '@/i18n/types'
+import type { FullSiteLocale } from '@/i18n/types'
 import { creatorPageExperiment } from './experiments'
 
 /**
@@ -11,7 +11,7 @@ import { creatorPageExperiment } from './experiments'
  * English. A username without a creator page is unreadable: its route
  * redirects to the invite.
  */
-export function loadCreatorSubject(username: string, locale: Locale): PreviewSubject {
+export function loadCreatorSubject(username: string, locale: FullSiteLocale): PreviewSubject {
     const experiment = creatorPageExperiment(username)
     if (!experiment) return { kind: 'unreadable' }
     const { card } = experiment

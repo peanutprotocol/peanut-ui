@@ -8,11 +8,24 @@ import type { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import type { CardHoldReason } from '@/services/rain'
 import { CardHoldScreen } from '../components/CardHoldScreen'
 
+const mockPush = jest.fn()
 const mockOpenSupportWithMessage = jest.fn()
 const mockOpenIdCheck = jest.fn()
 const mockUseIdCheckGate = jest.fn()
 let mockGate: 'start' | 'resume' | 'wait' | null = 'start'
+let mockIdentity: { status: string; oneShot?: boolean; restartPending?: boolean } = {
+    status: 'verified',
+    oneShot: true,
+    restartPending: false,
+}
 
+jest.mock('next/navigation', () => ({
+    useRouter: () => ({ push: mockPush }),
+    usePathname: () => '/card',
+}))
+jest.mock('@/hooks/useIdentityVerification', () => ({
+    useIdentityVerification: () => ({ identity: mockIdentity }),
+}))
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ openSupportWithMessage: mockOpenSupportWithMessage }),
     useModalsContextOptional: () => ({ openSupportWithMessage: mockOpenSupportWithMessage }),
@@ -37,6 +50,7 @@ describe('CardHoldScreen (TASK-24764)', () => {
     beforeEach(() => {
         jest.clearAllMocks()
         mockGate = 'start'
+        mockIdentity = { status: 'verified', oneShot: true, restartPending: false }
     })
 
     it("an ID check restart opens the Verification screen's start on the card flow's KYC flow", () => {
@@ -62,6 +76,22 @@ describe('CardHoldScreen (TASK-24764)', () => {
         fireEvent.click(screen.getByRole('button', { name: en.home.gettingStarted.verifyIdentity }))
         expect(mockOpenIdCheck).toHaveBeenCalledTimes(1)
         expect(screen.getByRole('alert')).toHaveTextContent('We could not start your ID check. Please try again.')
+    })
+
+    it('shows Continue for an unsubmitted open restart even when idCheckGate is null (one-shot and legacy)', () => {
+        mockGate = null
+        mockIdentity = { status: 'verified', oneShot: true, restartPending: true }
+        const { unmount } = renderHold('identity-restart')
+
+        fireEvent.click(screen.getByRole('button', { name: en.common.continue }))
+        expect(mockPush).toHaveBeenCalledWith('/verify?step=id&restart=1&returnToFeature=1')
+        expect(mockOpenIdCheck).not.toHaveBeenCalled()
+        unmount()
+
+        mockIdentity = { status: 'verified', oneShot: false, restartPending: true }
+        renderHold('identity-restart')
+        fireEvent.click(screen.getByRole('button', { name: en.common.continue }))
+        expect(kycFlow.handleRestartIdentity).toHaveBeenCalledTimes(1)
     })
 
     it.each([

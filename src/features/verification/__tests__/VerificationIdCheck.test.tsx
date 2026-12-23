@@ -14,6 +14,10 @@ import { idCheckStage, nextIdCheckStep } from '../idCheckStage'
 
 let mockIdentity: IdentityVerification = { status: 'not_started' }
 let mockTerminal = false
+let mockKycGate:
+    | { required: boolean; mode?: 'deposit' | 'payment'; requiredUsd: number; depositedUsd: number; paidUsd?: number }
+    | undefined
+let mockResidence: { declared?: { country?: string } } | undefined
 // the server's plan and questions; no plan is a user on today's flow
 let mockPlan: KycDocumentPlan | null = null
 let mockQuestions: PaperworkVerificationQuestions
@@ -26,9 +30,16 @@ const fails = async (): Promise<never> => {
 }
 const mockStart = jest.fn()
 const mockOpenSupport = jest.fn()
+const mockPush = jest.fn()
+const mockRestartIdentity = jest.fn()
+jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('@/context/authContext', () => ({
-    useOptionalAuth: () => ({ user: { user: { userId: 'user-a' } } }),
-    useAuth: () => ({ user: { user: { userId: 'user-a' } } }),
+    useOptionalAuth: () => ({
+        user: { user: { userId: 'user-a' }, kycDepositGate: mockKycGate, residence: mockResidence },
+    }),
+    useAuth: () => ({
+        user: { user: { userId: 'user-a' }, kycDepositGate: mockKycGate, residence: mockResidence },
+    }),
 }))
 jest.mock('@/app/actions/kyc-workflow', () => ({
     findKycDocumentPlan: () => mockPlanRead(),
@@ -43,7 +54,9 @@ jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ setIsSupportModalOpen: mockOpenSupport, openSupportWithMessage: mockOpenSupport }),
     useModalsContextOptional: () => null,
 }))
-jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
+jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
+    useMultiPhaseKycFlow: () => ({ handleRestartIdentity: mockRestartIdentity }),
+}))
 jest.mock('@/features/paperwork-verification/useIdentityCheckStart', () => ({
     useIdentityCheckStart: () => ({ start: mockStart, modals: null }),
 }))
@@ -94,6 +107,8 @@ beforeEach(() => {
     mockQuestionsRead = async () => mockQuestions
     mockStart.mockReset()
     mockOpenSupport.mockReset()
+    mockPush.mockReset()
+    mockRestartIdentity.mockReset()
 })
 
 // Smoke test of 30 Nov (TASK-25133): a user who answered the questions and left at the ID photo saw the residence
@@ -144,6 +159,12 @@ describe('idCheckStage', () => {
             'region_restricted',
         ],
         ['verified', { status: 'verified' }, false, 'verified'],
+        [
+            'verified with pending restart stays verified so working features stay unlocked',
+            { status: 'verified', restartPending: true },
+            false,
+            'verified',
+        ],
     ])('%s', (_, identity, terminal, stage) => {
         expect(idCheckStage(identity, terminal)).toBe(stage)
     })
@@ -289,7 +310,7 @@ describe('VerificationIdCheck', () => {
         mockTerminal = true
         render()
         expect(screen.getByTestId('verification-id-notice')).toHaveTextContent(
-            'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+            'This ID is on another Peanut account, and each person can have one. Log in there. If you deleted that account or lost access, message support.'
         )
         expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('Duplicate account')
         expect(screen.queryByText(/regulatory|not accepted/i)).toBeNull()
@@ -301,5 +322,42 @@ describe('VerificationIdCheck', () => {
         mockIdentity = { status: 'verified' }
         const { container } = render()
         expect(container).toBeEmptyDOMElement()
+    })
+
+    it('verified with an open unsubmitted restart (one-shot): attention notice and Continue opens the restart picker', () => {
+        mockIdentity = { status: 'verified', oneShot: true, restartPending: true }
+        render()
+        expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('Finish your new ID check.')
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+        expect(mockPush).toHaveBeenCalledWith('/verify?step=id&restart=1')
+        expect(mockRestartIdentity).not.toHaveBeenCalled()
+    })
+
+    it('verified with an open unsubmitted restart (legacy): Continue delegates to handleRestartIdentity', () => {
+        mockIdentity = { status: 'verified', restartPending: true }
+        render()
+        expect(screen.getByTestId('verification-id-notice')).toHaveTextContent('Finish your new ID check.')
+        fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
+        expect(mockRestartIdentity).toHaveBeenCalledTimes(1)
+        expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    it('gated user sees the $10 step first and declared residence marked done in the ID check step list', async () => {
+        mockIdentity = { status: 'not_started' }
+        mockKycGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0 }
+        mockResidence = { declared: { country: 'HK' } }
+        try {
+            const first = render()
+            expect(await screen.findByText('Add $10 to your balance')).toBeInTheDocument()
+            expect(screen.getByText('Done')).toBeInTheDocument()
+            first.unmount()
+
+            mockKycGate = { required: true, mode: 'payment', requiredUsd: 10, depositedUsd: 0, paidUsd: 0 }
+            render()
+            expect(await screen.findByText('Pay $10 to Peanut')).toBeInTheDocument()
+        } finally {
+            mockKycGate = undefined
+            mockResidence = undefined
+        }
     })
 })

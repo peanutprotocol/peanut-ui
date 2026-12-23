@@ -27,7 +27,7 @@ import { resolveCardViewState, type CardViewState } from './cardViewState'
 import { KycFeatureActivationStatus } from '@/features/paperwork-verification/KycFeatureActivationStatus'
 import { IdentityRejectedScreen, isDecidedRejection } from '@/features/paperwork-verification/PaperworkVerificationFlow'
 import { AddFeatureQuestions } from '@/features/paperwork-verification/AddFeatureFlow'
-import { IdentityCheckIntroScreen } from '@/features/paperwork-verification/components/IdentityCheckIntroScreen'
+import { VerifyStartModal } from '@/features/paperwork-verification/components/VerifyStartModal'
 import { KycControlFlowProvider } from '@/features/paperwork-verification/analytics'
 import { useCardVerificationContinuation } from './useCardVerificationContinuation'
 
@@ -92,6 +92,8 @@ export const CardPage: FC = () => {
         poaSubmitted,
         setPoaSubmitted,
         onUploadProofOfAddress,
+        rainHosted,
+        isUsCardResident,
         onUploadIdentity,
         identityUploadError,
         informationActions,
@@ -265,6 +267,7 @@ export const CardPage: FC = () => {
                     <KycFeatureActivationStatus
                         feature="card"
                         reverification={activation!.reverification}
+                        onReverificationResolved={activation!.clearReverification}
                         result={activation!.result}
                         isLoading={activation!.isLoading}
                         onRetry={() => void activation!.activate()}
@@ -410,6 +413,8 @@ export const CardPage: FC = () => {
                         reasonCode={cardRailReasonCode}
                         onContactSupport={() => setIsSupportModalOpen(true)}
                         onUploadProofOfAddress={onUploadProofOfAddress}
+                        rainHosted={rainHosted}
+                        isUsCardResident={isUsCardResident}
                         onUploadIdentity={onUploadIdentity}
                         informationActions={informationActions.map((action) => {
                             const kind = action.levelKey === 'tax_identification_number' ? 'taxId' : 'birthDate'
@@ -522,7 +527,7 @@ export const CardPage: FC = () => {
                     onRefreshToken={refreshInformationToken}
                 />
             </KycControlFlowProvider>
-            <IdentityCheckIntroScreen
+            <VerifyStartModal
                 visible={showCardIntro}
                 hasQuestions
                 providerId="third-national"

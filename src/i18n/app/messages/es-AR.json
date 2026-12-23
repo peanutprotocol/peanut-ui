@@ -77,10 +77,6 @@
             }
         },
         "carousel": {
-            "invite": {
-                "title": "Invitá amigos. Ganá recompensas",
-                "description": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
-            },
             "notifications": {
                 "title": "¡Mantenete al tanto!",
                 "description": "Activá las notificaciones y recibí alertas de toda la actividad de tu billetera.",
@@ -90,10 +86,6 @@
             "qrPay": {
                 "title": "Pagá con <b>códigos QR</b>",
                 "description": "Obtené el mejor tipo de cambio, pagá como un <b>local</b> y ganá <b>recompensas</b>."
-            },
-            "latamInvite": {
-                "title": "Ganá <b>recompensas</b> en pagos QR",
-                "description": "Invitá amigos para <b>ganar más recompensas</b>. ¡Cuanto más usan, más ganás!"
             },
             "bugBounty": {
                 "title": "Ayudanos a mejorar y <b>¡ganá $5!</b>",
@@ -108,12 +100,6 @@
                 "description": "Confirmá tu identidad para pagar cualquier clave <b>Pix</b> y códigos QR de <b>Mercado Pago</b> y <b>Pix</b>"
             },
             "iosCopy": {
-                "invite": {
-                    "title": "Invitá amigos a Peanut"
-                },
-                "latamInvite": {
-                    "title": "Invitá amigos a Peanut"
-                },
                 "qrPay": {
                     "description": "Obtené el mejor tipo de cambio, pagá como un <b>local</b> y ganá <b>puntos</b>."
                 },
@@ -166,9 +152,13 @@
             "completeProfile": {
                 "title": "Completá tu perfil",
                 "description": "Agregá tu nombre para que tus amigos te reconozcan cuando les pagués."
+            },
+            "friendOffer": {
+                "title": "Gastá {target} para recibir {reward} de vuelta"
             }
         },
         "pendingTasks": {
+            "cardTosDescription": "Aceptá los términos del emisor de la tarjeta para terminar tu solicitud.",
             "verifyTitleCorridor": "Verificá para habilitar {corridor}",
             "verifyDescription": "Hacé una verificación rápida con nuestro socio de pagos para habilitar las transferencias bancarias.",
             "verifyDescriptionAdvisory": "Hacé una verificación rápida con nuestro socio de pagos para mantener disponibles las transferencias bancarias.",
@@ -414,12 +404,14 @@
         },
         "deleteAccount": {
             "blockedTitle": "Primero mové la plata",
-            "blockedDescription": "Todavía tenés ${amount} en tu cuenta. Eliminarla es permanente: después no vas a poder volver a entrar y esa plata quedaría fuera de tu alcance. Mandásela a alguien o retirala primero.",
+            "blockedDescription": "Todavía tenés ${amount}. Después de 30 días, una cuenta eliminada ya no se puede restaurar, así que mandale la plata a alguien o retirala primero.",
+            "confirmDescription": "Vamos a desactivar tu cuenta de inmediato. Para restaurarla, iniciá sesión con esta passkey dentro de 30 días. Este amiguito preferiría que te quedaras.",
             "blockedCta": "Mover plata",
-            "doneDescription": "Tu cuenta está desactivada y tus datos desaparecerán en un plazo de 30 días. Gracias por abrir Peanut con nosotros. ¡Cuidate mucho!",
+            "doneDescription": "Tu cuenta está desactivada. Gracias por abrir Peanut con nosotros. ¡Cuidate mucho!",
             "error": "No pudimos eliminar tu cuenta. Intentá de nuevo.",
             "depositInFlight": "Hay un depósito en camino. Esperá a que llegue y retirá tu saldo antes de eliminar tu cuenta.",
-            "depositAccountsUnavailable": "No pudimos cerrar tus cuentas bancarias. Tu cuenta de Peanut sigue activa. Probá más tarde."
+            "depositAccountsUnavailable": "No pudimos cerrar tus cuentas bancarias. Tu cuenta de Peanut sigue activa. Probá más tarde.",
+            "confirmDescriptionVerified": "Vamos a desactivar tu cuenta de inmediato. Para restaurarla, iniciá sesión con esta passkey dentro de 30 días. Tu verificación de identidad queda con nuestros socios, así que una cuenta nueva con el mismo documento puede requerir ayuda de soporte. Para cambiar tu dirección o tu documento, escribile a soporte."
         },
         "notifications": {
             "loadFailed": "No pudimos cargar tu configuración. Probá de nuevo.",
@@ -428,7 +420,8 @@
     },
     "limits": {
         "capNudge": {
-            "description": "Alcanzaste tu límite mensual. Verificá tus ingresos para solicitar uno más alto."
+            "description": "Alcanzaste tu límite mensual. Verificá tus ingresos para solicitar uno más alto.",
+            "closeToLimitDescription": "Estás cerca de tu límite. Subí un comprobante de ingresos para solicitar uno más alto."
         },
         "needHigherLimits": "¿Necesitás límites más altos? Contactá soporte.",
         "warningCard": {
@@ -438,6 +431,41 @@
             "withdrawUpToPerTransaction": "Podés retirar hasta {amount} por transacción.",
             "payUpTo": "Podés pagar hasta {amount}.",
             "payUpToPerTransaction": "Podés pagar hasta {amount} por transacción."
+        },
+        "increaseDrawer": {
+            "intro": "Subí tu comprobante de ingresos. Nuestro socio de pagos revisa tu documento y define tu nuevo límite.",
+            "notePlaceholder": "Agregá contexto sobre el origen de tus ingresos si lo necesitás",
+            "contactSupport": "¿Necesitás ayuda? Contactá a soporte",
+            "allOperationsBlockedError": "Se requiere comprobante de origen de fondos antes de operar. Subí un documento para continuar.",
+            "underReview": {
+                "description": "Enviamos tu documento a nuestro socio de pagos. Te avisamos apenas lo revisen."
+            },
+            "rejected": {
+                "description": "Nuestro socio de pagos no pudo aprobar tu documento. Subí un documento nuevo para volver a intentarlo."
+            },
+            "uploadFailed": {
+                "description": "Probá de nuevo con un PDF o una foto nítida.",
+                "retryCta": "Probar de nuevo"
+            },
+            "ineligible": {
+                "description": "La carga de documentos en la app no está disponible para esta cuenta en este momento. Contactá a soporte y te ayudamos."
+            },
+            "errors": {
+                "invalidFiles": "Elegí archivos PDF, JPG, PNG o HEIC válidos de hasta 10 MB cada uno.",
+                "unreadablePdf": "No se pudo leer uno de los PDF o está protegido con contraseña. Subí una copia sin contraseña.",
+                "mergedTooLarge": "Tus archivos son demasiado pesados para enviarlos juntos. Probá con menos archivos o más livianos.",
+                "invalidComment": "Mantené tu nota por debajo de los 500 caracteres.",
+                "alreadyInProgress": "Ya tenés un aumento de límite en revisión.",
+                "tooManyPending": "Hay demasiados documentos pendientes. Esperá a que termine la revisión actual.",
+                "providerPaused": "Los aumentos de límite están pausados temporalmente. Probá más tarde.",
+                "providerUnavailable": "Nuestro socio de pagos no está disponible temporalmente. Probá en unos minutos.",
+                "unknown": "No pudimos confirmar tu carga. Revisá el estado o probá de nuevo.",
+                "tooManyFiles": "Podés adjuntar hasta {max} archivos.",
+                "heicMultiUnsupported": "Subí una foto HEIC a la vez, o usá JPG, PNG o PDF si son varios archivos."
+            },
+            "loadError": {
+                "description": "Revisá tu conexión e intentá de nuevo."
+            }
         }
     },
     "exchangeRate": {
@@ -531,6 +559,9 @@
             "rateLimited": "Demasiados intentos. Esperá un momento y volvé a intentarlo.",
             "accountDeleted": "Esta cuenta fue eliminada. Registrate para crear una nueva.",
             "accountDeletedChooseUsername": "Esta cuenta fue eliminada. Elegí otro nombre de usuario para crear una nueva.",
+            "accountRestorable": "Esta cuenta fue eliminada. Podés restaurarla hasta el {deadline}.",
+            "restoreExpired": "Pasó demasiado tiempo. Iniciá sesión de nuevo para restaurar la cuenta.",
+            "restoreFailed": "No pudimos restaurar la cuenta. Revisá tu conexión e intentalo de nuevo.",
             "usernameTaken": "Este nombre de usuario no está disponible ahora. Si ya te registraste con él en este dispositivo, tu passkey está lista: solo iniciá sesión.",
             "learnMore": "Aprendé más sobre las passkeys",
             "help": {
@@ -792,6 +823,8 @@
             "logIn": "Iniciar sesión en esa cuenta",
             "recover": "Recuperar mi cuenta",
             "sameAccount": "Esa es la cuenta que acabás de crear. Elegí la otra passkey.",
+            "deletedAccount": "La cuenta de este email fue eliminada. Probá con otro email o contactá a soporte.",
+            "enterDifferentEmail": "Ingresá otro email para continuar.",
             "clearAria": "Borrar"
         },
         "notif": {
@@ -836,6 +869,22 @@
             "subCard": "Luego solicitá una tarjeta.",
             "remindSet": "Te lo vamos a recordar mañana a las {at, time, short}.",
             "remindFailed": "No pudimos programar el recordatorio. Podés verificar cuando quieras desde Inicio."
+        },
+        "kycGate": {
+            "deposit": {
+                "title": "Agregá {amount} para desbloquear",
+                "line": "Podés gastarlo o enviarlo cuando quieras."
+            },
+            "payment": {
+                "title": "Pagá {amount} para desbloquear",
+                "line": "Podés pedir un reembolso si rechazan tu verificación o cerrás tu cuenta."
+            },
+            "checkout": {
+                "payFailed": "El pago falló. Intentá de nuevo.",
+                "terminalFailed": "El pago falló. Contactá a soporte.",
+                "processingTitle": "Procesando el pago",
+                "processingBody": "Confirmando tu pago."
+            }
         },
         "iosCopy": {
             "invite": {
@@ -939,6 +988,7 @@
             "requestNotFoundDescription": "Esta solicitud de pago no existe o fue eliminada. Pedile un nuevo enlace a quien la envió.",
             "externalPaymentNotConfirmed": "No se pudo confirmar este pago. Si el dinero salió de tu billetera, contactá a soporte.",
             "paymentNotSent": "Este pago no se completó y no salió dinero de tu billetera. Podés intentarlo de nuevo.",
+            "paymentReturned": "Este pago no se completó. La plata ya volvió a tu saldo. Podés intentarlo de nuevo.",
             "requestTokenRetired": "Esta solicitud ya no se puede pagar. Pedí una nueva en USDC.",
             "requestTokenNotAccepted": "{symbol} no es compatible. Pedile a quien lo envió un enlace en USDC o USDT."
         },
@@ -1048,8 +1098,8 @@
             "pixDecode": "No pudimos decodificar este código QR de Pix. Pedile al comercio que genere uno nuevo.",
             "genericDecode": "No pudimos decodificar este código QR. Preguntale al comercio si puede generar un QR de Mercado Pago",
             "connectionLost": "Parece que tu dispositivo está sin conexión. Revisá tu conexión y escaneá de nuevo. No se cobró nada.",
-            "monthlyCapReached": "Este pago supera tu límite mensual disponible, que se comparte entre depósitos, retiros y pagos con QR. Probá con un monto menor o escribinos para aumentar tu límite.",
-            "monthlyCapReachedFixedAmount": "Este cobro supera tu límite mensual disponible, que se comparte entre depósitos, retiros y pagos con QR. Pedí un cobro menor o escribinos para aumentar tu límite.",
+            "monthlyCapReached": "Este pago supera tu límite disponible, que se comparte entre depósitos, retiros y pagos con QR. Probá con un monto menor o escribinos para aumentar tu límite.",
+            "monthlyCapReachedFixedAmount": "Este cobro supera tu límite disponible, que se comparte entre depósitos, retiros y pagos con QR. Pedí un cobro menor o escribinos para aumentar tu límite.",
             "merchantNotAvailable": "No podemos completar pagos con QR a este comercio en este momento. Probá con otro método de pago o con otro comercio.",
             "merchantNotAvailableTrySmaller": "No podemos completar pagos con QR de este monto a este comercio en este momento. Probá con un monto menor, otro método de pago u otro comercio.",
             "kycRequired": "Terminá de verificar tu identidad para pagar con QR.",
@@ -1149,8 +1199,11 @@
             "requiresInfoBody": "El equipo de Peanut te va a ayudar a terminar tu solicitud de tarjeta. Hablá con soporte para continuar.",
             "requiresInfoTaxIdBody": "Proporcioná tu identificación fiscal para terminar tu solicitud de tarjeta.",
             "requiresInfoBirthDateBody": "Proporcioná tu fecha de nacimiento para terminar tu solicitud de tarjeta.",
-            "requiresInfoProofOfAddressBody": "Subí un comprobante de domicilio para terminar tu solicitud de tarjeta.",
+            "requiresInfoProofOfAddressBody": "Subí un resumen bancario o factura de servicios reciente para terminar tu solicitud de tarjeta.",
             "requiresInfoIdentityBody": "Subí tus documentos de identidad para terminar tu solicitud de tarjeta.",
+            "requiresInfoAdditionalInfoBody": "Continuá en la página del emisor de la tarjeta para terminar tu solicitud.",
+            "requiresInfoTosBody": "Revisá los documentos abajo y continuá en la página del emisor de la tarjeta para aceptarlos.",
+            "hostedStillPending": "¿Ya terminaste? El emisor de la tarjeta sigue actualizando tu estado. Si no, continuá abajo.",
             "requiresInfoWaitBody": "No tenés que hacer nada más por ahora. Tu solicitud va a avanzar cuando nuestro socio de tarjetas revise tu documento.",
             "requiresSupportBody": "Tuvimos un problema al procesar tu solicitud de tarjeta. Nuestro equipo necesita revisarlo. Escribile a soporte y lo resolvemos.",
             "rejectedBody": "Podés seguir usando Peanut sin problema para depositar, retirar y pagar con cripto.",
@@ -1184,7 +1237,6 @@
         },
         "errors": {
             "balanceReturnFailed": "No pudimos devolver el saldo de tu tarjeta. Intentalo de nuevo o contactá a soporte.",
-            "authorizationFailed": "Falló la autorización de la tarjeta. Intentalo de nuevo o contactá a soporte.",
             "walletNotReady": "La billetera no está lista. Volvé a intentarlo en un momento.",
             "unexpectedStrategy": "Estrategia de retiro inesperada. Contactá a soporte.",
             "cardDetailsLoading": "Los datos de la tarjeta todavía se están cargando. Volvé a intentarlo en un momento."
@@ -1261,13 +1313,14 @@
             "fundingBodyGap": "Tu tarjeta necesita {minimum} en tu saldo. Tenés {balance}, así que agregá {gap}. El dinero sigue siendo tuyo."
         },
         "addressStep": {
-            "required": "Para continuar con la solicitud de tu tarjeta, agregá tu dirección de residencia.",
-            "rejected": "Revisá tu dirección de residencia y enviala de nuevo para continuar con la solicitud de tu tarjeta.",
+            "required": "Para continuar con la solicitud de tu tarjeta, agregá tu dirección de residencia. Elegí el país o la región donde vivís ahora, no tu nacionalidad.",
+            "rejected": "Revisá tu dirección de residencia y enviala de nuevo para continuar con la solicitud de tu tarjeta. Elegí el país o la región donde vivís ahora, no tu nacionalidad.",
             "in_review": "Estamos revisando tu dirección. Podrás continuar con la solicitud de tu tarjeta cuando sea aceptada.",
             "unavailable": "No pudimos cargar el paso de dirección. Intentá de nuevo."
         },
         "addMoney": {
             "pickNetwork": "Elegí la red desde la que enviás. Si enviás desde un exchange, elegí la red en la que retirás ahí.",
+            "pickNetworkForTarget": "Elegí una red para agregar {amount}.",
             "sendAsk": "Enviá {amount}",
             "sendAbout": "Enviá unos {amount}. El monto exacto depende del tipo de cambio.",
             "sendInCurrency": "Enviá {currency} desde tu banco. Llega en dólares.",
@@ -1314,7 +1367,8 @@
             "bridgingVarianceNote": "Los depósitos se puentean a Arbitrum y pueden variar un poco (±0.1%).",
             "bridgingVarianceNoteEvm": "Los depósitos de USDC en Arbitrum se acreditan por el monto total. Los depósitos desde otras redes o tokens se puentean y pueden variar un poco (±0.1%).",
             "addressErrorDescription": "No se envió nada. Intentalo de nuevo: si el problema sigue, contactá a soporte.",
-            "sendExtraForFees": "Enviá un poco más si tu billetera o la red cobra una comisión."
+            "sendAsk": "Asegurate de que lleguen {amount} a tu saldo después de las comisiones.",
+            "sendExtraForFees": "Tené en cuenta la comisión que pueda descontar tu billetera."
         },
         "manteca": {
             "sendOnlyOwnAccountTitle": "Enviá solo desde una cuenta a tu nombre",
@@ -1326,7 +1380,27 @@
             "etaInstant": "Normalmente en minutos",
             "seeTransferDetails": "Ver detalles",
             "fundOriginLimit": "Este monto requiere comprobante de origen de fondos. Probá hasta {currency} {amount} o contactá a soporte para aumentar tu límite.",
-            "fundOriginLimitReached": "Alcanzaste tu límite de {currency} y necesitás comprobante de origen de fondos para agregar más. Contactá a soporte para aumentar tu límite."
+            "fundOriginLimitReached": "Alcanzaste tu límite de {currency} y necesitás comprobante de origen de fondos para agregar más. Contactá a soporte para aumentar tu límite.",
+            "fundOriginLimitUpload": "Este monto requiere comprobante de origen de fondos. Probá con hasta {currency} {amount} o subí un documento para aumentar tu límite.",
+            "fundOriginLimitReachedUpload": "Llegaste a tu límite de {currency}. Subí un comprobante de origen de fondos para aumentarlo.",
+            "fundOriginUpload": "Este monto requiere comprobante de origen de fondos. Probá con un monto menor o subí un documento para aumentar tu límite.",
+            "fundOriginAllBlocked": "Se requiere comprobante de origen de fondos antes de agregar dinero. Subí un documento para continuar.",
+            "sendOnlyOwnAccountDescription": "No se aceptan transferencias desde cuentas de terceros y no se pueden acreditar en tu saldo de Peanut.",
+            "copyAlias": "Copiar Alias",
+            "copyCvu": "Copiar CVU",
+            "aliasCopiedToast": "Alias copiado",
+            "cvuCopiedToast": "CVU copiado",
+            "amountCopiedToast": "Monto copiado",
+            "howToTransferTitle": "Cómo transferir",
+            "howToTransferStep1": "Copiá el Alias o CVU",
+            "howToTransferStep2": "Abrí Mercado Pago o tu banco y transferí el monto exacto",
+            "howToTransferStep3": "Esperá unos minutos — tu saldo se actualiza automáticamente",
+            "replaceOpenTitle": "¿Reemplazar tu transferencia abierta?",
+            "replaceOpenDescription": "Tu transferencia de {currency} {amount} sigue abierta. Una nueva la cancela. Si ya enviaste el dinero, esperá a que llegue.",
+            "replaceOpenConfirm": "Iniciar nueva transferencia",
+            "changeAmount": "Cambiar monto",
+            "orderCheckFailedTitle": "No pudimos cargar tu transferencia",
+            "orderCheckFailedDescription": "Revisá tu conexión e intentá de nuevo para ver los datos de tu transferencia."
         },
         "pix": {
             "scanWithBankApp": "Escaneá con la app de tu banco o copiá el código Pix."
@@ -1435,11 +1509,14 @@
             "enterAccountAddress": "Ingresá la dirección de tu cuenta",
             "completeBankDetails": "Completá los datos bancarios",
             "lockRateFailed": "No pudimos fijar el tipo de cambio. Intentalo de nuevo.",
-            "cardAuthFailed": "Falló la autorización de la tarjeta. Intentalo de nuevo o contactá a soporte.",
+            "overRemainingLimit": "Este monto supera tu límite disponible. Probá con uno menor o contactá a soporte.",
             "confirmTransaction": "Confirmá la transacción.",
             "unexpected": "El retiro falló inesperadamente. Si el problema continúa, contactá a soporte",
             "completeAccountSetup": "Completá la configuración de tu cuenta. Andá a Ajustes para actualizar tu perfil.",
-            "feeExceedsAmount": "La comisión de red supera este retiro. Ingresá un monto mayor o elegí una red más barata."
+            "feeExceedsAmount": "La comisión de red supera este retiro. Ingresá un monto mayor o elegí una red más barata.",
+            "refusedCurrency": "La moneda del retiro no coincide con esta cuenta. La plata está volviendo a tu saldo.",
+            "refusedTaxId": "Solo podés retirar a cuentas a tu nombre. La plata está volviendo a tu saldo.",
+            "refused": "Nuestro socio de pagos no pudo aceptar este retiro. La plata está volviendo a tu saldo."
         }
     },
     "pix": {
@@ -1482,9 +1559,6 @@
         "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar el siguiente y escribile a soporte si te vuelve a pasar.",
         "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Enviala de nuevo con el nombre exacto de los datos bancarios.",
         "awaitingTransferNote": "Enviá la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, tocá Más acciones y luego Cancelar depósito.",
-        "perk": {
-            "subtitle": "Invitá amigos y ganá recompensas cuando paguen con la Peanut Card o QR."
-        },
         "actions": {
             "inviteFriends": "Invitá amigos y ganá más recompensas",
             "cancelDepositFailed": "No pudimos cancelar este depósito. Intentalo de nuevo o contactá a soporte.",
@@ -1512,9 +1586,6 @@
             "settlementAdjustedNotice": "El monto final fue {amount} mayor que la retención inicial. Es común con propinas y totales actualizados. ¿No lo reconocés? Contactá al comercio."
         },
         "iosCopy": {
-            "perk": {
-                "subtitle": "Sumás puntos por hacer cosas copadas en Peanut."
-            },
             "actions": {
                 "inviteFriends": "Invitá amigos a Peanut"
             }
@@ -1538,19 +1609,6 @@
             "busy": "Hay varias descargas en curso. Intentá de nuevo en un momento.",
             "saveUnavailable": "No se pueden guardar archivos en este dispositivo. Descargalo desde la app web.",
             "failed": "La descarga falló. Intentá de nuevo."
-        }
-    },
-    "rewards": {
-        "youHave": "Tenés",
-        "pendingCallout": "esperándote. Empezá a gastar para reclamarlo.",
-        "noPendingRewards": "No tenés recompensas pendientes por ahora.",
-        "lifetimeRewards": "Recompensas totales: {amount}. Para ganar más, invitá a tus amigos.",
-        "earnWhenFriendsUse": "Ganás recompensas cuando tus amigos pagan con la Peanut Card o QR.",
-        "shareInviteLinkPrompt": "Enviá tu enlace de invitación para empezar a ganar más recompensas",
-        "contactSupport": "Por favor contactá a Soporte.",
-        "iosCopy": {
-            "earnWhenFriendsUse": "Sumás puntos por hacer cosas copadas en Peanut.",
-            "shareInviteLinkPrompt": "Enviá tu enlace de invitación para que tus amigos se unan."
         }
     },
     "invites": {
@@ -1586,7 +1644,7 @@
         "unlock": {
             "identityVerification": "Completá la verificación de identidad.",
             "cardPurchase": "Hacé tu primera compra con la Peanut Card.",
-            "cardSpend": "Gastá USD {targetUsd} con la Peanut Card.",
+            "cardSpend": "Gastá USD {amount} con la Peanut Card.",
             "ensPayment": "Enviá o recibí un pago usando un nombre ENS."
         }
     },
@@ -1803,7 +1861,7 @@
                 "description": "La base de datos de verificación no está disponible en este momento. Intentalo de nuevo más tarde."
             },
             "DUPLICATE_EMAIL": {
-                "description": "Este correo ya está vinculado a otra cuenta de Peanut. Si es tuya, iniciá sesión en esa cuenta para continuar; si no, contactá a soporte."
+                "description": "Este correo ya está vinculado a otra cuenta de Peanut. Si es tuya, iniciá sesión en ella. Si la eliminaste, no podés entrar o no la reconocés, contactá a soporte."
             },
             "FALLBACK": {
                 "description": "Hubo un problema con tu verificación. Intentalo de nuevo o contactá a soporte."
@@ -1823,7 +1881,7 @@
                 "description": "No pudimos terminar la verificación ahora. Intentalo de nuevo en un rato."
             },
             "other_account": {
-                "description": "Este documento ya está en otra cuenta de Peanut, y cada persona puede tener solo una. Iniciá sesión en ella. Si perdiste el acceso, escribile a soporte."
+                "description": "Este documento ya está en otra cuenta de Peanut, y cada persona puede tener solo una. Iniciá sesión en ella. Si eliminaste esa cuenta o perdiste el acceso, escribile a soporte."
             },
             "contact_support": {
                 "description": "No pudimos terminar tu verificación en la app. Escribile a soporte y lo revisamos.",
@@ -1853,7 +1911,7 @@
                     "body": "Sacate una selfie con tu cámara. La buena luz ayuda."
                 },
                 "proofOfAddress": {
-                    "title": "Comprobante reciente",
+                    "title": "Comprobante de domicilio",
                     "body": "Una factura de servicios, un resumen bancario o una carta oficial de los últimos 3 meses con tu nombre y tu domicilio. No se lo piden a todo el mundo, y después no hay forma de agregarlo."
                 }
             },
@@ -1867,6 +1925,7 @@
             }
         },
         "hostedPrep": {
+            "selfieTitle": "Sacate una selfie rápida",
             "done": {
                 "title": "Acá ya no queda nada por hacer"
             },
@@ -1954,9 +2013,9 @@
                 "unknownStep": "Este paso ya no está disponible. Volvé a abrir la verificación para continuar.",
                 "rateLimited": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."
             },
-            "midpoint": {
+            "idPicker": {
                 "restartTitle": "Verificate con otro documento",
-                "restartDescription": "Elegí el documento que vas a usar ahora. Después tomá fotos de él y una selfie rápida.",
+                "restartDescription": "Elegí el documento para subir con una selfie. Los pagos con QR pueden pausarse hasta revisarlo.",
                 "failed": "No pudimos iniciar la verificación. Intentá de nuevo.",
                 "unavailable": "No podemos mostrar los documentos ahora. Intentá más tarde.",
                 "frozenChoice": "Continuá con el documento que elegiste.",
@@ -1985,9 +2044,11 @@
                 "photo": "Sacá una foto de tu documento",
                 "selfie": "Sacate una selfie rápida",
                 "review": "Recibí una revisión segura",
+                "addGateDeposit": "Agregá {amount} a tu saldo",
                 "followUp": {
                     "cardAddress": "Agregá un comprobante de domicilio",
                     "cardIdentity": "Enviá el documento otra vez",
+                    "cardInfo": "Completá la verificación de la tarjeta",
                     "bankDocument": "Agregá un documento más",
                     "bankTerms": "Términos de transferencias bancarias",
                     "bankCheck": "Completá la verificación de transferencias bancarias"
@@ -2036,6 +2097,10 @@
             },
             "review": {
                 "description": "La revisión suele tardar unos minutos. Si una persona necesita revisarlo, tarda de 1 a 3 días hábiles. Podés salir de esta pantalla y te vamos a avisar cuando esté listo."
+            },
+            "intermediaryConfirm": {
+                "title": "¿Movés dinero de otras personas?",
+                "meaning": "Elegí esto solo si movés dinero de otras personas, por ejemplo como agente. Enviar tu propio dinero a tu familia es “Solo para mí”."
             }
         },
         "setup": {
@@ -2057,8 +2122,8 @@
             "residence_unresolved": "Todavía necesitamos tu domicilio para terminar de configurar las transferencias bancarias. Agregalo y lo reintentaremos automáticamente.",
             "bridge_answers_rejected": "Nuestro socio de pagos no pudo aceptar una de tus respuestas. Respondé las preguntas de nuevo.",
             "requirements_missing": "Para abrir tus cuentas bancarias, nuestro socio de pagos necesita un comprobante de domicilio, como un estado de cuenta bancario o una factura de servicios reciente. Agregalo y terminaremos de configurarlas automáticamente.",
-            "identity_document_insufficient": "El documento con el que te verificaste no se puede usar para esta cuenta. Verificate de nuevo con otro documento de identidad.",
-            "document_country_unsupported": "El documento con el que te verificaste no se puede usar para esta cuenta. Verificate de nuevo con otro documento de identidad.",
+            "identity_document_insufficient": "Este documento no se acepta acá. Verificate de nuevo con un documento emitido donde vivís, como un documento nacional o permiso de residencia. Los pagos con QR pueden pausarse durante la revisión.",
+            "document_country_unsupported": "Este documento no se acepta acá. Verificate de nuevo con un documento emitido donde vivís, como un documento nacional o permiso de residencia. Los pagos con QR pueden pausarse durante la revisión.",
             "id_expired": "Tu documento de identidad venció. Agregá uno válido para que tus cuentas sigan funcionando.",
             "id_verification_failed": "No pudimos verificar tu documento de identidad. Agregá uno válido para que tus cuentas sigan funcionando.",
             "card_id_not_accepted": "El documento con el que te verificaste no sirve para la Peanut Card. Volvé a verificarte con otro documento.",
@@ -2066,13 +2131,14 @@
             "email_required": "Necesitamos un correo electrónico para terminar de configurar esta cuenta. Agregá uno a tu perfil y lo reintentaremos automáticamente.",
             "submission_failed": "Tuvimos un problema al finalizar tu verificación de nuestro lado. Lo vamos a resolver: tocá abajo para escribirle a soporte.",
             "bridge_tos_required": "Aceptá los términos de nuestro socio de pagos para continuar.",
+            "tos_not_accepted": "Aceptá los términos del emisor de la tarjeta para continuar.",
             "bridge_tos_v2_required": "Aceptá los términos de servicio actualizados de nuestro proveedor para habilitar las transferencias en euros y libras esterlinas.",
             "verification_blocked": "Problema de verificación: contactá a soporte para recibir ayuda.",
             "invalid_bank_postal_code": "No pudimos usar el código postal de tu domicilio verificado.",
             "terminal_rejection": "Problema de verificación: contactá a soporte para recibir ayuda.",
             "bridge_terminal_rejection": "Nuestro socio de pagos no aprobó las transferencias bancarias para esta cuenta, y Peanut no puede cambiar esa decisión. Tus fondos en Peanut no se ven afectados. Si creés que es un error, escribile a soporte.",
-            "duplicate_customer_detected": "Tus datos ya están vinculados a otra cuenta de Peanut. Si podés, iniciá sesión y usá esa cuenta. Si no, contactá a soporte.",
-            "duplicate_account": "Tu correo o tu documento ya está vinculado a otra cuenta de Peanut, así que no podemos terminar de configurar esta. Si la otra cuenta es tuya, iniciá sesión en ella. Si no, contactá a soporte y lo resolvemos.",
+            "duplicate_customer_detected": "Tus datos ya están vinculados a otra cuenta de Peanut. Si podés, iniciá sesión y usá esa cuenta. Si la eliminaste o no podés entrar, contactá a soporte.",
+            "duplicate_account": "Tu correo o tu documento ya está vinculado a otra cuenta de Peanut, así que no podemos terminar de configurar esta. Si es tuya, iniciá sesión en ella. Si la eliminaste, no podés entrar o no la reconocés, contactá a soporte.",
             "imported_identity_rejected": "Nuestro socio de pagos no pudo verificar el documento de tu verificación anterior. Necesita un documento de identidad oficial vigente y puede pedirte también un comprobante de domicilio. Escribile a soporte y nos encargamos del resto.",
             "card_rejected": "No se pudo aprobar tu solicitud de tarjeta. Escribile a soporte si creés que es un error.",
             "country_not_supported": "Este método necesita un documento de un país compatible. Podés verificarte con otro documento.",
@@ -2086,7 +2152,8 @@
             "pep_documentation": "Como vos o alguien cercano a vos ocupa un cargo público, necesitamos una declaración jurada de tus bienes e ingresos, o un documento que muestre el origen de tu dinero.",
             "questions_missing": "Respondé una pregunta más para terminar de configurarlo.",
             "bridge_region_unavailable": "Nuestro socio de pagos no ofrece esta cuenta donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
-            "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Sacá una foto nueva de tu documento físico."
+            "bridge_id_photo_replica": "La foto de tu documento parecía una foto de una pantalla o una copia. Sacá una foto nueva de tu documento físico.",
+            "bridge_id_type_unsupported": "Nuestro proveedor no acepta este tipo de documento para cuentas bancarias. Volvé a verificarte con tu pasaporte."
         }
     },
     "recoverFunds": {
@@ -2160,7 +2227,6 @@
         },
         "inviteFriendsModal": {
             "title": "¡Invitá a amigos!",
-            "description": "Compartí tu enlace. Cuando un amigo que trajiste paga con la Peanut Card o QR, ganás recompensas.",
             "shareSheetTitle": "Compartir enlace de invitación",
             "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
             "descriptionOffer": "Invitá a un amigo. Cuando gaste USD {spend}, ganás USD {inviterReward}.",
@@ -2253,7 +2319,6 @@
         },
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
                 "shareTextOffer": "Sumate a Peanut conmigo.",
                 "descriptionOffer": "Compartí tu enlace para que tus amigos se unan a vos en Peanut."
             },
@@ -2271,8 +2336,17 @@
         "savedAddresses": {
             "nicknameRequired": "Agregá un nombre para guardar esta dirección."
         },
+        "savedAccounts": {
+            "deleteBody": "Tus pagos anteriores siguen en Actividad. Podés volver a agregarla.",
+            "deleteUnconfirmed": "Un retiro a esta cuenta aún no está confirmado. Abrí la cuenta para revisarlo y después eliminala."
+        },
         "savedDestinations": {
-            "editFailed": "No pudimos guardar el nombre. Intentá de nuevo."
+            "editFailed": "No pudimos guardar el nombre. Intentá de nuevo.",
+            "deleteFailed": "No pudimos eliminarla. Intentá de nuevo."
+        },
+        "walletSecurity": {
+            "body": "Tenemos que actualizar la seguridad de tu billetera antes de seguir. Confirmá con tu passkey. Solo lleva unos segundos y es gratis.",
+            "error": "No pudimos confirmar la actualización. Revisá tu conexión y volvé a intentarlo."
         },
         "reConsent": {
             "whatChanged": "Agregamos a Avenia como nuestro socio de Pix en Brasil. Leé más en los documentos de abajo.",
@@ -2312,6 +2386,7 @@
         "rainCooldownRetryLive": "Un retiro anterior con la tarjeta sigue activo. Volvé a intentarlo en {time}.",
         "rainCooldownRetryNow": "El enfriamiento de la tarjeta terminó. Ya podés volver a intentarlo.",
         "staleCardApproval": "Necesitás volver a habilitar tu tarjeta antes de retirar. Solo toma un toque con tu passkey.",
+        "cardAuthorizationFailed": "Falló la autorización de la tarjeta. No se movió plata. Intentalo de nuevo o contactá a soporte.",
         "providerRejected": "Nuestro socio de pagos no pudo aceptar esta operación para tu cuenta. No se movió plata. Contactá a soporte.",
         "mantecaFundOriginRequired": "Este monto requiere comprobante de origen de fondos. Probá con un monto menor o contactá a soporte para aumentar tu límite.",
         "bankAccountNotUsable": "Esta cuenta bancaria ya no se puede usar. Agregala de nuevo.",
@@ -2415,7 +2490,8 @@
             "railPausedTitle": "Cuentas en {currency} pausadas",
             "railPausedBody": "Nuestro proveedor pausó las cuentas en {currency} por ahora, también las que ya existen. Vuelven cuando las reabra. ¿Dudas? Escribinos.",
             "informationRequestPausedBody": "Nuestro socio de pagos devuelve los depósitos a quien los envió hasta que respondas su solicitud de información. Los retiros funcionan como siempre. Escribí a soporte para responderla.",
-            "regionUnavailableBody": "Nuestro socio de pagos no ofrece cuentas en {currency} donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados."
+            "regionUnavailableBody": "Nuestro socio de pagos no ofrece cuentas en {currency} donde vivís. Tus otras cuentas y tus fondos en Peanut no se ven afectados.",
+            "accountLimitNotice": "{left, plural, one {Podés abrir # cuenta bancaria más, y después no vas a poder cambiar su moneda.} other {Podés abrir # cuentas bancarias, y después no vas a poder cambiar sus monedas.}}"
         },
         "claim": {
             "heading": "Recibí pagos en {currency}",
@@ -2429,6 +2505,7 @@
             "timedOutBody": "No se cobró nada. Probá de nuevo en un momento o elegí otra moneda.",
             "revokedBody": "Lo que manden a esos datos vuelve a quien lo envió. Avisale a quien te paga que deje de usarlos y escribí a soporte para reemplazarlos.",
             "topUpCta": "Ingresar {currency} de otra forma",
+            "achPushOnly": "Iniciá la transferencia desde tu banco o app. Las apps que cobran por débito automático no pueden usar estos datos.",
             "residenceCta": "Actualizar residencia",
             "qrPayCta": "Pagá un código QR"
         },
@@ -2444,7 +2521,7 @@
             "emailBody": "Tu identidad está verificada. Nunca recibimos un correo para reenviar, así que no podemos abrir la cuenta hasta que agregues uno.",
             "emailCta": "Agregar email",
             "limitTitle": "{count, plural, one {# cuenta ya abierta} other {# cuentas ya abiertas}}",
-            "limitBody": "Ese es tu límite actual. Si necesitás otra, soporte puede abrirla.",
+            "limitBody": "Por ahora no podés abrir otra cuenta bancaria. Tus cuentas actuales no se ven afectadas.",
             "limitBodyHeld": "Ese es tu límite actual. Agregá dinero con una de ellas.",
             "duplicateTitle": "¿Tenés otra cuenta?",
             "blockedBody": "No pudimos abrir esta cuenta y no es algo que puedas resolver desde la app. Contactá a soporte y lo revisamos.",
@@ -2452,9 +2529,9 @@
             "actFailed": "No pudimos abrir la verificación. Probá de nuevo.",
             "finishReviewBody": "Tu identidad ya está verificada. Las cuentas en {currency} necesitan una revisión extra de nuestro socio de pagos. Se abre en su página, y esta pantalla se actualiza cuando volvés.",
             "topUpCta": "Agregar desde un banco",
-            "limitBodyTopUp": "Ese es tu límite actual. Igual podés agregar dinero enviándolo desde tu propio banco. Soporte puede abrirte otra cuenta si la necesitás.",
-            "addressBody": "Tu identidad está verificada. Para abrir cuentas en {currency}, necesitamos tu domicilio. Lo agregás una vez y lo revisamos.",
-            "addressRetryBody": "Revisá tu domicilio y envialo de nuevo. Las cuentas en {currency} se abren cuando esté aprobado.",
+            "limitBodyTopUp": "Por ahora no podés abrir otra cuenta. Podés seguir agregando dinero con una transferencia desde tu propio banco.",
+            "addressBody": "Tu identidad está verificada. Para abrir cuentas en {currency}, necesitamos tu domicilio. Lo agregás una vez y lo revisamos. Elegí el país o la región donde vivís ahora, no tu nacionalidad.",
+            "addressRetryBody": "Revisá tu domicilio y envialo de nuevo. Elegí el país o la región donde vivís ahora, no tu nacionalidad. Las cuentas en {currency} se abren cuando el domicilio esté aprobado.",
             "addressReviewBody": "No tenés que hacer nada. Las cuentas en {currency} se abren cuando esté aprobado, y esta página se actualiza sola."
         },
         "senderLimit": {
@@ -2530,8 +2607,8 @@
             "bridge": "{brand} se encarga de la transferencia bancaria; vos controlás tu billetera Peanut",
             "bridgeEea": "{brand} se encarga de la transferencia bancaria; vos controlás tu billetera Peanut"
         },
-        "cardRelationship": "Tenés una relación directa con Third National bajo los términos de la tarjeta.",
-        "cardRelationshipProspective": "Cuando aceptes los términos de la tarjeta, tu relación va a ser directamente con Third National."
+        "cardRelationship": "Tenés una relación directa con {issuer} bajo los términos de la tarjeta.",
+        "cardRelationshipProspective": "Cuando aceptes los términos de la tarjeta, tu relación va a ser directamente con {issuer}."
     },
     "notifications": {
         "firstDepositTitle": "Enterate cuando se mueva tu dinero",
@@ -2542,7 +2619,8 @@
             "setupPasskey": "Ayuda para configurar la passkey",
             "loginRecovery": "Recuperación de inicio de sesión con passkey",
             "passkeyError": "Ayuda con passkey ({errorName})",
-            "usernameCheck": "Error al verificar el nombre de usuario"
+            "usernameCheck": "Error al verificar el nombre de usuario",
+            "deletedAccountEmail": "Estoy intentando registrarme con un email de una cuenta eliminada."
         },
         "drawers": {
             "addMoney": {
@@ -2563,7 +2641,6 @@
     },
     "referralRewards": {
         "inviteFriends": "Invitá amigos",
-        "underReviewBody": "Esta recompensa necesita una revisión más detallada. No tenés que hacer nada por ahora.",
         "offerNone": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
         "offerNoneHeading": "Invitá a tus amigos",
         "iosCopy": {
@@ -2578,17 +2655,25 @@
         "emptyInvitedOffer": "{inviter} te invitó. Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
         "chainYou": "vos",
         "nextSeasonBody": "Próximamente",
-        "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}."
+        "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}.",
+        "shareFriendOfferText": "¡Hola! No te olvides de que recibís {reward} de vuelta en tus primeros {spend} gastados con tu Peanut Card o QR hasta el {day}.",
+        "friendOfferInvitedBy": "Invitación de {inviter} · gastá con tarjeta o QR hasta el {day}",
+        "friendFirstTargetTitle": "Ganá {reward}",
+        "friendOfferTitle": "Gastá {target} para recibir {reward} de vuelta"
     },
     "verification": {
         "drawers": {
             "arsPayNote": "Pagá un QR de Mercado Pago",
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
-            "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación."
+            "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación.",
+            "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te vamos a avisar cuando termine."
         },
         "actionSummary": {
             "takeSelfie": "Sacar una selfie"
+        },
+        "screen": {
+            "restartPending": "Terminá tu nueva verificación de identidad."
         },
         "bankReadyToast": "Tus cuentas bancarias están listas. Abrí Agregar dinero para configurar una."
     },

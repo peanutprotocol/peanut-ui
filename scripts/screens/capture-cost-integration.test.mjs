@@ -325,7 +325,7 @@ test('inventory is data from a successful English dev push bound to the exact ba
     assert.throws(() => lookup({ commit: after }), /Invalid verified impact inventory/)
 })
 
-const locales = ['en', 'es-419', 'es-AR', 'pt-BR']
+const locales = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
 const run = {
     id: 12,
     path: '.github/workflows/screen-library.yml',
@@ -790,7 +790,7 @@ test('workflow skips before installs, checks current PR, gates one fresh fallbac
     assert.equal(
         (
             workflow.match(
-                /matrix:\n\s+locale: \$\{\{ fromJSON\(needs\.refs\.outputs\.locales \|\| '\["en","es-419","es-AR","pt-BR"\]'\) \}\}/g
+                /matrix:\n\s+locale: \$\{\{ fromJSON\(needs\.refs\.outputs\.locales \|\| '\["en","es-419","es-AR","pt-BR","zh-Hans"\]'\) \}\}/g
             ) ?? []
         ).length,
         2

@@ -2,9 +2,13 @@
  * TASK-25694: which Bridge documents a bank set-up owes, the start on arrival they hold, and the user read
  * again after an answer (B1: the row then reads "Getting ready").
  */
+import React from 'react'
 import { act, renderHook } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { activateKycFeature } from '@/app/actions/kyc-feature-activation'
+import { USER } from '@/constants/query.consts'
 import { useAuth } from '@/context/authContext'
+import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
 import type { FeatureReport, FeatureReportEntry } from '@/types/capabilities'
 import { useKycFeatureActivation } from '../useKycFeatureActivation'
 
@@ -43,18 +47,87 @@ beforeEach(() => {
     jest.mocked(activateKycFeature).mockResolvedValue({ kind: 'report', report: { state: 'setting_up' } } as Reply)
 })
 
-it('an answer that is not "on" reads the user again, so the row that offered the tap reads "Getting ready"', async () => {
-    const fetchUser = jest.fn(async () => undefined)
+it('awaits fetchUser and invalidates USER and deposit accounts before activate() resolves on setting_up', async () => {
+    let resolveFetch!: () => void
+    const fetchUser = jest.fn(
+        () =>
+            new Promise<undefined>((resolve) => {
+                resolveFetch = () => resolve(undefined)
+            })
+    )
+    jest.mocked(useAuth).mockReturnValue({
+        ...jest.mocked(useAuth)(),
+        fetchUser,
+    } as unknown as ReturnType<typeof useAuth>)
+    const queryClient = new QueryClient()
+    const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries')
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    const { result } = renderHook(() => useKycFeatureActivation('bank'), { wrapper })
+    let settled = false
+    let pending!: Promise<boolean>
+    act(() => {
+        pending = result.current.activate().then((val) => {
+            settled = true
+            return val
+        })
+    })
+    await act(async () => {
+        await Promise.resolve()
+    })
+    expect(activateKycFeature).toHaveBeenCalledWith('bank')
+    expect(fetchUser).toHaveBeenCalledTimes(1)
+    expect(settled).toBe(false)
+    expect(result.current.isLoading).toBe(true)
+
+    await act(async () => {
+        resolveFetch()
+        await pending
+    })
+    expect(settled).toBe(true)
+    expect(result.current.isLoading).toBe(false)
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [USER] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
+    queryClient.clear()
+})
+
+it('does not hang activate() if follow-up fetchUser rejects on setting_up', async () => {
+    const fetchUser = jest.fn(async () => {
+        throw new Error('transient refresh error')
+    })
     jest.mocked(useAuth).mockReturnValue({
         ...jest.mocked(useAuth)(),
         fetchUser,
     } as unknown as ReturnType<typeof useAuth>)
     const { result } = renderHook(() => useKycFeatureActivation('bank'))
     await act(async () => {
-        await result.current.activate()
+        await expect(result.current.activate()).resolves.toBe(false)
     })
-    expect(activateKycFeature).toHaveBeenCalledWith('bank')
-    expect(fetchUser).toHaveBeenCalled()
+    expect(result.current.result).toEqual({ kind: 'report', report: { state: 'setting_up' } })
+    expect(result.current.isLoading).toBe(false)
+})
+
+it('invalidates USER and deposit accounts when activate() returns on', async () => {
+    jest.mocked(activateKycFeature).mockResolvedValueOnce({ kind: 'report', report: { state: 'on' } } as Reply)
+    const fetchUser = jest.fn(async () => undefined)
+    jest.mocked(useAuth).mockReturnValue({
+        ...jest.mocked(useAuth)(),
+        fetchUser,
+    } as unknown as ReturnType<typeof useAuth>)
+    const queryClient = new QueryClient()
+    const invalidateSpy = jest.spyOn(queryClient, 'invalidateQueries')
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    const { result } = renderHook(() => useKycFeatureActivation('bank'), { wrapper })
+    await act(async () => {
+        await expect(result.current.activate()).resolves.toBe(true)
+    })
+    expect(fetchUser).toHaveBeenCalledWith({ throwOnError: true })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: [USER] })
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
+    queryClient.clear()
 })
 
 describe('which documents the set-up tap accepts', () => {

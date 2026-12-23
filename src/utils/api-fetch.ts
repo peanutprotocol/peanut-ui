@@ -11,16 +11,18 @@ import { getCachedBinaryVersion } from './app-version'
 import { isDemoMode } from './demo'
 import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 import { currentAppLocale } from '@/i18n/app/locale-store'
-import { ensureActiveFixture } from '@/dev/fixtures/active'
+import { ensureActiveFixture, FIXTURE_SESSION_TOKEN } from '@/dev/fixtures/active'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import {
+    API_NETWORK_ERROR_PROBLEM_SAMPLE_RATE,
     API_SAMPLE_RATE,
     API_SLOW_PROBLEM_SAMPLE_RATE,
     API_SLOW_THRESHOLD_MS,
     apiRouteTemplate,
     parseServerTiming,
     shouldSampleApiRequest,
+    shouldSampleNetworkErrorApiProblem,
     shouldSampleSlowApiProblem,
 } from './performance-analytics'
 
@@ -59,6 +61,13 @@ function waitForReadiness<T>(readiness: Promise<T>, signal?: AbortSignal | null)
     return Promise.race([readiness, cancelled]).finally(() => signal.removeEventListener('abort', onAbort))
 }
 
+const FIXTURE_SERVER_HISTORY_PATH = /^\/history\/[^/?#]+(?:[?#]|$)/
+
+function mayUseFixtureServer(path: string, options?: RequestInit): boolean {
+    if ((options?.method ?? 'GET').toUpperCase() === 'GET' && FIXTURE_SERVER_HISTORY_PATH.test(path)) return true
+    return new Headers(options?.headers).get('authorization') === `Bearer ${FIXTURE_SESSION_TOKEN}`
+}
+
 async function callApi(path: string, options?: FetchOptions): Promise<Response> {
     // Explicit demo sessions route to synthetic data before any auth/network work.
     // Lazy import keeps the fixtures out of the initial bundle.
@@ -78,7 +87,7 @@ async function callApi(path: string, options?: FetchOptions): Promise<Response> 
     // come from the fixture registry, so a synthetic id never reaches an API.
     // `typeof window` first: the client build inlines it as false, so webpack
     // drops this import (server-respond reads next/headers) from client chunks.
-    if (typeof window === 'undefined' && DEV_TOOLS_ENABLED) {
+    if (typeof window === 'undefined' && DEV_TOOLS_ENABLED && mayUseFixtureServer(path, options)) {
         const answer = await import('@/dev/fixtures/server-respond').then((m) => m.fixtureServerRespond(path, options))
         if (answer) return answer
     }
@@ -241,14 +250,23 @@ function captureApiTiming({ route, method, startedAt, authWaitMs, response, erro
     if (error || (statusCode !== undefined && statusCode >= 500) || durationMs >= API_SLOW_THRESHOLD_MS) {
         const problem =
             error != null ? failureKind : statusCode !== undefined && statusCode >= 500 ? 'server_error' : 'slow'
-        // Errors, timeouts and 5xx stay 100% captured; only slow requests are sampled.
+        // App-suspension aborts are already handled in Sentry; no analytics view reads `interrupted`.
+        if (problem === 'interrupted') return
+        // 5xx, timeouts and response-body timeouts stay 100% captured; slow (2%) and network_error (10%) are sampled.
         if (problem === 'slow' && !shouldSampleSlowApiProblem()) return
+        if (problem === 'network_error' && !shouldSampleNetworkErrorApiProblem()) return
         if (apiProblemEventCount >= API_PROBLEM_EVENT_LIMIT) return
         apiProblemEventCount++
+        const sampleRate =
+            problem === 'slow'
+                ? API_SLOW_PROBLEM_SAMPLE_RATE
+                : problem === 'network_error'
+                  ? API_NETWORK_ERROR_PROBLEM_SAMPLE_RATE
+                  : undefined
         posthog.capture(ANALYTICS_EVENTS.API_REQUEST_PROBLEM, {
             ...properties,
             problem,
-            ...(problem === 'slow' ? { sample_rate: API_SLOW_PROBLEM_SAMPLE_RATE } : {}),
+            ...(sampleRate !== undefined ? { sample_rate: sampleRate } : {}),
         })
     }
 }

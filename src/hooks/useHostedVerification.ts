@@ -18,15 +18,15 @@ import { reserveDetachedTab } from '@/utils/reserved-tab'
  * `start` must be called STRAIGHT out of a click handler — it reserves the tab
  * synchronously, inside the user-activation window (see below).
  *
- * A Bridge return opens ONE settle window per launch: the app asks the API to
- * expedite the provider poll, re-arms the shared user poller (the submission
- * window, 4s refetches with an in-flight guard) and repeats both at 20s and
- * 40s, until the task clears or a minute passes. Nothing else reports the
- * result — the provider's page never hands the user back (Bridge issues no
- * redirect for most customers) and a webhook can arrive hours later or never.
- * Without the window a finished check looked like nothing had happened, and
- * users ran it again (TASK-22818). A Rain return, or any signal before a
- * launch or inside an open window, is one refetch, as before.
+ * A return from a hosted check (`bridge-hosted` or `rain-hosted`) opens ONE
+ * settle window per launch: the app asks the API to expedite the provider
+ * poll, re-arms the shared user poller (the submission window, 4s refetches
+ * with an in-flight guard), triggers any caller `onRefresh`, and repeats at
+ * 20s and 40s until the task clears or a minute passes. Nothing else reports
+ * the result — the provider's page may not hand the user back and a webhook
+ * can arrive late or never. Without the window a finished check looked like
+ * nothing had happened, and users ran it again (TASK-22818, TASK-26087). Any
+ * signal before a launch or inside an open window is one refetch.
  */
 interface HostedVerification {
     /** Call STRAIGHT out of a click — the tab reservation needs the gesture. */
@@ -34,7 +34,7 @@ interface HostedVerification {
     isStarting: boolean
     /** Friendly copy for a failed launch; never the raw server detail. */
     error: string | null
-    /** The user came back from Bridge and the app is still waiting for the result. */
+    /** The user came back from the provider and the app is still waiting for the result. */
     isSettling: boolean
     /** The settle window ended with the task still pending — say so, don't re-offer silently. */
     stillPendingAfterReturn: boolean
@@ -49,6 +49,18 @@ interface HostedVerificationOptions {
      * `true`, so the window runs to its end.
      */
     taskPending?: boolean
+    /**
+     * Whether the query backing `taskPending` is still loading. Keeps a fresh
+     * mount return (`?rain_return=1`) from closing the settle window before the
+     * first capabilities read arrives.
+     */
+    isLoading?: boolean
+    /**
+     * Additional refresh invoked alongside `fetchUser()` during the settle
+     * window and on return (e.g. invalidating the Rain card overview query so
+     * `/card` stays in sync with `fetchUser()`).
+     */
+    onRefresh?: () => void
 }
 
 /** The settle window, and when inside it the app nudges the API and the poller again. */
@@ -72,7 +84,7 @@ function navigateReservedTab(tab: Window, url: string): boolean {
 
 export function useHostedVerification(
     actionKey: 'bridge-hosted' | 'rain-hosted' = 'bridge-hosted',
-    { taskPending = true }: HostedVerificationOptions = {}
+    { taskPending = true, isLoading = false, onRefresh }: HostedVerificationOptions = {}
 ): HostedVerification {
     const { fetchUser } = useAuth()
     const [isStarting, setIsStarting] = useState(false)
@@ -96,6 +108,10 @@ export function useHostedVerification(
     const expediteRef = useRef(true)
     const timersRef = useRef<ReturnType<typeof setTimeout>[]>([])
     const taskPendingRef = useRef(taskPending)
+    const isLoadingRef = useRef(isLoading)
+    const onRefreshRef = useRef(onRefresh)
+    onRefreshRef.current = onRefresh
+    const rainReturnCheckedRef = useRef(false)
 
     const clearTimers = useCallback(() => {
         for (const timer of timersRef.current) clearTimeout(timer)
@@ -120,11 +136,14 @@ export function useHostedVerification(
             const { expedited } = await refreshKycState()
             if (!expedited) expediteRef.current = false
         }
+        onRefreshRef.current?.()
         await fetchUser().catch(() => undefined)
     }, [fetchUser])
 
     const onReturn = useCallback(() => {
-        if (actionKey !== 'bridge-hosted' || !startedRef.current || windowOpenRef.current) {
+        if (!startedRef.current || windowOpenRef.current || (!taskPendingRef.current && !isLoadingRef.current)) {
+            if (!taskPendingRef.current && !isLoadingRef.current) startedRef.current = false
+            onRefreshRef.current?.()
             void fetchUser().catch(() => undefined)
             return
         }
@@ -143,15 +162,36 @@ export function useHostedVerification(
                 if (windowOpenRef.current) closeWindow(taskPendingRef.current)
             }, SETTLE_WINDOW_MS),
         ]
-    }, [actionKey, fetchUser, nudge, closeWindow])
+    }, [fetchUser, nudge, closeWindow])
 
     // The task clearing — capabilities re-derived by any refetch — ends the
-    // window. The ref is written here, after commit, so the wall-clock timer
-    // never reads a value from a render React discarded.
+    // window and drops any stale launch error. Refs are written here, after
+    // commit, so timers never read a value from a render React discarded.
     useEffect(() => {
         taskPendingRef.current = taskPending
-        if (windowOpenRef.current && !taskPending) closeWindow(false)
-    }, [taskPending, closeWindow])
+        isLoadingRef.current = isLoading
+        if (!isLoading && !taskPending) {
+            if (windowOpenRef.current) closeWindow(false)
+            setError(null)
+        }
+    }, [taskPending, isLoading, closeWindow])
+
+    // Web redirect return from Rain's hosted portal (`/card?rain_return=1`):
+    // a full redirect mounts this hook fresh, so `startedRef` from before the
+    // navigation is gone. Strip the query param and open the settle window once
+    // so `POST /users/kyc/refresh` and `onRefresh` run immediately.
+    useEffect(() => {
+        if (rainReturnCheckedRef.current || actionKey !== 'rain-hosted' || typeof window === 'undefined') return
+        rainReturnCheckedRef.current = true
+        const params = new URLSearchParams(window.location.search)
+        if (params.get('rain_return') !== '1') return
+        params.delete('rain_return')
+        const search = params.toString()
+        const cleaned = `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`
+        window.history.replaceState(window.history.state, '', cleaned)
+        startedRef.current = true
+        onReturn()
+    }, [actionKey, onReturn])
 
     useEffect(() => () => clearTimers(), [clearTimers])
 
@@ -215,6 +255,7 @@ export function useHostedVerification(
                 // self-corrects.
                 reservedTab?.close()
                 setError("We couldn't start the verification. Please try again in a moment.")
+                onRefreshRef.current?.()
                 void fetchUser().catch(() => undefined)
                 return
             }

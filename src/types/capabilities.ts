@@ -150,11 +150,11 @@ export interface ResolvedRail {
  *                           catch-all for requirements with no native Sumsub
  *                           mapping); exchange the key for a URL via
  *                           startHostedVerification().
- *   - `rain-hosted`       — open Rain's card-member portal to re-upload an
- *                           identity document a card application was rejected
- *                           on; exchange the key for a URL via
- *                           startHostedVerification(), same handoff as
- *                           bridge-hosted.
+ *   - `rain-hosted`       — open Rain's card-member portal to complete a card
+ *                           remediation (proof of address, identity re-upload,
+ *                           additional information, or card terms); exchange
+ *                           the key for a URL via startHostedVerification(),
+ *                           same handoff and settle window as bridge-hosted.
  *   - `questions`         — a provider waits on an answer the app asks: open
  *                           the add-later questions of `feature`.
  */
@@ -327,6 +327,12 @@ export interface IdentityVerification {
     submittedAt?: string
     /** Set by the API only for an uploaded identity check awaiting a decision. */
     reviewPending?: boolean
+    /**
+     * Set by the API only on `verified` when an identity restart was opened (`REVERIFYING`
+     * with nothing submitted yet). Keeps `status: 'verified'` so already-working rails keep
+     * working while `/verify`, Settings, and bank setup surface the unfinished ID check.
+     */
+    restartPending?: boolean
     /**
      * True only on `action_required` when nothing is submitted for the current attempt: the user
      * continues the check. Absent on an API before api#2301, which shows no "Continue" line.

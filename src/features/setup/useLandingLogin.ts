@@ -8,6 +8,7 @@ import { useToast } from '@/components/0_Bruddle/Toast'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useOptionalSetupFlow } from '@/features/setup/SetupFlowContext'
 import { discardSignupDraft, readSignupDraft } from '@/features/setup/signup-draft'
+import { useAccountRestore } from '@/features/setup/useAccountRestore'
 import { useSignupControl } from '@/features/setup/useSignupControl'
 import { useDeviceType } from '@/hooks/useGetDeviceType'
 import { useKeepWebBypass } from '@/hooks/useKeepWebBypass'
@@ -29,6 +30,7 @@ import {
  * The sign-up landing's log-in and sign-up behaviour, moved unchanged from dev's `Views/Landing.tsx`: the web
  * download-only rule, the draft rule on Sign up, the recovery rule after a failed log-in, the account-deleted
  * callout, the recovery drawer and their analytics. Contract: mono _temp/signup-redesign/r2/r9/build/contract/P1.md § 1.
+ * A deleted account that can still come back gets Restore account (TASK-26084).
  */
 export function useLandingLogin() {
     const nativePlatform = useNativePlatform()
@@ -42,11 +44,12 @@ export function useLandingLogin() {
     const blockSignup = !nativePlatform.isCapacitor && !hasKeepWebBypass
     const { handleNext } = useSetupFlow()
     const flow = useOptionalSetupFlow()
-    const { handleLoginClick, isLoggingIn } = useLogin()
+    // setup/page.tsx owns the post-login redirect and hard-nav fallback on /setup
+    const { handleLoginClick, isLoggingIn } = useLogin({ redirect: false })
     const toast = useToast()
     const { track, trackError } = useSignupControl()
     const [loginFailed, setLoginFailed] = useState(false)
-    const [isAccountDeleted, setIsAccountDeleted] = useState(false)
+    const accountRestore = useAccountRestore({ surface: 'landing', logIn: () => login() })
     const { offersRecovery, openRecovery, recoveryDrawer } = useLoginRecovery({
         onRetry: () => void login(),
         // Signup is app-only on the blocked web layout; the store buttons sit behind the drawer there.
@@ -73,7 +76,7 @@ export function useLandingLogin() {
         // A single dismissal of the passkey sheet is a choice, not a failed login.
         if (passkeyErrorCode !== 'LOGIN_CANCELED' || recovery) setLoginFailed(true)
         if (passkeyErrorCode === 'ACCOUNT_DELETED') {
-            setIsAccountDeleted(true)
+            accountRestore.accountDeleted(error)
         } else if (recovery) {
             openRecovery()
         } else {
@@ -93,7 +96,7 @@ export function useLandingLogin() {
 
     const login = async () => {
         trackError('log_in', null)
-        setIsAccountDeleted(false)
+        accountRestore.loginStarted()
         void loadPasskeyDeviceFacts()
         try {
             await handleLoginClick()
@@ -130,7 +133,7 @@ export function useLandingLogin() {
         // fails cleanly as CeremonyConflictError.
         signUpDisabled: isLoggingIn && nativePlatform.isCapacitor,
         loginFailed,
-        isAccountDeleted,
+        accountRestore,
         onLoginClick,
         onSignUpClick,
         recoveryDrawer,

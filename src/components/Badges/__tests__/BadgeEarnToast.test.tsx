@@ -1,6 +1,7 @@
 import { render as rtlRender, screen, act } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import type { ComponentProps } from 'react'
+import { PEANUT_API_URL } from '@/constants/general.consts'
 import BadgeEarnToast from '@/components/Badges/BadgeEarnToast'
 
 const render = (ui: Parameters<typeof rtlRender>[0]) => rtlRender(ui, { wrapper: IntlWrapper })
@@ -88,15 +89,16 @@ describe('BadgeEarnToast', () => {
         expect(screen.queryByText(/tap to view/i)).not.toBeInTheDocument()
     })
 
-    it('renders the API iconUrl instead of the local legacy asset', () => {
-        mockPending = [{ ...badge('PRODUCT_HUNT', 'Backend Name'), iconUrl: '/badges/backend_product_hunt.webp' }]
+    it('renders the API iconUrl', () => {
+        const iconUrl = `${PEANUT_API_URL}/badges/art/product_hunt.886a42718528.webp`
+        mockPending = [{ ...badge('PRODUCT_HUNT', 'Backend Name'), iconUrl }]
         render(<BadgeEarnToast />)
 
         const { container } = render(mockToast.mock.calls[0][0].content)
-        expect(container.querySelector('img')).toHaveAttribute('src', '/badges/backend_product_hunt.webp')
+        expect(container.querySelector('img')).toHaveAttribute('src', iconUrl)
     })
 
-    it('shows the API name over the app catalog, which the API localizes', () => {
+    it('shows the API name, which the API localizes', () => {
         mockPending = [badge('PRODUCT_HUNT', 'Nombre del API')]
         render(<BadgeEarnToast />)
 
@@ -104,12 +106,12 @@ describe('BadgeEarnToast', () => {
         expect(screen.getByText(/Nombre del API/)).toBeInTheDocument()
     })
 
-    it('falls back to the app catalog name when the API sends none', () => {
+    it('falls back to the badge code when the API sends no name', () => {
         mockPending = [badge('PRODUCT_HUNT', '')]
         render(<BadgeEarnToast />)
 
         render(mockToast.mock.calls[0][0].content)
-        expect(screen.getByText(/Product Hunt/)).toBeInTheDocument()
+        expect(screen.getByText(/PRODUCT_HUNT/)).toBeInTheDocument()
     })
 
     it('announces unlocked avatars in a non-interactive second toast 500ms later (TASK-22142)', () => {

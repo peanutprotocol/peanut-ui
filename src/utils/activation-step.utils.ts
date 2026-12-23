@@ -10,8 +10,8 @@ import { computeAvailableSpendable } from '@/utils/balance.utils'
  * The Home onboarding checklist (TASK-23054, Hugo 2026-09-25):
  * Create account ✓ · Verify identity · Add money · First payment.
  * Home shows it until the first payment is done, then the carousel. A user
- * with no activating spend (no card, no QR rail) has no payment row: their
- * list ends at Add money, and Home hands over once it is all done.
+ * without a promoted spend path finishes at Add money if banking is available.
+ * Otherwise Home skips the list.
  *
  * `ActivationStep` is the first row that is still open and actionable, or
  * `completed`. It is what PostHog `activation_step_viewed` reports.
@@ -60,24 +60,12 @@ export interface OnboardingState {
  */
 export function holdsMoney(
     walletBalance: bigint | string | number | null | undefined,
-    cardBalance: { spendingPower?: number | null } | null | undefined
+    cardBalance: { spendingPower?: number | null; inTransitToCollateralCents?: number } | null | undefined
 ): boolean {
     if (walletBalance != null && Number(walletBalance) > 0) return true
-    return computeAvailableSpendable(0n, cardBalance?.spendingPower) > 0n
-}
-
-/**
- * The one eligibility selector behind the first-payment row.
- * Undefined on either side = not known yet: the route is `pending`.
- */
-export function selectFirstPaymentRoute(input: {
-    canSpendViaCard: boolean | undefined
-    /** from the QR-pay KYC gate (qrPayIsAPath); undefined while it loads */
-    canPayQr: boolean | undefined
-}): FirstPaymentRoute {
-    if (input.canSpendViaCard === undefined || input.canPayQr === undefined) return 'pending'
-    if (input.canSpendViaCard) return input.canPayQr ? 'card_qr' : 'card'
-    return input.canPayQr ? 'qr' : 'none'
+    // money on its way to the card is held too, or "Add money" reopens for a few seconds
+    const cardCents = (cardBalance?.spendingPower ?? 0) + (cardBalance?.inTransitToCollateralCents ?? 0)
+    return computeAvailableSpendable(0n, cardCents) > 0n
 }
 
 /**
@@ -127,6 +115,7 @@ export interface OnboardingInput {
     holdsMoney: boolean
     firstPaymentRoute: FirstPaymentRoute
     cardHeld: boolean
+    bankingUnavailable?: boolean
 }
 
 export function resolveOnboarding(input: OnboardingInput): OnboardingState {

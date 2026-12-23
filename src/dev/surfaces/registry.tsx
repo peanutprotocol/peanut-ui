@@ -29,6 +29,7 @@ import { PixWithdrawForm } from '@/features/pix/components/PixWithdrawForm'
 import type { PixDeposit, PixWithdrawDisplay } from '@/services/pix'
 import { pixDepositQueryKey } from '@/features/pix/pixDepositCode'
 import { useQueryClient } from '@tanstack/react-query'
+import { PEANUT_API_URL } from '@/constants/general.consts'
 import { DEMO_PIX_BR_CODE } from '@/constants/demo-data'
 import { useTranslations } from 'next-intl'
 import { SetupFlowProvider, useSetupFlowContext } from '@/features/setup/SetupFlowContext'
@@ -1138,7 +1139,7 @@ export const SURFACES: Record<string, Surface> = {
                 code="BETA_TESTER"
                 title="Beta Tester"
                 description="You broke things so others don't have to."
-                logo="/badges/beta_tester.svg"
+                logo={`${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`}
             />
         ),
     },
@@ -1152,7 +1153,7 @@ export const SURFACES: Record<string, Surface> = {
                     code: 'first-invite',
                     name: 'First Invite',
                     description: 'You invited your first friend to Peanut.',
-                    iconUrl: '/badges/first-invite.webp',
+                    iconUrl: `${PEANUT_API_URL}/badges/art/first_invite.541be43d82b9.svg`,
                     earnedAt: '2026-08-01T10:00:00.000Z',
                 }}
             />
@@ -1761,6 +1762,34 @@ export const SURFACES: Record<string, Surface> = {
             </AppPageSurface>
         ),
     },
+    '82-n-card-hosted-still-pending': {
+        ...SURFACE_META['82-n-card-hosted-still-pending'],
+        render: () => (
+            <AppPageSurface>
+                <ApplicationStatusScreen
+                    variant="requires-info"
+                    reasonCode="proof_of_address"
+                    rainHosted={{ kind: 'proofOfAddress', onStart: noop, stillPendingAfterReturn: true }}
+                    onContactSupport={noop}
+                    onPrev={noop}
+                />
+            </AppPageSurface>
+        ),
+    },
+    '82-o-card-hosted-settling': {
+        ...SURFACE_META['82-o-card-hosted-settling'],
+        render: () => (
+            <AppPageSurface>
+                <ApplicationStatusScreen
+                    variant="requires-info"
+                    reasonCode="proof_of_address"
+                    rainHosted={{ kind: 'proofOfAddress', onStart: noop, isSettling: true }}
+                    onContactSupport={noop}
+                    onPrev={noop}
+                />
+            </AppPageSurface>
+        ),
+    },
     '70-d-activationctas-outbound': {
         // the first-payment chooser opens on the row tap — the shot spec (or a
         // human) clicks the row; needs a fixture granting card access
@@ -1845,6 +1874,22 @@ export const SURFACES: Record<string, Surface> = {
         render: () => (
             <SetupScreen screenId="passkey" username="luckyotter">
                 <PasskeyScreenView passkey={previewPasskey('no-provider')} />
+            </SetupScreen>
+        ),
+    },
+    'setup-redesign-passkey-failed-android': {
+        ...SETUP_REDESIGN_SURFACES['setup-redesign-passkey-failed-android'],
+        render: () => (
+            <SetupScreen screenId="passkey" username="luckyotter">
+                <PasskeyScreenView passkey={previewPasskey('android-setup')} />
+            </SetupScreen>
+        ),
+    },
+    'setup-redesign-passkey-cannot-create-other': {
+        ...SETUP_REDESIGN_SURFACES['setup-redesign-passkey-cannot-create-other'],
+        render: () => (
+            <SetupScreen screenId="passkey" username="luckyotter">
+                <PasskeyScreenView passkey={previewPasskey(null, { isProviderUnsupportedOpen: true })} />
             </SetupScreen>
         ),
     },

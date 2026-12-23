@@ -37,6 +37,7 @@ const ITEMS_TO_DISABLE = [
     { path: 'es-419', type: 'dir' }, // localized landing (web-only)
     { path: 'es-ar', type: 'dir' }, // localized landing (web-only)
     { path: 'pt-br', type: 'dir' }, // localized landing (web-only)
+    { path: 'zh-hans', type: 'dir' }, // localized landing (web-only)
     { path: 'invite', type: 'dir' }, // invite landing pages
     { path: 'exchange', type: 'dir' }, // exchange pages
     { path: 'privacy', type: 'dir' }, // legal pages
@@ -187,7 +188,7 @@ import { useRouter } from 'next/navigation'
 
 export default function PointsInvitesRedirect() {
     const router = useRouter()
-    useEffect(() => { router.replace('/rewards/invites') }, [router])
+    useEffect(() => { router.replace('/rewards') }, [router])
     return null
 }
 `,

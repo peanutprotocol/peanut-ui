@@ -3,6 +3,7 @@
 import type { MouseEvent } from 'react'
 import { useTranslations } from 'next-intl'
 import { useModalsContextOptional } from '@/context/ModalsContext'
+import { openExternalUrl } from '@/utils/capacitor'
 
 export const SETUP_SUPPORT_FALLBACK_URL = 'https://peanut.me/support'
 
@@ -10,6 +11,7 @@ export type SetupSupportTopic =
     | { key: 'setupPasskey' }
     | { key: 'loginRecovery' }
     | { key: 'usernameCheck' }
+    | { key: 'deletedAccountEmail' }
     | { key: 'passkeyError'; errorName: string }
 
 /**
@@ -28,14 +30,23 @@ export function useSetupSupportClick(topic: SetupSupportTopic, onSupport?: () =>
         return tTopics(topic.key)
     }
 
+    const onClick = (event?: MouseEvent) => {
+        onSupport?.()
+        if (modals) {
+            event?.preventDefault()
+            modals.openSupportWithMessage(resolveTopic())
+        }
+    }
+
     return {
         /** `undefined` when ModalsContext is present so `<LinkButton>` renders an in-app button instead of an external anchor. */
         href: modals ? undefined : SETUP_SUPPORT_FALLBACK_URL,
-        onClick: (event?: MouseEvent) => {
-            onSupport?.()
-            if (modals) {
-                event?.preventDefault()
-                modals.openSupportWithMessage(resolveTopic())
+        onClick,
+        /** for non-anchor buttons: opens in-app support when mounted, otherwise falls back via openExternalUrl */
+        open: () => {
+            onClick()
+            if (!modals) {
+                void openExternalUrl(SETUP_SUPPORT_FALLBACK_URL)
             }
         },
     }

@@ -9,6 +9,7 @@
 // responses were checked against production on 2026-04-16. That file is gone;
 // this registry replaced it.
 
+import { PEANUT_API_URL } from '@/constants/general.consts'
 import { FALLBACK_FEE_SCHEDULE } from '@/features/rates-fees/rates-fees.utils'
 import { OPEN_DIALOG, HOME_ADD_DRAWER_CHECKPOINT, type Fixture } from './types'
 import ATTENTION_POLICY from '@/features/attention/catalogue.generated.json'
@@ -29,6 +30,7 @@ import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_HUB_FIXTURES, VERIFICATION_S
 import { ADD_MONEY_VERIFICATION_FIXTURES } from './add-money-verification'
 import { VERIFICATION_ACCOUNTS_HREF, VERIFICATION_HREF } from '@/features/verification/verificationRoutes'
 import { HOME_VERIFICATION_FIXTURES } from './home-verification'
+import { KYC_GATE_FIXTURES } from './kyc-gate'
 import { INFORMATION_REQUEST_FIXTURES } from './information-requests'
 import { PARTNERS_FIXTURES } from './partners'
 import { ADDITIONAL_VERIFICATION_ROUTE, BRIDGE_HOSTED_SELFIE_PURPOSE } from '@/constants/kyc.consts'
@@ -42,6 +44,8 @@ import {
 import {
     REWARDS_SCREEN_DEFAULT,
     REWARDS_FIRST_FRIEND_REWARD,
+    REWARDS_FRIEND_OFFER_LOCKED,
+    REWARDS_FRIEND_OFFER_PROGRESS,
     REWARDS_FRIEND_STEP,
     REWARDS_ALL_STATES_REFUSED_UNSPENT,
     REWARDS_CIRCLE_BUSY,
@@ -52,6 +56,7 @@ import {
     REWARDS_NEW_INVITER,
     REWARDS_ONE_IN_REVIEW,
     REWARDS_PAYBACKS,
+    REWARDS_UX_CLARITY,
 } from '@/features/rewards/v3/__fixtures__/rewards'
 
 const ROUTES = {
@@ -1111,13 +1116,6 @@ const POINTS_TIER_2 = {
     pointsToNextTier: null,
 }
 
-const CASH_STATUS_EARNED = {
-    hasCashbackLeft: true,
-    lifetimeEarned: 25.5,
-    lifetimeBreakdown: { cashback: 10, inviterRewards: 10, withdrawPerks: 3, depositPerks: 2, other: 0.5 },
-    rewards: { pendingUsd: 5, lifetimeEarnedUsd: 25.5 },
-}
-
 const INVITES_ONE = {
     invitees: [
         {
@@ -1148,30 +1146,6 @@ const INVITES_ONE = {
         totalLifetimeEarnedUsd: 0.5,
         totalPendingUsd: 0,
     },
-}
-
-// A friend who never finished signup: no username and no name (TASK-24036).
-const INVITES_WITH_UNNAMED = {
-    invitees: [
-        ...INVITES_ONE.invitees,
-        {
-            inviteeId: 'fixture-invitee-unnamed',
-            username: null,
-            fullName: null,
-            avatarKey: null,
-            invitedAt: '2026-10-20T10:00:00.000Z',
-            kycStatus: null,
-            kycVerified: false,
-            directPoints: 0,
-            totalPoints: 0,
-            contributedPoints: 0,
-            hasInvitedOthers: false,
-            inviteesCount: 0,
-            showFullName: false,
-            lifetimeEarnedUsd: 0,
-        },
-    ],
-    summary: { ...INVITES_ONE.summary, pendingInvites: 1, totalInvites: 2 },
 }
 
 // an activated user who has seen the activation celebration, so nothing activation-gated opens over the screen
@@ -2731,7 +2705,7 @@ const ALICE_BETA_TESTER_BADGE = {
     name: 'Beta Tester',
     description: null,
     publicDescription: "They're in the lab with us. Early enough to be part of the experiment.",
-    iconUrl: '/badges/beta_tester.svg',
+    iconUrl: `${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`,
     isActive: true,
 }
 const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
@@ -2955,6 +2929,21 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
                 'POST /update-user': {
                     status: 409,
                     body: { code: 'EMAIL_ON_ACTIVE_ACCOUNT', message: 'Email already in use' },
+                },
+            },
+        }
+    ),
+    'setup-redesign-email-deleted': setupRedesign(
+        'email-filled',
+        '09 Email: a deleted account has the address; log in to restore it.',
+        {
+            rejects: {
+                'POST /update-user': {
+                    status: 409,
+                    body: {
+                        code: 'EMAIL_ON_DELETED_ACCOUNT',
+                        error: 'This email is already associated with another account',
+                    },
                 },
             },
         }
@@ -4064,6 +4053,59 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'home-card-rain-poa': {
+        route: '/home',
+        balance: '120',
+        about: 'Home: Rain card application asks for a proof of address via rain-hosted.',
+        responses: {
+            'GET /users/me': {
+                user: ACTIVATED_CELEBRATED_USER,
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                            reason: {
+                                code: 'proof_of_address',
+                                userMessage: 'We need a valid proof of address document.',
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'proof_of_address',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: {
+                            state: 'action_required',
+                            reason: 'proof_of_address',
+                            action: 'rain-hosted',
+                        },
+                    },
+                },
+            },
+            'GET /users/me/attention': {
+                catalogueVersion: ATTENTION_POLICY.catalogueVersion,
+                settings: ATTENTION_POLICY.settings,
+                catalogue: ATTENTION_POLICY.catalogue.map((row) => ({
+                    ...row,
+                    policy: { ...row.policy, interrupt: 'never' },
+                })),
+            },
+        },
+    },
     // TASK-25642: Bridge takes a selfie on its own page in place of the proof of address it asks for.
     'home-proof-of-address-or-selfie': {
         route: '/home',
@@ -4274,13 +4316,11 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     rewards: {
         route: '/rewards',
-        about: 'Points total, tier badge and invite list.',
+        about: 'Rewards balance, active season, invited friends, and reward history.',
         responses: {
-            'GET /points/cash-status': CASH_STATUS_EARNED,
-            'GET /points/invites': INVITES_ONE,
-            // the page reads GET /rewards to choose the old or new screen: with no answer it shows "Rewards did not load"
-            'GET /rewards': { ...REWARDS_SCREEN_DEFAULT, rewardsV3Screen: false },
+            'GET /rewards': REWARDS_SCREEN_DEFAULT,
         },
+        completeResponses: ['GET /rewards'],
     },
     // referral v3: names starting rewards-v3- open the new Rewards screen whatever GET /rewards says
     'rewards-v3-example': {
@@ -4530,6 +4570,122 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: { 'GET /rewards': REWARDS_CUTOVER_MOST_UNCLAIMED.after },
         completeResponses: ['GET /rewards'],
     },
+    'rewards-v3-ux-clarity': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 UX clarity: plain Earned so far, single-date Navidad season row, smart-sorted friends with one clean status line, pre-sweep and pre-season FriendSheet Option C states.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_UX_CLARITY,
+            'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
+        completeResponses: ['GET /rewards'],
+        fullPage: true,
+        views: [
+            {
+                id: 'rewards-v3-ux-friends',
+                name: 'Rewards UX: People invited unified smart-sorted list',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                expectSelector: '[data-testid="rewards-friend-maria_b"]',
+            },
+            {
+                id: 'rewards-v3-ux-sheet-locked',
+                name: 'Rewards UX: FriendSheet with $20 for $100 spent On the way + tooltip',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-ana_b'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+            {
+                id: 'rewards-v3-ux-sheet-share',
+                name: 'Rewards UX: FriendSheet with Share $10 offer CTA',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-tomas_ar'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+            {
+                id: 'rewards-v3-ux-sheet-presweep',
+                name: 'Rewards UX: FriendSheet synthetic pre-sweep On the way row',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                clickTestIds: ['rewards-friend-elena_mx'],
+                expectSelector: '[data-testid="rewards-friend-presweep"]',
+            },
+            {
+                id: 'rewards-v3-ux-sheet-ineligible',
+                name: 'Rewards UX: FriendSheet ineligible Callout (pre-season)',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                clickTestIds: ['rewards-friend-maria_b'],
+                expectSelector: '[data-testid="rewards-friend-ineligible"]',
+            },
+        ],
+    },
+    'rewards-v3-friend-offer': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invited friend on /rewards with bar-only $10 back progress card below the offer card.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
+            'GET /users/me': {
+                invitedBy: 'kush',
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-friend-offer-locked': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invited friend on /rewards after crossing $100 ($10 on the way with tooltip, ready tomorrow).',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,
+            'GET /users/me': {
+                invitedBy: 'kush',
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-friend-offer-home': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invited friend on /home with bar-only $10 back on first $100 CarouselCTA.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-friend-offer-home-locked': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invited friend on /home with $10 reward On the way badge + DS tooltip CarouselCTA.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+        },
+        completeResponses: ['GET /rewards'],
+    },
     // the rewards-v3- prefix turns the new rewards screen on for this capture
     'rewards-v3-invite-prompt': {
         capture: { expectSelector: INVITE_PROMPT_SELECTOR },
@@ -4607,19 +4763,6 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
         completeResponses: ['GET /rewards'],
-    },
-    'rewards-invites': {
-        route: '/rewards/invites',
-        about: 'Invite list with one verified friend.',
-        responses: {
-            'GET /points/invites': INVITES_ONE,
-            'GET /rewards': { ...REWARDS_SCREEN_DEFAULT, rewardsV3Screen: false },
-        },
-    },
-    'rewards-invites-unnamed': {
-        route: '/rewards/invites',
-        about: 'Invite list with a friend who never finished signup: no name, no profile link.',
-        responses: { 'GET /points/invites': INVITES_WITH_UNNAMED },
     },
     badges: {
         route: '/badges',
@@ -5134,6 +5277,33 @@ export const FIXTURES: Record<string, Fixture> = {
                 perk: AVENIA_QR_PERK,
             },
         }),
+    },
+    'pix-activity-long-name': {
+        route: '/history',
+        about: 'Pix rows in Activity, one sent to a name too long for the line: every Pix logo stays in the same column.',
+        responses: {
+            'GET /users/history': {
+                entries: [
+                    AVENIA_PAID_DEPOSIT,
+                    {
+                        ...aveniaSend('COMPLETED'),
+                        recipientAccount: {
+                            ...aveniaSend('COMPLETED').recipientAccount,
+                            fullName: 'MARIA APARECIDA DOS SANTOS OLIVEIRA FERREIRA',
+                        },
+                        extraData: {
+                            ...aveniaSend('COMPLETED').extraData,
+                            pixPayout: {
+                                ...aveniaSend('COMPLETED').extraData.pixPayout,
+                                holderName: 'Maria Aparecida dos Santos Oliveira Ferreira',
+                            },
+                        },
+                    },
+                    aveniaQrEntry('COMPLETED'),
+                ],
+                hasMore: false,
+            },
+        },
     },
     'pix-receipt-send': {
         route: `/history?tx=${AVENIA_SEND_ID}`,
@@ -6368,6 +6538,159 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /rain/cards': { status: { hasApplication: false }, cards: [], balance: null },
         },
     },
+    'card-requires-info-rain-poa': {
+        route: '/card',
+        capture: { expectSelector: '[data-testid="document-request"]' },
+        about: 'Card requires-info: Rain hosted proof of address upload.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                            reason: {
+                                code: 'proof_of_address',
+                                userMessage: 'We need a valid proof of address document.',
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'proof_of_address',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'proof_of_address', action: 'rain-hosted' },
+                    },
+                },
+            },
+            'GET /card': { isEligible: true, geoProhibited: false },
+            'GET /rain/cards': {
+                cardState: 'requires-info',
+                status: {
+                    hasApplication: true,
+                    railStatus: 'REQUIRES_INFORMATION',
+                    applicationStatus: 'needsInformation',
+                },
+                cards: [],
+                balance: null,
+            },
+        },
+    },
+    'card-requires-info-rain-additional-info': {
+        route: '/card',
+        capture: { expectSelector: '[data-testid="document-request"]' },
+        about: 'Card requires-info: Rain hosted additional information.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                            reason: {
+                                code: 'additional_information',
+                                userMessage: 'The card issuer needs a few more details.',
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'additional_information',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'additional_information', action: 'rain-hosted' },
+                    },
+                },
+            },
+            'GET /card': { isEligible: true, geoProhibited: false },
+            'GET /rain/cards': {
+                cardState: 'requires-info',
+                status: {
+                    hasApplication: true,
+                    railStatus: 'REQUIRES_INFORMATION',
+                    applicationStatus: 'needsInformation',
+                },
+                cards: [],
+                balance: null,
+            },
+        },
+    },
+    'card-requires-info-rain-tos': {
+        route: '/card',
+        capture: { expectSelector: '[data-testid="document-request"]' },
+        about: 'Card requires-info: Rain hosted card terms acceptance.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                            reason: {
+                                code: 'tos_not_accepted',
+                                userMessage: "Accept the card issuer's terms to continue.",
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'tos_not_accepted',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'tos_not_accepted', action: 'rain-hosted' },
+                    },
+                },
+            },
+            'GET /card': { isEligible: true, geoProhibited: false },
+            'GET /rain/cards': {
+                cardState: 'requires-info',
+                status: {
+                    hasApplication: true,
+                    railStatus: 'REQUIRES_INFORMATION',
+                    applicationStatus: 'tosNotAccepted',
+                },
+                cards: [],
+                balance: null,
+            },
+        },
+    },
     'card-application': {
         route: '/card',
         about: 'Public card application with unknown residence, no admission badge, and no card balance.',
@@ -6853,6 +7176,21 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     send: { route: '/send', about: 'Send: the method picker — link, contacts, bank or Mercado Pago.' },
     request: { route: '/request', about: 'Request money: amount entry.' },
+    'request-split-bill': {
+        route: '/request?bill=30&merchant=Corner%20Cafe',
+        about: 'Split this bill: the request opens at half the $30 bill, the 2 people stop of the slider (TASK-25900).',
+        capture: { expectSelector: '[data-testid="request-split"]' },
+    },
+    'request-split-bill-three': {
+        route: '/request?bill=30&amount=20&merchant=Corner%20Cafe',
+        about: 'Split this bill at the 3 people stop: $10 each, the request asks the two friends for $20.',
+        capture: { expectSelector: '[data-testid="request-split"]' },
+    },
+    'request-split-bill-typed': {
+        route: '/request?bill=30&amount=12&merchant=Corner%20Cafe',
+        about: 'Split this bill with an amount of its own: the slider sits between stops and names no group.',
+        capture: { expectSelector: '[data-testid="request-split"]' },
+    },
     'request-contact-blocked': {
         route: '/request?recipient=alice',
         about: 'Addressed request blocked for a user without a prior money transfer.',
@@ -6923,22 +7261,22 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'huge-rewards-cash': {
         route: '/rewards',
-        about: 'Points and cashback both at implausible totals.',
+        about: 'Rewards balance and earned total at implausible totals.',
         responses: {
-            'GET /points': RICH_POINTS,
-            'GET /points/cash-status': {
-                hasCashbackLeft: true,
-                lifetimeEarned: 1234567.89,
-                lifetimeBreakdown: {
-                    cashback: 1000000,
-                    inviterRewards: 200000,
-                    withdrawPerks: 30000,
-                    depositPerks: 4000,
-                    other: 567.89,
+            'GET /rewards': {
+                ...REWARDS_SCREEN_DEFAULT,
+                balance: {
+                    availableUsd: 98765.43,
+                    lockedUsd: 12345.67,
+                    inReviewUsd: 5432.1,
+                    nextExpiry: { amountUsd: 12345.67, expiresAt: '2027-03-05T12:00:00.000Z' },
                 },
-                rewards: { pendingUsd: 98765.43, lifetimeEarnedUsd: 1234567.89 },
+                earnedSoFarUsd: 1234567.89,
+                earnedBeforeUsd: 234567.89,
+                legacyEarnedUsd: 234567.89,
             },
         },
+        completeResponses: ['GET /rewards'],
     },
 
     // ---------------------------------------------------------------------
@@ -7165,11 +7503,6 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /points': { totalPoints: 0, directPoints: 0, transitivePoints: 0, currentTier: 0 },
         },
     },
-    'empty-invites': {
-        route: '/rewards/invites',
-        about: 'Nobody invited yet.',
-        responses: { 'GET /points/invites': { invitees: [], summary: { totalInvited: 0, totalPointsEarned: 0 } } },
-    },
     'empty-accounts': {
         route: '/withdraw',
         about: 'Withdraw with no saved bank account — the add-account path.',
@@ -7177,18 +7510,11 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'empty-rewards': {
         route: '/rewards',
-        about: 'Zero points, tier 0, no invites.',
+        about: 'Zero rewards balance, nothing earned, no invites.',
         responses: {
-            'GET /points': {
-                totalPoints: 0,
-                directPoints: 0,
-                transitivePoints: 0,
-                currentTier: 0,
-                nextTierThreshold: 100,
-                pointsToNextTier: 100,
-            },
-            'GET /points/invites': { invitees: [], summary: { totalInvited: 0, totalPointsEarned: 0 } },
+            'GET /rewards': REWARDS_NEW_INVITER,
         },
+        completeResponses: ['GET /rewards'],
     },
 
     // ---------------------------------------------------------------------
@@ -7433,7 +7759,7 @@ export const FIXTURES: Record<string, Fixture> = {
                             code: 'BUG_WHISPERER',
                             name: 'Bug Whisperer',
                             description: 'You found a real bug, reported it, and stayed. We owe you a beer.',
-                            iconUrl: '/badges/bug_whisperer.svg',
+                            iconUrl: `${PEANUT_API_URL}/badges/art/bug_whisperer.3cb3957b724b.svg`,
                             color: null,
                             earnedAt: '2026-08-30T12:00:00.000Z',
                             isVisible: true,
@@ -7999,8 +8325,9 @@ export const FIXTURES: Record<string, Fixture> = {
     // ---------------------------------------------------------------------
     'home-new-user': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '0',
-        about: 'New user, card offered: ID check not started, nothing received, the first payment offers QR or card (any country).',
+        about: 'New user in Brazil with card access. The first payment offers QR or card.',
         responses: {
             ...NO_TIMELINE_EXTRAS,
             'GET /users/me': {
@@ -8043,6 +8370,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'home-verified-unfunded-no-card': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '0',
         about: 'Verified, $0, card not offered for the residence: the first payment is QR only.',
         responses: {
@@ -8092,6 +8420,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'home-funded': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '50',
         about: 'Verified, funded by a bank top-up, card and Pix QR open: the first payment is next and opens the chooser.',
         responses: {
@@ -8123,6 +8452,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'home-funded-qr': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '50',
         about: 'Funded, no card for the residence, Pix QR pay open: the first payment opens the QR scanner.',
         responses: {
@@ -8204,6 +8534,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'home-card-application-pending': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '40',
         about: 'Verified, funded, card application in review: the payment row says to pay with the card or a QR.',
         responses: {
@@ -8245,6 +8576,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'home-card-info-failed': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '40',
         about: 'Verified and funded, but card eligibility failed to load: the payment row falls back to the QR answer.',
         fails: ['GET /card'],
@@ -8489,6 +8821,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'home-card-application-rejected': {
         route: '/home',
+        geoCountry: 'BR',
         balance: '40',
         about: 'Verified, funded, card application rejected: the payment row offers QR only, not the card.',
         responses: {
@@ -8549,9 +8882,11 @@ export const FIXTURES: Record<string, Fixture> = {
     'home-fully-restricted-resident': {
         route: '/home',
         balance: '0',
-        about: 'Unverified, residence closed to bank rails and the card: the checklist shows, and Verify starts the QR ID check.',
+        geoCountry: 'DE',
+        about: 'Outside QR countries with no bank or card access. Home skips the checklist and QR prompts.',
         responses: {
             ...NO_TIMELINE_EXTRAS,
+            'GET /users/deposit-accounts': { depositAccounts: [], claimable: [], unavailable: [] },
             'GET /card': { isEligible: false, geoProhibited: true },
             'GET /users/me': {
                 user: { badges: [], activationMilestone: 'registered', isActivated: false, firstPaymentAt: null },
@@ -8736,6 +9071,7 @@ export const FIXTURES: Record<string, Fixture> = {
     ...VERIFICATION_HUB_FIXTURES,
     ...ADD_MONEY_VERIFICATION_FIXTURES,
     ...HOME_VERIFICATION_FIXTURES,
+    ...KYC_GATE_FIXTURES,
     ...INFORMATION_REQUEST_FIXTURES,
     ...PARTNERS_FIXTURES,
     ...KYC_FEATURE_ACTIVATION_FIXTURES,

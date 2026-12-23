@@ -7,13 +7,13 @@
  * on the API activation (card spend or QR pay), and exists only for a user who
  * can make one; a user with neither card nor QR has three rows.
  */
+import { selectFirstPaymentRoute } from '@/features/attention/onboarding.generated'
 import {
     type OnboardingInput,
     type VerifyRowInput,
     canAlreadyTransact,
     holdsMoney,
     resolveOnboarding,
-    selectFirstPaymentRoute,
     verifyRowStatus,
 } from '@/utils/activation-step.utils'
 import type { RailCapability } from '@/types/capabilities'
@@ -53,6 +53,10 @@ describe('holdsMoney', () => {
 
     it('counts card collateral when the wallet is empty', () => {
         expect(holdsMoney(0n, { spendingPower: 2500 })).toBe(true)
+    })
+
+    it('counts a top-up on its way from the wallet to the card', () => {
+        expect(holdsMoney(0n, { spendingPower: 0, inTransitToCollateralCents: 2500 })).toBe(true)
     })
 })
 

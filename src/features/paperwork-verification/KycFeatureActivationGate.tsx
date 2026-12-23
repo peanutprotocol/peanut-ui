@@ -47,7 +47,7 @@ export function KycFeatureActivationGate({
     const onBack = useSafeBack('/home')
     if (activation.allowed) return <>{children}</>
     if (degraded) return <VerificationOutage onBack={onBack} />
-    if (!activation.userReady) return <Loading variant="mascot" />
+    if (!activation.userReady || activation.planProbing) return <Loading variant="mascot" />
     if (feature === 'bank' && !activation.result && !activation.selectedStatus && !activation.reverification) {
         // terms owed: the drawer over the page; a dismiss goes back, or Home with no history (useSafeBack)
         if (activation.bridgeTerms)
@@ -86,6 +86,7 @@ export function KycFeatureActivationGate({
             feature={feature}
             result={activation.result}
             reverification={activation.reverification}
+            onReverificationResolved={activation.clearReverification}
             accountCurrency={selectedCurrency ?? (activation.arsProvisioning ? 'ARS' : undefined)}
             accountStatus={activation.selectedStatus}
             isLoading={activation.isLoading}

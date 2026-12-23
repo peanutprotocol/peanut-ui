@@ -15,6 +15,7 @@ const EXCLUDED_ROUTE_PREFIXES = [
     'app/es-419/',
     'app/es-ar/',
     'app/pt-br/',
+    'app/zh-hans/',
     'app/lp/',
     'app/careers/',
     'app/m/',

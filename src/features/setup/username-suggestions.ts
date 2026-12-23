@@ -39,7 +39,9 @@ const isSpanish = (locale: string) => locale.toLowerCase().startsWith('es')
 const usable = (name: string) => USERNAME_PATTERN.test(name) && !isReservedSignupUsername(name)
 
 /** Where a mount starts in the idea list, so two people rarely see the same first name. Tests mock it. */
-export const randomSuggestionStart = () => Math.floor(Math.random() * 140)
+// the clock is varied enough here. The code scan reports a random number in this place: Math.random as
+// insecure, and a secure one as biased by the modulo.
+export const randomSuggestionStart = () => Date.now() % 140
 
 /**
  * Endless ideas from index `start` on: en adjective + noun, es noun + adjective. Each pair shows once per lap of

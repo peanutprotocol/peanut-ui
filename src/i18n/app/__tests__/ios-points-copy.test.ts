@@ -9,15 +9,18 @@ import { loadMessages } from '../messages'
 import en from '../messages/en.json'
 import es419 from '../messages/es-419.json'
 import ptBR from '../messages/pt-BR.json'
+import zhHans from '../messages/zh-Hans.json'
 
 type Node = { [key: string]: Node | string }
 
-const LOCALES: AppLocale[] = ['en', 'es-419', 'es-AR', 'pt-BR']
+const LOCALES: AppLocale[] = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
 
-const POINTS = /\b(points?|puntos?|pontos?)\b/i
-const EARNING = /\b(points?|puntos?|pontos?|earn\w*|gan\w*|rewards?|recompensas?|cashback)\b|\$/i
+const POINTS = /积分|\b(points?|puntos?|pontos?)\b/i
+const EARNING =
+    /积分|奖励|返现|赚取|美元|\b(points?|puntos?|pontos?|earn\w*|gan\w*|rewards?|recompensas?|cashback)\b|\$/i
 const INVITES = new RegExp(
     [
+        '邀请|好友|朋友|推荐人|分享你的链接',
         'invit',
         'convid',
         'convit',
@@ -36,7 +39,7 @@ const INVITES = new RegExp(
     ].join('|'),
     'i'
 )
-const DOLLARS = /\$|\b(usd|dollars?|d[oó]lar(es)?)\b/i
+const DOLLARS = /美元|\$|\b(usd|dollars?|d[oó]lar(es)?)\b/i
 
 /** strings that match the patterns without tying earning to invites, each with its reason */
 const ALLOWED = new Map<string, string>([['badges.emptyDescription', 'earning badges, not points or money']])
@@ -81,6 +84,7 @@ describe('the checks catch the strings this rule removed', () => {
         'You earned ${amount}! Invite friends to earn even more.',
         'Invite friends to earn even more.',
         'Invite friends & earn',
+        '邀请好友赚取积分',
         'Invitá amigos y ganá',
         'Convide amigos e ganhe',
     ])('flags "%s"', (text) => {
@@ -88,6 +92,7 @@ describe('the checks catch the strings this rule removed', () => {
     })
 
     it('flags points next to dollars', () => {
+        expect(pointsAsDollars('100 积分相当于 1 美元')).toBe(true)
         expect(pointsAsDollars('Earn 100 points, worth $1')).toBe(true)
         expect(pointsAsDollars('Ganá 100 puntos, o sea 1 dólar')).toBe(true)
     })
@@ -112,8 +117,8 @@ describe('what ios renders', () => {
 
     it('reads the ios override, not the base string, where one exists', async () => {
         const strings = new Map(await iosStrings('en'))
-        expect(strings.get('rewards.earnWhenFriendsUse')).toBe('You get points for doing cool things on Peanut.')
-        expect(strings.has('rewards.iosCopy.earnWhenFriendsUse')).toBe(false)
+        expect(strings.get('setupRedesign.invite.desc')).toBe('Enter their username.')
+        expect(strings.has('setupRedesign.iosCopy.invite.desc')).toBe(false)
     })
 })
 
@@ -122,14 +127,7 @@ describe('what ios renders', () => {
  * above misses them because they name no invite or friend, so every one carries a neutral ios twin
  * with no reward, money or points word at all (review A10, guideline 3.1.5)
  */
-const INVITE_SURFACE_KEYS = [
-    'setupRedesign.invite.desc',
-    'rewards.friendsEarnedYou',
-    'home.carousel.invite.title',
-    'home.carousel.invite.description',
-    'home.carousel.latamInvite.title',
-    'home.carousel.latamInvite.description',
-]
+const INVITE_SURFACE_KEYS = ['setupRedesign.invite.desc']
 
 /** the twin key for `ns.key`: the closest namespace above it that holds an iosCopy block owns it */
 const twinOf = (catalog: Node, key: string): string | undefined => {
@@ -149,6 +147,7 @@ describe('invite surfaces on ios', () => {
         ['en', en],
         ['es-419', es419],
         ['pt-BR', ptBR],
+        ['zh-Hans', zhHans],
     ] as const)('%s has its own ios twin for every invite-surface key', (_, catalog) => {
         const missing = INVITE_SURFACE_KEYS.filter((key) => twinOf(catalog as unknown as Node, key) === undefined)
         expect(missing).toEqual([])

@@ -22,6 +22,7 @@ export interface OnboardingInput {
     holdsMoney: boolean | null | undefined
     firstPaymentRoute: FirstPaymentRoute
     cardHeld: boolean
+    bankingUnavailable?: boolean
 }
 export function verifyRowStatus(input: VerifyRowInput): VerifyRowStatus {
     if (input.status === 'verified' || input.canTransact) return 'done'
@@ -35,11 +36,13 @@ export function resolveOnboarding(input: OnboardingInput): OnboardingState | nul
 export function resolveOnboarding(input: OnboardingInput): OnboardingState | null {
     const verify = verifyRowStatus(input.identity)
     const funded = input.isActivated || input.milestone === 'funded' || input.milestone === 'activated'
-    if (!funded && input.holdsMoney == null) return null
+    // With no useful setup step, the checklist can finish even before a balance is known.
+    const skipChecklist = input.bankingUnavailable && input.firstPaymentRoute === 'none'
+    if (!skipChecklist && !funded && input.holdsMoney == null) return null
     const addMoneyDone = funded || !!input.holdsMoney
     const firstPaymentDone = input.isActivated
     let step: OnboardingState['step']
-    if (firstPaymentDone) step = 'completed'
+    if (firstPaymentDone || skipChecklist) step = 'completed'
     else if (verify === 'todo' || verify === 'action_required' || verify === 'failed') step = 'verify'
     else if (!addMoneyDone) step = 'add_money'
     else if (input.firstPaymentRoute !== 'none') step = 'first_payment'
@@ -54,14 +57,46 @@ export function resolveOnboarding(input: OnboardingInput): OnboardingState | nul
     }
 }
 
+const QR_PROMOTED_COUNTRIES: ReadonlySet<string> = new Set(['AR', 'BR'])
+
+export function qrRelevant(residence?: string | null, geoCountry?: string | null, explicitQrChoice?: boolean): boolean {
+    return (
+        !!explicitQrChoice || QR_PROMOTED_COUNTRIES.has(residence ?? '') || QR_PROMOTED_COUNTRIES.has(geoCountry ?? '')
+    )
+}
+
+export function bankingUnavailable(
+    restricted: boolean,
+    bankState: string | undefined,
+    rails: readonly { channel: string; status: string }[]
+): boolean {
+    return (
+        (restricted || bankState === 'refused') &&
+        !rails.some((rail) => rail.channel === 'bank' && rail.status === 'enabled')
+    )
+}
+
+export function selectFirstPaymentRoute({
+    canSpendViaCard,
+    canPayQr,
+}: {
+    canSpendViaCard: boolean | undefined
+    canPayQr: boolean | undefined
+}): FirstPaymentRoute {
+    if (canSpendViaCard === undefined || canPayQr === undefined) return 'pending'
+    if (canSpendViaCard) return canPayQr ? 'card_qr' : 'card'
+    return canPayQr ? 'qr' : 'none'
+}
+
 export interface PathCapabilities {
-    features: { card: { state: string }; qr: { state: string; action?: string; reason?: string } }
+    features: { card: { state: string; offered?: boolean }; qr: { state: string; action?: string; reason?: string } }
     rails: Array<{ channel: string; status: string; operations?: { pay?: string } }>
     nextActions: Array<{ key: string; kind: string }>
 }
 export function routeFromCapabilities(
     capabilities: PathCapabilities | null,
-    cardPromotionDisabled?: boolean
+    cardPromotionDisabled?: boolean,
+    home?: { residence: string | null; cardRestricted: boolean; explicitQrChoice?: boolean }
 ): {
     route: FirstPaymentRoute
     cardHeld: boolean
@@ -74,7 +109,8 @@ export function routeFromCapabilities(
     const cardHeld = cardRails.some((rail) => rail.status === 'enabled' || rail.status === 'pending')
     const canTransact = capabilities.rails.some((rail) => rail.status === 'enabled')
     const issued = cardRails.some((rail) => rail.operations?.pay === 'enabled')
-    const cardUnavailable = capabilities.features.card.state === 'refused' && !issued && !cardHeld
+    const cardUnavailable =
+        !issued && (home?.cardRestricted || (capabilities.features.card.state === 'refused' && !cardHeld))
     const canSpendViaCard =
         cardPromotionDisabled === true || cardUnavailable
             ? false
@@ -88,16 +124,10 @@ export function routeFromCapabilities(
         canPayQr = qr.reason !== 'identity_region_restricted' && qrAction?.kind === 'restart-identity'
     else if (qr.state === 'action_required') canPayQr = qr.action === 'verify' || qrAction?.kind !== 'provide-email'
     else if (['on', 'ready', 'setting_up', 'pending'].includes(qr.state)) canPayQr = true
-    const route: FirstPaymentRoute =
-        canSpendViaCard === undefined || canPayQr === undefined
-            ? 'pending'
-            : canSpendViaCard
-              ? canPayQr
-                  ? 'card_qr'
-                  : 'card'
-              : canPayQr
-                ? 'qr'
-                : 'none'
+    const route = selectFirstPaymentRoute({
+        canSpendViaCard,
+        canPayQr: home && !qrRelevant(home.residence, undefined, home.explicitQrChoice) ? false : canPayQr,
+    })
     return { route, cardHeld, canTransact, canSpendViaCard, canPayQr }
 }
 

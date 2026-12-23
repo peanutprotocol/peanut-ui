@@ -69,18 +69,29 @@ function inShowCooldown(ask: AttentionAsk, entry: LedgerEntry | undefined, state
     return state.now - last < ask.showCooldownDays * DAY_MS
 }
 
+/** Off Home, Home-only asks (and zone-only asks) cannot open or anchor, so they never hold off-Home interrupts. */
+const activeOnRoute = (other: AttentionAsk, state: JourneyState, session: Session): boolean =>
+    session.route === 'home' ||
+    (other.surfaces.includes('interrupt') &&
+        (other.policy.routes ?? 'home') === 'any' &&
+        (!other.policy.surfaceWhen?.interrupt || other.policy.surfaceWhen.interrupt(state)))
+
 /**
- * Every ask that outranks this one has settled, or the deadline passed. Rank counts too:
- * a fast arrival check must not open before the terms because consent status is slower.
+ * Every ask that outranks this one and can act on this route has settled, or the deadline passed.
+ * Rank counts too: a fast arrival check must not open before the terms because consent status is slower.
  */
 function higherPrioritySettled(
     ask: AttentionAsk,
     asks: readonly AttentionAsk[],
     verdicts: Partial<Record<AskId, Verdict>>,
+    state: JourneyState,
     session: Session
 ): boolean {
     if (session.settleDeadlinePassed) return true
-    return !asks.some((other) => byPriority(other, ask) < 0 && verdicts[other.id] === 'unknown')
+    return !asks.some(
+        (other) =>
+            byPriority(other, ask) < 0 && verdicts[other.id] === 'unknown' && activeOnRoute(other, state, session)
+    )
 }
 
 function lastInterruptOfTier(tier: Tier, asks: readonly AttentionAsk[], ledger: Ledger): number | null {
@@ -109,7 +120,7 @@ function interruptRefusal(
     const routes = ask.policy.routes ?? 'home'
     if (routes === 'home' && session.route !== 'home') return 'route'
     if ((ask.policy.minSessions ?? 0) > session.count) return 'too early'
-    if (!higherPrioritySettled(ask, asks, verdicts, session)) return 'higher priority unsettled'
+    if (!higherPrioritySettled(ask, asks, verdicts, state, session)) return 'higher priority unsettled'
     const shownT1 = session.interruptsThisSession.some((id) => asks.find((a) => a.id === id)?.tier === 1)
     switch (budgetOf(ask)) {
         case 'always':

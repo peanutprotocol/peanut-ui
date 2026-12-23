@@ -10,9 +10,19 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { DocumentRequestState } from '@/components/Kyc/DocumentRequestState'
+import { CardTermsCard } from '@/components/Card/CardTermsCard'
 import { useKycControl } from '@/features/paperwork-verification/analytics'
 import type { IdCheckGate } from '@/features/verification/idCheckStage'
 import type { CardHoldReason } from '@/services/rain'
+import type { RainHostedRemediationKind } from '@/utils/bridge-tasks.utils'
+
+export interface RainHostedStatus {
+    kind: RainHostedRemediationKind
+    onStart: () => void
+    isStarting?: boolean
+    isSettling?: boolean
+    stillPendingAfterReturn?: boolean
+}
 
 type Variant =
     | 'pending'
@@ -40,9 +50,14 @@ interface Props {
      *  the Sumsub upload flow — rendered as the primary CTA so users fix it
      *  themselves instead of messaging support. */
     onUploadProofOfAddress?: () => void
-    /** When the rail carries a `rain-hosted` action (identity document rejected),
-     *  this opens Rain's card-member portal to re-upload — the primary CTA so
-     *  users fix it themselves instead of hitting the contact-support dead end. */
+    /** When the rail carries a `rain-hosted` action (proof of address, identity,
+     *  additional information, or card terms), opens Rain's card-member portal
+     *  and tracks the 60s return settle window. */
+    rainHosted?: RainHostedStatus
+    /** Selects the US vs international card terms documents on the Rain ToS prompt. */
+    isUsCardResident?: boolean
+    /** When the rail carries an identity restart or plan-refusal reupload,
+     *  starts the identity check as the primary CTA. */
     onUploadIdentity?: () => void
     informationActions?: Array<{ key: string; kind: InformationKind; label: string; onClick: () => void }>
     /** Inline failure from starting the upload (a silent primary CTA on a
@@ -84,7 +99,7 @@ const AWAITING_DOCUMENT_REVIEW: ReadonlySet<string> = new Set([
 ])
 
 export type InformationKind = 'taxId' | 'birthDate'
-type SelfServeKind = 'proofOfAddress' | 'identity' | InformationKind
+type SelfServeKind = RainHostedRemediationKind | InformationKind
 
 interface SelfServeAction {
     kind: SelfServeKind
@@ -95,6 +110,8 @@ interface SelfServeAction {
 const SELF_SERVE_CONTROLS = {
     proofOfAddress: 'upload_proof_of_address',
     identity: 'upload_identity',
+    additionalInfo: 'rain_hosted_additional_info',
+    tos: 'rain_hosted_tos',
     taxId: 'tax_id',
     birthDate: 'birth_date',
 } as const satisfies Record<SelfServeKind, string>
@@ -103,6 +120,8 @@ const SELF_SERVE_CONTROLS = {
 const REQUIRES_INFO_BODY_KEYS = {
     proofOfAddress: 'status.requiresInfoProofOfAddressBody',
     identity: 'status.requiresInfoIdentityBody',
+    additionalInfo: 'status.requiresInfoAdditionalInfoBody',
+    tos: 'status.requiresInfoTosBody',
     taxId: 'status.requiresInfoTaxIdBody',
     birthDate: 'status.requiresInfoBirthDateBody',
 } as const satisfies Record<SelfServeKind, string>
@@ -125,6 +144,8 @@ const ApplicationStatusScreen: FC<Props> = ({
     reasonCode,
     onContactSupport,
     onUploadProofOfAddress,
+    rainHosted,
+    isUsCardResident = false,
     onUploadIdentity,
     informationActions = [],
     uploadError,
@@ -146,18 +167,47 @@ const ApplicationStatusScreen: FC<Props> = ({
     const t = useTranslations('card')
     const tCommon = useTranslations('common')
     const tIdentity = useTranslations('identity')
+    const tKyc = useTranslations('kyc')
     const tRoot = useTranslations()
     const copyKeys = COPY_KEYS[variant]
     const reasonKey = reasonCodeKey(reasonCode)
     const reasonText = reasonKey ? tIdentity(reasonKey) : reasonMessage
     // One fix at a time: if the rail ever carries several, the next shows once this one is done.
     let selfServeAction: SelfServeAction | undefined
+    let hostedBusy = false
+    let hostedNotice: { priority: 'info' | 'attention'; text: string; testId: string } | undefined
     if (SUPPORT_VARIANTS.has(variant)) {
         if (onUploadProofOfAddress) {
             selfServeAction = {
                 kind: 'proofOfAddress',
                 label: t('uploadProofOfAddress'),
                 onClick: onUploadProofOfAddress,
+            }
+        } else if (rainHosted) {
+            const hostedLabel =
+                rainHosted.kind === 'proofOfAddress'
+                    ? t('uploadProofOfAddress')
+                    : rainHosted.kind === 'additionalInfo' || rainHosted.kind === 'tos'
+                      ? tCommon('continue')
+                      : t('uploadIdentityDocuments')
+            selfServeAction = {
+                kind: rainHosted.kind,
+                label: hostedLabel,
+                onClick: rainHosted.onStart,
+            }
+            hostedBusy = Boolean(rainHosted.isStarting || rainHosted.isSettling)
+            if (rainHosted.isSettling) {
+                hostedNotice = {
+                    priority: 'info',
+                    text: tKyc('hostedPrep.checking'),
+                    testId: 'hosted-settling',
+                }
+            } else if (rainHosted.stillPendingAfterReturn) {
+                hostedNotice = {
+                    priority: 'attention',
+                    text: t('status.hostedStillPending'),
+                    testId: 'hosted-still-pending',
+                }
             }
         } else if (onUploadIdentity) {
             selfServeAction = { kind: 'identity', label: t('uploadIdentityDocuments'), onClick: onUploadIdentity }
@@ -190,19 +240,40 @@ const ApplicationStatusScreen: FC<Props> = ({
                 : reasonCode && AWAITING_DOCUMENT_REVIEW.has(reasonCode)
                   ? 'status.requiresInfoWaitBody'
                   : copyKeys.body
-    // A document Rain asks for gets the one document-request look the Add money screens share.
+    // A document or hosted step Rain asks for gets the one provider-request look the Add money screens share.
     if (
         variant === 'requires-info' &&
-        (selfServeAction?.kind === 'proofOfAddress' || selfServeAction?.kind === 'identity')
-    )
+        (selfServeAction?.kind === 'proofOfAddress' ||
+            selfServeAction?.kind === 'identity' ||
+            selfServeAction?.kind === 'additionalInfo' ||
+            selfServeAction?.kind === 'tos')
+    ) {
+        const requestTitle =
+            selfServeAction.kind === 'additionalInfo'
+                ? t(copyKeys.title)
+                : selfServeAction.kind === 'tos'
+                  ? t('terms.title')
+                  : undefined
+        const requestIcon =
+            selfServeAction.kind === 'proofOfAddress' || selfServeAction.kind === 'identity' ? 'upload-cloud' : null
         return (
             <PageStack>
                 <NavHeader title={t('navAddCard')} onPrev={handleBack} />
                 <PageStack.Center>
                     <DocumentRequestState
+                        icon={selfServeAction.kind === 'tos' ? 'badge' : 'user-id'}
+                        title={requestTitle}
                         reason={reasonText}
                         body={t(bodyKey)}
+                        content={
+                            selfServeAction.kind === 'tos' ? (
+                                <CardTermsCard isUsResident={isUsCardResident} />
+                            ) : undefined
+                        }
                         ctaLabel={selfServeAction.label}
+                        ctaIcon={requestIcon}
+                        ctaLoading={hostedBusy}
+                        notice={hostedNotice}
                         onCta={selfServeAction.onClick}
                         error={uploadError}
                         onContactSupport={onContactSupport}
@@ -210,6 +281,7 @@ const ApplicationStatusScreen: FC<Props> = ({
                 </PageStack.Center>
             </PageStack>
         )
+    }
     if (variant === 'setup-hold') {
         const isReview = bodyKey === 'status.setupHoldReviewBody'
         return (
@@ -301,10 +373,21 @@ const ApplicationStatusScreen: FC<Props> = ({
                                 {t('status.geoBlockedPolicyLink')}
                             </LinkButton>
                         )}
+                        {hostedNotice && (
+                            <Callout
+                                priority={hostedNotice.priority}
+                                className="w-full text-left"
+                                data-testid={hostedNotice.testId}
+                            >
+                                {hostedNotice.text}
+                            </Callout>
+                        )}
                         {selfServeAction && (
                             <Button
                                 variant="primary"
                                 className="w-full"
+                                loading={hostedBusy}
+                                disabled={hostedBusy}
                                 onClick={() => {
                                     track(SELF_SERVE_CONTROLS[selfServeAction.kind], 'tap')
                                     selfServeAction.onClick()

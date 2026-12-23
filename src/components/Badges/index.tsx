@@ -18,17 +18,16 @@ import { useAuth } from '@/context/authContext'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { getBadgeCatalog, type BadgeUnlockRequirement } from '@/services/badges'
 import { pointsApi } from '@/services/points'
+import { formatAmountNumber } from '@/utils/currency'
 import { twMerge } from '@/utils/tw'
 import { BadgeDetailDrawer } from './BadgeDetailDrawer'
 import { BadgeImage } from './BadgeImage'
 import { BadgeMysteryTile } from './BadgeMysteryTile'
 import { buildBadgeCollection, type BadgeView } from './badge.types'
-import { getBadgeIcon } from './badge.utils'
-import { useBadgeCopy } from './useBadgeCopy'
+import { getBadgeDescription, getBadgeDisplayName, getBadgeIcon } from './badge.utils'
 
 export const Badges = () => {
     const t = useTranslations('badges')
-    const badgeCopy = useBadgeCopy()
     const locale = useLocale()
     const onBack = useSafeBack('/settings')
     const { user: authUser, fetchUser } = useAuth()
@@ -58,16 +57,13 @@ export const Badges = () => {
 
     const badges = useMemo(
         () =>
-            buildBadgeCollection(displayableBadges(authUser?.user?.badges || []), catalog.data || []).map((badge) => {
-                const copy = badgeCopy(badge.code, badge.name, badge.description)
-                return {
-                    ...badge,
-                    name: copy.name,
-                    description: copy.description || '',
-                    logo: getBadgeIcon(badge.code, badge.iconUrl),
-                }
-            }),
-        [authUser?.user?.badges, badgeCopy, catalog.data]
+            buildBadgeCollection(displayableBadges(authUser?.user?.badges || []), catalog.data || []).map((badge) => ({
+                ...badge,
+                name: getBadgeDisplayName(badge.code, badge.name),
+                description: getBadgeDescription(badge.description) || '',
+                logo: getBadgeIcon(badge.code, badge.iconUrl),
+            })),
+        [authUser?.user?.badges, catalog.data]
     )
 
     const unlockText = (unlock?: BadgeUnlockRequirement) => {
@@ -82,7 +78,10 @@ export const Badges = () => {
             case 'card_purchase':
                 return t('unlock.cardPurchase')
             case 'card_spend':
-                return t('unlock.cardSpend', { targetUsd: unlock.targetUsd })
+                return t('unlock.cardSpend', {
+                    // es-419 copy groups with a period (10.000); Intl's own es-419 uses a comma
+                    amount: formatAmountNumber(unlock.targetUsd, 2, 2, locale === 'es-419' ? 'es-AR' : locale),
+                })
             case 'ens_payment':
                 return t('unlock.ensPayment')
             case 'campaign':

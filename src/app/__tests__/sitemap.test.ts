@@ -3,7 +3,7 @@ import { getIndexablePages } from '@/lib/seo/url-inventory'
 import redirects from '../../../redirects.json'
 import { STAR_LP_ROUTES } from '@/components/Marketing/StarLp/starLp.consts'
 import { MERCHANT_SLUGS } from '@/data/merchants'
-import { SUPPORTED_LOCALES } from '@/i18n/types'
+import { FULL_SITE_LOCALES, SUPPORTED_LOCALES } from '@/i18n/types'
 import { availableSingletonLocales } from '@/lib/content'
 import { isGoneMarketingPath } from '@/constants/gone-routes.consts'
 
@@ -29,7 +29,7 @@ describe('public sitemap', () => {
         const paths = (await sitemap()).map(({ url }) => new URL(url).pathname)
         for (const path of [
             ...Object.values(STAR_LP_ROUTES),
-            ...SUPPORTED_LOCALES.map((locale) => `/${locale}/status`),
+            ...FULL_SITE_LOCALES.map((locale) => `/${locale}/status`),
         ]) {
             expect(paths.filter((entry) => entry === path)).toEqual([path])
         }
@@ -51,7 +51,7 @@ describe('public sitemap', () => {
         expect(paths.filter((path) => path.startsWith('/m/')).sort()).toEqual(
             MERCHANT_SLUGS.map((slug) => `/m/${slug}`).sort()
         )
-        expect(paths.filter((path) => /^\/(en|es-419|es-ar|pt-br)\/m\//.test(path))).toEqual([])
+        expect(paths.filter((path) => /^\/(en|es-419|es-ar|pt-br|zh-hans)\/m\//.test(path))).toEqual([])
     })
 
     it('omits retired URLs while retaining their published canonical destinations', async () => {
@@ -65,7 +65,7 @@ describe('public sitemap', () => {
 
         const replacementPaths = new Set(
             permanentRedirects
-                .filter(({ source }) => /^\/(en|es-419|es-ar|pt-br)\//.test(source))
+                .filter(({ source }) => /^\/(en|es-419|es-ar|pt-br|zh-hans)\//.test(source))
                 .map(({ destination }) => destination)
         )
         expect(replacementPaths.size).toBeGreaterThan(0)

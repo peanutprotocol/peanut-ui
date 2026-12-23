@@ -1,3 +1,4 @@
+import type { KycGate } from '@/features/paperwork-verification/kycGate'
 import type { AttentionLedgerEntry } from '@/utils/general.utils'
 import type { SignupPreferences } from '@/types/signup-preferences'
 import { type UserCapabilities, type IdentityVerification, type SignupIntents } from '@/types/capabilities'
@@ -287,6 +288,8 @@ export interface IUserProfile {
     // user declared at signup. Read via useResidenceRestrictions(). Advisory
     // offer-shaping only: hides bank/card surfaces the user could never use.
     residenceRestrictions?: { banking: boolean; card: boolean }
+    // The gate before the first ID check (kycGate.ts). Read via useKycGate(). Absent (older api) reads as off.
+    kycDepositGate?: KycGate
     // The deposit-accounts rollout as the claim route decides it, from
     // `app.configurations`. Read via useDepositAccountsEnabled(). Optional for
     // the window before that API lands; absent reads as off.

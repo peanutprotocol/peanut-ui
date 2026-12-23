@@ -6,8 +6,14 @@ import Card from '../Global/Card'
 import { DataRow } from '../0_Bruddle/DataRow'
 import ShareButton from '../Global/ShareButton'
 import { BadgeDetailDrawer } from './BadgeDetailDrawer'
-import { captureBadgeShare, getBadgeIcon, getBadgeShareLink, getBadgeShareText } from './badge.utils'
-import { useBadgeCopy } from './useBadgeCopy'
+import {
+    captureBadgeShare,
+    getBadgeDescription,
+    getBadgeDisplayName,
+    getBadgeIcon,
+    getBadgeShareLink,
+    getBadgeShareText,
+} from './badge.utils'
 import { useBadgeShareImpression } from './useBadgeShareImpression'
 import { REFERRAL_SOURCES } from '@/constants/analytics.consts'
 import { useAuth } from '@/context/authContext'
@@ -33,7 +39,6 @@ export const BadgeStatusDrawer = ({ isOpen, onClose, badge }: BadgeStatusDrawerP
     const locale = useLocale()
     const format = useFormatter()
     const { user: authUser } = useAuth()
-    const badgeCopy = useBadgeCopy()
     const [isDetailOpen, setIsDetailOpen] = useState(false)
     const username = authUser?.user.username
     const earnedAt = badge.earnedAt ? new Date(badge.earnedAt) : undefined
@@ -48,7 +53,8 @@ export const BadgeStatusDrawer = ({ isOpen, onClose, badge }: BadgeStatusDrawerP
                   hour12: false,
               })
             : undefined
-    const { name: displayName, description: displayDescription } = badgeCopy(badge.code, badge.name, badge.description)
+    const displayName = getBadgeDisplayName(badge.code, badge.name)
+    const displayDescription = getBadgeDescription(badge.description)
     const displayIcon = getBadgeIcon(badge.code, badge.iconUrl)
 
     // the sharer's own invite link, so a guest signup credits them

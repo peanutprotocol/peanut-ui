@@ -7,6 +7,7 @@ import {
     PEANUT_WALLET_TOKEN_DECIMALS,
     PEANUT_WALLET_TOKEN_SYMBOL,
 } from '@/constants/zerodev.consts'
+import { PEANUT_API_URL } from '@/constants/general.consts'
 // Type-only: importing the enum values would cause a runtime import cycle.
 import type { HistoryEntry } from '@/utils/history.utils'
 import type { AccountType, Contact, IUserProfile, UserLimitsResponse } from '@/interfaces/interfaces'
@@ -233,30 +234,29 @@ export const DEMO_USER: IUserProfile = {
         showFullName: false,
         createdAt: DEMO_CREATED_AT,
         accounts: [],
-        // Codes must match the FE badge catalog (components/Badges/badge.utils.ts)
-        // so icons/descriptions resolve; otherwise the badges screen is empty.
+        // badge copy and art urls come from the api catalog
         badges: [
             {
                 code: 'BETA_TESTER',
                 name: 'Beta Tester',
-                description: null,
-                iconUrl: null,
+                description: 'You were in the lab with us early enough to be part of the experiment.',
+                iconUrl: `${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`,
                 color: null,
                 earnedAt: DEMO_CREATED_AT,
             },
             {
                 code: 'OG_2025_10_12',
                 name: 'OG',
-                description: null,
-                iconUrl: null,
+                description: 'You were here before it was cool.',
+                iconUrl: `${PEANUT_API_URL}/badges/art/og_v1.83d7265fb5b5.svg`,
                 color: null,
                 earnedAt: DEMO_CREATED_AT,
             },
             {
                 code: 'PRODUCT_HUNT',
                 name: 'Product Hunt',
-                description: null,
-                iconUrl: null,
+                description: 'You upvoted Peanut on Product Hunt before it was cool.',
+                iconUrl: `${PEANUT_API_URL}/badges/art/product_hunt.886a42718528.svg`,
                 color: null,
                 earnedAt: DEMO_CREATED_AT,
             },

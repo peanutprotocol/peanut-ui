@@ -23,6 +23,7 @@ const STRINGS: Record<Locale, { text: string; cta: string }> = {
     'es-419': { text: 'Si prefieres ver esta página en español,', cta: '¡haz clic aquí!' },
     'es-ar': { text: 'Si preferís ver esta página en español,', cta: '¡hacé clic acá!' },
     'pt-br': { text: 'Se você prefere ver esta página em português,', cta: 'clique aqui!' },
+    'zh-hans': { text: '想用简体中文查看此页，', cta: '请点这里' },
 }
 
 // Banner is switched off: first-visit language now comes from the proxy's

@@ -235,6 +235,7 @@ const mockPixApi = {
     previewPayment: jest.fn(),
     openPayment: jest.fn(),
     reportPaymentFunding: jest.fn(),
+    cancelPayment: jest.fn(() => Promise.resolve({ status: 'CANCELLED', cancelled: true })),
     readPayment: jest.fn(),
 }
 jest.mock('@/services/pix', () => ({ pixApi: mockPixApi }))

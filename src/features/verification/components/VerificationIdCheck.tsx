@@ -6,13 +6,17 @@ import { Section } from '@/components/0_Bruddle/Section'
 import Card from '@/components/Global/Card'
 import { KycStatusDrawer } from '@/components/Kyc/KycStatusDrawer'
 import { SumsubKycModals } from '@/components/Kyc/SumsubKycModals'
+import { useOptionalAuth } from '@/context/authContext'
 import { useModalsContext } from '@/context/ModalsContext'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { StepTimeline, type StepTimelineRow } from '@/features/paperwork-verification/components/StepTimeline'
+import { formatGateUsd, gatePaymentLeft, gateUsdLeft, kycGateMode } from '@/features/paperwork-verification/kycGate'
+import { paperworkVerificationRestartPath } from '@/features/paperwork-verification/paperworkVerificationEntry'
 import { useIdentityCheckStart } from '@/features/paperwork-verification/useIdentityCheckStart'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
 import { refusalLineKey } from '@/utils/identity-rejection.utils'
+import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { ID_CHECK_STEPS, idCheckStage, nextIdCheckStep } from '../idCheckStage'
@@ -27,6 +31,9 @@ import { waitIsLate } from '../waitIsLate'
 export function VerificationIdCheck() {
     const t = useTranslations('verification.screen')
     const tRoot = useTranslations()
+    const router = useRouter()
+    const auth = useOptionalAuth()
+    const gate = auth?.user?.kycDepositGate
     const { identity, isTerminalFailure } = useIdentityVerification()
     const stage = idCheckStage(identity, isTerminalFailure)
     const progress = useIdCheckProgress(stage === 'not_started' || stage === 'part_way')
@@ -100,11 +107,41 @@ export function VerificationIdCheck() {
                     ? ID_CHECK_STEPS.indexOf(nextIdCheckStep(stage, progress.plan, progress.questions))
                     : -1
                 const started = known ? next > 0 : stage === 'part_way'
-                const rows: StepTimelineRow[] = ID_CHECK_STEPS.map((key, index) => ({
-                    key,
-                    label: tRoot(`kyc.paperworkVerification.steps.${key}`),
-                    state: index < next ? 'done' : index === next ? 'current' : 'next',
-                }))
+                const gated = Boolean(gate?.required)
+                const gateRow: StepTimelineRow | null =
+                    gated && gate
+                        ? {
+                              key: 'kyc-gate',
+                              label:
+                                  kycGateMode(gate) === 'payment'
+                                      ? tRoot('kyc.paperworkVerification.steps.payGateFee', {
+                                            amount: formatGateUsd(gatePaymentLeft(gate)),
+                                        })
+                                      : tRoot('kyc.paperworkVerification.steps.addGateDeposit', {
+                                            amount: formatGateUsd(gateUsdLeft(gate)),
+                                        }),
+                              state: 'current',
+                          }
+                        : null
+                const residenceDeclared = Boolean(
+                    auth?.user?.residence?.verified?.country?.trim() || auth?.user?.residence?.declared?.country?.trim()
+                )
+                const rows: StepTimelineRow[] = [
+                    ...(gateRow ? [gateRow] : []),
+                    ...ID_CHECK_STEPS.map((key, index) => ({
+                        key,
+                        label: tRoot(`kyc.paperworkVerification.steps.${key}`),
+                        state: gated
+                            ? key === 'residence' && (residenceDeclared || index < next)
+                                ? ('done' as const)
+                                : ('next' as const)
+                            : index < next
+                              ? ('done' as const)
+                              : index === next
+                                ? ('current' as const)
+                                : ('next' as const),
+                    })),
+                ]
                 const loading = progress.read === 'loading'
                 return (
                     <Section title={t('idCheckTitle')}>
@@ -124,6 +161,24 @@ export function VerificationIdCheck() {
                     </Section>
                 )
             }
+            case 'verified':
+                return identity.restartPending ? (
+                    <Callout
+                        priority="attention"
+                        data-testid="verification-id-notice"
+                        ctas={[
+                            {
+                                label: tRoot('common.continue'),
+                                onClick: () => {
+                                    if (identity.oneShot) router.push(paperworkVerificationRestartPath())
+                                    else void kycFlow.handleRestartIdentity()
+                                },
+                            },
+                        ]}
+                    >
+                        {t('restartPending')}
+                    </Callout>
+                ) : null
             default:
                 return null
         }

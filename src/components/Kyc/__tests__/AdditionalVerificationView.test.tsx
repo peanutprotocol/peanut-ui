@@ -151,10 +151,12 @@ describe('AdditionalVerificationView', () => {
     it('states the single-session constraint and the documents BEFORE anything is fetched', () => {
         render(<AdditionalVerificationView />)
 
+        expect(screen.getByTestId('hosted-prep-screen')).toHaveAttribute('data-ground', 'pink')
+        expect(screen.getByRole('heading', { name: 'Additional verification' })).toBeInTheDocument()
         expect(screen.getByTestId('kyc-prep-single-session')).toHaveTextContent(/start again from the first step/i)
         const checklist = screen.getByTestId('kyc-prep-checklist')
         expect(checklist).toHaveTextContent(/valid photo id/i)
-        expect(checklist).toHaveTextContent(/recent proof/i)
+        expect(checklist).toHaveTextContent(/proof of address/i)
         expect(screen.getByTestId('kyc-prep-single-session')).toHaveTextContent(/usually takes a few minutes/i)
         // the duration lives in the callout, with the reviewer caveat Hugo
         // asked back (FEEDBACK #55): a reviewed check takes days, not minutes
@@ -164,13 +166,13 @@ describe('AdditionalVerificationView', () => {
         expect(mockWindowOpen).not.toHaveBeenCalled()
     })
 
-    it('the warning follows the document list — it is the consequence of not having them', () => {
+    it('the warning comes before the document list, so it is read before the pinned start button is tapped', () => {
         render(<AdditionalVerificationView />)
 
         const checklist = screen.getByTestId('kyc-prep-checklist')
         const warning = screen.getByTestId('kyc-prep-single-session')
         const items = [...checklist.children]
-        expect(items.indexOf(warning)).toBeGreaterThan(items.findIndex((el) => /valid photo id/i.test(el.textContent!)))
+        expect(items.indexOf(warning)).toBeLessThan(items.findIndex((el) => /valid photo id/i.test(el.textContent!)))
     })
 
     it('reserves a tab IN the click, then navigates it — never an iframe', async () => {
@@ -375,6 +377,8 @@ describe('AdditionalVerificationView', () => {
 
         it('beside the upload, offers the selfie on the provider page with a return hint and asks for nothing else', () => {
             render(<AdditionalVerificationView />)
+            expect(screen.getByTestId('hosted-prep-screen')).toHaveAttribute('data-ground', 'pink')
+            expect(screen.getByRole('heading', { name: 'Take a quick selfie' })).toBeInTheDocument()
             expect(screen.queryByTestId('hosted-task-native-instead')).not.toBeInTheDocument()
             expect(
                 screen.getByText(/our provider accepts a selfie on its page in place of the proof of address/i)
@@ -384,7 +388,7 @@ describe('AdditionalVerificationView', () => {
             )
             // the selfie replaces the document: no proof of address and no ID on the list
             expect(screen.getByText('Live photo')).toBeInTheDocument()
-            expect(screen.queryByText('Recent proof')).not.toBeInTheDocument()
+            expect(screen.queryByText('Proof of address')).not.toBeInTheDocument()
             expect(screen.queryByText('Valid photo ID')).not.toBeInTheDocument()
             // nothing to look for, so no warning about stepping away to find a document
             expect(screen.queryByTestId('kyc-prep-single-session')).not.toBeInTheDocument()

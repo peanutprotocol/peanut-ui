@@ -11,6 +11,7 @@ import { CountryGrid } from './CountryGrid'
 import { ProseStars } from './ProseStars'
 import { extractText } from './mdx.utils'
 import { Tabs, TabPanel } from './Tabs'
+import { AppWalkthrough } from '../AppWalkthrough/AppWalkthrough'
 import Divider from '@/components/0_Bruddle/Divider'
 import { PROSE_LINK, PROSE_WIDTH } from '../constants'
 import { getTranslations } from '@/i18n'
@@ -62,6 +63,7 @@ export function createMdxComponents(locale: Locale = DEFAULT_LOCALE): MdxCompone
             />
         ),
         Steps: (props) => <Steps {...props} locale={locale} />,
+        AppWalkthrough: (props) => <AppWalkthrough {...props} locale={locale} />,
         RelatedPages: (props) => <RelatedPages {...props} locale={locale} />,
         FAQ: (props) => <FAQ {...props} locale={locale} />,
         Callout: (props) => <Callout {...props} locale={locale} />,
@@ -89,6 +91,7 @@ export const mdxComponents: MdxComponentMap = {
     CountryGrid,
     Tabs,
     TabPanel,
+    AppWalkthrough,
 
     // Element overrides — prose styling
     h1: (props: React.HTMLAttributes<HTMLHeadingElement>) => (

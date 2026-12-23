@@ -66,10 +66,10 @@ export const FUNNEL_STATES: FunnelState[] = [
     },
     {
         id: 'spent',
-        label: 'Spent → dormant',
-        description:
-            'First real spend done — silent while active. Going quiet for 6 weeks (any formerly-transacting spender, card or QR) re-enters as win_back.',
-        specStages: ['win_back'],
+        label: 'Spent',
+        description: 'Paid by card or QR at least once, however long ago.',
+        specStages: [],
+        noEmailReason: 'The user finished the funnel. The win-back nudges were cut (api#2636).',
     },
 ]
 
@@ -85,7 +85,7 @@ export const IN_APP_SURFACES: InAppSurface[] = [
             dest: `${VERIFICATION_ACCOUNTS_HREF} | Add drawer | first-payment chooser, /card or QR scanner`,
         },
         condition:
-            'Home until the first payment (resolveOnboarding, utils/activation-step.utils.ts). Verify: identity verified; "In review" on the subtitle while processing. Add money: any money received (milestone funded) or any wallet/collateral balance. First payment: API isActivated (card spend or QR pay); the row exists when the card or QR pay is open (selectFirstPaymentRoute). QR pay is open to every user in any country once verified, unless the capabilities block it, so only a user with no card AND blocked QR pay has three rows and completes at Add money. While card eligibility is unknown the row holds its place. Replaced only by the region-restricted card or a provider rejection.',
+            'Home shows the first payment row for card access or for a QR path in Argentina or Brazil by residence or current location. While eligibility loads the row holds its place. Without either path, bank customers finish at verification and funding. If banking is also unavailable, Home skips the checklist. This changes neither activation nor scanner access.',
         sourceFile: 'src/components/Home/GettingStartedChecklist.tsx',
         states: ['no-access', 'access-pre-kyc', 'kycd-no-card', 'card-active-unfunded', 'funded-no-spend'],
         isNewInThisPr: true,

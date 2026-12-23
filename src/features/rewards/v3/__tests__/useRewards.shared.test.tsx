@@ -1,68 +1,63 @@
 /**
- * Home, the invite card, the invite modal and the perk receipt all read GET /rewards. they share one query
- * key and one freshness window, so together they cost one request (Kush, 9 dec 2026).
+ * Home and other non-route readers of GET /rewards share one query key and one 5 min freshness window,
+ * so together they cost one request. Rewards routes pass `{ refresh: true }` to paint the cache first
+ * and then fetch fresh balances on mount.
  */
 import type { ReactNode } from 'react'
 import { render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 
-const mockGetRewards = jest.fn(async () => ({ rewardsV3Screen: false }))
+const mockGetRewards = jest.fn(async () => ({ rewardsV3Screen: true }))
 jest.mock('@/services/rewards', () => ({ getRewards: () => mockGetRewards() }))
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({ user: { user: { userId: 'user-a' } }, isFetchingUser: false, fetchUser: jest.fn() }),
 }))
-jest.mock('@/dev/fixtures/active', () => ({ peekActiveFixture: () => null }))
 
 import { rewardsQueryOptions, useRewards } from '../useRewards'
-import { useOldRewardsPromise, useRewardsV3ScreenState } from '../useRewardsV3Screen'
 
 // Home's read, as journeyState makes it
 const Home = () => {
     const { data } = useQuery({ ...rewardsQueryOptions('user-a'), enabled: true, retry: 1 })
     return <p data-testid="home">{data ? 'answered' : 'waiting'}</p>
 }
-// the read the invite card, the invite modal and the perk receipt make
-const Copy = ({ id }: { id: string }) => <p data-testid={id}>{useOldRewardsPromise() ? 'old' : 'neutral'}</p>
+// a passive reader sharing the 5 min window (e.g. RewardsCard, qr-pay)
+const Reader = ({ id }: { id: string }) => <p data-testid={id}>{useRewards().query.data ? 'ready' : 'waiting'}</p>
 
 const renderIn = (client: QueryClient, ui: ReactNode) =>
     render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>)
 
 beforeEach(() => mockGetRewards.mockClear())
 
-test('Home and the copy readers mounted together make one request, and stay neutral until it answers', async () => {
+test('Home and passive readers mounted together make one request', async () => {
     const client = new QueryClient()
     renderIn(
         client,
         <>
             <Home />
-            <Copy id="card" />
-            <Copy id="modal" />
+            <Reader id="card" />
+            <Reader id="qr" />
         </>
     )
-    expect(screen.getByTestId('card')).toHaveTextContent('neutral')
+    expect(screen.getByTestId('card')).toHaveTextContent('waiting')
     await waitFor(() => expect(screen.getByTestId('home')).toHaveTextContent('answered'))
-    expect(screen.getByTestId('card')).toHaveTextContent('old')
-    expect(screen.getByTestId('modal')).toHaveTextContent('old')
+    expect(screen.getByTestId('card')).toHaveTextContent('ready')
+    expect(screen.getByTestId('qr')).toHaveTextContent('ready')
     expect(mockGetRewards).toHaveBeenCalledTimes(1)
 })
 
-test('a reader mounted after Home, inside the 5 min window, reads the cache', async () => {
+test('a passive reader mounted after Home, inside the 5 min window, reads the cache', async () => {
     const client = new QueryClient()
     const { unmount } = renderIn(client, <Home />)
     await waitFor(() => expect(screen.getByTestId('home')).toHaveTextContent('answered'))
     unmount()
-    renderIn(client, <Copy id="receipt" />)
-    expect(screen.getByTestId('receipt')).toHaveTextContent('old')
+    renderIn(client, <Reader id="card" />)
+    expect(screen.getByTestId('card')).toHaveTextContent('ready')
     expect(mockGetRewards).toHaveBeenCalledTimes(1)
 })
 
-// a rewards route: its gate, and under it the screen, which reads the same query
-const Screen = () => <p data-testid="screen">{useRewards().query.data ? 'painted' : 'empty'}</p>
-const RewardsRoute = () => (
-    <>
-        <p data-testid="gate">{useRewardsV3ScreenState()}</p>
-        <Screen />
-    </>
+// a rewards screen route: reads with refresh: true so cached data paints immediately and then refreshes once
+const RewardsScreenRoute = () => (
+    <p data-testid="screen">{useRewards({ refresh: true }).query.data ? 'painted' : 'empty'}</p>
 )
 
 test('Home reuses the answer for 5 minutes; a rewards route paints it, then reads the api again, once', async () => {
@@ -78,8 +73,7 @@ test('Home reuses the answer for 5 minutes; a rewards route paints it, then read
         expect(mockGetRewards).toHaveBeenCalledTimes(1)
 
         // the same 4 minutes later a rewards route does not trust the cache: a balance may have moved since
-        renderIn(client, <RewardsRoute />)
-        expect(screen.getByTestId('gate')).toHaveTextContent('off')
+        renderIn(client, <RewardsScreenRoute />)
         expect(screen.getByTestId('screen')).toHaveTextContent('painted')
         await waitFor(() => expect(mockGetRewards).toHaveBeenCalledTimes(2))
         await waitFor(() => expect(client.isFetching()).toBe(0))

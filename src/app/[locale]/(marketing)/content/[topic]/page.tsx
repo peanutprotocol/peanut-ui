@@ -1,11 +1,11 @@
 import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { generateMetadata as metadataHelper } from '@/app/metadata'
+import { hubMetadata } from '@/lib/seo/hub'
 import { ContentPage } from '@/components/Marketing/ContentPage'
 import { ContentGuideList } from '@/components/Marketing/ContentGuideList'
 import { Hero } from '@/components/Marketing/mdx/Hero'
 import { getTranslations } from '@/i18n'
-import { getAlternates, isValidLocale, SUPPORTED_LOCALES } from '@/i18n/config'
+import { isValidLocale, SUPPORTED_LOCALES } from '@/i18n/config'
 import { getContentTopicCopy } from '@/lib/content-topic-types'
 import { isContentTopic, listContentTopic, listContentTopics } from '@/lib/content-topics'
 
@@ -22,20 +22,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const { locale, topic } = await params
     if (!isValidLocale(locale) || !isContentTopic(topic) || !listContentTopics(locale).includes(topic)) return {}
     const { title, description } = getContentTopicCopy(getTranslations(locale), topic)
-    const canonical = `/${locale}/content/${topic}`
-
-    return {
-        ...metadataHelper({
-            locale,
-            title: `${title} | Peanut`,
-            description,
-            canonical,
-            dynamicOg: true,
-            ogSubtitle: description,
-            card: { entity: title },
-        }),
-        alternates: { canonical, languages: getAlternates('content', topic) },
-    }
+    return hubMetadata({
+        locale,
+        route: 'content',
+        segments: [topic],
+        title: `${title} | Peanut`,
+        description,
+        dynamicOg: true,
+        ogSubtitle: description,
+        card: { entity: title },
+    })
 }
 
 export default async function ContentTopicPage({ params }: PageProps) {

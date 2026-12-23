@@ -1,6 +1,7 @@
 'use client'
 
 import { useQueryClient } from '@tanstack/react-query'
+import posthog from 'posthog-js'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Address } from 'viem'
@@ -17,6 +18,7 @@ import { useAuth } from '@/context/authContext'
 import { useModalsContext } from '@/context/ModalsContext'
 import { captureCryptoDepositCompleted } from '@/features/add-money/captureCryptoDepositCompleted'
 import { useRhinoDepositAddress } from '@/features/add-money/useRhinoDepositAddress'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import type { DepositAddressStatusResponse, RhinoChainType } from '@/services/services.types'
 import { formatBankAmount } from '@/utils/currency'
@@ -84,6 +86,7 @@ export function DrawerCryptoDepositView({
     const t = useTranslations('card.addMoney')
     const tCrypto = useTranslations('addMoney.crypto')
     const tAdd = useTranslations('addMoney')
+    const tGate = useTranslations('setupRedesign.kycGate.deposit')
     const tCommon = useTranslations('common')
     const queryClient = useQueryClient()
     const { openSupportWithMessage } = useModalsContext()
@@ -296,8 +299,13 @@ export function DrawerCryptoDepositView({
                 return
             }
             if (cancelled) return
-            const startedShort = (addMoneyGapUsd(targetUsd, hold.from) ?? 0) > 0
-            const gap = addMoneyGapUsd(targetUsd, value) ?? 0
+            const startedShort = place === 'kyc_gate' ? targetUsd > 0 : (addMoneyGapUsd(targetUsd, hold.from) ?? 0) > 0
+            // For kyc_gate, targetUsd is the remaining lifetime deposit, so compare against the deposited delta
+            // (with $0.25 fee tolerance) rather than total spendable balance.
+            const gap =
+                place === 'kyc_gate'
+                    ? Math.max(0, targetUsd - Math.max(0, value - hold.from) - 0.25)
+                    : (addMoneyGapUsd(targetUsd, value) ?? 0)
             if (roseAbove(hold.from, value) || (startedShort && gap <= 0)) {
                 // a short landing is forgotten (or kept as an early one) with its notice, below
                 const address = depositAddressRef.current
@@ -405,10 +413,16 @@ export function DrawerCryptoDepositView({
                     // the earlier deposit covered the gap (or rose above baseline when opened without a gap): done
                     (value) => {
                         const baseline = landedRef.current
-                        const startedShort = baseline === undefined || (addMoneyGapUsd(targetUsd, baseline) ?? 0) > 0
-                        const satisfied = startedShort
-                            ? (addMoneyGapUsd(targetUsd, value) ?? 1) <= 0
-                            : roseAbove(baseline, value)
+                        const startedShort =
+                            place === 'kyc_gate'
+                                ? targetUsd > 0
+                                : baseline === undefined || (addMoneyGapUsd(targetUsd, baseline) ?? 0) > 0
+                        const satisfied =
+                            place === 'kyc_gate'
+                                ? baseline !== undefined && targetUsd - Math.max(0, value - baseline) <= 0.25
+                                : startedShort
+                                  ? (addMoneyGapUsd(targetUsd, value) ?? 1) <= 0
+                                  : baseline !== undefined && roseAbove(baseline, value)
                         if (satisfied) setDone(true)
                     },
                     () => undefined
@@ -416,7 +430,7 @@ export function DrawerCryptoDepositView({
             15_000
         )
         return () => clearInterval(timer)
-    }, [sentMore, view, readLive, targetUsd])
+    }, [sentMore, view, readLive, targetUsd, place])
 
     const retry = () => {
         if (clearFailed) return void clear()
@@ -559,7 +573,8 @@ export function DrawerCryptoDepositView({
 
     // the ask comes from the fresh read: the live gap, raised to the network minimum or capped at its
     // maximum (the rest is asked for once that deposit lands, as after any short deposit)
-    const gapUsd = live === undefined ? undefined : addMoneyGapUsd(targetUsd, live)
+    // For kyc_gate, targetUsd is already the exact remaining lifetime deposit (not balance-relative).
+    const gapUsd = place === 'kyc_gate' ? targetUsd : live === undefined ? undefined : addMoneyGapUsd(targetUsd, live)
     const ask = gapUsd ? cryptoAskUsd(gapUsd, data.minDepositLimitUsd, data.maxDepositLimitUsd) : undefined
     return (
         <div className="flex flex-col items-center gap-4" data-testid="card-add-money-address">
@@ -578,23 +593,44 @@ export function DrawerCryptoDepositView({
             {ask && gapUsd && (
                 <div className="flex w-full flex-col gap-1" data-testid="card-add-money-ask">
                     <p className="text-body-m-semibold text-foreground-primary">
-                        {t('sendAsk', { amount: usd(ask.askUsd) })}
+                        {place === 'kyc_gate' && ask.askUsd === gapUsd && ask.askUsd !== data.maxDepositLimitUsd
+                            ? tGate('sendAtLeast', { amount: usd(ask.askUsd) })
+                            : tCrypto('sendAsk', { amount: usd(ask.askUsd) })}
                     </p>
                     {ask.raisedToMinimum && (
-                        <p className="text-body-s text-foreground-secondary">
-                            {t('raisedToMinimum', {
-                                network: familyLabel,
-                                minimum: usd(ask.askUsd),
-                                extra: usd(cents(ask.askUsd - gapUsd)),
-                            })}
-                        </p>
+                        <>
+                            <p className="text-body-s text-foreground-secondary">
+                                {t('raisedToMinimum', {
+                                    network: familyLabel,
+                                    minimum: usd(ask.askUsd),
+                                    extra: usd(cents(ask.askUsd - gapUsd)),
+                                })}
+                            </p>
+                            <Callout priority="attention">{tCrypto('belowMinimumLoss')}</Callout>
+                        </>
                     )}
-                    <p className="text-body-s text-foreground-secondary">{tCrypto('sendExtraForFees')}</p>
                 </div>
             )}
-            <DepositAddressCard address={data.depositAddress} network={network} />
+            <DepositAddressCard
+                address={data.depositAddress}
+                network={network}
+                onCopy={
+                    place === 'kyc_gate'
+                        ? () => posthog.capture(ANALYTICS_EVENTS.KYC_GATE_ADDRESS_COPIED, { network, arm: 'deposit' })
+                        : undefined
+                }
+            />
             <Callout priority="attention" title={t('networkOnlyTitle', { network: networkLabel })}>
                 <div className="flex flex-col gap-2">
+                    {/* the address always comes with its minimum: here, unless the raised ask above names it */}
+                    {!ask?.raisedToMinimum && data.minDepositLimitUsd > 0 && (
+                        <div>
+                            {tCrypto('minDepositFor', { network: familyLabel })}{' '}
+                            {usd(cryptoAskUsd(0, data.minDepositLimitUsd).askUsd)}
+                            {!ask && <p>{tCrypto('sendExtraForFees')}</p>}
+                            <p>{tCrypto('belowMinimumLoss')}</p>
+                        </div>
+                    )}
                     <p>{tCrypto('warningDescription')}</p>
                     <SupportedTokensRow network={network} stacked />
                 </div>

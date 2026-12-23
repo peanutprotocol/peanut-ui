@@ -4,7 +4,7 @@ import React from 'react'
 import type { ComponentProps } from 'react'
 import BadgesRow from '@/components/Badges/BadgesRow'
 import { getBadgeIcon } from '@/components/Badges/badge.utils'
-import en from '@/i18n/app/messages/en.json'
+import { PEANUT_API_URL } from '@/constants/general.consts'
 
 const render = (ui: React.ReactElement, options?: Omit<Parameters<typeof rtlRender>[1], 'wrapper'>) =>
     rtlRender(ui, { wrapper: IntlWrapper, ...options })
@@ -86,18 +86,17 @@ describe('BadgesRow', () => {
         expect(screen.queryByText(/officially verified/)).not.toBeInTheDocument()
     })
 
-    it('falls back to the app catalog when an older api sends no copy', () => {
+    it('falls back to the badge code when the api sends no name', () => {
         render(<BadgesRow badges={[{ ...badge('VERIFIED', '2026-08-04T00:00:00.000Z'), name: '' }]} />)
 
-        expect(screen.getByText(/officially verified/)).toBeInTheDocument()
-        expect(screen.getByRole('img', { name: en.badges.catalog.VERIFIED.name })).toBeInTheDocument()
+        expect(screen.getByRole('img', { name: 'VERIFIED' })).toBeInTheDocument()
     })
 
     it('keeps an earned badge visible with generic art when the backend icon fails', () => {
         const apiBadge = {
             ...badge('NEW', '2026-08-04T00:00:00.000Z'),
             name: 'Backend Badge',
-            iconUrl: '/badges/missing.svg',
+            iconUrl: `${PEANUT_API_URL}/badges/art/missing.svg`,
         }
 
         render(<BadgesRow badges={[apiBadge]} />)
@@ -110,18 +109,19 @@ describe('BadgesRow', () => {
     })
 
     it('keeps the earned Offramp badge visible independently of migration-entry policy', () => {
+        const offrampIconUrl = `${PEANUT_API_URL}/badges/art/offramp_user.523aa2c7b04b.png`
         render(
             <BadgesRow
                 badges={[
                     {
                         ...badge('OFFRAMP_USER', '2026-08-04T00:00:00.000Z'),
                         name: 'Offramp User',
-                        iconUrl: '/badges/offramp_user.png',
+                        iconUrl: offrampIconUrl,
                     },
                 ]}
             />
         )
 
-        expect(screen.getByRole('img', { name: 'Offramp User' })).toHaveAttribute('src', '/badges/offramp_user.png')
+        expect(screen.getByRole('img', { name: 'Offramp User' })).toHaveAttribute('src', offrampIconUrl)
     })
 })

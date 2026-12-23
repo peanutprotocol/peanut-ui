@@ -243,13 +243,49 @@ export function bridgeDocumentTaskProvider(
 const CARD_DOCUMENT_TASK_PREFIX = 'card-document:'
 const RAIN_IDENTITY_REQUEST_REASON: ProviderIdRequestReason = 'identity_verification_required'
 
+/** What Rain's hosted card-member portal asks the user to complete. */
+export type RainHostedRemediationKind = 'proofOfAddress' | 'additionalInfo' | 'tos' | 'identity'
+
+function classifyRainHostedCode(code: string | null | undefined): RainHostedRemediationKind | null {
+    if (code === 'proof_of_address' || code === 'address_mismatch') return 'proofOfAddress'
+    if (code === 'additional_information') return 'additionalInfo'
+    if (code === 'tos_not_accepted') return 'tos'
+    if (code === 'document_rejected') return 'identity'
+    return null
+}
+
 /**
- * The card application's document request as a Home task: Rain asks for a
- * proof of address, for the identity document again in its own portal
- * (`rain-hosted`), or for a selfie and a new ID (the identity restart). The
- * card screen holds the button, so the task opens it. Keyed apart from the
- * action, because Bridge emits the same `sumsub:proof_of_address` and
- * `restart-identity` keys and only the feature says whose ask it is.
+ * Classifies a Rain hosted remediation (`kind === 'rain-hosted'`) from
+ * `action.requirementKey` and an optional rail/report reason code so `/card`,
+ * Home, and `/verify` label the same ask the same way. Defaults to `'identity'`
+ * when neither names a known requirement (backwards compatibility with older
+ * APIs that emitted `rain-hosted` without `requirementKey`).
+ */
+export function rainHostedRemediationKind(
+    action: Pick<NextAction, 'requirementKey'> | undefined,
+    reasonCode?: string | null
+): RainHostedRemediationKind {
+    return classifyRainHostedCode(action?.requirementKey) ?? classifyRainHostedCode(reasonCode) ?? 'identity'
+}
+
+/** Classifies any card document/remediation task (`rain-hosted`, `restart-identity`, or legacy `sumsub` PoA). */
+export function cardDocumentTaskKind(
+    task: Pick<NextAction, 'kind' | 'requirementKey'>,
+    reasonCode?: string | null
+): RainHostedRemediationKind {
+    if (task.kind === 'rain-hosted') return rainHostedRemediationKind(task, reasonCode)
+    if (task.kind === 'restart-identity') return 'identity'
+    return 'proofOfAddress'
+}
+
+/**
+ * The card application's document or remediation request as a Home task: Rain
+ * asks for a proof of address, identity re-upload, additional details, or card
+ * terms in its hosted portal (`rain-hosted`), a selfie and a new ID (the
+ * identity restart), or a legacy Sumsub proof of address. The card screen holds
+ * the button, so the task opens it. Keyed apart from the action, because Bridge
+ * emits the same `sumsub:proof_of_address` and `restart-identity` keys and only
+ * the feature says whose ask it is.
  */
 export function selectCardDocumentTask(
     nextActions: NextAction[],

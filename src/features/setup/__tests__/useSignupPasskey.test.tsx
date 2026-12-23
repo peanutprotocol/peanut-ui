@@ -4,6 +4,7 @@ import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
+import { usePasskeyReservationRefresh } from '@/components/Setup/redesign/Passkey/usePasskeyReservationRefresh'
 import { useSignupPasskey } from '../useSignupPasskey'
 import { onSignupScreen, signupControls } from '@/test-utils/signup-controls'
 
@@ -11,6 +12,7 @@ import { onSignupScreen, signupControls } from '@/test-utils/signup-controls'
 // reference, so it can never add calls to the next test's count.
 let mockHandleRegister = jest.fn()
 const mockApiFetch = jest.fn()
+const mockServerFetch = jest.fn()
 const mockLogin = jest.fn()
 const mockSupport = jest.fn(
     async () => ({ isSupported: true }) as { isSupported: boolean; warning?: string; warningKey?: string; fix?: string }
@@ -76,7 +78,10 @@ jest.mock('@/features/setup/signup-draft', () => ({
     saveSignupDraft: (...args: unknown[]) => mockSaveSignupDraft(...args),
 }))
 jest.mock('@/services/pending-invite-attribution', () => ({ settlePendingInviteAttribution: jest.fn() }))
-jest.mock('@/utils/api-fetch', () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }))
+jest.mock('@/utils/api-fetch', () => ({
+    apiFetch: (...args: unknown[]) => mockApiFetch(...args),
+    serverFetch: (...args: unknown[]) => mockServerFetch(...args),
+}))
 jest.mock('@/utils/passkeyPreflight', () => ({
     checkPasskeySupport: () => mockSupport(),
     openPasskeySettings: () => mockOpenPasskeySettings(),
@@ -110,7 +115,16 @@ function PasskeyHarness({ username }: { username: string }) {
             <button disabled={passkey.isClaiming} onClick={() => void passkey.claim()}>
                 Claim
             </button>
-            {passkey.usernameTaken && <button onClick={() => void passkey.logIn()}>Log in</button>}
+            {passkey.usernameTaken && !passkey.accountRestore.offered && (
+                <button onClick={() => void passkey.logIn()}>Log in</button>
+            )}
+            {passkey.usernameTaken && passkey.accountRestore.offered && (
+                <button disabled={passkey.accountRestore.busy} onClick={() => void passkey.restoreAccount()}>
+                    Restore account
+                </button>
+            )}
+            {passkey.usernameTaken && <output data-testid="taken">taken</output>}
+            <output data-testid="restore-notice">{String(passkey.accountRestore.notice)}</output>
             {passkey.inlineError && <p role="alert">{passkey.inlineError}</p>}
             {passkey.recoveryDrawer.visible && (
                 <div data-testid="login-recovery">
@@ -551,6 +565,98 @@ describe('passkey failures and collision recovery', () => {
             'This account was deleted. Choose a different username to create a new one.'
         )
         expect(screen.queryByRole('button', { name: 'Log in' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Restore account' })).not.toBeInTheDocument()
+        expect(mockServerFetch).not.toHaveBeenCalled()
+    })
+
+    // TASK-26084: the taken username is the person's own deleted account, inside its 30-day window.
+    describe('a taken username that belongs to a restorable deleted account', () => {
+        const offer = { token: 'restore-token', deadline: '2027-01-15T10:00:00.000Z' }
+        const answer = (status: number, body: unknown = {}) => {
+            const response = {
+                ok: status >= 200 && status < 300,
+                status,
+                headers: new Headers(),
+                text: async () => JSON.stringify(body),
+                json: async () => body,
+                clone: () => response,
+            }
+            return response
+        }
+        const reachRestore = async () => {
+            mockHandleRegister.mockRejectedValue(
+                Object.assign(new Error('Username already exists'), { name: 'UsernameTaken' })
+            )
+            mockApiFetch.mockResolvedValueOnce({ status: 404 }).mockResolvedValueOnce({ status: 200 })
+            renderWithIntl(<Harness />)
+            claim()
+            fireEvent.click(await screen.findByRole('button', { name: 'Log in' }))
+            return screen.findByRole('button', { name: 'Restore account' })
+        }
+        const deleted = (restore: typeof offer | null = offer) =>
+            Object.assign(new Error('curated'), { name: 'PasskeyError', code: 'ACCOUNT_DELETED', restore })
+
+        it('keeps the taken screen and offers Restore account instead of another username', async () => {
+            mockLogin.mockRejectedValueOnce(deleted())
+            await reachRestore()
+
+            expect(screen.getByTestId('taken')).toBeInTheDocument()
+            expect(screen.getByTestId('restore-notice')).toHaveTextContent('restorable')
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+            expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.ACCOUNT_RESTORE_OFFERED, {
+                surface: 'signup',
+            })
+        })
+
+        it('Restore → 200 → logs in again with the passkey', async () => {
+            mockLogin.mockRejectedValueOnce(deleted()).mockResolvedValueOnce(undefined)
+            mockServerFetch.mockResolvedValueOnce(answer(200, { restored: true }))
+            fireEvent.click(await reachRestore())
+
+            await waitFor(() => expect(mockLogin).toHaveBeenCalledTimes(2))
+            expect(mockServerFetch).toHaveBeenCalledWith(
+                '/users/restore',
+                expect.objectContaining({ method: 'POST', body: JSON.stringify({ token: 'restore-token' }) })
+            )
+            await waitFor(() => expect(screen.getByTestId('restore-notice')).toHaveTextContent('null'))
+            expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+            expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.ACCOUNT_RESTORE_SUCCEEDED, {
+                surface: 'signup',
+            })
+        })
+
+        it('401: the taken screen says the restore expired and offers Log in again', async () => {
+            mockLogin.mockRejectedValueOnce(deleted())
+            mockServerFetch.mockResolvedValueOnce(answer(401, { error: 'INVALID_RESTORE_TOKEN' }))
+            fireEvent.click(await reachRestore())
+
+            await waitFor(() => expect(screen.getByTestId('restore-notice')).toHaveTextContent('expired'))
+            expect(screen.getByTestId('taken')).toBeInTheDocument()
+            expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument()
+            expect(mockLogin).toHaveBeenCalledTimes(1)
+        })
+
+        it('409: the account cannot come back, so it asks for another username as before', async () => {
+            mockLogin.mockRejectedValueOnce(deleted())
+            mockServerFetch.mockResolvedValueOnce(answer(409, { error: 'ACCOUNT_NOT_RESTORABLE' }))
+            fireEvent.click(await reachRestore())
+
+            expect(await screen.findByRole('alert')).toHaveTextContent(
+                'This account was deleted. Choose a different username to create a new one.'
+            )
+            expect(screen.queryByTestId('taken')).not.toBeInTheDocument()
+            expect(mockLogin).toHaveBeenCalledTimes(1)
+        })
+
+        it('no answer: Restore stays, with the connection notice', async () => {
+            mockLogin.mockRejectedValueOnce(deleted())
+            mockServerFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+            fireEvent.click(await reachRestore())
+
+            await waitFor(() => expect(screen.getByTestId('restore-notice')).toHaveTextContent('restore-failed'))
+            expect(screen.getByRole('button', { name: 'Restore account' })).toBeEnabled()
+            expect(mockLogin).toHaveBeenCalledTimes(1)
+        })
     })
 
     it('treats a plain NotAllowedError in a browser as a cancel the user can retry', async () => {
@@ -938,6 +1044,132 @@ describe('Android failures that are not cancels', () => {
         } finally {
             open.mockRestore()
         }
+    })
+
+    describe('the username hold when signup moves to the browser', () => {
+        const HOLD_KEY = 'peanut:username-hold:v1'
+        const HOLD = 'h'.repeat(43)
+        const holdCalls = () =>
+            mockApiFetch.mock.calls
+                .filter(([path]) => path === '/users/username/reservations')
+                .map(([, options]) => [options.method, options.headers['x-username-hold']])
+        /** 03 as PasskeyScreen wires it: the hook plus the hold it renews on arrival. */
+        function Screen() {
+            usePasskeyReservationRefresh('kimi', false)
+            return <Harness />
+        }
+        let open: jest.SpyInstance
+        // What the server answers to a reservation; the username lookup stays 404 (free).
+        let reservation: { status: number; code?: string }
+
+        beforeEach(() => {
+            open = jest.spyOn(window, 'open').mockReturnValue(window)
+            localStorage.setItem(HOLD_KEY, HOLD)
+            reservation = { status: 200 }
+            mockApiFetch.mockImplementation(async (path: string, options: { method: string }) => {
+                if (path !== '/users/username/reservations') return { status: 404 }
+                if (options.method === 'DELETE') return { ok: true, status: 204 }
+                const { status, code } = reservation
+                return {
+                    ok: status === 200,
+                    status,
+                    json: async () => ({ code }),
+                    text: async () => JSON.stringify({ code }),
+                }
+            })
+            mockAndroidNativeBridge = true
+            mockHandleRegister.mockRejectedValue(providerRefusal())
+        })
+        afterEach(() => {
+            open.mockRestore()
+            localStorage.removeItem(HOLD_KEY)
+        })
+
+        const signUpInBrowser = async () =>
+            fireEvent.click(await screen.findByRole('button', { name: 'Sign up in a browser' }))
+
+        it('is released with this device’s token, only once the browser is open', async () => {
+            open.mockImplementation(() => {
+                expect(holdCalls()).toEqual([])
+                return window
+            })
+            renderWithIntl(<Harness />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() => expect(holdCalls()).toEqual([['DELETE', HOLD]]))
+            await waitFor(() => expect(localStorage.getItem(HOLD_KEY)).toBeNull())
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        })
+
+        it('keeps the browser button after two failed releases, and a second tap releases the username', async () => {
+            const answer = mockApiFetch.getMockImplementation()
+            mockApiFetch.mockResolvedValue({ ok: false, status: 500 })
+            renderWithIntl(<Harness />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() => expect(holdCalls()).toHaveLength(2))
+            await act(async () => {})
+            expect(screen.getByRole('button', { name: 'Sign up in a browser' })).toBeInTheDocument()
+
+            mockApiFetch.mockImplementation(answer)
+            await signUpInBrowser()
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+            expect(holdCalls()).toEqual(Array(3).fill(['DELETE', HOLD]))
+            expect(localStorage.getItem(HOLD_KEY)).toBeNull()
+            expect(open).toHaveBeenCalledTimes(2)
+        })
+
+        it('is kept when the server does not confirm the release, so the app can still use the username', async () => {
+            mockApiFetch.mockResolvedValue({ ok: false, status: 500 })
+            renderWithIntl(<Harness />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() =>
+                expect(holdCalls()).toEqual([
+                    ['DELETE', HOLD],
+                    ['DELETE', HOLD],
+                ])
+            )
+            expect(localStorage.getItem(HOLD_KEY)).toBe(HOLD)
+        })
+
+        it('is kept when the browser does not open', async () => {
+            open.mockImplementation(() => {
+                throw new Error('No Activity found to handle Intent')
+            })
+            renderWithIntl(<Harness />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() => expect(Sentry.captureException).toHaveBeenCalled())
+            expect(holdCalls()).toEqual([])
+            expect(localStorage.getItem(HOLD_KEY)).toBe(HOLD)
+        })
+
+        it('is not taken back while the screen stays up behind the browser, and the app can still register', async () => {
+            const view = renderWithIntl(<Screen />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() => expect(holdCalls().map(([method]) => method)).toEqual(['POST', 'DELETE']))
+            view.rerender(<Screen />)
+            claim()
+            await waitFor(() => expect(mockHandleRegister).toHaveBeenCalledTimes(2))
+            expect(holdCalls().map(([method]) => method)).toEqual(['POST', 'DELETE'])
+            expect(mockSetScreenId).not.toHaveBeenCalled()
+        })
+
+        it('sends a reopened app back to 02 when the browser signup holds the username by then', async () => {
+            const view = renderWithIntl(<Screen />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() => expect(holdCalls().map(([method]) => method)).toEqual(['POST', 'DELETE']))
+            view.unmount()
+
+            reservation = { status: 409, code: 'USERNAME_RESERVED' }
+            renderWithIntl(<Screen />)
+            await waitFor(() => expect(mockSetScreenId).toHaveBeenCalledWith('signup'))
+            const [, , [, reopenedToken]] = holdCalls()
+            expect(reopenedToken).not.toBe(HOLD)
+        })
     })
 
     it('opens the Android help drawer on the first "no create options" failure', async () => {

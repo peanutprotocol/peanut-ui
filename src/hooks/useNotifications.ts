@@ -4,6 +4,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { addBreadcrumb, captureException, captureMessage } from '@sentry/nextjs'
 import { getOneSignalAdapter, type NotificationPermissionState, type OneSignalAdapter } from '@/services/onesignal'
 import { initializeNotificationIdentity, syncNotificationIdentityFromHook } from '@/services/onesignal/identity'
+import { reportPushIdentityFailure } from '@/services/onesignal/identity-report'
+import { PushIdentityTimeoutError } from '@/services/onesignal/identity-sync'
 import { isPermanentOneSignalInitError } from '@/services/onesignal/errors'
 import { isChunkLoadError } from '@/utils/chunk-error-recovery'
 import { getUserPreferences, updateUserPreferences } from '@/utils/general.utils'
@@ -23,6 +25,7 @@ import {
 } from '@/constants/push-prompt.consts'
 import { UTM_SOURCES, UTM_MEDIUMS } from '@/utils/utm.utils'
 import { messageTypeOfLink } from '@/utils/notification-message'
+import { redactNativePath } from '@/utils/native-routes'
 import { notificationsApi, toPushPermission, type NotificationPreferences } from '@/services/notifications'
 import { isAttentionInterruptOpen } from '@/features/attention/interruptState'
 import { ledgerActions } from '@/features/attention/ledger'
@@ -180,6 +183,12 @@ let initAttempts = 0
 let initRetryArmed = false
 
 function handleLoginError(err: unknown) {
+    // A slow or blocked OneSignal network is transient: it must not disable login, and the identity
+    // layer already reports it once per document, with its stage.
+    if (err instanceof PushIdentityTimeoutError) {
+        void reportPushIdentityFailure('Push identity login failed', 'push_identity_login', err)
+        return
+    }
     const msg = err instanceof Error ? err.message : String(err ?? '')
     // disable login on identity verification errors
     if (msg.toLowerCase().includes('identity') || msg.toLowerCase().includes('verify')) {
@@ -415,6 +424,9 @@ async function initializeNotifications() {
         adapter.onNotificationClick(({ deepLink, additionalData }) => {
             const campaign = typeof additionalData.campaign === 'string' ? additionalData.campaign : undefined
             const props: Record<string, unknown> = { deep_link: deepLink, channel: UTM_MEDIUMS.PUSH }
+            // record the route family opened by the tap (TASK-25891) without leaking ids
+            const target = typeof additionalData.deepLink === 'string' ? additionalData.deepLink : deepLink
+            if (target) props.target = redactNativePath(target)
             const msg =
                 messageTypeOfLink(deepLink) ??
                 (typeof additionalData.deepLink === 'string' ? messageTypeOfLink(additionalData.deepLink) : undefined)

@@ -21,6 +21,7 @@ import { humanizeOccupation, useOccupationLabels } from '../occupations/labels'
 import { normalizeSearch, searchOccupations } from '../occupations/search'
 import { useOptionLabel } from '../useOptionLabel'
 import { NO_JOB, STATUS_JOBS, type JobMode } from '../paperworkVerification.utils'
+import { IntermediaryConfirm } from './IntermediaryConfirm'
 
 const FIELD_ICONS: Record<string, IconName> = {
     cardPurpose: 'credit-card',
@@ -58,6 +59,10 @@ const OPTION_ICONS: Record<string, Record<string, IconName>> = {
     },
 }
 const optionIcon = (field: string, option: string): IconName | undefined => OPTION_ICONS[field]?.[option]
+
+// "On behalf of others" gets Bridge to decline the account for good: it sits second and asks again before it counts.
+const INTERMEDIARY = 'actingAsIntermediary'
+const asksIntermediary = (field: string, option: string) => field === INTERMEDIARY && option === 'yes'
 
 // Most picked first; one list serves the card and the bank account.
 const POPULAR_JOBS = [
@@ -123,14 +128,21 @@ export const SentencePill = forwardRef<
             data-testid={`verify-pick-${field.key}`}
             className={twMerge(
                 'inline-flex w-fit max-w-[calc(100vw_-_8.5rem)] min-w-0 align-middle',
-                field.key === 'actingAsIntermediary' && 'ms-0',
+                // This standalone answer can use the full line. Truncation can hide who the user represents.
+                field.key === 'actingAsIntermediary' && 'mx-0 h-auto min-h-9 max-w-full py-1',
                 (field.kind === 'place' || field.kind === 'text') && 'ph-mask ph-sensitive',
                 props.className
             )}
             icon={<Leading field={field} value={value} size="xs" />}
             iconContainerClassName="size-6"
         >
-            <span className="block min-w-0 truncate" title={shown}>
+            <span
+                className={twMerge(
+                    'block min-w-0',
+                    field.key === 'actingAsIntermediary' ? 'wrap-anywhere whitespace-normal' : 'truncate'
+                )}
+                title={shown}
+            >
                 {shown}
             </span>
             <Icon name="chevron-down" size={20} className="shrink-0" />
@@ -167,6 +179,7 @@ export function AnswerPicker({
     const label = useOptionLabel()
     const [open, setOpen] = useState(false)
     const [query, setQuery] = useState('')
+    const [confirming, setConfirming] = useState(false)
     const track = usePaperworkVerificationTrack()
     const control = useKycControl()
     const chose = useRef(false)
@@ -189,7 +202,9 @@ export function AnswerPicker({
     const options =
         field.kind === 'country'
             ? countries.map((c) => c.value)
-            : (field.options ?? []).filter((o) => !(isJob && jobMode && STATUS_JOBS.has(o) && o !== noJob))
+            : (field.options ?? [])
+                  .filter((o) => !(isJob && jobMode && STATUS_JOBS.has(o) && o !== noJob))
+                  .sort((a, b) => Number(asksIntermediary(field.key, a)) - Number(asksIntermediary(field.key, b)))
     const shown = value ? optionLabel(value) : t('choose')
     const title = t(
         (isJob && (jobMode === 'last' || jobMode === 'future')
@@ -229,13 +244,19 @@ export function AnswerPicker({
             })
         }
         setOpen(next)
+        setConfirming(false)
     }
-    const choose = (option: string) => {
+    const commit = (option: string) => {
         control.track(field.key, 'select')
         chose.current = true
         onChange(option)
         openChange(false)
         setQuery('')
+    }
+    const choose = (option: string) => {
+        if (!asksIntermediary(field.key, option) || value === option) return commit(option)
+        control.track(`${INTERMEDIARY}_confirm`, 'open')
+        setConfirming(true)
     }
 
     const noMatch = searchable && open && words.length > 0 && matches.length === 0
@@ -274,72 +295,76 @@ export function AnswerPicker({
                 )}
             </DrawerTrigger>
             <DrawerContent className="ph-mask ph-sensitive">
-                {/* A search keeps one height while results filter, so the sheet does not jump. */}
-                <div className={searchable ? 'flex min-h-[75vh] flex-col gap-4 pb-4' : 'flex flex-col gap-4 pb-4'}>
-                    <DrawerTitle>{title}</DrawerTitle>
-                    {searchable && (
-                        <div className="sticky top-0 z-10 bg-white">
-                            <BaseInput
-                                type="search"
-                                autoComplete="off"
-                                value={query}
-                                onChange={(e) => {
-                                    control.trackOnce(`${field.key}_search`, 'change')
-                                    searched.current = true
-                                    setQuery(e.target.value)
-                                }}
-                                placeholder={t(field.kind === 'country' ? 'search.country' : 'search.occupation')}
-                                aria-label={t(field.kind === 'country' ? 'search.country' : 'search.occupation')}
-                                leftContent={<Icon name="search" size={20} className="text-foreground-secondary" />}
-                            />
+                {confirming ? (
+                    <IntermediaryConfirm onOnlyMyself={() => commit('no')} onConfirm={() => commit('yes')} />
+                ) : (
+                    // A search keeps one height while results filter, so the sheet does not jump.
+                    <div className={searchable ? 'flex min-h-[75vh] flex-col gap-4 pb-4' : 'flex flex-col gap-4 pb-4'}>
+                        <DrawerTitle>{title}</DrawerTitle>
+                        {searchable && (
+                            <div className="sticky top-0 z-10 bg-white">
+                                <BaseInput
+                                    type="search"
+                                    autoComplete="off"
+                                    value={query}
+                                    onChange={(e) => {
+                                        control.trackOnce(`${field.key}_search`, 'change')
+                                        searched.current = true
+                                        setQuery(e.target.value)
+                                    }}
+                                    placeholder={t(field.kind === 'country' ? 'search.country' : 'search.occupation')}
+                                    aria-label={t(field.kind === 'country' ? 'search.country' : 'search.occupation')}
+                                    leftContent={<Icon name="search" size={20} className="text-foreground-secondary" />}
+                                />
+                            </div>
+                        )}
+                        <div className="flex flex-col gap-2">
+                            {popular && <p className="text-label-m text-foreground-secondary">{t('search.popular')}</p>}
+                            {searchable && !popular && words.length > 0 && matches.length > 0 && (
+                                <p className="text-label-m text-foreground-secondary">
+                                    {t('search.matches', { count: matches.length })}
+                                </p>
+                            )}
+                            {listed.length > 0 ? (
+                                <ListGroup>
+                                    {listed.map((option) => (
+                                        <ListItem
+                                            key={option}
+                                            title={optionLabel(option)}
+                                            leading={
+                                                field.kind === 'country' ? (
+                                                    <Flag country={option} size="s" />
+                                                ) : optionIcon(field.key, option) ? (
+                                                    <IconBubble
+                                                        icon={optionIcon(field.key, option)!}
+                                                        size="s"
+                                                        color="blue"
+                                                    />
+                                                ) : undefined
+                                            }
+                                            trailing={option === value ? <Icon name="check" size={20} /> : undefined}
+                                            aria-label={optionLabel(option)}
+                                            className={option === value ? 'bg-background-selection' : undefined}
+                                            onClick={() => choose(option)}
+                                        />
+                                    ))}
+                                </ListGroup>
+                            ) : (
+                                <p className="text-body-s text-foreground-secondary">
+                                    {t(field.kind === 'country' ? 'search.noCountry' : 'search.noJob', { query })}
+                                </p>
+                            )}
+                            {popular && (
+                                <p className="text-body-s text-foreground-secondary">
+                                    {t('search.typeToSearch', { count: options.length })}
+                                </p>
+                            )}
+                            {searchable && !popular && matches.length > MAX_RESULTS && (
+                                <p className="text-body-s text-foreground-secondary">{t('search.keepTyping')}</p>
+                            )}
                         </div>
-                    )}
-                    <div className="flex flex-col gap-2">
-                        {popular && <p className="text-label-m text-foreground-secondary">{t('search.popular')}</p>}
-                        {searchable && !popular && words.length > 0 && matches.length > 0 && (
-                            <p className="text-label-m text-foreground-secondary">
-                                {t('search.matches', { count: matches.length })}
-                            </p>
-                        )}
-                        {listed.length > 0 ? (
-                            <ListGroup>
-                                {listed.map((option) => (
-                                    <ListItem
-                                        key={option}
-                                        title={optionLabel(option)}
-                                        leading={
-                                            field.kind === 'country' ? (
-                                                <Flag country={option} size="s" />
-                                            ) : optionIcon(field.key, option) ? (
-                                                <IconBubble
-                                                    icon={optionIcon(field.key, option)!}
-                                                    size="s"
-                                                    color="blue"
-                                                />
-                                            ) : undefined
-                                        }
-                                        trailing={option === value ? <Icon name="check" size={20} /> : undefined}
-                                        aria-label={optionLabel(option)}
-                                        className={option === value ? 'bg-background-selection' : undefined}
-                                        onClick={() => choose(option)}
-                                    />
-                                ))}
-                            </ListGroup>
-                        ) : (
-                            <p className="text-body-s text-foreground-secondary">
-                                {t(field.kind === 'country' ? 'search.noCountry' : 'search.noJob', { query })}
-                            </p>
-                        )}
-                        {popular && (
-                            <p className="text-body-s text-foreground-secondary">
-                                {t('search.typeToSearch', { count: options.length })}
-                            </p>
-                        )}
-                        {searchable && !popular && matches.length > MAX_RESULTS && (
-                            <p className="text-body-s text-foreground-secondary">{t('search.keepTyping')}</p>
-                        )}
                     </div>
-                </div>
+                )}
             </DrawerContent>
         </Drawer>
     )

@@ -8,6 +8,11 @@ import { AddMoneyMethodList } from '../AddMoneyMethodList'
 // What each Add row says and opens in each state (TASK-25133, spec 6.5). A row keeps its title and subtitle in
 // every state; only the pill changes (Aleks, 29 Nov). Which state a report gives is addMoneyRowStates.test.ts.
 
+const mockCapture = jest.fn()
+jest.mock('posthog-js', () => ({
+    __esModule: true,
+    default: { capture: (...args: unknown[]) => mockCapture(...args) },
+}))
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }), usePathname: () => '/add-money' }))
 jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: jest.fn() }) }))
@@ -35,14 +40,26 @@ jest.mock('../useAddMoneyReadiness', () => ({
 
 // TASK-25694: a bank row not set up mounts the launcher, which sets bank up or opens Bridge's terms
 jest.mock('@/features/paperwork-verification/components/BankSetupLauncher', () => ({
-    BankSetupLauncher: ({ nested, openPage }: { nested?: boolean; openPage: () => void }) => (
-        <button data-testid="bank-setup-launcher" data-nested={String(!!nested)} onClick={openPage} />
+    BankSetupLauncher: ({
+        nested,
+        openPage,
+        onDone,
+    }: {
+        nested?: boolean
+        openPage: () => void
+        onDone?: () => void
+    }) => (
+        <div>
+            <button data-testid="bank-setup-launcher" data-nested={String(!!nested)} onClick={openPage} />
+            <button data-testid="bank-setup-launcher-done" onClick={onDone} />
+        </div>
     ),
 }))
 
 let urlUpdates: UrlUpdateEvent[]
 beforeEach(() => {
     mockPush.mockClear()
+    mockCapture.mockClear()
     urlUpdates = []
     mockPickerMethods = ['ars', 'bank', 'crypto']
     mockRows = { bank: { kind: 'not-asked' }, ars: AVAILABLE, pix: AVAILABLE }
@@ -63,6 +80,21 @@ const lastDrawer = () => {
     const params = urlUpdates.at(-1)?.searchParams
     return params ? [params.get('verification'), params.get('verificationFor')] : null
 }
+
+describe('the chosen method in the funnel', () => {
+    it('counts a crypto tap once, as crypto', () => {
+        render()
+        fireEvent.click(row('crypto'))
+        expect(mockCapture.mock.calls).toEqual([['deposit_method_selected', { method_type: 'crypto' }]])
+    })
+
+    // bank is counted on the country pick, with the country
+    it('counts nothing on a bank tap', () => {
+        render()
+        fireEvent.click(row('bank'))
+        expect(mockCapture).not.toHaveBeenCalled()
+    })
+})
 
 describe('the bank row', () => {
     const withBank = (bank: BankRowState) => {
@@ -105,6 +137,15 @@ describe('the bank row', () => {
         )
         fireEvent.click(row('bank'))
         expect(screen.getByTestId('bank-setup-launcher')).toHaveAttribute('data-nested', 'true')
+    })
+
+    it('unmounts BankSetupLauncher when setup finishes or closes so polling does not leak', () => {
+        const bank = withBank({ kind: 'not-asked' })
+        fireEvent.click(bank)
+        expect(screen.getByTestId('bank-setup-launcher')).toBeInTheDocument()
+
+        fireEvent.click(screen.getByTestId('bank-setup-launcher-done'))
+        expect(screen.queryByTestId('bank-setup-launcher')).toBeNull()
     })
 
     it.each([

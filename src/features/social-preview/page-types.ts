@@ -113,7 +113,7 @@ export function pageTypeOf(canonical: string | undefined): PageType {
     const [section, a, b, c] = parts
 
     if (!localized) {
-        // star landing pages and tools exist only in English, without a locale prefix
+        // star landing pages and the English tools have no locale prefix
         const feature = ['peanut-card', 'us-europe-accounts', 'request-links', 'self-custody', 'qr-payments', 'tools']
         return feature.includes(section) ? PAGE('feature', 'pink', undefined, { ksize: 132 }) : PAGE('other', 'pink')
     }
@@ -153,6 +153,8 @@ export function pageTypeOf(canonical: string | undefined): PageType {
             return PAGE('pricing', 'pink', 'networks')
         case 'status':
             return PAGE('status', 'pink')
+        case 'tools':
+            return PAGE('feature', 'pink', undefined, { ksize: 132 })
         case undefined:
             return PAGE('other', 'pink')
         default:

@@ -39,8 +39,8 @@ export const isValidSendAmount = (amountUsd: string | number | null | undefined)
 
 /**
  * Balance at or above which self-service account deletion is refused (see
- * `DeleteAccountButton`). Deletion is irreversible — login is blocked forever
- * and there is no reactivation path — so anything left behind is unreachable.
+ * `DeleteAccountButton`). A deleted account can be restored for 30 days only
+ * (TASK-26084); after that, anything left behind is unreachable.
  * Sub-cent dust is exempt: it is neither displayable nor withdrawable, and
  * trapping a user in an account they asked to delete over rounding beats losing
  * it. Mirrors `DELETION_BALANCE_DUST_UNITS` in peanut-api-ts, which is the
@@ -139,13 +139,34 @@ export const cardBalanceDueCents = (spendingPowerCents: number | null | undefine
 /**
  * Available-now spendable balance, as a USDC base-unit bigint (6dp) — the
  * smart-account balance plus Rain collateral `spendingPower`. This is what
- * `useSpendBundle` can actually route through right now, and the total the
- * wallet displays (see `useWallet`).
+ * `useSpendBundle` can actually route through right now. Home shows this plus
+ * money in transit to the card (see `totalBalance` in `useWallet`).
  */
 export const computeAvailableSpendable = (
     smartBalance: bigint,
     spendingPowerCents: number | null | undefined
 ): bigint => smartBalance + rainCentsToUsdcUnits(spendingPowerCents)
+
+/**
+ * Card top-up money to add to the total Home shows, in cents. It left the
+ * wallet and Rain's `spendingPower` does not hold it yet, so without it the
+ * total drops for a few seconds (TASK-25750). Never part of a gate or a fill
+ * amount: nothing can spend it until Rain counts it.
+ *
+ * A wallet balance from before the top-up landed still holds the money: an old
+ * read, or a new read from a node that is behind. The time of a read cannot tell
+ * them apart, so the amount does: wallet plus transit stays at or below what the
+ * two held when the top-up landed.
+ */
+export const inTransitCentsToShow = (
+    cardBalance: { inTransitToCollateralCents?: number; inTransitWalletCents?: number } | null | undefined,
+    walletBalance: bigint
+): number => {
+    const { inTransitToCollateralCents: cents, inTransitWalletCents: landedWalletCents } = cardBalance ?? {}
+    if (!cents || landedWalletCents === undefined) return 0
+    const walletCents = Number(walletBalance / BigInt(10 ** (PEANUT_WALLET_TOKEN_DECIMALS - 2)))
+    return Math.min(cents, Math.max(0, landedWalletCents + cents - walletCents))
+}
 
 /**
  * Is the Rain half of the balance an ANSWER, or merely absent?

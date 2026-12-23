@@ -1,15 +1,13 @@
 /**
  * Target inventory for the full i18n overflow sweep. Enumerated from
  * src/app/[locale]/(marketing) generateStaticParams + the content tree
- * (2026-09-11). Every slug runs at 320px in all four URL locales; the
+ * (2026-09-11). Every slug runs at 320px in all URL locales; the
  * REPRESENTATIVES (one per template + every composition-flagged slug) also
  * run at 375/393/430. /status is excluded: revalidate=0 live incident feed,
  * nondeterministic by design.
  */
 
 import { HOME_ADD_DRAWER_CHECKPOINT } from '../../src/dev/screens/pages'
-
-export const MARKETING_LOCALES = ['en', 'es-419', 'es-ar', 'pt-br'] as const
 
 const COUNTRIES = [
     'argentina',
@@ -300,7 +298,6 @@ export const EXTRA_APP_ROUTES: OverlayTarget[] = [
     { id: 'route-card-recovery', route: '/card-recovery' },
     // /points renamed to /rewards — the sweep's redirect skip caught it
     { id: 'route-rewards', route: '/rewards' },
-    { id: 'route-rewards-invites', route: '/rewards/invites' },
     { id: 'route-profile-about', route: '/profile/about' },
     { id: 'route-profile-exchange-rate', route: '/profile/exchange-rate' },
     { id: 'route-profile-view', route: '/profile/view?username=demo' },
@@ -371,6 +368,13 @@ export const OVERLAY_TARGETS: OverlayTarget[] = [
         fixture: 'withdraw-destination-names',
         clickSelectors: ['[data-testid="destination-edit"]'],
         proof: '[data-vaul-drawer], [role="dialog"]',
+    },
+    {
+        id: 'withdraw-delete-account',
+        route: '/withdraw',
+        fixture: 'withdraw-destination-names',
+        clickSelectors: ['[data-testid="destination-edit"]', '[data-testid="destination-remove"]'],
+        proof: '[data-testid="destination-delete"]',
     },
     { id: 'card-pin-set', route: '/card/pin?mode=set' },
 ]

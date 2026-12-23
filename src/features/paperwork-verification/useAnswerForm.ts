@@ -8,10 +8,11 @@ import type {
     PaperworkQuestionsFeature,
     PaperworkVerificationStep,
     PaperworkVerificationStepId,
+    SaveAnswersResult,
 } from '@/app/actions/types/kyc-paperwork-verification.types'
 import { draftResidenceOf, forgetSavedAnswers, keepAnswerDraft, readAnswerDraft, withAnswerDraft } from './answerDraft'
 import { initialValues, maskedUntouched, stepPayload, withEmploymentStatus } from './paperworkVerification.utils'
-import { captureSessionFence } from '@/utils/session-fence'
+import { captureSessionFence, type SessionFence } from '@/utils/session-fence'
 import { useSessionFence } from '@/hooks/useSessionFence'
 
 const PRESELECTED_CHOICES: Readonly<Partial<PaperworkVerificationAnswers>> = {
@@ -59,30 +60,47 @@ const CONFLICTS = new Set([
     'existing_verification',
 ])
 
-/** Saves the steps in the server's order, stopping at the first one it refuses. */
-export async function saveSteps(
+export const SAVE_RETRY_DELAYS_MS = [1_000, 3_000] as const
+
+const SESSION_CHANGED: SaveOutcome = { ok: false, error: 'session_changed', formError: 'unavailable' }
+
+function waitForRetry(ms: number, signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) return Promise.resolve()
+    return new Promise((resolve) => {
+        const onAbort = () => {
+            clearTimeout(timer)
+            resolve()
+        }
+        const timer = setTimeout(() => {
+            signal?.removeEventListener('abort', onAbort)
+            resolve()
+        }, ms)
+        signal?.addEventListener('abort', onAbort, { once: true })
+    })
+}
+
+async function saveStepsInSession(
     steps: PaperworkVerificationStep[],
     values: PaperworkVerificationAnswers,
+    session: SessionFence,
     feature?: PaperworkQuestionsFeature,
     userId?: string,
-    active: () => boolean = () => true,
     attemptId?: string
 ): Promise<SaveOutcome> {
-    const session = captureSessionFence(userId, active)
-    if (session.ready) await session.ready
     const current = session.current
-    const cancelled: SaveOutcome = { ok: false, error: 'session_changed', formError: 'unavailable' }
-    if (!current()) return cancelled
+    if (!current()) return SESSION_CHANGED
     let next: PaperworkVerificationStepId | null = null
     for (const step of steps) {
-        if (!current()) return cancelled
+        if (!current()) return SESSION_CHANGED
         const payload = stepPayload(step.fields, values)
         // A saved, masked number left as it is: there is nothing to send.
         if (!Object.keys(payload).length && step.fields.some((f) => maskedUntouched(f, values))) continue
-        const result = await (attemptId
-            ? saveKycAnswers(step.id, payload, feature, session.userId ?? undefined, attemptId, current)
-            : saveKycAnswers(step.id, payload, feature, session.userId ?? undefined))
-        if (!current()) return cancelled
+        const result = await (
+            attemptId
+                ? saveKycAnswers(step.id, payload, feature, session.userId ?? undefined, attemptId, current)
+                : saveKycAnswers(step.id, payload, feature, session.userId ?? undefined)
+        ).catch((): SaveAnswersResult => ({ kind: 'retry' }))
+        if (!current()) return SESSION_CHANGED
         if (result.kind === 'invalid')
             return { ok: false, step: step.id, rejected: { step: step.id, errors: result.errors } }
         if (result.kind === 'conflict') {
@@ -103,6 +121,58 @@ export async function saveSteps(
         next = result.next
     }
     return { ok: true, next }
+}
+
+/** Saves the steps in the server's order, stopping at the first one it refuses. */
+export async function saveSteps(
+    steps: PaperworkVerificationStep[],
+    values: PaperworkVerificationAnswers,
+    feature?: PaperworkQuestionsFeature,
+    userId?: string,
+    active: () => boolean = () => true,
+    attemptId?: string
+): Promise<SaveOutcome> {
+    const session = captureSessionFence(userId, active)
+    if (session.ready) await session.ready
+    return saveStepsInSession(steps, values, session, feature, userId, attemptId)
+}
+
+/**
+ * Saves steps with silent backoff on transient retry outcomes (e.g. 503 busy or network failure),
+ * resuming from the failing step in multi-step batches and stopping immediately on session change
+ * or abort.
+ */
+export async function saveWithRetries(
+    steps: PaperworkVerificationStep[],
+    values: PaperworkVerificationAnswers,
+    feature?: PaperworkQuestionsFeature,
+    userId?: string,
+    active: () => boolean = () => true,
+    attemptId?: string,
+    signal?: AbortSignal
+): Promise<SaveOutcome> {
+    const stillActive = () => !signal?.aborted && active()
+    const session = captureSessionFence(userId, stillActive)
+    if (session.ready) await session.ready
+    let remaining = steps
+    for (let attempt = 0; ; attempt++) {
+        if (!session.current()) return SESSION_CHANGED
+        const outcome = await saveStepsInSession(remaining, values, session, feature, userId, attemptId).catch(
+            (): SaveOutcome => ({
+                ok: false,
+                error: 'retry',
+                formError: 'retry',
+                ...(remaining[0] && { step: remaining[0].id }),
+            })
+        )
+        if (!session.current()) return SESSION_CHANGED
+        if (outcome.ok || outcome.error !== 'retry' || attempt >= SAVE_RETRY_DELAYS_MS.length) return outcome
+        if (outcome.step) {
+            const failedIndex = remaining.findIndex((s) => s.id === outcome.step)
+            if (failedIndex > 0) remaining = remaining.slice(failedIndex)
+        }
+        await waitForRetry(SAVE_RETRY_DELAYS_MS[attempt], signal)
+    }
 }
 
 /**
@@ -163,6 +233,12 @@ export function useAnswerForm(
     }, [returned, setFormError])
     const [saving, setSaving] = useState(false)
     const savingRef = useRef(false)
+    const activeController = useRef<AbortController | null>(null)
+    useEffect(() => {
+        const controller = new AbortController()
+        activeController.current = controller
+        return () => controller.abort()
+    }, [userId])
 
     const change = useCallback(
         (key: string, value: string) => {
@@ -201,7 +277,15 @@ export function useAnswerForm(
             try {
                 if (session.ready) await session.ready
                 if (!session.current()) return { ok: false, error: 'session_changed', formError: 'unavailable' }
-                const outcome = await saveSteps(toSave, values, feature, userId, session.current)
+                const outcome = await saveWithRetries(
+                    toSave,
+                    values,
+                    feature,
+                    userId,
+                    session.current,
+                    undefined,
+                    activeController.current?.signal
+                )
                 if (!session.current()) return { ok: false, error: 'session_changed', formError: 'unavailable' }
                 if (outcome.ok) setErrors({})
                 if (!outcome.ok && outcome.rejected) setErrors(outcome.rejected.errors)

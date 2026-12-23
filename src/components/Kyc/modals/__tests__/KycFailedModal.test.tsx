@@ -83,7 +83,7 @@ describe('KycFailedModal', () => {
         expect(screen.getByText('Duplicate account')).toBeInTheDocument()
         // the callout links "message support", so the line spans two elements
         expect(screen.getByRole('dialog')).toHaveTextContent(
-            'This ID is on another Peanut account, and each person can have one. Log in there. If you lost access, message support.'
+            'This ID is on another Peanut account, and each person can have one. Log in there. If you deleted that account or lost access, message support.'
         )
         expect(screen.queryByText('Your account needs a review')).toBeNull()
         fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))

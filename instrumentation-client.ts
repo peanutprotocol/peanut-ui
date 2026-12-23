@@ -15,9 +15,15 @@ import { withoutBrowserTracing } from '@/utils/sentry-integrations'
 import { posthogErrorMirror } from '@/utils/sentry-posthog-mirror'
 import { whenIdle } from '@/utils/defer-analytics'
 import { importWithChunkRetry } from '@/utils/chunk-error-recovery'
-import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { startWebVitalsShim, WEB_VITALS_FLUSH_DELAY_MS } from '@/utils/web-vitals-shim'
 import { sampleWebVitals } from '@/utils/performance-analytics'
+import {
+    isDroppedUiMicroEvent,
+    normalizePageviewPathname,
+    suppressBurstPageview,
+    suppressDuplicateSessionViewEvent,
+} from '@/utils/posthog-cost-filters'
+import { setBrowserOverridePersonProperty } from '@/utils/posthog-identity'
 import { isMarketingRoute } from '@/utils/marketing-routes'
 import {
     afterLoadIdle,
@@ -89,10 +95,12 @@ if (
             api_host: isNativeBuild ? posthogHost : '/relay',
             ui_host: posthogHost,
             person_profiles: 'identified_only',
-            // Capture the initial document here. PathnamePageviewTracker adds one
-            // event per later Next.js pathname transition and ignores query-only
-            // UI state, avoiding history-autocapture's extra event volume.
-            capture_pageview: true,
+            // Capture the initial document here, except on native root `/` which is
+            // LandingPageCapacitorGate's blank redirect shell (PathnamePageviewTracker
+            // captures the /home or /setup destination once the redirect lands).
+            // PathnamePageviewTracker adds one event per later Next.js pathname transition
+            // and ignores query-only UI state, avoiding history-autocapture's extra volume.
+            capture_pageview: !(isNativeBuild && normalizePageviewPathname(window.location.pathname) === '/'),
             // Registered here, not from the async device-context effect: PostHog
             // captures the initial $pageview during init, and super properties are
             // persisted — so a late register left the first open after an OTA
@@ -114,10 +122,6 @@ if (
             // already funnels through here, so the suppressor needs no call sites.
             before_send: (event) => {
                 if (isPrivateDataPath(window.location.pathname)) return null
-                // Dropped here (0 PostHog readers) so this cost-cleanup PR does not
-                // churn ~85 active KYC/Signup components and 46 test files; full
-                // removal of useKycControl/useSignupControl is a separate follow-up.
-                if (event?.event === ANALYTICS_EVENTS.CONTROL_USED) return null
                 // Handled WebKit/Chromium connectivity blips: Sentry already filters
                 // this class server-side; exception autocapture must not double-report
                 // it here (TASK-22408).
@@ -138,10 +142,17 @@ if (
                     noteAppReviewFriction(event.event)
                     noteStuckAnalyticsEvent(event.event)
                 }
-                // Once-per-session login: runs here, after capture assigned/rotated
-                // $session_id — a pre-capture get_session_id() guard misses idle-
-                // resumed sessions and double-counts reloads (TASK-22516).
+                // Dropped AFTER the internal taps above so runtime signals (e.g.
+                // `add_money_back_tapped` for stuck-detector) still see every event,
+                // while 0-reader UI micro-events never bill PostHog (PR #4573, TASK-26079).
+                if (isDroppedUiMicroEvent(event?.event)) return null
+                // Once-per-session login & view dedup: runs here, after capture assigned/
+                // rotated $session_id — a pre-capture get_session_id() guard misses idle-
+                // resumed sessions and double-counts reloads (TASK-22516, TASK-26079).
                 if (suppressDuplicateLogin(event) === null) return null
+                if (suppressDuplicateSessionViewEvent(event) === null) return null
+                // Native root `/` redirect shell + sub-2s same-path $pageview bursts (TASK-26079).
+                if (suppressBurstPageview(event, { isNativeBuild }) === null) return null
                 // Sampling runs last, so every kept event is already redacted.
                 const redacted = redactAdClickIds(redactLinkSecrets(redactQrTelemetry(event)))
                 const sampled = sampleWebVitals(redacted)
@@ -277,12 +288,17 @@ if (
     }
 
     // Brave identifies as Chrome in User-Agent — detect it and set a person property
-    // so we can accurately measure our crypto-native Brave audience in PostHog
-    if (navigator.brave) {
-        navigator.brave.isBrave().then((isBrave) => {
-            if (isBrave) {
-                posthog.setPersonProperties({ browser_override: 'Brave' })
-            }
-        })
+    // only for already-identified users (deduped per distinct_id) so anonymous Brave
+    // visitors are never promoted to identified profiles and signed-in users do not
+    // emit `$set` on every page load (TASK-26079).
+    if (POSTHOG_KEY && navigator.brave) {
+        navigator.brave
+            .isBrave()
+            .then((isBrave) => {
+                if (isBrave) {
+                    setBrowserOverridePersonProperty('Brave')
+                }
+            })
+            .catch(() => {})
     }
 }

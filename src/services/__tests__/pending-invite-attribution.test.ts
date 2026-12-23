@@ -277,4 +277,35 @@ describe('pending invite attribution', () => {
             invite_type: EInviteType.PAYMENT_LINK,
         })
     })
+
+    // PostHog 01a27027 / 01a27297: an existing user who tapped their own shared invite link
+    // must clear it silently instead of calling POST /invites/accept and emitting a 400 failure.
+    it.each(['alice', 'ALICE', '@alice', 'ALICEINVITESYOU610'])(
+        'drops a self-invite (%s) without calling the api or emitting invite_accept_failed',
+        async (selfCode) => {
+            inviteCode = selfCode
+
+            const outcome = await settlePendingInviteAttribution('user-self', 'session', { username: 'alice' })
+
+            expect(outcome).toEqual({ status: 'none' })
+            expect(mockAcceptInvite).not.toHaveBeenCalled()
+            expect(mockClearInviteIfOwnedBy).toHaveBeenCalledWith(selfCode, 'user-self')
+            expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.INVITE_ACCEPT_FAILED, expect.anything())
+        }
+    )
+
+    it('still accepts a different user invite when username is provided', async () => {
+        inviteCode = 'bob'
+        mockAcceptInvite.mockResolvedValue({
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            claims: [],
+        })
+
+        const outcome = await settlePendingInviteAttribution('user-alice', 'session', { username: 'alice' })
+
+        expect(outcome.status).toBe('attributed')
+        expect(mockAcceptInvite).toHaveBeenCalledWith('bob', EInviteType.PAYMENT_LINK)
+    })
 })

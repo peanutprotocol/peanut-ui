@@ -164,6 +164,7 @@ export function SetupScreen({
                 variants={variants.art}
                 custom={slide.direction}
                 className="pointer-events-none absolute inset-0"
+                data-setup-splash={stage === 'full' && stageCopy ? '' : undefined}
                 data-setup-art-layer
             >
                 {showArt && (

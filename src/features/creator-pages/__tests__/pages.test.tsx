@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { createElement } from 'react'
 import { HREFLANG_MAP } from '@/i18n/config'
-import { SUPPORTED_LOCALES, type Locale } from '@/i18n/types'
+import { FULL_SITE_LOCALES, type FullSiteLocale } from '@/i18n/types'
 import { CREATOR_PAGE_EXPERIMENTS } from '../experiments'
 import { CREATOR_PAGE_COMPONENTS } from '../page-components'
 import { selectCreatorPage } from '../registry'
@@ -19,7 +19,7 @@ jest.mock('next/headers', () => ({
 }))
 
 /** A browser whose language the landing-page rule maps to `locale`. */
-const BROWSER_LANGUAGE: Record<Locale, typeof mockLanguage> = {
+const BROWSER_LANGUAGE: Record<FullSiteLocale, typeof mockLanguage> = {
     'es-ar': { 'accept-language': 'es-419,es;q=0.9', 'x-vercel-ip-country': 'AR' },
     'es-419': { 'accept-language': 'es-MX,es;q=0.9', 'x-vercel-ip-country': 'MX' },
     en: { 'accept-language': 'en-US,en;q=0.9', 'x-vercel-ip-country': 'AR' },
@@ -27,7 +27,7 @@ const BROWSER_LANGUAGE: Record<Locale, typeof mockLanguage> = {
 }
 
 /** What each locale's pages must say (the store labels as in the marketing catalog, the legal line as on the landing). */
-const EXPECTED: Record<Locale, { notABank: string; ios: string; android: string; other: string }> = {
+const EXPECTED: Record<FullSiteLocale, { notABank: string; ios: string; android: string; other: string }> = {
     'es-ar': {
         notABank: 'Peanut no es un banco.',
         ios: 'Abrir en el App Store',
@@ -66,7 +66,7 @@ type RenderedLink = { href: string | null; hasTarget: boolean; hasPosition: bool
  * the variant, and `selectCreatorPage` reads the user agent. `renderToString` cannot wait, so it
  * throws if a page or the shell suspends.
  */
-async function serverRender(username: string, variant: string, userAgent: string, locale: Locale = 'es-ar') {
+async function serverRender(username: string, variant: string, userAgent: string, locale: FullSiteLocale = 'es-ar') {
     mockUserAgent = userAgent
     mockLanguage = BROWSER_LANGUAGE[locale]
     mockCookie = { name: variantCookieName(username), value: `${CREATOR_PAGE_EXPERIMENTS[username].id}.${variant}` }
@@ -94,7 +94,7 @@ const VARIANTS = Object.entries(CREATOR_PAGE_COMPONENTS).flatMap(([username, pag
     Object.keys(pages).map((variant) => [username, variant] as const)
 )
 const VARIANTS_IN_LOCALES = VARIANTS.flatMap(([username, variant]) =>
-    SUPPORTED_LOCALES.map((locale) => [username, variant, locale] as const)
+    FULL_SITE_LOCALES.map((locale) => [username, variant, locale] as const)
 )
 
 describe('creator page variants', () => {
@@ -145,7 +145,7 @@ describe('creator page variants', () => {
     it.each(VARIANTS.filter(([username]) => username === 'juanacervio'))(
         '%s/%s keeps Nita’s quoted words in Spanish, marked es-AR, in every locale',
         async (username, variant) => {
-            for (const locale of SUPPORTED_LOCALES) {
+            for (const locale of FULL_SITE_LOCALES) {
                 const { html } = await serverRender(username, variant, USER_AGENTS.chromeMac, locale)
                 if (variant === 'g2') continue // G2 quotes nothing: its only Spanish is in the Reel frame.
                 expect(html).toMatch(/lang="es-AR"[^>]*>[^<]*Lo que yo estoy usando/)

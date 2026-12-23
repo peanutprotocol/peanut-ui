@@ -12,12 +12,15 @@ import { BankSetupDrawer } from './BankSetupDrawer'
 export function BankSetupLauncher({
     nested = false,
     openPage,
+    onDone,
 }: {
     nested?: boolean
     /** the page the row opened before (TASK-25694): for an identity of the older flow, which sets nothing up here */
     openPage: () => void
+    /** clears the launcher once bank setup settles or the drawer closes, stopping the activation poll */
+    onDone?: () => void
 }) {
-    const bankSetup = useBankSetup(openPage)
+    const bankSetup = useBankSetup(openPage, onDone)
     const started = useRef(false)
     const { start } = bankSetup
     useEffect(() => {

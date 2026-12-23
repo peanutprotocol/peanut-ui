@@ -57,7 +57,7 @@ describe('HomePayLocalFold', () => {
         expect(screen.getByText('Pague com Pix')).toHaveAttribute('lang', 'pt-BR')
     })
 
-    it.each(['en', 'es-419', 'es-ar', 'pt-br'] as const)(
+    it.each(['en', 'es-419', 'es-ar', 'pt-br', 'zh-hans'] as const)(
         'registers both sticker codes as home QR slots for %s',
         (locale) => {
             render(<HomePayLocalFold strings={PT_BR} locale={locale} />)

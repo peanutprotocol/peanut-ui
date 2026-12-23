@@ -7,7 +7,6 @@ import { twMerge } from '@/utils/tw'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { RequestBankTransferCard } from '@/features/deposit-accounts/components/RequestBankTransferCard'
 import Card from '@/components/Global/Card'
-import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
 import { getBankAccountCountryCode } from '@/constants/countryCurrencyMapping'
@@ -36,6 +35,8 @@ import { receiptHeadlineAmount, requestedInCurrency } from './transaction-detail
 import { type ReceiptSurface } from './transaction-types'
 import { useReceiptViewModel } from './useReceiptViewModel'
 import { PublicReceiptIssuer } from './PublicReceiptIssuer'
+import { useChristmasThemeActive } from '@/features/seasonal/useChristmasThemeActive'
+import { SeatedSantaEdge } from '@/features/seasonal/SeatedSantaEdge'
 
 export const TransactionDetailsReceipt = ({
     transaction,
@@ -50,6 +51,7 @@ export const TransactionDetailsReceipt = ({
     isPublic = false,
     showPublicIssuer = false,
     isActive = true,
+    isLinkLookupPending = false,
 }: {
     transaction: TransactionDetails | null
     onClose?: () => void
@@ -65,6 +67,8 @@ export const TransactionDetailsReceipt = ({
     showPublicIssuer?: boolean
     /** the drawer becomes inactive before its closing animation unmounts it. */
     isActive?: boolean
+    /** the page has not read yet whether this device holds a sent link's password. */
+    isLinkLookupPending?: boolean
 }) => {
     const t = useAppTranslations('transaction')
     const tRequest = useAppTranslations('request')
@@ -81,6 +85,7 @@ export const TransactionDetailsReceipt = ({
     // hook so this component stays focused on composition.
     const vm = useReceiptViewModel(transaction, { isPublic, surface })
     const { formattedTotalAmountCollected } = vm
+    const christmasActive = useChristmasThemeActive()
 
     if (!transaction) return null
 
@@ -209,6 +214,9 @@ export const TransactionDetailsReceipt = ({
         )
     }
 
+    // a failed, refunded or pending payment is no moment for a mascot
+    const showSeatedSanta = isPublic && christmasActive && transaction?.status === 'completed'
+
     return (
         // xl/24 between the receipt's main sections (approved layout); action
         // groups keep their own s/8 internally
@@ -280,13 +288,20 @@ export const TransactionDetailsReceipt = ({
 
             {/* the one receipt-style card (dates, conversion, fee, memo,
                 provider rows, pot progress + contributors) */}
-            <ReceiptDetailsCard
-                transaction={transaction}
-                vm={vm}
-                shouldShowQrShare={shouldShowQrShare}
-                inDrawer={surface === 'drawer'}
-                isActive={isActive}
-            />
+            <SeatedSantaEdge enabled={showSeatedSanta}>
+                <ReceiptDetailsCard
+                    transaction={transaction}
+                    vm={vm}
+                    shouldShowQrShare={shouldShowQrShare}
+                    inDrawer={surface === 'drawer'}
+                    isActive={isActive}
+                    // extra top padding keeps santa's dangling feet clear of the first row; print resets it.
+                    // the short-screen santa is smaller, so its feet need less
+                    className={
+                        showSeatedSanta ? 'pt-14 print:pt-0 [@media_screen_and_(max-height:740px)]:pt-10' : undefined
+                    }
+                />
+            </SeatedSantaEdge>
 
             {/* What a payer is told to pay by bank transfer, for the requester
                 of a pending request that accepts it. Only inside the drawer:
@@ -328,18 +343,15 @@ export const TransactionDetailsReceipt = ({
                 LocalRailNudge already fires. */}
             {!isPublic && <CardUsdAbroadNotice transaction={transaction} />}
 
-            {/* CTA zone (board): QR for shareable pending links/requests sits
-                with the CTAs, not above the head. */}
-            {shouldShowQrShare && transaction.extraDataForDrawer?.link && (
-                <QRCodeWrapper url={transaction.extraDataForDrawer.link} />
-            )}
-
+            {/* CTA zone (board): the QR of a shareable pending link or request
+                sits with the CTAs, not above the head, so ReceiptActions owns it. */}
             <ReceiptActions
                 transaction={transaction}
                 vm={vm}
                 isPublic={isPublic}
                 amountDisplay={amountDisplay}
                 shouldShowQrShare={shouldShowQrShare}
+                isLinkLookupPending={isLinkLookupPending}
                 isLoading={isLoading}
                 setIsLoading={setIsLoading}
                 onClose={onClose}

@@ -266,16 +266,19 @@ describe('offer share text (TASK-25478)', () => {
     })
     afterEach(() => jest.useRealTimers())
 
-    it('names the offer when the sharer lives in a paid market', () => {
-        mockUser.residence = { verified: null, declared: { country: 'AR' } }
-        renderDrawer()
-        expect(sharedText()).toBe(
-            'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR.'
-        )
+    it('names the offer for any non-uk sharer', () => {
+        for (const country of ['AR', 'IN']) {
+            mockUser.residence = { verified: null, declared: { country } }
+            const { unmount } = renderDrawer()
+            expect(sharedText()).toBe(
+                'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR.'
+            )
+            unmount()
+        }
     })
 
-    it('shares the plain link outside the paid markets', () => {
-        mockUser.residence = { verified: null, declared: { country: 'IN' } }
+    it('shares the plain link in excluded countries (uk)', () => {
+        mockUser.residence = { verified: null, declared: { country: 'GB' } }
         renderDrawer()
         expect(sharedText()).toBeUndefined()
     })
@@ -317,7 +320,7 @@ describe('referral v3 copy (B-11, B-12)', () => {
     it.each(APP_LOCALES)('ties the reward to a card or QR payment, not to sign-up, in %s', async (locale) => {
         const { description } = (await loadMessages(locale)).global.earlyUserModal
         expect(description).toMatch(/Peanut Card/)
-        expect(description).toMatch(/QR/)
+        expect(description).toMatch(locale === 'zh-Hans' ? /二维码付款/ : /QR/)
         expect(description).not.toMatch(/sign up|se registran|se cadastrarem/)
     })
 

@@ -244,7 +244,8 @@ export function fallbackSelection(
 export function filterTokenOptions(options: TokenOption[], query: string): TokenOption[] {
     const q = query.trim().toLowerCase()
     if (!q) return options
-    return options.filter((o) => o.symbol.toLowerCase().includes(q) || o.name.toLowerCase().includes(q))
+    // The name matches only where a word starts: "eth" is not a search for "Tether USD".
+    return options.filter((o) => o.symbol.toLowerCase().includes(q) || ` ${o.name.toLowerCase()}`.includes(` ${q}`))
 }
 
 export function filterNetworks(rows: NetworkRow[], query: string): NetworkRow[] {

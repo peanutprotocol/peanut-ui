@@ -194,3 +194,21 @@ describe('RhinoDepositView native coin warning', () => {
         expect(screen.queryByTestId('native-coin-warning')).not.toBeInTheDocument()
     })
 })
+
+// A deposit under the minimum can be lost: the screen says so beside the minimum (TASK-25139).
+describe('RhinoDepositView under-minimum warning', () => {
+    const warning = () => screen.queryByText(en.addMoney.crypto.belowMinimumLoss)
+
+    it('warns where the minimum is shown', () => {
+        renderView(undefined)
+        expect(warning()).toBeInTheDocument()
+    })
+
+    it.each([
+        ['the limits are hidden', { hideDepositLimits: true }],
+        ['there is no minimum', { depositAddressData: { ...depositAddressData, minDepositLimitUsd: 0 } }],
+    ])('says nothing where %s', (_, extra) => {
+        renderView(undefined, extra)
+        expect(warning()).not.toBeInTheDocument()
+    })
+})

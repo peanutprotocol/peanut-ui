@@ -1,8 +1,21 @@
 import type { FeatureReport, NextAction } from '@/types/capabilities'
-import { isBridgeDocumentTask, isCardDocumentTask, reportTasks, selectVerifyTasks } from '@/utils/bridge-tasks.utils'
+import {
+    cardDocumentTaskKind,
+    isBridgeDocumentTask,
+    isCardDocumentTask,
+    reportTasks,
+    selectVerifyTasks,
+} from '@/utils/bridge-tasks.utils'
 
 /** A step a feature still asks for once the review passed (Rain's proof of address, a bank document). */
-export type FollowUpLabel = 'cardAddress' | 'cardIdentity' | 'bankDocument' | 'bankTerms' | 'bankCheck'
+export type FollowUpLabel =
+    | 'cardAddress'
+    | 'cardIdentity'
+    | 'cardInfo'
+    | 'cardTerms'
+    | 'bankDocument'
+    | 'bankTerms'
+    | 'bankCheck'
 
 /** A step a feature still asks for once the identity is verified, as a row above the ways to add money. */
 export interface FollowUpStep {
@@ -11,6 +24,8 @@ export interface FollowUpStep {
     note:
         | 'home.pendingTasks.cardAddressDescription'
         | 'home.pendingTasks.cardIdentityDescription'
+        | 'home.pendingTasks.cardInfoDescription'
+        | 'home.pendingTasks.cardTosDescription'
         | 'home.pendingTasks.tosDescription'
         | 'home.pendingTasks.verifyDescription'
         | 'kyc.setup.documentDescription'
@@ -19,17 +34,23 @@ export interface FollowUpStep {
 }
 
 /**
- * Where each step is done: the card's on /card, which holds the upload; a bank's (the document, the
- * terms, the partner's own check) in place, as the step of the bank account that asks for it
- * (`useAccountStep`). Home hid its terms card during onboarding, so a row that sent the user there
- * led nowhere (Release 171 UX audit F6).
+ * Where each step is done: the card's on /card, which holds the upload or hosted portal handoff;
+ * a bank's (the document, the terms, the partner's own check) in place, as the step of the bank
+ * account that asks for it (`useAccountStep`). Home hid its terms card during onboarding, so a row
+ * that sent the user there led nowhere (Release 171 UX audit F6).
  */
-export function followUpStep(task: NextAction): FollowUpStep {
+export function followUpStep(task: NextAction, cardReason?: string): FollowUpStep {
     if (isCardDocumentTask(task)) {
-        const identity = task.kind === 'rain-hosted' || task.kind === 'restart-identity'
-        return identity
-            ? { label: 'cardIdentity', note: 'home.pendingTasks.cardIdentityDescription', href: '/card' }
-            : { label: 'cardAddress', note: 'home.pendingTasks.cardAddressDescription', href: '/card' }
+        switch (cardDocumentTaskKind(task, cardReason)) {
+            case 'proofOfAddress':
+                return { label: 'cardAddress', note: 'home.pendingTasks.cardAddressDescription', href: '/card' }
+            case 'additionalInfo':
+                return { label: 'cardInfo', note: 'home.pendingTasks.cardInfoDescription', href: '/card' }
+            case 'tos':
+                return { label: 'cardTerms', note: 'home.pendingTasks.cardTosDescription', href: '/card' }
+            case 'identity':
+                return { label: 'cardIdentity', note: 'home.pendingTasks.cardIdentityDescription', href: '/card' }
+        }
     }
     if (task.kind === 'accept-tos') return { label: 'bankTerms', note: 'home.pendingTasks.tosDescription' }
     if (task.kind === 'sumsub') return { label: 'bankDocument', note: 'kyc.setup.documentDescription' }
@@ -54,6 +75,6 @@ export function verifiedFollowUps(nextActions: NextAction[], report: FeatureRepo
         selectVerifyTasks(nextActions, report)
             // the card's and the bank documents' tasks are picked from waiting features only
             .filter((task) => isCardDocumentTask(task) || isBridgeDocumentTask(task) || waitingBankKeys.has(task.key))
-            .map(followUpStep)
+            .map((task) => followUpStep(task, report?.card?.reason))
     )
 }

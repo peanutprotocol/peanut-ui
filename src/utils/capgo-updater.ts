@@ -106,6 +106,14 @@ function queueUpdateCheck(callbacks: OtaUpdateCallbacks = {}): Promise<OtaCheckO
     return queueOtaWork(() => checkAndStageUpdate(callbacks))
 }
 
+/**
+ * Triggers an immediate serialized Capgo update check + download without waiting
+ * for the launch delay or a second cold start (used by emergencyGate mode="ota_now").
+ */
+export function triggerImmediateOtaCheck(callbacks: OtaUpdateCallbacks = {}): Promise<OtaCheckOutcome> {
+    return queueUpdateCheck(callbacks)
+}
+
 function requireSignedSessionKey(sessionKey: unknown): void {
     // Capgo v2 carries a base64 AES IV and an RSA-encrypted AES key. All
     // supported Peanut binaries embed the same 2048-bit RSA public key.

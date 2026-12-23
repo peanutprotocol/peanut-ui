@@ -5,6 +5,9 @@ import { criticalFlowTags } from '@/utils/sentry-critical-flow'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/authContext'
+import { USER } from '@/constants/query.consts'
+import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '@/features/deposit-accounts/useDepositAccounts'
+import { useOptionalQueryClient } from '@/hooks/useOptionalQueryClient'
 import {
     activateKycFeature,
     type KycActivationFeature,
@@ -34,6 +37,44 @@ function canContinue(feature: KycActivationFeature, result: KycFeatureActivation
         result.report.state === 'on' ||
         result.report.state === 'ready' ||
         (feature === 'card' && result.report.state === 'action_required' && !result.report.action)
+    )
+}
+
+function shouldProbePlan({
+    enabled,
+    userId,
+    oneShot,
+    automatic,
+    alreadyOn,
+    hasSelectedStatus,
+    arsProvisioning,
+    residenceAddressPending,
+    identityStatus,
+    feature,
+}: {
+    enabled: boolean
+    userId: string | undefined
+    oneShot: boolean
+    automatic: boolean
+    alreadyOn: boolean
+    hasSelectedStatus: boolean
+    arsProvisioning: boolean
+    residenceAddressPending: boolean
+    identityStatus: string | undefined
+    feature: KycActivationFeature
+}): boolean {
+    return (
+        enabled &&
+        !!userId &&
+        !oneShot &&
+        !automatic &&
+        !alreadyOn &&
+        !hasSelectedStatus &&
+        !arsProvisioning &&
+        !residenceAddressPending &&
+        identityStatus === 'verified' &&
+        feature !== 'qr' &&
+        feature !== 'pix'
     )
 }
 
@@ -67,6 +108,13 @@ export function useKycFeatureActivation(
     const { user, fetchUser } = useAuth()
     const fetchUserRef = useRef(fetchUser)
     fetchUserRef.current = fetchUser
+    const queryClient = useOptionalQueryClient()
+    const queryClientRef = useRef(queryClient)
+    queryClientRef.current = queryClient
+    const invalidateActivationQueries = useCallback(() => {
+        void queryClientRef.current?.invalidateQueries({ queryKey: [USER] })
+        void queryClientRef.current?.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY })
+    }, [])
     const router = useRouter()
     const routerRef = useRef(router)
     routerRef.current = router
@@ -177,7 +225,7 @@ export function useKycFeatureActivation(
     const inFlight = useRef<{ scope: string; token: object; promise: Promise<boolean> } | null>(null)
     const reportedState = useRef<string | null>(null)
     const [saved, setSaved] = useState<{ scope: string; result: KycFeatureActivationResult } | null>(null)
-    const [planEntry, setPlanEntry] = useState<{ scope: string; entry: FeatureReverificationEntry } | null>(null)
+    const [planProbe, setPlanProbe] = useState<{ scope: string; entry: FeatureReverificationEntry | null } | null>(null)
     const [loadingScope, setLoadingScope] = useState<string | null>(null)
     // only where the caller knows the account opens in seconds; the wait reads the user, so it needs the currency
     // Bridge does not open an account in seconds: a bank start on arrival has no progress wait
@@ -197,41 +245,8 @@ export function useKycFeatureActivation(
         existing?.action === RESIDENCE_ADDRESS_ACTION_KEY ||
         existing?.reason === 'residence_unresolved' ||
         existing?.reason === 'residence_address_in_review'
-    const reverification =
-        alreadyOn || !enabled
-            ? null
-            : result?.kind === 'conflict' && result.code === 'feature_reverification_required'
-              ? result.entry
-              : planEntry?.scope === scope
-                ? planEntry.entry
-                : null
-    const allowed =
-        !!userId && !reverification && !hasSelectedStatus && (!gated || alreadyOn || canContinue(feature, result))
-
-    useEffect(() => {
-        if (
-            !enabled ||
-            !userId ||
-            oneShot ||
-            automatic ||
-            alreadyOn ||
-            hasSelectedStatus ||
-            arsProvisioning ||
-            residenceAddressPending ||
-            identityStatus !== 'verified' ||
-            feature === 'qr' ||
-            feature === 'pix'
-        )
-            return
-        const controller = new AbortController()
-        void findKycDocumentPlan('entry', controller.signal, feature)
-            .then((plan) => {
-                if (!controller.signal.aborted && currentScope.current === scope && plan?.entry)
-                    setPlanEntry({ scope, entry: plan.entry })
-            })
-            .catch(() => {})
-        return () => controller.abort()
-    }, [
+    // legacy verified users need the plan probe before bank children render, so the claim screen does not flash
+    const needsPlanProbe = shouldProbePlan({
         enabled,
         userId,
         oneShot,
@@ -242,8 +257,46 @@ export function useKycFeatureActivation(
         residenceAddressPending,
         identityStatus,
         feature,
-        scope,
-    ])
+    })
+    const planProbing = needsPlanProbe && feature === 'bank' && planProbe?.scope !== scope
+    const reverification =
+        alreadyOn || !enabled
+            ? null
+            : result?.kind === 'conflict' && result.code === 'feature_reverification_required'
+              ? result.entry
+              : planProbe?.scope === scope
+                ? planProbe.entry
+                : null
+    const allowed =
+        !!userId &&
+        !planProbing &&
+        !reverification &&
+        !hasSelectedStatus &&
+        (!gated || alreadyOn || canContinue(feature, result))
+
+    useEffect(() => {
+        if (!needsPlanProbe || feature === 'qr' || feature === 'pix') return
+        const controller = new AbortController()
+        void findKycDocumentPlan('entry', controller.signal, feature)
+            .then((plan) => {
+                if (!controller.signal.aborted && currentScope.current === scope && (feature === 'bank' || plan?.entry))
+                    setPlanProbe({ scope, entry: plan?.entry ?? null })
+            })
+            .catch(() => {
+                // never trap the user in infinite loading if the bank plan probe fails
+                if (!controller.signal.aborted && currentScope.current === scope && feature === 'bank')
+                    setPlanProbe({ scope, entry: null })
+            })
+        return () => controller.abort()
+    }, [needsPlanProbe, feature, scope])
+
+    const clearReverification = useCallback(() => {
+        setPlanProbe({ scope: currentScope.current, entry: null })
+        setSaved((prev) =>
+            prev?.result.kind === 'conflict' && prev.result.code === 'feature_reverification_required' ? null : prev
+        )
+        invalidateActivationQueries()
+    }, [invalidateActivationQueries])
 
     useEffect(() => {
         mounted.current = true
@@ -287,24 +340,36 @@ export function useKycFeatureActivation(
                 }
                 if (!mounted.current || currentScope.current !== scope || inFlight.current?.token !== token)
                     return false
-                if (canContinue(feature, next) && fetchUserRef.current) {
-                    try {
-                        await fetchUserRef.current({ throwOnError: true })
-                    } catch (error) {
-                        Sentry.captureException(error, {
-                            tags: { ...criticalFlowTags('kyc'), kyc_step: 'activation_refresh' },
-                        })
-                        next = { kind: 'failed' }
+                if (canContinue(feature, next)) {
+                    if (fetchUserRef.current) {
+                        try {
+                            await fetchUserRef.current({ throwOnError: true })
+                        } catch (error) {
+                            Sentry.captureException(error, {
+                                tags: { ...criticalFlowTags('kyc'), kyc_step: 'activation_refresh' },
+                            })
+                            next = { kind: 'failed' }
+                        }
+                        if (!mounted.current || currentScope.current !== scope || inFlight.current?.token !== token)
+                            return false
                     }
-                    if (!mounted.current || currentScope.current !== scope || inFlight.current?.token !== token)
-                        return false
+                    if (next.kind !== 'failed') invalidateActivationQueries()
                 } else if (
                     next.kind === 'report' &&
                     !options?.onArrival &&
                     next.report.state !== reportedState.current
                 ) {
-                    // a tap from a row: the row reads its new state ("Getting ready") from the user, once per change
-                    void Promise.resolve(fetchUserRef.current?.()).catch(() => {})
+                    // await the profile read so BankSetupDrawer stays busy until the row underneath flips to "Getting ready"
+                    if (fetchUserRef.current) {
+                        try {
+                            await fetchUserRef.current()
+                        } catch {
+                            // keep the activation result even if the follow-up profile read fails
+                        }
+                        if (!mounted.current || currentScope.current !== scope || inFlight.current?.token !== token)
+                            return false
+                    }
+                    invalidateActivationQueries()
                 }
                 if (next.kind === 'report') reportedState.current = next.report.state
                 setSaved({ scope, result: next })
@@ -363,6 +428,7 @@ export function useKycFeatureActivation(
             identityStatus,
             automatic,
             reverification,
+            invalidateActivationQueries,
         ]
     )
 
@@ -383,9 +449,15 @@ export function useKycFeatureActivation(
         }
     }, [enabled, identityStatus, activate])
 
+    const restartPending =
+        result?.kind === 'report' &&
+        result.report.state === 'pending' &&
+        result.report.reason === 'identity_restart_pending'
     const waiting = selectedStatus
         ? selectedStatus.state === 'setting_up'
-        : result?.kind === 'report' && (result.report.state === 'setting_up' || result.report.state === 'pending')
+        : !restartPending &&
+          result?.kind === 'report' &&
+          (result.report.state === 'setting_up' || result.report.state === 'pending')
     // One wait per visit, whether this visit asked for the account or found it already being set up: a user
     // who left the first wait and came back sees the progress again, not the exit (TASK-25059).
     const settleWindow = settles && waiting && !settleSpent
@@ -423,12 +495,14 @@ export function useKycFeatureActivation(
         }
     }, [waiting, openedAhead, alreadyOn, arsProvisioning, enabled, activate, selectedCurrency, scope, settleWindow])
 
-    const isLoading = loadingScope === scope
+    const isLoading = loadingScope === scope || planProbing
     return {
         allowed,
         userReady: !!userId,
+        planProbing,
         result,
         reverification,
+        clearReverification,
         selectedStatus,
         arsProvisioning,
         isLoading,

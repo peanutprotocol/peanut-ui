@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { AccountRestoreCallout } from '@/components/Setup/components/AccountRestoreCallout'
 import { LoginRecoveryDrawer } from '@/components/Setup/Views/LoginRecoveryDrawer'
 import { PasskeySetupHelpDrawer } from '@/components/Setup/Views/PasskeySetupHelpDrawer'
 import { SetupScreen, type SetupScreenProps } from '@/components/Setup/redesign/shell/SetupScreen'
@@ -11,6 +12,7 @@ import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
 import type { SignupPasskey } from '@/features/setup/useSignupPasskey'
 import { useBackHandler } from '@/hooks/useBackHandler'
+import { DeviceType } from '@/hooks/useGetDeviceType'
 import { useSetupFlow } from '@/hooks/useSetupFlow'
 import { notifyHaptic } from '@/utils/haptics'
 import { setPasskeyStepState, setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
@@ -32,7 +34,12 @@ const LEAD = `${SETUP_LEAD_CLASS} text-pretty`
 /** Copy keys under `setupRedesign.passkey` for each full failure screen; `settings` puts Open settings first. */
 type FailureCopy = { title: string; lead: string; steps?: readonly string[]; settings?: boolean; titleClass?: string }
 const FAILURE_COPY: Partial<Record<PasskeyScreenState, FailureCopy>> = {
-    'failed-android': { title: 'failedTitle', lead: 'failedLead', steps: ['android1', 'android2', 'android3'] },
+    'failed-android': {
+        title: 'failedTitle',
+        lead: 'failedLead',
+        steps: ['android1', 'android2', 'android3'],
+        settings: true,
+    },
     'failed-ios': { title: 'failedTitle', lead: 'failedLead', steps: ['ios1', 'ios2', 'ios3'] },
     'second-cancel': {
         title: 'secondCancelTitle',
@@ -60,11 +67,14 @@ const FAILURE_COPY: Partial<Record<PasskeyScreenState, FailureCopy>> = {
 
 /**
  * 03 Passkey's screens for one `useSignupPasskey` state. The hero states ask for the passkey; taken, failed and
- * can't-save are full screens that never move the flow on (only "Pick another username" goes back to 02). Takes
- * the hook's state as a prop so the dev gallery can show each state; PasskeyScreen wires the real hook.
+ * can't-save are full screens that never move the flow on (only "Pick another username" goes back to 02). When Log in
+ * on the taken screen finds the person's own deleted account and it can still come back, Restore account leads
+ * (TASK-26084). Takes the hook's state as a prop so the dev gallery can show each state; PasskeyScreen wires the
+ * real hook.
  */
 export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
     const t = useTranslations('setupRedesign')
+    const tSetup = useTranslations('setup')
     const { username } = useSetupFlowContext()
     const { setScreenId } = useSetupFlow()
     const { track } = useSignupControl()
@@ -78,12 +88,15 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
             ? t('passkey.cancelled')
             : (passkey.inlineError ?? passkey.preflightWarning)
 
-    // dev Views/Passkey.tsx: one `passkey_help:open` per opening, for the full screens and the drawer alike
-    const helpWasOpen = useRef(false)
+    // One `open` per opening, for the full screens and the drawer alike. The value names the screen; the drawer
+    // shows over the default state, so it sends its help reason.
+    const openHelp = failed || cannot ? state : helpDrawer ? (passkey.helpReason ?? state) : null
+    const lastOpenHelp = useRef<string | null>(null)
     useEffect(() => {
-        if (passkey.isHelpOpen && !helpWasOpen.current) track('passkey_help', 'open')
-        helpWasOpen.current = passkey.isHelpOpen
-    }, [passkey.isHelpOpen, track])
+        if (openHelp && openHelp !== lastOpenHelp.current)
+            track(cannot ? 'passkey_provider' : 'passkey_help', 'open', openHelp)
+        lastOpenHelp.current = openHelp
+    }, [openHelp, cannot, track])
 
     useEffect(() => {
         if (state === 'error-inline' || state === 'taken' || failed || cannot) notifyHaptic('error')
@@ -142,49 +155,70 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
             onSupport={() => track(failed ? 'passkey_help_support' : 'passkey_provider_support', 'tap')}
         />
     )
+    const googlePasswordManagerSteps = (
+        <PasskeySteps steps={[t('passkey.cannot1'), t('passkey.cannot2')]} firstDelay={0.2} />
+    )
     const retryButton = { label: t('common.retry'), icon: 'retry' as const, onClick: retry, testId: 'passkey-retry' }
 
     let screen: Omit<SetupScreenProps, 'ground' | 'state'>
     let body: ReactNode
     if (state === 'taken') {
         const stage = sm ? 'compact' : 'std'
+        const restore = passkey.accountRestore
+        const pickAnother = {
+            label: t('passkey.takenCta'),
+            disabled: restore.busy,
+            onClick: () => {
+                track('taken_pick_another', 'tap')
+                setScreenId('signup')
+            },
+            testId: 'passkey-pick-another',
+        }
         screen = {
             stage,
             artTop: sm ? DESIGN_STAGE_PX.compact : 195,
             title: t('passkey.takenTitle', { name: `@${username}` }),
             titleClassName: `${NARROW_TITLE} text-balance`,
             art: <PasskeyFailureArt state={state} />,
-            footer: {
-                primary: {
-                    label: t('passkey.takenCta'),
-                    onClick: () => {
-                        track('taken_pick_another', 'tap')
-                        setScreenId('signup')
-                    },
-                    testId: 'passkey-pick-another',
-                },
-                secondary: {
-                    label: t('passkey.logIn'),
-                    loading: passkey.isLoggingIn,
-                    disabled: passkey.isLoggingIn,
-                    onClick: () => {
-                        track('log_in', 'tap')
-                        void passkey.logIn()
-                    },
-                    testId: 'passkey-log-in',
-                },
-            },
+            // Log in again would only find the same deleted account, so Restore account takes its place
+            footer: restore.offered
+                ? {
+                      primary: {
+                          label: tSetup('passkey.restoreAccount'),
+                          loading: restore.busy,
+                          disabled: restore.busy,
+                          onClick: () => void passkey.restoreAccount(),
+                          testId: 'passkey-restore',
+                      },
+                      secondary: pickAnother,
+                  }
+                : {
+                      primary: pickAnother,
+                      secondary: {
+                          label: t('passkey.logIn'),
+                          loading: passkey.isLoggingIn,
+                          disabled: passkey.isLoggingIn,
+                          onClick: () => {
+                              track('log_in', 'tap')
+                              void passkey.logIn()
+                          },
+                          testId: 'passkey-log-in',
+                      },
+                  },
         }
         body = (
             <>
                 <p className={LEAD}>{t('passkey.takenLead')}</p>
+                {restore.notice && restore.notice !== 'deleted' && (
+                    <AccountRestoreCallout notice={restore.notice} deadline={restore.deadline} className="mt-4" />
+                )}
                 {passkey.inlineError && <PasskeyInlineError message={passkey.inlineError} className="mt-4" />}
             </>
         )
     } else if (failed) {
         const copy = FAILURE_COPY[state] as FailureCopy
         const passkeyText = (key: string) => t(`passkey.${key}` as Parameters<typeof t>[0])
-        // The pre-check screens send the person to Settings first; Try again checks the phone once more.
+        // These fail until the phone's settings change, so Settings goes first; Try again checks the phone once more.
         const footer: SetupScreenProps['footer'] = copy.settings
             ? {
                   primary: {
@@ -196,6 +230,7 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
                       testId: 'passkey-open-settings',
                   },
                   secondary: retryButton,
+                  below: support,
               }
             : { primary: retryButton, slot: support }
         screen = {
@@ -238,7 +273,7 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
             },
         }
         // dev dropped the "browser didn't open" box (TASK-24967); a failed open goes to Sentry, the buttons stay
-        body = <PasskeySteps steps={[t('passkey.cannot1'), t('passkey.cannot2')]} firstDelay={0.2} />
+        body = googlePasswordManagerSteps
     } else if (state === 'cannot-create-other') {
         screen = {
             stage: sm ? 'compact' : 'std',
@@ -248,7 +283,13 @@ export function PasskeyScreenView({ passkey }: { passkey: SignupPasskey }) {
             art: <PasskeyFailureArt state={state} />,
             footer: { primary: retryButton, slot: support },
         }
-        body = <p className={LEAD}>{t('passkey.cannotOther')}</p>
+        // the steps name Android's own Settings page, so an iPhone or a computer keeps the general line
+        body =
+            passkey.deviceType === DeviceType.ANDROID ? (
+                googlePasswordManagerSteps
+            ) : (
+                <p className={LEAD}>{t('passkey.cannotOther')}</p>
+            )
     } else {
         screen = {
             stage: 'std',

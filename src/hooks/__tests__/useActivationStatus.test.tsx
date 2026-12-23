@@ -10,6 +10,18 @@ import { normalizeResidence } from '@/utils/residence-profile'
 import { renderHook } from '@testing-library/react'
 import { useActivationStatus } from '@/hooks/useActivationStatus'
 
+let mockPathname = '/home'
+let mockCountry: string | null = 'BR'
+let mockBankingRestricted = false
+let mockCardRestricted = false
+let mockRefused = false
+let mockCardOffered: boolean | undefined = undefined
+const mockGeo = jest.fn((_options: { enabled: boolean }) => ({ countryCode: mockCountry }))
+jest.mock('next/navigation', () => ({ usePathname: () => mockPathname }))
+jest.mock('@/hooks/useGeoLocation', () => ({ useGeoLocation: (options: { enabled: boolean }) => mockGeo(options) }))
+jest.mock('@/hooks/useResidenceRestrictions', () => ({
+    useResidenceRestrictions: () => ({ banking: mockBankingRestricted, card: mockCardRestricted }),
+}))
 const mockUseAuth = jest.fn()
 jest.mock('@/context/authContext', () => ({
     useAuth: () => {
@@ -32,11 +44,21 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
 
 type MockRail = { provider: string; status: string; operations?: Record<string, string> }
 let mockRails: MockRail[] = []
-const mockCapabilities = () =>
-    withFeatureReport(
+const mockCapabilities = () => {
+    const caps = withFeatureReport(
         { rails: mockRails as RailCapability[], nextActions: [] },
         { identity: { status: mockIdentityStatus } }
     )
+    return mockRefused
+        ? {
+              ...caps,
+              features: {
+                  ...caps.features,
+                  card: { state: 'refused', ...(mockCardOffered !== undefined ? { offered: mockCardOffered } : {}) },
+              },
+          }
+        : caps
+}
 jest.mock('@/hooks/useCapabilities', () => ({
     // canDo mirrors the real hook: per-op status, falling back to the rail status
     useCapabilities: () => ({
@@ -111,6 +133,10 @@ function setup(user: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+    mockPathname = '/home'
+    mockCountry = 'BR'
+    mockBankingRestricted = false
+    mockRefused = false
     mockBalance = 0n
     mockRails = []
     mockOverview = undefined
@@ -119,6 +145,7 @@ beforeEach(() => {
     mockCardInfo = { isEligible: false }
     mockCardInfoError = null
     mockIdentityStatus = 'not_started'
+    mockCardRestricted = false
     mockTerminalFailure = false
     mockCardPromotionDisabled = false
 })
@@ -222,36 +249,134 @@ describe('useActivationStatus', () => {
         expect(setup({ activationMilestone: 'funded' }).result.current.onboarding.verify).toBe('done')
     })
 
-    it.each(['BR', 'US', 'DE', null])(
-        'a new card-eligible user sees card and QR before verifying, whatever the residence (%s)',
-        (declared) => {
-            mockCanSpendViaCard = true
-            mockUseAuth.mockReturnValue({
-                user: {
-                    user: { userId: 'u1', isActivated: false },
-                    residence: normalizeResidence({ declared, verified: null }),
-                },
-            })
-            const { result } = renderHook(() => useActivationStatus())
-            expect(result.current.onboarding.firstPaymentRoute).toBe('card_qr')
-        }
-    )
-
-    it('a new user without the card sees the QR path, not three rows', () => {
+    it.each([
+        ['BR', 'DE', 'card_qr'],
+        ['AR', null, 'card_qr'],
+        ['DE', 'BR', 'card_qr'],
+        ['US', 'DE', 'card'],
+        [null, null, 'card'],
+    ])('card offer for residence %s and location %s uses %s', (declared, geo, route) => {
+        mockCountry = geo
+        mockCanSpendViaCard = true
         mockUseAuth.mockReturnValue({
-            user: {
-                user: { userId: 'u1', isActivated: false },
-                residence: normalizeResidence({ declared: 'US', verified: null }),
-            },
+            user: { user: { userId: 'u1' }, residence: normalizeResidence({ declared, verified: null }) },
         })
-        const { result } = renderHook(() => useActivationStatus())
-        expect(result.current.onboarding.firstPaymentRoute).toBe('qr')
+        expect(renderHook(() => useActivationStatus()).result.current.onboarding.firstPaymentRoute).toBe(route)
+    })
+
+    it('uses verified residence ahead of a declaration', () => {
+        mockCountry = null
+        mockUseAuth.mockReturnValue({
+            user: { user: { userId: 'u1' }, residence: normalizeResidence({ declared: 'AR', verified: 'HK' }) },
+        })
+        expect(renderHook(() => useActivationStatus()).result.current.onboarding.firstPaymentRoute).toBe('none')
+    })
+
+    it('leaves no setup prompt when banking and a new card are refused, even while /card loads', () => {
+        mockCountry = 'JP'
+        mockBankingRestricted = true
+        mockCardInfo = undefined
+        mockRefused = true
+        expect(setup().result.current.onboarding).toMatchObject({
+            step: 'completed',
+            firstPaymentRoute: 'none',
+            firstPaymentDone: false,
+        })
+        mockCountry = 'AR'
+        expect(setup().result.current.onboarding).toMatchObject({ step: 'verify', firstPaymentRoute: 'qr' })
+    })
+
+    // api#2653 refuses a first ID check for these residents unless a QR scan asked for it
+    it('a visitor in Argentina whose residence opens no account or card is not sent to an ID check', () => {
+        mockCountry = 'AR'
+        mockBankingRestricted = true
+        mockCardRestricted = true
+        mockCardInfo = null
+        expect(setup().result.current).toMatchObject({ promoteQr: false, onboarding: { step: 'completed' } })
+
+        // the API does not refuse someone a partner already approved, or with a second residence
+        mockRails = [{ provider: 'bridge', status: 'enabled' }]
+        expect(setup().result.current.promoteQr).toBe(true)
+        mockRails = []
+        mockUseAuth.mockReturnValue({
+            user: { user: { userId: 'u1' }, residence: { declared: { country: 'CN', secondCountry: 'DE' } } },
+        })
+        expect(renderHook(() => useActivationStatus()).result.current.promoteQr).toBe(true)
+
+        // a check already started or passed keeps the QR step
+        mockIdentityStatus = 'verified'
+        expect(setup().result.current.promoteQr).toBe(true)
+    })
+
+    it('preserves a held card when the feature refuses new cards', () => {
+        mockCountry = 'DE'
+        mockRefused = true
+        mockCanSpendViaCard = true
+        mockHoldsCard = true
+        expect(setup().result.current.onboarding.firstPaymentRoute).toBe('card')
+    })
+
+    it('ends a bank-only checklist at funding even if /card disagrees with the refusal', () => {
+        mockCountry = 'HK'
+        mockRefused = true
+        mockCanSpendViaCard = true
+        mockIdentityStatus = 'verified'
+        expect(setup().result.current.onboarding).toMatchObject({ step: 'add_money', firstPaymentRoute: 'none' })
+        expect(setup({ activationMilestone: 'funded' }).result.current.isOnboardingComplete).toBe(true)
+    })
+
+    it.each(['/send', '/receipt/abc', '/dev/attention'])('disables geo lookups on %s', (path) => {
+        mockPathname = path
+        setup()
+        expect(mockGeo).toHaveBeenLastCalledWith({ enabled: false })
     })
 
     it('an issued card or a card application marks the card as held', () => {
         mockCanSpendViaCard = true
         mockHoldsCard = true
         expect(setup().result.current.onboarding.cardHeld).toBe(true)
+    })
+
+    it('keeps QR onboarding when a user in a card-offered residence deliberately picked QR at signup', () => {
+        mockCountry = 'HK'
+        mockRefused = true
+        mockCardOffered = true
+        mockCardRestricted = true
+        mockIdentityStatus = 'verified'
+        mockUseAuth.mockReturnValue({
+            user: {
+                user: { userId: 'u1', activationMilestone: 'funded' },
+                residence: normalizeResidence({ declared: 'HK', verified: 'HK' }),
+                signupPreferences: { fundingChannel: 'bank', paymentChannel: 'qr' },
+            },
+        })
+        expect(renderHook(() => useActivationStatus()).result.current.onboarding).toMatchObject({
+            step: 'first_payment',
+            firstPaymentRoute: 'qr',
+        })
+        mockCardOffered = undefined
+        mockCardRestricted = false
+    })
+
+    it('ignores a forced-choice QR preference when the card is not offered for the residence', () => {
+        mockCountry = 'CN'
+        mockBankingRestricted = true
+        mockCardRestricted = true
+        mockRefused = true
+        mockCardOffered = false
+        mockUseAuth.mockReturnValue({
+            user: {
+                user: { userId: 'u1' },
+                residence: normalizeResidence({ declared: 'CN', verified: null }),
+                signupPreferences: { fundingChannel: 'crypto', paymentChannel: 'qr' },
+            },
+        })
+        expect(renderHook(() => useActivationStatus()).result.current.onboarding).toMatchObject({
+            step: 'completed',
+            firstPaymentRoute: 'none',
+        })
+        mockCardOffered = undefined
+        mockCardRestricted = false
     })
 
     it('before the user loads, nothing is complete', () => {

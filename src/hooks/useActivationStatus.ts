@@ -1,5 +1,10 @@
 'use client'
 
+import { usePathname } from 'next/navigation'
+import { isSameRoute } from '@/constants/routes'
+import { useGeoLocation } from '@/hooks/useGeoLocation'
+import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
+import { bankingUnavailable, qrRelevant, selectFirstPaymentRoute } from '@/features/attention/onboarding.generated'
 import { useAuth } from '@/context/authContext'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { useCapabilities } from '@/hooks/useCapabilities'
@@ -9,17 +14,14 @@ import { useCardInfo } from '@/hooks/useCardInfo'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { CARD_PROMOTION_DISABLED_FLAG } from '@/constants/card-flags.consts'
 import { useFeatureFlags } from '@/hooks/useFeatureFlag'
-import {
-    type OnboardingState,
-    canAlreadyTransact,
-    holdsMoney,
-    resolveOnboarding,
-    selectFirstPaymentRoute,
-} from '@/utils/activation-step.utils'
+import { type OnboardingState, canAlreadyTransact, holdsMoney, resolveOnboarding } from '@/utils/activation-step.utils'
 import { qrPayIsAPath, selectQrKycGate } from '@/features/payments/flows/qr-pay/qrKycGate.utils'
 import { useMemo } from 'react'
 
 interface ActivationStatus {
+    geoCountry: string | null
+    promoteQr: boolean
+    cardRefused: boolean
     /**
      * API activation (Lexicon v2): ≥1 card spend or QR pay on Mercado Pago/Pix.
      * Gates Rewards and referral UI. If the API omits it, false.
@@ -43,12 +45,31 @@ interface ActivationStatus {
  */
 export function useActivationStatus(): ActivationStatus {
     const { user } = useAuth()
+    const isHomeRoute = isSameRoute(usePathname(), '/home')
+    const { countryCode: geoCountry } = useGeoLocation({ enabled: isHomeRoute })
+    const residence = user?.residence?.verified?.country ?? user?.residence?.declared?.country
+    const restrictions = useResidenceRestrictions()
     const { balance, isFetchingBalance } = useWallet()
     const { capabilities, rails, nextActions, isLoading: isLoadingCapabilities } = useCapabilities()
-    const { overview } = useRainCardOverview()
-    const { canSpendPathViaCard, holdsCardOrApplication } = useCardSurfaceAccess()
-    const { cardInfo, error: cardInfoError } = useCardInfo()
+    const cardOfferedByResidence = capabilities.features?.card?.offered ?? !restrictions.card
+    const explicitQrChoice = user?.signupPreferences?.paymentChannel === 'qr' && cardOfferedByResidence
     const { status: identityStatus, isRegionRestricted, isTerminalFailure } = useIdentityVerification()
+    // The API opens a first ID check for these residents only after a QR scan (api#2653), so Home must not
+    // send them to one because of where they are now. Like the API, it leaves alone anyone a partner already
+    // approved, and anyone who declared a second residence.
+    const firstCheckNeedsScan =
+        identityStatus === 'not_started' &&
+        restrictions.banking &&
+        restrictions.card &&
+        !user?.residence?.declared?.secondCountry &&
+        !canAlreadyTransact(rails, user?.user?.isActivated ?? false)
+    const promoteQr = firstCheckNeedsScan ? qrRelevant(residence) : qrRelevant(residence, geoCountry, explicitQrChoice)
+    const { overview } = useRainCardOverview()
+    const { canSpendPathViaCard, holdsCardOrApplication, hasIssuedCard } = useCardSurfaceAccess()
+    const cardRefused =
+        !hasIssuedCard &&
+        (restrictions.card || (!holdsCardOrApplication && capabilities.features?.card?.state === 'refused'))
+    const { cardInfo, error: cardInfoError } = useCardInfo()
 
     const isLoading = !user || isFetchingBalance
     const cardPromotionDisabled = useFeatureFlags()(CARD_PROMOTION_DISABLED_FLAG)
@@ -61,9 +82,10 @@ export function useActivationStatus(): ActivationStatus {
         // settles as no card, so the row falls back to the QR answer instead
         // of a placeholder that never resolves.
         // The Home card-prompt flag mutes every card arm; the QR path stands.
-        const canSpendViaCard = cardPromotionDisabled
-            ? false
-            : canSpendPathViaCard || (cardInfo !== undefined || cardInfoError ? false : undefined)
+        const canSpendViaCard =
+            cardPromotionDisabled || cardRefused
+                ? false
+                : canSpendPathViaCard || (cardInfo !== undefined || cardInfoError ? false : undefined)
         // QR asks the same gate the QR pay page uses, so the two never disagree.
         const qrGate = selectQrKycGate({
             isLoading: isLoadingCapabilities || !user,
@@ -73,7 +95,7 @@ export function useActivationStatus(): ActivationStatus {
         })
         const firstPaymentRoute = selectFirstPaymentRoute({
             canSpendViaCard,
-            canPayQr: qrPayIsAPath(qrGate.kycGateState),
+            canPayQr: promoteQr && qrPayIsAPath(qrGate.kycGateState),
         })
         const onboarding = resolveOnboarding({
             identity: {
@@ -87,6 +109,7 @@ export function useActivationStatus(): ActivationStatus {
             holdsMoney: holdsMoney(balance, overview?.balance),
             firstPaymentRoute,
             cardHeld: holdsCardOrApplication,
+            bankingUnavailable: bankingUnavailable(restrictions.banking, capabilities.features?.bank?.state, rails),
         })
         return {
             isActivated,
@@ -102,6 +125,9 @@ export function useActivationStatus(): ActivationStatus {
         balance,
         overview?.balance,
         canSpendPathViaCard,
+        promoteQr,
+        cardRefused,
+        restrictions.banking,
         cardPromotionDisabled,
         holdsCardOrApplication,
         cardInfo,
@@ -112,5 +138,5 @@ export function useActivationStatus(): ActivationStatus {
         nextActions,
     ])
 
-    return { ...derived, isLoading }
+    return { ...derived, isLoading, geoCountry, promoteQr, cardRefused }
 }

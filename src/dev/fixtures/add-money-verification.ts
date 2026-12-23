@@ -184,6 +184,33 @@ export const ADD_MONEY_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         'DE',
         'MC'
     ),
+    'add-money-bank-setup-restart-pending': (() => {
+        const base = bankSetup(
+            '/add-money',
+            'an open unsubmitted ID restart holds bank setup: tapping Bank opens the drawer with Continue to finish the ID check (TASK-25960).',
+            'DE',
+            'MC'
+        )
+        const me = base.responses?.['GET /users/me'] as { identityVerification: Record<string, unknown> }
+        return {
+            ...base,
+            responses: {
+                ...base.responses,
+                'GET /users/me': {
+                    ...me,
+                    identityVerification: { ...me.identityVerification, restartPending: true, submittedAt: null },
+                },
+                'POST /users/kyc/features/bank/activate': {
+                    state: 'pending',
+                    reason: 'identity_restart_pending',
+                },
+            },
+            capture: {
+                clickTestIds: ['add-money-method-bank'],
+                expectSelector: '[data-testid="bank-setup-restart_pending"]',
+            },
+        }
+    })(),
     'verification-accounts-bank-setup': bankSetup(
         '/home?verification=accounts',
         "Bridge's terms owed (Argentina): a bank account's Set up opens them nested in the Accounts drawer.",

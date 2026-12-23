@@ -10,27 +10,38 @@ import { useRewardsFormat } from './useRewardsFormat'
 interface RewardNotApprovedSheetProps {
     /** the refused amount; null keeps the sheet closed */
     amountUsd: number | null
+    /** amount already paid back before refusal that stays in the user's wallet */
+    keptUsd?: number
     onClose: () => void
     onContactSupport: () => void
 }
 
-/** a refused reward: the api sends no reason, so the sheet says support can tell why (design.md "Not approved") */
-export function RewardNotApprovedSheet({ amountUsd, onClose, onContactSupport }: RewardNotApprovedSheetProps) {
+/** a refused reward: explains any amount already kept when present, and points to support for the reason */
+export function RewardNotApprovedSheet({
+    amountUsd,
+    keptUsd = 0,
+    onClose,
+    onContactSupport,
+}: RewardNotApprovedSheetProps) {
     const t = useReferralOfferTranslations('referralRewards')
     const tCommon = useTranslations('common')
-    const { money } = useRewardsFormat()
+    const { compactMoney } = useRewardsFormat()
 
     return (
         <Drawer open={amountUsd !== null} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DrawerContent
-                accessibleTitle={amountUsd !== null ? t('notApprovedTitle', { amount: money(amountUsd) }) : ''}
+                accessibleTitle={amountUsd !== null ? t('notApprovedTitle', { amount: compactMoney(amountUsd) }) : ''}
                 className="py-4"
             >
                 {amountUsd !== null && (
                     <div className="flex flex-col gap-6" data-testid="rewards-not-approved">
                         <TitleBlock
-                            title={t('notApprovedTitle', { amount: money(amountUsd) })}
-                            description={t('notApprovedBody')}
+                            title={t('notApprovedTitle', { amount: compactMoney(amountUsd) })}
+                            description={
+                                keptUsd > 0
+                                    ? t('notApprovedBodyKept', { kept: compactMoney(keptUsd) })
+                                    : t('notApprovedBody')
+                            }
                         />
                         <Button variant="primary" className="w-full" onClick={onContactSupport}>
                             {tCommon('contactSupport')}

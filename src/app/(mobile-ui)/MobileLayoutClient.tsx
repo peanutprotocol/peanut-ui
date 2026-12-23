@@ -1,5 +1,7 @@
 'use client'
 
+import LegacyValidatorUpgradeModal from '@/components/Global/LegacyValidatorUpgradeModal'
+import { useLegacyValidatorUpgrade } from '@/hooks/wallet/useLegacyValidatorUpgrade'
 import { AppShell } from '@/components/Global/AppShell'
 import { BottomNav } from '@/components/Global/BottomNav'
 import GuestLoginModal from '@/components/Global/GuestLoginModal'
@@ -8,7 +10,7 @@ import OfflineScreen from '@/components/Global/OfflineScreen'
 import BackendErrorScreen from '@/components/Global/BackendErrorScreen'
 import { useAuth } from '@/context/authContext'
 import { usePathname } from 'next/navigation'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { twMerge } from '@/utils/tw'
 import QRScannerOverlay from '@/components/Global/QRScannerOverlay'
 import SecurityVerificationOverlay from '@/components/Global/SecurityVerificationOverlay'
@@ -44,6 +46,14 @@ import { AttentionInterrupt } from '@/features/attention/AttentionInterrupt'
 import { BankWithdrawKycDraftProvider } from '@/features/withdraw/BankWithdrawKycDraft'
 import { BankReadyToastHost } from '@/features/add-money/verified/BankReadyToastHost'
 import { VerificationDrawerHost } from '@/features/verification/components/VerificationDrawerHost'
+import { EmergencyGateModal } from '@/features/kill-switches/EmergencyGateModal'
+import {
+    getEmergencyGate,
+    getServerEmergencyGate,
+    subscribeKillSwitches,
+} from '@/features/kill-switches/kill-switches-store'
+import { isEmergencyGateForPlatform } from '@/features/kill-switches/kill-switches.utils'
+import { isAndroidNative, isIOSNative } from '@/utils/capacitor'
 
 /**
  * How long the protected auth gate may show the mascot before it gives up.
@@ -55,6 +65,7 @@ import { VerificationDrawerHost } from '@/features/verification/components/Verif
 const AUTH_GATE_TIMEOUT_MS = 15000
 
 const Layout = ({ children }: { children: React.ReactNode }) => {
+    const upgrade = useLegacyValidatorUpgrade()
     useNativePlugins()
     useSkanConversion()
     useDeferredSignupTestTransactionRetry()
@@ -93,6 +104,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
 
     // detect online/offline status for full-page offline screen
     const { isOnline, isInitialized } = useNetworkStatus()
+    const emergencyGate = useSyncExternalStore(subscribeKillSwitches, getEmergencyGate, getServerEmergencyGate)
 
     useEffect(() => {
         setIsReady(true)
@@ -229,6 +241,21 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
             )
         }
     }
+
+    const currentPlatform = isIOSNative() ? 'ios' : isAndroidNative() ? 'android' : 'web'
+    if (!isDemoMode() && emergencyGate && isEmergencyGateForPlatform(emergencyGate, currentPlatform)) {
+        return <EmergencyGateModal gate={emergencyGate} />
+    }
+
+    // Keep navigation, page effects and dismissible prompts out of the tree during repair.
+    if (upgrade.status === 'checking') {
+        return (
+            <div className="flex h-dvh items-center justify-center">
+                <Loading variant="mascot" />
+            </div>
+        )
+    }
+    if (upgrade.status !== 'safe') return <LegacyValidatorUpgradeModal {...upgrade} />
 
     return (
         <AttentionProvider>

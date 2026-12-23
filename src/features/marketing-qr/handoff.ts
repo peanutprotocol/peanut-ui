@@ -1,3 +1,5 @@
+import { loadMarketingMessages } from '@/i18n/app/messages.marketing'
+import { toAppLocale } from '@/i18n/localeBridge'
 import { randomUUID } from 'node:crypto'
 import { BASE_URL } from '@/constants/general.consts'
 import { STORE_NAME, STORE_URL } from '@/constants/migration.consts'
@@ -89,14 +91,7 @@ export async function renderMarketingQrHandoff(
     captureEnabled: boolean
 ) {
     // Only these two labels enter the HTML; translation bundles stay on the server.
-    const messages =
-        registration.locale === 'es-ar'
-            ? (await import('@/i18n/app/messages/es-AR.json')).default
-            : registration.locale === 'es-419'
-              ? (await import('@/i18n/app/messages/es-419.json')).default
-              : registration.locale === 'pt-br'
-                ? (await import('@/i18n/app/messages/pt-BR.json')).default
-                : (await import('@/i18n/app/messages/en.json')).default
+    const messages = await loadMarketingMessages(toAppLocale(registration.locale))
     const state: HandoffState = {
         captureEnabled,
         projectKey: process.env.NEXT_PUBLIC_POSTHOG_KEY?.trim() ?? '',

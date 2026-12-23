@@ -20,6 +20,9 @@ type Fixture = {
 type Driver = {
     invitationUrl(): string
     openInvitation(): Promise<void>
+    syncRoute(): Promise<void>
+    tapGateStart(): Promise<void>
+    doubleTapGateStart(): Promise<void>
     doubleTapStart(): Promise<void>
     rejectPendingStartAsTimeout(): Promise<void>
     retryStart(): Promise<void>
@@ -53,8 +56,16 @@ const active: Entry = {
     targetProvider: 'BRIDGE',
     attemptId: 'attempt-b',
 }
+const cardConflict: Fixture['invitation'] = { status: 409, code: 'feature_reverification_required' }
 const destination = '/card?tab=details'
 const fixture: Fixture = {
+    feature: 'card',
+    canonicalStatus: 'APPROVED',
+    destination,
+    invitation: cardConflict,
+    startResponse: active,
+}
+const gateFixture: Fixture = {
     feature: 'card',
     canonicalStatus: 'APPROVED',
     destination,
@@ -69,24 +80,109 @@ afterEach(() => {
     jest.useRealTimers()
 })
 
-it.each<Fixture['invitation']>([card, { status: 409, code: 'feature_reverification_required' }])(
-    'opens the invitation from %j without creating an attempt',
-    async (invitation) => {
-        driver = await mountFeatureGate({ ...fixture, invitation })
-        const url = new URL(driver.invitationUrl(), 'https://peanut.test')
-        expect(url.origin).toBe('https://peanut.test')
-        expect(url.pathname).toBe('/verify')
-        expect(url.searchParams.get('mode')).toBe('reverify')
-        expect(url.searchParams.get('feature')).toBe('card')
-        expect(url.searchParams.get('returnTo')).toBe(destination)
-        expect(driver.postRequests()).toEqual([])
-        await driver.openInvitation()
-        // the button names the tap: a new ID check (design.md calls to action)
-        expect(screen.getByTestId('verify-reverification-start')).toHaveTextContent('reverify.start')
-        await driver.reload()
-        expect(driver.postRequests()).toEqual([])
+it('opens the invitation from a 409 conflict without creating an attempt', async () => {
+    driver = await mountFeatureGate({ ...fixture, invitation: cardConflict })
+    const url = new URL(driver.invitationUrl(), 'https://peanut.test')
+    expect(url.origin).toBe('https://peanut.test')
+    expect(url.pathname).toBe('/verify')
+    expect(url.searchParams.get('mode')).toBe('reverify')
+    expect(url.searchParams.get('feature')).toBe('card')
+    expect(url.searchParams.get('returnTo')).toBe(destination)
+    expect(driver.postRequests()).toEqual([])
+    await driver.openInvitation()
+    // the button names the tap: a new ID check (design.md calls to action)
+    expect(screen.getByTestId('verify-reverification-start')).toHaveTextContent('reverify.start')
+    await driver.reload()
+    expect(driver.postRequests()).toEqual([])
+})
+
+it('starts reverification on one tap from the gate invitation without auto-starting or showing a second invitation', async () => {
+    driver = await mountFeatureGate(gateFixture)
+    // explicit-tap invariant: mounting the gate never calls POST /users/kyc/reverification
+    expect(driver.postRequests()).toEqual([])
+    expect(screen.getByTestId('feature-reverification-open')).toHaveTextContent('reverify.start')
+    expect(screen.getByTestId('feature-reverification-not-now')).toBeEnabled()
+    await driver.reload()
+    expect(driver.postRequests()).toEqual([])
+
+    // one tap starts reverification and disables Not now while in flight
+    await driver.doubleTapGateStart()
+    expect(driver.postRequests()).toHaveLength(1)
+    expect(driver.postRequests()[0]).toEqual({
+        path: '/users/kyc/reverification',
+        body: { feature: 'card', requestKey: expect.stringMatching(uuid) },
+    })
+    expect(screen.getByTestId('feature-reverification-not-now')).toBeDisabled()
+
+    await driver.resolvePendingStart()
+    const url = new URL(driver.invitationUrl(), 'https://peanut.test')
+    expect(url.pathname).toBe('/verify')
+    expect(url.searchParams.get('mode')).toBe('reverify')
+    expect(url.searchParams.get('feature')).toBe('card')
+    expect(url.searchParams.get('returnTo')).toBe(destination)
+
+    // /verify enters PaperworkVerificationFlow directly — Screen 2 (reverify-invitation) is never shown
+    await driver.syncRoute()
+    expect(screen.queryByTestId('verify-reverification-start')).not.toBeInTheDocument()
+    expect(driver.currentCandidate()).toEqual({
+        feature: 'bank',
+        targetProvider: 'BRIDGE',
+        attemptId: 'attempt-b',
+    })
+    expect(driver.postRequests()).toHaveLength(1)
+})
+
+it('shows inline retry and reuses requestKey when gate reverification start fails', async () => {
+    driver = await mountFeatureGate(gateFixture)
+    await driver.tapGateStart()
+    const firstRequest = driver.postRequests()[0]
+    expect(firstRequest).toBeDefined()
+
+    await driver.rejectPendingStartAsTimeout()
+    expect(screen.getByRole('alert')).toHaveTextContent('loadFailed.description')
+    expect(screen.getByTestId('feature-reverification-open')).toHaveTextContent('loadFailed.retry')
+
+    await driver.tapGateStart()
+    expect(driver.postRequests()).toEqual([firstRequest, firstRequest])
+
+    await driver.resolvePendingStart()
+    await driver.syncRoute()
+    expect(driver.currentCandidate()).toEqual({
+        feature: 'bank',
+        targetProvider: 'BRIDGE',
+        attemptId: 'attempt-b',
+    })
+})
+
+it('skips POST on the gate when an active prepared attemptId already exists and opens paperwork directly', async () => {
+    const preparedCard: Entry = {
+        kind: 'reverify_for_feature',
+        feature: 'card',
+        targetProvider: 'RAIN',
+        attemptId: 'existing-attempt-1',
+        prepared: true,
     }
-)
+    driver = await mountFeatureGate({ ...gateFixture, invitation: preparedCard })
+    expect(screen.getByTestId('feature-reverification-open')).toHaveTextContent('continue')
+    await driver.tapGateStart()
+    expect(driver.postRequests()).toEqual([])
+    await driver.syncRoute()
+    expect(screen.queryByTestId('verify-reverification-start')).not.toBeInTheDocument()
+    expect(driver.currentCandidate()).toEqual({
+        feature: 'card',
+        targetProvider: 'RAIN',
+        attemptId: 'existing-attempt-1',
+    })
+})
+
+it('unlocks the gate in place when gate reverification start returns terminal APPROVED', async () => {
+    driver = await mountFeatureGate(gateFixture)
+    await driver.tapGateStart()
+    driver.setNoEntry('on')
+    await driver.resolveTerminal('APPROVED')
+    expect(await screen.findByText('Feature ready')).toBeInTheDocument()
+    expect(driver.currentPath()).toBe(destination)
+})
 
 it('reuses one key across double taps and an uncertain retry, then follows the returned candidate', async () => {
     driver = await mountFeatureGate(fixture)

@@ -55,6 +55,7 @@ const DIFFERENT_ID_REASONS: ReadonlySet<string> = new Set([
     'identity_document_insufficient',
     'document_country_unsupported',
     'country_not_supported',
+    'bridge_id_type_unsupported',
 ])
 const RESTART_ID_REASONS: ReadonlySet<string> = new Set([
     'id_verification_failed',

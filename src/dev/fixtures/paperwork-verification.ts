@@ -608,6 +608,66 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /config/kill-switches': { kycVerificationDown: true },
         },
     },
+    'paperwork-verification-open-restart': {
+        capture: { expectSelector: '[data-testid="verify-id-option-PASSPORT-PT"]' },
+        route: '/verify',
+        about: 'Opening /verify with an unsubmitted ID restart pending routes straight into the document picker with the QR-pause warning (TASK-25960).',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified', restartPending: true, submittedAt: null },
+                residence: {
+                    verified: { country: 'PT', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+            },
+            'GET /users/kyc/details': {
+                name: { first: null, last: null },
+                nationality: 'PT',
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            },
+            'GET /users/kyc/plan': {
+                ...approvedPlan(),
+                activeAttemptId: 'fixture-replacement',
+                residence: 'PT',
+                routes: [
+                    {
+                        id: 'eu',
+                        documents: [
+                            {
+                                key: 'identity',
+                                code: 'IDENTITY',
+                                requiredBy: ['SUMSUB'],
+                                countries: ['PT', 'DE'],
+                                types: ['PASSPORT', 'ID_CARD', 'RESIDENCE_PERMIT', 'DRIVERS'],
+                            },
+                        ],
+                    },
+                ],
+            },
+            'GET /users/kyc/profile': {
+                ...profile('REVERIFYING'),
+                identity: {
+                    verificationId: 'vo-identity',
+                    applicantId: 'vo-applicant',
+                    canonicalStatus: 'REVERIFYING',
+                    status: 'verified',
+                    restartPending: true,
+                    oneShot: true,
+                },
+                attempts: [
+                    {
+                        id: 'fixture-replacement',
+                        kind: 'IDENTITY',
+                        verificationId: 'vo-identity',
+                        status: 'COLLECTING',
+                    },
+                ],
+            },
+        },
+    },
     'paperwork-verification-restart-foreign': {
         capture: { expectSelector: '[data-testid="verify-id"]' },
         route: '/verify?step=id&restart=1',
@@ -750,6 +810,86 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
                                 requiredBy: ['SUMSUB'],
                                 types: ['PASSPORT', 'ID_CARD', 'RESIDENCE_PERMIT'],
                                 countries: ['PT'],
+                            },
+                        ],
+                    },
+                ],
+            },
+            'GET /users/kyc/profile': {
+                ...profile('ACTION_REQUIRED'),
+                attempts: [
+                    {
+                        id: 'fixture-replacement',
+                        kind: 'IDENTITY',
+                        verificationId: 'vo-identity',
+                        status: 'ACTION_REQUIRED',
+                    },
+                ],
+            },
+        },
+    },
+    'paperwork-verification-restart-id-type-unsupported': {
+        capture: { expectSelector: '[data-testid="verify-restart-reason"]' },
+        route: '/verify?step=id&restart=1',
+        about: 'Bridge refused the ID type for bank accounts (e.g. CN national ID or residence permit): the restart tells the user to verify again with a passport and greys out the refused ID types.',
+        responses: {
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'action_required' },
+                residence: {
+                    verified: { country: 'CN', status: 'VERIFIED', updatedAt: null },
+                    declared: null,
+                    secondaryDeclaredCountry: null,
+                },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'bridge.ach_us',
+                            provider: 'bridge',
+                            method: 'ACH_US',
+                            channel: 'bank',
+                            country: 'US',
+                            currency: 'USD',
+                            status: 'blocked',
+                            blockingActions: ['restart-identity'],
+                            reason: {
+                                code: 'bridge_id_type_unsupported',
+                                userMessage:
+                                    "Our provider doesn't accept this ID type for bank accounts. Verify again with your passport.",
+                            },
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'restart-identity',
+                            kind: 'restart-identity',
+                            purpose: 'bridge_id_type_unsupported',
+                        },
+                    ],
+                    restrictions: [],
+                },
+            },
+            'GET /users/kyc/details': {
+                name: { first: null, last: null },
+                nationality: null,
+                idNationality: null,
+                document: null,
+                heldBySumsub: [],
+            },
+            'GET /users/kyc/plan': {
+                ...approvedPlan(null, { qr: false, bank: true, local: false, card: false }),
+                residence: 'CN',
+                openFeatures: { qr: false, bank: true, local: false, card: false },
+                documentTypeRefusals: { CN: { ID_CARD: ['bank'], RESIDENCE_PERMIT: ['bank'] } },
+                routes: [
+                    {
+                        id: 'base',
+                        documents: [
+                            {
+                                key: 'identity',
+                                code: 'IDENTITY',
+                                requiredBy: ['SUMSUB'],
+                                types: ['PASSPORT', 'ID_CARD', 'RESIDENCE_PERMIT'],
+                                countries: ['CN'],
                             },
                         ],
                     },
@@ -1025,6 +1165,84 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'paperwork-verification-verified-card-info-follow-up': {
+        route: '/verify',
+        landsOn: '/verified',
+        about: 'Approved, and the card application asks for additional details via rain-hosted.',
+        responses: {
+            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
+            'GET /users/kyc/plan': approvedPlan(),
+            'GET /users/kyc/profile': profile('APPROVED'),
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'additional_information',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'additional_information', action: 'rain-hosted' },
+                    },
+                },
+            },
+        },
+    },
+    'paperwork-verification-verified-card-tos-follow-up': {
+        route: '/verify',
+        landsOn: '/verified',
+        about: 'Approved, and the card application asks to accept card terms via rain-hosted.',
+        responses: {
+            'GET /users/kyc/questions': questions('US', answered(US_STEPS), null),
+            'GET /users/kyc/plan': approvedPlan(),
+            'GET /users/kyc/profile': profile('APPROVED'),
+            'GET /users/me': {
+                identityVerification: { oneShot: true, status: 'verified' },
+                capabilities: {
+                    rails: [
+                        {
+                            id: 'rain.card_rain',
+                            provider: 'rain',
+                            method: 'CARD_RAIN',
+                            channel: 'card',
+                            country: 'GLOBAL',
+                            currency: 'USD',
+                            status: 'requires-info',
+                            blockingActions: ['rain-hosted'],
+                        },
+                    ],
+                    nextActions: [
+                        {
+                            key: 'rain-hosted',
+                            kind: 'rain-hosted',
+                            purpose: 'rain-card',
+                            requirementKey: 'tos_not_accepted',
+                        },
+                    ],
+                    restrictions: [],
+                    features: {
+                        card: { state: 'action_required', reason: 'tos_not_accepted', action: 'rain-hosted' },
+                    },
+                },
+            },
+        },
+    },
     'paperwork-verification-proof-of-address': {
         route: '/verify',
         about: 'Rule 1: approved with an ID from another country than the residence and a bank account picked.',
@@ -1104,6 +1322,22 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
             'GET /users/kyc/plan': approvedPlan(null, { qr: true, bank: false, local: false, card: true }),
             'GET /users/kyc/profile': profile('APPROVED'),
         },
+    },
+}
+
+PAPERWORK_VERIFICATION_FIXTURES['paperwork-verification-intermediary-confirm'] = {
+    ...PAPERWORK_VERIFICATION_FIXTURES['paperwork-verification-add-bank-money'],
+    about: 'Picking "On behalf of others" asks again before it counts: Bridge declines an intermediary for good.',
+    responses: {
+        ...PAPERWORK_VERIFICATION_FIXTURES['paperwork-verification-add-bank-money'].responses,
+        'GET /users/kyc/questions': questions('PH', [ADD_BANK_MONEY], 'money'),
+    },
+    capture: {
+        actions: [
+            { clickSelector: '[data-testid="verify-pick-actingAsIntermediary"]' },
+            { clickSelector: '[role="dialog"] [aria-label="On behalf of others"]' },
+        ],
+        expectSelector: '[data-testid="verify-intermediary-confirm"]',
     },
 }
 

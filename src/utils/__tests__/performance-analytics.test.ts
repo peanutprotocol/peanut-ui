@@ -4,6 +4,7 @@ import {
     sampleWebVitals,
     screenTemplate,
     shouldSampleApiRequest,
+    shouldSampleNetworkErrorApiProblem,
     shouldSampleScreenTransition,
     shouldSampleSlowApiProblem,
 } from '../performance-analytics'
@@ -66,14 +67,16 @@ describe('performance analytics templates', () => {
         expect(parseServerTiming('cache;desc="hit"')).toBeUndefined()
     })
 
-    it('uses a uniform two percent request sample', () => {
-        expect(shouldSampleApiRequest(() => 0.019)).toBe(true)
-        expect(shouldSampleApiRequest(() => 0.02)).toBe(false)
+    it('uses a uniform 0.5% request sample', () => {
+        expect(shouldSampleApiRequest(() => 0.0049)).toBe(true)
+        expect(shouldSampleApiRequest(() => 0.005)).toBe(false)
     })
 
-    it('uses a uniform ten percent sample for slow API problems and screen transitions', () => {
-        expect(shouldSampleSlowApiProblem(() => 0.099)).toBe(true)
-        expect(shouldSampleSlowApiProblem(() => 0.1)).toBe(false)
+    it('uses a uniform 2% slow problem sample, 10% network error sample, and 10% screen transition sample', () => {
+        expect(shouldSampleSlowApiProblem(() => 0.019)).toBe(true)
+        expect(shouldSampleSlowApiProblem(() => 0.02)).toBe(false)
+        expect(shouldSampleNetworkErrorApiProblem(() => 0.099)).toBe(true)
+        expect(shouldSampleNetworkErrorApiProblem(() => 0.1)).toBe(false)
         expect(shouldSampleScreenTransition(() => 0.099)).toBe(true)
         expect(shouldSampleScreenTransition(() => 0.1)).toBe(false)
     })

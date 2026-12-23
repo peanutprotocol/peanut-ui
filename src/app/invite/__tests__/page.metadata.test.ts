@@ -1,4 +1,5 @@
 /** @jest-environment node */
+import { PEANUT_API_URL } from '@/constants/general.consts'
 import { openCard } from '@/features/social-preview/seal'
 import { generateMetadata } from '../page'
 
@@ -10,7 +11,11 @@ jest.mock('@/services/users', () => ({
 jest.mock('@/components/Invites/InvitesPage', () => ({ __esModule: true, default: () => null }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
-const betaTester = { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: '/badges/beta_tester.svg' }
+const betaTester = {
+    code: 'BETA_TESTER',
+    name: 'Beta Tester',
+    iconUrl: `${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`,
+}
 
 async function metadataFor(search: Record<string, string>) {
     const metadata = await generateMetadata({ searchParams: Promise.resolve(search) })

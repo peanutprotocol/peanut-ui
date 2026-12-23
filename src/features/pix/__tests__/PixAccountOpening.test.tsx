@@ -99,6 +99,16 @@ describe('PixAccountOpening', () => {
         expect(mockMarkSubmitted).toHaveBeenCalledTimes(1)
     })
 
+    it('renders the activation restart status instead of the reviewing spinner when an ID restart is pending', () => {
+        mockActivation = {
+            result: { kind: 'report', report: { state: 'pending', reason: 'identity_restart_pending' } },
+        }
+        renderOpening()
+        expect(screen.getByText('activation status report')).toBeInTheDocument()
+        expect(screen.queryByText(en.pix.setup.reviewing)).toBeNull()
+        expect(mockMarkSubmitted).not.toHaveBeenCalled()
+    })
+
     it.each(['address', 'tax'])('asks the missing %s step in place, then activates again', (step) => {
         mockActivation = { result: { kind: 'conflict', code: 'questions_missing', step } }
         renderOpening()

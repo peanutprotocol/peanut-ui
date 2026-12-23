@@ -19,6 +19,10 @@ jest.mock('@/context/ModalsContext', () => ({
 let mockIdentity: IdentityVerification = { status: 'failed', canRetry: false, rejectLabels: ['FORGERY'] }
 jest.mock('@/hooks/useIdentityVerification', () => ({ useIdentityVerification: () => ({ identity: mockIdentity }) }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'user-a' } } }) }))
+const mockOpenLimitIncrease = jest.fn()
+jest.mock('@/features/verification/verificationDrawerParams', () => ({
+    useVerificationDrawer: () => ({ openLimitIncrease: mockOpenLimitIncrease }),
+}))
 
 const mockStartVerification = jest.fn()
 const mockOnBack = jest.fn()
@@ -28,6 +32,11 @@ const flow = {
     errorInitiatingPayment: en.qrPay.errors.kycRequired,
     initErrorNeedsSupport: false,
     initErrorKycStep: 'verify' as string | null,
+    fundOriginLimitIncrease: null as {
+        geo: 'AR' | 'BR'
+        allOperationsBlocked: boolean
+        canRequestLimitIncrease: boolean
+    } | null,
     targetMantecaCountry: 'BR',
     gate: { isTerminalFailure: false, startVerification: mockStartVerification, sumsubFlow: { isLoading: false } },
     onBack: mockOnBack,
@@ -41,6 +50,7 @@ beforeEach(() => {
         errorInitiatingPayment: en.qrPay.errors.kycRequired,
         initErrorNeedsSupport: false,
         initErrorKycStep: 'verify',
+        fundOriginLimitIncrease: null,
     })
     flow.gate.isTerminalFailure = false
     mockIdentity = { status: 'failed', canRetry: false, rejectLabels: ['FORGERY'] }
@@ -118,5 +128,17 @@ describe('QrPayBlockedView — failed scan', () => {
 
         expect(screen.getByText(en.qrPay.errors.pixDecode)).toBeInTheDocument()
         expect(screen.queryByRole('button', { name: en.qrPay.kyc.unlockCta })).not.toBeInTheDocument()
+    })
+
+    it('offers Increase limits CTA on a scan-time MANTECA_FUND_ORIGIN_REQUIRED refusal (R2-F32)', () => {
+        Object.assign(flow, {
+            initErrorKycStep: null,
+            errorInitiatingPayment: en.limits.increaseDrawer.allOperationsBlockedError,
+            fundOriginLimitIncrease: { geo: 'AR', allOperationsBlocked: true, canRequestLimitIncrease: true },
+        })
+        renderWithIntl(<QrPayBlockedView />)
+
+        fireEvent.click(screen.getByTestId('qr-pay-blocked-increase-limits-cta'))
+        expect(mockOpenLimitIncrease).toHaveBeenCalledWith('AR', 'uif_block')
     })
 })

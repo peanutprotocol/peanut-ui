@@ -134,4 +134,35 @@ describe('verifiedFollowUps', () => {
             }).map((step) => step.label)
         ).toEqual(['cardAddress'])
     })
+
+    it.each([
+        ['proof_of_address', 'cardAddress', 'home.pendingTasks.cardAddressDescription'],
+        ['additional_information', 'cardInfo', 'home.pendingTasks.cardInfoDescription'],
+        ['tos_not_accepted', 'cardTerms', 'home.pendingTasks.cardTosDescription'],
+        ['document_rejected', 'cardIdentity', 'home.pendingTasks.cardIdentityDescription'],
+        [undefined, 'cardIdentity', 'home.pendingTasks.cardIdentityDescription'],
+    ] as const)('classifies rain-hosted with requirementKey=%s as %s', (requirementKey, label, note) => {
+        const rainHosted: NextAction = {
+            key: 'rain-hosted',
+            kind: 'rain-hosted',
+            purpose: 'rain-card',
+            ...(requirementKey ? { requirementKey } : {}),
+        }
+        expect(
+            verifiedFollowUps([rainHosted], {
+                ...report({ state: 'on', accounts: {} }),
+                card: { state: 'action_required', action: rainHosted.key },
+            })
+        ).toEqual([{ label, note, href: '/card' }])
+    })
+
+    it('falls back to report.card.reason when rain-hosted omits requirementKey', () => {
+        const rainHosted: NextAction = { key: 'rain-hosted', kind: 'rain-hosted', purpose: 'rain-card' }
+        expect(
+            verifiedFollowUps([rainHosted], {
+                ...report({ state: 'on', accounts: {} }),
+                card: { state: 'action_required', action: rainHosted.key, reason: 'proof_of_address' },
+            })
+        ).toEqual([{ label: 'cardAddress', note: 'home.pendingTasks.cardAddressDescription', href: '/card' }])
+    })
 })

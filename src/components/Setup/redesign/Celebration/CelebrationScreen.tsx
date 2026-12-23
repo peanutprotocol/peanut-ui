@@ -1,5 +1,7 @@
 'use client'
 
+import { useContext, useEffect } from 'react'
+import { QueryClientContext } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
 import Loading from '@/components/Global/Loading'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
@@ -11,13 +13,17 @@ import { useAuth } from '@/context/authContext'
 import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
 import { isProviderVerified } from '@/features/kyc-features/providerVerified'
+import {
+    paperworkVerificationPlanQuery,
+    prefetchPaperworkVerification,
+} from '@/features/paperwork-verification/usePaperworkVerificationStart'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useAccountSetup } from '@/hooks/useAccountSetup'
 import { twMerge } from '@/utils/tw'
 import { CelebrationArt } from './CelebrationArt'
 import { useCelebrationRedirect } from './useCelebrationRedirect'
 import { useCelebrationVerify } from './useCelebrationVerify'
-import { useVerifyStartEligible } from './useVerifyStartEligible'
+import { useCelebrationVerifyCta } from './useCelebrationVerifyCta'
 
 /**
  * 12 Celebration (step `advantage-control` after sign-up completes): full pink stage, the whistling peanut, the
@@ -36,11 +42,24 @@ export function CelebrationScreen({ quiet = false }: { quiet?: boolean }) {
     const { capabilities } = useCapabilities()
     const { handleRedirect } = useAccountSetup()
     const { track } = useSignupControl()
-    const buttons = useVerifyStartEligible(signupCompleted)
+    const queryClient = useContext(QueryClientContext)
+    const eligible = useCelebrationVerifyCta(signupCompleted)
+    // the gate before the id check: no verify identity here; after the wait the gate's own screen follows (/verify)
+    const gated = eligible && user?.kycDepositGate?.required === true
+    const buttons = eligible && !gated
     const verify = useCelebrationVerify()
     const remindLater = useRemindLater()
     // a quiet exit never shows the buttons, so it never holds the redirect for them
-    useCelebrationRedirect(signupCompleted, buttons && !quiet, quiet)
+    useCelebrationRedirect(signupCompleted, buttons && !quiet, quiet, gated && !quiet ? '/verify' : undefined)
+
+    const userId = user?.user.userId
+    useEffect(() => {
+        if (process.env.NODE_ENV === 'development') return
+        if (!buttons || quiet || !userId || !queryClient) return
+        // warm the exact keys cachedLoad reads on /verify so tapping verify opens without a cold loader
+        void queryClient.prefetchQuery(paperworkVerificationPlanQuery(userId)).catch(() => {})
+        prefetchPaperworkVerification(queryClient, userId)
+    }, [buttons, quiet, userId, queryClient])
 
     if (!signupCompleted) return null
     // Confirm later: the account is not confirmed yet, so leave at once without the party
@@ -106,7 +125,7 @@ export function CelebrationScreen({ quiet = false }: { quiet?: boolean }) {
                         data-setup-state={state}
                     >
                         <h1 className="text-heading-l text-balance signup-sm:text-heading-s">
-                            {t(claim ? 'claimTitle' : 'title')}
+                            {t(claim || gated ? 'claimTitle' : 'title')}
                         </h1>
                         {username && (
                             <NameChip
@@ -119,7 +138,7 @@ export function CelebrationScreen({ quiet = false }: { quiet?: boolean }) {
                             // ds text tokens stay outside twMerge: it reads them as colours and drops the size. Mock .sub: 16/26, 14/20 small
                             className={`text-body-m leading-[1.625rem] text-foreground-primary signup-sm:text-body-s signup-sm:leading-5 ${twMerge('mt-2.5 signup-sm:mt-2', !claim && 'mt-4')}`}
                         >
-                            {t(claim ? 'claimSub' : 'sub')}
+                            {t(claim || gated ? 'claimSub' : 'sub')}
                         </p>
                         {!buttons && (
                             // a div, not a p: the spinner is a div, and a p cannot hold one

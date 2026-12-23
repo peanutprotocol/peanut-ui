@@ -4,8 +4,12 @@
             "locales": ["es-419", "es-ar", "pt-br"],
             "reason": "country name and currency code (Argentina (ARS)), spelled the same in Spanish and Portuguese"
         },
+        "starLpPeanutCard": {
+            "locales": ["zh-hans"],
+            "reason": "the Simplified Chinese glossary keeps the Peanut Card brand in Latin script"
+        },
         "landingCardLockup": {
-            "locales": ["es-419", "es-ar", "pt-br"],
+            "locales": ["es-419", "es-ar", "pt-br", "zh-hans"],
             "reason": "brand name (Peanut Card), the same in every language"
         }
     },
@@ -15,63 +19,43 @@
             "reason": "Peanut Card is never translated (content/_system/guidelines/partners/rain/card-naming.md); Visa is a brand"
         },
         "partners.row.thirdNational.title": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "Peanut Card is never translated (content/_system/guidelines/partners/rain/card-naming.md)"
         },
         "profile.backup.changePhoneModal.iphoneToIphoneTitle": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "iPhone platform name in a short title, no words to translate"
         },
         "profile.backup.changePhoneModal.androidToAndroidTitle": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "Android platform name in a short title, no words to translate"
         },
         "profile.backup.changePhoneModal.crossPlatformTitle": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "iPhone/Android platform names in a short title, no words to translate"
         },
         "qrPay.peanutManAlt": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "mascot name (Peanut Man), a proper noun"
         },
         "card.addToWallet.appleWallet": {
-            "locales": ["es-419", "es-AR"],
+            "locales": ["es-419", "es-AR", "zh-Hans"],
             "reason": "Apple Wallet is a product name"
         },
         "card.addToWallet.googleWallet": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "Google Wallet is a product name"
-        },
-        "badges.catalog.FOUNDER_HOUSE.name": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
-            "reason": "event badge name (Founder Haus), a proper noun"
-        },
-        "badges.catalog.ETHFLORIPA_HUB.name": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
-            "reason": "event badge name (EthFloripa Hub), a proper noun"
-        },
-        "badges.catalog.TOKEN_NATION_SP_2026.name": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
-            "reason": "event badge name (Token Nation 2026), a proper noun"
-        },
-        "badges.catalog.ARBIVERSE_DEVCONNECT_BA_2025.name": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
-            "reason": "event badge name (Peanut x Arbiverse), brand names"
-        },
-        "badges.catalog.PRODUCT_HUNT.name": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
-            "reason": "Product Hunt is a product name"
         },
         "addMoney.manteca.razonSocial": {
             "locales": ["es-419", "es-AR"],
             "reason": "en already holds the Argentine field name \"Razón Social\", which is correct Spanish for es-419 and es-AR; pt-BR has \"Razão Social\""
         },
         "profile.unlockPayments.rows.brl": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "currency code and payment rail name (BRL · Pix), the same in every language"
         },
         "profile.unlockPayments.rows.mxn": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "currency code and payment rail name (MXN · SPEI), the same in every language"
         },
         "withdraw.bankForm.documentTypeCc": {
@@ -83,11 +67,11 @@
             "reason": "Colombian ID document name; en already holds the Spanish legal term \"Cédula de extranjería\""
         },
         "depositAccounts.rows.rails.faster_payments": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "UK payment rail name (Faster Payments), a proper noun"
         },
         "depositAccounts.corridors.FASTER_PAYMENTS_GB.railName": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "UK payment rail name (Faster Payments), a proper noun"
         },
         "kyc.paperworkVerification.tax.label.cc": {
@@ -95,27 +79,27 @@
             "reason": "Colombia's ID document, an official Spanish name used as is in every locale"
         },
         "setupRedesign.residence.itemCard": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "Peanut Card is the product name in every language (TASK-24037); the redesigned sign-up names it as the product"
         },
         "setupRedesign.plan.payCard": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "Peanut Card is the product name in every language (TASK-24037); the redesigned sign-up names it as the product"
         },
         "setupRedesign.plan.fundBrlBank": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "payment rail name and currency code (Pix (BRL)), the same in every language"
         },
         "setupRedesign.plan.fundArsBank": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "brand name and currency code (Mercado Pago (ARS)), the same in every language (TASK-25015)"
         },
         "setupRedesign.plan.fundArsBankPill": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "brand name (Mercado Pago), the same in every language (TASK-25015)"
         },
         "addMoney.methods.mercadoPago": {
-            "locales": ["es-419", "es-AR", "pt-BR"],
+            "locales": ["es-419", "es-AR", "pt-BR", "zh-Hans"],
             "reason": "brand name (Mercado Pago), the same in every language"
         },
         "exchangeRate.benchmarks.cripto": {
@@ -137,6 +121,26 @@
         "exchangeRate.benchmarks.oficial": {
             "locales": ["es-419", "es-AR", "pt-BR"],
             "reason": "Argentine FX benchmark proper name (Dólar oficial), kept in Spanish in en as well"
+        },
+        "setupRedesign.accounts.holderName": {
+            "locales": ["zh-Hans"],
+            "reason": "Keep the source proper name or payment identifier in Simplified Chinese."
+        },
+        "setupRedesign.notif.push1Body": {
+            "locales": ["zh-Hans"],
+            "reason": "Keep the source proper name or payment identifier in Simplified Chinese."
+        },
+        "card.entry.navTitle": {
+            "locales": ["zh-Hans"],
+            "reason": "Keep the source proper name or payment identifier in Simplified Chinese."
+        },
+        "avatar.badge.ETHFLORIPA_HUB.eth": {
+            "locales": ["zh-Hans"],
+            "reason": "Keep the source proper name or payment identifier in Simplified Chinese."
+        },
+        "setupRedesign.notif.push2Body": {
+            "locales": ["zh-Hans"],
+            "reason": "Sample merchant name and price."
         }
     }
 }

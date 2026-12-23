@@ -110,7 +110,7 @@ describe('CardTermsScreen card provider', () => {
         const sheet = screen.getByRole('dialog')
         expect(
             within(sheet).getByText(
-                'When you accept the card terms, your relationship is directly with Third National.'
+                'When you accept the card terms, your relationship is directly with Nimbus LLC d/b/a Third National.'
             )
         ).toBeInTheDocument()
         expect(within(sheet).queryByText(/You have a direct relationship/)).not.toBeInTheDocument()

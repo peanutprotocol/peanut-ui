@@ -35,12 +35,25 @@ jest.mock('@/app/actions/kyc-workflow', () => ({
     startKycDocumentReplacement: jest.fn(),
 }))
 const mockFetchUser = jest.fn(async () => {})
+let mockRestartPending = false
+const mockLegacyHandleRestartIdentity = jest.fn(async () => {})
 let mockCapabilities: UserCapabilities | undefined
 const approved = (country: string) => ({ country, status: 'VERIFIED' as const, updatedAt: null })
 const declared = (country: string) => ({ country, status: 'UNVERIFIED', updatedAt: null, secondCountry: null })
 let mockResidence: { verified: ReturnType<typeof approved> | null; declared: ReturnType<typeof declared> | null }
+jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
+    useMultiPhaseKycFlow: () => ({
+        handleRestartIdentity: mockLegacyHandleRestartIdentity,
+        isLoading: false,
+        error: null,
+    }),
+}))
+jest.mock('@/components/Kyc/SumsubKycModals', () => ({
+    SumsubKycModals: () => <div data-testid="legacy-sumsub-modals" />,
+}))
 jest.mock('@/context/authContext', () => ({
-    useOptionalAuth: () => null,
+    useOptionalAuth: () =>
+        mockRestartPending ? { user: { identityVerification: { status: 'verified', restartPending: true } } } : null,
     useAuth: () => ({
         fetchUser: mockFetchUser,
         user: {
@@ -131,6 +144,7 @@ const renderFlow = (onExit = jest.fn()) =>
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockRestartPending = false
     mockCapabilities = undefined
     mockResidence = { verified: approved('PT'), declared: declared('PT') }
     jest.mocked(getKycDetails).mockResolvedValue({
@@ -164,6 +178,20 @@ describe('IdentityRestartFlow', () => {
         expect(captured(ANALYTICS_EVENTS.KYC_PV_IDENTITY_CLOSED)).toHaveLength(1)
         expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('token-1')
         expect(JSON.stringify(mockCapture.mock.calls)).not.toContain('tester')
+    })
+
+    it('sends a fresh requestKey when the user closes Sumsub and picks a different document (TASK-25960)', async () => {
+        renderFlow()
+        fireEvent.click(await screen.findByTestId('verify-id-option-PASSPORT-PT'))
+        fireEvent.click(await screen.findByText('sumsub-close'))
+
+        fireEvent.click(screen.getByTestId('verify-id-option-ID_CARD-PT'))
+        await screen.findByTestId('sumsub')
+        expect(mockReplacement).toHaveBeenCalledTimes(2)
+        expect(mockReplacement.mock.calls[1][0].requestKey).not.toBe(mockReplacement.mock.calls[0][0].requestKey)
+        expect(mockReplacement.mock.calls[1][0].documents).toEqual([
+            { key: 'identity', type: 'ID_CARD', issuingCountry: 'PT' },
+        ])
     })
 
     // Smoke test 30 Nov (TASK-25133): every ID check screen has the close that leaves the flow.
@@ -208,6 +236,10 @@ describe('IdentityRestartFlow', () => {
         [
             'bridge_id_photo_replica',
             'Your ID photo looked like a picture of a screen or a copy. Take a new photo of your physical ID.',
+        ],
+        [
+            'bridge_id_type_unsupported',
+            "Our provider doesn't accept this ID type for bank accounts. Verify again with your passport.",
         ],
         ['identity_verification_required', 'Our card partner needs a new photo of your ID and a selfie.'],
         [
@@ -369,6 +401,15 @@ describe('IdentityRestartFlow', () => {
         renderFlow()
         await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'))
         expect(mockReplacement).not.toHaveBeenCalled()
+    })
+
+    it('resumes an open legacy restart in place when no paperwork replacement plan exists (TASK-25960)', async () => {
+        mockRestartPending = true
+        mockPlan.mockResolvedValue(null)
+        renderFlow()
+        expect(await screen.findByTestId('legacy-sumsub-modals')).toBeInTheDocument()
+        await waitFor(() => expect(mockLegacyHandleRestartIdentity).toHaveBeenCalledTimes(1))
+        expect(mockReplace).not.toHaveBeenCalled()
     })
 
     it('a failed load offers a retry', async () => {

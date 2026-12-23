@@ -56,6 +56,17 @@ describe('initiateSumsubKyc — Smart Paperwork Verification users', () => {
         expect(result.code).toBe('paperwork_verification_required')
         expect(result.data).toBeUndefined()
     })
+
+    it('preserves DEPOSIT_REQUIRED on 428 so callers route to /verify', async () => {
+        respondWith(428, {
+            code: 'DEPOSIT_REQUIRED',
+            message: 'Add $10 before verifying your identity.',
+        })
+        const result = await initiateSumsubKyc({ regionIntent: 'EU' })
+        expect(result.code).toBe('DEPOSIT_REQUIRED')
+        expect(result.error).toBe('Add $10 before verifying your identity.')
+        expect(result.data).toBeUndefined()
+    })
 })
 
 describe('explicit QR identity request', () => {

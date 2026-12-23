@@ -9,6 +9,7 @@ import { JsonLd } from '@/components/Marketing/JsonLd'
 import { Breadcrumb } from '@/components/0_Bruddle/Breadcrumb'
 import { SUPPORTED_LOCALES, HREFLANG_MAP, isValidLocale } from '@/i18n/config'
 import { contentArticleMetadata, getLocaleFallbacks, isPublished, readPageContent } from '@/lib/content'
+import { faqSchema } from '@/lib/seo/schemas'
 import { BASE_URL } from '@/constants/general.consts'
 import type { Locale } from '@/i18n/types'
 import { getTranslations } from '@/i18n'
@@ -96,34 +97,53 @@ export default async function BlogPostPageLocalized({ params }: PageProps) {
 
     const i18n = getTranslations(locale)
 
+    const baseUrl = BASE_URL || 'https://peanut.me'
+    const canonicalUrl = `${baseUrl}/${contentLocale}/blog/${slug}`
     const article = contentArticleMetadata(post, `/${contentLocale}/blog/${slug}`)
+    const authorName = post.frontmatter.author?.trim()
+    const isPeanutAuthor = !authorName || authorName.toLowerCase() === 'peanut'
     const blogPostSchema = article && {
         '@context': 'https://schema.org',
         '@type': article.schemaType,
         headline: post.frontmatter.title,
         description: post.frontmatter.description,
+        image: `${baseUrl}/metadata-img.png`,
         ...(article.datePublished ? { datePublished: article.datePublished } : {}),
         ...(article.dateModified ? { dateModified: article.dateModified } : {}),
         inLanguage: contentLocale,
-        author: { '@type': 'Organization', name: post.frontmatter.author ?? 'Peanut' },
-        publisher: { '@type': 'Organization', name: 'Peanut', url: 'https://peanut.me' },
+        author: isPeanutAuthor
+            ? {
+                  '@type': 'Organization',
+                  '@id': `${baseUrl}/#organization`,
+                  name: 'Peanut',
+                  url: baseUrl,
+              }
+            : {
+                  '@type': 'Person',
+                  name: authorName,
+              },
+        publisher: {
+            '@type': 'Organization',
+            '@id': `${baseUrl}/#organization`,
+            name: 'Peanut',
+            url: baseUrl,
+            logo: {
+                '@type': 'ImageObject',
+                url: `${baseUrl}/icons/icon-512x512-maskable.png`,
+                width: 512,
+                height: 512,
+            },
+        },
         // the canonical URL: a fallback-served post canonicalizes to its content locale
-        mainEntityOfPage: `https://peanut.me/${contentLocale}/blog/${slug}`,
+        mainEntityOfPage: {
+            '@type': 'WebPage',
+            '@id': canonicalUrl,
+        },
     }
 
     // FAQ schema from frontmatter (optional)
     const faqs = post.frontmatter.faqs
-    const faqSchema = faqs?.length
-        ? {
-              '@context': 'https://schema.org',
-              '@type': 'FAQPage',
-              mainEntity: faqs.map((faq) => ({
-                  '@type': 'Question',
-                  name: faq.question,
-                  acceptedAnswer: { '@type': 'Answer', text: faq.answer },
-              })),
-          }
-        : null
+    const blogFaqSchema = faqs?.length ? faqSchema(faqs, contentLocale) : null
 
     // The standalone /{locale}/blog index is gone (308 to the content hub), so the
     // parent crumb is the hub filtered to blog — same shape as compare/ and use-cases/.
@@ -142,7 +162,7 @@ export default async function BlogPostPageLocalized({ params }: PageProps) {
             '@type': 'ListItem',
             position: i + 1,
             name: crumb.name,
-            item: crumb.href.startsWith('http') ? crumb.href : `https://peanut.me${crumb.href}`,
+            item: crumb.href.startsWith('http') ? crumb.href : `${baseUrl}${crumb.href}`,
         })),
     }
 
@@ -150,7 +170,7 @@ export default async function BlogPostPageLocalized({ params }: PageProps) {
         <>
             {blogPostSchema && <JsonLd data={blogPostSchema} />}
             <JsonLd data={breadcrumbSchema} />
-            {faqSchema && <JsonLd data={faqSchema} />}
+            {blogFaqSchema && <JsonLd data={blogFaqSchema} />}
             {/* The post title opens the page as the content hero band, like every
                 other content page. The title is in the content
                 locale; the Hero marks its own marquee with the route locale. */}

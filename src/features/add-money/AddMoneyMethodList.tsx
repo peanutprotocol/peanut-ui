@@ -5,6 +5,8 @@ import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import Badge from '@/components/Global/Badges/Badge'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import { trackAddMoney } from './analytics'
 import { useAddMoneyReadiness } from './useAddMoneyReadiness'
 import {
     addMoneyMethodHref,
@@ -200,6 +202,8 @@ export function AddMoneyMethodList({
     }
 
     const open = (key: AddMoneyPickerMethod, tap: RowTap) => {
+        // bank sends this event later, with the country picked
+        if (key === 'crypto') trackAddMoney(ANALYTICS_EVENTS.DEPOSIT_METHOD_SELECTED, { method_type: 'crypto' })
         onSelect?.(key)
         if ('step' in tap) onStep?.(tap.step)
         else if ('setUpBank' in tap) setBankSetup((last) => ({ tap: (last?.tap ?? 0) + 1, href: tap.setUpBank.href }))
@@ -254,7 +258,16 @@ export function AddMoneyMethodList({
                 })}
             </ListGroup>
             {bankSetup && (
-                <BankSetupLauncher key={bankSetup.tap} nested={inDrawer} openPage={() => go(bankSetup.href)} />
+                <BankSetupLauncher
+                    key={bankSetup.tap}
+                    nested={inDrawer}
+                    openPage={() => {
+                        const href = bankSetup.href
+                        setBankSetup(null)
+                        go(href)
+                    }}
+                    onDone={() => setBankSetup(null)}
+                />
             )}
         </>
     )

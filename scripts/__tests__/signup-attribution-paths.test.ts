@@ -45,6 +45,7 @@ it('includes newly published articles and locale fallbacks without editing the m
                 '/es-419/blog/new-public-article',
                 '/es-ar/blog/new-public-article',
                 '/pt-br/blog/new-public-article',
+                '/zh-hans/blog/new-public-article',
             ])
         )
         expect(() => generate(fixture, '--check')).not.toThrow()

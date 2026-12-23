@@ -28,7 +28,7 @@ const POST_LOGIN_USER_TIMEOUT_MS = 15_000
  * @returns {boolean} isLoggingIn - Loading state during login process
  */
 
-export const useLogin = () => {
+export const useLogin = ({ redirect = true }: { redirect?: boolean } = {}) => {
     const { user } = useAuth()
     const { handleLogin, isLoggingIn } = useZeroDev()
     const searchParams = useSearchParams()
@@ -48,12 +48,15 @@ export const useLogin = () => {
          * the passkey was ever verified.
          */
         if (isloginClicked && loginResolved && user) {
-            const redirect = consumePostAuthRedirect(searchParams.get('redirect_uri'))
-            router.push(redirect.destination)
+            // /setup owns its own post-login redirect so child and parent effects cannot double-consume storage
+            if (redirect) {
+                const postAuthRedirect = consumePostAuthRedirect(searchParams.get('redirect_uri'))
+                router.push(postAuthRedirect.destination)
+            }
             setIsloginClicked(false)
             setLoginResolved(false)
         }
-    }, [user, router, searchParams, isloginClicked, loginResolved])
+    }, [user, router, searchParams, isloginClicked, loginResolved, redirect])
 
     // the ceremony succeeded but the user object never arrived (e.g. token not
     // stored / fetch failed) — without this the UI idles on the setup screen forever.

@@ -100,6 +100,7 @@ export type FriendlyErrorCode =
     | 'genericSupport'
     // Mapped from backend wire codes — see WIRE_CODE_MAP below.
     | 'staleCardApproval'
+    | 'cardAuthorizationFailed'
     | 'rainInsufficientCollateral'
     | 'rainCooldownRetryShortly'
     | 'cardRateLimited'
@@ -141,6 +142,7 @@ const WIRE_CODE_MAP: Partial<Record<ApiErrorCode, FriendlyErrorCode>> = {
     [API_ERROR_CODES.INSUFFICIENT_COLLATERAL]: 'rainInsufficientCollateral',
     [API_ERROR_CODES.CARD_SECRETS_RATE_LIMITED]: 'cardRateLimited',
     [API_ERROR_CODES.WITHDRAWAL_SIGNATURE_EXPIRED]: 'nonceExpired',
+    [API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED]: 'cardAuthorizationFailed',
     [API_ERROR_CODES.WITHDRAWAL_SUBMISSION_FAILED]: 'sendTransactionError',
     // Paymaster/bundler outage. The API rolls the claim back before sending
     // this, so the operation provably did not happen and a retry is the right
@@ -285,6 +287,10 @@ const classifyError = (error: unknown): FriendlyError => {
     // Native still holds an abandoned Android passkey request after the bounded wait and one retry.
     if (name === 'PasskeyCleanupPendingError') return code('passkeyStillOpen')
     if (name === 'PasskeyRequestSettlingError') return code('passkeySettling')
+    // The passkey sheet never settled (on Android, Credential Manager can stay silent for 180 s). Retrying
+    // can work, so this is not a "contact support" bug. Signing wrappers keep the guard's text and drop the name.
+    if (name === 'CeremonyTimeoutError' || text.includes('passkey ceremony did not settle'))
+        return code('passkeyNotCompleted')
     // iOS Safari's NotAllowedError copy when the passkey ceremony never
     // completes. Third-party credential providers (1Password) can wedge and
     // refuse every assertion until unlocked or the device restarts

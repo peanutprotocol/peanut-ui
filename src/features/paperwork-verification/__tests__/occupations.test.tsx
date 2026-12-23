@@ -6,6 +6,7 @@ import en from '../occupations/en.json'
 import es419 from '../occupations/es-419.json'
 import esAR from '../occupations/es-AR.json'
 import ptBR from '../occupations/pt-BR.json'
+import zhHans from '../occupations/zh-Hans.json'
 import { humanizeOccupation, useOccupationLabels } from '../occupations/labels'
 import { searchOccupations, searchStems } from '../occupations/search'
 
@@ -15,7 +16,8 @@ describe('job labels per locale', () => {
     it.each([
         ['es-419', es419],
         ['pt-BR', ptBR],
-    ])('%s labels every one of the %s codes, each once', (_locale, labels) => {
+        ['zh-Hans', zhHans],
+    ])('%s gives every occupation code a unique label', (_locale, labels) => {
         expect(Object.keys(labels).sort()).toEqual([...codes].sort())
         const values = Object.values(labels)
         expect(values.every((label) => label.trim().length > 0 && label.length <= 60)).toBe(true)
@@ -50,6 +52,17 @@ describe('job labels per locale', () => {
     it('loads nothing until a job field asks', () => {
         const { result } = renderHook(() => useOccupationLabels(false), { wrapper: wrapper('pt-BR') })
         expect(result.current).toBeNull()
+    })
+
+    it('finds all three occupational therapy roles by their Chinese field name', async () => {
+        const { result } = renderHook(() => useOccupationLabels(true), { wrapper: wrapper('zh-Hans') })
+        await waitFor(() => expect(result.current).not.toBeNull())
+        const hits = searchOccupations(codes, (code) => result.current![code], '作业治疗', 'zh-Hans')
+        expect(hits.sort()).toEqual([
+            'occupational_therapist',
+            'occupational_therapy_aide',
+            'occupational_therapy_assistant',
+        ])
     })
 
     it('a code without a label still reads as words', () => {

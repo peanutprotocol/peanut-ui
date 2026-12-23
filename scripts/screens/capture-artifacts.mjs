@@ -1,4 +1,4 @@
-const artifactName = /^screen-library-(before|after)(?:-(en|es-419|es-AR|pt-BR))?-([1-9]\d*)$/
+const artifactName = /^screen-library-(before|after)(?:-(en|es-419|es-AR|pt-BR|zh-Hans))?-([1-9]\d*)$/
 
 export function parseCaptureArtifact(name) {
     const match = artifactName.exec(name)

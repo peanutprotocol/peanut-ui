@@ -23,6 +23,7 @@ test('PRs and dev pushes capture English unless a locale has its own change', ()
 })
 
 test('translation fixes and locale-named app files add their locale', () => {
+    assert.deepEqual(pr(['src/i18n/app/messages/zh-Hans.json']), ['en', 'zh-Hans'])
     assert.deepEqual(pr(['src/i18n/app/messages/pt-BR.json']), ['en', 'pt-BR'])
     assert.deepEqual(pr(['src/i18n/app/messages/es-AR.json']), ['en', 'es-AR'])
     assert.deepEqual(pr(['src/features/qr-pay/es-ar/MerchantTip.tsx', 'public/wallet/google/pt-BR.svg']), [

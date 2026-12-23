@@ -1,0 +1,972 @@
+.page {
+    --line: 1px solid var(--color-border-default);
+    --side: clamp(22px, 6.4vw, 112px);
+    --anim: var(--transition-duration-slow) var(--ease-spring);
+    --bar: clamp(76px, 10svh, 104px);
+    --sheet: var(--color-background-default);
+    --frame: min(100% - var(--side) * 2, 1192px);
+    width: 100%;
+    overflow-x: clip;
+    color: var(--color-foreground-primary);
+    font-weight: 500;
+    -webkit-font-smoothing: antialiased;
+}
+.page strong {
+    font-weight: 800;
+}
+.page :focus-visible {
+    outline: 3px solid var(--color-action-focus);
+    outline-offset: 5px;
+}
+.page :is(summary, button) {
+    cursor: pointer;
+}
+.mast,
+.mast nav,
+.signature {
+    display: flex;
+    align-items: center;
+}
+.mast {
+    justify-content: space-between;
+}
+.mast,
+.first,
+.middle,
+.last,
+.frame {
+    width: var(--frame);
+    margin-inline: auto;
+}
+.page > section {
+    position: relative;
+    display: grid;
+    align-content: center;
+    min-height: min(100svh, 980px);
+    isolation: isolate;
+}
+.textLink {
+    font-size: 16px;
+    text-decoration: none;
+    color: inherit;
+    line-height: 1.2;
+    font-weight: 750;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+}
+.bottom .textLink::after {
+    inset-block: 0;
+}
+.textLink:hover {
+    text-decoration: underline;
+    text-underline-offset: 5px;
+}
+
+/* The badge lands on the letter on narrow screens. */
+.top {
+    grid-template-rows: auto 1fr;
+    background: var(--color-background-accent-yellow);
+    border-bottom: var(--line);
+    overflow: clip;
+}
+.mast {
+    min-height: var(--bar);
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: 8px;
+}
+.home {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+}
+.home img {
+    width: clamp(116px, 10.5vw, 160px);
+}
+.mast nav {
+    gap: clamp(24px, 3vw, 48px);
+}
+.mast nav > a:last-child {
+    padding-inline: 22px;
+}
+.first {
+    display: grid;
+    grid-template-columns: 0.93fr 1.07fr;
+    align-items: center;
+    gap: 6.5%;
+    padding-block: clamp(36px, 5svh, 60px) clamp(72px, 11svh, 110px);
+}
+.helloArt {
+    position: relative;
+    width: min(100%, 55svh, 510px);
+    margin: auto;
+}
+.badge {
+    container-type: inline-size;
+    width: 100%;
+    position: relative;
+    display: block;
+    isolation: isolate;
+    touch-action: manipulation;
+}
+.badge .pair {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+}
+.badge > img:not(.pair),
+.product > img {
+    position: absolute;
+    pointer-events: none;
+}
+.badge .glintA {
+    width: 16%;
+    left: -6%;
+    top: 30%;
+    rotate: -18deg;
+}
+.badge .glintB {
+    width: 12%;
+    right: -2%;
+    bottom: 16%;
+    rotate: 12deg;
+}
+.badge .glintC {
+    width: 7%;
+    right: 2%;
+    bottom: 8%;
+    rotate: 28deg;
+}
+.badge .spark {
+    width: 16%;
+    right: 5%;
+    top: 6%;
+    rotate: 8deg;
+}
+.quote {
+    position: absolute;
+    bottom: -34px;
+    left: 50%;
+    translate: -50% 0;
+    width: max-content;
+    max-width: 100%;
+    padding: 10px 20px;
+    line-height: 1.2;
+    font-size: 17px;
+    text-align: center;
+    background: var(--sheet);
+    border-radius: 999px;
+    box-shadow: 2px 2px var(--color-shadow-primary);
+    border: var(--line);
+    font-weight: 750;
+    z-index: 3;
+}
+.letter {
+    display: grid;
+    gap: clamp(18px, 2.7svh, 30px);
+    justify-items: start;
+    background: var(--sheet);
+    padding: clamp(32px, 3.8vw, 60px);
+    position: relative;
+}
+.letter h1,
+.cardTitle,
+.stepTitle {
+    font-weight: 1000;
+    font-size: clamp(44px, 5.13vw, 74px);
+    line-height: 1;
+    letter-spacing: -0.055em;
+}
+.letter p {
+    font-size: clamp(18px, 1.53vw, 23px);
+    line-height: 1.43;
+    letter-spacing: -0.01em;
+    max-width: 38ch;
+    text-wrap: pretty;
+}
+.letter .signature {
+    gap: 14px;
+    font-weight: 850;
+    font-size: clamp(18px, 1.55vw, 22px);
+}
+.wave {
+    width: clamp(42px, 4vw, 54px);
+    transform-origin: 50% 85%;
+}
+.letter .next {
+    border-top: 1px dashed var(--color-border-subtle);
+    padding-top: clamp(20px, 3svh, 32px);
+    width: 100%;
+}
+
+/* The same card sits between the headline and copy on mobile. */
+.card {
+    background: var(--color-background-marketing-sky);
+    border-bottom: var(--line);
+    overflow: clip;
+}
+.middle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 30px 7%;
+    padding: clamp(72px, 10svh, 130px) 0;
+}
+.cardTitle {
+    grid-column: 1;
+    grid-row: 1;
+    display: grid;
+    justify-items: start;
+    gap: 3px;
+    font-size: clamp(52px, 6vw, 88px);
+}
+.cardTitle :global(.star-lp-knerd-fit) {
+    --knerd-size: clamp(84px, 9.3vw, 144px);
+}
+.cardCopy {
+    grid-column: 1;
+    grid-row: 2;
+    display: grid;
+    gap: 26px;
+    justify-items: start;
+}
+.subline {
+    font-size: clamp(19px, 1.68vw, 24px);
+    line-height: 1.38;
+    letter-spacing: -0.02em;
+    max-width: 33ch;
+    text-wrap: pretty;
+}
+.deal {
+    border-top: var(--line);
+    padding-top: 24px;
+    width: 100%;
+    display: grid;
+    gap: 12px;
+}
+.deal h3 {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    font-size: clamp(30px, 3.1vw, 48px);
+    font-weight: 1000;
+    line-height: 1.02;
+    letter-spacing: -0.045em;
+}
+.deal .coin {
+    position: relative;
+    z-index: 1;
+    width: 1.22em;
+    flex-shrink: 0;
+}
+.deal p {
+    font-size: clamp(17px, 1.35vw, 21px);
+    line-height: 1.42;
+    max-width: 45ch;
+    text-wrap: pretty;
+}
+.deal .fine {
+    font-size: 14px;
+    line-height: 1.4;
+}
+.product {
+    grid-column: 2;
+    grid-row: 1/3;
+    min-width: 0;
+    position: relative;
+    perspective: 1150px;
+    width: 95%;
+    margin: auto;
+}
+
+.face {
+    position: relative;
+    transform: rotate(-8deg);
+}
+.toss,
+.flyer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+.toss {
+    touch-action: pan-y;
+}
+.flyer {
+    opacity: 0;
+    pointer-events: none;
+}
+.product .shine {
+    width: 15%;
+    right: -6%;
+    top: -23%;
+}
+.product .star {
+    width: 14%;
+    left: -6%;
+    bottom: -19%;
+    rotate: -12deg;
+}
+.product .small {
+    width: 7%;
+    left: 7%;
+    bottom: -24%;
+    rotate: 14deg;
+}
+
+/* Native disclosures work before hydration. */
+.end {
+    background: var(--color-background-page);
+    grid-template-rows: 1fr auto;
+}
+.last {
+    display: grid;
+    grid-template-columns: 0.85fr 1.15fr;
+    align-items: center;
+    gap: 26px 8%;
+    padding-block: clamp(76px, 11svh, 130px);
+}
+.stepTitle {
+    grid-row: 1;
+    align-self: end;
+    font-size: clamp(62px, 6.8vw, 108px);
+    line-height: 0.95;
+}
+.stepTitle span {
+    display: inline-block;
+    position: relative;
+    white-space: nowrap;
+}
+.stepTitle img {
+    position: absolute;
+    width: 0.75em;
+    right: -0.74em;
+    top: -0.12em;
+    rotate: 4deg;
+}
+.stepIntro {
+    grid-row: 2;
+    align-self: start;
+    display: grid;
+    gap: 24px;
+    justify-items: start;
+}
+.steps {
+    grid-row: 1/3;
+    grid-column: 2;
+    display: grid;
+    gap: 20px;
+    list-style: none;
+    padding: 0;
+    align-items: start;
+}
+.steps li {
+    background: var(--sheet);
+}
+.steps li:nth-child(2) {
+    background: var(--color-background-accent-yellow);
+}
+.steps details {
+    --inset: clamp(18px, 1.8vw, 28px);
+    --pic: clamp(66px, 6vw, 92px);
+    --gap: clamp(16px, 1.6vw, 24px);
+}
+.steps summary {
+    display: grid;
+    grid-template-columns: var(--pic) 1fr auto;
+    align-items: center;
+    gap: var(--gap);
+    list-style: none;
+    padding: var(--inset);
+}
+.steps summary::-webkit-details-marker {
+    display: none;
+}
+.steps summary img {
+    width: 100%;
+    max-height: var(--pic);
+    object-fit: contain;
+}
+.steps summary b {
+    display: block;
+    font-weight: 900;
+    font-size: clamp(21px, 1.82vw, 28px);
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    margin-bottom: 6px;
+}
+.steps summary span {
+    font-size: clamp(16px, 1.27vw, 19px);
+    line-height: 1.32;
+    text-wrap: pretty;
+}
+.steps summary:after {
+    content: '+';
+    font-size: 28px;
+    line-height: 1;
+    font-weight: 600;
+    transition: rotate var(--anim);
+}
+.steps details[open] summary:after {
+    rotate: 45deg;
+}
+.steps details p {
+    font-size: 16px;
+    line-height: 1.45;
+    margin: 0 var(--inset) var(--inset) calc(var(--inset) + var(--pic) + var(--gap));
+    padding-top: 16px;
+    border-top: var(--line);
+}
+.bottom {
+    position: relative;
+    border-top: var(--line);
+    --mascot-w: 90px;
+    --mascot-x: max(var(--side), calc((100vw - 1192px) / 2));
+    margin-top: 0;
+    background: var(--sheet);
+}
+.bottom .frame {
+    padding: 32px 0 max(30px, env(safe-area-inset-bottom));
+    display: flex;
+    gap: 32px;
+    align-items: start;
+    justify-content: space-between;
+}
+.bottom p {
+    font-size: 13px;
+    color: var(--color-foreground-secondary);
+    max-width: 84ch;
+    line-height: 1.5;
+}
+.bottom .word {
+    width: 98px;
+    margin-top: 3px;
+}
+.bottom .textLink {
+    min-height: 44px;
+    margin-right: 128px;
+    font-size: 15px;
+    margin-top: -10px;
+}
+
+.mascot {
+    position: absolute;
+    right: var(--mascot-x);
+    top: calc(var(--mascot-w) * -0.75 - 0.5px);
+    width: var(--mascot-w);
+    height: auto;
+    pointer-events: none;
+}
+@media (min-width: 801px) and (max-width: 1060px) {
+    .page {
+        --side: 4.5vw;
+    }
+    .first {
+        gap: 5%;
+        grid-template-columns: 0.83fr 1.17fr;
+    }
+    .letter {
+        padding: 32px;
+        gap: 22px;
+    }
+    .letter h1 {
+        font-size: 5.4vw;
+    }
+    .middle {
+        gap: 20px 4%;
+    }
+    .last {
+        grid-template-columns: 0.8fr 1.2fr;
+        gap: 24px 6%;
+    }
+    .stepTitle {
+        font-size: 6.9vw;
+    }
+    .steps details {
+        --inset: 16px;
+        --pic: 58px;
+        --gap: 12px;
+    }
+    .bottom .frame {
+        gap: 18px;
+    }
+}
+@media (max-width: 800px) {
+    .page {
+        --side: clamp(20px, 5.6vw, 36px);
+        --bar: 76px;
+        --frame: min(100% - var(--side) * 2, 540px);
+    }
+    .mast {
+        padding-block: max(14px, env(safe-area-inset-top)) 14px;
+    }
+    .mast nav {
+        gap: 20px;
+    }
+    .mast nav > a:last-child {
+        padding-inline: 18px;
+    }
+    .mast .home img {
+        width: 112px;
+    }
+    .mast .textLink {
+        display: none;
+    }
+    .page > section {
+        min-height: 100svh;
+    }
+    .first {
+        grid-template-columns: minmax(0, 1fr);
+        align-content: center;
+        gap: 0;
+        padding: 16px 0 42px;
+    }
+    .helloArt {
+        z-index: 2;
+        width: clamp(162px, min(53vw, 26svh), 246px);
+        margin-bottom: -22px;
+    }
+    .badge .glintA {
+        left: -14%;
+        top: 40%;
+        width: 18%;
+    }
+    .badge .glintB {
+        right: -15%;
+        bottom: 23%;
+        width: 14%;
+    }
+    .badge .glintC {
+        right: -8%;
+        bottom: 13%;
+        width: 8%;
+    }
+    .badge .spark {
+        width: 21%;
+        right: 0;
+        top: 3%;
+    }
+    .quote {
+        bottom: 2px;
+        max-width: 80vw;
+        width: max-content;
+        font-size: 15px;
+    }
+    .letter {
+        --slide-x: 0px;
+        --turn: 1.75deg;
+        width: 100%;
+        padding: 38px clamp(22px, 6.4vw, 36px) 28px;
+        gap: clamp(16px, 2.4svh, 22px);
+    }
+    .letter h1 {
+        font-size: clamp(35px, 10.6vw, 56px);
+    }
+    .letter p {
+        font-size: clamp(17px, 4.52vw, 20px);
+        line-height: 1.38;
+    }
+    .letter .next {
+        padding-top: 20px;
+    }
+    .letter .signature {
+        gap: 10px;
+        font-size: 17px;
+    }
+    .wave {
+        width: 36px;
+    }
+    .middle {
+        grid-template-columns: minmax(0, 1fr);
+        justify-items: center;
+        gap: 0;
+        padding-block: 48px;
+    }
+    .cardTitle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        font-size: clamp(34px, 9vw, 54px);
+        white-space: nowrap;
+        letter-spacing: -0.05em;
+    }
+    .cardTitle :global(.star-lp-knerd-fit) {
+        --knerd-size: clamp(46px, 12vw, 76px);
+    }
+    .product {
+        grid-column: 1;
+        grid-row: 2;
+        width: min(87%, 44svh, 390px);
+        margin: clamp(38px, 6.7svh, 64px) auto clamp(48px, 7.8svh, 76px);
+    }
+    .cardCopy {
+        grid-column: 1;
+        grid-row: 3;
+        justify-items: center;
+        text-align: center;
+        gap: 22px;
+    }
+    .subline {
+        font-size: clamp(18px, 4.85vw, 21px);
+        line-height: 1.32;
+        text-wrap: balance;
+        max-width: 34ch;
+    }
+    .deal {
+        padding-top: 22px;
+        gap: 10px;
+        justify-items: center;
+    }
+    .deal h3 {
+        gap: 10px;
+        font-size: clamp(29px, 8.35vw, 42px);
+    }
+    .deal p {
+        font-size: clamp(16px, 4.3vw, 19px);
+        text-wrap: balance;
+    }
+    .deal .fine {
+        font-size: 13px;
+    }
+    .last {
+        grid-template-columns: minmax(0, 1fr);
+        align-content: center;
+        gap: 24px;
+        padding: 46px 0 64px;
+    }
+    .stepTitle {
+        font-size: clamp(46px, 12.5vw, 68px);
+        align-self: auto;
+    }
+    .steps {
+        grid-column: 1;
+        grid-row: 2;
+        gap: 14px;
+    }
+    .steps details {
+        --inset: clamp(14px, 4.2vw, 20px);
+        --gap: 14px;
+        --pic: clamp(48px, 14vw, 68px);
+    }
+    .steps summary {
+        column-gap: 12px;
+    }
+    .steps summary span {
+        font-size: clamp(15px, 3.8vw, 18px);
+    }
+    .steps summary b {
+        font-size: clamp(18px, 5vw, 22px);
+    }
+    .steps summary:after {
+        font-size: 22px;
+    }
+    .steps details p {
+        margin-left: var(--inset);
+        padding-top: 12px;
+        font-size: 15px;
+    }
+    .stepIntro {
+        grid-row: 3;
+        gap: 18px;
+    }
+    .stepIntro .subline {
+        display: none;
+    }
+    .bottom {
+        --mascot-w: 68px;
+        --mascot-x: max(var(--side), calc((100vw - 540px) / 2));
+    }
+    .bottom .frame {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        align-items: center;
+        padding-top: 36px;
+    }
+    .bottom .textLink {
+        justify-self: end;
+        grid-column: 2;
+        grid-row: 1;
+        margin: 0;
+        font-size: 14px;
+    }
+    .bottom p {
+        grid-column: 1/3;
+        font-size: 12px;
+    }
+    .bottom .word {
+        width: 92px;
+        margin-top: 0;
+    }
+}
+@media (max-width: 369px) {
+    .letter {
+        padding: 30px 18px 22px;
+        gap: 15px;
+    }
+    .letter a {
+        font-size: 16px;
+        padding-inline: 16px;
+    }
+    .letter p {
+        font-size: 16px;
+    }
+    .cardTitle {
+        gap: 6px;
+        font-size: 30px;
+    }
+    .cardTitle :global(.star-lp-knerd-fit) {
+        --knerd-size: 40px;
+    }
+    .deal h3 {
+        font-size: 27px;
+    }
+    .steps details {
+        --inset: 12px;
+        --pic: 42px;
+    }
+    .steps summary {
+        gap: 10px;
+    }
+    .steps summary b {
+        font-size: 17px;
+    }
+}
+@media (max-height: 740px) and (max-width: 800px) {
+    .first {
+        padding-block: 6px 32px;
+    }
+    .letter {
+        padding-block: 30px 20px;
+        gap: 14px;
+    }
+    .letter .next {
+        padding-top: 14px;
+    }
+    .helloArt {
+        width: clamp(140px, 24svh, 168px);
+    }
+    .middle {
+        padding-block: 32px;
+    }
+    .cardCopy {
+        gap: 16px;
+    }
+    .deal {
+        padding-top: 14px;
+    }
+    .product {
+        width: min(82%, 40svh);
+        margin-block: 36px 46px;
+    }
+    .last {
+        padding-top: 32px;
+        gap: 18px;
+    }
+}
+@media (min-width: 1061px) and (max-height: 780px) {
+    .middle {
+        padding-block: 54px;
+    }
+}
+@media (max-height: 600px) and (max-width: 369px) {
+    .mast {
+        min-height: 62px;
+        padding: 10px 0;
+    }
+    .middle {
+        padding: 24px 0;
+    }
+    .product {
+        width: 75%;
+        margin-block: 28px 36px;
+    }
+    .first {
+        padding-bottom: 22px;
+    }
+    .helloArt {
+        width: 124px;
+    }
+    .deal h3 {
+        font-size: 26px;
+    }
+    .cardCopy {
+        gap: 14px;
+    }
+    .deal {
+        gap: 8px;
+    }
+    .deal .fine {
+        font-size: 12px;
+    }
+    .letter {
+        gap: 12px;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :global(html):has(.page) {
+        scroll-behavior: smooth;
+    }
+    .letter {
+        animation: deliver var(--anim) both;
+    }
+    .pair {
+        animation: stick var(--anim) 140ms both;
+    }
+    .badge > img:not(.pair),
+    .arrive .product > img,
+    .arrive .stepTitle img {
+        animation: twinkle var(--anim) 340ms both;
+    }
+    .wave {
+        animation: wave 850ms ease-in-out 400ms both;
+    }
+    .signature:hover .wave {
+        animation: wave 650ms ease-in-out 2;
+    }
+    .quote {
+        animation: slide var(--anim) both;
+    }
+    .burst img {
+        position: absolute;
+        left: 46%;
+        top: 46%;
+        width: 8%;
+        pointer-events: none;
+        animation: burst 700ms ease-out both;
+    }
+    .burst img:nth-child(even) {
+        animation-duration: 850ms;
+    }
+    .arrive .flyCard {
+        animation: deal var(--anim) both;
+    }
+    .face {
+        transition: transform var(--anim);
+    }
+    .product:hover .face {
+        transform: perspective(860px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) rotate(-8deg);
+        transition-duration: var(--transition-duration-instant);
+    }
+    .arrive .coin {
+        animation: land 700ms var(--ease-sharp) 240ms both;
+    }
+    .arrive .steps li {
+        animation: slide var(--anim) both;
+    }
+    .steps li:nth-child(2) {
+        animation-delay: 100ms;
+    }
+    .steps li:nth-child(3) {
+        animation-delay: 200ms;
+    }
+    .steps details[open] p {
+        animation: slide var(--transition-duration-moderate) var(--ease-sharp) both;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .toss,
+    .burst,
+    .flyer {
+        display: none;
+    }
+    .steps summary:after {
+        transition: none;
+    }
+}
+@keyframes burst {
+    from {
+        transform: translateY(-15cqw) scale(0);
+    }
+    45% {
+        transform: translateY(-48cqw) rotate(60deg) scale(1);
+    }
+    to {
+        transform: translateY(-74cqw) rotate(145deg) scale(0);
+    }
+}
+@keyframes deliver {
+    from {
+        transform: translate(var(--slide-x, 24px), 48px) rotate(var(--turn, 4deg));
+        opacity: 0;
+    }
+    to {
+        transform: none;
+        opacity: 1;
+    }
+}
+@keyframes stick {
+    from {
+        transform: scale(0.62);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+@keyframes wave {
+    0%,
+    100% {
+        rotate: 0deg;
+    }
+    20%,
+    55% {
+        rotate: -16deg;
+    }
+    38%,
+    76% {
+        rotate: 15deg;
+    }
+}
+@keyframes twinkle {
+    from {
+        scale: 0;
+        transform: rotate(-40deg);
+    }
+    to {
+        scale: 1;
+        transform: rotate(0);
+    }
+}
+@keyframes deal {
+    from {
+        transform: translate3d(20%, 20%, 0) rotate(15deg);
+        opacity: 0;
+    }
+    to {
+        transform: none;
+        opacity: 1;
+    }
+}
+@keyframes land {
+    0% {
+        transform: translateY(-42px) rotateY(-240deg);
+        opacity: 0;
+    }
+    55% {
+        transform: translateY(3px) rotateY(0);
+        opacity: 1;
+    }
+    78% {
+        transform: translateY(-8px);
+    }
+    100% {
+        transform: none;
+    }
+}
+@keyframes slide {
+    from {
+        transform: translateY(24px);
+        opacity: 0;
+    }
+    to {
+        transform: none;
+        opacity: 1;
+    }
+}

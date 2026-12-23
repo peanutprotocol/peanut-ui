@@ -3,9 +3,10 @@ import { UsEuAccountsLanding } from '@/components/Marketing/StarLp/pages/UsEuAcc
 import { STAR_LP_ROUTES } from '@/components/Marketing/StarLp/starLp.consts'
 import { starLpMetadata } from '@/components/Marketing/StarLp/starLpMetadata'
 
-// Render per request so a cached page never shows an old rate as today's.
-// The /fx/rate fetch keeps its own 300 s Data Cache, so API load is unchanged.
-export const dynamic = 'force-dynamic'
+// Cached for five minutes, the rate snapshot's own clock (STAR_LP_FX_REVALIDATE_S; Next needs a literal here).
+// After a quiet spell the first visitor can get older HTML, so every rate on the page goes through
+// useFreshStarLpFx, which drops one that has aged out.
+export const revalidate = 300
 
 export const metadata = starLpMetadata({
     title: 'USD & EUR Virtual Accounts | Peanut',

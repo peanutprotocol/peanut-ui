@@ -1,0 +1,7 @@
+"CFBundleDisplayName" = "Peanut";
+"NSCameraUsageDescription" = "Peanut 使用相机扫描二维码和验证身份。";
+"NSFaceIDUsageDescription" = "Peanut 使用面容 ID 解锁应用，并通过通行密钥登录。";
+"NSPhotoLibraryUsageDescription" = "验证身份时，Peanut 需要访问照片才能上传身份证件。";
+"NSPhotoLibraryAddUsageDescription" = "Peanut 会将你选择的收据和图片保存到相册。";
+"NSLocationWhenInUseUsageDescription" = "设置账户或寻求客服帮助时，Peanut 可能会使用你的位置信息来协助验证身份并防止欺诈。";
+"NSUserTrackingUsageDescription" = "Peanut 使用此信息来了解哪些广告吸引了用户。我们不会出售你的数据，也不会展示第三方广告。";

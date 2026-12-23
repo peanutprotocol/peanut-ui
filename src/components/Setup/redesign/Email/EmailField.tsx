@@ -35,7 +35,7 @@ export const EmailField = forwardRef<HTMLInputElement, EmailFieldProps>(
     ) => {
         const id = useId()
         const [focused, setFocused] = useState(false)
-        const bad = mode === 'invalid' || mode === 'taken'
+        const bad = mode === 'invalid' || mode === 'taken' || mode === 'deleted'
         const showCheck = valid && !bad
         const showClear = focused && !!value && !valid && mode === 'edit'
         const trailing = bad || showCheck || showClear

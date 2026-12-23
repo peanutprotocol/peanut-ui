@@ -13,6 +13,7 @@ jest.mock('@/assets', () => ({}))
 jest.mock('@/assets/payment-apps', () => ({ MERCADO_PAGO: '', PIX: '' }))
 
 const model: ReceiptPdfModel = {
+    locale: 'en',
     title: 'Transaction Receipt',
     issuedBy: 'Issued by Squirrel Labs Ltd',
     companyName: 'Squirrel Labs Ltd',
@@ -76,6 +77,19 @@ describe('renderReceiptPdf', () => {
         expect(buffer.subarray(-1024).toString('latin1')).toContain('%%EOF')
     }, 30_000)
 })
+
+test('renders a Chinese receipt with the embedded Chinese font', async () => {
+    const pdf = await renderReceiptPdf({
+        ...model,
+        locale: 'zh-Hans',
+        title: '交易回执',
+        rows: [{ label: '收款人', value: '中文测试商户' }],
+    })
+    const objects = pdf.toString('latin1')
+    expect(objects).toContain('/Lang (zh-Hans)')
+    expect(objects).toContain('NotoSansSC')
+    expect(objects).toContain('%%EOF')
+}, 30000)
 
 describe('PDF token map', () => {
     test('matches the semantic tokens in globals.css', async () => {

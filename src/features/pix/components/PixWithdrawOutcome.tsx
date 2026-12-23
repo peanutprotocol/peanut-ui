@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
@@ -21,7 +21,7 @@ import { depositMaybeSent } from '@/features/pix/pixWithdrawSent'
 import { useModalsContext } from '@/context/ModalsContext'
 import { useHistoryEntry } from '@/hooks/useHistoryEntry'
 import { useReturnTo } from '@/hooks/useSafeBack'
-import type { PixWithdrawDisplay } from '@/services/pix'
+import { pixApi, type PixWithdrawDisplay } from '@/services/pix'
 import type { ProviderId } from '@/types/provider.types'
 import { formatBankAmount } from '@/utils/currency'
 import { formatPixKey } from '@/utils/pix-key-format.utils'
@@ -91,6 +91,31 @@ export function PixWithdrawOutcome({
     // (a gate or route change), and it decides only a new withdrawal. Null shows no provider row.
     const openedBy = pixProviderId(entry.data?.extraData?.provider) ?? (sent ? providerId : null)
     const outcome = pixWithdrawOutcome(phase, entry.data)
+    const cancelledRef = useRef<string | null>(null)
+    // Only cancel on explicit abandonment (Try again / Done) of an Avenia withdrawal still awaiting
+    // signature: Manteca has no cancel route (409), already-ended rows need no cancel, and passive
+    // unmount must not cancel a withdrawal being signed on another device or blocked-storage browser.
+    const cancelIfUnsigned = useCallback(() => {
+        if (
+            outcome !== 'not-sent' ||
+            openedBy !== 'avenia-br' ||
+            entry.data?.extraData?.intentStatus !== 'AWAITING_USER_ACTION' ||
+            !intentId ||
+            depositMaybeSent(intentId) ||
+            cancelledRef.current === intentId
+        )
+            return
+        cancelledRef.current = intentId
+        void pixApi.cancelWithdrawal(intentId, { keepalive: true }).catch(() => undefined)
+    }, [entry.data?.extraData?.intentStatus, intentId, openedBy, outcome])
+    const handleStartAgain = () => {
+        cancelIfUnsigned()
+        onStartAgain()
+    }
+    const handleLeaveToHome = () => {
+        cancelIfUnsigned()
+        leaveToHome()
+    }
 
     const pastArrival = arrivalPassedFor === outcome
     useEffect(() => {
@@ -207,10 +232,10 @@ export function PixWithdrawOutcome({
                     </>
                 ) : outcome === 'not-sent' ? (
                     <>
-                        <Button variant="primary" className="w-full" onClick={onStartAgain}>
+                        <Button variant="primary" className="w-full" onClick={handleStartAgain}>
                             {tCommon('tryAgain')}
                         </Button>
-                        <LinkButton onClick={leaveToHome}>{tCommon('done')}</LinkButton>
+                        <LinkButton onClick={handleLeaveToHome}>{tCommon('done')}</LinkButton>
                     </>
                 ) : (
                     <Button variant="primary" className="w-full" onClick={leaveToHome}>

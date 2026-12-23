@@ -169,7 +169,7 @@ export interface JourneyState {
     isNative: boolean
     /** the OS from the user agent, native or browser; null until hydration */
     deviceType: 'ios' | 'android' | 'web' | null
-    route: 'home' | 'other'
+    route: 'home' | 'card' | 'other'
     consent: {
         status: 'unknown' | 'clear' | 'needed'
         versions: string[]
@@ -201,6 +201,7 @@ export interface JourneyState {
         setupPath: CardSetupPath
         /** managed funding still to set up (FundingSetupPrompt would show); undefined while its state loads */
         needsFunding: boolean | undefined
+        skippedOnCardPage?: boolean
     }
     /** a stored post-auth redirect that a post-signup action matches */
     postAuthRedirect: boolean
@@ -259,6 +260,10 @@ export interface JourneyState {
     hasFullName: boolean
     /** undefined while loading; the query only runs for activated users */
     rewardsPendingUsd: number | undefined
+    /** the signed-in user's own invited-friend $10 back progress from GET /rewards; null/absent when none */
+    myFriendOffer?: import('@/services/rewards').MyFriendOffer | null
+    /** true when peanut stopped the referral v3 offer (api or config stand-in) */
+    rewardsOfferStopped?: boolean
     /** the recent event that opens the referral v3 invite prompt; null while its reads load, absent or false when none */
     referralInviteTrigger?: import('@/features/rewards/v3/inviteTrigger').ReferralInviteTrigger | false | null
     /** the profile's copy of the ledger (unknown shape until sanitised); undefined on an older API */
@@ -289,7 +294,7 @@ export interface Session {
     slots: MountedSlot[]
     /** app loads by this user on this device (prefs.sessionCount) */
     count: number
-    route: 'home' | 'other'
+    route: 'home' | 'card' | 'other'
     interruptsThisSession: AskId[]
     /** the manager-owned interrupt on screen, kept while it stays eligible */
     openInterrupt: AskId | null

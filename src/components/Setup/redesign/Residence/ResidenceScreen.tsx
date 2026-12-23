@@ -48,6 +48,7 @@ const COMPARE_STARS: readonly StarSpec[] = [
  */
 export function ResidenceScreen(_props: StepComponentProps) {
     const t = useTranslations('setupRedesign')
+    const tPayments = useTranslations('profile.unlockPayments')
     const tWrapper = useTranslations('setup.wrapper')
     const locale = useLocale()
     const { residenceCountry, setResidenceCountry, nationalityCountry, setNationalityCountry, onFinish } =
@@ -201,8 +202,11 @@ export function ResidenceScreen(_props: StepComponentProps) {
         testId: `setup-residence-select-${iso2}`,
     })
 
-    // "Why do we ask?" under Continue (v7). The refused-passport callout leaves no room for it (v7 resrestricted).
-    const whyLink = refusedPassport ? null : <ResidenceWhyLink />
+    const footerSlot = refusedPassport ? undefined : !nationality && restrictionSets?.full.has(residence) ? (
+        tPayments('bankNotAvailableNote')
+    ) : (
+        <ResidenceWhyLink />
+    )
 
     if (comparing)
         return (
@@ -244,7 +248,7 @@ export function ResidenceScreen(_props: StepComponentProps) {
                     loading: advancing,
                     testId: 'setup-residence-continue',
                 },
-                slot: whyLink ?? undefined,
+                slot: footerSlot,
             }}
         >
             <ResidenceSentence

@@ -252,4 +252,44 @@ describe('kill-switches store', () => {
         await store.refreshKillSwitches()
         expect(store.getNativeStoreUpdatePolicy()).toEqual({ foreground: 4 })
     })
+
+    it('drops delayed responses across logout and direct account switch, even when the replacement fetch fails', async () => {
+        mockNative = true
+        respond(200, {})
+        const store = loadStore()
+        store.startKillSwitches()
+        await store.refreshKillSwitches()
+
+        let finishUserA!: (res: unknown) => void
+        let finishLogout!: (res: unknown) => void
+        mockApiFetch
+            .mockImplementationOnce(() => new Promise((resolve) => (finishUserA = resolve)))
+            .mockImplementationOnce(() => new Promise((resolve) => (finishLogout = resolve)))
+
+        // User A starts an authenticated refresh
+        const userAReq = store.refreshKillSwitches({ authenticated: true })
+        // Before User A's response returns, user logs out (or switches account) and replacement fetch fails
+        const logoutReq = store.resetKillSwitchesSession(false)
+        finishLogout({ ok: false, status: 503 })
+        await logoutReq
+
+        // Now User A's stale response arrives with an active emergencyGate + cutoffs
+        finishUserA({
+            ok: true,
+            json: async () => ({
+                appUpdateCutoffs: { ios: '9.9.9' },
+                emergencyGate: {
+                    active: true,
+                    mode: 'freeze',
+                    title: 'User A gate',
+                    body: 'Should never apply after logout',
+                },
+            }),
+        })
+        await userAReq
+
+        // Neither the gate nor the cutoffs from User A may leak into the new session
+        expect(store.getEmergencyGate()).toBeNull()
+        expect(store.getNativeStoreUpdatePolicy().cutoffs).toBeUndefined()
+    })
 })

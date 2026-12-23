@@ -1,3 +1,4 @@
+import { accountHolder } from '@/features/deposit-accounts/accountHolder'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import { actionSummaryKey, type ActionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
@@ -54,16 +55,6 @@ export interface AccountRow {
     actionSummary?: ActionSummaryKey | null
 }
 
-/**
- * The currencies whose account the provider holds for the user, in its own name; the accounts of every
- * other currency carry their owner's name. A fact about the provider's product (mono design/design.md,
- * the Accounts drawer, records how it was checked). The API states the name only once an account exists
- * (`matching.nameOnAccount`), so the "?" uses this list for an account not opened yet and the account's
- * own answer wherever the API gives one. Change it when the provider changes how it names a currency's
- * accounts.
- */
-const PROVIDER_NAMED_CURRENCIES: readonly string[] = ['GBP']
-
 export interface AccountHolders {
     user: string[]
     provider: string[]
@@ -107,6 +98,12 @@ export interface AccountsDrawerModel {
     sharedStep?: AccountRow
     /** True when two or more bank rows share `sharedStep`, so the drawer explains one step unlocks them. */
     sharedStepMultiple?: boolean
+    /**
+     * Accounts the user can still open, while a row offers Set up: the drawer states the limit before the tap,
+     * because an opened account's currency cannot be changed. Counted as the backend's cap counts: a currency in
+     * review holds no slot until the user opens its account.
+     */
+    slotsLeft?: number
 }
 
 export interface AccountsDrawerInput {
@@ -118,6 +115,8 @@ export interface AccountsDrawerInput {
     /** the standing-accounts rollout (`useDepositAccountsEnabled`): off means the claim step redirects away */
     claimsEnabled: boolean
     slotsHeld: number
+    /** the standing-accounts read failed: `slotsHeld` is then an empty default, not a count */
+    readFailed: boolean
     accountLimit?: number
     residenceIso2s: readonly string[]
     routes?: readonly CapabilityRoute[]
@@ -239,12 +238,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
     const livesInArgentina = input.residenceIso2s.some((iso2) => iso2.toUpperCase() === 'AR')
     const arsPay = livesInArgentina ? null : offeredStatusWord(report.qr)
 
-    // the account's own answer first; the provider's usual naming where the API has none yet
-    const nameOn = (row: AccountRow): 'user' | 'provider' => {
-        const known = accounts[row.corridor]?.matching?.nameOnAccount
-        if (known === 'user' || known === 'provider') return known
-        return PROVIDER_NAMED_CURRENCIES.includes(row.currency) ? 'provider' : 'user'
-    }
+    const nameOn = (row: AccountRow) => accountHolder(row.currency, accounts[row.corridor]?.matching?.nameOnAccount)
     const words = mine.map((row) => row.word)
     // the wait's `since` is the currency's entry, as the one-account drawer reads it
     const late = (row: Pick<AccountRow, 'currency' | 'word'>) =>
@@ -276,5 +270,8 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         hasWorkingBank,
         lateWait: [...mine, ...transfers].some(late),
         ...(sharedStep ? { sharedStep, sharedStepMultiple: actionMine.length > 1 } : {}),
+        ...(!input.readFailed && !full && mine.some((row) => row.link === 'set-up')
+            ? { slotsLeft: limit - slotsHeld }
+            : {}),
     }
 }

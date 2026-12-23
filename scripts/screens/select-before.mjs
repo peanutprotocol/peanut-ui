@@ -9,7 +9,7 @@ import { repositoryApiPath } from './repository-api.mjs'
 import { validateBeforeHarness } from './before-harness-receipt.mjs'
 
 const { REPOSITORY: repository, BEFORE: before, LOCALE: locale } = process.env
-if (!/^[\w.-]+\/[\w.-]+$/.test(repository ?? '') || !['en', 'es-419', 'es-AR', 'pt-BR'].includes(locale))
+if (!/^[\w.-]+\/[\w.-]+$/.test(repository ?? '') || !['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans'].includes(locale))
     throw new Error('Invalid baseline selection identity')
 const [afterDir, destinationArg] = process.argv.slice(2)
 const destination = resolve(destinationArg)

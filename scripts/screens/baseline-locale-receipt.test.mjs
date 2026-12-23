@@ -8,7 +8,7 @@ import { verifyReusedBaseline } from './verify-reused-baseline.mjs'
 const before = 'a'.repeat(40)
 const after = 'b'.repeat(40)
 const repository = 'peanutprotocol/peanut-ui'
-const locales = ['en', 'es-419', 'es-AR', 'pt-BR']
+const locales = ['en', 'es-419', 'es-AR', 'pt-BR', 'zh-Hans']
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
 function fixture(locale) {

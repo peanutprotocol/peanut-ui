@@ -48,6 +48,7 @@ import { isCryptoAddress, printableAddress, shortenStringLong } from '@/utils/ge
 import { RequestPotProgressRow } from './provider-rows/RequestPotProgressRow'
 import { RequestPotContributorRows } from './provider-rows/RequestPotContributorRows'
 import { ProviderRow } from '@/components/Provider/ProviderRow'
+import { twMerge } from '@/utils/tw'
 
 // IBAN / CLABE are the standard scheme names — same in every locale.
 const BANK_ACCOUNT_SCHEME_LABELS: Partial<Record<BankAccountLabelKey, string>> = {
@@ -68,6 +69,7 @@ export function ReceiptDetailsCard({
     shouldShowQrShare,
     inDrawer,
     isActive = true,
+    className,
 }: {
     transaction: TransactionDetails
     vm: ReceiptViewModel
@@ -75,6 +77,7 @@ export function ReceiptDetailsCard({
     /** the card sits in the details drawer, so the provider sheet stacks on top */
     inDrawer?: boolean
     isActive?: boolean
+    className?: string
 }) {
     const t = useAppTranslations('transaction')
     const tCommon = useTranslations('common')
@@ -145,7 +148,7 @@ export function ReceiptDetailsCard({
     )
 
     return (
-        <Card position={shouldShowQrShare ? 'top' : 'solo'} className={receiptDataRowCardClassName}>
+        <Card position={shouldShowQrShare ? 'top' : 'solo'} className={twMerge(receiptDataRowCardClassName, className)}>
             {/* request pot: progress and contributors first (Activity/Request board) */}
             <DataRowGroup className={vm.requestPotContributors.length === 0 ? 'border-b-0' : undefined}>
                 {transaction.isRequestPotLink && <RequestPotProgressRow transaction={transaction} />}

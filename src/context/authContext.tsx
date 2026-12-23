@@ -48,8 +48,10 @@ import {
     forgetAnswerDraftOnResidenceChange,
 } from '@/features/paperwork-verification/answerDraft'
 import { forgetAllInformationRequestDrafts } from '@/features/information-requests/answerTextDraft'
+import { forgetAllMantecaLimitIncreaseDrafts } from '@/features/limits/mantecaLimitIncreaseDraft'
 import { forgetPixWithdrawDraft } from '@/features/pix/pixWithdrawDraft'
 import { forgetWithdrawAddMoneyReturn } from '@/features/withdraw/add-money-return'
+import { forgetAllMantecaOpenDepositCaches } from '@/components/AddMoney/utils/mantecaOpenDepositCache'
 import { forgetLegacyMantecaWithdrawMarkers } from '@/features/payments/shared/utils/pending-charge-send'
 import { claimAndSettlePendingBadgeCampaigns, isConfirmedBadgeCampaignClaim } from '@/services/badge-campaigns'
 import { clearPendingBadgeCampaigns, getPendingBadgeCampaigns } from '@/components/Invites/badge-campaign-context'
@@ -222,14 +224,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         void flushPendingSignupAnswers(userId)
 
         let cancelled = false
-        void settlePendingInviteAttribution(userId).then(async (outcome) => {
-            if (cancelled || outcome.status !== 'attributed') return
-            try {
-                await fetchUser()
-            } catch (error) {
-                captureException(error, { tags: { error_type: 'invite_profile_refresh_failed' } })
+        void settlePendingInviteAttribution(userId, 'session', { username: user?.user.username }).then(
+            async (outcome) => {
+                if (cancelled || outcome.status !== 'attributed') return
+                try {
+                    await fetchUser()
+                } catch (error) {
+                    captureException(error, { tags: { error_type: 'invite_profile_refresh_failed' } })
+                }
             }
-        })
+        )
 
         const badgeCampaigns = getPendingBadgeCampaigns()
         if (badgeCampaigns.length > 0) {
@@ -254,7 +258,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         return () => {
             cancelled = true
         }
-    }, [user?.user.userId, fetchUser])
+    }, [user?.user.userId, user?.user.username, fetchUser])
 
     const legacy_fetchUser = useCallback(
         async (options?: { throwOnError?: boolean }) => {
@@ -441,6 +445,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         // Unsaved verification answers belong to this account only.
         forgetAnswerDraft(user?.user.userId)
         forgetAllInformationRequestDrafts()
+        forgetAllMantecaLimitIncreaseDrafts()
+        forgetAllMantecaOpenDepositCaches()
         // So does a Pix withdraw form not yet sent: it holds the Pix key.
         forgetPixWithdrawDraft(user?.user.userId)
         // and a withdraw step kept for "Add $X": it holds an account or a destination address

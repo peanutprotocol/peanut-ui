@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryState, parseAsStringEnum } from 'nuqs'
 import { useReducedMotion } from 'framer-motion'
 import { useTranslations } from 'next-intl'
@@ -76,7 +76,7 @@ function shownGateStep(
     currentStep: (typeof STEPS)[number]
 ): CardGateStep | null {
     // Unknown residence still goes through the existing verification path;
-    // it must never receive the "You're in" eligibility promise.
+    // it must never skip straight to the balance prompt.
     if (!eligible || (currentStep === 'entry' && !fundingRequired)) return 'entry'
     if (fundingRequired || currentStep === 'funding') return 'funding'
     if (currentStep === 'available') return 'available'
@@ -202,7 +202,11 @@ export function CardAcquisitionScreen({
                         writeStoredValue(cardOpenBankKey(userId), '1', 'sessionStorage')
                     }
                     writeStoredValue(seenKey, '1')
-                    void setStep(funded ? 'entry' : 'funding', { history: 'push' })
+                    // nuqs renders the next step before writing history. A late /card write
+                    // cancels a bank page push, even the automatic single-page shortcut.
+                    startTransition(async () => {
+                        await setStep(funded ? 'entry' : 'funding', { history: 'push' })
+                    })
                 }}
             />
         )

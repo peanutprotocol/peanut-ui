@@ -56,23 +56,24 @@ describe('QR payments drawer', () => {
         mockPixBlock = null
     })
 
-    it('shows one Limits section: BRL left this month by operation, then ARS', () => {
+    it('shows one Limits section: BRL left this month by operation, then ARS monthly and yearly', () => {
         render('available')
         const section = screen.getByRole('heading', { name: 'Limits' }).closest('section') as HTMLElement
         const text = section.textContent ?? ''
-        expect(text.indexOf('BRL left this month')).toBeLessThan(text.indexOf('ARS left this month'))
+        expect(text.indexOf('BRL left this month')).toBeLessThan(text.indexOf('ARS · Add money, withdraw and pay'))
         expect(within(section).getByText('Add money')).toBeInTheDocument()
         expect(within(section).getByText('R$ 98,500')).toBeInTheDocument()
         expect(within(section).getByText('Withdraw and pay')).toBeInTheDocument()
         expect(within(section).getByText('R$ 104,200')).toBeInTheDocument()
         expect(within(section).getByText('ARS 184,000')).toBeInTheDocument()
+        expect(within(section).getByText('ARS 2,500,000')).toBeInTheDocument()
     })
 
     it('keeps ARS alone when the residence blocks Pix payments', () => {
         mockPixBlock = 'residence'
         render('available')
         expect(screen.queryByText('BRL left this month')).not.toBeInTheDocument()
-        expect(screen.getByText('ARS left this month')).toBeInTheDocument()
+        expect(screen.getByText('ARS · Add money, withdraw and pay')).toBeInTheDocument()
     })
 
     it.each([
@@ -85,14 +86,11 @@ describe('QR payments drawer', () => {
         expect(screen.queryByRole('heading', { name: 'Limits' })).not.toBeInTheDocument()
     })
 
-    it('has no Close control and no link to the old Payment limits page', () => {
+    // Release 174 review: no "Got it" either; with no limit request to make, the drawer has no button
+    it('has no Close or Got it control and no link to the old Payment limits page', () => {
         render('available')
         const drawer = screen.getByTestId('verification-qr-drawer')
-        expect(
-            within(drawer)
-                .getAllByRole('button')
-                .map((button) => button.textContent)
-        ).toEqual(['Got it'])
+        expect(within(drawer).queryAllByRole('button')).toEqual([])
         expect(within(drawer).queryByRole('link')).not.toBeInTheDocument()
     })
 })

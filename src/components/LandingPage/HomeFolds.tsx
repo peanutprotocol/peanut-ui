@@ -6,6 +6,7 @@ import { StarLpFaq } from '@/components/Marketing/StarLp/StarLpFaq'
 import { StarLpMarquee } from '@/components/Marketing/StarLp/StarLpMarquee'
 import { MIGRATION_SURFACES } from '@/constants/migration.consts'
 import { WALL_OF_LOVE_POSTS } from '@/constants/tweets.consts'
+import { getTranslations } from '@/i18n'
 import { singletonLocaleFor } from '@/lib/content'
 import { HomeMotionBoundary } from './HomeMotionBoundary'
 import { HomeCardFold } from './HomeCardFold'
@@ -19,6 +20,8 @@ import { HomeWallOfLove } from './HomeWallOfLove'
 import { NoFees } from './noFees'
 import { SecurityBuiltIn } from './securityBuiltIn'
 import type { HomeFoldsProps } from './homePage.types'
+import type { NoFeesStrings } from './landingStrings'
+import type { NoFeesHrefs } from './landingContentHrefs'
 
 /**
  * The homepage below the hero and its marquee: get paid (accounts, personas,
@@ -29,6 +32,19 @@ import type { HomeFoldsProps } from './homePage.types'
  */
 export function HomeFolds({ locale, strings, contentHrefs, faqItems, closeCta }: HomeFoldsProps) {
     const { seams } = strings
+    const noFeesStrings: NoFeesStrings = {
+        zeroFees: strings.zeroFees,
+        zeroFeesSr: strings.zeroFeesSr,
+        reallyZero: strings.reallyZero,
+        noHiddenFees: strings.noHiddenFees,
+        seeMarkupOn: strings.seeMarkupOn,
+        sendMoney: strings.sendMoney,
+        exchange: strings.exchange,
+    }
+    const noFeesHrefs: NoFeesHrefs = {
+        wiseComparison: contentHrefs.wiseComparison,
+        paypalComparison: contentHrefs.paypalComparison,
+    }
     return (
         <HomeMotionBoundary>
             <HomeGetPaidFold strings={strings.getPaid} locale={locale} />
@@ -51,7 +67,7 @@ export function HomeFolds({ locale, strings, contentHrefs, faqItems, closeCta }:
             <StarLpMarquee between={['pink', 'sky']} words={seams.accountFees} />
             {/* NoFees renders ExchangeRateWidget, which reads the URL's search params. */}
             <Suspense>
-                <NoFees strings={strings} contentHrefs={contentHrefs} />
+                <NoFees strings={noFeesStrings} contentHrefs={noFeesHrefs} />
             </Suspense>
             <StarLpMarquee between={['sky', 'pink']} words={seams.wallOfLove} />
             <HomeWallOfLove
@@ -63,6 +79,7 @@ export function HomeFolds({ locale, strings, contentHrefs, faqItems, closeCta }:
             <StarLpMarquee between={['pink', 'cream']} words={seams.faq} />
             <StarLpFaq
                 id="faq"
+                heading={getTranslations(locale).faqTitle}
                 items={faqItems}
                 footnote={strings.faqFootnote}
                 learnMoreLabel={strings.learnMore}

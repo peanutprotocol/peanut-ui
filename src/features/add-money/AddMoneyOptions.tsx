@@ -8,6 +8,8 @@ import { countryData } from '@/components/AddMoney/consts'
 import Loading from '@/components/Global/Loading'
 import NavHeader from '@/components/Global/NavHeader'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import { accountHolder } from '@/features/deposit-accounts/accountHolder'
+import { AccountCounter } from '@/features/deposit-accounts/components/AccountCounter'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
 import { CorridorFlag } from '@/features/deposit-accounts/components/CorridorFlag'
 import {
@@ -126,6 +128,11 @@ export function AddMoneyOptions() {
                 }}
             />
             <div className="flex flex-col gap-4" data-testid="add-money-options-list">
+                {!deposit.isLoading && !deposit.isError && open.length > 0 && deposit.accountLimit !== undefined && (
+                    <div className="flex justify-end">
+                        <AccountCounter used={deposit.slotsHeld} cap={deposit.accountLimit} />
+                    </div>
+                )}
                 {(readyOnly && readiness.isLoading) || deposit.isLoading ? (
                     <Loading />
                 ) : deposit.isError ? (
@@ -157,6 +164,12 @@ export function AddMoneyOptions() {
                             return (
                                 <ListItem
                                     key={row.corridor}
+                                    body={
+                                        row.openable && accountHolder(rail.currency) === 'provider'
+                                            ? tAccounts('list.partnerHeld')
+                                            : undefined
+                                    }
+                                    bodyWrap
                                     data-testid={`deposit-account-${row.corridor}`}
                                     title={rail.currency}
                                     leading={<CorridorFlag iso2={rail.flagIso2} />}

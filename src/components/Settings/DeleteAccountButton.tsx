@@ -12,6 +12,7 @@ import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import ActionModal, { type ActionModalButtonProps, type ActionModalTertiaryCta } from '@/components/Global/ActionModal'
 import { useAuth } from '@/context/authContext'
 import { useWallet } from '@/hooks/wallet/useWallet'
+import { useVerification } from '@/hooks/useVerification'
 import { AccountHasBalanceError, usersApi } from '@/services/users'
 import { wireErrorCode } from '@/services/api-error'
 import { DELETION_BALANCE_DUST_UNITS } from '@/utils/balance.utils'
@@ -30,6 +31,7 @@ type Step = {
 const DeleteAccountButton: FC = () => {
     const t = useTranslations('settings.deleteAccount')
     const { logoutUser } = useAuth()
+    const { identityVerified } = useVerification()
     const { spendableBalance, formattedSpendableBalance } = useWallet()
     const router = useRouter()
     const toast = useToast()
@@ -41,8 +43,8 @@ const DeleteAccountButton: FC = () => {
     // number is the one that actually blocked the deletion.
     const [blockedAmount, setBlockedAmount] = useState<string | null>(null)
 
-    // Deletion is irreversible — login is blocked forever and there is no
-    // reactivation path — so funds left behind can never be reached again.
+    // A deleted account can be restored for 30 days only (TASK-26084); after
+    // that, funds left behind can never be reached again.
     // On a failed read behind a cached balance, formattedSpendableBalance is ''
     // so we fall through to the server's live balance gate instead of printing
     // an empty amount string.
@@ -100,8 +102,8 @@ const DeleteAccountButton: FC = () => {
         }
     }
 
-    // After the user reads the notice, clear local session and redirect — they
-    // can no longer log back in (login is blocked server-side).
+    // After the user reads the notice, clear local session and redirect. A log-in
+    // now finds a deleted account; within 30 days it offers the restore.
     const finish = () => {
         logoutUser({ skipBackendCall: true })
     }
@@ -126,7 +128,9 @@ const DeleteAccountButton: FC = () => {
             mascotPose: 'sad',
             mascotAlt: t('sadPeanutAlt'),
             title: t('confirmTitle'),
-            description: t('confirmDescription'),
+            // A verified ID stays with the partners after deletion, and users who delete to start over
+            // often hit a duplicate refusal (China wave, Dec 2026: 116 stranded by duplicates).
+            description: t(identityVerified ? 'confirmDescriptionVerified' : 'confirmDescription'),
             ctas: [
                 {
                     text: t('confirmCta'),
@@ -164,6 +168,8 @@ const DeleteAccountButton: FC = () => {
                 onClose={close}
                 preventClose={lockModal}
                 hideModalCloseButton={lockModal}
+                // Auto margins keep the top reachable when the warning is taller than the viewport.
+                modalPanelClassName="my-auto"
                 tone="peanut"
                 icon={<PeanutMascot pose={step.mascotPose} alt={step.mascotAlt} className="h-full w-auto" />}
                 iconContainerClassName="size-32 rounded-none bg-transparent"

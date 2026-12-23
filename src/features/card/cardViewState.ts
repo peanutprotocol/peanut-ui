@@ -110,7 +110,8 @@ export function resolveCardViewState(input: CardViewInput): CardViewState {
         }
     }
     if (input.hasPendingCountryConfirmation) return { kind: 'country-confirmation' }
-    if (input.fundingRequired) return { kind: 'funding-required' }
+    // the $10 step is for a new application: it never covers a card the user already holds
+    if (input.fundingRequired && input.state !== 'active') return { kind: 'funding-required' }
     if (input.hasPendingTerms) {
         if (!input.hasTermsFundingPath) {
             return input.fundingAccessLoading ? { kind: 'terms-loading' } : { kind: 'terms-load-error' }

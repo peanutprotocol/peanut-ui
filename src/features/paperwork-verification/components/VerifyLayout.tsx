@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
-import { CarouselDots } from '@/components/0_Bruddle/CarouselDots'
+import { ProgressDots } from '@/components/Setup/redesign/shell/ProgressDots'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { NAV_CIRCLE_BUTTON_CLASSES } from '@/components/Global/NavHeader/navHeader.consts'
 import PeanutMascot from '@/components/Global/PeanutMascot'
@@ -72,10 +72,10 @@ export function VerifyQuestionLayout({
                 <div className="size-10">{onBack && <BackButton onBack={onBack} />}</div>
                 {/* the middle column stays without dots, so the close keeps the right corner */}
                 {progress ? (
-                    <CarouselDots
-                        count={progress.total}
-                        activeIndex={Math.max(0, Math.min(progress.current - 1, progress.total - 1))}
-                        aria-label={t('progress', progress)}
+                    <ProgressDots
+                        total={progress.total}
+                        index={Math.max(0, Math.min(progress.current - 1, progress.total - 1))}
+                        label={t('progress', progress)}
                         className="justify-center"
                     />
                 ) : (

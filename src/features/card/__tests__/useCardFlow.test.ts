@@ -1057,6 +1057,25 @@ describe('useCardFlow — state viewed analytics', () => {
         ])
     })
 
+    it('reports the plan refusal when no Rain rail carries a reason (geo-blocked)', () => {
+        mockState = 'geo-blocked'
+        mockOverview = { cards: [], status: { applicationStatus: null, railStatus: null } }
+        mockRainRails = []
+        mockCardPlanReason = 'document_country_unsupported'
+        renderHook(() => useCardFlow())
+        expect(stateEvents()).toEqual([
+            [
+                ANALYTICS_EVENTS.CARD_STATE_VIEWED,
+                {
+                    state: 'geo-blocked',
+                    previous_state: null,
+                    application_status: null,
+                    reason_code: 'document_country_unsupported',
+                },
+            ],
+        ])
+    })
+
     it('skips loading and deduplicates the state even when capabilities refresh', () => {
         mockOverviewLoading = true
         const { rerender } = renderHook(() => useCardFlow())

@@ -13,8 +13,10 @@ jest.mock('posthog-js', () => ({
 }))
 // key passthrough; values follow in brackets so the amounts a line carries are asserted
 jest.mock('next-intl', () => ({
-    useTranslations: () => (key: string, values?: Record<string, unknown>) =>
-        values ? `${key}(${Object.values(values).join('|')})` : key,
+    useTranslations: (namespace: string) => (key: string, values?: Record<string, unknown>) => {
+        if (key === 'sendAtLeast') return `${namespace}.${key}(${values?.amount})`
+        return values ? `${key}(${Object.values(values).join('|')})` : key
+    },
 }))
 jest.mock('@/components/Global/QRCodeWrapper', () => ({
     __esModule: true,
@@ -119,7 +121,7 @@ afterEach(() => jest.useRealTimers())
 const onDone = jest.fn()
 const onProcessingChange = jest.fn()
 
-function renderView(network: RhinoChainType = 'TRON') {
+function renderView(network: RhinoChainType = 'TRON', place: 'card' | 'kyc_gate' = 'card') {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     const wrapper = ({ children }: { children: ReactNode }) => (
         <QueryClientProvider client={queryClient}>
@@ -130,7 +132,7 @@ function renderView(network: RhinoChainType = 'TRON') {
         <DrawerCryptoDepositView
             network={network}
             targetUsd={10}
-            place="card"
+            place={place}
             onDone={onDone}
             onProcessingChange={onProcessingChange}
         />
@@ -721,22 +723,68 @@ describe('the address view', () => {
         expect(mockCopy).toHaveBeenCalledWith(ADDRESS)
     })
 
+    it('shows the rounded-up minimum and fee note alongside the network warning without a target gap', async () => {
+        live = 10
+        mockCreateDepositAddress.mockResolvedValue({ depositAddress: ADDRESS, minDepositLimitUsd: 4.004 })
+        renderView()
+        const address = await screen.findByTestId('card-add-money-address')
+        expect(address).toHaveTextContent('minDepositFor(Tron) $4.01')
+        expect(address).toHaveTextContent('belowMinimumLoss')
+        expect(address).toHaveTextContent('sendExtraForFees')
+        expect(address).toHaveTextContent('warningDescription')
+    })
+
+    it('omits a zero minimum', async () => {
+        live = 10
+        mockCreateDepositAddress.mockResolvedValue({ depositAddress: ADDRESS, minDepositLimitUsd: 0 })
+        renderView()
+        const address = await screen.findByTestId('card-add-money-address')
+        expect(address).not.toHaveTextContent('minDepositFor')
+        expect(address).not.toHaveTextContent('belowMinimumLoss')
+    })
+
+    it.each([
+        ['card', 'sendAsk($7.50)'],
+        ['kyc_gate', 'sendAtLeast($10)'],
+    ] as const)('warns about a deposit under the minimum when the %s ask is already above it', async (place, text) => {
+        renderView('TRON', place)
+        const address = await screen.findByTestId('card-add-money-address')
+        expect(address).toHaveTextContent(text)
+        expect(address).toHaveTextContent('minDepositFor(Tron) $5')
+        expect(address).toHaveTextContent('belowMinimumLoss')
+        // the ask already speaks of fees
+        expect(address).not.toHaveTextContent('sendExtraForFees')
+    })
+
+    it('uses the balance instruction for the deposit gate regardless of existing balance', async () => {
+        renderView('TRON', 'kyc_gate')
+        const ask = await screen.findByTestId('card-add-money-ask')
+        expect(ask).toHaveTextContent('setupRedesign.kycGate.deposit.sendAtLeast($10)')
+    })
+
     it('names the EVM family, not "EVM", in the minimum note', async () => {
         live = 8
         renderView('EVM')
-        expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('raisedToMinimum(evmNetworks|$5|$3)')
+        const ask = await screen.findByTestId('card-add-money-ask')
+        expect(ask).toHaveTextContent('raisedToMinimum(evmNetworks|$5|$3)')
+        expect(ask).toHaveTextContent('belowMinimumLoss')
+        // named once: the callout below does not repeat it
+        expect(screen.getByTestId('card-add-money-address')).not.toHaveTextContent('minDepositFor')
     })
 
-    it('asks for one deposit no larger than the network maximum', async () => {
-        mockCreateDepositAddress.mockResolvedValue({
-            depositAddress: ADDRESS,
-            minDepositLimitUsd: 1,
-            maxDepositLimitUsd: 5,
-        })
-        renderView('EVM')
-        // the gap is $7.50: one deposit is asked up to the $5 maximum, the rest after it lands
-        expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('sendAsk($5)')
-    })
+    it.each(['card', 'kyc_gate'] as const)(
+        'asks for one deposit no larger than the network maximum for %s',
+        async (place) => {
+            mockCreateDepositAddress.mockResolvedValue({
+                depositAddress: ADDRESS,
+                minDepositLimitUsd: 1,
+                maxDepositLimitUsd: 5,
+            })
+            renderView('EVM', place)
+            // The exact amount avoids asking for at least the network maximum.
+            expect(await screen.findByTestId('card-add-money-ask')).toHaveTextContent('sendAsk($5)')
+        }
+    )
 
     it('names a state in body text, not a second heading', async () => {
         jest.useFakeTimers()
@@ -763,5 +811,22 @@ describe('the address view', () => {
         live = 35
         await nextRead()
         expect(await screen.findByTestId('card-add-money-done')).toBeInTheDocument()
+    })
+
+    it('fires kyc_gate_address_copied when copying in the kyc_gate deposit drawer, and not in card drawer', async () => {
+        const first = renderView('SOL', 'kyc_gate')
+        await screen.findByTestId('card-add-money-address')
+        await act(async () => fireEvent.click(screen.getByLabelText('copyField.copy')))
+        expect(mockCapture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_ADDRESS_COPIED, {
+            network: 'SOL',
+            arm: 'deposit',
+        })
+        first.unmount()
+
+        mockCapture.mockClear()
+        renderView('SOL', 'card')
+        await screen.findByTestId('card-add-money-address')
+        await act(async () => fireEvent.click(screen.getByLabelText('copyField.copy')))
+        expect(mockCapture).not.toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_ADDRESS_COPIED, expect.anything())
     })
 })
