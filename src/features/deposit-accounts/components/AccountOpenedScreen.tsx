@@ -75,7 +75,7 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
     return (
         <PageStack gap="6">
             <NavHeader title={t('title')} hideBackBtn />
-            <div className="flex flex-col items-center gap-6 text-center">
+            <PageStack.Center className="items-center text-center">
                 <PeanutMascot
                     pose="cheering"
                     alt=""
@@ -92,22 +92,22 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
                 >
                     {fee && <p className="text-body-s text-foreground-secondary">{fee}</p>}
                 </TitleBlock>
-            </div>
-            <PageStack.Footer>
-                {transfer?.iban && (
-                    <CopyToClipboard
-                        type="button"
-                        className="w-full"
-                        buttonVariant="primary"
-                        label={t('opened.copyIban')}
-                        textToCopy={transfer.iban}
-                        onCopy={() => trackIbanCopied(transfer.corridor)}
-                    />
-                )}
-                <Button variant={transfer?.iban ? 'secondary' : 'primary'} className="w-full" onClick={onContinue}>
-                    {t('opened.cta')}
-                </Button>
-            </PageStack.Footer>
+                <div className="flex w-full flex-col gap-3">
+                    {transfer?.iban && (
+                        <CopyToClipboard
+                            type="button"
+                            className="w-full"
+                            buttonVariant="primary"
+                            label={t('opened.copyIban')}
+                            textToCopy={transfer.iban}
+                            onCopy={() => trackIbanCopied(transfer.corridor)}
+                        />
+                    )}
+                    <Button variant={transfer?.iban ? 'secondary' : 'primary'} className="w-full" onClick={onContinue}>
+                        {t('opened.cta')}
+                    </Button>
+                </div>
+            </PageStack.Center>
         </PageStack>
     )
 }
