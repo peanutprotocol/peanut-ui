@@ -39,6 +39,7 @@ import {
     OG_DOODLE_ENTRIES,
     OG_DOODLE_RULE,
     PRESS_STILL_ENTRIES,
+    RESIDENCE_STICKER_COUNTRY_COUNT,
     RESIDENCE_STICKER_ENTRIES,
     RESIDENCE_STICKER_RULE,
     TIER_BADGE_ENTRIES,
@@ -266,7 +267,7 @@ export default function MarketingAssetsPage() {
 
             <DocSection
                 title="Residence stickers"
-                description="Three per country, 26 countries. Slapped around the mascot on the sign-up Residence step."
+                description={`Three stickers per country across ${RESIDENCE_STICKER_COUNTRY_COUNT} countries.`}
             >
                 <DesignNote type="info">{RESIDENCE_STICKER_RULE}</DesignNote>
                 <PublicArtGrid entries={RESIDENCE_STICKER_ENTRIES} tile="h-16" />
