@@ -415,6 +415,7 @@ describe('isSavedUnderName (TASK-24177)', () => {
         ['curly quotes', 'OOO "Acme"', 'OOO \u201cAcme\u201d'],
         ['an accent typed as a separate mark', 'M\u00fcller GmbH', 'Mu\u0308ller GmbH'],
         ['full-width brackets', 'Acme (HK) Ltd', 'Acme \uff08HK\uff09 Ltd'],
+        ['full-width letters and spaces', 'Acme Ltd', '\uff21\uff43\uff4d\uff45\u3000\uff2c\uff54\uff44'],
     ])('takes two names that read the same as one: %s', (_, saved, typed) => {
         expect(isSavedUnderName(savedAs(saved), typed)).toBe(true)
         expect(isSavedUnderName(savedAs(typed), saved)).toBe(true)
@@ -423,6 +424,7 @@ describe('isSavedUnderName (TASK-24177)', () => {
     it.each([
         ['a typo', 'Acme Tradng LLC', 'Acme Trading LLC'],
         ['a missing accent', 'Muller GmbH', 'M\u00fcller GmbH'],
+        ['a superscript digit', 'Studio 10\u00b2', 'Studio 102'],
         ['no saved name', '', 'Acme'],
         ['an unknown saved name', undefined, 'Acme'],
     ])('never takes another name for the typed one: %s', (_, saved, typed) => {

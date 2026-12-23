@@ -264,7 +264,9 @@ export function findSavedBankAccount(
 /** Two names that read the same compare equal, whichever keyboard typed them. */
 const comparableName = (name: string | null | undefined) =>
     (name ?? '')
-        .normalize('NFKC')
+        // not NFKC: it also folds "10²" to "102", and that is another name
+        .normalize('NFC')
+        .replace(/[\uff01-\uff5e]/g, (wide) => String.fromCharCode(wide.charCodeAt(0) - 0xfee0))
         .replace(/[\u2018\u2019\u02bc]/g, "'")
         .replace(/[\u201c\u201d]/g, '"')
         .replace(/\s+/g, ' ')

@@ -720,16 +720,17 @@ describe('AddWithdrawCountriesList — new-account submit hand-off (Chip round 1
         )
     })
 
-    it('a company account the refetch does not show yet carries the company name to the review', async () => {
+    it('a company account the refetch does not show yet carries its saved name to the review', async () => {
+        // saved in capitals earlier, typed as "Acme" now: the payout goes out under the saved name
         ;(addBankAccount as jest.Mock).mockResolvedValue({
-            data: { ...newAccount, details: { accountOwnerName: 'Acme' } },
+            data: { ...newAccount, details: { accountOwnerName: 'ACME' } },
         })
         mockFetchUser.mockResolvedValue(fetchedProfile([]))
         render(<AddWithdrawCountriesList flow="withdraw" />)
 
         expect(await submitForm(companyPayload)).toEqual({})
         expect(mockSetSelectedBankAccount).toHaveBeenCalledWith(
-            expect.objectContaining({ details: expect.objectContaining({ accountOwnerName: 'Acme' }) })
+            expect.objectContaining({ details: expect.objectContaining({ accountOwnerName: 'ACME' }) })
         )
     })
 

@@ -504,7 +504,10 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                 countryCode: payload.countryCode,
                 countryName: payload.countryName,
                 bankName: newAccountFromResponse.details?.bankName || null,
-                accountOwnerName: accountOwnerNameOf(payload.accountOwnerName),
+                // the name the account is saved under can differ in case from the typed one
+                accountOwnerName:
+                    newAccountFromResponse.details?.accountOwnerName?.trim() ||
+                    accountOwnerNameOf(payload.accountOwnerName),
             }
             withdrawFlow?.setSelectedBankAccount(newAccountFromResponse)
         }
