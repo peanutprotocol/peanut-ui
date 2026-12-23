@@ -519,18 +519,24 @@ export const useCreateRequestLink = () => {
         const pendingCopy = beginClipboardCopy()
 
         // Create new request when share button is clicked
-        const link = await createRequestLink(attachmentOptions)
-        if (!link) {
+        const createdLink = await createRequestLink(attachmentOptions)
+        if (!createdLink) {
             pendingCopy.cancel()
             return ''
         }
+        // One request asks for every friend's share, so the link tells each payer what one share is.
+        // With a single friend the share is the whole request.
+        const link =
+            split?.people && split.people > 2 && split.shareCents
+                ? `${createdLink}&share=${centsToAmountText(split.shareCents)}`
+                : createdLink
 
         setGeneratedLink(link)
         const copied = await pendingCopy.resolve(link)
         toast.success(copied ? t('linkCreatedAndCopiedToast') : t('linkCreatedToast'))
         void offerPushPrompt(PUSH_PROMPT_TRIGGERS.REQUEST_CREATED)
         return link
-    }, [generatedLink, attachmentOptions, createRequestLink, isCreatingLink, isUpdatingRequest, toast, t])
+    }, [generatedLink, attachmentOptions, createRequestLink, isCreatingLink, isUpdatingRequest, split, toast, t])
 
     // Set wallet defaults when connected
     useMemo(() => {

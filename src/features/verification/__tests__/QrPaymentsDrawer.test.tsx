@@ -66,7 +66,7 @@ describe('QR payments drawer', () => {
         expect(within(section).getByText('Withdraw and pay')).toBeInTheDocument()
         expect(within(section).getByText('R$ 104,200')).toBeInTheDocument()
         expect(within(section).getByText('ARS 184,000')).toBeInTheDocument()
-        expect(within(section).getByText('ARS 2.5M')).toBeInTheDocument()
+        expect(within(section).getByText('ARS 2,500,000')).toBeInTheDocument()
     })
 
     it('keeps ARS alone when the residence blocks Pix payments', () => {

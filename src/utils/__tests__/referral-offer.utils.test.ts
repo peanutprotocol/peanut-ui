@@ -1,7 +1,12 @@
 import { createTranslator } from 'next-intl'
 import { APP_LOCALES, type AppLocale } from '@/i18n/app/config'
 import { loadMessages } from '@/i18n/app/messages'
-import { referralOfferOpen, referralOfferValues, sharerSeesReferralOffer } from '../referral-offer.utils'
+import {
+    referralOfferOpen,
+    referralOfferValues,
+    sharerCountryAllowsOffer,
+    sharerSeesReferralOffer,
+} from '../referral-offer.utils'
 
 const IN_SEASON = new Date('2026-12-15T12:00:00Z')
 
@@ -163,4 +168,11 @@ describe('referralOfferValues', () => {
             ELIGIBLE[locale].toLowerCase()
         )
     })
+})
+
+it('a reminder to a friend who already signed up depends on the sharer country alone', () => {
+    const from = (country: string) => ({ declared: { country } }) as never
+    expect(sharerCountryAllowsOffer(from('AR'))).toBe(true)
+    expect(sharerCountryAllowsOffer(from('GB'))).toBe(false)
+    expect(sharerCountryAllowsOffer(null)).toBe(false)
 })

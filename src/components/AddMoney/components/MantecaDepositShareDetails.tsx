@@ -31,7 +31,6 @@ import {
     MANTECA_ARG_DEPOSIT_NAME,
     MANTECA_COUNTRIES_CONFIG,
 } from '@/constants/manteca.consts'
-import { PROVIDERS } from '@/constants/providers.consts'
 import { middleEllipsisAccount } from '@/utils/general.utils'
 import { formatAmountNumber, formatFiatRate } from '@/utils/currency'
 import { useLocale, useTranslations } from 'next-intl'
@@ -314,19 +313,8 @@ const MantecaDepositShareDetails = ({
                         />
                     </div>
                 </Card>
-                {currentCountryDetails?.id === 'AR' && (
-                    <Card className="space-y-3 p-4">
-                        <p className="text-label-l text-foreground-primary">{t('manteca.howToTransferTitle')}</p>
-                        <NumberedList
-                            items={[
-                                t('manteca.howToTransferStep1'),
-                                t('manteca.howToTransferStep2'),
-                                t('manteca.howToTransferStep3'),
-                            ]}
-                        />
-                    </Card>
-                )}
-                {/* the section title sits 8px over its card (design.md, list title to list) */}
+                {/* the details first: under the steps they started below the first screen.
+                    the section title sits 8px over its card (design.md, list title to list) */}
                 <Section title={t('manteca.sendTo')}>
                     {/* compact label-left rows, the card draws the dashed dividers */}
                     <Card className="divide-y divide-dashed divide-border-default px-4 py-0">
@@ -359,7 +347,8 @@ const MantecaDepositShareDetails = ({
                             <>
                                 <DataRow
                                     label={t('manteca.razonSocial')}
-                                    value={`${MANTECA_ARG_DEPOSIT_NAME} (${PROVIDERS[providerId].brand})`}
+                                    // exactly the name a bank app shows for this CVU, so the two can be compared
+                                    value={MANTECA_ARG_DEPOSIT_NAME}
                                     wrapValue
                                 />
                                 <DataRow label={t('manteca.cuit')} value={MANTECA_ARG_DEPOSIT_CUIT} />
@@ -373,7 +362,21 @@ const MantecaDepositShareDetails = ({
                             />
                         )}
                     </Card>
+                    {/* money goes to the provider from this screen, so it stays named outside the fold (Resolution 520) */}
+                    <ProviderFinePrint providerId={providerId} />
                 </Section>
+                {currentCountryDetails?.id === 'AR' && (
+                    <Card className="space-y-3 p-4">
+                        <p className="text-label-l text-foreground-primary">{t('manteca.howToTransferTitle')}</p>
+                        <NumberedList
+                            items={[
+                                t('manteca.howToTransferStep1'),
+                                t('manteca.howToTransferStep2'),
+                                t('manteca.howToTransferStep3'),
+                            ]}
+                        />
+                    </Card>
+                )}
                 {/* rate, fee and arrival stay open: the fee shows before the user sends money (blind QA, release 171) */}
                 <Card className="divide-y divide-dashed divide-border-default px-4 py-0">
                     <DataRow
@@ -439,8 +442,6 @@ const MantecaDepositShareDetails = ({
                     </LinkButton>
                     {onChangeAmount && <LinkButton onClick={onChangeAmount}>{t('manteca.changeAmount')}</LinkButton>}
                 </div>
-                {/* money goes to the provider from this screen, so it stays named outside the fold (Resolution 520) */}
-                <ProviderFinePrint providerId={providerId} />
             </PageStack.Footer>
         </div>
     )
