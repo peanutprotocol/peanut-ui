@@ -1711,7 +1711,7 @@ export function useQrPayFlowController(
         spendableUsd: balance === undefined ? undefined : Number(formatUnits(balance, PEANUT_WALLET_TOKEN_DECIMALS)),
         balanceSettled: isSpendableBalanceSettled,
         step: `qr:${timestamp ?? ''}:${currencyAmount ?? ''}`,
-        urlState: { amount: amountFixed ? undefined : currencyAmount || undefined },
+        urlState: { localAmount: amountFixed ? undefined : currencyAmount || undefined },
     })
     addingMoneyRef.current = addMoney.isOpen || !!addMoney.bankSent
     // "Add $X" was tapped for this scan: kept in session storage, so a bank page or /verify that remounts

@@ -34,6 +34,9 @@ patchedDependencies:
   '@zerodev/webauthn-key':
     hash: 3f804e69010dc492b5ee9e0508aa8a01e194083ce82a879e343844203486ec22
     path: patches/@zerodev__webauthn-key.patch
+  nuqs@2.8.6:
+    hash: e9653721edb78c1dabfd6ea437cba27ea6c5fb4a2b2024884f2cae77bad38228
+    path: patches/nuqs@2.8.6.patch
 
 importers:
 
@@ -224,7 +227,7 @@ importers:
         version: 6.0.0(@types/react@18.3.31)(react@19.2.4)
       nuqs:
         specifier: ^2.8.6
-        version: 2.8.6(next@16.5.2(@babel/core@7.28.6)(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(@types/node@20.4.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
+        version: 2.8.6(patch_hash=e9653721edb78c1dabfd6ea437cba27ea6c5fb4a2b2024884f2cae77bad38228)(next@16.5.2(@babel/core@7.28.6)(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(@types/node@20.4.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4)
       p2-es:
         specifier: 1.2.3
         version: 1.2.3
@@ -16710,7 +16713,7 @@ snapshots:
       bn.js: 4.11.6
       strip-hex-prefix: 1.0.0
 
-  nuqs@2.8.6(next@16.5.2(@babel/core@7.28.6)(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(@types/node@20.4.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4):
+  nuqs@2.8.6(patch_hash=e9653721edb78c1dabfd6ea437cba27ea6c5fb4a2b2024884f2cae77bad38228)(next@16.5.2(@babel/core@7.28.6)(@opentelemetry/api@1.9.0)(@playwright/test@1.58.2)(@types/node@20.4.2)(babel-plugin-macros@3.1.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4))(react@19.2.4):
     dependencies:
       '@standard-schema/spec': 1.0.0
       react: 19.2.4
