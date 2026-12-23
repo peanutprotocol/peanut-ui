@@ -18651,11 +18651,6 @@ export interface paths {
                     content: {
                         "application/json": {
                             depositAccount?: {
-                                closing?: {
-                                    canKeep: boolean;
-                                    /** Format: date-time */
-                                    closesAt: string;
-                                };
                                 country: string;
                                 currency: string;
                                 id: string;

@@ -37817,22 +37817,6 @@
 									"properties": {
 										"depositAccount": {
 											"properties": {
-												"closing": {
-													"properties": {
-														"canKeep": {
-															"type": "boolean"
-														},
-														"closesAt": {
-															"format": "date-time",
-															"type": "string"
-														}
-													},
-													"required": [
-														"closesAt",
-														"canKeep"
-													],
-													"type": "object"
-												},
 												"country": {
 													"type": "string"
 												},
