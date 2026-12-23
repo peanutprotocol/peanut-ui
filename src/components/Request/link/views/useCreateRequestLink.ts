@@ -42,6 +42,7 @@ import {
     splitShareCents,
     splitStops,
 } from '@/components/TransactionDetails/splitBill.utils'
+import { clearSplitPayee, peekSplitPayee } from '@/components/TransactionDetails/splitBillPayee'
 import { requestAmountFromInput, toApiAmount, usdEquivalent, type AmountInputSides } from '../requestCurrency'
 
 /**
@@ -65,11 +66,14 @@ export const useCreateRequestLink = () => {
     // `bill` is the "Split this bill" deep link: the dollar bill the requester
     // paid (splitBill.utils). While it is there, `amount` follows the field, so
     // a reload keeps a split picked on the slider or an amount typed over it.
-    const [{ amount: paramsAmount, merchant, currency: paramsCurrency, bill }, setQuery] = useQueryStates({
+    // `payee` names the payee left in session storage for a split whose link
+    // must not name them (splitBillPayee).
+    const [{ amount: paramsAmount, merchant, currency: paramsCurrency, bill, payee }, setQuery] = useQueryStates({
         amount: parseAsString,
         merchant: parseAsString,
         currency: parseAsString,
         bill: parseAsAmount,
+        payee: parseAsString,
     })
     const currency = toSupportedExchangeCurrency(paramsCurrency) ?? 'USD'
     // Sanitize amount and limit to 2 decimal places
@@ -77,7 +81,12 @@ export const useCreateRequestLink = () => {
         if (!paramsAmount || isNaN(parseFloat(paramsAmount))) return ''
         return formatTokenAmount(paramsAmount, 2) ?? ''
     }, [paramsAmount])
-    const merchantComment = merchant ? t('billSplitFor', { merchant }) : null
+    // read on the first render and used once: a reload or a later visit opens with an empty comment
+    const userId = user?.user.userId
+    const [splitPayee] = useState(() => peekSplitPayee(userId, payee))
+    useEffect(() => clearSplitPayee(userId), [userId])
+    const splitName = merchant ?? splitPayee
+    const merchantComment = splitName ? t('billSplitFor', { merchant: splitName }) : null
     // The bill is in dollars, so only a dollar request has a split: in another
     // currency the same number would ask for a different amount.
     const billCents = useMemo(() => (currency === 'USD' ? amountToCents(bill) : null), [bill, currency])

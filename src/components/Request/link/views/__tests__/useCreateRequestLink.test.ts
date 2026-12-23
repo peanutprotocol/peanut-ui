@@ -36,6 +36,7 @@ const currencyWrapper = (searchParams: string) => {
     return CurrencyWrapper
 }
 import { ApiError } from '@/services/api-error'
+import { startBillSplit } from '@/components/TransactionDetails/startBillSplit'
 import { useCreateRequestLink } from '../useCreateRequestLink'
 
 // units of the request currency per dollar
@@ -63,8 +64,9 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
     }),
 }))
 
+let mockUserId = 'u1'
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ user: { user: { username: 'kush' }, accounts: [] } }),
+    useAuth: () => ({ user: { user: { userId: mockUserId, username: 'kush' }, accounts: [] } }),
 }))
 
 // another screen left ETH on Base in the shared selector: a request must not pick it up
@@ -748,6 +750,39 @@ describe('useCreateRequestLink', () => {
             })
             expect(result.current.split?.stops.map((stop) => stop.people)).toEqual([2, 3, 4, 5])
             expect(result.current.attachmentOptions.message).toBe('Bill split for Corner Cafe')
+        })
+
+        // TASK-26213: the link of a QR payment names nobody, so the name comes from session storage
+        describe('the payee a QR payment leaves outside the link', () => {
+            const splitQr = (payeeName: string) =>
+                startBillSplit('u1', { kind: 'QR_PAY', amount: 30, payeeName }).replace('/request', '')
+            const comment = (search: string) => open(search).current.attachmentOptions.message
+
+            beforeEach(() => window.sessionStorage.clear())
+            afterEach(() => {
+                mockUserId = 'u1'
+            })
+
+            it('fills the comment once: a reload of the same link opens it empty', () => {
+                const link = splitQr('Jane Doe')
+                expect(link).not.toContain('Jane')
+                expect(comment(link)).toBe('Bill split for Jane Doe')
+                expect(window.sessionStorage).toHaveLength(0)
+                expect(comment(link)).toBe('')
+            })
+
+            it('belongs to its own split', () => {
+                splitQr('Jane Doe')
+                expect(comment('?bill=30')).toBe('')
+                splitQr('Jane Doe')
+                expect(comment('?bill=30&payee=other')).toBe('')
+            })
+
+            it('is not read by another account', () => {
+                const link = splitQr('Jane Doe')
+                mockUserId = 'u2'
+                expect(comment(link)).toBe('')
+            })
         })
 
         it('names the group whose share the amount is, and none between stops', async () => {
