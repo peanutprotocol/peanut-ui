@@ -57,14 +57,13 @@ export interface TouristCalculatorCopy {
 export interface FreelancerCalculatorCopy {
     headlineLines: readonly [string, string]
     lead: string
-    steps: readonly [string, string, string]
+    steps: readonly [string, string]
     corridorAriaLabel: string
     corridorNotes: Record<SalaryCorridor, string>
     invoiceInputLabel: string
     invoiceAriaLabel: string
     indicativeRatePrefix: string
     illustrativeRatePrefix: string
-    achReceiveNote: string
     youKeepInPeanut: string
     achFeeBadge: string
     compareToggleLabel: string
@@ -586,7 +585,7 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
     en: {
         headlineLines: ['Keep more of your', 'USD salary.'],
         lead: 'Receive US ACH payments in your name with $0 Peanut receive fees, hold digital dollars, or estimate local payouts in ARS, BRL, or EUR.',
-        steps: ['US account in your name', '$0 Peanut ACH fee', 'Self-custody USD'],
+        steps: ['US account in your name', 'Self-custody USD'],
         corridorAriaLabel: 'Destination currency',
         corridorNotes: {
             ARS: 'Indicative digital dollar to peso conversion in Argentina.',
@@ -597,7 +596,6 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
         invoiceAriaLabel: 'Monthly salary in USD',
         indicativeRatePrefix: 'Indicative rate: ',
         illustrativeRatePrefix: 'Illustrative rate: ',
-        achReceiveNote: 'US ACH receive: $0 Peanut fee',
         youKeepInPeanut: 'You keep in Peanut',
         achFeeBadge: '$0 ACH fee',
         compareToggleLabel: 'Compare with another platform’s fee',
@@ -637,7 +635,7 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
     'es-419': {
         headlineLines: ['Quédate con más de tu', 'salario en USD.'],
         lead: 'Recibe pagos ACH en EE. UU. a tu nombre con $0 de comisión de Peanut, guarda dólares digitales o estima retiros locales en ARS, BRL o EUR.',
-        steps: ['Cuenta en EE. UU. a tu nombre', '$0 comisión ACH de Peanut', 'USD en autocustodia'],
+        steps: ['Cuenta en EE. UU. a tu nombre', 'USD en autocustodia'],
         corridorAriaLabel: 'Moneda de destino',
         corridorNotes: {
             ARS: 'Conversión indicativa de dólares digitales a pesos en Argentina.',
@@ -648,7 +646,6 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
         invoiceAriaLabel: 'Salario mensual en USD',
         indicativeRatePrefix: 'Cotización indicativa: ',
         illustrativeRatePrefix: 'Cotización ilustrativa: ',
-        achReceiveNote: 'Cobro ACH en EE. UU.: $0 comisión de Peanut',
         youKeepInPeanut: 'Te queda en Peanut',
         achFeeBadge: '$0 comisión ACH',
         compareToggleLabel: 'Comparar con una comisión hipotética de otra plataforma',
@@ -689,7 +686,7 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
     'es-ar': {
         headlineLines: ['Quedate con más de tu', 'sueldo en USD.'],
         lead: 'Recibí pagos ACH en EE. UU. a tu nombre con 0 USD de comisión de Peanut, guardá dólares digitales o estimá retiros locales en ARS, BRL o EUR.',
-        steps: ['Cuenta en EE. UU. a tu nombre', '0 USD comisión ACH de Peanut', 'USD en autocustodia'],
+        steps: ['Cuenta en EE. UU. a tu nombre', 'USD en autocustodia'],
         corridorAriaLabel: 'Moneda de destino',
         corridorNotes: {
             ARS: 'Conversión indicativa de dólares digitales a pesos en Argentina.',
@@ -700,7 +697,6 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
         invoiceAriaLabel: 'Sueldo mensual en USD',
         indicativeRatePrefix: 'Cotización indicativa: ',
         illustrativeRatePrefix: 'Cotización ilustrativa: ',
-        achReceiveNote: 'Cobro ACH en EE. UU.: 0 USD comisión de Peanut',
         youKeepInPeanut: 'Te queda en Peanut',
         achFeeBadge: '0 USD comisión ACH',
         compareToggleLabel: 'Compará con una comisión hipotética de otra plataforma',
@@ -741,7 +737,7 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
     'pt-br': {
         headlineLines: ['Fique com mais do seu', 'salário em USD.'],
         lead: 'Receba pagamentos ACH nos EUA no seu nome com taxa zero do Peanut, mantenha dólares digitais ou estime saques locais em ARS, BRL ou EUR.',
-        steps: ['Conta nos EUA no seu nome', 'Taxa $0 ACH do Peanut', 'USD em autocustódia'],
+        steps: ['Conta nos EUA no seu nome', 'USD em autocustódia'],
         corridorAriaLabel: 'Moeda de destino',
         corridorNotes: {
             ARS: 'Conversão indicativa de dólares digitais para pesos na Argentina.',
@@ -752,7 +748,6 @@ export const FREELANCER_CALCULATOR_COPY: Record<ToolLocale, FreelancerCalculator
         invoiceAriaLabel: 'Salário mensal em USD',
         indicativeRatePrefix: 'Cotação indicativa: ',
         illustrativeRatePrefix: 'Cotação ilustrativa: ',
-        achReceiveNote: 'Recebimento ACH nos EUA: taxa $0 do Peanut',
         youKeepInPeanut: 'Você mantém no Peanut',
         achFeeBadge: 'Taxa $0 ACH',
         compareToggleLabel: 'Comparar com uma taxa hipotética de outra plataforma',

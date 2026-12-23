@@ -166,13 +166,13 @@ describe('AdditionalVerificationView', () => {
         expect(mockWindowOpen).not.toHaveBeenCalled()
     })
 
-    it('the warning follows the document list — it is the consequence of not having them', () => {
+    it('the warning comes before the document list, so it is read before the pinned start button is tapped', () => {
         render(<AdditionalVerificationView />)
 
         const checklist = screen.getByTestId('kyc-prep-checklist')
         const warning = screen.getByTestId('kyc-prep-single-session')
         const items = [...checklist.children]
-        expect(items.indexOf(warning)).toBeGreaterThan(items.findIndex((el) => /valid photo id/i.test(el.textContent!)))
+        expect(items.indexOf(warning)).toBeLessThan(items.findIndex((el) => /valid photo id/i.test(el.textContent!)))
     })
 
     it('reserves a tab IN the click, then navigates it — never an iframe', async () => {
