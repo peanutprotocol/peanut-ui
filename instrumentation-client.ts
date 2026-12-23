@@ -18,10 +18,12 @@ import { importWithChunkRetry } from '@/utils/chunk-error-recovery'
 import { startWebVitalsShim, WEB_VITALS_FLUSH_DELAY_MS } from '@/utils/web-vitals-shim'
 import { sampleWebVitals } from '@/utils/performance-analytics'
 import {
+    capSessionEvent,
     isDroppedUiMicroEvent,
     normalizePageviewPathname,
     suppressBurstPageview,
-    suppressDuplicateSessionViewEvent,
+    suppressRepeatedView,
+    trackEventSessionCaps,
 } from '@/utils/posthog-cost-filters'
 import { setBrowserOverridePersonProperty } from '@/utils/posthog-identity'
 import { isMarketingRoute } from '@/utils/marketing-routes'
@@ -110,6 +112,7 @@ if (
                 ph.register({ ...initialSuperProperties(), ...signupAttributionPosthogProperties(signupAttribution) })
                 unregisterRetiredSuperProperties(ph)
                 trackAutocaptureSampleRate(ph)
+                trackEventSessionCaps(ph)
             },
             capture_pageleave: true,
             // Send links carry their secret in `#p=`. The SDK drops the fragment
@@ -146,18 +149,18 @@ if (
                 // `add_money_back_tapped` for stuck-detector) still see every event,
                 // while 0-reader UI micro-events never bill PostHog (PR #4573, TASK-26079).
                 if (isDroppedUiMicroEvent(event?.event)) return null
-                // Once-per-session login & view dedup: runs here, after capture assigned/
-                // rotated $session_id — a pre-capture get_session_id() guard misses idle-
-                // resumed sessions and double-counts reloads (TASK-22516, TASK-26079).
+                // Login once per session, repeated views once per session or day: runs here,
+                // after capture assigned/rotated $session_id — a pre-capture get_session_id()
+                // guard misses idle-resumed sessions and double-counts reloads (TASK-22516, TASK-26079).
                 if (suppressDuplicateLogin(event) === null) return null
-                if (suppressDuplicateSessionViewEvent(event) === null) return null
                 // Native root `/` redirect shell + sub-2s same-path $pageview bursts (TASK-26079).
                 if (suppressBurstPageview(event, { isNativeBuild }) === null) return null
-                // Sampling runs last, so every kept event is already redacted.
+                if (suppressRepeatedView(event, { isNativeBuild }) === null) return null
+                // Sampling and the cap run last, so every kept event is already redacted.
                 const redacted = redactAdClickIds(redactLinkSecrets(redactQrTelemetry(event)))
                 const sampled = sampleWebVitals(redacted)
                 if (!sampled) return null
-                return sampleAutocapture(redactAutocapture(sampled, window.location.href))
+                return capSessionEvent(sampleAutocapture(redactAutocapture(sampled, window.location.href)))
             },
             // Button and link clicks; before_send scrubs their text and attributes.
             // The `autocapture-sample-rate` flag cuts volume without a release.
