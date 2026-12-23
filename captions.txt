@@ -1,0 +1,3 @@
+01 | QR pay success (Pix pay route, Avenia) | no visual change; phone vibrates on success (success pattern measured in browser: 0 times on dev, 1 time on this branch)
+02 | Bank deposit success (Bridge one-time transfer) | not captured: the fixture's EUR rate read fails on this box, so Continue stays disabled; no visual change expected, phone vibrates on success (unit test)
+03 | Send link success | not captured: no fixture reaches it without a signed wallet deposit; no visual change expected, phone vibrates on success (unit test)
