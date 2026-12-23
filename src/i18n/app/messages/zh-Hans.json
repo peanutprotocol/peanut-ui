@@ -4828,9 +4828,6 @@
             "nodes": "{count, plural, one {# 个节点} other {# 个节点}}",
             "edges": "{count, plural, one {# 条边} other {# 条边}}"
         },
-        "contactsList": {
-            "title": "联系人"
-        },
         "countryList": {
             "searchPlaceholder": "搜索国家",
             "noResultsTitle": "未找到结果",

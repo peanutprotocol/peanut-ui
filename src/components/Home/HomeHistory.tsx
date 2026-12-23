@@ -2,6 +2,7 @@
 
 import TransactionCard from '@/components/TransactionDetails/TransactionCard'
 import { Section } from '@/components/0_Bruddle/Section'
+import { SkeletonList } from '@/components/0_Bruddle/SkeletonList'
 import { mapTransactionDataForDrawer } from '@/components/TransactionDetails/transactionTransformer'
 import { type HistoryEntry, useTransactionHistory } from '@/hooks/useTransactionHistory'
 import { useTransactionDetailsDrawer } from '@/hooks/useTransactionDetailsDrawer'
@@ -15,8 +16,7 @@ import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { twMerge } from '@/utils/tw'
-import Card from '../Global/Card'
-import { type CardPosition, getCardPosition } from '../Global/Card/card.utils'
+import { getCardPosition } from '../Global/Card/card.utils'
 import EmptyState from '../Global/EmptyStates/EmptyState'
 import { KycStatusItem, isKycStatusItem, type KycHistoryEntry } from '../Kyc/KycStatusItem'
 import { buildKycHistoryEntry } from '@/utils/kyc-grouping.utils'
@@ -314,11 +314,7 @@ const HomeHistory = ({
     if (isLoading) {
         return (
             <Section title={t('activity')}>
-                <div className="flex flex-col">
-                    {Array.from({ length: 5 }).map((_, index) => (
-                        <HistorySkeleton key={index} position={getCardPosition(index, 5)} />
-                    ))}
-                </div>
+                <SkeletonList count={5} body trailing />
             </Section>
         )
     }
@@ -496,16 +492,3 @@ const HomeHistory = ({
 }
 
 export default HomeHistory
-
-export const HistorySkeleton = ({ position }: { position: CardPosition }) => {
-    return (
-        // p-4 matches ListItem row height so content doesn't jump on load
-        <Card position={position} className="flex items-center justify-between gap-3 p-4">
-            <div className="h-8 w-8 min-w-8 animate-pulse rounded-full bg-background-skeleton" />
-            <div className="space-y-2 w-full">
-                <div className="h-4.5 w-full animate-pulse rounded-full bg-background-skeleton" />
-                <div className="h-3 w-1/3 animate-pulse rounded-full bg-background-skeleton" />
-            </div>
-        </Card>
-    )
-}

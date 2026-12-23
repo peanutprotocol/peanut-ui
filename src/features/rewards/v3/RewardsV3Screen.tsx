@@ -12,7 +12,6 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { Section } from '@/components/0_Bruddle/Section'
-import Loading from '@/components/Global/Loading'
 import { Icon } from '@/components/Global/Icons/Icon'
 import NavHeader from '@/components/Global/NavHeader'
 import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
@@ -40,6 +39,7 @@ import { RewardsHowItWorksSheet } from './RewardsHowItWorksSheet'
 import { RewardsOfferCard } from './RewardsOfferCard'
 import { RewardsSeasonRow } from './RewardsSeasonRow'
 import { RewardsSeasonSheet } from './RewardsSeasonSheet'
+import { RewardsSkeleton } from './RewardsSkeleton'
 import {
     balanceExpiry,
     earnedLastSeasonRow,
@@ -86,7 +86,7 @@ export function RewardsV3Screen() {
     const { data, isPending, isError } = query
 
     if (isError || noUser) return <RewardsLoadFailed title={t('title')} onPrev={onBack} onRetry={retry} />
-    if (isPending) return <Loading variant="mascot" />
+    if (isPending) return <RewardsSkeleton title={t('title')} onPrev={onBack} />
 
     const expiry = balanceExpiry(data.balance)
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED)

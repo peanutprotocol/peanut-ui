@@ -8,7 +8,7 @@ import { Icon } from '@/components/Global/Icons/Icon'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
 import { corridorFromRailId } from '../rails'
-import { SKELETON_PULSE } from '../skeleton'
+import { Skeleton } from '@/components/0_Bruddle/Skeleton'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { useRequestDepositInstructions } from '../useRequestDepositInstructions'
 import { RequestBankInstructions } from './RequestBankInstructions'
@@ -56,8 +56,8 @@ export function RequestBankTransferCard({
                 <Card position="solo" className={CARD_CLASS}>
                     {[0, 1].map((row) => (
                         <div key={row} className="flex items-center justify-between py-3">
-                            <div aria-hidden className={`h-4 w-28 ${SKELETON_PULSE}`} />
-                            <div aria-hidden className={`h-4 w-20 ${SKELETON_PULSE}`} />
+                            <Skeleton className="h-4 w-28" />
+                            <Skeleton className="h-4 w-20" />
                         </div>
                     ))}
                 </Card>

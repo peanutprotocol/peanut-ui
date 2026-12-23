@@ -4,10 +4,11 @@ import { useHydrationSnapshot } from '@/utils/native-platform'
 import { type CardPosition } from '@/components/Global/Card/card.utils'
 import { Button } from '@/components/0_Bruddle/Button'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
+import { Skeleton } from '@/components/0_Bruddle/Skeleton'
+import { SkeletonList } from '@/components/0_Bruddle/SkeletonList'
 import CenteredStatusCard from '@/components/Global/EmptyStates/CenteredStatusCard'
 import NoDataEmptyState from '@/components/Global/EmptyStates/NoDataEmptyState'
 import NavHeader from '@/components/Global/NavHeader'
-import Loading from '@/components/Global/Loading'
 import { KycStatusItem } from '@/components/Kyc/KycStatusItem'
 import TransactionCard from '@/components/TransactionDetails/TransactionCard'
 import { mapTransactionDataForDrawer } from '@/components/TransactionDetails/transactionTransformer'
@@ -259,7 +260,16 @@ const HistoryPage = () => {
     }, [combinedAndSortedEntries])
 
     if (isLoading && combinedAndSortedEntries.length === 0) {
-        return <Loading variant="mascot" />
+        return (
+            <PageStack>
+                <NavHeader title={t('title')} />
+                <div className="w-full">
+                    {/* the first date group header, then its rows */}
+                    <Skeleton className="mb-2 h-4 w-20" />
+                    <SkeletonList count={8} body trailing />
+                </div>
+            </PageStack>
+        )
     }
 
     if (isError) {

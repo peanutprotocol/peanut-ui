@@ -4828,9 +4828,6 @@
             "nodes": "{count, plural, one {# nó} other {# nós}}",
             "edges": "{count, plural, one {# conexão} other {# conexões}}"
         },
-        "contactsList": {
-            "title": "Contatos"
-        },
         "countryList": {
             "searchPlaceholder": "Buscar país",
             "noResultsTitle": "Nenhum resultado encontrado",
