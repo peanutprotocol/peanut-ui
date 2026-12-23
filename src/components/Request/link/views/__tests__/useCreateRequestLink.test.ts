@@ -258,6 +258,20 @@ describe('useCreateRequestLink', () => {
         expect(result.current.isCreatingLink).toBe(false)
     })
 
+    it.each([
+        ['three people', '?bill=30&amount=20', 'https://peanut.me/request/pay?id=req-1&share=10'],
+        // one friend owes the whole request, so there is nothing to add
+        ['two people', '?bill=30&amount=15', 'https://peanut.me/request/pay?id=req-1'],
+        ['an amount that is no equal split', '?bill=30&amount=7', 'https://peanut.me/request/pay?id=req-1'],
+    ])('a split link for %s tells each payer one share, never the whole request', async (_name, search, expected) => {
+        const { result } = renderHook(() => useCreateRequestLink(), { wrapper: splitWrapper(search) })
+        let link: string | undefined
+        await act(async () => {
+            link = await result.current.generateLink()
+        })
+        expect(link).toBe(expected)
+    })
+
     // TASK-23850: a request is always Peanut wallet USDC on Arbitrum, whatever
     // token another screen left in the shared selector (here ETH on Base)
     it('always asks for USDC on Arbitrum, never the token left in the shared selector', async () => {

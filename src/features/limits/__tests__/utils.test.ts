@@ -1,4 +1,10 @@
-import { brlOperationsServedBy, mantecaBrlLimitApplies, overLimitAction } from '../utils'
+import {
+    brlOperationsServedBy,
+    formatAmountWithCurrency,
+    getLimitsWarningCardProps,
+    mantecaBrlLimitApplies,
+    overLimitAction,
+} from '../utils'
 
 // review 2, finding 5: inside Avenia's Pix gate and outside its QR gate, Manteca still serves the QR payment
 describe('whose BRL limits apply, per operation', () => {
@@ -17,6 +23,26 @@ describe('whose BRL limits apply, per operation', () => {
         ['no Pix route is known', [], true],
     ])('Manteca’s BRL limit applies when %s: %s', (_label, routes, applies) => {
         expect(mantecaBrlLimitApplies(routes as never)).toBe(applies)
+    })
+})
+
+describe('a limit is stated in full and never above the real one', () => {
+    it.each([
+        // the card writes pesos like the amount field above it
+        [2996540.25, 'ARS 2,996,540.25', 'ARS 2.996.540,25'],
+        [987654.329, 'ARS 987,654.32', 'ARS 987.654,32'],
+    ])('%s', (left, text, cardText) => {
+        expect(formatAmountWithCurrency(left, 'ARS')).toBe(text)
+        const card = getLimitsWarningCardProps({
+            validation: { isBlocking: true, isWarning: false, remainingLimit: left, limitCurrency: 'ARS' } as never,
+            flowType: 'offramp',
+            currency: 'ARS',
+        })
+        expect(card?.items[0]?.amount).toBe(cardText)
+    })
+
+    it('an unreadable figure is a dash, never 0', () => {
+        expect(formatAmountWithCurrency(NaN, 'ARS')).toBe('ARS —')
     })
 })
 

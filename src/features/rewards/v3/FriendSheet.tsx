@@ -14,11 +14,13 @@ import {
     REFERRAL_V3_FRIEND_SPEND_USD,
     REFERRAL_V3_SPEND_END_DATE,
 } from '@/constants/referral-v3.consts'
+import { useAuth } from '@/context/authContext'
 import { useRouter } from 'next/navigation'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend, Reward, RewardsSeason } from '@/services/rewards'
 import { profileUrl } from '@/utils/native-routes'
+import { sharerCountryAllowsOffer } from '@/utils/referral-offer.utils'
 import { friendRingProgress, friendSheetModel, isFriendClosed, rewardBadge } from './rewardsView'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
 import { useRewardsFormat } from './useRewardsFormat'
@@ -42,7 +44,10 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
     const t = useReferralOfferTranslations('referralRewards')
     const router = useRouter()
     const { compactMoney, calendarDay } = useRewardsFormat()
-    const model = friend ? friendSheetModel(friend, rewards, season, showMoney, offerStopped) : null
+    const { user } = useAuth()
+    // the country check of the other share buttons, without their sign-up window: this friend already signed up
+    const maySharePromo = sharerCountryAllowsOffer(user?.residence)
+    const model = friend ? friendSheetModel(friend, rewards, season, showMoney, offerStopped, maySharePromo) : null
     const isClosed = !!friend && isFriendClosed(friend)
     const spendEndDay = calendarDay(season?.spendEndDate ?? REFERRAL_V3_SPEND_END_DATE)
     const maxSpendUsd = season?.steps[season.steps.length - 1]?.spendUsd ?? 250

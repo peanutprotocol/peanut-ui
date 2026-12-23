@@ -573,6 +573,13 @@ describe('native-routes', () => {
                     '/pay-request?id=req-123'
                 )
                 expect(deepLinkToNativePath('https://peanut.me/pay/alice?id=req-123')).toBe('/pay-request?id=req-123')
+                // a split bill's link tells the payer one share: the app must not drop it
+                expect(deepLinkToNativePath('https://peanut.me/pay/alice/20USDC?id=req-123&share=10')).toBe(
+                    '/pay-request?id=req-123&share=10'
+                )
+                expect(deepLinkToNativePath('/alice/20USDC?id=req-123&share=10')).toBe(
+                    '/pay-request?id=req-123&share=10'
+                )
                 expect(deepLinkToNativePath('https://peanut.me/pay/alice/10USDC?chargeId=charge-123')).toBe(
                     '/pay-request?chargeId=charge-123'
                 )

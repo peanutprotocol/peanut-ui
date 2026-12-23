@@ -31,6 +31,12 @@ it('reads the amount back from the URL, the usd amount with it', () => {
     expect(result.current.usdAmount).toBe('12.5')
 })
 
+it('reads a split bill share from the link without taking it as a typed amount', () => {
+    const { result } = renderContext('?id=pot-1&share=10')
+    expect(result.current.shareAmount).toBe('10')
+    expect(result.current.amount).toBe('')
+})
+
 it.each(['5e3', 'abc'])('ignores a URL amount the amount field would not hold: %s', (bad) => {
     const { result } = renderContext(`?id=pot-1&amount=${bad}`)
     expect(result.current.amount).toBe('')

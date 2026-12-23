@@ -5,6 +5,8 @@ import type { CapabilityRoute, ProviderCode, RailOperation } from '@/types/capab
 import { findPixRoute } from '@/features/pix/pixRoute.utils'
 import { SYMBOLS_BY_CURRENCY_CODE } from '@/constants/currency-symbols.consts'
 import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
+import { decimalCommaLocale } from '@/utils/amount-notation'
+import { formatAmountNumber } from '@/utils/currency'
 import { formatExtendedNumber } from '@/utils/general.utils'
 
 export type LimitFlowType = 'onramp' | 'offramp' | 'qr-payment'
@@ -194,13 +196,26 @@ export function getFlagUrlForCurrency(currency: string): string | null {
 }
 
 /**
+ * A limit in full and never above the real one: "ARS 3M" for 2,996,540.25 names an amount that is then refused.
+ */
+function formatLimitAmount(amount: number, locale?: string): string {
+    // an unreadable figure stays unreadable ("—"): the floor would turn it into 0
+    return formatAmountNumber(
+        Number.isFinite(amount) ? floorLimitToTwoDecimals(String(amount), amount) : amount,
+        2,
+        2,
+        locale
+    )
+}
+
+/**
  * format amount with currency symbol
  */
 export function formatAmountWithCurrency(amount: number, currency: string): string {
     const symbol = getCurrencySymbol(currency)
     // add space for currency codes (length > 1), not for symbols like $ or €
     const separator = symbol.length > 1 && symbol === symbol.toUpperCase() ? ' ' : ''
-    return `${symbol}${separator}${formatExtendedNumber(amount)}`
+    return `${symbol}${separator}${formatLimitAmount(amount)}`
 }
 
 // limits warning card helper - eliminates DRY violations
@@ -253,7 +268,11 @@ export function getLimitsWarningCardProps({
     // `?? 0` here would state "you can add up to $0" when the remaining limit is
     // merely UNKNOWN — the same unknown-rendered-as-zero shape as the $0 balance
     // bug. Omit the sentence instead of inventing a figure.
-    const formattedLimit = validation.remainingLimit == null ? null : formatExtendedNumber(validation.remainingLimit)
+    // written like the amount field above it, which uses a decimal comma for pesos and reais in every app language
+    const formattedLimit =
+        validation.remainingLimit == null
+            ? null
+            : formatLimitAmount(validation.remainingLimit, decimalCommaLocale(limitCurrency))
     const amountDisplay =
         formattedLimit === null
             ? null

@@ -1341,6 +1341,8 @@
             "logIn": "Iniciar sesión en esa cuenta",
             "recover": "Recuperar mi cuenta",
             "sameAccount": "Esa es la cuenta que acabas de crear. Elige la otra passkey.",
+            "restorableAccount": "Cuenta eliminada. Quizás puedas restaurarla.",
+            "logInToRestore": "Iniciar sesión y restaurar",
             "deletedAccount": "La cuenta de este correo fue eliminada. Prueba con otro correo o contacta a soporte.",
             "contactSupport": "Contactar soporte",
             "enterDifferentEmail": "Ingresa otro correo para continuar.",
@@ -1940,8 +1942,8 @@
             "genericDecode": "No pudimos decodificar este código QR. Pregúntale al comercio si puede generar un QR de Mercado Pago",
             "providerIssues": "Estamos teniendo problemas con los pagos de {method}. Estamos trabajando para solucionarlo lo antes posible",
             "connectionLost": "Parece que tu dispositivo está sin conexión. Revisa tu conexión y escanea de nuevo. No se cobró nada.",
-            "monthlyCapReached": "Este pago supera tu límite mensual disponible, que se comparte entre depósitos, retiros y pagos con QR. Prueba con un monto menor o escríbenos para aumentar tu límite.",
-            "monthlyCapReachedFixedAmount": "Este cobro supera tu límite mensual disponible, que se comparte entre depósitos, retiros y pagos con QR. Pide un cobro menor o escríbenos para aumentar tu límite.",
+            "monthlyCapReached": "Este pago supera tu límite disponible, que se comparte entre depósitos, retiros y pagos con QR. Prueba con un monto menor o escríbenos para aumentar tu límite.",
+            "monthlyCapReachedFixedAmount": "Este cobro supera tu límite disponible, que se comparte entre depósitos, retiros y pagos con QR. Pide un cobro menor o escríbenos para aumentar tu límite.",
             "merchantNotAvailable": "No podemos completar pagos con QR a este comercio en este momento. Prueba con otro método de pago o con otro comercio.",
             "merchantNotAvailableTrySmaller": "No podemos completar pagos con QR de este monto a este comercio en este momento. Prueba con un monto menor, otro método de pago u otro comercio.",
             "kycRequired": "Termina de verificar tu identidad para pagar con QR.",
@@ -2337,15 +2339,15 @@
             "navTitle": "Obtener tarjeta",
             "lookingUpTitle": "Buscándote…",
             "lookingUpBody": "Nos estamos ubicando.",
-            "availableTitle": "Continúa con tu solicitud de tarjeta",
-            "fundingBody": "Cuando tu saldo llegue a USD 10, podrás continuar con tu solicitud. La aprobación depende de la revisión del emisor.",
+            "availableTitle": "Ya estás dentro. Falta un paso.",
+            "fundingBody": "Necesitas al menos USD 10 en tu saldo de Peanut para obtener tu tarjeta. La tarjeta es gratis y el dinero sigue siendo tuyo para gastarlo con ella.",
             "balanceUnavailable": "Saldo no disponible, reintentando.",
-            "fundedBody": "Tu saldo alcanza el mínimo. El emisor revisará tu solicitud.",
+            "fundedBody": "Tu saldo ya alcanza. Continúa para pedir tu tarjeta.",
             "addFunds": "Agregar dinero",
             "issuedTitle": "Conoce tu Peanut Card.",
             "issuedBody": "Está lista para pagos en línea y sin contacto.",
             "viewCard": "Ver tarjeta",
-            "fundingBodyGap": "Tienes {balance}. Agrega {gap} para llegar a {minimum}. El dinero sigue siendo tuyo. El emisor aún debe aprobar tu solicitud."
+            "fundingBodyGap": "Tu tarjeta necesita {minimum} en tu saldo. Tienes {balance}, así que agrega {gap}. El dinero sigue siendo tuyo."
         },
         "addressStep": {
             "required": "Para continuar con la solicitud de tu tarjeta, agrega tu dirección de residencia. Elige el país o la región donde vives ahora, no tu nacionalidad.",
@@ -2509,6 +2511,9 @@
             "seeTransferDetails": "Ver detalles",
             "fundOriginLimit": "Este monto requiere comprobante de origen de fondos. Prueba hasta {currency} {amount} o contacta a soporte para aumentar tu límite.",
             "fundOriginLimitReached": "Alcanzaste tu límite de {currency} y necesitas comprobante de origen de fondos para agregar más. Contacta a soporte para aumentar tu límite.",
+            "fundOriginLimitUpload": "Este monto requiere comprobante de origen de fondos. Prueba con hasta {currency} {amount} o sube un documento para aumentar tu límite.",
+            "fundOriginLimitReachedUpload": "Llegaste a tu límite de {currency}. Sube un comprobante de origen de fondos para aumentarlo.",
+            "fundOriginUpload": "Este monto requiere comprobante de origen de fondos. Prueba con un monto menor o sube un documento para aumentar tu límite.",
             "fundOriginAllBlocked": "Se requiere comprobante de origen de fondos antes de agregar dinero. Sube un documento para continuar.",
             "copyAlias": "Copiar Alias",
             "copyCvu": "Copiar CVU",
@@ -2516,7 +2521,7 @@
             "cvuCopiedToast": "CVU copiado",
             "amountCopiedToast": "Monto copiado",
             "howToTransferTitle": "Cómo transferir",
-            "howToTransferStep1": "Copia el Alias o CVU de abajo",
+            "howToTransferStep1": "Copia el Alias o CVU",
             "howToTransferStep2": "Abre Mercado Pago o tu banco y transfiere el monto exacto",
             "howToTransferStep3": "Espera unos minutos — tu saldo se actualiza automáticamente",
             "replaceOpenTitle": "¿Reemplazar tu transferencia abierta?",
@@ -2791,6 +2796,7 @@
             "enterAccountAddress": "Ingresa la dirección de tu cuenta",
             "completeBankDetails": "Completa los datos bancarios",
             "lockRateFailed": "No pudimos fijar el tipo de cambio. Inténtalo de nuevo.",
+            "overRemainingLimit": "Este monto supera tu límite disponible. Prueba con uno menor o contacta a soporte.",
             "confirmTransaction": "Confirma la transacción.",
             "signFailed": "No se pudo firmar la transacción.",
             "unexpected": "El retiro falló inesperadamente. Si el problema continúa, contacta a soporte",
@@ -3782,7 +3788,7 @@
                 },
                 "proofOfAddress": {
                     "label": "Dirección",
-                    "title": "Comprobante reciente",
+                    "title": "Comprobante de domicilio",
                     "body": "Una factura de servicios, un estado de cuenta bancario o una carta oficial de los últimos 3 meses con tu nombre y tu domicilio. No se lo piden a todo el mundo, y después no hay forma de agregarlo."
                 }
             },
@@ -4835,7 +4841,10 @@
             "bankSectionTitle": "Cuentas bancarias",
             "selectNewMethod": "Elegir otro método",
             "flagAlt": "Bandera de {country}",
-            "flagAltGeneric": "Bandera del país"
+            "flagAltGeneric": "Bandera del país",
+            "deleteTitle": "¿Eliminar esta cuenta bancaria?",
+            "deleteBody": "Tus pagos anteriores siguen en Actividad. Puedes volver a agregarla.",
+            "deleteUnconfirmed": "Un retiro a esta cuenta aún no está confirmado. Abre la cuenta para revisarlo y luego elimínala."
         },
         "savedAddresses": {
             "title": "Direcciones cripto favoritas",
@@ -4852,6 +4861,7 @@
             "namePlaceholder": "p. ej. Sueldo",
             "deleteCta": "Eliminar",
             "editFailed": "No pudimos guardar el nombre. Inténtalo de nuevo.",
+            "deleteFailed": "No pudimos eliminarla. Inténtalo de nuevo.",
             "editAria": "Editar {name}"
         },
         "pointsCard": {
@@ -5227,7 +5237,8 @@
             "errorTitle": "No pudimos cargar las cuentas",
             "errorBody": "Tus cuentas están bien. Revisa la conexión e inténtalo de nuevo.",
             "errorRetry": "Intentar de nuevo",
-            "badgeUnderReview": "En revisión"
+            "badgeUnderReview": "En revisión",
+            "accountLimitNotice": "{left, plural, one {Puedes abrir # cuenta bancaria más, y después no podrás cambiar su moneda.} other {Puedes abrir # cuentas bancarias, y después no podrás cambiar sus monedas.}}"
         },
         "claim": {
             "heading": "Recibe pagos en {currency}",
@@ -5238,7 +5249,7 @@
             "benefitStable": "Se comparten una vez y sirven para cada pago",
             "benefitBalance": "Llega en USD al saldo de Peanut",
             "conditionNoReference": "Sin referencia ni concepto que recordar.",
-            "conditionReference": "Cada transferencia debe incluir la referencia que aparece con tus datos; sin ella no se puede asignar a tu cuenta.",
+            "conditionReference": "Si tus datos muestran una referencia, cada transferencia debe incluirla para que se asigne a tu cuenta.",
             "cta": "Abrir cuenta en {currency}",
             "errorTitle": "No pudimos abrir la cuenta",
             "faqSepaShared": "Una cuenta en euros (SEPA) funciona en toda la eurozona. El IBAN puede emitirse en otro país de la UE.",
@@ -5372,7 +5383,7 @@
             "limitBody": "Por ahora no puedes abrir otra cuenta bancaria. Tus cuentas actuales no se ven afectadas.",
             "limitBodyHeld": "Ese es tu límite actual. Agrega dinero con una de ellas.",
             "reviewTitle": "Estamos creando la cuenta en {currency}",
-            "reviewBody": "Suele tardar unos minutos, pero en algunos casos puede tardar más. Te avisamos cuando esté lista.",
+            "reviewBody": "Suele tardar unos minutos, pero puede tardar más, a veces varios días hábiles. Te avisamos cuando esté lista.",
             "reviewCta": "Volver a Agregar dinero",
             "blockedBody": "No pudimos abrir esta cuenta y no es algo que puedas resolver desde la app. Contacta a soporte y lo revisamos.",
             "finishReviewTitle": "Una revisión más para la cuenta en {currency}",
@@ -5391,7 +5402,8 @@
             "addressRetryCta": "Enviar de nuevo",
             "addressReviewTitle": "Estamos revisando el domicilio",
             "addressReviewBody": "No tienes que hacer nada. Las cuentas en {currency} se abren cuando esté aprobado, y esta página se actualiza sola.",
-            "addressSent": "Domicilio enviado para revisión"
+            "addressSent": "Domicilio enviado para revisión",
+            "reviewDeleteNote": "Eliminar tu cuenta no lo acelera."
         },
         "senderLimit": {
             "businessOnly": {
@@ -5822,7 +5834,8 @@
             "bankTitle": "Transferencia bancaria",
             "afterIdCheck": "Se habilita después de la verificación de identidad.",
             "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar.",
-            "sharedStepBody": "Un solo paso habilita estas cuentas."
+            "sharedStepBody": "Un solo paso habilita estas cuentas.",
+            "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te avisaremos cuando termine."
         },
         "actionSummary": {
             "answerQuestions": "Responder preguntas",

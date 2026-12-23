@@ -1341,6 +1341,8 @@
             "logIn": "登录该账户",
             "recover": "找回账户",
             "sameAccount": "这是刚创建的账户，请选择另一把通行密钥。",
+            "restorableAccount": "账户已注销，或许仍可恢复。",
+            "logInToRestore": "登录并恢复",
             "deletedAccount": "此邮箱对应的账户已注销。请尝试其他邮箱或联系客服。",
             "contactSupport": "联系客服",
             "enterDifferentEmail": "请输入其他邮箱以继续。",
@@ -1940,8 +1942,8 @@
             "genericDecode": "我们无法解析这个特定的二维码。请询问商家是否可以生成 Mercado Pago 二维码",
             "providerIssues": "我们目前遇到 {method} 付款问题。我们正在尽快修复",
             "connectionLost": "你的设备似乎处于离线状态。请检查连接后重新扫描。未扣除任何费用。",
-            "monthlyCapReached": "这笔付款超出了你剩余的每月限额，该限额在充值、提现和二维码付款之间共享。请尝试较小金额，或联系客服提高限额。",
-            "monthlyCapReachedFixedAmount": "这笔扣款超出了你剩余的每月限额，该限额在充值、提现和二维码付款之间共享。请要求较小金额的扣款，或联系客服提高限额。",
+            "monthlyCapReached": "这笔付款超出了你的剩余限额，该限额在充值、提现和二维码付款之间共享。请尝试较小金额，或联系客服提高限额。",
+            "monthlyCapReachedFixedAmount": "这笔扣款超出了你的剩余限额，该限额在充值、提现和二维码付款之间共享。请要求较小金额的扣款，或联系客服提高限额。",
             "merchantNotAvailable": "我们目前无法向该商家完成二维码付款。请尝试其他付款方式或其他商家。",
             "merchantNotAvailableTrySmaller": "我们目前无法向该商家完成此金额的二维码付款。请尝试较小金额、其他付款方式或其他商家。",
             "kycRequired": "请先完成身份验证，才能使用二维码付款。",
@@ -2337,15 +2339,15 @@
             "navTitle": "申请一张卡",
             "lookingUpTitle": "正在为你查询…",
             "lookingUpBody": "正在检查你的徽章。",
-            "availableTitle": "继续申请卡片",
-            "fundingBody": "余额达到 10 美元后可继续申请，能否获批仍需发卡方审核。",
+            "availableTitle": "你符合资格。还差最后一步。",
+            "fundingBody": "你的 Peanut 余额至少要有 $10 才能申请卡片。卡片免费，这笔钱仍然归你，可随时用卡消费。",
             "balanceUnavailable": "暂时无法获取余额，正在重试。",
-            "fundedBody": "余额已达到申请要求，能否获批仍需发卡方审核。",
+            "fundedBody": "你的余额足够。继续申请卡片。",
             "addFunds": "充值",
             "issuedTitle": "认识你的 Peanut Card。",
             "issuedBody": "支持线上支付和感应支付。",
             "viewCard": "查看卡片",
-            "fundingBodyGap": "当前余额为 {balance}，再充值 {gap} 即可达到 {minimum}。这笔钱仍归你所有。能否获批仍需发卡方审核。"
+            "fundingBodyGap": "使用这张卡需要余额达到 {minimum}。你目前有 {balance}，还需充值 {gap}。这笔钱仍归你所有。"
         },
         "addressStep": {
             "required": "要继续申请卡片，请添加你的家庭住址。请选择你目前居住的国家或地区，而不是国籍。",
@@ -2509,6 +2511,9 @@
             "seeTransferDetails": "查看详情",
             "fundOriginLimit": "此金额需要提供资金来源证明。请尝试充值不超过 {currency} {amount}，或联系客服提高限额。",
             "fundOriginLimitReached": "你已达到 {currency} 限额，需要提供资金来源证明才能继续充值。请联系客服提高限额。",
+            "fundOriginLimitUpload": "此金额需要提供资金来源证明。请尝试不超过 {currency} {amount} 的金额，或上传文件以提高限额。",
+            "fundOriginLimitReachedUpload": "你已达到 {currency} 限额。请上传资金来源证明以提高限额。",
+            "fundOriginUpload": "此金额需要提供资金来源证明。请尝试更小的金额，或上传文件以提高限额。",
             "fundOriginAllBlocked": "充值前需要提供资金来源证明。请上传文件以继续。",
             "copyAlias": "复制别名",
             "copyCvu": "复制 CVU",
@@ -2516,7 +2521,7 @@
             "cvuCopiedToast": "已复制 CVU",
             "amountCopiedToast": "已复制金额",
             "howToTransferTitle": "如何转账",
-            "howToTransferStep1": "复制下方的别名或 CVU",
+            "howToTransferStep1": "复制别名或 CVU",
             "howToTransferStep2": "打开 Mercado Pago 或你的银行应用，转入精确金额",
             "howToTransferStep3": "等待几分钟 — 余额会自动更新",
             "replaceOpenTitle": "替换进行中的转账？",
@@ -2791,6 +2796,7 @@
             "enterAccountAddress": "请输入你的账户地址",
             "completeBankDetails": "请填写完整的银行信息",
             "lockRateFailed": "无法锁定汇率。请重试。",
+            "overRemainingLimit": "此金额超出您的剩余限额。请减少金额或联系客服。",
             "confirmTransaction": "请确认这笔交易。",
             "signFailed": "无法签署交易。",
             "unexpected": "提现意外失败。如果问题持续，请联系客服",
@@ -3782,7 +3788,7 @@
                 },
                 "proofOfAddress": {
                     "label": "地址",
-                    "title": "近期证明",
+                    "title": "地址证明",
                     "body": "过去3个月内的水电账单、银行对账单或官方信函，需显示你的姓名和地址。并非每个人都会被要求提供，且之后无法补充。"
                 }
             },
@@ -4835,7 +4841,10 @@
             "bankSectionTitle": "银行账户",
             "selectNewMethod": "选择新方式",
             "flagAlt": "{country}旗帜",
-            "flagAltGeneric": "国家或地区旗帜"
+            "flagAltGeneric": "国家或地区旗帜",
+            "deleteTitle": "删除此银行账户？",
+            "deleteBody": "过往付款仍保留在交易记录中。你可以重新添加该账户。",
+            "deleteUnconfirmed": "到此账户的一笔提现尚未确认。请先打开该账户查看，然后再删除。"
         },
         "savedAddresses": {
             "title": "加密货币地址簿",
@@ -4852,6 +4861,7 @@
             "namePlaceholder": "例如 工资",
             "deleteCta": "删除",
             "editFailed": "无法保存名称。请重试。",
+            "deleteFailed": "无法删除。请重试。",
             "editAria": "编辑{name}"
         },
         "pointsCard": {
@@ -5227,7 +5237,8 @@
             "errorTitle": "我们无法加载账户",
             "errorBody": "你的账户没有问题。检查一下连接，然后再试一次。",
             "errorRetry": "重试",
-            "badgeUnderReview": "审核中"
+            "badgeUnderReview": "审核中",
+            "accountLimitNotice": "{left, plural, other {你还可以开通 # 个银行账户，开通后无法更换币种。}}"
         },
         "claim": {
             "heading": "以{currency}收款",
@@ -5238,7 +5249,7 @@
             "benefitStable": "分享一次，每次收款都能用",
             "benefitBalance": "以美元到账 Peanut 余额",
             "conditionNoReference": "无需记住任何参考号或备注。",
-            "conditionReference": "每笔转账都必须填写你账户信息中显示的参考号，否则无法匹配到你的账户。",
+            "conditionReference": "如果你的账户信息中显示了参考号，每笔转账都必须填写，否则无法匹配到你的账户。",
             "cta": "开通{currency}账户",
             "errorTitle": "无法开通账户",
             "faqSepaShared": "欧元（SEPA）账户适用于整个欧元区。IBAN 可能由另一个欧盟国家签发。",
@@ -5372,7 +5383,7 @@
             "limitBody": "暂时无法增开银行账户。现有账户不受影响。",
             "limitBodyHeld": "这是你当前的限额。用其中一个账户充值即可。",
             "reviewTitle": "正在为你创建{currency}账户",
-            "reviewBody": "通常需要几分钟，有时可能更久。准备好后我们会通知你。",
+            "reviewBody": "通常需要几分钟，有时可能更久，甚至需要几个工作日。准备好后我们会通知你。",
             "reviewCta": "返回充值",
             "blockedBody": "无法开通此账户，应用内无法解决。请联系客服，我们会帮你查看。",
             "finishReviewTitle": "{currency}账户还需一次确认",
@@ -5391,7 +5402,8 @@
             "addressRetryCta": "再次发送",
             "addressReviewTitle": "正在核验地址",
             "addressReviewBody": "你无需操作。地址通过审核后，{currency}账户即可开通，此页面会自动更新。",
-            "addressSent": "家庭住址已提交核验"
+            "addressSent": "家庭住址已提交核验",
+            "reviewDeleteNote": "注销账户不会加快审核。"
         },
         "senderLimit": {
             "businessOnly": {
@@ -5822,7 +5834,8 @@
             "bankTitle": "银行转账",
             "afterIdCheck": "身份验证通过后即可使用。",
             "afterIdRefused": "文件未被接受，因此无法设置。",
-            "sharedStepBody": "一步即可解锁这些账户。"
+            "sharedStepBody": "一步即可解锁这些账户。",
+            "bankReviewing": "我们的服务商正在审核请求。部分审核需要几个工作日，完成后我们会通知你。"
         },
         "actionSummary": {
             "answerQuestions": "回答问题",

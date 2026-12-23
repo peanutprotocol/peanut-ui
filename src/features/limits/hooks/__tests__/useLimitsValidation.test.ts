@@ -217,7 +217,7 @@ describe('useLimitsValidation: Manteca currency conversion (TASK-26136)', () => 
         })
         expect(cardProps?.type).toBe('attention')
         expect(cardProps?.items[0]?.text).not.toContain('ARS 2,000')
-        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to ARS 1.73M')
+        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to ARS 1.725.000')
     })
 
     it('blocks when ARS amount exceeds availableMonthlyLimit even though USD amount < raw ARS number', () => {
@@ -502,7 +502,7 @@ describe('useLimitsValidation: Manteca currency conversion (TASK-26136)', () => 
             flowType: 'offramp',
             currency: blocked.current.currency,
         })
-        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to R$ 2,000')
+        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to R$ 2.000')
     })
 
     it('floors sub-cent remaining limits to at most 2 decimals and handles corporate unlimited caps', () => {
@@ -635,7 +635,7 @@ describe('useLimitsValidation: Manteca currency conversion (TASK-26136)', () => 
             currency: result.current.currency,
         })
         expect(cardProps?.items).toHaveLength(1)
-        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to ARS 450,000')
+        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to ARS 450.000')
         expect(cardProps?.items[0]?.perTransaction).toBe(false)
     })
 })
