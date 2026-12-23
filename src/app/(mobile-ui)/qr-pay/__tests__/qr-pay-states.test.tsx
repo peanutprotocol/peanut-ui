@@ -2791,7 +2791,7 @@ describe('GROUP 5: Error States', () => {
      * locks — behind the retry caption — for an answer attempt one already had.
      */
     test.each([
-        ['MANTECA_SOURCE_OVER_MONTHLY_CAP', /remaining monthly limit/i],
+        ['MANTECA_SOURCE_OVER_MONTHLY_CAP', /over your remaining limit/i],
         ['MANTECA_MERCHANT_VOLUME_NEAR_CAP', /can't complete QR payments to this merchant/i],
         ['MANTECA_MERCHANT_RECENT_REFUND', /can't complete QR payments to this merchant/i],
         ['MANTECA_USER_NOT_PROVISIONED', /verifying your identity/i],
@@ -2848,7 +2848,7 @@ describe('GROUP 5: Error States', () => {
 
         renderQrPay({ qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' })
 
-        const message = await screen.findByText(/remaining monthly limit/i)
+        const message = await screen.findByText(/over your remaining limit/i)
         expect(message).toHaveTextContent(/deposits, withdrawals and QR/i)
         expect(message).not.toHaveTextContent(/monthly QR payment limit/i)
         /*
@@ -2920,7 +2920,7 @@ describe('GROUP 5: Error States', () => {
         })
 
         await waitFor(() => {
-            expect(screen.getByText(/remaining monthly limit/i)).toBeInTheDocument()
+            expect(screen.getByText(/over your remaining limit/i)).toBeInTheDocument()
         })
         expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(2)
         expect(screen.queryByText(/unexpected error/i)).not.toBeInTheDocument()
@@ -2938,7 +2938,7 @@ describe('GROUP 5: Error States', () => {
             fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '2' } })
         })
 
-        expect(screen.queryByText(/remaining monthly limit/i)).not.toBeInTheDocument()
+        expect(screen.queryByText(/over your remaining limit/i)).not.toBeInTheDocument()
         const payAgain = screen.getByRole('button', { name: 'Pay' })
         expect(payAgain).not.toBeDisabled()
 

@@ -171,7 +171,6 @@ export function FreelancerSalaryCalculator({ locale = 'en', rates, fallbackRates
                     {isLive ? copy.indicativeRatePrefix : copy.illustrativeRatePrefix}1 USD ={' '}
                     {formatFiatRate(effectiveRate)} {corridor}
                 </span>
-                <span className="text-body-xs">{copy.achReceiveNote}</span>
             </div>
 
             {/* Peanut result card */}
@@ -296,7 +295,6 @@ export function FreelancerSalaryCalculator({ locale = 'en', rates, fallbackRates
         <div className="flex flex-wrap items-center gap-2">
             <StepPill text={copy.steps[0]} />
             <StepPill text={copy.steps[1]} />
-            <StepPill text={copy.steps[2]} />
         </div>
     )
 

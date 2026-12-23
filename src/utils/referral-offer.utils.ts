@@ -21,6 +21,16 @@ export function referralOfferOpen(offerLive: boolean, now: Date = new Date()): b
     return time >= SIGNUP_FROM_MS && time < SIGNUP_BEFORE_MS
 }
 
+/**
+ * Whether this sharer may see the offer's text at all, by country. Without the sign-up window: a reminder to a
+ * friend who already signed up stays right until the spend window ends.
+ */
+export function sharerCountryAllowsOffer(residence: ResidenceProfile | null | undefined): boolean {
+    const country =
+        normalizeCountrySignal(residence?.verified?.country) ?? normalizeCountrySignal(residence?.declared?.country)
+    return !!country && country !== 'UK' && !REFERRAL_V3_EXCLUDED_COUNTRIES.includes(country)
+}
+
 // any non-uk sharer with a valid iso-2 verified or declared residence sees the referral offer (TASK-26210);
 // missing, sentinel (XX/ZZ), malformed, or UK codes fail closed so unverified uk users do not see
 // uk-prohibited promo text, and geo observations never count as residence
@@ -29,14 +39,7 @@ export function sharerSeesReferralOffer(
     offerLive: boolean,
     now: Date = new Date()
 ): boolean {
-    const country =
-        normalizeCountrySignal(residence?.verified?.country) ?? normalizeCountrySignal(residence?.declared?.country)
-    return (
-        referralOfferOpen(offerLive, now) &&
-        !!country &&
-        country !== 'UK' &&
-        !REFERRAL_V3_EXCLUDED_COUNTRIES.includes(country)
-    )
+    return referralOfferOpen(offerLive, now) && sharerCountryAllowsOffer(residence)
 }
 
 // pt-BR's short month ends in a period that would double the sentence's own, so a date that

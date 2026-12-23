@@ -18,11 +18,13 @@ export function cardSetupPath({ hasActiveCard, accessLoading, access }: CardFund
     return fundingSetupPath(access) ?? 'none'
 }
 
-/** What an open FundingSetupPrompt knows that the server does not: the move it still owes, a grant that ended for good. */
+/** What a card's setup prompt knows that the server does not: the move it still owes, a grant that ended for good, a skip. */
 export interface FundingPromptHold {
     owesReturn: boolean
     returnError: boolean
     endedForGood: boolean
+    /** skipped on the Card page, where it covers Freeze and PIN: closed there until the app reloads, open on Home */
+    skippedOnCardPage?: boolean
 }
 
 const NO_HOLD: FundingPromptHold = { owesReturn: false, returnError: false, endedForGood: false }
