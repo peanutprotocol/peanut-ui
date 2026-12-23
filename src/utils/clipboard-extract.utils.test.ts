@@ -79,6 +79,9 @@ describe('extractPaymentValue', () => {
         expect(extractPaymentValue('Jane Doe\n40-12-34 12345678', 'ukAccount')).toBe('12345678')
         expect(extractPaymentValue('Account no. 123456\nSort code 20-90-90', 'ukAccount')).toBe('123456')
         expect(extractPaymentValue('Acc. No. 1234567', 'ukAccount')).toBe('1234567')
+        expect(extractPaymentValue('Account number: 12345678\nAmount £1,250.00', 'ukAccount')).toBe('12345678')
+        expect(extractPaymentValue('Due 22/12/2026\nAccount number: 12345678', 'ukAccount')).toBe('12345678')
+        expect(extractPaymentValue('Account number: 12345678\nReference: 654321', 'ukAccount')).toBe('12345678')
         expect(extractPaymentValue('Número de cuenta: 1234567', 'ukAccount')).toBe('1234567')
         expect(extractPaymentValue('My account number is 12345678', 'ukAccount')).toBe('12345678')
         expect(extractPaymentValue(' 12345678 ', 'ukAccount')).toBe('12345678')
@@ -102,6 +105,10 @@ describe('extractPaymentValue', () => {
         'GB29NWBK60161331926819\nRef. No. 20261222',
         'GB29NWBK60161331926819\nReference: INV-20261222',
         'GB29NWBK60161331926819\nCustomer number 20261222',
+        '22/12/26 20261222 CARD PAYMENT',
+        '10:30:45\n654321',
+        'IBAN GB29 NWBK 6016 1331 9268 19\n20261222',
+        'Account number 12345678\nCustomer account number 87654321',
         'Sort code\nAccount number\n401234\n****5678',
         '401234\n****5678',
         '080000\n1234567890',

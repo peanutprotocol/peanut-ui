@@ -61,11 +61,13 @@ const MASKED_NUMBER = /[*•●]{2}|x{2}\d/i
  */
 function isNamedUkAccount(text: string, number: string): boolean {
     const gap = '[^\\p{L}\\d]'
+    // a slash or a colon makes a date or a time
+    const dash = '[-\\s\\u2010-\\u2015]'
     // two short codes under each other can be two sort codes, so a short number needs one written in pairs
-    const inPairs = number.length === 8 ? `${gap}?` : gap
+    const sortCode = `\\d{2}${dash}\\d{2}${dash}\\d{2}${number.length === 8 ? '|\\d{6}' : ''}`
     return [
-        `(?:^|[^\\p{L}])(?:acc|acct|account|a/c|cuenta|conta)[\\s.]*(?:number|no|nr)?(?:\\s+is)?${gap}*${number}(?!\\d)`,
-        `(?:^|\\D)\\d{2}${inPairs}\\d{2}${inPairs}\\d{2}${gap}+${number}(?!\\d)`,
+        `(?:^|[^\\p{L}])(?:acc|acct|account|a/c|cuenta|conta)(?:[\\s.]*(?:number|no|nr))?(?:\\s+is)?${gap}*${number}(?!\\d)`,
+        `(?:^|\\D)(?:${sortCode})${gap}+${number}(?!\\d)`,
         `^${gap}*${number}${gap}*$`,
     ].some((pattern) => new RegExp(pattern, 'iu').test(text))
 }
@@ -121,12 +123,13 @@ export function extractPaymentValue(text: string, kind: PasteFieldKind): string 
 
         case 'ukAccount': {
             // Old account numbers have six digits, like a sort code, so the sort code goes first.
-            // Longer than 8 digits is an IBAN. If two numbers are left, one can be a reference.
+            // Longer than 8 digits is an IBAN. A short number counts only when it is the one number left.
             const withoutSortCode = splitOffAccountNumbers(text).replace(LABELLED_SORT_CODE, '\n')
             const candidates = longNumbers(withoutSortCode).filter((n) => countDigits(n) <= 8 && !IN_PAIRS.test(n))
-            const [number] = candidates
-            if (candidates.length !== 1 || !/^\d+$/.test(number) || MASKED_NUMBER.test(text)) return null
-            return isNamedUkAccount(text, number) ? number : null
+            const named = [...new Set(candidates)].filter(
+                (n) => (n.length === 8 || candidates.length === 1) && /^\d+$/.test(n) && isNamedUkAccount(text, n)
+            )
+            return named.length === 1 && !MASKED_NUMBER.test(text) ? named[0] : null
         }
 
         case 'clabe':
