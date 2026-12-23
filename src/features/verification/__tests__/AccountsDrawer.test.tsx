@@ -24,6 +24,7 @@ const model = (mine: AccountRow[], more: Partial<AccountsDrawerModel> = {}): Acc
     otherWays: false,
     hasWorkingBank: mine.some((row) => row.word === 'available'),
     lateWait: false,
+    limit: 2,
     ...more,
 })
 const renderDrawer = (m: AccountsDrawerModel, workingRoute?: WorkingRouteKind) => {
