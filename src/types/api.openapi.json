@@ -38750,6 +38750,9 @@
 					"200": {
 						"content": {
 							"application/json": {
+								"example": {
+									"closesAt": "2027-02-27T00:00:00.000Z"
+								},
 								"schema": {
 									"properties": {
 										"closesAt": {

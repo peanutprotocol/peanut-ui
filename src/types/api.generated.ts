@@ -18873,6 +18873,11 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
+                        /**
+                         * @example {
+                         *       "closesAt": "2027-02-27T00:00:00.000Z"
+                         *     }
+                         */
                         "application/json": {
                             /** Format: date-time */
                             closesAt: string;
