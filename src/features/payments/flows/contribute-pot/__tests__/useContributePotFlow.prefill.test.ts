@@ -67,6 +67,18 @@ test('a split bill suggests one share to every friend, capped at what is left', 
     expect(renderHookWithIntl(() => useContributePotFlow()).result.current.sliderDefaults.suggestedAmount).toBe(0)
 })
 
+test('the last friend of a split bill is offered the full share, not one cent less', () => {
+    // $36 for five people: four friends at $7.20, three of them paid
+    ctx.totalAmount = 28.8
+    ctx.shareAmount = '7.20'
+    ctx.totalCollected = 21.6
+    ctx.contributors = [charge('7.20')]
+    expect(renderHookWithIntl(() => useContributePotFlow()).result.current.sliderDefaults).toEqual({
+        percentage: 100,
+        suggestedAmount: 7.2,
+    })
+})
+
 test('an untouched pot suggests the whole amount', () => {
     const { result } = renderHookWithIntl(() => useContributePotFlow())
     expect(result.current.sliderDefaults).toEqual({ percentage: 100, suggestedAmount: 100 })
