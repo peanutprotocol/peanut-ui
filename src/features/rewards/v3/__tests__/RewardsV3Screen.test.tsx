@@ -301,6 +301,21 @@ describe('the balance card', () => {
             expect(screen.getByTestId('rewards-earned')).toBeInTheDocument()
         })
 
+        it('does not open a plain invitation behind the explainer when a live offer is withdrawn', async () => {
+            const { refresh } = renderWith(REWARDS_SCREEN_DEFAULT, RewardsV3Screen, '?invite=true')
+            await screen.findByTestId('rewards-offer')
+            fireEvent.click(headerInfo('How invites work'))
+            mockOfferLive = false
+            refresh()
+            expect(screen.queryByTestId('rewards-offer')).not.toBeInTheDocument()
+            expect(screen.getByTestId('rewards-how-it-works')).toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: 'Plain invitation' })).not.toBeInTheDocument()
+            fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
+            expect(screen.queryByRole('button', { name: 'Plain invitation' })).not.toBeInTheDocument()
+            fireEvent.click(screen.getByTestId('rewards-invite'))
+            expect(await screen.findByRole('button', { name: 'Plain invitation' })).toBeInTheDocument()
+        })
+
         it('opens the plain invitation once the switch has answered off', async () => {
             mockOfferLive = false
             renderWith(REWARDS_SCREEN_DEFAULT, RewardsV3Screen, '?invite=true')

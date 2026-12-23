@@ -31,7 +31,7 @@ import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { LastSeasonSheet } from './LastSeasonSheet'
 import { RewardNotApprovedSheet } from './RewardNotApprovedSheet'
-import { RewardsInfoButton } from './RewardsInfoButton'
+import { REWARDS_NAV_TITLE_CLASSES, RewardsInfoButton } from './RewardsInfoButton'
 import { RewardsLoadFailed } from './RewardsLoadFailed'
 import { RewardsHistorySheet } from './RewardsHistorySheet'
 import { RewardsHowItWorksSheet } from './RewardsHowItWorksSheet'
@@ -55,6 +55,26 @@ import { useRewards } from './useRewards'
 import { useRewardsFormat } from './useRewardsFormat'
 
 const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFriendsModal'), { ssr: false })
+
+// A link without an offer starts in the plain share modal. Once the link has shown an offer,
+// a campaign refresh can withdraw it, but only a deliberate tap can open the share modal.
+function RewardsInvite({
+    requested,
+    offer,
+    username,
+    onClose,
+}: {
+    requested: boolean
+    offer: ReturnType<typeof referralOfferValues> | null
+    username: string
+    onClose: () => void
+}) {
+    const [startedWithOffer] = useState(!!offer)
+    if (!requested && (startedWithOffer || offer)) return null
+    return (
+        <InviteFriendsModal visible onClose={onClose} username={username} source="rewards_page" inviteOffer={offer} />
+    )
+}
 
 /**
  * referral v3 rewards: the balance card (what is left to spend), the "Earned so far" row that opens the history,
@@ -111,7 +131,6 @@ export function RewardsV3Screen() {
     const eligibleCountry = sharerCountryAllowsOffer(user?.residence)
     const awaitingOffer =
         !switchesAnswered && !offerLive && !offerStopped && showMoney && eligibleCountry && !!firstStep
-    const sharingWithoutOffer = inviteView && !canInviteForReward && !awaitingOffer
     const showOfferCard = canInviteForReward && (empty || inviting)
     const invite = () => {
         setSeasonOpen(false)
@@ -159,7 +178,7 @@ export function RewardsV3Screen() {
         <PageContainer>
             <PageStack className="@container">
                 <NavHeader
-                    titleClassName="@max-[17rem]:col-start-1 @max-[17rem]:col-end-4 @max-[17rem]:row-start-2"
+                    titleClassName={REWARDS_NAV_TITLE_CLASSES}
                     title={inviting ? t('inviteFriends') : t('title')}
                     onPrev={inviting ? closeInvite : onBack}
                     rightElement={
@@ -335,17 +354,16 @@ export function RewardsV3Screen() {
                     />
                 </>
             )}
-            {(inviteOpen || sharingWithoutOffer) && (
-                <InviteFriendsModal
-                    visible
+            {(inviteOpen || (inviteView && !awaitingOffer)) && (
+                <RewardsInvite
+                    requested={inviteOpen}
                     onClose={() => {
                         setInviteOpen(false)
                         // Dismissing a manually opened invite also consumes a still-pending deep link.
                         if (inviteView && !inviting) closeInvite()
                     }}
                     username={user?.user.username ?? ''}
-                    source="rewards_page"
-                    inviteOffer={offer}
+                    offer={offer}
                 />
             )}
         </PageContainer>

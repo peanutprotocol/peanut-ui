@@ -20,6 +20,7 @@ import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { CircleGraph } from './CircleGraph'
 import { CircleInfo } from './CircleLegend'
+import { REWARDS_NAV_TITLE_CLASSES } from './RewardsInfoButton'
 import { CircleNewest } from './CircleNewest'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
@@ -66,7 +67,7 @@ export function RewardsFriendsScreen() {
         <PageContainer>
             <PageStack className="@container">
                 <NavHeader
-                    titleClassName="@max-[17rem]:col-start-1 @max-[17rem]:col-end-4 @max-[17rem]:row-start-2"
+                    titleClassName={REWARDS_NAV_TITLE_CLASSES}
                     title={t('peopleInvited')}
                     onPrev={onBack}
                     rightElement={
