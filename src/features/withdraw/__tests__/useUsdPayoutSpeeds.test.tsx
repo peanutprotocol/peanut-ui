@@ -111,7 +111,12 @@ describe('useUsdPayoutSpeeds', () => {
         await waitFor(() =>
             expect(view.result.current.options[0]).toMatchObject({ feeUsd: '1.50', bankReceivesUsd: '98.50' })
         )
-        expect(view.result.current.options.map(({ speed }) => speed)).toEqual(['ach', 'ach_same_day', 'wire'])
+        // same-day costs what ACH costs; the wire keeps its price until the re-read
+        expect(view.result.current.options.map(({ speed, feeUsd }) => [speed, feeUsd])).toEqual([
+            ['ach', '1.50'],
+            ['ach_same_day', '1.50'],
+            ['wire', '20.00'],
+        ])
         expect(view.result.current.isReady).toBe(true)
         expect(mockGetFees).toHaveBeenCalledTimes(2)
     })

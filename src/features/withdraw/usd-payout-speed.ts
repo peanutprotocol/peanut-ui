@@ -53,13 +53,19 @@ function payoutFeeCents(amountCents: number, schedule: UsdPayoutSchedule | undef
  * quoted for a smaller amount is too low for the minimum: price each cent up
  * from there until the bank gets the provider's minimum.
  */
-function minimumCents(feeUsd: string, amountUsd: number, minimumAfterFeeUsd: number, schedule?: UsdPayoutSchedule) {
+function minimumCents(
+    feeUsd: string,
+    amountUsd: number,
+    minimumAfterFeeUsd: number,
+    schedule?: UsdPayoutSchedule,
+    fromCents = 0
+) {
     // what the rail itself costs (the wire's $20), the same at any amount
     const railCents = cents(feeUsd) - payoutFeeCents(cents(amountUsd), schedule)
     const start = railCents + cents(minimumAfterFeeUsd)
-    let amount = start
+    let amount = Math.max(start, fromCents)
     // the bound only stops a broken schedule: a real one settles within a few steps
-    while (amount - payoutFeeCents(amount, schedule) < start && amount < start + 100_000) amount++
+    while (amount - payoutFeeCents(amount, schedule) < start && amount < start + fromCents + 100_000) amount++
     return amount
 }
 
@@ -86,7 +92,13 @@ export function usdPayoutSpeedOptions({
         const listed = fees?.rails.find((rail) => rail.rail === speed)
         if (!listed && speed !== DEFAULT_USD_PAYOUT_SPEED) return []
         const feeUsd = listed?.feeUsd ?? '0.00'
-        const minimum = minimumCents(feeUsd, amountUsd, minimumAfterFee, fees?.schedule) / 100
+        const lowest = minimumCents(feeUsd, amountUsd, minimumAfterFee, fees?.schedule)
+        // a fixed part that starts above the free month can leave too little on an amount past `lowest`
+        const short = listed?.bankReceivesUsd !== undefined && Number(listed.bankReceivesUsd) < minimumAfterFee
+        const minimum =
+            (short && cents(amountUsd) >= lowest
+                ? minimumCents(feeUsd, amountUsd, minimumAfterFee, fees?.schedule, cents(amountUsd))
+                : lowest) / 100
         // Only a wire can be refused by the account. Same-day ACH goes out next-day
         // where the bank cannot take same-day (apidocs, processing windows). Any
         // speed with a fee needs an amount that covers it.

@@ -90,11 +90,16 @@ export function useUsdPayoutSpeeds({
     const applyFreshFee = useCallback(
         (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => {
             const queryKey = [USD_PAYOUT_RAIL_FEES_QUERY, amount]
+            // both ACH speeds always cost the same, and one tab shows them
+            const repriced: UsdPayoutSpeed[] = speed === 'wire' ? ['wire'] : ['ach', 'ach_same_day']
             // no `schedule`: the free part it states is out of date, so the review says nothing until the re-read
             queryClient.setQueryData<UsdPayoutRailFees>(queryKey, (table) => ({
                 currency: 'USD',
                 minimumAfterFeeUsd: table?.minimumAfterFeeUsd ?? '1.00',
-                rails: [...(table?.rails.filter(({ rail }) => rail !== speed) ?? []), { rail: speed, ...fresh }],
+                rails: [
+                    ...(table?.rails.filter(({ rail }) => !repriced.includes(rail)) ?? []),
+                    ...repriced.map((rail) => ({ rail, ...fresh })),
+                ],
             }))
             // the other speeds may cost something else now too
             void queryClient.invalidateQueries({ queryKey })

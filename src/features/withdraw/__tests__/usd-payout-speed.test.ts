@@ -85,6 +85,22 @@ describe('usdPayoutSpeedOptions — the fee comes from the backend table, never 
         expect(at(10, '20.00', '15.00').minimumUsd).toBe('21.03')
     })
 
+    it('blocks an amount whose fixed fee leaves the bank too little, and states one that works', () => {
+        const at = (amountUsd: number, feeUsd: string, bankReceivesUsd: string) =>
+            usdPayoutSpeedOptions({
+                fees: {
+                    minimumAfterFeeUsd: '1.00',
+                    rails: [{ rail: 'ach', feeUsd, bankReceivesUsd }],
+                    schedule: { active: true, bps: 50, flatUsd: '1.00', freeRemainingUsd: '1.50' },
+                },
+                amountUsd,
+            })[0]
+
+        expect(at(1.6, '1.00', '0.60')).toMatchObject({ minimumUsd: '2.00', block: 'belowMinimum' })
+        expect(at(2, '1.00', '1.00').block).toBeNull()
+        expect(at(1.5, '0.00', '1.50').block).toBeNull()
+    })
+
     it("blocks a wire the account cannot take, per the provider's answer, and never an ACH speed", () => {
         const options = usdPayoutSpeedOptions({ fees: FEES, amountUsd: 0.5, supportedRails: ['ach'] })
         expect(options.map((option) => [option.speed, option.block])).toEqual([
