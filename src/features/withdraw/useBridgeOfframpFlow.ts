@@ -22,6 +22,7 @@ import { TRANSACTIONS } from '@/constants/query.consts'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { isAmountWithinBalance } from '@/utils/balance.utils'
 import { getBridgeChainName } from '@/utils/bridge-accounts.utils'
+import { bankPayoutCreateError } from '@/utils/bank-payout-error.utils'
 import {
     getBankPayout,
     getOfframpConfigFromAccount,
@@ -29,7 +30,7 @@ import {
     railJurisdictionForBank,
 } from '@/utils/bridge.utils'
 import { createOfframp, confirmOfframp } from '@/app/actions/offramp'
-import { API_ERROR_CODES, ApiError } from '@/services/api-error'
+import { API_ERROR_CODES } from '@/services/api-error'
 import { useAuth } from '@/context/authContext'
 import { useTosGuard } from '@/hooks/useTosGuard'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
@@ -58,6 +59,7 @@ import { useWithdrawAmount, useWithdrawDestinationAmount } from './useWithdrawAm
 import { SAVED_ACCOUNT_PARAM, useSavedAccountParam } from './useSavedAccountParam'
 import { bankAmountCurrency, normalizeBankAmount } from './bank-amount'
 import { useBridgeOfframpQuote } from '@/hooks/useBridgeOfframpQuote'
+import { useSubmissionKey } from '@/hooks/useSubmissionKey'
 import { bankStepGuards } from './step-guards'
 import {
     BRIDGE_OFFRAMP_MIN_USD,
@@ -82,6 +84,9 @@ import {
     payoutDefaultReferenceNoteForRail,
     payoutNoteForRail,
 } from './bank-reference'
+
+/** The API still works on the first request with this key. */
+const IDEMPOTENCY_KEY_IN_PROGRESS = 'IDEMPOTENCY_KEY_IN_PROGRESS'
 
 /** Where a Bridge withdrawal stands, from its OFFRAMP intent. Bridge books it; confirm only adds the hash. */
 function offrampOrderState(status: HistoryIntentStatus | undefined): SendOrderState {
@@ -122,7 +127,13 @@ export function useBridgeOfframpFlow() {
     const tErrors = useTranslations('errors')
     const toFriendlyError = useFriendlyError()
 
-    const { selectedBankAccount: bankAccount, setSelectedBankAccount, error, setError } = useWithdrawFlow()
+    const {
+        selectedBankAccount: bankAccount,
+        setSelectedBankAccount,
+        setRefusedBankAccount,
+        error,
+        setError,
+    } = useWithdrawFlow()
     // The provider refused the saved account for good; the review offers to add it again instead of Retry.
     const [isBankAccountNotUsable, setIsBankAccountNotUsable] = useState(false)
     const [urlAmount, setUrlAmount] = useWithdrawAmount()
@@ -232,6 +243,12 @@ export function useBridgeOfframpFlow() {
         },
         [stepper]
     )
+    // One key per withdrawal. A confirm repeated before any deposit left the
+    // wallet (a dismissed passkey, a lost answer) gets the same transfer back.
+    // Once a deposit may have left, or the API answered with an error, the
+    // next confirm is a new withdrawal, also for the same amount.
+    const submissionKey = useSubmissionKey()
+    const keysUsedUp = useRef(0)
     const pendingSend = usePendingChargeSend({
         intent: bankAccount?.bridgeAccountId ? `withdraw-bridge:${bankAccount.bridgeAccountId}` : null,
         walletAddress: address as Hash | undefined,
@@ -269,11 +286,15 @@ export function useBridgeOfframpFlow() {
     // under-enforcing.
     const payoutMinimum = bankPayoutMinimum(accountCurrency)
     const minNeedsRate = !bankCurrency && payoutMinimum > 1
+    // The provider refuses a third decimal (TASK-22271), so a longer amount
+    // goes out rounded down to the cent, on a USD account too.
+    const amountInCents = usdAmountInCents(urlAmount)
+    const usdAmount = amountInCents && Number(amountInCents) < Number(urlAmount) ? amountInCents : urlAmount
     // USD typed for an account paid in EUR, GBP, MXN or COP goes out rounded
     // down to the cent, the one figure the quote prices and create sends: the
     // quote gives the bank payout for exactly that USDC, so the review shows
     // the API's figure and never multiplies a rate itself (TASK-25700).
-    const usdCents = !bankCurrency && accountCurrency ? usdAmountInCents(urlAmount) : null
+    const usdCents = !bankCurrency && accountCurrency ? amountInCents : null
     // One rate for the amount, the minimum and the bank amount the review
     // shows: the quote. Without an amount to price it is fetched for the rate
     // alone, for every account paid in EUR, GBP, MXN or COP.
@@ -283,7 +304,7 @@ export function useBridgeOfframpFlow() {
         sourceAmount: usdCents ?? undefined,
         enabled: step === 'review' && !isLoading && !pendingSend.isPending,
     })
-    const amountToWithdraw = bankCurrency ? (bankQuote.quote?.sourceAmount ?? '') : (usdCents ?? urlAmount)
+    const amountToWithdraw = bankCurrency ? (bankQuote.quote?.sourceAmount ?? '') : (usdCents ?? usdAmount)
     // a quote whose refresh failed stays on screen but is not confirmed
     const isQuoteCurrent = !!bankQuote.quote && !bankQuote.isError
     // the quote prices the payout on both paths, so only a current one is confirmed
@@ -569,21 +590,30 @@ export function useBridgeOfframpFlow() {
                     ...bankReferenceDestinationFields(destination.paymentRail, reference),
                 },
             }
-            const { data, error, code, status } = await createOfframp(createPayload)
+            const { data, error, code, status } = await createOfframp({
+                ...createPayload,
+                idempotencyKey: submissionKey({
+                    ...createPayload,
+                    // the payout and the fee are fixed when the transfer is made: a new one needs a new transfer
+                    quotedPayout: bankQuote.quote?.destinationAmount,
+                    speedFeeUsd,
+                    keysUsedUp: keysUsedUp.current,
+                }),
+            })
 
             if (error) {
+                // no status: the answer was lost, so the API may hold the transfer
+                if (status !== undefined && code !== IDEMPOTENCY_KEY_IN_PROGRESS) keysUsedUp.current += 1
                 const notUsable = code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE
-                if (notUsable) {
+                const detailsRefused = code === API_ERROR_CODES.BANK_PAYOUT_ACCOUNT_REFUSED
+                if (notUsable || detailsRefused) {
                     setIsBankAccountNotUsable(true)
-                    // the API switched the account off: refetch so the saved list drops it
-                    void fetchUser()
+                    setRefusedBankAccount(bankAccount)
                 }
-                setError({
-                    showError: true,
-                    errorMessage: notUsable
-                        ? toFriendlyError(new ApiError(error, { status: status ?? 409, code }))
-                        : error,
-                })
+                // the API switched the account off: refetch so the saved list drops it
+                if (notUsable) void fetchUser()
+                const payoutError = bankPayoutCreateError({ error, code, status })
+                setError({ showError: true, errorMessage: payoutError ? toFriendlyError(payoutError) : error })
                 errorAlreadyDisplayed = true
                 throw new Error(error)
             }
@@ -600,7 +630,14 @@ export function useBridgeOfframpFlow() {
                 data.depositInstructions.toAddress as `0x${string}`,
                 createPayload.amount,
                 // Card-balance funding links to this offramp, so Activity shows one withdrawal
-                { kind: 'FIAT_OFFRAMP', fundsIntentId: data.intentId, onBroadcast: pendingSend.onBroadcast }
+                {
+                    kind: 'FIAT_OFFRAMP',
+                    fundsIntentId: data.intentId,
+                    onBroadcast: (broadcast) => {
+                        keysUsedUp.current += 1
+                        pendingSend.onBroadcast(broadcast)
+                    },
+                }
             )
 
             if (receipt !== null && isTxReverted(receipt)) {

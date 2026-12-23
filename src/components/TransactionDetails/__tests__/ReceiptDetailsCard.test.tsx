@@ -104,6 +104,19 @@ describe("ReceiptDetailsCard — deposit into the user's bank details", () => {
         expect(screen.queryByText('Estimate conversion')).not.toBeInTheDocument()
     })
 
+    // TASK-25496: the later deposit's receipt states this money, at that deposit's rate
+    it('states no conversion for a small deposit added to the next one', () => {
+        const added = vaDeposit(
+            { amount: 0.47, currency: { code: 'EUR', amount: '0.40' } },
+            { depositKind: 'added_to_next_deposit', receipt: undefined }
+        )
+        renderWithIntl(<Card transaction={added} />)
+        expect(screen.getByText('Completed')).toBeInTheDocument()
+        expect(screen.queryByText('Converted')).not.toBeInTheDocument()
+        expect(screen.queryByText('Estimate conversion')).not.toBeInTheDocument()
+        expect(screen.queryByText(/USD/)).not.toBeInTheDocument()
+    })
+
     // a completed Pix deposit: R$10 in, 1.76 USDC out, the rate in reais per dollar
     it('keeps a completed Pix deposit as converted, with its rate line', () => {
         const pix = vaDeposit(
@@ -156,6 +169,27 @@ describe("ReceiptDetailsCard — deposit into the user's bank details", () => {
         expect(screen.getByText('≈ EUR 21.33')).toBeInTheDocument()
         expect(screen.getByText('Exchange rate')).toBeInTheDocument()
         expect(screen.queryByText('Converted')).not.toBeInTheDocument()
+    })
+})
+
+describe('ReceiptDetailsCard — a deposit the bank sent back (TASK-25464)', () => {
+    const returned = vaDeposit(
+        { status: 'refunded', actionLabelKey: 'type.returnedToSender' },
+        { returnReference: 'TEST-RETURN-REF-0123456789' }
+    )
+
+    it('prints the return reference whole and copies it', async () => {
+        renderWithIntl(<Card transaction={returned} />)
+        expect(screen.getByText('Return reference')).toBeInTheDocument()
+        const value = screen.getByText('TEST-RETURN-REF-0123456789')
+        expect(value.closest('.ds-data-row-copyable-value')).toBeNull()
+        fireEvent.click(value.parentElement!.querySelector('button')!)
+        await waitFor(() => expect(mockCopy).toHaveBeenCalledWith('TEST-RETURN-REF-0123456789'))
+    })
+
+    it('a shared receipt never shows it', () => {
+        renderWithIntl(<Card transaction={returned} isPublic />)
+        expect(screen.queryByText('Return reference')).not.toBeInTheDocument()
     })
 })
 

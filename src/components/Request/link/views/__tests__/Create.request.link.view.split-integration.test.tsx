@@ -1,7 +1,8 @@
 /**
  * CreateRequestLinkView with the real hook and the real AmountInput: the slider,
  * the amount field, the line below and the url state agree through every edit
- * (TASK-25900). Only the wallet, the session and the network are mocked.
+ * (TASK-25900). Only the wallet, the session and the network are mocked, and the
+ * currency sheet is a button.
  */
 import { IntlWrapper } from '@/test-utils/intl'
 import { act, fireEvent, render, screen } from '@testing-library/react'
@@ -16,7 +17,15 @@ jest.mock('@/hooks/useGetDeviceType', () => ({
     DeviceType: { IOS: 'ios', ANDROID: 'android', WEB: 'web' },
     useDeviceType: () => ({ deviceType: 'ios' }),
 }))
-jest.mock('@/hooks/useExchangeRate', () => ({ useExchangeRate: () => ({ exchangeRate: 0 }) }))
+let mockExchangeRate = 0
+jest.mock('@/hooks/useExchangeRate', () => ({ useExchangeRate: () => ({ exchangeRate: mockExchangeRate }) }))
+jest.mock('../RequestCurrencyPicker', () => ({
+    RequestCurrencyPicker: ({ onChange }: { onChange: (currency: string) => void }) => (
+        <button type="button" onClick={() => onChange('COP')}>
+            pick COP
+        </button>
+    ),
+}))
 jest.mock('@/components/0_Bruddle/Toast', () => ({ useToast: () => ({ success: jest.fn(), error: jest.fn() }) }))
 jest.mock('@/hooks/wallet/useWallet', () => ({ useWallet: () => ({ address: '0xrecipient', isConnected: true }) }))
 jest.mock('@/hooks/useNotifications', () => ({ offerPushPrompt: jest.fn() }))
@@ -33,7 +42,7 @@ jest.mock('@/context/loadingStates.context', () => ({
 }))
 jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ invalidateQueries: jest.fn() }) }))
 const mockCreate = jest.fn()
-jest.mock('@/services/requests', () => ({ requestsApi: { create: () => mockCreate() } }))
+jest.mock('@/services/requests', () => ({ requestsApi: { create: (body: unknown) => mockCreate(body) } }))
 jest.mock('@/constants/zerodev.consts', () => ({
     PEANUT_WALLET_CHAIN: { id: 42161 },
     PEANUT_WALLET_TOKEN: '0xusdc',
@@ -70,6 +79,11 @@ const renderView = (searchParams: string) => {
         </Url>
     )
 }
+
+beforeEach(() => {
+    mockExchangeRate = 0
+    mockCreate.mockReset()
+})
 
 it('opens at 2 people with a mark at each stop', () => {
     renderView('?bill=30')
@@ -141,4 +155,48 @@ it('a request that is no split has no slider', () => {
     renderView('?amount=30')
     expect(field()).toHaveValue('30')
     expect(screen.queryByRole('slider')).not.toBeInTheDocument()
+})
+
+// TASK-25632: the field kept "12,34" in pesos and the create sent it, which the API refuses
+it('a dollar amount switched to COP shows and sends whole pesos', async () => {
+    mockExchangeRate = 4000
+    mockCreate.mockReturnValue(new Promise(() => {}))
+    renderView('?amount=12.34')
+    fireEvent.click(screen.getByRole('button', { name: 'pick COP' }))
+    expect(field()).toHaveValue('13')
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Create request' }))
+    })
+    expect(mockCreate.mock.calls[0][0].requestedAmount).toEqual({ amount: '13', currency: 'COP' })
+})
+
+// each key sends the field's own text plus one character, as a phone does; the field keeps the focus
+it.each([
+    ['50000,50', '50000', '50.000'],
+    ['50000.50', '50000', '50.000'],
+    ['50.000', '50000', '50.000'],
+])('pesos typed as "%s" create a request for %s', async (keys, amount, shown) => {
+    mockExchangeRate = 4000
+    mockCreate.mockReturnValue(new Promise(() => {}))
+    renderView('?currency=COP')
+    for (const key of keys) type(field().value + key)
+    await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Create request' }))
+    })
+    expect(mockCreate.mock.calls[0][0].requestedAmount).toEqual({ amount, currency: 'COP' })
+    expect(field()).toHaveValue(shown)
+})
+
+it.each([
+    ['?amount=12.34&currency=COP', '13'],
+    // under a cent over 1500: the cut to 2 decimals must not come before the rounding
+    ['?amount=1500.001&currency=COP', '1.501'],
+    ['?amount=1500.001&currency=EUR', '1500'],
+    // a peso amount is usually in the thousands, and the dot groups them
+    ['?amount=50000.5&currency=COP', '50.001'],
+    ['?amount=1500', '1500'],
+])('a link with %s fills the field with %s', (search, shown) => {
+    mockExchangeRate = 4000
+    renderView(search)
+    expect(field()).toHaveValue(shown)
 })

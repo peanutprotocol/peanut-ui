@@ -190,6 +190,17 @@ describe('payment reference row (bank withdrawals)', () => {
     })
 })
 
+describe('return reference row (deposits a bank sent back)', () => {
+    const returned = (returnReference?: string): TransactionDetails =>
+        withDrawer({ status: 'refunded', direction: 'bank_deposit' }, { kind: 'ONRAMP', returnReference })
+
+    it('shows only to the owner, and only once the API sends a reference', () => {
+        expect(renderConfig(returned('TEST-RETURN-REF')).returnReference).toBe(true)
+        expect(renderConfig(returned()).returnReference).toBe(false)
+        expect(renderConfig(returned('TEST-RETURN-REF'), true).returnReference).toBe(false)
+    })
+})
+
 describe('date rows — Created plus one status row', () => {
     const dated = (overrides: Record<string, unknown>) =>
         withDrawer({ createdAt: '2026-05-01T10:00:00.000Z', ...overrides }, { kind: 'OFFRAMP' })

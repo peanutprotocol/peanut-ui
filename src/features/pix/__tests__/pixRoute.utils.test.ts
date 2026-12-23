@@ -17,7 +17,7 @@ import {
 } from '../pixRoute.utils'
 import { pixDepositCodeUrl } from '../pix.routes'
 import type { CapabilityRoute, FeatureReport, FeatureReportEntry } from '@/types/capabilities'
-import { LOCAL_SERVED_ELSEWHERE_REASON } from '@/features/kyc-features/report'
+import { LOCAL_SERVED_ELSEWHERE_REASON, statusWord } from '@/features/kyc-features/report'
 import { DEMO_USER } from '@/constants/demo-data'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import { isAddressStepGate } from '@/features/deposit-accounts/addressStep'
@@ -228,6 +228,19 @@ describe('the BRL account from the Pix route', () => {
         expect(
             pixRouteReportEntry(route({ state: 'refused', reason: { code: 'provider_rejected', userMessage: '' } }))
         ).toEqual({ state: 'refused', reason: 'provider_rejected' })
+    })
+
+    // TASK-25440: only the residence refusal means "not offered"; every other one stays a refusal
+    it.each([
+        ['residence_not_served', 'not_available'],
+        ['provider_rejected', 'not_approved'],
+        ['provider_setup_failed', 'not_approved'],
+        ['provider_unavailable', 'not_approved'],
+        ['rollout_closed', 'not_approved'],
+        ['method_not_served', 'not_approved'],
+    ])('reads a route refused with %s as %s', (code, word) => {
+        const entry = pixRouteReportEntry(route({ state: 'refused', reason: { code, userMessage: '' } }))
+        expect(statusWord(entry)).toBe(word)
     })
 
     it('lays the deposit route over the BRL account only, and only when the API sends one', () => {

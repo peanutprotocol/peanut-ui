@@ -119,6 +119,15 @@ describe('the BRL row reads the Pix route', () => {
         }
     )
 
+    // TASK-25440: nobody refused a user whose residence the route does not serve
+    it.each([
+        ['residence_not_served', 'not_available'],
+        ['provider_setup_failed', 'not_approved'],
+    ])('reads a route refused with %s as %s on the row', (code, word) => {
+        mockCapabilities.routes = [pixRoute({ provider: null, state: 'refused', reason: { code, userMessage: '' } })]
+        expect(brl()).toMatchObject({ word, chip: 'notAvailable', unavailableBecause: 'pix-route' })
+    })
+
     // Aleks, 2026-11-12: a route on Avenia puts Pix first in Home's Add money drawer, so the bank lists
     // must not repeat it; the route's entry still feeds the BRL entry
     it('drops the row for a route on Avenia, where the refused local account alone reads closed', () => {

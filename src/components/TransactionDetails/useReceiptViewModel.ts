@@ -220,8 +220,13 @@ export function useReceiptViewModel(
 
         // Conversion: one row for one conversion. A settled one folds the
         // rate into the "Converted" row; a pending one keeps the estimate
-        // and the rate as two rows that say different things.
-        const showsConversion = !!receiptConvertedAmount(transaction) && transaction.status !== 'cancelled'
+        // and the rate as two rows that say different things. A small deposit
+        // added to the next one was converted inside that one, so its own USD
+        // amount is only today's estimate and is never stated (TASK-25496).
+        const showsConversion =
+            !!receiptConvertedAmount(transaction) &&
+            transaction.status !== 'cancelled' &&
+            transaction.extraDataForDrawer?.depositKind !== 'added_to_next_deposit'
         const foldsRateIntoConversion = showsConversion && isSettledConversion(transaction)
 
         // A failed, cancelled or refunded transfer delivered nothing, so it
@@ -304,6 +309,8 @@ export function useReceiptViewModel(
             // this same component tree, so the gate is repeated here rather
             // than resting on one side alone.
             paymentReference: !!(!isPublic && transaction.extraDataForDrawer?.paymentReference),
+            // The payer's bank finds the returned payment by it. Owner-only, as above.
+            returnReference: !!(!isPublic && transaction.extraDataForDrawer?.returnReference),
             depositInstructions: !!(
                 (isOnrampEntry(transaction) ||
                     (isPendingBankRequest &&
@@ -359,6 +366,8 @@ export function useReceiptViewModel(
             // a verification deposit only confirms an account elsewhere: no
             // PDF, no share and no public link (TASK-23245)
             transaction.extraDataForDrawer?.depositKind !== 'verification' &&
+            // the receipt of the later deposit already states this money
+            transaction.extraDataForDrawer?.depositKind !== 'added_to_next_deposit' &&
             // no document affordance where the document cannot be fetched
             hasResolvableReceiptDocument(transaction),
         [transaction, isPendingSentLink, isPendingRequester, isPendingRequestee]

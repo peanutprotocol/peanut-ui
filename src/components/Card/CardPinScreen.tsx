@@ -166,7 +166,7 @@ const CardPinScreen: FC<Props> = ({ cardId, onPrev }) => {
                     />
                 </ListGroup>
                 {error && <Callout priority="error">{error}</Callout>}
-                <Callout priority="info">{t('hiddenNote')}</Callout>
+                {!pin && <Callout priority="info">{t('hiddenNote')}</Callout>}
             </div>
         </PageStack>
     )

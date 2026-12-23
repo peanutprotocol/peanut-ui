@@ -64,6 +64,7 @@ interface QrResultModalProps {
     qrType: EQrType | undefined
     redirectTo: string | undefined
     onClose: () => void
+    onScanAgain: () => void
 }
 
 interface QrResultModalContent {
@@ -74,7 +75,7 @@ interface QrResultModalContent {
     tertiaryCta?: ActionModalTertiaryCta
 }
 
-function QrResultModal({ visible, modalContent, qrType, redirectTo, onClose }: QrResultModalProps) {
+function QrResultModal({ visible, modalContent, qrType, redirectTo, onClose, onScanAgain }: QrResultModalProps) {
     const t = useTranslations('global')
     const tCommon = useTranslations('common')
     const toast = useToast()
@@ -109,7 +110,9 @@ function QrResultModal({ visible, modalContent, qrType, redirectTo, onClose }: Q
         tone: 'error',
         title: t('qrScannerOverlay.titleUnrecognized'),
         description: t('qrScannerOverlay.unrecognized'),
-        ctas: [{ text: t('qrScannerOverlay.okay'), shadowSize: '4', onClick: onClose }],
+        // the message closed the scanner; a button reopens it, never a timer: a camera still on the code would loop
+        ctas: [{ text: tCommon('tryAgain'), shadowSize: '4', onClick: onScanAgain }],
+        tertiaryCta: { text: tCommon('close'), onClick: onClose },
     }
     const openExternal = async () => {
         if (externalUrl) {
@@ -537,6 +540,10 @@ export default function QRScannerOverlay() {
                 qrType={qrType}
                 redirectTo={redirectTo}
                 onClose={() => setIsModalOpen(false)}
+                onScanAgain={() => {
+                    setIsModalOpen(false)
+                    setIsQRScannerOpen(true)
+                }}
             />
 
             {isQRScannerOpen && (

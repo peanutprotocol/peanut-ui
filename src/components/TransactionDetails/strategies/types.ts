@@ -8,6 +8,7 @@
 // no mutable state. Tests import them directly.
 
 import {
+    type RefundedPayment,
     type TransactionDirection,
     type TransactionType as TransactionCardType,
 } from '@/components/TransactionDetails/transaction-types'
@@ -43,6 +44,8 @@ export interface TransactionStrategyOutput {
      * `isPeerActuallyUser` turns out false.
      */
     peer?: Person | null
+    /** Refunds only. Unset when the data does not say what was refunded. */
+    refundOf?: RefundedPayment
     /** Optional override; most strategies leave status mapping to the global mapper. */
     uiStatus?: IconStatusType
 }

@@ -251,13 +251,7 @@ export default function ContactsView({ onPrev }: { onPrev: () => void }) {
                                     iconColor="red"
                                     description={t('contacts.errorDescription')}
                                     cta={
-                                        <Button
-                                            shadowSize="4"
-                                            onClick={() => refetch()}
-                                            className="mt-4"
-                                            icon="retry"
-                                            iconSize={12}
-                                        >
+                                        <Button shadowSize="4" onClick={() => refetch()} className="mt-4" icon="retry">
                                             {tCommon('retry')}
                                         </Button>
                                     }

@@ -553,6 +553,8 @@ const SENSITIVE_KEYS = new Set([
     'maidenname',
     'customerfirstname',
     'customerlastname',
+    'accountownername',
+    'businessname',
     'nombre',
     'apellido',
     // PII — address. NOTE: `address` alone is NOT here — onchain addresses
@@ -643,17 +645,27 @@ function isSumsubCrumb(crumb: { category?: string; message?: string; data?: unkn
 }
 
 /**
- * Clean sensitive headers, extras, request data, and breadcrumbs from events
- * before they leave the browser.
+ * Remove the request's credentials. The SDK attaches the cookies twice, parsed in
+ * `request.cookies` and raw in the `cookie` header, to errors and transactions alike.
  */
-export function cleanSensitiveHeaders(event: ErrorEvent): void {
-    if (event.request?.headers) {
+function redactRequestCredentials(event: { request?: ErrorEvent['request'] }): void {
+    if (!event.request) return
+    delete event.request.cookies
+    if (event.request.headers) {
         for (const key of Object.keys(event.request.headers)) {
             if (SENSITIVE_HEADERS.includes(key.toLowerCase())) {
                 event.request.headers[key] = '[REDACTED]'
             }
         }
     }
+}
+
+/**
+ * Clean sensitive headers, cookies, extras, request data, and breadcrumbs from events
+ * before they leave the browser.
+ */
+export function cleanSensitiveHeaders(event: ErrorEvent): void {
+    redactRequestCredentials(event)
     if (event.request?.data) {
         event.request.data = scrubObject(event.request.data)
     }
@@ -684,10 +696,11 @@ export function cleanSensitiveHeaders(event: ErrorEvent): void {
 }
 
 /**
- * QR payloads, send-link secrets and ad click IDs out of a Sentry event or transaction:
- * the request URL, breadcrumbs (navigation, fetch), messages and exception values.
+ * Cookies, credential headers, QR payloads, send-link secrets and ad click IDs out of a Sentry
+ * event or transaction: the request, breadcrumbs (navigation, fetch), messages and exception values.
  */
-export function redactSentryTelemetry<T>(event: T): T {
+export function redactSentryTelemetry<T extends { request?: ErrorEvent['request'] }>(event: T): T {
+    redactRequestCredentials(event)
     return redactAdClickIds(redactLinkSecrets(redactQrTelemetry(event)))
 }
 

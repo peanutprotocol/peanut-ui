@@ -352,6 +352,16 @@ export function ReceiptDetailsCard({
                     />
                 )}
 
+                {/* whole: the sender's bank finds the returned deposit by it */}
+                {rowVisibilityConfig.returnReference && (
+                    <DataRow
+                        label={t('rows.returnReference')}
+                        value={transaction.extraDataForDrawer!.returnReference}
+                        allowCopy
+                        wrapValue
+                    />
+                )}
+
                 {/* whole: the payee's bank finds the payment by it */}
                 {rowVisibilityConfig.pixTransactionId && pixPayoutRows?.endToEndId && (
                     <DataRow label={t('rows.pixTransactionId')} value={pixPayoutRows.endToEndId} allowCopy wrapValue />

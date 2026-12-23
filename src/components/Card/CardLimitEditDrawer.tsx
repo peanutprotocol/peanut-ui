@@ -71,7 +71,8 @@ const CardLimitEditDrawer: FC<Props> = ({ cardId, frequency, label, initialAmoun
             !Number.isFinite(dollars) ||
             amountCents < 1 ||
             amountCents > MAX_CARD_LIMIT_CENTS ||
-            Math.abs(dollars * 100 - amountCents) > 0.000001
+            // no third decimal, however small: rounding it away saves another number than the typed one
+            !/^\d*(\.\d{0,2}0*)?$/.test(value)
         ) {
             setValidationError(
                 t('invalidAmount', {
@@ -135,7 +136,10 @@ const CardLimitEditDrawer: FC<Props> = ({ cardId, frequency, label, initialAmoun
                                 type="number"
                                 inputMode="decimal"
                                 value={value}
-                                onChange={(e) => setValue(e.target.value)}
+                                onChange={(e) => {
+                                    setValue(e.target.value)
+                                    setValidationError(null)
+                                }}
                                 leftContent={<span className="text-foreground-secondary">$</span>}
                                 min={0.01}
                                 max={MAX_CARD_LIMIT_CENTS / 100}

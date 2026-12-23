@@ -3409,6 +3409,11 @@ const SEND_LINK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
             ],
         }
     ),
+    'send-link-add-money-ars': sendLinkAddMoney(
+        'Send a $10 link with $3.20 spendable: tap Add $6.80, pick the ARS account, go back. The link is still $10.',
+        ARS_TOP_UP_RESIDENT,
+        {}
+    ),
     'send-link-add-money-funded': sendLinkAddMoney(
         'Send a $10 link with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Create link turns on, not created (wait ~15 s).',
         CARD_US_USER,
@@ -3437,6 +3442,13 @@ const QR_ADD_MONEY_LOCK = {
         paymentAgainstAmount: '10',
         paymentPrice: '5.5',
     },
+}
+/** An Argentine user who may pay by Pix: the drawer's bank way is the peso top-up page. */
+const PESO_ADD_MONEY_USER = {
+    ...ARS_TOP_UP_RESIDENT,
+    identityVerification: { status: 'verified' },
+    depositAccounts: { enabled: true },
+    capabilities: { ...MANTECA_AR_CAPABILITIES, routes: [PIX_PAY_READY_ROUTE] },
 }
 const qrAddMoney = (
     about: string,
@@ -3514,6 +3526,23 @@ const QR_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     '[data-testid="qr-pay-repeat-confirm"]'
                 ),
             ],
+        }
+    ),
+    // TASK-26213: the ARS row leaves for the peso top-up page, whose own ?amount= is the gap in dollars
+    'qr-pay-add-money-ars': qrAddMoney(
+        'Pay an open-amount Pix code with $3.20 spendable: type an amount, tap Add, pick the ARS account, go back. The payment never shows the top-up amount.',
+        {},
+        {
+            responses: {
+                'GET /users/me': PESO_ADD_MONEY_USER,
+                'GET /manteca/prices': { effectiveBuy: '5.5', effectiveSell: '5.5' },
+                'POST /manteca/qr-payment/init': {
+                    ...QR_ADD_MONEY_LOCK['POST /manteca/qr-payment/init'],
+                    code: '',
+                    paymentAssetAmount: '',
+                    paymentAgainstAmount: '',
+                },
+            },
         }
     ),
     'qr-pay-add-money-funded': qrAddMoney(
@@ -5994,6 +6023,26 @@ export const FIXTURES: Record<string, Fixture> = {
     'withdraw-bank-form': {
         route: '/withdraw/spain?step=form',
         about: 'Bridge bank-account form for Spain — Field label/error chrome.',
+        views: [
+            {
+                id: 'withdraw-bank-form-company',
+                name: 'Bank form: the account belongs to a company',
+                flow: 'Withdraw',
+                route: '/withdraw/spain?step=form',
+                actions: [{ clickSelector: '[role="tab"][id$="-trigger-company"]' }],
+                expectSelector: '[role="tab"][id$="-trigger-company"][data-state="active"]',
+            },
+        ],
+        responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] } },
+    },
+    // TASK-24177: the one bank corridor that pays people only.
+    'withdraw-bank-form-colombia': {
+        route: '/withdraw/colombia?step=form',
+        about: 'Bank form for Colombia: no Person or Company choice, and the name field says why.',
+        capture: {
+            actions: [{ reveal: '#bank-accountOwnerName' }],
+            expectSelector: '#bank-accountOwnerName',
+        },
         responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] } },
     },
     // TASK-23054: the bank currency list, titled by currency code alone.
@@ -6007,6 +6056,27 @@ export const FIXTURES: Record<string, Fixture> = {
     'withdraw-bank-form-us-abroad': {
         route: '/withdraw/usa?step=form',
         about: 'US bank form for a Portuguese resident: country Portugal, address filled in, no state.',
+        views: [
+            {
+                id: 'withdraw-bank-form-us-company-name-long',
+                name: 'US bank form: a company name over 35 characters',
+                flow: 'Withdraw',
+                route: '/withdraw/usa?step=form',
+                actions: [
+                    { clickSelector: '[role="tab"][id$="-trigger-company"]' },
+                    {
+                        fill: {
+                            selector: '#bank-accountOwnerName',
+                            value: 'Acme International Holdings and Trading',
+                        },
+                    },
+                    // the field shows its error once the user leaves it
+                    { clickSelector: '#bank-street' },
+                    { reveal: '#bank-accountOwnerName' },
+                ],
+                expectSelector: '#bank-accountOwnerName',
+            },
+        ],
         responses: {
             'GET /users/me': {
                 accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS],
@@ -7389,13 +7459,58 @@ export const FIXTURES: Record<string, Fixture> = {
                 ...EXPIRED_ARS_DEPOSIT_ENTRY,
                 uuid: id,
                 status: 'REFUNDED',
-                extraData: { kind: 'ONRAMP', provider: 'BRIDGE', usdAmount: '10', returnReason: { code: reason } },
+                extraData: {
+                    kind: 'ONRAMP',
+                    provider: 'BRIDGE',
+                    usdAmount: '10',
+                    returnReason: { code: reason },
+                    returnReference: 'FIXTURE-RETURN-000123',
+                    returnedAt: '2026-09-02T15:04:00.000Z',
+                },
             }
             return [
                 `history-returned-deposit-${reason.replaceAll('_', '-')}`,
                 {
                     route: `/history?tx=${id}`,
                     about: `Returned deposit receipt: ${reason.replaceAll('_', ' ')} reason.`,
+                    responses: {
+                        'GET /users/history': { entries: [entry], hasMore: false },
+                        [`GET /history/${id}`]: entry,
+                    },
+                },
+            ]
+        })
+    ),
+    ...Object.fromEntries(
+        (
+            [
+                ['below_minimum', 'FUNDS_RECEIVED', 'still held, with the next deposit it waits for'],
+                ['added_to_next_deposit', 'CANCELED', 'Completed, added with the next deposit'],
+            ] as const
+        ).map(([depositKind, status, about]) => {
+            const id = `fixture-small-deposit-${depositKind.replaceAll('_', '-')}`
+            const entry = {
+                ...PENDING_EUR_DEPOSIT_ENTRY,
+                uuid: id,
+                status,
+                amount: '0.40',
+                ...(status === 'CANCELED' && { cancelledAt: new Date('2026-09-04T09:30:00.000Z') }),
+                currency: { amount: '0.40', code: 'EUR' },
+                extraData: {
+                    kind: 'ONRAMP',
+                    provider: 'BRIDGE',
+                    usdAmount: '0.40',
+                    depositKind,
+                    depositAmount: '0.40',
+                    depositCurrency: 'EUR',
+                    minimumAmount: '1',
+                },
+            }
+            return [
+                `history-small-deposit-${depositKind.replaceAll('_', '-')}`,
+                {
+                    route: `/history?tx=${id}`,
+                    about: `Receipt of a EUR deposit under the minimum: ${about}.`,
                     responses: {
                         'GET /users/history': { entries: [entry], hasMore: false },
                         [`GET /history/${id}`]: entry,
