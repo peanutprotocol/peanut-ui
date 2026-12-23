@@ -4,9 +4,10 @@ import type { BadgeArtKey } from './types'
 
 /*
  * Badge art for the badge card (I4). The API serves it at /badges/art/<file>;
- * the card carries only the file name, so the image route can ask no other
- * host. Satori draws only SVG and PNG: a badge without such a file keeps the
- * plain invite card.
+ * the card carries only the file name, so a link cannot choose the host. The
+ * API redirects to its art bucket, so the fetch must follow redirects. Satori
+ * draws only SVG and PNG: a badge without such a file keeps the plain invite
+ * card.
  */
 
 const ART_ROUTE = `${PEANUT_API_URL}/badges/art/`
