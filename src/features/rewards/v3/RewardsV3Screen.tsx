@@ -94,9 +94,6 @@ export function RewardsV3Screen() {
     const lastSeason = earnedLastSeasonRow(data)
     const empty = rewardsEmpty(data)
     const spendUsd = rewardsSpendUsd(data)
-    // before the user's cutover the history has no rows, so the earned row takes no tap and shows no chevron.
-    // a moved balance is no row of its own but it is in "Earned last season", so any reward opens the history
-    const openHistory = data.rewards.length > 0 || data.paybacks.length > 0 ? () => setHistoryOpen(true) : undefined
     // a friend row names a next step only while money is on for this user, like a stopped offer otherwise
     const noSteps = offerStopped || !offerLive
     const configured = referralOfferValues()
@@ -122,6 +119,14 @@ export function RewardsV3Screen() {
         else setInviteOpen(true)
     }
     const season = !noSteps && eligibleCountry ? data.season : null
+    // If the user chooses another sheet while the invite link is waiting, a late switch response must
+    // neither open a share modal behind that sheet nor change the screen underneath it.
+    const openDetails = (open: () => void) => {
+        if (inviteView && awaitingOffer) void setInviteView(null, { history: 'replace' })
+        open()
+    }
+    const openHistory =
+        data.rewards.length > 0 || data.paybacks.length > 0 ? () => openDetails(() => setHistoryOpen(true)) : undefined
     const showEarnedRow =
         !empty &&
         showMoney &&
@@ -163,7 +168,7 @@ export function RewardsV3Screen() {
                             <RewardsInfoButton
                                 label={inviting ? t('inviteHowTitle') : t('howTitle')}
                                 testId="rewards-how-it-works-link"
-                                onClick={() => setHowItWorksOpen(true)}
+                                onClick={() => openDetails(() => setHowItWorksOpen(true))}
                             />
                         )
                     }
@@ -269,7 +274,7 @@ export function RewardsV3Screen() {
                                 seasonId={data.season?.id}
                                 showMoney={showMoney}
                                 offerStopped={noSteps}
-                                onSelect={setFriend}
+                                onSelect={(selected) => openDetails(() => setFriend(selected))}
                             />
                         </Section>
                     )}

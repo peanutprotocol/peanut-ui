@@ -6,7 +6,7 @@
  */
 import type { ReactNode } from 'react'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ToastProvider } from '@/components/0_Bruddle/Toast'
 import { REFERRAL_V3_REWARD_LIFE_MONTHS, REFERRAL_V3_UNLOCK_WAIT_DAYS } from '@/constants/referral-v3.consts'
@@ -102,15 +102,18 @@ const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStar
 function renderWith(data: RewardsResponse, Screen: () => ReactNode, searchParams = '') {
     mockRewards = data
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    renderWithIntl(
+    const onUrlUpdate = jest.fn()
+    const tree = () => (
         <ToastProvider>
             <QueryClientProvider client={client}>
-                <NuqsTestingAdapter searchParams={searchParams}>
+                <NuqsTestingAdapter hasMemory searchParams={searchParams} onUrlUpdate={onUrlUpdate}>
                     <Screen />
                 </NuqsTestingAdapter>
             </QueryClientProvider>
         </ToastProvider>
     )
+    const { rerender } = renderWithIntl(tree())
+    return { refresh: () => rerender(tree()), onUrlUpdate }
 }
 
 async function renderScreen(data: RewardsResponse) {
@@ -278,6 +281,24 @@ describe('the balance card', () => {
             fireEvent.click(within(card).getByRole('button', { name: 'Invite friends' }))
             fireEvent.click(await screen.findByRole('button', { name: 'Plain invitation' }))
             expect(mockBack).toHaveBeenCalledTimes(1)
+        })
+
+        it.each([false, true])('keeps history on top when a pending invite resolves to %s', async (live) => {
+            mockOfferLive = false
+            mockSwitchesAnswered = false
+            const { refresh, onUrlUpdate } = renderWith(REWARDS_SCREEN_DEFAULT, RewardsV3Screen, '?invite=true')
+            fireEvent.click(await screen.findByTestId('rewards-earned'))
+            expect(screen.getByTestId('rewards-history-sheet')).toBeInTheDocument()
+
+            await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled())
+            expect(onUrlUpdate.mock.calls[0][0].searchParams.has('invite')).toBe(false)
+            mockSwitchesAnswered = true
+            mockOfferLive = live
+            refresh()
+            expect(screen.getByTestId('rewards-history-sheet')).toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: 'Plain invitation' })).not.toBeInTheDocument()
+            expect(screen.queryByTestId('rewards-offer')).not.toBeInTheDocument()
+            expect(screen.getByTestId('rewards-earned')).toBeInTheDocument()
         })
 
         it('opens the plain invitation once the switch has answered off', async () => {
