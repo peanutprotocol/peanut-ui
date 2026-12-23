@@ -1,29 +1,29 @@
 import { JustaName } from '@justaname.id/sdk'
 import { rpcUrls } from '@/constants/general.consts'
+import { lookupPrimaryNameOnChain } from '@/utils/ens-onchain.utils'
 import { mainnet } from 'viem/chains'
 
-/** The SDK takes one RPC URL, so a failed lookup asks the next public RPC. */
-async function getPrimaryName(address: string, siteUrl: string, ensDomain: string) {
-    let lastError: unknown
-    for (const providerUrl of rpcUrls[mainnet.id]) {
-        try {
-            const justAName = JustaName.init({
-                networks: [{ chainId: mainnet.id, providerUrl }],
-                ensDomains: [
-                    {
-                        chainId: mainnet.id,
-                        ensDomain,
-                        apiKey: process.env.JUSTANAME_API_KEY || '', // i dont even have an API key but it works haha @facu
-                    },
-                ],
-                config: { domain: 'peanut.me', origin: siteUrl },
-            })
-            return await justAName.subnames.getPrimaryNameByAddress({ address })
-        } catch (error) {
-            lastError = error
-        }
+/**
+ * JustaName's service answers the name and never asks `providerUrl`. When the
+ * service fails, the chain itself answers, through the public RPCs.
+ */
+async function getPrimaryName(address: string, siteUrl: string, ensDomain: string): Promise<string> {
+    try {
+        const justAName = JustaName.init({
+            networks: [{ chainId: mainnet.id, providerUrl: rpcUrls[mainnet.id][0] }],
+            ensDomains: [
+                {
+                    chainId: mainnet.id,
+                    ensDomain,
+                    apiKey: process.env.JUSTANAME_API_KEY || '', // i dont even have an API key but it works haha @facu
+                },
+            ],
+            config: { domain: 'peanut.me', origin: siteUrl },
+        })
+        return (await justAName.subnames.getPrimaryNameByAddress({ address }))?.name ?? ''
+    } catch {
+        return lookupPrimaryNameOnChain(address)
     }
-    throw lastError
 }
 
 /**
@@ -41,17 +41,12 @@ export async function resolveAddressToUsername(address: string, siteUrl: string)
             return null
         }
 
-        const ensName = await getPrimaryName(address, siteUrl, ensDomain)
+        const name = await getPrimaryName(address, siteUrl, ensDomain)
+        if (!name) return null
 
-        if (ensName?.name) {
-            // Strip domain to get username
-            const username = ensName.name.endsWith(ensDomain)
-                ? ensName.name.slice(0, -ensDomain.length).replace(/\.$/, '')
-                : ensName.name.replace(/\.$/, '')
-            return username
-        }
-
-        return null
+        // Strip domain to get username
+        const username = name.endsWith(ensDomain) ? name.slice(0, -ensDomain.length) : name
+        return username.replace(/\.$/, '')
     } catch (error) {
         console.error('ENS resolution error:', error)
         return null
