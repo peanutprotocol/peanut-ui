@@ -19,7 +19,7 @@ const betaTester = {
     iconUrl: `${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`,
 }
 
-async function metadataFor(search: Record<string, string>) {
+async function metadataFor(search: Record<string, string | string[]>) {
     const metadata = await generateMetadata({ searchParams: Promise.resolve(search) })
     const [image] = metadata.openGraph?.images as Array<{ url: string }>
     const [twitterImage] = metadata.twitter?.images as Array<{ url: string }>
@@ -72,6 +72,13 @@ describe('invite link preview', () => {
 
         expect(preview.title).toBe('konrad te invita a Peanut')
         expect(preview.spec).toMatchObject({ t: 'invite', locale: 'es-AR', cta: 'Tocá para sumarte' })
+    })
+
+    it('takes the first value of a repeated param, as the page does', async () => {
+        const preview = await metadataFor({ code: ['konrad', 'nita'], badge: ['beta_tester', 'foodie'] })
+
+        expect(mockValidateInviteCode).toHaveBeenCalledWith('konrad')
+        expect(preview.title).toBe('konrad unlocked Beta Tester on Peanut')
     })
 
     it('names nobody for the company code, and draws the app card', async () => {

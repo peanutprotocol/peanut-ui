@@ -67,6 +67,12 @@ describe('loadClaimSubject', () => {
         expect(await loadClaimSubject(QUERY)).toMatchObject({ kind: 'claim', status: cardStatus })
     })
 
+    it('takes the first value of a repeated param, as the page does', async () => {
+        mockFetch.mockResolvedValue(answer(200, PREVIEW))
+        await loadClaimSubject({ c: ['42161', '1'], v: ['v4.4', 'v4.3'], i: ['159', '2'] })
+        expect(mockFetch).toHaveBeenCalledWith('/send-links?c=42161&v=v4.4&i=159', expect.anything())
+    })
+
     it('takes v4.3 when the link has no version, as links made before versions did', async () => {
         mockFetch.mockResolvedValue(answer(200, PREVIEW))
         await loadClaimSubject({ c: '42161', i: '7' })
@@ -129,7 +135,7 @@ describe('loadClaimSubject', () => {
         [{ c: '42161', i: '1;drop' }],
         [{ c: 'abc', i: '1' }],
         [{ c: '42161', i: '1', v: 'v4&x=1' }],
-        [{ c: ['42161', '1'], i: '1' }],
+        [{ c: ['', '42161'], i: '1' }],
     ])('does not ask the API about %p', async (query) => {
         expect(await loadClaimSubject(query)).toEqual({ kind: 'unreadable' })
         expect(mockFetch).not.toHaveBeenCalled()

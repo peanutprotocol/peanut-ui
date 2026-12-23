@@ -14,9 +14,8 @@ export const UNREADABLE: PreviewSubject = { kind: 'unreadable' }
 export const READ_TIMEOUT_MS = 3000
 
 export type Query = string | string[] | undefined
-/** One query value, trimmed; a repeated or empty param is none */
-export const one = (value: Query): string | undefined =>
-    typeof value === 'string' ? value.trim() || undefined : undefined
+/** One query value, trimmed: the first of a repeated param, as searchParams.get gives the page; an empty one is none */
+export const one = (value: Query): string | undefined => (Array.isArray(value) ? value[0] : value)?.trim() || undefined
 
 /** A public GET, parsed to the fields a card prints; null when the read fails or has the wrong shape. Throws on a network failure or timeout. */
 export async function readPublic<T>(route: string, url: string, parse: (body: unknown) => T | null): Promise<T | null> {

@@ -177,6 +177,26 @@ describe('loadRequestSubject', () => {
         })
 
         it.each([
+            ['the first ?id', { id: [REQUEST_ID, CHARGE_ID] }, `/requests/${REQUEST_ID}`],
+            ['the first ?chargeId', { chargeId: [CHARGE_ID, REQUEST_ID] }, `/request-charges/${CHARGE_ID}`],
+            [
+                'a repeated ?id over ?chargeId',
+                { id: [REQUEST_ID, REQUEST_ID], chargeId: CHARGE_ID },
+                `/requests/${REQUEST_ID}`,
+            ],
+            // searchParams.get gives the page '', which it treats as no ?id
+            [
+                '?chargeId when the first ?id is empty',
+                { id: ['', REQUEST_ID], chargeId: CHARGE_ID },
+                `/request-charges/${CHARGE_ID}`,
+            ],
+        ])('reads %s, as the page does', async (_case, query, path) => {
+            answer(404, {})
+            await loadRequestSubject({ segments: ['konrad', '5usdc'], ...query })
+            expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([path])
+        })
+
+        it.each([
             ['an unknown request', () => answer(404, { error: 'Request not found' })],
             ['an unknown status', () => answer(200, { ...REQUEST, status: 'PENDING' })],
             [
@@ -225,6 +245,23 @@ describe('loadRequestSubject', () => {
                 asked: { amount: '25', currency: 'USD' },
                 note: 'Asado del sábado',
                 initiatorLocale: 'pt-BR',
+            })
+        })
+
+        it('asks for no amount on an unpaid open-amount charge, whose amount is the payer’s pick', async () => {
+            answer(200, charge(false, { openAmount: true }))
+            expect(await loadRequestSubject({ chargeId: CHARGE_ID })).toMatchObject({
+                kind: 'request',
+                requester: { name: 'konrad' },
+                asked: undefined,
+            })
+        })
+
+        it('keeps the amount on the receipt of a paid open-amount charge', async () => {
+            answer(200, charge(true, { openAmount: true, settledAmount: '25' }))
+            expect(await loadRequestSubject({ chargeId: CHARGE_ID })).toMatchObject({
+                kind: 'receipt',
+                amount: { amount: '25', currency: 'USD' },
             })
         })
 

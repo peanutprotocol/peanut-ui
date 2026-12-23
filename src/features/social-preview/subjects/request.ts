@@ -131,6 +131,7 @@ const decimal = (value: string): boolean => /^(\d+\.?\d*|\.\d+)$/.test(value) &&
 
 type ChargeRead = Pick<TRequestChargeResponse, 'tokenSymbol' | 'tokenAmount' | 'initiatorLocale'> & {
     settledAmount: string | null
+    openAmount: boolean
     paid: boolean
     paidOn?: string
     payer?: Person
@@ -156,6 +157,7 @@ function parseCharge(body: unknown): ChargeRead | null {
         tokenSymbol: text(body.tokenSymbol) ?? '',
         tokenAmount: text(body.tokenAmount) ?? '',
         settledAmount: text(body.settledAmount),
+        openAmount: body.openAmount === true,
         paid,
         paidOn: (fulfilment && (text(fulfilment.verifiedAt) ?? text(fulfilment.createdAt))) || undefined,
         payer: paid
@@ -200,7 +202,8 @@ async function chargeSubject(uuid: string): Promise<PreviewSubject> {
         kind: 'request',
         status: 'open',
         requester: charge.requester,
-        asked: amount,
+        // the payer picks an open amount, so the requester never asked for it
+        asked: charge.openAmount ? undefined : amount,
         note: charge.note ?? undefined,
         initiatorLocale,
     }
