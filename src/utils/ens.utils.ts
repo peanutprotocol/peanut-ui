@@ -1,7 +1,36 @@
 import { JustaName } from '@justaname.id/sdk'
 import { rpcUrls } from '@/constants/general.consts'
-import { lookupPrimaryNameOnChain } from '@/utils/ens-onchain.utils'
+import { createPublicClient, fallback, http, type Address } from 'viem'
 import { mainnet } from 'viem/chains'
+
+const ON_CHAIN_TIMEOUT_MS = 3_000
+
+/**
+ * The server's own client. `ccipRead: false`: a resolver contract can name any URL to
+ * fetch, and here that request would leave from our server. A name that lives off chain
+ * is then not found. Lookups are independent and short, so a slow RPC holds up one
+ * preview only; the browser's lookup (ens-onchain.utils.ts) queues them instead.
+ */
+let serverEnsClient: ReturnType<typeof createPublicClient> | undefined
+async function lookupOnServer(address: string): Promise<string> {
+    serverEnsClient ??= createPublicClient({
+        chain: mainnet,
+        ccipRead: false,
+        transport: fallback(
+            rpcUrls[mainnet.id].map((url) => http(url, { timeout: ON_CHAIN_TIMEOUT_MS / 2 })),
+            { retryCount: 0 }
+        ),
+    })
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('on-chain ENS lookup timed out')), ON_CHAIN_TIMEOUT_MS)
+    })
+    try {
+        return (await Promise.race([serverEnsClient.getEnsName({ address: address as Address }), deadline])) ?? ''
+    } finally {
+        clearTimeout(timer)
+    }
+}
 
 /**
  * JustaName's service answers the name and never asks `providerUrl`. When the
@@ -22,7 +51,7 @@ async function getPrimaryName(address: string, siteUrl: string, ensDomain: strin
         })
         return (await justAName.subnames.getPrimaryNameByAddress({ address }))?.name ?? ''
     } catch {
-        return lookupPrimaryNameOnChain(address)
+        return lookupOnServer(address)
     }
 }
 
