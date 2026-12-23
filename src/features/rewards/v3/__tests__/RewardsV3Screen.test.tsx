@@ -273,7 +273,11 @@ describe('the balance card', () => {
             const card = await screen.findByTestId('rewards-balance')
             expect(screen.queryByRole('button', { name: 'Plain invitation' })).not.toBeInTheDocument()
             expect(screen.queryByTestId('rewards-next-season')).not.toBeInTheDocument()
-            expect(within(card).getByRole('button', { name: 'Invite friends' })).toBeEnabled()
+            // Even if the request fails, sharing is possible. Dismissal leaves the link so a late answer cannot reopen it.
+            mockBack.mockClear()
+            fireEvent.click(within(card).getByRole('button', { name: 'Invite friends' }))
+            fireEvent.click(await screen.findByRole('button', { name: 'Plain invitation' }))
+            expect(mockBack).toHaveBeenCalledTimes(1)
         })
 
         it('opens the plain invitation once the switch has answered off', async () => {

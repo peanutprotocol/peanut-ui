@@ -335,7 +335,8 @@ export function RewardsV3Screen() {
                     visible
                     onClose={() => {
                         setInviteOpen(false)
-                        if (sharingWithoutOffer) closeInvite()
+                        // Dismissing a manually opened invite also consumes a still-pending deep link.
+                        if (inviteView && !inviting) closeInvite()
                     }}
                     username={user?.user.username ?? ''}
                     source="rewards_page"

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useBalanceVisibility } from '@/features/home/useBalanceVisibility'
 import { useAttention } from '../../AttentionProvider'
 import { FriendOfferDetailsSheet } from './FriendOfferDetailsSheet'
@@ -35,6 +35,7 @@ export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: Frie
     const { state } = useAttention()
     const { isBalanceHidden } = useBalanceVisibility(state.userId ?? undefined)
     const { compactMoney, localCalendarDay } = useRewardsFormat()
+    const statusId = useId()
     const [detailsOpen, setDetailsOpen] = useState(false)
     const { spentUsd, remainingUsd, targetUsd, percent, timing } = friendOfferProgress(offer, nowMs ?? Date.now())
 
@@ -89,7 +90,8 @@ export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: Frie
                     type="button"
                     onClick={openDetails}
                     aria-haspopup="dialog"
-                    className="flex flex-wrap items-center gap-1 rounded-sm pr-6 text-start text-label-l text-foreground-primary after:absolute after:inset-0 after:z-1 focus-visible:outline-[3px] focus-visible:outline-action-focus"
+                    aria-describedby={inProgress ? undefined : statusId}
+                    className="flex flex-wrap items-center gap-1 rounded-sm pr-6 text-start text-label-l text-foreground-primary after:absolute after:inset-0 after:z-1 after:rounded-sm focus-visible:outline-none focus-visible:after:outline-[3px] focus-visible:after:outline-action-focus"
                 >
                     <span>{title}</span>
                     {inProgress ? <Icon name="info" size={20} className="shrink-0" /> : badge}
@@ -97,7 +99,7 @@ export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: Frie
                 {inProgress ? (
                     progress
                 ) : (
-                    <span className="text-body-xs text-foreground-secondary">
+                    <span id={statusId} className="text-body-xs text-foreground-secondary">
                         {locked ? lockedTiming : t('friendOffer.inReviewDesc')}
                     </span>
                 )}

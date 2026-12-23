@@ -160,6 +160,7 @@ describe('FriendOfferCard on Home', () => {
         expect(screen.getByText('$10 reward')).toBeInTheDocument()
         expect(screen.getByText('On the way')).toBeInTheDocument()
         expect(screen.getByText('Ready tomorrow.')).toBeInTheDocument()
+        expect(cardButton('$10 reward')).toHaveAccessibleDescription('Ready tomorrow.')
         expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
         expect(screen.queryByTestId('home-friend-offer-unlocking-tooltip')).not.toBeInTheDocument()
         expect(screen.queryByTestId('icon-info')).not.toBeInTheDocument()
