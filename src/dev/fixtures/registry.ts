@@ -9169,6 +9169,15 @@ const EUR_FEE_SCHEDULE = {
         row.id === 'eur-sepa' ? { ...row, depositPctFee: '0.003' } : row
     ),
 }
+// TASK-26216: 0.5% on dollar withdrawals above the first $1,000 a month, as the API states it once it is on
+const USD_PAYOUT_FEE_SCHEDULE = {
+    ...FALLBACK_FEE_SCHEDULE,
+    bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+        row.id === 'usd-ach-out' || row.id === 'usd-wire-out'
+            ? { ...row, withdrawPctFee: '0.005', withdrawFreeMonthlyUsd: '1000.00' }
+            : row
+    ),
+}
 // €1,000 in, €3 fee, €997 converted at 0.8621 EUR per USD
 const EUR_FEE_DEPOSIT_ENTRY = {
     ...RECEIVED_DEPOSIT_ENTRY,
@@ -9264,6 +9273,19 @@ Object.assign(FIXTURES, {
         about: 'Rates & fees, fees tab, with the EUR deposit fee on: EUR · SEPA splits into in (0.3%) and out (€0).',
         responses: { 'GET /fx/fees': EUR_FEE_SCHEDULE },
         completeResponses: ['GET /fx/fees'],
+    },
+    'profile-exchange-rate-fees-usd-payout-fee': {
+        ...FIXTURES['profile-exchange-rate-fees'],
+        about: 'The Fees tab with the USD payout fee on: 0.5% on ACH and wire, and the note on the free $1,000 a month.',
+        responses: { 'GET /fx/fees': USD_PAYOUT_FEE_SCHEDULE },
+        completeResponses: ['GET /fx/fees'],
+    },
+    'profile-exchange-rate-usd-payout-fee': {
+        ...FIXTURES['profile-exchange-rate'],
+        route: '/profile/exchange-rate?cur=USD&dir=withdraw',
+        about: 'Withdrawing dollars with the payout fee on: type 2000 and the fee is $5, only on what is above $1,000.',
+        responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': USD_PAYOUT_FEE_SCHEDULE },
+        completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
     },
     'profile-exchange-rate-eur-add': {
         ...FIXTURES['profile-exchange-rate'],
