@@ -62,12 +62,15 @@ describe('a wait of over a week', () => {
         expect(screen.queryByText(messages.verification.late.messageUs)).toBeNull()
     })
 
-    it('an under-review row explains the partner review with no time promise', () => {
+    // a review can take days, and people deleted their account to retry it (Dec 19 China wave)
+    it('an under-review row says the review can take days, with no date, and that deleting does not help', () => {
         const underReview: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'under_review' }
         renderDrawer(model([underReview]))
-        expect(screen.getByTestId('verification-accounts-wait')).toHaveTextContent(
-            `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`
+        const wait = screen.getByTestId('verification-accounts-wait')
+        expect(wait).toHaveTextContent(
+            `${messages.verification.drawers.bankReviewing} ${messages.verification.drawers.nothingToDo} ${messages.depositAccounts.gate.reviewDeleteNote}`
         )
+        expect(wait).not.toHaveTextContent(/Jan|Dec|minute/)
     })
 
     it('a late wait says so once and links to support, apart from the limit’s support', () => {
@@ -77,6 +80,41 @@ describe('a wait of over a week', () => {
         fireEvent.click(screen.getByText(messages.verification.late.messageUs))
         expect(onLateWait).toHaveBeenCalled()
         expect(onContactSupport).not.toHaveBeenCalled()
+    })
+})
+
+describe('a transfer in review (Chip, ui#4716)', () => {
+    it('keeps the generic review line, with no bank wording or deletion note', () => {
+        const ars = { corridor: 'BANK_TRANSFER_AR' as const, currency: 'ARS', word: 'under_review' as const }
+        renderDrawer(model([], { transfers: [ars] }))
+        const wait = screen.getByTestId('verification-accounts-wait')
+        expect(wait).toHaveTextContent(
+            `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`
+        )
+        expect(wait).not.toHaveTextContent(messages.depositAccounts.gate.reviewDeleteNote)
+    })
+})
+
+describe('the account limit before Set up (Dec 19 China wave)', () => {
+    const notSetUp: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_set_up', link: 'set-up' }
+
+    it('says how many accounts are left and that a currency cannot be changed later', () => {
+        renderDrawer(model([notSetUp], { slotsLeft: 2 }))
+        expect(screen.getByTestId('verification-accounts-limit')).toHaveTextContent(
+            'You can open 2 bank accounts, and you can’t change their currencies later.'
+        )
+    })
+
+    it('names the last account as one more', () => {
+        renderDrawer(model([notSetUp], { slotsLeft: 1 }))
+        expect(screen.getByTestId('verification-accounts-limit')).toHaveTextContent(
+            'You can open 1 more bank account, and you can’t change its currency later.'
+        )
+    })
+
+    it('says nothing when no account can be set up', () => {
+        renderDrawer(model([notSetUp]))
+        expect(screen.queryByTestId('verification-accounts-limit')).toBeNull()
     })
 })
 
@@ -108,7 +146,7 @@ describe('review, action and refusal states (Release 172)', () => {
         const reviewRow: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'under_review' }
         const { drawer, onOpenWorkingRoute } = renderDrawer(model([reviewRow], { otherWays: true }), 'crypto')
         expect(screen.getByTestId('verification-accounts-wait')).toHaveTextContent(
-            new RegExp(`^${messages.verification.drawers.reviewing}$`)
+            `${messages.verification.drawers.bankReviewing} ${messages.depositAccounts.gate.reviewDeleteNote}`
         )
         expect(drawer).not.toHaveTextContent(messages.verification.drawers.nothingToDo)
         expect(screen.queryByRole('button', { name: messages.common.gotIt })).toBeNull()
@@ -123,7 +161,7 @@ describe('review, action and refusal states (Release 172)', () => {
         const reviewRow: AccountRow = { corridor: 'SEPA_EU', currency: 'EUR', word: 'under_review' }
         const { drawer } = renderDrawer(model([working, reviewRow]), 'crypto')
         expect(drawer).toHaveTextContent(
-            `${messages.verification.drawers.reviewing} ${messages.verification.drawers.nothingToDo}`
+            `${messages.verification.drawers.bankReviewing} ${messages.verification.drawers.nothingToDo}`
         )
         expect(screen.queryByTestId('verification-working-route-cta')).toBeNull()
         expect(screen.queryByText(messages.verification.drawers.otherWays)).toBeNull()

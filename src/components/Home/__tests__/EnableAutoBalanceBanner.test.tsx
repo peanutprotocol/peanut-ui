@@ -23,6 +23,9 @@ import { render as rtlRender, screen, fireEvent, act } from '@testing-library/re
 import { IntlWrapper } from '@/test-utils/intl'
 
 const render = (ui: React.ReactElement) => rtlRender(ui, { wrapper: IntlWrapper })
+
+let mockPathname = '/home'
+jest.mock('next/navigation', () => ({ usePathname: () => mockPathname }))
 import type { GrantSessionKeyError } from '@/hooks/wallet/useGrantSessionKey'
 
 let mockKernelReady = true
@@ -101,6 +104,7 @@ const surfaceProps = {
 } as const
 
 beforeEach(() => {
+    mockPathname = '/home'
     mockKernelReady = true
     jest.clearAllMocks()
     mockLastError = null
@@ -109,6 +113,16 @@ beforeEach(() => {
     mockSpendingPower = null
     mockAccess = { fundingMode: 'legacy', enrollmentAllowed: false }
     resetFundingPromptHoldsForTests()
+})
+
+it.each([
+    ['/home', false],
+    ['/card', true],
+    ['/card/pin/', true],
+])('on %s, "Skip for now" before any attempt: %s', (pathname, shown) => {
+    mockPathname = pathname
+    render(<EnableAutoBalanceBanner {...surfaceProps} />)
+    expect(!!screen.queryByText('Skip for now')).toBe(shown)
 })
 
 describe('EnableAutoBalanceBanner — the funding decision', () => {

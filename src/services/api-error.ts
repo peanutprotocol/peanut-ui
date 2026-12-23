@@ -70,6 +70,8 @@ export const API_ERROR_CODES = {
     MERCHANT_BLOCKED: WireCode.MERCHANT_BLOCKED,
     PIX_RESIDENCE_NOT_SUPPORTED: WireCode.PIX_RESIDENCE_NOT_SUPPORTED,
     MANTECA_TEMPORARILY_UNAVAILABLE: WireCode.MANTECA_TEMPORARILY_UNAVAILABLE,
+    /** The amount is over what is left of the monthly or yearly Manteca limit. */
+    MANTECA_SOURCE_OVER_MONTHLY_CAP: WireCode.MANTECA_SOURCE_OVER_MONTHLY_CAP,
     /** Manteca refused the deposit because the amount requires proof of fund
      *  origin (`BLOCKED_UIF`). Sent with 422 before any money moved; optional
      *  `availableLimit` and `limitCurrency` carry the remaining cap when it

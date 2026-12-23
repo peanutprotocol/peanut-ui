@@ -606,7 +606,7 @@ export function DrawerCryptoDepositView({
                                     extra: usd(cents(ask.askUsd - gapUsd)),
                                 })}
                             </p>
-                            <p className="text-body-s text-foreground-secondary">{tCrypto('belowMinimumLoss')}</p>
+                            <Callout priority="attention">{tCrypto('belowMinimumLoss')}</Callout>
                         </>
                     )}
                 </div>

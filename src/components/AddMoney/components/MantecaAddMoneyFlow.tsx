@@ -8,6 +8,7 @@ import MantecaDepositShareDetails from '@/components/AddMoney/components/Manteca
 import { useMantecaDepositPolling } from '@/components/AddMoney/hooks/useMantecaDepositPolling'
 import { useOpenMantecaDeposit } from '@/components/AddMoney/hooks/useOpenMantecaDeposit'
 import { Callout } from '@/components/0_Bruddle/Callout'
+import { decimalCommaLocale } from '@/utils/amount-notation'
 import { formatAmountNumber } from '@/utils/currency'
 import InputAmountStep from '@/components/AddMoney/components/InputAmountStep'
 import { ProviderFinePrint } from '@/components/Provider/ProviderFinePrint'
@@ -534,6 +535,8 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                         setError(canUpload ? t('manteca.fundOriginAllBlocked') : tErrors('providerRejected'))
                         return
                     }
+                    // with the upload link under it, the message must not send the user to support
+                    const noAmountCopy = canUpload ? t('manteca.fundOriginUpload') : toFriendlyError(error)
                     const limit = apiErrorLimit(error)
                     const limitValue = limit ? parseFiniteNumber(limit.amount) : null
                     // Never show a fallback currency like USDT when the user typed ARS or BRL.
@@ -541,17 +544,35 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                         !!limit && limit.currency.toUpperCase() === selectedCountry.currency.toUpperCase()
                     if (limit && limitValue !== null && matchesDepositCurrency) {
                         if (limitValue <= 0) {
-                            setError(t('manteca.fundOriginLimitReached', { currency: limit.currency }))
+                            setError(
+                                t(
+                                    canUpload
+                                        ? 'manteca.fundOriginLimitReachedUpload'
+                                        : 'manteca.fundOriginLimitReached',
+                                    {
+                                        currency: limit.currency,
+                                    }
+                                )
+                            )
                         } else {
-                            const formatted = formatAmountNumber(limitValue, 2, 2, locale)
+                            // written like the amount field above it: 1.500.000, not 1,500,000
+                            const formatted = formatAmountNumber(
+                                limitValue,
+                                2,
+                                2,
+                                decimalCommaLocale(limit.currency.toUpperCase()) ?? locale
+                            )
                             setError(
                                 formatted !== '—'
-                                    ? t('manteca.fundOriginLimit', { currency: limit.currency, amount: formatted })
-                                    : toFriendlyError(error)
+                                    ? t(canUpload ? 'manteca.fundOriginLimitUpload' : 'manteca.fundOriginLimit', {
+                                          currency: limit.currency,
+                                          amount: formatted,
+                                      })
+                                    : noAmountCopy
                             )
                         }
                     } else {
-                        setError(toFriendlyError(error))
+                        setError(noAmountCopy)
                     }
                     return
                 }
@@ -831,7 +852,10 @@ const MantecaAddMoneyFlow: FC<{ searchParams: Pick<URLSearchParams, 'get'> }> = 
                         // an open order already has its own callout on top, so one callout shows at a time (Kush, 28 Nov)
                         details={
                             residenceGatedCountry &&
-                            !openDeposit && <Callout priority="info">{t('manteca.detailsComeNext')}</Callout>
+                            !openDeposit &&
+                            !limitsValidation.isBlocking && (
+                                <Callout priority="info">{t('manteca.detailsComeNext')}</Callout>
+                            )
                         }
                         providerFinePrint={residenceGatedCountry && <ProviderFinePrint providerId="manteca-ar" />}
                         // The CBU and alias are minted per order and expire, so none can show before the amount.
