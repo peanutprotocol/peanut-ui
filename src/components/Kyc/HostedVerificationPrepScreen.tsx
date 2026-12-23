@@ -102,7 +102,7 @@ export function HostedVerificationPrepScreen({
                 }}
             >
                 <div className="flex flex-col gap-4" data-testid="kyc-prep-checklist">
-                    <StepTimeline rows={rows} doneLabel={tSteps('done')} />
+                    {/* first, because the start button is pinned: under the list the warning sat below the first screen */}
                     {!isSelfie && (
                         <Callout
                             priority="attention"
@@ -115,6 +115,7 @@ export function HostedVerificationPrepScreen({
                             </span>
                         </Callout>
                     )}
+                    <StepTimeline rows={rows} doneLabel={tSteps('done')} />
                     {/* callout carries role="alert" so a screen reader hears launch failures */}
                     {error && (
                         <Callout priority="error" data-testid="hosted-start-error">

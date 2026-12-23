@@ -217,6 +217,7 @@ export interface JourneyInputs {
     cardNeedsSetup: boolean
     activeCardId: string | null
     cardSetupPath: JourneyState['card']['setupPath']
+    cardSkippedOnCardPage?: boolean
     cardNeedsFunding: JourneyState['card']['needsFunding']
     redirectDestination: string | undefined
     balanceUnits: bigint | undefined
@@ -284,6 +285,7 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
             activeCardId: input.activeCardId,
             setupPath: input.cardSetupPath,
             needsFunding: input.cardNeedsFunding,
+            skippedOnCardPage: input.cardSkippedOnCardPage,
         },
         postAuthRedirect: hasPostSignupRedirect(input.redirectDestination),
         postAuthRedirectDestination: hasPostSignupRedirect(input.redirectDestination)
@@ -623,6 +625,7 @@ export function useJourneyState(): JourneyState {
                     cardNeedsSetup: fact('cardNeedsSetup', () => cardNeedsSetup(overview), false),
                     activeCardId: fact('activeCard', () => findActiveCard(overview)?.id ?? null, null),
                     cardSetupPath: setupPath,
+                    cardSkippedOnCardPage: fundingHold.skippedOnCardPage,
                     cardNeedsFunding: needsFunding,
                     redirectDestination: fact('storedRedirect', () => getStoredRedirect()?.destination, undefined),
                     balanceUnits: balance,
@@ -697,6 +700,7 @@ export function useJourneyState(): JourneyState {
             overview,
             overviewLoading,
             setupPath,
+            fundingHold.skippedOnCardPage,
             needsFunding,
             balance,
             migrationOn,

@@ -23,6 +23,7 @@ import { TRANSACTIONS } from '@/constants/query.consts'
 import { captureShareEvent } from '@/utils/share-events.utils'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useChristmasThemeActive } from '@/features/seasonal/useChristmasThemeActive'
+import { useRoomForSanta } from '@/features/seasonal/useRoomForSanta'
 import { SeatedSantaEdge } from '@/features/seasonal/SeatedSantaEdge'
 import { twMerge } from '@/utils/tw'
 
@@ -41,7 +42,8 @@ const LinkSendSuccessView = () => {
     const friendly = useFriendlyError()
     const [isLoading, setIsLoading] = useState<boolean>(false)
     const [showCancelLinkDrawer, setShowCancelLinkDrawer] = useState(false)
-    const christmasActive = useChristmasThemeActive()
+    const roomForSanta = useRoomForSanta()
+    const christmasActive = useChristmasThemeActive() && roomForSanta
 
     const [cancelStatus, setCancelStatus] = useState<'idle' | 'cancelling' | 'cancelled'>('idle')
     const cancelLinkText =
