@@ -471,11 +471,13 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         initial,
         wireBlock = null,
         wireFeeUsd = '20.00',
+        monthlyAllowance = null,
         onSelect = jest.fn(),
     }: {
         initial: Speed
         wireBlock?: 'belowMinimum' | 'accountCannotTake' | null
         wireFeeUsd?: string
+        monthlyAllowance?: { freeMonthlyUsd: string; freeRemainingUsd: string; percent: number } | null
         onSelect?: (speed: Speed) => void
     }) => {
         // the flow hook holds the speed in the URL; the harness holds it here
@@ -514,6 +516,7 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
                     },
                     feeUsd,
                     receivedUsd: selected === 'wire' ? '30.00' : '50.00',
+                    monthlyAllowance,
                 }}
             />
         )
@@ -535,6 +538,18 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         expect(screen.queryByText('SPEED')).toBeNull()
         expect(tab(/^ACH \(free\)$/)).toHaveAttribute('aria-selected', 'true')
         expect(tab(/^Wire \(\$20\)$/)).toHaveAttribute('aria-selected', 'false')
+    })
+
+    it('says how much of the free month is left while the payout fee is on, and nothing while it is off', () => {
+        const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '40.00', percent: 0.5 }
+        const { unmount } = renderWithIntl(<UsdHarness initial="ach" monthlyAllowance={allowance} />)
+        expect(
+            screen.getByText(/first \$1,000 in dollar withdrawals each month has no 0\.5% fee\..*you have \$40 left/)
+        ).toBeInTheDocument()
+        unmount()
+
+        renderWithIntl(<UsdHarness initial="ach" />)
+        expect(screen.queryByText(/dollar withdrawals each month/)).toBeNull()
     })
 
     it('reads the wire fee in the tab label from the backend option, never a fixed number', () => {
