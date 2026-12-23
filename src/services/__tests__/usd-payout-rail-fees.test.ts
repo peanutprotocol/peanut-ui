@@ -29,6 +29,19 @@ describe('parseUsdPayoutRailFees (PEANUT-UI-V2F)', () => {
         expect(parsed?.rails.map((rail) => rail.rail)).toEqual(['ach', 'ach_same_day', 'wire'])
     })
 
+    it('keeps a schedule it can read, and the fees without one it cannot', () => {
+        const schedule = {
+            active: true,
+            effectiveFrom: null,
+            bps: 50,
+            flatUsd: '0.00',
+            freeMonthlyUsd: '1000.00',
+            freeRemainingUsd: '250.00',
+        }
+        expect(parseUsdPayoutRailFees({ ...TABLE, schedule })).toEqual({ ...TABLE, schedule })
+        expect(parseUsdPayoutRailFees({ ...TABLE, schedule: { ...schedule, freeRemainingUsd: 250 } })).toEqual(TABLE)
+    })
+
     it.each([
         ['an empty object', {}],
         ['null', null],

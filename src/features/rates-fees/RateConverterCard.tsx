@@ -8,12 +8,14 @@ import { DataRow } from '@/components/0_Bruddle/DataRow'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { getCurrencyFlagUrl } from '@/constants/countryCurrencyMapping'
 import type { SupportedExchangeCurrency } from '@/constants/exchange-currencies.consts'
-import { formatAmountNumber, formatFiatRate } from '@/utils/currency'
-import { formatDepositFee } from '@/utils/fee-percent'
+import { formatAmountNumber, formatBankAmount, formatFiatRate } from '@/utils/currency'
+import { formatDepositFee, formatFeePercent } from '@/utils/fee-percent'
 import type { FxBulkRateEntry, FxFeeSchedule } from '@/utils/fx.utils'
 import {
     convertCurrencyAmount,
     getActiveFlatFeeForCurrency,
+    formatMoneyFee,
+    getMonthlyFreeUsd,
     getPctFee,
     parseLocaleAmount,
     QR_ENABLED_CURRENCIES,
@@ -76,7 +78,9 @@ export function RateConverterCard({
             : 0
     // Peanut's percentage comes off the amount typed: euros coming in, dollars going out
     const pctFee = getPctFee(feeSchedule, currency, direction)
-    const pctFeeLocal = pctFee && parsedAmount > 0 ? parsedAmount * pctFee : 0
+    // the first part of each month's dollar withdrawals pays none of it
+    const monthlyFreeUsd = getMonthlyFreeUsd(feeSchedule, currency, direction)
+    const pctFeeLocal = pctFee ? Math.max(0, parsedAmount - monthlyFreeUsd) * pctFee : 0
 
     const convertedAmount =
         activeRate && activeRate > 0
@@ -209,7 +213,22 @@ export function RateConverterCard({
 
             {pctFee !== null && (
                 <div className="border-t border-dashed border-border-default">
-                    <DataRow label={tCommon('peanutFee')} value={formatDepositFee(parsedAmount, currency, pctFee)} />
+                    <DataRow
+                        label={tCommon('peanutFee')}
+                        value={
+                            monthlyFreeUsd > 0
+                                ? formatBankAmount(pctFeeLocal, currency)
+                                : formatDepositFee(parsedAmount, currency, pctFee)
+                        }
+                        moreInfoText={
+                            monthlyFreeUsd > 0
+                                ? t('fees.notes.usdFreeMonthly', {
+                                      free: formatMoneyFee(String(monthlyFreeUsd), '$', locale),
+                                      percent: formatFeePercent(pctFee * 100),
+                                  })
+                                : undefined
+                        }
+                    />
                 </div>
             )}
 

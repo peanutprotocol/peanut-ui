@@ -3,6 +3,7 @@ import {
     defaultCurrencyForCountry,
     FALLBACK_FEE_SCHEDULE,
     getPctFee,
+    getMonthlyFreeUsd,
     usdPayoutFees,
     getActiveFlatFeeForCurrency,
     getOrderedCurrencies,
@@ -95,6 +96,22 @@ describe('rates-fees.utils', () => {
             railHint: undefined,
         })
         expect(getActiveFlatFeeForCurrency(schedule, 'USD', 'withdraw', 'US')?.railHint).toBe('wire')
+    })
+
+    it('states the percentage alone when there is no fixed part, and the free month on withdrawals only', () => {
+        const schedule = {
+            ...FALLBACK_FEE_SCHEDULE,
+            bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+                row.currency === 'USD' && row.direction === 'withdraw'
+                    ? { ...row, withdrawPctFee: '0.005', withdrawFreeMonthlyUsd: '1000.00' }
+                    : row
+            ),
+        }
+        expect(usdPayoutFees(schedule, 'en-US')).toEqual({ ach: '0.5%', wire: '$20 + 0.5%' })
+        expect(getMonthlyFreeUsd(schedule, 'USD', 'withdraw')).toBe(1000)
+        expect(getMonthlyFreeUsd(schedule, 'USD', 'add')).toBe(0)
+        expect(getMonthlyFreeUsd(schedule, 'EUR', 'withdraw')).toBe(0)
+        expect(getMonthlyFreeUsd(FALLBACK_FEE_SCHEDULE, 'USD', 'withdraw')).toBe(0)
     })
 
     it('states the USD payout fee on withdrawals only, and nothing while it is off', () => {

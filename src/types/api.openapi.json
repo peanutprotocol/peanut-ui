@@ -7,6 +7,7 @@
 					"WITHDRAWAL_COOLDOWN_ACTIVE",
 					"WITHDRAWAL_SIGNATURE_COOLDOWN",
 					"WITHDRAWAL_SIGNATURE_EXPIRED",
+					"WITHDRAWAL_SIGNATURE_REJECTED",
 					"WITHDRAWAL_SUBMISSION_FAILED",
 					"WITHDRAWAL_PENDING_CONFIRMATION",
 					"STALE_CARD_APPROVAL",
@@ -3429,6 +3430,9 @@
 										"rails": {
 											"items": {
 												"properties": {
+													"bankReceivesUsd": {
+														"type": "string"
+													},
 													"feeUsd": {
 														"type": "string"
 													},
@@ -3453,9 +3457,6 @@
 																"type": "string"
 															}
 														]
-													},
-													"bankReceivesUsd": {
-														"type": "string"
 													}
 												},
 												"required": [
@@ -3486,13 +3487,21 @@
 												},
 												"flatUsd": {
 													"type": "string"
+												},
+												"freeMonthlyUsd": {
+													"type": "string"
+												},
+												"freeRemainingUsd": {
+													"type": "string"
 												}
 											},
 											"required": [
 												"active",
 												"effectiveFrom",
 												"bps",
-												"flatUsd"
+												"flatUsd",
+												"freeMonthlyUsd",
+												"freeRemainingUsd"
 											],
 											"type": "object"
 										}
@@ -11392,6 +11401,10 @@
 														"type": "array"
 													},
 													"residency": {
+														"type": "string"
+													},
+													"withdrawFreeMonthlyUsd": {
+														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
 														"type": "string"
 													},
 													"withdrawPctFee": {

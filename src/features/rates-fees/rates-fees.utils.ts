@@ -244,6 +244,17 @@ export function getPctFee(
     return Number.isFinite(fee) && fee > 0 ? fee : null
 }
 
+/** What a USD withdrawal pays no percentage on each month, or 0 when all of it pays. */
+export function getMonthlyFreeUsd(
+    schedule: FxFeeSchedule,
+    currency: SupportedExchangeCurrency,
+    direction: RatesDirection
+): number {
+    if (currency !== 'USD' || direction !== 'withdraw') return 0
+    const row = schedule.bankTransfers.find((entry) => entry.currency === 'USD' && entry.withdrawFreeMonthlyUsd)
+    return Number(row?.withdrawFreeMonthlyUsd ?? 0) || 0
+}
+
 /** Find a non-zero flat fee for the converter card (returns null when $0 so no zero-fee row renders). */
 export function getActiveFlatFeeForCurrency(
     schedule: FxFeeSchedule,
@@ -279,12 +290,14 @@ export function formatMoneyFee(amountStr: string, symbol: string, locale: string
     return `${symbol}${formatAmountNumber(n, hasCents ? 2 : 0, hasCents ? 2 : 0, locale)}`
 }
 
-/** The USD withdrawal fees by ACH and by wire ("$0", "$1 + 0.5%"), from the schedule the Fees tab shows. */
+/** The USD withdrawal fees by ACH and by wire ("$0", "0.5%", "$20 + 0.5%"), from the schedule the Fees tab shows. */
 export function usdPayoutFees(schedule: FxFeeSchedule, locale: string): { ach: string; wire: string } {
     const fee = (id: string) => {
         const row = schedule.bankTransfers.find((entry) => entry.id === id)
         const flat = formatMoneyFee(row?.flatFee ?? '0', '$', locale)
-        return row?.withdrawPctFee ? `${flat} + ${formatFeePercent(Number(row.withdrawPctFee) * 100)}` : flat
+        if (!row?.withdrawPctFee) return flat
+        const percent = formatFeePercent(Number(row.withdrawPctFee) * 100)
+        return Number(row.flatFee) > 0 ? `${flat} + ${percent}` : percent
     }
     return { ach: fee('usd-ach-out'), wire: fee('usd-wire-out') }
 }

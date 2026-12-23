@@ -188,6 +188,8 @@ export function useBridgeOfframpFlow() {
         options: speedOptions,
         isReady: isSpeedReady,
         applyFreshFee,
+        monthlyAllowance,
+        refreshFees,
     } = useUsdPayoutSpeeds({
         enabled: isUsdPayout,
         customerId: user?.user.bridgeCustomerId,
@@ -669,6 +671,7 @@ export function useBridgeOfframpFlow() {
             // withdrawal: the user can run it again from the same screen.
             if (e instanceof SpendRecoveryAbortedError) {
                 pendingSend.clear()
+                if (isUsdPayout) refreshFees()
                 return
             }
             // After the deposit left the wallet, any failure may hide money
@@ -680,6 +683,8 @@ export function useBridgeOfframpFlow() {
                 return
             }
             pendingSend.clear()
+            // the transfer just created holds its part of the free month for a while
+            if (isUsdPayout) refreshFees()
 
             const error = toFriendlyError(e)
             posthog.capture(ANALYTICS_EVENTS.WITHDRAW_FAILED, {
@@ -791,6 +796,7 @@ export function useBridgeOfframpFlow() {
                   selected: speed ?? DEFAULT_USD_PAYOUT_SPEED,
                   onSelect: (next: (typeof USD_PAYOUT_SPEEDS)[number]) => void setAskedSpeed(next),
                   feeUsd: speedFeeUsd,
+                  monthlyAllowance,
                   receivedUsd: speedOption?.bankReceivesUsd ?? usdAmountReceived(Number(amountToWithdraw), speedFeeUsd),
               }
             : null,

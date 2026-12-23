@@ -19,18 +19,20 @@ function Harness({
     direction,
     onSelect,
     feeSchedule = FALLBACK_FEE_SCHEDULE,
+    amount = '100',
 }: {
     initial: SupportedExchangeCurrency
     direction: RatesDirection
     onSelect: (currency: SupportedExchangeCurrency) => void
     feeSchedule?: FxFeeSchedule
+    amount?: string
 }) {
     const [currency, setCurrency] = useState(initial)
     return (
         <RateConverterCard
             currency={currency}
             direction={direction}
-            amountInput="100"
+            amountInput={amount}
             onAmountChange={jest.fn()}
             onSwapDirection={jest.fn()}
             rateEntry={undefined}
@@ -106,5 +108,30 @@ describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
         expect(screen.getByText('98.50')).toBeInTheDocument()
         expect(screen.getByText('0.5% ($0.50)')).toBeInTheDocument()
         expect(screen.getByText('$1')).toBeInTheDocument()
+    })
+
+    it.each([
+        ['500', '500', '$0'],
+        ['2000', '1,995', '$5'],
+    ])('charges only what is above the free month: %s', (amount, received, fee) => {
+        const withFreeMonth: FxFeeSchedule = {
+            ...feeSchedule,
+            bankTransfers: feeSchedule.bankTransfers.map((row) =>
+                row.id === 'usd-ach-out' ? { ...row, flatFee: '0', withdrawFreeMonthlyUsd: '1000.00' } : row
+            ),
+        }
+        render(
+            <Harness
+                initial="USD"
+                direction="withdraw"
+                onSelect={jest.fn()}
+                feeSchedule={withFreeMonth}
+                amount={amount}
+            />,
+            { wrapper: IntlWrapper }
+        )
+
+        expect(screen.getByText(received)).toBeInTheDocument()
+        expect(screen.getByText(fee)).toBeInTheDocument()
     })
 })

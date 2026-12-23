@@ -35,7 +35,17 @@ export function parseUsdPayoutRailFees(value: unknown): UsdPayoutRailFees | null
             ...(entry.bankReceivesUsd === undefined ? {} : { bankReceivesUsd: entry.bankReceivesUsd }),
         })
     }
-    return { currency: 'USD', minimumAfterFeeUsd: value.minimumAfterFeeUsd, rails }
+    const schedule = parseSchedule(value.schedule)
+    return { currency: 'USD', minimumAfterFeeUsd: value.minimumAfterFeeUsd, rails, ...(schedule && { schedule }) }
+}
+
+// Words about the fee, never a price: a schedule this build cannot read leaves the fees above standing.
+function parseSchedule(value: unknown): UsdPayoutRailFees['schedule'] {
+    if (!isRecord(value) || typeof value.active !== 'boolean' || typeof value.bps !== 'number') return undefined
+    const { active, bps, effectiveFrom, flatUsd, freeMonthlyUsd, freeRemainingUsd } = value
+    if (effectiveFrom !== null && typeof effectiveFrom !== 'string') return undefined
+    if (!isUsdAmount(flatUsd) || !isUsdAmount(freeMonthlyUsd) || !isUsdAmount(freeRemainingUsd)) return undefined
+    return { active, bps, effectiveFrom, flatUsd, freeMonthlyUsd, freeRemainingUsd }
 }
 
 /** What a USD payout costs now and what reaches the bank after it. */

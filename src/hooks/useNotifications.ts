@@ -4,6 +4,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { addBreadcrumb, captureException, captureMessage } from '@sentry/nextjs'
 import { getOneSignalAdapter, type NotificationPermissionState, type OneSignalAdapter } from '@/services/onesignal'
 import { initializeNotificationIdentity, syncNotificationIdentityFromHook } from '@/services/onesignal/identity'
+import { reportPushIdentityFailure } from '@/services/onesignal/identity-report'
+import { PushIdentityTimeoutError } from '@/services/onesignal/identity-sync'
 import { isPermanentOneSignalInitError } from '@/services/onesignal/errors'
 import { isChunkLoadError } from '@/utils/chunk-error-recovery'
 import { getUserPreferences, updateUserPreferences } from '@/utils/general.utils'
@@ -181,6 +183,12 @@ let initAttempts = 0
 let initRetryArmed = false
 
 function handleLoginError(err: unknown) {
+    // A slow or blocked OneSignal network is transient: it must not disable login, and the identity
+    // layer already reports it once per document, with its stage.
+    if (err instanceof PushIdentityTimeoutError) {
+        void reportPushIdentityFailure('Push identity login failed', 'push_identity_login', err)
+        return
+    }
     const msg = err instanceof Error ? err.message : String(err ?? '')
     // disable login on identity verification errors
     if (msg.toLowerCase().includes('identity') || msg.toLowerCase().includes('verify')) {

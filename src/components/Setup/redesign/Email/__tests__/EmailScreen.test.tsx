@@ -41,6 +41,10 @@ jest.mock('lottie-web/build/player/lottie_light', () => ({
 }))
 jest.mock('@/components/0_Bruddle/Toast', () => ({ useToast: () => ({ error: jest.fn() }) }))
 jest.mock('@/hooks/useSetupFlow', () => ({ useSetupFlow: () => ({ handleNext: mockNext, isLoading: false }) }))
+const mockRestoreAccount = jest.fn()
+jest.mock('@/services/account-restore', () => ({
+    restoreAccount: (...args: unknown[]) => mockRestoreAccount(...args),
+}))
 const mockLogin = jest.fn(async (_options?: unknown) => true)
 jest.mock('@/hooks/useLogin', () => ({ useLogin: () => ({ handleLoginClick: mockLogin, isLoggingIn: false }) }))
 jest.mock('@/app/actions/users', () => ({ updateUserById: (...args: unknown[]) => mockUpdateUser(...args) }))
@@ -100,6 +104,7 @@ beforeEach(() => {
     mockFetchUser.mockReset().mockResolvedValue(undefined)
     mockLogin.mockReset().mockResolvedValue(true)
     mockOpenSupport.mockReset()
+    mockRestoreAccount.mockReset()
     mockUser = { user: { userId: 'new-user', email: '' } }
     queryClient = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } })
     urlUpdates = []
@@ -647,22 +652,21 @@ describe('09 Email: EMAIL_ON_DELETED_ACCOUNT (TASK-25125)', () => {
         error: 'This email is already associated with another account',
     }
 
-    it('handles EMAIL_ON_DELETED_ACCOUNT before the legacy taken error text, shows Contact support and blocks submit', async () => {
+    it('handles EMAIL_ON_DELETED_ACCOUNT before the legacy taken error text, offers to restore and blocks submit', async () => {
         mockUpdateUser.mockResolvedValue(deletedResponse)
         const { container } = render()
         type('deleted@mail.com')
         fireEvent.click(continueButton(container))
 
         const alert = await screen.findByRole('alert')
-        expect(alert).toHaveTextContent(copyRx('setupRedesign.email.deletedAccount'))
+        expect(alert).toHaveTextContent(copyRx('setupRedesign.email.restorableAccount'))
         expect(setupState(container)).toBe('deleted-account')
         expect(field()).toHaveAttribute('aria-invalid', 'true')
 
         const foot = within(footer(container)!)
         expect(await foot.findByRole('button', { name: copyRx('setupRedesign.email.contactSupport') })).toBeEnabled()
-        expect(foot.queryByRole('button', { name: copyRx('setupRedesign.email.logIn') })).not.toBeInTheDocument()
+        expect(await foot.findByRole('button', { name: copyRx('setupRedesign.email.logInToRestore') })).toBeEnabled()
         expect(foot.queryByRole('button', { name: copyRx('setupRedesign.common.continue') })).not.toBeInTheDocument()
-        expect(foot.getByText(copyRx('setupRedesign.email.enterDifferentEmail'))).toBeInTheDocument()
 
         expect(controls()).toContain('email:error:deleted_account')
         expect(controls()).not.toContain('email:error:already_registered')
@@ -710,11 +714,96 @@ describe('09 Email: EMAIL_ON_DELETED_ACCOUNT (TASK-25125)', () => {
             await within(footer(container)!).findByRole('button', { name: copyRx('setupRedesign.common.continue') })
         ).toBeEnabled()
         expect(
-            within(footer(container)!).queryByText(copyRx('setupRedesign.email.enterDifferentEmail'))
+            within(footer(container)!).queryByText(copyRx('setupRedesign.email.logInToRestore'))
         ).not.toBeInTheDocument()
 
         fireEvent.click(continueButton(container))
         await waitFor(() => expect(mockNext).toHaveBeenCalledTimes(1))
         expect(mockUpdateUser).toHaveBeenLastCalledWith({ userId: 'new-user', email: 'fresh@mail.com' })
+    })
+
+    const deletedLogin = (offer: { token: string; deadline: string } | null) =>
+        Object.assign(new Error('deleted'), { name: 'PasskeyError', code: 'ACCOUNT_DELETED', restore: offer })
+
+    const reachDeleted = async () => {
+        mockUpdateUser.mockResolvedValue(deletedResponse)
+        const { container } = render()
+        type('deleted@mail.com')
+        fireEvent.click(continueButton(container))
+        await screen.findByRole('alert')
+        const button = (key: string) => within(footer(container)!).findByRole('button', { name: copyRx(key) })
+        return { button }
+    }
+
+    it('restores the deleted account: its log-in brings the offer, Restore account sends it and logs in again', async () => {
+        mockLogin.mockRejectedValueOnce(deletedLogin({ token: 'restore-token', deadline: '2027-01-15T12:00:00Z' }))
+        mockRestoreAccount.mockResolvedValue('restored')
+        const { button } = await reachDeleted()
+
+        fireEvent.click(await button('setupRedesign.email.logInToRestore'))
+        const restore = await button('setup.passkey.restoreAccount')
+        expect(screen.getByRole('alert')).toHaveTextContent('January 15, 2027')
+        expect(captureException).not.toHaveBeenCalled()
+
+        fireEvent.click(restore)
+        await waitFor(() => expect(mockLogin).toHaveBeenCalledTimes(2))
+        expect(mockRestoreAccount).toHaveBeenCalledTimes(1)
+        expect(mockRestoreAccount).toHaveBeenCalledWith('restore-token')
+    })
+
+    it('locks the address while the restore runs, so its answer never lands on another one', async () => {
+        mockLogin.mockRejectedValueOnce(deletedLogin({ token: 'restore-token', deadline: '2027-01-15T12:00:00Z' }))
+        let answer: (value: string) => void = () => {}
+        mockRestoreAccount.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+        const { button } = await reachDeleted()
+
+        fireEvent.click(await button('setupRedesign.email.logInToRestore'))
+        fireEvent.click(await button('setup.passkey.restoreAccount'))
+        await waitFor(() => expect(field()).toBeDisabled())
+        await act(async () => answer('not-restorable'))
+        expect(field()).toBeEnabled()
+    })
+
+    it('a cancelled log-in after the restore leaves the live account, not "Log in to restore"', async () => {
+        mockLogin
+            .mockRejectedValueOnce(deletedLogin({ token: 'restore-token', deadline: '2027-01-15T12:00:00Z' }))
+            .mockRejectedValueOnce(Object.assign(new Error('cancelled'), { name: 'NotAllowedError' }))
+        mockRestoreAccount.mockResolvedValue('restored')
+        const { button } = await reachDeleted()
+
+        fireEvent.click(await button('setupRedesign.email.logInToRestore'))
+        fireEvent.click(await button('setup.passkey.restoreAccount'))
+        expect(await button('setupRedesign.email.logIn')).toBeEnabled()
+        expect(screen.getByRole('alert')).toHaveTextContent(copyRx('setupRedesign.email.taken'))
+    })
+
+    it('never offers to restore from the email of an active account, whose passkey picker shows every account', async () => {
+        mockUpdateUser.mockResolvedValue({ ...deletedResponse, code: 'EMAIL_ON_ACTIVE_ACCOUNT' })
+        mockLogin.mockRejectedValueOnce(deletedLogin({ token: 'other-account', deadline: '2027-01-15T12:00:00Z' }))
+        const { container } = render()
+        type('active@mail.com')
+        fireEvent.click(continueButton(container))
+        fireEvent.click(
+            await within(footer(container)!).findByRole('button', { name: copyRx('setupRedesign.email.logIn') })
+        )
+        await waitFor(() => expect(mockLogin).toHaveBeenCalledTimes(1))
+        expect(setupState(container)).toBe('already-registered')
+        expect(
+            within(footer(container)!).queryByRole('button', { name: copyRx('setup.passkey.restoreAccount') })
+        ).not.toBeInTheDocument()
+        expect(mockRestoreAccount).not.toHaveBeenCalled()
+    })
+
+    it('leaves only support when the account cannot come back', async () => {
+        mockLogin.mockRejectedValueOnce(deletedLogin(null))
+        const { button } = await reachDeleted()
+
+        fireEvent.click(await button('setupRedesign.email.logInToRestore'))
+        await waitFor(() =>
+            expect(screen.getByRole('alert')).toHaveTextContent(copyRx('setupRedesign.email.deletedAccount'))
+        )
+        fireEvent.click(await button('setupRedesign.email.contactSupport'))
+        expect(mockOpenSupport).toHaveBeenCalledTimes(1)
+        expect(mockRestoreAccount).not.toHaveBeenCalled()
     })
 })

@@ -6,6 +6,7 @@
  */
 import { fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
+import messages from '@/i18n/app/messages/en.json'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import type { FeatureReport, NextAction } from '@/types/capabilities'
 import { VerificationDrawerHost } from '../components/VerificationDrawerHost'
@@ -115,5 +116,28 @@ describe('a step from the one-account drawer', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
         expect(mockVerifyCorridor).toHaveBeenCalledWith('PIX_BR', restart)
         expect(mockResolveGate).not.toHaveBeenCalled()
+    })
+})
+
+describe('an account in review', () => {
+    const { bankReviewing, reviewing } = messages.verification.drawers
+    const { reviewDeleteNote } = messages.depositAccounts.gate
+
+    it('a bank account says reviews can take days and that deleting the account does not help', () => {
+        mockReport.bank = { state: 'setting_up', accounts: { USD: { state: 'setting_up', inReview: true } } }
+        renderWithIntl(<VerificationDrawerHost />)
+        const drawer = screen.getByTestId('verification-account-drawer')
+        expect(drawer).toHaveTextContent(bankReviewing)
+        expect(drawer).toHaveTextContent(reviewDeleteNote)
+    })
+
+    it.each(['ARS', 'BRL'])('a %s transfer keeps the plain review line', (currency) => {
+        mockSubject = currency
+        mockReport.local = { state: 'setting_up', accounts: { [currency]: { state: 'setting_up', inReview: true } } }
+        renderWithIntl(<VerificationDrawerHost />)
+        const drawer = screen.getByTestId('verification-account-drawer')
+        expect(drawer).toHaveTextContent(reviewing)
+        expect(drawer).not.toHaveTextContent(bankReviewing)
+        expect(drawer).not.toHaveTextContent(reviewDeleteNote)
     })
 })

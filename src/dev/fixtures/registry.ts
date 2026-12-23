@@ -2935,7 +2935,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
     ),
     'setup-redesign-email-deleted': setupRedesign(
         'email-filled',
-        '09 Email: a deleted account has the address; offer contact support.',
+        '09 Email: a deleted account has the address; log in to restore it.',
         {
             rejects: {
                 'POST /update-user': {
@@ -5203,21 +5203,30 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
-    // TASK-26216: the same review with the USD payout fee switched on (0.50% + $1
-    // on a $100 withdrawal). The fee is off in production until the terms change.
+    // TASK-26216: the same review with the USD payout fee switched on: 0.5% above
+    // the first $1,000 of the month, of which $40 is left, on a $100 withdrawal.
+    // The fee is off in production until the terms change.
     'withdraw-usd-payout-fee': {
         route: '/withdraw',
-        about: 'USD withdrawal review with the payout fee on: type 100, and ACH and wire show the fee and what the bank receives.',
+        about: 'USD withdrawal review with the payout fee on: type 100, and ACH and wire show the fee, what the bank receives and how much of the free month is left.',
         responses: {
             'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
             'GET /bridge/offramp/rail-fees': {
                 currency: 'USD',
                 minimumAfterFeeUsd: '1.00',
                 rails: [
-                    { rail: 'ach', feeUsd: '1.50', bankReceivesUsd: '98.50' },
-                    { rail: 'ach_same_day', feeUsd: '1.50', bankReceivesUsd: '98.50' },
-                    { rail: 'wire', feeUsd: '21.50', bankReceivesUsd: '78.50' },
+                    { rail: 'ach', feeUsd: '0.30', bankReceivesUsd: '99.70' },
+                    { rail: 'ach_same_day', feeUsd: '0.30', bankReceivesUsd: '99.70' },
+                    { rail: 'wire', feeUsd: '20.30', bankReceivesUsd: '79.70' },
                 ],
+                schedule: {
+                    active: true,
+                    effectiveFrom: '2026-01-01T00:00:00.000Z',
+                    bps: 50,
+                    flatUsd: '0.00',
+                    freeMonthlyUsd: '1000.00',
+                    freeRemainingUsd: '40.00',
+                },
             },
         },
     },

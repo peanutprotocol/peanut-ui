@@ -122,11 +122,14 @@ let mockSpeedOptions = [
 ] as Array<{ speed: string; feeUsd: string; bankReceivesUsd?: string; minimumUsd: string; block: string | null }>
 let mockSpeedsReady = true
 const mockApplyFreshFee = jest.fn()
+const mockRefreshFees = jest.fn()
 jest.mock('../useUsdPayoutSpeeds', () => ({
     useUsdPayoutSpeeds: ({ enabled }: { enabled: boolean }) => ({
         options: enabled ? mockSpeedOptions : [],
         isReady: !enabled || mockSpeedsReady,
         applyFreshFee: mockApplyFreshFee,
+        refreshFees: mockRefreshFees,
+        monthlyAllowance: null,
     }),
 }))
 

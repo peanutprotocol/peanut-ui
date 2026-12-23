@@ -40,7 +40,11 @@ const sampleTransaction = {
     },
 } as unknown as TransactionDetails
 
-function renderReceipt(props: { isPublic?: boolean; setIsModalOpen?: (open: boolean) => void }) {
+function renderReceipt(props: {
+    isPublic?: boolean
+    setIsModalOpen?: (open: boolean) => void
+    transaction?: TransactionDetails
+}) {
     return renderWithIntl(
         <QueryClientProvider client={new QueryClient()}>
             <ToastProvider>
@@ -72,6 +76,13 @@ describe('TransactionDetailsReceipt — christmas seated santa', () => {
     it('omits santa on the public receipt outside the christmas window', () => {
         jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-10T12:00:00Z'))
         renderReceipt({ isPublic: true })
+
+        expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
+    })
+
+    it.each(['failed', 'refunded', 'pending'] as const)('omits santa on a %s payment', (status) => {
+        jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-25T12:00:00Z'))
+        renderReceipt({ isPublic: true, transaction: { ...sampleTransaction, status } })
 
         expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
     })

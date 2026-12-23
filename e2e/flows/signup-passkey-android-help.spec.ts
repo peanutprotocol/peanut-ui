@@ -112,6 +112,14 @@ test.describe('03 Passkey — Android help screens', () => {
                 'href',
                 'https://peanut.me/support'
             )
+            // The button's hard shadow takes 4 px of the gap, so less than 12 reads as touching (release 174).
+            const gaps = await footer(page).evaluate((root) => {
+                const boxes = [...root.querySelectorAll('button, a')].map((el) => el.getBoundingClientRect())
+                const between = boxes.slice(1).map((box, i) => box.top - boxes[i].bottom)
+                return { between: Math.min(...between), edge: innerHeight - boxes[boxes.length - 1].bottom }
+            })
+            expect(gaps.between, 'space between the actions').toBeGreaterThanOrEqual(11.5)
+            expect(gaps.edge, 'space under the support link').toBeGreaterThanOrEqual(12)
             // A help screen never shows dev's drawer on top.
             await expect(page.getByRole('dialog')).toHaveCount(0)
         })

@@ -24,8 +24,9 @@ const FEES = {
     ],
 }
 
-const render = (props: Partial<Parameters<typeof useUsdPayoutSpeeds>[0]> = {}) => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+const render = (props: Partial<Parameters<typeof useUsdPayoutSpeeds>[0]> = {}, client = newClient()) => {
     return renderHook(
         () =>
             useUsdPayoutSpeeds({
@@ -123,6 +124,45 @@ describe('useUsdPayoutSpeeds', () => {
         act(() => view.result.current.applyFreshFee('ach', { feeUsd: '1.50', bankReceivesUsd: '98.50' }))
 
         await waitFor(() => expect(view.result.current.options[0]).toMatchObject({ feeUsd: '1.50' }))
+    })
+
+    it('says how much of the free month is left only while the fee is on', async () => {
+        const schedule = {
+            active: true,
+            effectiveFrom: '2027-02-01T00:00:00.000Z',
+            bps: 50,
+            flatUsd: '0.00',
+            freeMonthlyUsd: '1000.00',
+            freeRemainingUsd: '40.00',
+        }
+        mockGetFees.mockResolvedValue({ data: { ...FEES, schedule } })
+        const on = render()
+        await waitFor(() =>
+            expect(on.result.current.monthlyAllowance).toEqual({
+                freeMonthlyUsd: '1000.00',
+                freeRemainingUsd: '40.00',
+                percent: 0.5,
+            })
+        )
+
+        mockGetFees.mockResolvedValue({ data: { ...FEES, schedule: { ...schedule, active: false } } })
+        const off = render()
+        await waitFor(() => expect(off.result.current.isReady).toBe(true))
+        expect(off.result.current.monthlyAllowance).toBeNull()
+    })
+
+    it('reads the fee again for the next withdrawal: the last one used part of the free month', async () => {
+        const client = newClient()
+        const first = render({}, client)
+        await waitFor(() => expect(first.result.current.isReady).toBe(true))
+        first.unmount()
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        mockGetFees.mockClear()
+
+        const second = render({}, client)
+        expect(second.result.current.isReady).toBe(false)
+        await waitFor(() => expect(second.result.current.isReady).toBe(true))
+        expect(mockGetFees).toHaveBeenCalledTimes(1)
     })
 
     it('reads nothing for a non-USD account', () => {

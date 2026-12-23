@@ -39,6 +39,7 @@ export function AccountDrawer({
     onClose,
     title,
     word,
+    feature,
     providerId,
     addressStep,
     postalStep = false,
@@ -54,6 +55,8 @@ export function AccountDrawer({
     onClose: () => void
     title: string
     word: AccountDrawerWord
+    /** a bank account, or a local transfer (ARS, BRL): the bank review wording is not true of a transfer */
+    feature: 'bank' | 'local'
     providerId: ProviderId
     /** the step is the proof of address */
     addressStep: boolean
@@ -94,7 +97,14 @@ export function AccountDrawer({
           : null
     const body = {
         getting_ready: `${t('settingUp')} ${wait}`,
-        under_review: reviewOffersRoute && !late ? t('reviewing') : `${t('reviewing')} ${wait}`,
+        under_review: [
+            feature === 'bank' ? t('bankReviewing') : t('reviewing'),
+            reviewOffersRoute && !late ? null : wait,
+            // a review can take days, and people deleted their account to retry it (Dec 19 China wave)
+            feature === 'bank' ? tRoot('depositAccounts.gate.reviewDeleteNote') : null,
+        ]
+            .filter(Boolean)
+            .join(' '),
         action_needed: stepBody,
         not_approved: t('refusedBody'),
         // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget
