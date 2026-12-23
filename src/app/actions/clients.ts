@@ -12,14 +12,28 @@ export type ChainId = ViemChains[keyof ViemChains]['id']
 
 const RANK_INTERVAL_MS = 5 * 60_000
 
+/** Resolves at once in a visible tab and on the server, else when the tab becomes visible. */
+const tabVisible = (): Promise<void> =>
+    new Promise((resolve) => {
+        if (typeof document === 'undefined' || !document.hidden) return resolve()
+        const onChange = () => {
+            if (document.hidden) return
+            document.removeEventListener('visibilitychange', onChange)
+            resolve()
+        }
+        document.addEventListener('visibilitychange', onChange)
+    })
+
 /**
- * viem's ranking loop runs for the life of the page and has no stop. A hidden tab
- * sends no probe: its sample counts every RPC as equal, so the order stays.
+ * viem's ranking loop runs for the life of the page and has no stop. In a hidden
+ * tab the probe waits, and the loop with it, so the tab sends nothing. It must not
+ * report a success instead: ten of those would replace every real sample and put a
+ * dead RPC back in front.
  */
-export const probeWhenVisible = ({ transport }: { transport: ReturnType<Transport> }): Promise<unknown> =>
-    typeof document !== 'undefined' && document.hidden
-        ? Promise.resolve()
-        : transport.request({ method: 'net_listening' })
+export const probeWhenVisible = async ({ transport }: { transport: ReturnType<Transport> }): Promise<unknown> => {
+    await tabVisible()
+    return transport.request({ method: 'net_listening' })
+}
 
 /** The chains our API answers (peanut-api-ts, src/rpc-proxy/policy.ts). */
 const API_RPC_CHAINS: ReadonlySet<number> = new Set([
