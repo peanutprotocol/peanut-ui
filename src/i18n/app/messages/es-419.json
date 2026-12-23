@@ -1341,7 +1341,7 @@
             "logIn": "Iniciar sesión en esa cuenta",
             "recover": "Recuperar mi cuenta",
             "sameAccount": "Esa es la cuenta que acabas de crear. Elige la otra passkey.",
-            "restorableAccount": "La cuenta de este correo fue eliminada. Inicia sesión para restaurarla o usa otro correo.",
+            "restorableAccount": "Esta cuenta fue eliminada. Inicia sesión para restaurarla.",
             "logInToRestore": "Iniciar sesión y restaurar",
             "deletedAccount": "La cuenta de este correo fue eliminada. Prueba con otro correo o contacta a soporte.",
             "contactSupport": "Contactar soporte",

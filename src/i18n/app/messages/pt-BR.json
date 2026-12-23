@@ -1341,7 +1341,7 @@
             "logIn": "Entrar nessa conta",
             "recover": "Recuperar minha conta",
             "sameAccount": "Essa é a conta que você acabou de criar. Escolha a outra passkey.",
-            "restorableAccount": "A conta deste e-mail foi excluída. Entre para restaurá-la ou use outro e-mail.",
+            "restorableAccount": "Esta conta foi excluída. Entre para restaurá-la.",
             "logInToRestore": "Entrar e restaurar",
             "deletedAccount": "A conta deste e-mail foi excluída. Tente outro e-mail ou fale com o suporte.",
             "contactSupport": "Falar com o suporte",
