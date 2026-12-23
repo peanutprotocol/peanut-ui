@@ -45,10 +45,13 @@ export function getTransportWithFallback(chainId: ChainId): Transport {
         // viem uses the chain's default RPC
         return http()
     }
+    // Only the wallet chain is read all the time, so only there does the order pay for
+    // its probes. The clients of the recovery chains are created at start and rarely used:
+    // they take the RPCs in the listed order and move on when one fails.
+    const rank = chainId === PEANUT_WALLET_CHAIN.id ? { interval: RANK_INTERVAL_MS, ping: probeWhenVisible } : false
     return fallback(
         providerUrls.map((u) => http(u)),
-        // viem measures latency and stability, and asks the best RPC first
-        { rank: { interval: RANK_INTERVAL_MS, ping: probeWhenVisible } }
+        { rank }
     )
 }
 
