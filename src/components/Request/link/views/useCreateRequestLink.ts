@@ -23,6 +23,7 @@ import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccoun
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { firstPayableCorridor } from '@/features/deposit-accounts/rails'
 import { canShare } from '@/features/deposit-accounts/resolveScreen'
+import { minorUnitDigits } from '@/features/deposit-accounts/payerAmount'
 import { type IAttachmentOptions } from '@/interfaces/attachment'
 import { wireErrorCode, apiErrorStatus } from '@/services/api-error'
 import { requestsApi } from '@/services/requests'
@@ -42,7 +43,13 @@ import {
     splitShareCents,
     splitStops,
 } from '@/components/TransactionDetails/splitBill.utils'
-import { requestAmountFromInput, toApiAmount, usdEquivalent, type AmountInputSides } from '../requestCurrency'
+import {
+    requestAmountFromInput,
+    toApiAmount,
+    toMinorUnitAmount,
+    usdEquivalent,
+    type AmountInputSides,
+} from '../requestCurrency'
 
 /**
  * State and behaviour for the create-request-link screen: amount/attachment
@@ -75,8 +82,11 @@ export const useCreateRequestLink = () => {
     // Sanitize amount and limit to 2 decimal places
     const sanitizedAmount = useMemo(() => {
         if (!paramsAmount || isNaN(parseFloat(paramsAmount))) return ''
-        return formatTokenAmount(paramsAmount, 2) ?? ''
-    }, [paramsAmount])
+        // whole units (COP) round up before the cut to 2 decimals: after it, 1500.001 pesos opened as 1500
+        const amount = minorUnitDigits(currency) === 0 ? toMinorUnitAmount(paramsAmount, currency) : paramsAmount
+        // without the thousands commas: the amount field reads "1,500" as nothing
+        return formatTokenAmount(amount, 2)?.replace(/,/g, '') ?? ''
+    }, [paramsAmount, currency])
     const merchantComment = merchant ? t('billSplitFor', { merchant }) : null
     // The bill is in dollars, so only a dollar request has a split: in another
     // currency the same number would ask for a different amount.
@@ -460,8 +470,9 @@ export const useCreateRequestLink = () => {
             setErrorState({ showError: false, errorMessage: '' })
             if (next === currency) return
             // The bill and every amount set against it are dollars, so they end
-            // with them.
-            if (bill) setRequestAmount('')
+            // with them. Any other amount keeps its number, cut to the decimals
+            // the new currency has.
+            setRequestAmount((amount) => (bill ? '' : toMinorUnitAmount(amount, next)))
             void setQuery({ currency: next === 'USD' ? null : next, ...(bill && { bill: null, amount: null }) })
         },
         [requestId, isCreatingLink, currency, bill, setQuery]
