@@ -64,6 +64,9 @@
 					"QR_INIT_INVALID_KEY",
 					"TRANSFER_ALREADY_CONFIRMED",
 					"BANK_ACCOUNT_NOT_USABLE",
+					"BANK_PAYOUT_AMOUNT_REFUSED",
+					"BANK_PAYOUT_ACCOUNT_REFUSED",
+					"BANK_PAYOUT_REFUSED",
 					"LINK_ALREADY_CLAIMED",
 					"CLAIM_RECIPIENT_NOT_ALLOWED",
 					"DEPOSIT_ACCOUNTS_NOT_AVAILABLE",
@@ -12724,6 +12727,14 @@
 												},
 												"providerFeeBrl": {
 													"description": "On a settled Avenia Pix deposit, withdrawal, send or QR payment: Avenia’s flat fee per Pix, in reais to the centavo. Sent only with `receipt.exchange_rate` (BRL per USD, every variable fee of the providers inside), and only when both reconcile with the amounts. Deposit: (currency.amount − providerFeeBrl) ÷ rate = amount. Payout: amount × rate − providerFeeBrl = currency.amount.",
+													"type": "string"
+												},
+												"returnReference": {
+													"description": "The reference the payer’s bank finds a returned bank deposit by, for the owner only. Absent when the provider gave none, and on a return that failed.",
+													"type": "string"
+												},
+												"returnedAt": {
+													"description": "When the provider sent a returned bank deposit back, ISO 8601, for the owner only.",
 													"type": "string"
 												},
 												"rewardsPaidBack": {

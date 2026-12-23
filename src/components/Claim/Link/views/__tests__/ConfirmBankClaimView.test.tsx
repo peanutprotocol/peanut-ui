@@ -3,7 +3,7 @@
  * account's COUNTRY, so a UK IBAN showed a GBP rate while the claim's transfer
  * (getOfframpConfigFromAccount, on this same object) paid EUR over SEPA.
  */
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import { type IBankAccountDetails } from '@/components/AddWithdraw/DynamicBankAccountForm'
 import { type ClaimLinkData } from '@/services/sendLinks'
@@ -38,7 +38,10 @@ const details = (overrides: Partial<IBankAccountDetails>) =>
         ...overrides,
     }) as IBankAccountDetails
 
-const renderConfirm = (bankDetails: IBankAccountDetails) =>
+const renderConfirm = (
+    bankDetails: IBankAccountDetails,
+    props: Partial<React.ComponentProps<typeof ConfirmBankClaimView>> = {}
+) =>
     renderWithIntl(
         <ConfirmBankClaimView
             onConfirm={jest.fn()}
@@ -46,6 +49,7 @@ const renderConfirm = (bankDetails: IBankAccountDetails) =>
             bankDetails={bankDetails}
             fullName="Anna Rossi"
             claimLinkData={{ amount: 5000000n, tokenDecimals: 6, tokenSymbol: 'USDC' } as unknown as ClaimLinkData}
+            {...props}
         />
     )
 
@@ -67,5 +71,26 @@ describe('ConfirmBankClaimView — the rate is in the currency the transfer pays
     it('a UK sort-code account shows the GBP rate', () => {
         renderConfirm(details({ type: 'gb', accountNumber: '12345678', sortCode: '123456' }))
         expect(screen.getByText('1 USD ≈ 0.75 GBP')).toBeInTheDocument()
+    })
+})
+
+describe('ConfirmBankClaimView — the button under an error', () => {
+    const account = details({ type: 'gb', accountNumber: '12345678', sortCode: '123456' })
+
+    it('retries the claim by default', () => {
+        const onConfirm = jest.fn()
+        renderConfirm(account, { error: 'Try again', onConfirm })
+        fireEvent.click(screen.getByRole('button', { name: /retry/i }))
+        expect(onConfirm).toHaveBeenCalledTimes(1)
+    })
+
+    it('offers the other claim methods instead of Retry when a retry cannot help', () => {
+        const onConfirm = jest.fn()
+        const onOtherMethod = jest.fn()
+        renderConfirm(account, { error: 'Claim it to a wallet', onConfirm, onOtherMethod })
+        expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Claim with other method' }))
+        expect(onOtherMethod).toHaveBeenCalledTimes(1)
+        expect(onConfirm).not.toHaveBeenCalled()
     })
 })

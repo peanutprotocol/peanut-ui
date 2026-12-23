@@ -210,15 +210,19 @@ const fetchedProfile = (accounts: unknown[] = [], rails: unknown[] = [enabledUsB
 })
 const mockSetSelectedBankAccount = jest.fn()
 const mockSetSelectedMethod = jest.fn()
+let mockRefusedBankAccount: { id: string; type: string } | null = null
 jest.mock('@/features/withdraw/WithdrawFlowContext', () => ({
     useOptionalWithdrawFlow: () => ({
+        refusedBankAccount: mockRefusedBankAccount,
         setSelectedBankAccount: mockSetSelectedBankAccount,
         setSelectedMethod: mockSetSelectedMethod,
     }),
 }))
 let mockUrlAmount = ''
+let mockUrlDestinationAmount = ''
 jest.mock('@/features/withdraw/useWithdrawAmount', () => ({
     useWithdrawAmount: () => [mockUrlAmount, jest.fn()],
+    useWithdrawDestinationAmount: () => [mockUrlDestinationAmount, jest.fn()],
 }))
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ setIsSupportModalOpen: jest.fn() }),
@@ -287,7 +291,12 @@ jest.mock('@/features/destinations/country-rails', () => {
     }
 })
 
-jest.mock('@/utils/bridge.utils', () => ({ railJurisdictionForBank: () => 'US' }))
+jest.mock('@/utils/bridge.utils', () => ({
+    railJurisdictionForBank: () => 'US',
+    getOfframpConfigFromAccount: ({ type }: { type?: string }) => ({
+        currency: ({ iban: 'eur', gb: 'gbp' } as Record<string, string>)[type ?? ''] ?? 'usd',
+    }),
+}))
 jest.mock('@/utils/regions.utils', () => ({
     getBankRegionIntent: () => 'STANDARD',
     providerForRegionIntent: jest.requireActual('@/utils/regions.utils').providerForRegionIntent,
@@ -727,6 +736,70 @@ describe('AddWithdrawCountriesList — new-account submit hand-off (Chip round 1
         expect(result).toEqual({})
         expect(mockSetSelectedBankAccount).toHaveBeenCalledWith(newAccount)
         expect(mockPush).toHaveBeenCalledWith('/withdraw?step=amount&method=bank&amount=50')
+    })
+})
+
+describe('AddWithdrawCountriesList — a refused account added again keeps the amount', () => {
+    const iban = { id: 'acct-new', bridgeAccountId: 'ext-new', type: 'iban' }
+    const sortCode = { id: 'acct-new', bridgeAccountId: 'ext-new', type: 'gb' }
+
+    beforeEach(() => {
+        mockPush.mockClear()
+        mockBankFormProps.mockClear()
+        mockNuqsParams = { step: 'form' }
+        mockRefusedBankAccount = { id: 'acct-refused', type: 'iban' }
+        setCapabilities('ready', [{ status: 'enabled', channel: 'bank', country: 'US' }])
+    })
+
+    afterEach(() => {
+        mockUrlAmount = ''
+        mockUrlDestinationAmount = ''
+        mockRefusedBankAccount = null
+        mockNuqsParams = {}
+        ;(addBankAccount as jest.Mock).mockReset()
+        mockFetchUser.mockReset()
+        mockFetchUser.mockResolvedValue(undefined)
+    })
+
+    const lastFormProps = () =>
+        mockBankFormProps.mock.calls.at(-1)?.[0] as {
+            onSuccess: (payload: unknown, rawData: unknown) => Promise<{ error?: string }>
+            onExistingAccount: (account: unknown) => void
+        }
+
+    it('a new account paid in the same currency keeps the bank amount', async () => {
+        mockUrlDestinationAmount = '50'
+        ;(addBankAccount as jest.Mock).mockResolvedValue({ data: iban })
+        mockFetchUser.mockResolvedValue(fetchedProfile([iban]))
+        render(<AddWithdrawCountriesList flow="withdraw" />)
+
+        await act(async () => {
+            await lastFormProps().onSuccess({ accountOwnerName: {} }, {})
+        })
+
+        expect(mockPush).toHaveBeenCalledWith('/withdraw?step=amount&destinationAmount=50')
+    })
+
+    it('another saved account paid in the same currency keeps it too', () => {
+        mockUrlDestinationAmount = '50'
+        render(<AddWithdrawCountriesList flow="withdraw" />)
+        lastFormProps().onExistingAccount(iban)
+        expect(mockPush).toHaveBeenCalledWith('/withdraw?step=amount&destinationAmount=50')
+    })
+
+    // A UK IBAN is paid in EUR, and the UK form adds a sort-code account paid in GBP.
+    it('an account paid in another currency drops it: 50 EUR never becomes 50 GBP', () => {
+        mockUrlDestinationAmount = '50'
+        render(<AddWithdrawCountriesList flow="withdraw" />)
+        lastFormProps().onExistingAccount(sortCode)
+        expect(mockPush).toHaveBeenCalledWith('/withdraw?step=amount')
+    })
+
+    it('an amount typed in USD for a EUR account stays in USD', () => {
+        mockUrlAmount = '50'
+        render(<AddWithdrawCountriesList flow="withdraw" />)
+        lastFormProps().onExistingAccount(iban)
+        expect(mockPush).toHaveBeenCalledWith('/withdraw?step=amount&amount=50&amountCurrency=usd')
     })
 })
 

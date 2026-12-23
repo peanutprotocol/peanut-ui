@@ -158,12 +158,16 @@ export const TransactionDetailsReceipt = ({
         getCancelDepositKind(transaction, false) === 'bridge-onramp'
             ? t('awaitingTransferNote')
             : undefined
+    const returnedLine =
+        returnReasonLine && transaction.extraDataForDrawer?.returnReference
+            ? t('returnedTiming', { reason: returnReasonLine })
+            : returnReasonLine
     const statusNote =
         depositKind === 'verification'
             ? t('verificationDepositNote')
             : depositKind === 'below_minimum' && minimumAmountDisplay
               ? t('belowMinimumNote', { min: minimumAmountDisplay })
-              : (returnReasonLine ??
+              : (returnedLine ??
                 (requestedAmountDisplay
                     ? t('requestedInCurrency', { amount: requestedAmountDisplay })
                     : awaitingTransferNote))

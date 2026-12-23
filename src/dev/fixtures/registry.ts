@@ -7389,7 +7389,14 @@ export const FIXTURES: Record<string, Fixture> = {
                 ...EXPIRED_ARS_DEPOSIT_ENTRY,
                 uuid: id,
                 status: 'REFUNDED',
-                extraData: { kind: 'ONRAMP', provider: 'BRIDGE', usdAmount: '10', returnReason: { code: reason } },
+                extraData: {
+                    kind: 'ONRAMP',
+                    provider: 'BRIDGE',
+                    usdAmount: '10',
+                    returnReason: { code: reason },
+                    returnReference: 'FIXTURE-RETURN-000123',
+                    returnedAt: '2026-09-02T15:04:00.000Z',
+                },
             }
             return [
                 `history-returned-deposit-${reason.replaceAll('_', '-')}`,

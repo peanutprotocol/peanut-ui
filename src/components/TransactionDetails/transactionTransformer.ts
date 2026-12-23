@@ -474,6 +474,9 @@ export interface TransactionDetails {
         returnedBeforeConversion?: true
         /** Why the bank sent the deposit back; picks the receipt's reason line. */
         returnReasonCode?: DepositReturnReasonCode
+        /** What the sender's bank finds a returned deposit by, and when it was sent back. Owner only. */
+        returnReference?: string
+        returnedAt?: string
         /** A bank deposit that never reaches the balance — a bank's
          *  verification micro-deposit, or one under the rail minimum. */
         depositKind?: 'verification' | 'below_minimum'
@@ -874,6 +877,8 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             wasReturned: returnedStatus === 'RETURNED' || returnedStatus === 'REFUNDED' || undefined,
             returnedBeforeConversion: isPixDepositReturned || undefined,
             returnReasonCode: isDepositReturned ? entry.extraData?.returnReason?.code : undefined,
+            returnReference: entry.extraData?.returnReference?.trim() || undefined,
+            returnedAt: entry.extraData?.returnedAt || undefined,
             payerName:
                 isDepositAccountDeposit || depositKind
                     ? entry.extraData?.senderName?.trim() || entry.senderAccount?.fullName?.trim() || undefined
