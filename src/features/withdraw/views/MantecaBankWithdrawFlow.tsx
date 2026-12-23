@@ -1736,7 +1736,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                                 onIncreaseLimits={onIncreaseLimits}
                                 loading={increaseLimitsLoading}
                                 // only Brazil's request answers here; Argentina's opens its own drawer
-                                error={isBrEligible ? limitIncreaseFlow.error : null}
+                                failed={isBrEligible && !!limitIncreaseFlow.error}
                                 submitted={isBrEligible && limitIncreaseFlow.isComplete}
                             />
                         ) : (

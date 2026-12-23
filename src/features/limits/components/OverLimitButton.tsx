@@ -11,19 +11,20 @@ export default function OverLimitButton({
     action,
     onIncreaseLimits,
     loading,
-    error,
+    failed,
     submitted,
 }: {
     action: OverLimitAction
     onIncreaseLimits?: () => void
     loading?: boolean
-    /** why the request did not start */
-    error?: string | null
+    /** the request did not start; the API's reason is English only, so it stays out of the screen */
+    failed?: boolean
     /** the request went in without another screen */
     submitted?: boolean
 }) {
     const t = useTranslations('limits')
     const tCommon = useTranslations('common')
+    const tKyc = useTranslations('kyc')
     const { openSupportWithMessage } = useModalsContext()
     const increase = action === 'increase' && !!onIncreaseLimits
     return (
@@ -40,8 +41,8 @@ export default function OverLimitButton({
             >
                 {increase ? t('increase.cta') : tCommon('contactSupport')}
             </Button>
-            {increase && error && <Callout priority="error">{error}</Callout>}
-            {increase && !error && submitted && <Callout priority="info">{t('provider.increaseUnderReview')}</Callout>}
+            {increase && failed && <Callout priority="error">{tKyc('errorStartDocVerification')}</Callout>}
+            {increase && !failed && submitted && <Callout priority="info">{t('provider.increaseUnderReview')}</Callout>}
         </div>
     )
 }

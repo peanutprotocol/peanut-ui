@@ -56,6 +56,9 @@ export function useEmailStep() {
     const [keepCurrentEmail, setKeepCurrentEmail] = useState(false)
     // "Log in to that account" opened the new sign-up itself: its passkey was picked, not the older account's
     const [sameAccount, setSameAccount] = useState(false)
+    // a log-in answers later: what the field shows by then decides, not what it showed at the tap
+    const modeRef = useRef(mode)
+    modeRef.current = mode
     const savingRef = useRef(false)
     const saveAttemptsRef = useRef(0)
     const { track, trackOnce, trackError } = useSignupControl()
@@ -64,7 +67,7 @@ export function useEmailStep() {
     const toast = useToast()
     const tSetup = useTranslations('setup')
     // the deleted account behind this email can come back for 30 days: its log-in brings the offer (TASK-26084)
-    const accountRestore = useAccountRestore({ surface: 'signup', logIn: () => logIn() })
+    const accountRestore = useAccountRestore({ surface: 'signup', logIn: logInRestored })
 
     const valid = isValidEmail(email.trim())
     const canContinue = keepCurrentEmail || (valid && mode !== 'invalid' && mode !== 'taken' && mode !== 'deleted')
@@ -112,6 +115,12 @@ export function useEmailStep() {
         change(suggestion)
     }
 
+    // The account is live again before its log-in: a cancelled passkey prompt leaves "Log in to that account".
+    function logInRestored() {
+        setMode('taken')
+        return logIn()
+    }
+
     // "Log in to that account": the passkey sheet; useLogin opens the account of the passkey picked.
     // Not scoped to the signed-in user: that is the new account, and the email belongs to an older one.
     // So the picker also offers the new account's passkey; picking it stays here with a line (Kush, 2026-11-18).
@@ -128,8 +137,9 @@ export function useEmailStep() {
         } catch (error) {
             if (getPasskeyErrorCode(error) === 'LOGIN_CANCELED') return
             trackError('log_in', getPasskeyErrorCode(error) ?? classifyPasskeyError(error).code)
-            if (getPasskeyErrorCode(error) === 'ACCOUNT_DELETED') {
-                setMode('deleted')
+            // Only the email of a deleted account asks for this. From an active account's email the passkey picked
+            // belongs to another account, so nothing here may offer to restore it.
+            if (getPasskeyErrorCode(error) === 'ACCOUNT_DELETED' && modeRef.current === 'deleted') {
                 accountRestore.accountDeleted(error)
                 return
             }

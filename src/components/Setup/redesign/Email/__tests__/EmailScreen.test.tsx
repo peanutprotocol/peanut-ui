@@ -751,6 +751,36 @@ describe('09 Email: EMAIL_ON_DELETED_ACCOUNT (TASK-25125)', () => {
         expect(mockRestoreAccount).toHaveBeenCalledWith('restore-token')
     })
 
+    it('a cancelled log-in after the restore leaves the live account, not "Log in to restore"', async () => {
+        mockLogin
+            .mockRejectedValueOnce(deletedLogin({ token: 'restore-token', deadline: '2027-01-15T12:00:00Z' }))
+            .mockRejectedValueOnce(Object.assign(new Error('cancelled'), { name: 'NotAllowedError' }))
+        mockRestoreAccount.mockResolvedValue('restored')
+        const { button } = await reachDeleted()
+
+        fireEvent.click(await button('setupRedesign.email.logInToRestore'))
+        fireEvent.click(await button('setup.passkey.restoreAccount'))
+        expect(await button('setupRedesign.email.logIn')).toBeEnabled()
+        expect(screen.getByRole('alert')).toHaveTextContent(copyRx('setupRedesign.email.taken'))
+    })
+
+    it('never offers to restore from the email of an active account, whose passkey picker shows every account', async () => {
+        mockUpdateUser.mockResolvedValue({ ...deletedResponse, code: 'EMAIL_ON_ACTIVE_ACCOUNT' })
+        mockLogin.mockRejectedValueOnce(deletedLogin({ token: 'other-account', deadline: '2027-01-15T12:00:00Z' }))
+        const { container } = render()
+        type('active@mail.com')
+        fireEvent.click(continueButton(container))
+        fireEvent.click(
+            await within(footer(container)!).findByRole('button', { name: copyRx('setupRedesign.email.logIn') })
+        )
+        await waitFor(() => expect(mockLogin).toHaveBeenCalledTimes(1))
+        expect(setupState(container)).toBe('already-registered')
+        expect(
+            within(footer(container)!).queryByRole('button', { name: copyRx('setup.passkey.restoreAccount') })
+        ).not.toBeInTheDocument()
+        expect(mockRestoreAccount).not.toHaveBeenCalled()
+    })
+
     it('leaves only support when the account cannot come back', async () => {
         mockLogin.mockRejectedValueOnce(deletedLogin(null))
         const { button } = await reachDeleted()

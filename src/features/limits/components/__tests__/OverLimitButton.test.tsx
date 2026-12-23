@@ -28,7 +28,7 @@ it('support opens the in-app support drawer', () => {
 })
 
 it.each([
-    ['a refused request', { error: 'Try again later.' }, 'Try again later.'],
+    ['a refused request', { failed: true }, 'Could not start document verification. Please try again.'],
     ['a request that went in', { submitted: true }, 'Limit increase under review'],
 ])('says what happened after %s', (_, state, text) => {
     renderWithIntl(<OverLimitButton action="increase" onIncreaseLimits={jest.fn()} {...state} />)
