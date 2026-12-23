@@ -1,5 +1,5 @@
 'use client'
-import BaseInput from '@/components/0_Bruddle/BaseInput'
+import NoteInput from '@/components/Global/NoteInput'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import NavHeader from '@/components/Global/NavHeader'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
@@ -160,11 +160,10 @@ export const CreateRequestLinkView = () => {
                     isLoading={isCreatingLink || isUpdatingRequest}
                 />
 
-                <BaseInput
+                <NoteInput
                     placeholder={tCommon('comment')}
                     value={attachmentOptions.message}
-                    maxLength={140}
-                    onChange={(e) => handleAttachmentOptionsChange({ ...attachmentOptions, message: e.target.value })}
+                    onChange={(message) => handleAttachmentOptionsChange({ ...attachmentOptions, message })}
                 />
 
                 {/* The opt-in belongs before Create: it is what the request is

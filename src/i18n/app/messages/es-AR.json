@@ -1419,7 +1419,7 @@
             "doubleCheckSenderName": "Remitente: usá una cuenta bancaria a tu propio nombre (si el nombre no coincide, la transferencia rebota)",
             "doubleCheckRecipientName": "Destinatario: escribí el nombre exactamente como se muestra arriba",
             "etaAch": "Suele llegar en 1 día hábil, a veces hasta 3.",
-            "etaSepa": "Suele llegar en 1 día hábil.",
+            "etaSepa": "Suele llegar el mismo día hábil, máximo dos.",
             "etaSpei": "Suele llegar en minutos.",
             "etaFps": "Suele llegar en minutos."
         },
