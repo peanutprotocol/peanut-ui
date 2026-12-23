@@ -67,10 +67,6 @@ export function RewardsHowItWorksSheet({ open, onClose, season, onShowTargets }:
                                 {t('seasonEligibility')}
                             </>
                         )}
-                    {onShowTargets &&
-                        season &&
-                        season.steps.length > 1 &&
-                        detail('gift', t('inviteNextTitle'), t('inviteNextBody'))}
                     {detail(
                         'clock',
                         t('howStep2Title'),

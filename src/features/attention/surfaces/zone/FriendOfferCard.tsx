@@ -1,13 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { useTranslations } from 'next-intl'
-import { Button } from '@/components/0_Bruddle/Button'
+import { useBalanceVisibility } from '@/features/home/useBalanceVisibility'
+import { useAttention } from '../../AttentionProvider'
+import { FriendOfferDetailsSheet } from './FriendOfferDetailsSheet'
 import { Card } from '@/components/0_Bruddle/Card'
 import ProgressBar from '@/components/0_Bruddle/ProgressBar'
 import Badge from '@/components/Global/Badges/Badge'
-import { Drawer, DrawerContent, DrawerTitle } from '@/components/Global/Drawer'
-import { Icon, type IconName } from '@/components/Global/Icons/Icon'
+import { DrawerTitle } from '@/components/Global/Drawer'
+import { Icon } from '@/components/Global/Icons/Icon'
 import { CarouselDismissButton } from '@/components/Home/HomeCarouselCTA/CarouselDismissButton'
 import { friendOfferProgress } from '@/features/rewards/v3/rewardsView'
 import { useRewardsFormat } from '@/features/rewards/v3/useRewardsFormat'
@@ -30,9 +31,10 @@ interface FriendOfferCardProps {
 export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: FriendOfferCardProps) {
     const t = useReferralOfferTranslations('home.carousel')
     const tRewards = useReferralOfferTranslations('referralRewards')
-    const tCommon = useTranslations('common')
     const { triggerHaptic } = useAppHaptic()
-    const { compactMoney, calendarDay, localCalendarDay } = useRewardsFormat()
+    const { state } = useAttention()
+    const { isBalanceHidden } = useBalanceVisibility(state.userId ?? undefined)
+    const { compactMoney, localCalendarDay } = useRewardsFormat()
     const [detailsOpen, setDetailsOpen] = useState(false)
     const { spentUsd, remainingUsd, targetUsd, percent, timing } = friendOfferProgress(offer, nowMs ?? Date.now())
 
@@ -58,15 +60,10 @@ export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: Frie
               : tRewards('unlocksSoonPeriod')
 
     // only the running offer has a bar; a reached target shows its badge and status line instead
-    const progress = inProgress && (
+    // The remaining amount and even the bar width can reveal the size of a payment.
+    const progress = inProgress && state.userId && !isBalanceHidden && (
         <div className="flex w-full flex-col gap-2">
-            <div
-                role="progressbar"
-                aria-label={tRewards('friendNextProgress', { percent })}
-                aria-valuenow={percent}
-                aria-valuemin={0}
-                aria-valuemax={100}
-            >
+            <div role="progressbar" aria-label={title} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
                 <ProgressBar value={percent} fillClassName="bg-action-primary" />
             </div>
             <div className="flex w-full items-center justify-between gap-2 text-body-xs text-foreground-secondary">
@@ -83,13 +80,6 @@ export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: Frie
         onActed?.()
         setDetailsOpen(true)
     }
-
-    const detailRow = (icon: IconName, text: string) => (
-        <div className="flex items-start gap-3">
-            <Icon name={icon} size={20} className="mt-0.5 shrink-0" />
-            <p className="text-body-m text-foreground-primary">{text}</p>
-        </div>
-    )
 
     return (
         <>
@@ -117,27 +107,18 @@ export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: Frie
                 <CarouselDismissButton label={t('closeTitled', { title })} onClick={onClose} />
             </Card>
 
-            <Drawer open={detailsOpen} onOpenChange={(isOpen) => !isOpen && setDetailsOpen(false)}>
-                <DrawerContent className="py-4">
-                    <div className="flex flex-col gap-4" data-testid="home-friend-offer-details">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <DrawerTitle>{title}</DrawerTitle>
-                            {badge}
-                        </div>
-                        {progress}
-                        {inProgress && detailRow('credit-card', tRewards('howStep1Body'))}
-                        {inProgress &&
-                            detailRow('gift', t('friendOffer.desc', { day: calendarDay(offer.spendEndDate) }))}
-                        {locked && detailRow('clock', lockedTiming)}
-                        {offer.state === 'IN_REVIEW'
-                            ? detailRow('clock', tRewards('underReviewBody'))
-                            : detailRow('clock', tRewards('unlockingTooltip'))}
-                        <Button variant="primary" className="w-full" onClick={() => setDetailsOpen(false)}>
-                            {tCommon('gotIt')}
-                        </Button>
-                    </div>
-                </DrawerContent>
-            </Drawer>
+            <FriendOfferDetailsSheet
+                open={detailsOpen}
+                onOpenChange={setDetailsOpen}
+                offer={offer}
+                lockedTiming={lockedTiming}
+            >
+                <div className="flex flex-wrap items-center gap-2">
+                    <DrawerTitle>{title}</DrawerTitle>
+                    {badge}
+                </div>
+                {progress}
+            </FriendOfferDetailsSheet>
         </>
     )
 }

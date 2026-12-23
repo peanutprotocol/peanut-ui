@@ -209,7 +209,7 @@ describe('the balance card', () => {
         expect(sheet).toHaveTextContent('Their spend counts until 6 Feb.')
         expect(sheet).toHaveTextContent(WAIT_TEXT)
         expect(sheet).toHaveTextContent(LIFE_TEXT)
-        expect(sheet).toHaveTextContent('If we need more time, you’ll see “Pending”.')
+        expect(sheet).toHaveTextContent('“Pending” takes longer.')
     })
 
     it('takes the dates on How rewards work from the season GET /rewards sends', async () => {
@@ -240,7 +240,7 @@ describe('the balance card', () => {
             expect(screen.queryByRole('button', { name: 'Invite friends' })).not.toBeInTheDocument()
             fireEvent.click(headerInfo('How invites work'))
             const sheet = screen.getByTestId('rewards-how-it-works')
-            expect(sheet).toHaveTextContent('What happens next?')
+            expect(sheet).toHaveTextContent('Your friend gets $10 and you get $20.')
             expect(sheet).toHaveTextContent(LIFE_TEXT)
             expect(sheet).toHaveTextContent(WAIT_TEXT)
             fireEvent.click(screen.getByRole('button', { name: 'See all targets' }))
@@ -777,7 +777,7 @@ describe('the history', () => {
         const sheet = screen.getByTestId('rewards-how-it-works')
         expect(sheet).toHaveTextContent(WAIT_TEXT)
         expect(sheet).toHaveTextContent(LIFE_TEXT)
-        expect(sheet).toHaveTextContent('If we need more time, you’ll see “Pending”.')
+        expect(sheet).toHaveTextContent('“Pending” takes longer.')
     })
 
     it('opens the refusal sheet from a Not approved row, explains any kept amount, and its button opens support', async () => {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import en from '@/i18n/app/messages/en.json'
 import es419 from '@/i18n/app/messages/es-419.json'
@@ -7,10 +7,12 @@ import ptBR from '@/i18n/app/messages/pt-BR.json'
 import zhHans from '@/i18n/app/messages/zh-Hans.json'
 import { deepMerge, type DeepPartial } from '@/i18n/app/deep-merge'
 import type { MyFriendOffer } from '@/services/rewards'
+import { useBalanceVisibility } from '@/features/home/useBalanceVisibility'
 import FriendOfferCard from '../FriendOfferCard'
 import { friendOfferVersion, isFriendOfferSnoozed, snoozeFriendOffer } from '../friendOfferSnooze'
 
 const mockPush = jest.fn()
+jest.mock('../../../AttentionProvider', () => ({ useAttention: () => ({ state: { userId: 'invited-user' } }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: jest.fn() }) }))
 jest.mock('@/components/Global/Icons/Icon', () => ({
@@ -86,6 +88,24 @@ describe('FriendOfferCard on Home', () => {
         expect(within(card).queryByText('Card or QR payments · By 6 Feb')).not.toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: /Close/i }))
         expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it('respects the Home eye toggle in both the card and the open details, including the progress value', () => {
+        const { result } = renderHook(() => useBalanceVisibility('invited-user'))
+        renderCard(makeOffer({ spentUsd: 64.25 }))
+        expect(screen.getByText('$64.25 spent')).toBeInTheDocument()
+        act(() => result.current.toggleBalanceVisibility())
+        const card = screen.getByTestId('home-friend-offer')
+        const sheet = openDetails()
+        for (const surface of [card, sheet]) {
+            expect(surface).not.toHaveTextContent(/64\.25|35\.75/)
+            expect(surface.querySelector('[role="progressbar"]')).toBeNull()
+        }
+        act(() => result.current.toggleBalanceVisibility())
+        for (const surface of [card, sheet]) {
+            expect(surface).toHaveTextContent('$64.25 spent')
+            expect(surface).toHaveTextContent('$35.75 to go')
+        }
     })
 
     it('renders in-progress $64 / $100 with a 64% bar, the spent amount and the remaining amount', () => {

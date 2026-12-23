@@ -2657,8 +2657,7 @@
             "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora.",
             "howStep3Body": "Usá tu saldo en los {months, plural, one {# mes} other {# meses}} posteriores a su activación.",
             "friendFirstTargetBody": "Mirá el progreso de {handle}.",
-            "seasonFirstStep": "Tu amigo y vos pueden usar Peanut juntos.",
-            "inviteNextBody": "Tocá a un amigo para ver su progreso."
+            "seasonFirstStep": "Tu amigo y vos pueden usar Peanut juntos."
         },
         "seasonSheetBody": "Invitá hasta el {day}.",
         "nextSeasonBody": "Próximamente",
@@ -2669,7 +2668,6 @@
         "seasonBase": "Recibís <b>{reward}</b>.",
         "youGet": "Recibís",
         "friendFirstTargetBody": "Cuando {handle} gaste <b>{spend}</b>, recibe <b>{friendReward}</b> y vos recibís <b>{reward}</b>.",
-        "inviteNextBody": "Ganás más cuando tu amigo alcanza las siguientes metas de gasto.",
         "noInvitesBody": "Tus amigos aparecerán acá cuando se registren.",
         "circleProgressHelp": "El aro rosa indica cuánto le falta a tu amigo para alcanzar su siguiente meta de gasto. Tocá su nombre para ver la meta y cuánto podés ganar."
     },
