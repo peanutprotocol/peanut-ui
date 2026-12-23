@@ -102,6 +102,24 @@ export const BridgeKycStatus = {
 } as const
 export type BridgeKycStatus = (typeof BridgeKycStatus)[keyof typeof BridgeKycStatus]
 
+export const FriendEligibility = {
+    ELIGIBLE: 'ELIGIBLE',
+    ALL_STEPS_DONE: 'ALL_STEPS_DONE',
+    PRE_SEASON_PASSED: 'PRE_SEASON_PASSED',
+    UNSUPPORTED_REGION: 'UNSUPPORTED_REGION',
+    PAID_FRIEND_LIMIT: 'PAID_FRIEND_LIMIT',
+    SPEND_WINDOW_CLOSED: 'SPEND_WINDOW_CLOSED',
+    NOT_ELIGIBLE: 'NOT_ELIGIBLE',
+} as const
+export type FriendEligibility = (typeof FriendEligibility)[keyof typeof FriendEligibility]
+
+export const FriendOfferState = {
+    IN_PROGRESS: 'IN_PROGRESS',
+    LOCKED: 'LOCKED',
+    IN_REVIEW: 'IN_REVIEW',
+} as const
+export type FriendOfferState = (typeof FriendOfferState)[keyof typeof FriendOfferState]
+
 export const InvitedFriendStatus = {
     SIGNED_UP: 'SIGNED_UP',
     ACTIVE: 'ACTIVE',
