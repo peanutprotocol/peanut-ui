@@ -52,6 +52,10 @@ const LABELLED_SORT_CODE =
 /** Six digits written in pairs, the way banks print a sort code: 12-34-56. */
 const IN_PAIRS = /^\d{2}\D+\d{2}\D+\d{2}$/
 
+/** Whether these words stand right before the number, also as "Account number:" or "Ref no.". */
+const hasLabel = (text: string, words: string, number: string): boolean =>
+    new RegExp(`(?:^|[^\\p{L}])(?:${words})(?:\\s*(?:number|no|nr))?[^\\p{L}\\d]*${number}(?!\\d)`, 'iu').test(text)
+
 /**
  * Finds the relevant payment token inside arbitrary pasted text and returns it cleaned,
  * or null when nothing in the text validates for the given field kind. Synchronous on
@@ -106,7 +110,13 @@ export function extractPaymentValue(text: string, kind: PasteFieldKind): string 
             // Longer than 8 digits is an IBAN. If two numbers are left, one can be a reference.
             const withoutSortCode = splitOffAccountNumbers(text).replace(LABELLED_SORT_CODE, '\n')
             const candidates = longNumbers(withoutSortCode).filter((n) => countDigits(n) <= 8 && !IN_PAIRS.test(n))
-            return candidates.length === 1 && /^\d+$/.test(candidates[0]) ? candidates[0] : null
+            const [number] = candidates
+            if (candidates.length !== 1 || !/^\d+$/.test(number)) return null
+            // The bank can hide the account number, or list it apart from its label: then the one number
+            // left is a reference or a sort code. A short number needs the account label, or no words at all.
+            if (hasLabel(text, 'ref\\p{L}*|invoice', number)) return null
+            const isNamed = hasLabel(text, 'acc|acct|account|a/c|cuenta|conta', number)
+            return number.length === 8 || isNamed || !/\p{L}/u.test(text) ? number : null
         }
 
         case 'clabe':
