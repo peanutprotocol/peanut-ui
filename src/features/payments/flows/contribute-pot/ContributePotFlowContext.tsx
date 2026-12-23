@@ -88,6 +88,8 @@ interface ContributePotFlowContextValue {
     setAmount: (amount: string) => void
     /** The suggestion the amount field last offered, as it shows it ("58.51"). */
     lastSuggestedAmount: string
+    /** One friend's part of a split bill, from the link; '' on any other request. */
+    shareAmount: string
     setLastSuggestedAmount: (amount: string) => void
     usdAmount: string
     setUsdAmount: (amount: string) => void
@@ -154,9 +156,11 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
     // Add money carries the last suggestion out and back as `?suggested=` (the view's `urlState`): this
     // provider remounts on return, and an amount that was only the suggestion must still read as one, so
     // the field takes the fresh remainder instead of a stale figure. Read once, at mount; memory owns it after.
-    const [{ amount: urlAmount, suggested: urlSuggested }, setQuery] = useQueryStates({
+    // `share` is one friend's part of a split bill, put in the link by the requester's screen
+    const [{ amount: urlAmount, suggested: urlSuggested, share: urlShare }, setQuery] = useQueryStates({
         amount: parseAsAmount,
         suggested: parseAsAmount,
+        share: parseAsAmount,
     })
     const amount = urlAmount ?? ''
     // No write that changes nothing: the field reports the URL's own amount back, and a write while the router
@@ -261,6 +265,7 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
             amount,
             setAmount,
             lastSuggestedAmount,
+            shareAmount: urlShare ?? '',
             setLastSuggestedAmount,
             usdAmount,
             setUsdAmount,
@@ -295,6 +300,7 @@ export function ContributePotFlowProvider({ children, initialRequest }: Contribu
             amount,
             setAmount,
             lastSuggestedAmount,
+            urlShare,
             usdAmount,
             attachment,
             charge,

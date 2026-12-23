@@ -21,6 +21,7 @@ import { clearScannedDestination, withdrawTokenForChain } from '@/features/withd
 import { useWithdrawFlow } from '@/features/withdraw/WithdrawFlowContext'
 import { useSavedAddresses } from '@/hooks/useSavedAddresses'
 import DestinationEditDrawer, { type EditableDestination } from '@/features/destinations/DestinationEditDrawer'
+import { useRemoveAccount } from '@/features/destinations/useRemoveAccount'
 import { useRenameAccount } from '@/features/destinations/useRenameAccount'
 import { ACCOUNT_LABEL_MAX } from '@/features/destinations/consts'
 import { SAVED_ADDRESS_NICKNAME_MAX, shortSavedAddress } from '@/utils/saved-address.utils'
@@ -67,6 +68,7 @@ export const WithdrawMethodView: FC<WithdrawMethodViewProps> = ({ pageTitle, onE
     const { setSelectedChainID, setSelectedTokenAddress, supportedChainsAndTokens } = useContext(tokenSelectorContext)
     const [editing, setEditing] = useState<EditableDestination | null>(null)
     const renameAccount = useRenameAccount()
+    const removeAccount = useRemoveAccount()
     const [isPending, startTransition] = useTransition()
     // Which destination the user tapped. `isPending` says a transition is
     // running but cannot say which row started it, and it is false again the
@@ -296,6 +298,8 @@ export const WithdrawMethodView: FC<WithdrawMethodViewProps> = ({ pageTitle, onE
                             identifier: maskAccountIdentifier(account.identifier, account.type),
                             maxLength: ACCOUNT_LABEL_MAX,
                             rename: renameAccount,
+                            remove: removeAccount,
+                            confirmRemove: true,
                         })
                     }
                     railSections
