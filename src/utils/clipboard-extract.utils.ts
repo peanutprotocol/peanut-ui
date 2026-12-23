@@ -35,15 +35,22 @@ const digitGroups = (text: string): string[] => text.match(/\d+/g) ?? []
 
 const countDigits = (text: string): number => text.replace(/\D/g, '').length
 
+/** An unbroken 8-digit account number stands on its own, also next to other digits. */
+const splitOffAccountNumbers = (text: string): string => text.replace(/\b\d{8}\b/g, '\n$&\n')
+
 /**
  * Numbers of six or more digits. Digits on one line stay together whatever separates them
  * (dots, any dash, no-break spaces), so a code never falls apart and leaves the reference
- * beside it as the only number. An unbroken 8-digit account number stands on its own.
+ * beside it as the only number.
  */
 const longNumbers = (text: string): string[] =>
-    (text.replace(/\b\d{8}\b/g, '\n$&\n').match(/\d+(?:[^\p{L}\d\r\n]+\d+)*/gu) ?? []).filter(
-        (n) => countDigits(n) >= 6
-    )
+    (splitOffAccountNumbers(text).match(/\d+(?:[^\p{L}\d\r\n]+\d+)*/gu) ?? []).filter((n) => countDigits(n) >= 6)
+
+/** Six digits right after the words "sort code", with no more digits behind them on the line. */
+const LABELLED_SORT_CODE =
+    /\bsort(?:\s*code)?[^\p{L}\d]*\d{2}[^\p{L}\d]?\d{2}[^\p{L}\d]?\d{2}(?!\d|[^\p{L}\d\r\n]+\d)/giu
+/** Six digits written in pairs, the way banks print a sort code: 12-34-56. */
+const IN_PAIRS = /^\d{2}\D+\d{2}\D+\d{2}$/
 
 /**
  * Finds the relevant payment token inside arbitrary pasted text and returns it cleaned,
@@ -95,11 +102,10 @@ export function extractPaymentValue(text: string, kind: PasteFieldKind): string 
         }
 
         case 'ukAccount': {
-            // A sort code also passes as an old six-digit account number, so it counts only
-            // when no longer one is there. Longer than 8 digits is an IBAN, not a rival.
-            const numbers = longNumbers(text).filter((n) => countDigits(n) <= 8)
-            const longer = numbers.filter((n) => countDigits(n) > 6)
-            const candidates = longer.length ? longer : numbers
+            // Old account numbers have six digits, like a sort code, so the sort code goes first.
+            // Longer than 8 digits is an IBAN. If two numbers are left, one can be a reference.
+            const withoutSortCode = splitOffAccountNumbers(text).replace(LABELLED_SORT_CODE, '\n')
+            const candidates = longNumbers(withoutSortCode).filter((n) => countDigits(n) <= 8 && !IN_PAIRS.test(n))
             return candidates.length === 1 && /^\d+$/.test(candidates[0]) ? candidates[0] : null
         }
 

@@ -71,11 +71,19 @@ describe('extractPaymentValue', () => {
         expect(extractPaymentValue('Sort code 123456 Account 1234567', 'ukAccount')).toBe('1234567')
         expect(extractPaymentValue('12-34-56\n1234567', 'ukAccount')).toBe('1234567')
         expect(extractPaymentValue('account 123456', 'ukAccount')).toBe('123456')
+        expect(extractPaymentValue('Account 123456 Sort code 20-90-90', 'ukAccount')).toBe('123456')
+        expect(extractPaymentValue('Sort code: 209090\nAccount: 123456', 'ukAccount')).toBe('123456')
+        expect(extractPaymentValue('Sort code\n209090\nAccount number\n12345678', 'ukAccount')).toBe('12345678')
+        expect(extractPaymentValue('Sort code 209090 12345678', 'ukAccount')).toBe('12345678')
         expect(extractPaymentValue('Account 12345678 IBAN GB29NWBK60161331926819', 'ukAccount')).toBe('12345678')
     })
 
     it.each([
         'Account 1234567 Ref 20261222',
+        'Account 123456 Ref 20261222',
+        'Account 123456 Sort code 20-90-90 Ref 20261222',
+        'Sort code 209090 Account 123456 Ref 20261222',
+        'Sort code 12 34 56 78 Reference 654321',
         'Sort code 12-34-56 Account 1234567 Ref 98765432',
         'Account 1234 5678 Ref 654321',
         'Account 123456 Ref 654321',
