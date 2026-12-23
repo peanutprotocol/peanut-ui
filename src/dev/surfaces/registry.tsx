@@ -1301,7 +1301,7 @@ export const SURFACES: Record<string, Surface> = {
     },
     '56-d-camerapermissionmodal': {
         ...SURFACE_META['56-d-camerapermissionmodal'],
-        render: () => <CameraPermissionDrawer visible onRetry={noop} onClose={noop} />,
+        render: () => <CameraPermissionDrawer visible onRetry={noop} onClose={noop} onUploadImage={noop} />,
     },
     '57-d-raincooldownintromodal': {
         ...SURFACE_META['57-d-raincooldownintromodal'],

@@ -4522,6 +4522,8 @@
             "paste": "Pegar",
             "pastePixCode": "Pegar código Pix",
             "pasteAddress": "Pegar dirección",
+            "uploadImage": "Subir imagen",
+            "noQrInImage": "No se encontró ningún código QR en esta imagen",
             "supportedQrCodes": "Códigos QR compatibles",
             "clipboardEmpty": "El portapapeles está vacío",
             "clipboardUnavailable": "No se pudo acceder al portapapeles",

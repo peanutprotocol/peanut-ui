@@ -84,9 +84,15 @@ interface CameraPermissionDrawerProps {
     visible: boolean
     onRetry: () => void
     onClose: () => void
+    onUploadImage: () => void
 }
 
-export default function CameraPermissionDrawer({ visible, onRetry, onClose }: CameraPermissionDrawerProps) {
+export default function CameraPermissionDrawer({
+    visible,
+    onRetry,
+    onClose,
+    onUploadImage,
+}: CameraPermissionDrawerProps) {
     const nativePlatform = useNativePlatform()
 
     const t = useTranslations('global')
@@ -227,7 +233,10 @@ export default function CameraPermissionDrawer({ visible, onRetry, onClose }: Ca
                             </Button>
                         )}
                         {/* mt-2 on the gap-4 column: 24px above the tertiary */}
-                        <div className="mt-2 flex justify-center">
+                        {/* Upload image is a link, not a second button: the
+                            one-primary ruling above still holds */}
+                        <div className="mt-2 flex justify-center gap-6">
+                            <LinkButton onClick={onUploadImage}>{t('qrScanner.uploadImage')}</LinkButton>
                             <LinkButton onClick={onClose}>{t('qrScanner.cameraPermission.dismiss')}</LinkButton>
                         </div>
                     </div>

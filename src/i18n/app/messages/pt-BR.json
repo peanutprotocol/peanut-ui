@@ -4522,6 +4522,8 @@
             "paste": "Colar",
             "pastePixCode": "Colar código Pix",
             "pasteAddress": "Colar endereço",
+            "uploadImage": "Enviar imagem",
+            "noQrInImage": "Nenhum código QR encontrado nesta imagem",
             "supportedQrCodes": "Códigos QR aceitos",
             "clipboardEmpty": "A área de transferência está vazia",
             "clipboardUnavailable": "Não foi possível acessar a área de transferência",

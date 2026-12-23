@@ -14,13 +14,14 @@ import { useQRScanner, type QRScanHandler } from './useQRScanner'
 import { useBackHandler } from '@/hooks/useBackHandler'
 import { useToast } from '@/components/0_Bruddle/Toast'
 import CameraPermissionDrawer from './CameraPermissionDrawer'
+import UploadImageButton from './UploadImageButton'
 import { Clipboard } from '@capacitor/clipboard'
 import { isAddress } from 'viem'
 import { readClipboard } from '@/utils/clipboard-extract.utils'
 import { isAndroidNative } from '@/utils/capacitor'
 import { isPixEmvcoQr } from '@/utils/withdraw.utils'
 import { useOverlayVisibility } from '@/utils/overlay-visibility'
-import { reportQrScanError } from './utils'
+import { decodeQrImage, reportQrScanError } from './utils'
 
 // ============================================================================
 // Configuration
@@ -190,10 +191,12 @@ function PasteButton({
 
 function ScanRegionOverlay({
     onPaste,
+    onUploadImage,
     copiedKind,
     hidePix,
 }: {
     onPaste: () => void
+    onUploadImage: () => void
     copiedKind: CopiedKind
     hidePix?: boolean
 }) {
@@ -244,11 +247,10 @@ function ScanRegionOverlay({
                                 />
                             ))}
                         </ul>
-                        <PasteButton
-                            onPaste={onPaste}
-                            copiedKind={copiedKind}
-                            className={isShortViewport ? 'mt-3' : 'mt-4'}
-                        />
+                        <div className={`flex gap-2 ${isShortViewport ? 'mt-3' : 'mt-4'}`}>
+                            <PasteButton onPaste={onPaste} copiedKind={copiedKind} />
+                            <UploadImageButton onClick={onUploadImage} />
+                        </div>
                     </div>
                 )}
             </div>
@@ -263,7 +265,10 @@ function ScanRegionOverlay({
                     className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center"
                     style={{ bottom: QR_DRAWER_PEEK_PX + QR_DRAWER_PASTE_GAP_PX }}
                 >
-                    <PasteButton onPaste={onPaste} copiedKind={copiedKind} className="pointer-events-auto" />
+                    <div className="pointer-events-auto flex gap-2">
+                        <PasteButton onPaste={onPaste} copiedKind={copiedKind} />
+                        <UploadImageButton onClick={onUploadImage} />
+                    </div>
                 </div>
             )}
         </>
@@ -327,7 +332,8 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
     const t = useTranslations('global')
     const toast = useToast()
     const [copiedKind, setCopiedKind] = useState<CopiedKind>(null)
-    const isPasting = useRef(false)
+    const isReading = useRef(false)
+    const imageInputRef = useRef<HTMLInputElement>(null)
 
     /*
      * Android native only: read at open to name what was copied on the paste
@@ -410,13 +416,31 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
     // name, so the raw text goes down the same path as a camera scan. The
     // in-flight ref stops a double tap from opening the payment twice.
     const handlePaste = async () => {
-        if (isPasting.current) return
-        isPasting.current = true
+        if (isReading.current) return
+        isReading.current = true
         try {
             const text = await readClipboardText()
             if (text) await scanValue(text)
         } finally {
-            isPasting.current = false
+            isReading.current = false
+        }
+    }
+
+    const openImagePicker = () => imageInputRef.current?.click()
+
+    // The decoded text takes the paste path, so every QR type routes the same.
+    const handleImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0]
+        // cleared so picking the same image again still fires change
+        event.target.value = ''
+        if (!file || isReading.current) return
+        isReading.current = true
+        try {
+            const text = await decodeQrImage(file)
+            if (text) await scanValue(text)
+            else toast.error(t('qrScanner.noQrInImage'))
+        } finally {
+            isReading.current = false
         }
     }
 
@@ -424,6 +448,14 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
 
     return createPortal(
         <div className="qr-scanner-container fixed top-0 left-0 z-50 flex h-full w-full flex-col bg-black">
+            <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleImage}
+                data-testid="qr-image-input"
+            />
             {/* modal uses !z-[60] to appear above this z-50 scanner portal (Dialog portals to body) */}
             {isPermissionDenied ? (
                 /*
@@ -434,10 +466,13 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
                  * for a copied Pix code. The modal owns the whole screen here, so the
                  * action has to sit inside it to be reachable.
                  */
-                <CameraPermissionDrawer visible onRetry={retryCamera} onClose={close} />
+                <CameraPermissionDrawer visible onRetry={retryCamera} onClose={close} onUploadImage={openImagePicker} />
             ) : error ? (
                 <ErrorView message={error} onClose={close} onRetry={retryCamera}>
-                    <PasteButton onPaste={handlePaste} copiedKind={copiedKind} className="mx-auto mt-4" />
+                    <div className="mt-4 flex justify-center gap-2">
+                        <PasteButton onPaste={handlePaste} copiedKind={copiedKind} />
+                        <UploadImageButton onClick={openImagePicker} />
+                    </div>
                 </ErrorView>
             ) : (
                 <>
@@ -456,7 +491,12 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
                         </div>
                     )}
                     <ScannerControls onClose={close} onToggleCamera={toggleCamera} />
-                    <ScanRegionOverlay onPaste={handlePaste} copiedKind={copiedKind} hidePix={hidePix} />
+                    <ScanRegionOverlay
+                        onPaste={handlePaste}
+                        onUploadImage={openImagePicker}
+                        copiedKind={copiedKind}
+                        hidePix={hidePix}
+                    />
                 </>
             )}
         </div>,

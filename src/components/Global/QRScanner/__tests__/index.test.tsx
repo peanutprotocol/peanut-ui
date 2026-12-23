@@ -34,6 +34,8 @@ jest.mock('@capacitor/app', () => ({
 // isCapacitor: the DS Button's haptic asks on every tap
 jest.mock('@/utils/capacitor', () => ({ isAndroidNative: jest.fn(), isCapacitor: () => false }))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
+// jsdom has no canvas to decode with; the library boundary stands in
+jest.mock('qr-scanner', () => ({ __esModule: true, default: { scanImage: jest.fn() } }))
 // general.utils transitively imports env-requiring constants; the scanner uses none of it
 jest.mock('@/utils/general.utils', () => ({}))
 jest.mock('@/components/0_Bruddle/Toast', () => ({
@@ -49,10 +51,21 @@ jest.mock('../CameraPermissionDrawer', () => ({
     __esModule: true,
     // mirrors the real contract: Try again + Dismiss, and a paste button ONLY
     // if a caller were to pass onPaste (it must not — the assertion relies on it)
-    default: ({ onRetry, onClose, onPaste }: { onRetry: () => void; onClose: () => void; onPaste?: () => void }) => (
+    default: ({
+        onRetry,
+        onClose,
+        onPaste,
+        onUploadImage,
+    }: {
+        onRetry: () => void
+        onClose: () => void
+        onPaste?: () => void
+        onUploadImage: () => void
+    }) => (
         <div>
             <button onClick={onRetry}>{'Try again'}</button>
             <button onClick={onClose}>{'Dismiss'}</button>
+            <button onClick={onUploadImage}>{'Upload image'}</button>
             {onPaste && <button onClick={onPaste}>{'Paste'}</button>}
         </div>
     ),
@@ -71,6 +84,7 @@ jest.mock('../useQRScanner', () => ({
     }),
 }))
 
+import QrScannerLib from 'qr-scanner'
 import QRScanner from '../index'
 
 const render = (ui: React.ReactElement, options?: Omit<Parameters<typeof rtlRender>[1], 'wrapper'>) =>
@@ -79,6 +93,7 @@ const render = (ui: React.ReactElement, options?: Omit<Parameters<typeof rtlRend
 const mockRead = Clipboard.read as jest.MockedFunction<typeof Clipboard.read>
 const mockIsAndroidNative = isAndroidNative as jest.MockedFunction<typeof isAndroidNative>
 const mockCaptureException = captureException as jest.MockedFunction<typeof captureException>
+const mockScanImage = QrScannerLib.scanImage as unknown as jest.Mock
 
 // all-lowercase: viem isAddress enforces checksum on mixed-case forms
 const ADDRESS = '0xab5801a7d398351b8be11c439e05c5b3259aec9b'
@@ -427,4 +442,60 @@ it('Android: re-reads the label on native resume, and stops listening on close',
 
     unmount()
     expect(mockRemoveAppListener).toHaveBeenCalled()
+})
+
+describe('upload image', () => {
+    const pickImage = async () => {
+        const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+        const file = new File(['png'], 'qr.png', { type: 'image/png' })
+        await act(async () => {
+            fireEvent.change(input, { target: { files: [file] } })
+        })
+        return file
+    }
+
+    it('the button opens the image picker', async () => {
+        mockIsAndroidNative.mockReturnValue(false)
+        renderScanner()
+        const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+        const openPicker = jest.spyOn(input, 'click')
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Upload image' }))
+        expect(openPicker).toHaveBeenCalledTimes(1)
+        expect(input).toHaveAttribute('accept', 'image/*')
+    })
+
+    it('a decoded Pix QR goes down the same path as paste', async () => {
+        mockIsAndroidNative.mockReturnValue(false)
+        mockScanImage.mockResolvedValue({ data: PIX_CODE, cornerPoints: [] })
+
+        const onScan = renderScanner()
+        const file = await pickImage()
+
+        expect(mockScanImage).toHaveBeenCalledWith(file, { returnDetailedScanResult: true })
+        expect(onScan).toHaveBeenCalledWith(PIX_CODE)
+        expect(mockToastError).not.toHaveBeenCalled()
+    })
+
+    it('an image with no QR says so and pays nothing', async () => {
+        mockIsAndroidNative.mockReturnValue(false)
+        mockScanImage.mockRejectedValue('No QR code found')
+
+        const onScan = renderScanner()
+        await pickImage()
+
+        expect(onScan).not.toHaveBeenCalled()
+        expect(mockToastError).toHaveBeenCalledWith('No QR code found in this image')
+    })
+
+    it('stays reachable when the camera permission is denied', async () => {
+        Object.assign(cameraState, { isPermissionDenied: true, error: null })
+        mockIsAndroidNative.mockReturnValue(false)
+        renderScanner()
+        const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+        const openPicker = jest.spyOn(input, 'click')
+
+        fireEvent.click(await screen.findByText('Upload image'))
+        expect(openPicker).toHaveBeenCalledTimes(1)
+    })
 })

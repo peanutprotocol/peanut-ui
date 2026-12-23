@@ -1,3 +1,4 @@
+import QrScannerLib from 'qr-scanner'
 import { captureException } from '@sentry/nextjs'
 import { pixQrHost } from '@/utils/pix-qr-host'
 
@@ -30,4 +31,16 @@ export function reportQrScanError(data: string): void {
         tags: { error_type: 'qr_scan_processing' },
         extra: { qrKind, qrLengthBucket },
     })
+}
+
+// scanImage rejects when the image holds no readable QR, and that is the only
+// failure a user can act on (pick another image), so every rejection reads as
+// "no QR found".
+export async function decodeQrImage(file: File): Promise<string | null> {
+    try {
+        const { data } = await QrScannerLib.scanImage(file, { returnDetailedScanResult: true })
+        return data.trim() || null
+    } catch {
+        return null
+    }
 }

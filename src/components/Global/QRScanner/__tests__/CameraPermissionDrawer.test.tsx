@@ -54,9 +54,11 @@ const mockedIsNativeBridge = isNativeBridge as jest.Mock
 const mockedIsAndroidNativeBridge = isAndroidNativeBridge as jest.Mock
 const mockedCanOpenAppSettings = canOpenAppSettings as jest.Mock
 
-function renderModal(onRetry = jest.fn()) {
-    const result = renderWithIntl(<CameraPermissionDrawer visible onRetry={onRetry} onClose={jest.fn()} />)
-    return { ...result, onRetry }
+function renderModal(onRetry = jest.fn(), onUploadImage = jest.fn()) {
+    const result = renderWithIntl(
+        <CameraPermissionDrawer visible onRetry={onRetry} onClose={jest.fn()} onUploadImage={onUploadImage} />
+    )
+    return { ...result, onRetry, onUploadImage }
 }
 
 beforeEach(() => {
@@ -76,6 +78,15 @@ describe('web', () => {
         expect(screen.getByAltText('Step 1: tap “aA” in the address bar')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
         expect(screen.queryByText('Open Settings')).not.toBeInTheDocument()
+    })
+
+    it('offers Upload image as a link beside Dismiss, keeping one primary button', () => {
+        const { onUploadImage } = renderModal()
+        const upload = screen.getByRole('button', { name: 'Upload image' })
+        expect(upload).not.toHaveClass('btn')
+        expect(screen.getByRole('button', { name: 'Dismiss' }).parentElement).toBe(upload.parentElement)
+        fireEvent.click(upload)
+        expect(onUploadImage).toHaveBeenCalledTimes(1)
     })
 })
 
