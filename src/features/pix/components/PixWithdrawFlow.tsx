@@ -65,6 +65,7 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
     const { setIsQRScannerOpen } = useModalsContext()
     const tCommon = useTranslations('common')
     const tErrors = useTranslations('errors')
+    const tHome = useTranslations('home')
     const router = useRouter()
     const { isFromSendFlow } = useSendFlowOrigin()
     const title = tNav(isFromSendFlow ? 'send' : 'withdraw')
@@ -182,13 +183,16 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
         updateDraft,
     ])
 
+    // a balance not read yet, or a read that failed, is neither short nor enough (TASK-24350)
+    const balanceUnknown = spendableBalance === undefined
     const insufficient = tErrors('insufficientBalance')
     // "Use balance" sends the balance itself (spendUsd), which fits by construction; the estimate
     // beside it is the quote's price for the reais, which can read a cent over
     const balanceError =
         spendableBalance === 0n
             ? insufficient
-            : enteredIn !== 'balance' &&
+            : !balanceUnknown &&
+                enteredIn !== 'balance' &&
                 typedUsd &&
                 Number(typedUsd) > 0 &&
                 !isAmountWithinBalance(typedUsd, spendableBalance)
@@ -289,7 +293,7 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
     const awaitingQuote =
         submit.phase === 'idle' && hasAmount && !minimumError && !display && (!settled || !preview.error)
 
-    const fundsShort = !!display && !isAmountWithinBalance(display.withdrawUsd, spendableBalance)
+    const fundsShort = !!display && !balanceUnknown && !isAmountWithinBalance(display.withdrawUsd, spendableBalance)
     // A short balance adds the gap in place (TASK-25467), against the live balance as on Send. Reais
     // leave today's USD estimate, so the gap asks for it plus 1%: the quote's debit (bridge and provider
     // fees included) once it answers, else the field's USD while it loads. With no amount there is no
@@ -421,9 +425,12 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
               ? { message: refusalMessage(preview.error), action: previewAction(wireErrorCode(preview.error)) }
               : fundsShort
                 ? { message: insufficient }
-                : reconfirm || preparation.movedAgainstUser
-                  ? { message: t('quoteMoved'), priority: 'attention' as const }
-                  : null
+                : balanceUnknown && submit.phase === 'idle' && Number(enteredIn === 'local' ? typedBrl : typedUsd) > 0
+                  ? // the words Home uses for the same state
+                    { message: tHome('balanceUnavailable') }
+                  : reconfirm || preparation.movedAgainstUser
+                    ? { message: t('quoteMoved'), priority: 'attention' as const }
+                    : null
 
     // the field starts from the amount already typed (a reload, or back from the key step), in its own denomination
     const seed: PixWithdrawAmountSeed | null =
@@ -503,7 +510,7 @@ export function PixWithdrawFlow({ route }: { route: CapabilityRoute }) {
                 // the review is read again because its preparation aged out: the new figures come first
                 !preparation.refreshing &&
                 // the open ticket signs from its own numbers; only a new one needs the form's request
-                (submit.canSignOpened || (!submit.lockedAfterInit && !!request && !amountError))
+                (submit.canSignOpened || (!submit.lockedAfterInit && !!request && !amountError && !balanceUnknown))
             }
             onConfirm={async () => {
                 if (submit.canSignOpened) return submit.confirmOpened()

@@ -1528,7 +1528,7 @@
         "payResidence": "Los pagos con Pix aún no están disponibles donde vivís.",
         "unavailable": "Pix no está disponible en este momento. Intentá de nuevo pronto.",
         "setup": {
-            "notAvailable": "No se pudo configurar Pix. Contactá a soporte.",
+            "notAvailable": "No se pudo configurar Pix.",
             "slowDescription": "Nuestro socio de pagos todavía no respondió. Intentá de nuevo o escribile a soporte si sigue pasando."
         },
         "deposit": {
@@ -1538,7 +1538,7 @@
             "codeValidFor": "Código válido por {time}"
         },
         "withdraw": {
-            "stuck": "Este retiro no se completó. Contactá a soporte.",
+            "stuck": "Este retiro no se completó.",
             "notACode": "Ingresá una clave Pix, no un código Pix.",
             "lookupFailed": "No pudimos revisar esta clave. Intentá de nuevo.",
             "quoteMoved": "La cotización cambió. Revisá los nuevos montos y confirmá de nuevo.",
@@ -2149,7 +2149,7 @@
             "manteca_action_incomplete": "Tu cuenta bancaria todavía no está lista. Completá la breve verificación para depositar y retirar pesos por transferencia.",
             "manteca_action_expired": "La configuración de tu cuenta bancaria venció. Completá la breve verificación para habilitar depósitos y retiros locales.",
             "manteca_action_correction_required": "Corregí la información para verificar tu cuenta bancaria.",
-            "tax_id_unresolved": "No pudimos leer el número de identificación fiscal que necesitan los depósitos y retiros locales. Podés verificarte de nuevo para proporcionarlo. Los pagos con QR no se ven afectados.",
+            "tax_id_unresolved": "No pudimos leer el número de identificación fiscal que necesitan los depósitos y retiros locales. Podés verificarte de nuevo para proporcionarlo. Los pagos con QR pueden pausarse durante la revisión.",
             "uk_resident_blocked": "Por regulaciones del Reino Unido, las transferencias bancarias no están disponibles para residentes del Reino Unido. Tus fondos están seguros: podés retirarlos como cripto en cualquier momento.",
             "residence_bank_restricted": "Las transferencias bancarias no están disponibles para residentes de tu país. Tus fondos están seguros: podés retirarlos como cripto en cualquier momento.",
             "identity_region_restricted": "Nuestro proveedor de verificación no acepta documentos emitidos en tu país. Volver a subirlos no va a cambiar el resultado.",

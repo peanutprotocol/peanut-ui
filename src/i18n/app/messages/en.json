@@ -2839,7 +2839,7 @@
             "reviewing": "Our payment partner is checking your verification.",
             "verifyCta": "Verify identity",
             "title": "Set up Pix",
-            "notAvailable": "Pix could not be set up. Contact support.",
+            "notAvailable": "Pix could not be set up.",
             "slowTitle": "This is taking longer than usual",
             "slowDescription": "Our payment partner has not answered yet. Try again, or message support if it keeps happening."
         },
@@ -2857,7 +2857,7 @@
             "returnedBody": "Pay again from an account under your CPF."
         },
         "withdraw": {
-            "stuck": "This withdrawal did not finish. Contact support.",
+            "stuck": "This withdrawal did not finish.",
             "fee": "Provider fee",
             "notACode": "Enter a Pix key, not a Pix code.",
             "lookupFailed": "This key could not be checked. Try again.",
@@ -4446,7 +4446,7 @@
             "manteca_action_incomplete": "Your bank setup isn't finished. Complete the short verification to add and withdraw pesos by bank transfer.",
             "manteca_action_expired": "Your bank account setup timed out. Finish the short verification to unlock local deposits and withdrawals.",
             "manteca_action_correction_required": "Please correct the information for your bank account verification.",
-            "tax_id_unresolved": "We couldn't read the tax ID that local deposits and withdrawals need. You can verify again to provide it. QR payments aren't affected.",
+            "tax_id_unresolved": "We couldn't read the tax ID that local deposits and withdrawals need. You can verify again to provide it. QR payments may pause during the check.",
             "uk_resident_blocked": "Due to UK regulations, bank transfers aren't available for UK residents. Your funds are safe. You can withdraw them as crypto anytime.",
             "residence_bank_restricted": "Bank transfers aren't available for residents of your country. Your funds are safe. You can withdraw them as crypto anytime.",
             "identity_region_restricted": "Our verification partner doesn't accept documents issued in your country. Re-uploading won't change the result.",

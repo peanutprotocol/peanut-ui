@@ -2839,7 +2839,7 @@
             "reviewing": "我们的支付合作方正在审核你的身份验证。",
             "verifyCta": "验证身份",
             "title": "设置Pix",
-            "notAvailable": "无法设置Pix。请联系客服。",
+            "notAvailable": "无法设置Pix。",
             "slowTitle": "耗时比平时长",
             "slowDescription": "我们的支付合作方尚未回复。请重试，如果问题持续，请联系客服。"
         },
@@ -2857,7 +2857,7 @@
             "returnedBody": "请从你 CPF 名下的账户重新支付。"
         },
         "withdraw": {
-            "stuck": "这笔提现未完成。请联系客服。",
+            "stuck": "这笔提现未完成。",
             "fee": "服务商手续费",
             "notACode": "请输入 Pix 收款标识，而非 Pix 付款码。",
             "lookupFailed": "无法核验此 Pix 收款标识。请重试。",
@@ -4446,7 +4446,7 @@
             "manteca_action_incomplete": "你的银行设置尚未完成。请完成简短的验证，以便通过银行转账充值和提现比索。",
             "manteca_action_expired": "你的银行账户设置已超时。请完成简短的验证，以解锁本地充值和提现。",
             "manteca_action_correction_required": "请更正你的银行账户验证信息。",
-            "tax_id_unresolved": "我们未能读取本地充值和提现所需的税号。你可以重新进行身份验证并提交税号。扫码付款不受影响。",
+            "tax_id_unresolved": "我们未能读取本地充值和提现所需的税号。你可以重新进行身份验证并提交税号。验证期间可能会暂停扫码付款。",
             "uk_resident_blocked": "根据英国法规，英国居民无法使用银行转账。你的资金安全无虞，随时可以加密货币形式提现。",
             "residence_bank_restricted": "暂不向你所居住国家的居民提供银行转账服务。你的资金是安全的，随时可以以加密货币形式提现。",
             "identity_region_restricted": "身份验证合作方不接受你所在国家或地区签发的证件。重新上传也无法通过验证。",
