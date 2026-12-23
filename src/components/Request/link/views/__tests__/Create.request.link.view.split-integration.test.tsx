@@ -189,6 +189,9 @@ it.each([
 
 it.each([
     ['?amount=12.34&currency=COP', '13'],
+    // under a cent over 1500: the cut to 2 decimals must not come before the rounding
+    ['?amount=1500.001&currency=COP', '1.501'],
+    ['?amount=1500.001&currency=EUR', '1500'],
     // a peso amount is usually in the thousands, and the dot groups them
     ['?amount=50000.5&currency=COP', '50.001'],
     ['?amount=1500', '1500'],
