@@ -169,21 +169,15 @@ function buildCrispUserData(input: CrispUserDataInput): CrispUserData {
     // even if ZeroDev client isn't initialized yet. useWallet().address could be
     // undefined during initialization, but we want persistent data for support agents.
     // Rain's own applicant id — support's key to a stuck card application,
-    // available without a DB lookup (unlike Manteca's) because it rides on the
-    // client-held cached card overview (TASK-21687/21964). We surface the id
+    // available without a DB lookup because it rides on the client-held cached
+    // card overview (TASK-21687/21964). We surface the id
     // ONLY, not a pre-built cardmemberportal.com link: that portal is an
     // unauthenticated capability URL, so an agent constructs the link on demand
     // rather than leaving a live credential in Crisp session data.
     const rainUserId = rainOverview?.status?.rainUserId || undefined
     const links = buildSupportLinks(userId, walletAddress, user?.user?.bridgeCustomerId || undefined)
 
-    // DATA GAP (flagged): the Manteca providerUserId used to come from the now-removed
-    // raw `user.kycVerifications` field. Neither read-model carries it — `capabilities`
-    // is provider-blind, `identityVerification` has no provider metadata. This was only
-    // an internal support-dashboard convenience link (not user-facing, not a gate), so
-    // it degrades to undefined until the backend exposes a provider-account id. Do NOT
-    // fabricate it from capabilities.
-    const mantecaUserId = undefined
+    const mantecaUserId = user?.user?.mantecaUserId || undefined
 
     const email = user?.user?.email || undefined
     const verification = user

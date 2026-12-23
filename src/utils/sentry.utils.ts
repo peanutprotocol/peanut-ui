@@ -88,6 +88,9 @@ const SKIP_REPORTING: Array<{ pattern: string | RegExp; statuses: number[]; erro
     // Funding is set up later from the card screen or Home; nothing is lost.
     // collateral_unavailable and every other 409 here still report.
     { pattern: /\/rain\/cards\/funding(?:[?#]|$)/, statuses: [409], errorCodes: ['collateral_not_deployed'] },
+    // /rhino/status/{address} 404 = the deposit address has received nothing yet, which
+    // getDepositAddressStatus reads as not started. Only that body: any other 404 reports.
+    { pattern: /\/rhino\/status\//, statuses: [404], errorCodes: ['No update found for given deposit address'] },
     // /send-links/{pubKey} 404 = link not yet indexed (DB replication lag) or a
     // mistyped/withdrawn link — both expected, surfaced by the polling/claim UI.
     // The claim-success poller hits this every second until the claim lands.
@@ -527,6 +530,8 @@ export const sanitizeUrl = (url: string) => {
              * `/`-anchored prefix keeps this off query values (handled below).
              */
             .replace(/\/(?:0x)?[0-9a-f]{16,}(?=[/?]|$)/gi, '/{hash}')
+            // Tron and Solana deposit addresses are base58, which the hex rule cannot see.
+            .replace(/(\/rhino\/(?:reset-)?status\/)[1-9A-HJ-NP-Za-km-z]{32,}(?=[/?]|$)/g, '$1{address}')
             /*
              * Usernames are free text, so no shape rule can catch them — the route
              * is the only signal. One timeout on a profile lookup was one issue per
