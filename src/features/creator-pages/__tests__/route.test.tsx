@@ -102,7 +102,7 @@ describe('/c/<username>', () => {
     })
 
     // bug 5: the creator page had the generic card and title
-    it('shows the creator card (I2) in the page language, and the invite card (I1) for a creator without one', async () => {
+    it('shows the creator card (I2) in the page language, and the site default for the company account', async () => {
         const { generateMetadata } = await import('@/app/c/[username]/page')
         const { openCard } = await import('@/features/social-preview/seal')
         const cardOf = async (username: string) => {
@@ -125,9 +125,10 @@ describe('/c/<username>', () => {
             openGraph: { title: 'Invitación de Nita' },
         })
 
-        // the tab keeps the page title; the preview is the invite card
+        // the tab keeps the page title; the preview names no inviter, as nobody invited the reader
         const squirrel = await cardOf('squirrel')
-        expect(squirrel.spec).toMatchObject({ t: 'invite', locale: 'es-AR', intro: 'squirrel te invita a' })
+        expect(squirrel.spec).toMatchObject({ t: 'default', locale: 'es-AR' })
+        expect(JSON.stringify([squirrel.spec, squirrel.metadata])).not.toMatch(/squirrel/i)
         expect(squirrel.metadata.title).toBe('Peanut no es un banco')
 
         // a crawler gets English (landing-page rule, ruling 5)

@@ -1,3 +1,4 @@
+/** @jest-environment node */
 import { PEANUT_API_URL } from '@/constants/general.consts'
 import { loadInviteSubject, type ProfileReader } from '../invite'
 
@@ -34,10 +35,19 @@ const answer = (body: object, status = 200) => ({
     text: async () => JSON.stringify(body),
 })
 
+const resolved = (username: string, attributionKind = 'PERSONAL') =>
+    answer({ username, attributionKind, attributionResolved: true, onboardingResolved: true })
+/** The API: the code resolves to konrad, and every profile read gets this answer. */
+const api = (profileAnswer: () => unknown, invite: () => unknown = () => resolved('konrad')) =>
+    mockServerFetch.mockImplementation(async (path: string) =>
+        path === '/invites/validate' ? invite() : profileAnswer()
+    )
+const paths = () => mockServerFetch.mock.calls.map(([path]) => path)
+
 describe('loadInviteSubject: the profile read (TASK-25435, ported)', () => {
     beforeEach(() => {
         mockServerFetch.mockReset()
-        mockServerFetch.mockResolvedValue(answer(profile()))
+        api(() => answer(profile()))
     })
 
     it('reads the inviter profile without a session and returns the badge with its api art', async () => {
@@ -47,20 +57,12 @@ describe('loadInviteSubject: the profile read (TASK-25435, ported)', () => {
             initiatorLocale: null,
             badge: { code: 'BETA_TESTER', name: 'Beta Tester', art },
         })
-        expect(mockServerFetch).toHaveBeenCalledTimes(1)
-        expect(mockServerFetch).toHaveBeenCalledWith(
-            '/users/username/konrad',
-            expect.objectContaining({ method: 'GET', includeAuth: false, timeoutMs: 3000 })
-        )
-        expect(mockServerFetch.mock.calls[0][1].headers).toBeUndefined()
+        expect(paths()).toEqual(['/invites/validate', '/users/username/konrad'])
+        for (const [, init] of mockServerFetch.mock.calls) expect(init).toMatchObject({ includeAuth: false })
+        expect(mockServerFetch.mock.calls[1][1].headers).toBeUndefined()
     })
 
-    it('keeps a handle with a slash inside one path segment', async () => {
-        await loadInviteSubject({ code: '../me', badge: 'beta_tester' })
-        expect(mockServerFetch).toHaveBeenCalledWith('/users/username/..%2Fme', expect.anything())
-    })
-
-    it.each([['..'], ['.'], [''], [null]])('never looks up the code %p', async (code) => {
+    it.each([[''], ['  '], ['@'], [null]])('never looks up the code %p', async (code) => {
         await expect(loadInviteSubject({ code, badge: 'beta_tester' })).resolves.toEqual({ kind: 'unreadable' })
         expect(mockServerFetch).not.toHaveBeenCalled()
     })
@@ -72,15 +74,7 @@ describe('loadInviteSubject: the profile read (TASK-25435, ported)', () => {
 
     it('resolves a personal legacy code through the API and localizes the resolved inviter’s badge', async () => {
         mockServerFetch
-            .mockResolvedValueOnce(answer({ error: 'Invalid username' }, 400))
-            .mockResolvedValueOnce(
-                answer({
-                    username: 'konrad',
-                    attributionResolved: true,
-                    onboardingResolved: true,
-                    referralOfferEligible: false,
-                })
-            )
+            .mockResolvedValueOnce(resolved('konrad'))
             .mockResolvedValueOnce(answer(profile({ initiatorLocale: 'es-AR' })))
             .mockResolvedValueOnce(answer(profile({ badges: [{ ...betaTester, name: 'Probador Beta' }] })))
 
@@ -90,25 +84,40 @@ describe('loadInviteSubject: the profile read (TASK-25435, ported)', () => {
             initiatorLocale: 'es-AR',
             badge: { code: 'BETA_TESTER', name: 'Probador Beta', art },
         })
-        expect(mockServerFetch.mock.calls.map(([path]) => path)).toEqual([
-            '/users/username/konradinvitesyou610',
-            '/invites/validate',
-            '/users/username/konrad',
-            '/users/username/konrad',
-        ])
-        expect(mockServerFetch.mock.calls[1][1]).toMatchObject({ method: 'POST', includeAuth: false, timeoutMs: 3000 })
-        expect(mockServerFetch.mock.calls[3][1].headers).toEqual({ 'Accept-Language': 'es-AR' })
+        expect(paths()).toEqual(['/invites/validate', '/users/username/konrad', '/users/username/konrad'])
+        expect(JSON.parse(mockServerFetch.mock.calls[0][1].body)).toEqual({ inviteCode: 'konradinvitesyou610' })
+        expect(mockServerFetch.mock.calls[2][1].headers).toEqual({ 'Accept-Language': 'es-AR' })
     })
 
-    it.each([
-        ['SQUIRRELINVITESYOU', { username: 'squirrel', attributionResolved: true, onboardingResolved: true }],
-        ['campaign-only', { username: '', attributionResolved: false, onboardingResolved: true }],
-    ])('keeps campaign code %s generic', async (code, resolution) => {
-        mockServerFetch
-            .mockResolvedValueOnce(answer({ error: 'User not found' }, 404))
-            .mockResolvedValueOnce(answer(resolution))
-        expect(await loadInviteSubject({ code })).toEqual({ kind: 'unreadable' })
-        expect(mockServerFetch).toHaveBeenCalledTimes(2)
+    // the API says which codes are the company's; its profile exists and must not be named
+    it.each(['squirrel', 'SQUIRRELINVITESYOU', 'stain'])('names nobody for the company code %s', async (code) => {
+        api(
+            () => answer(profile({ username: 'squirrel' })),
+            () => resolved('squirrel', 'SYSTEM')
+        )
+        expect(await loadInviteSubject({ code, badge: 'beta_tester' })).toEqual({ kind: 'app' })
+        expect(paths()).toEqual(['/invites/validate'])
+    })
+
+    it('keeps a campaign-only code generic', async () => {
+        api(
+            () => answer(profile()),
+            () =>
+                answer(
+                    {
+                        attributionResolved: false,
+                        onboardingResolved: false,
+                        message: 'campaign only',
+                        legacyAcquisition: { campaignTag: 'arbiverse' },
+                    },
+                    409
+                )
+        )
+        const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+        expect(await loadInviteSubject({ code: 'arbiverseinvitesyou' })).toEqual({ kind: 'unreadable' })
+        expect(paths()).toEqual(['/invites/validate'])
+        expect(warn).not.toHaveBeenCalled()
+        warn.mockRestore()
     })
 
     it.each([
@@ -123,7 +132,7 @@ describe('loadInviteSubject: the profile read (TASK-25435, ported)', () => {
         ['art on another host', 'beta_tester', [{ ...betaTester, iconUrl: 'https://evil.example/badges/art/a.svg' }]],
         ['no badge at all', null, [betaTester]],
     ])('keeps the plain invite for %s', async (_case, badge, badges) => {
-        mockServerFetch.mockResolvedValue(answer(profile({ badges })))
+        api(() => answer(profile({ badges })))
 
         const subject = await loadInviteSubject({ code: 'konrad', badge })
 
@@ -139,17 +148,25 @@ describe('loadInviteSubject: when the read fails', () => {
     })
     afterEach(() => warn.mockRestore())
 
-    it.each([[404], [400]])('gives an unknown code (%i) the site default, quietly', async (status) => {
-        mockServerFetch.mockResolvedValue(answer({ error: 'User not found' }, status))
+    it('gives an unknown code the site default, quietly', async () => {
+        mockServerFetch.mockResolvedValue(answer({ error: 'Invalid Invite' }, 400))
 
         await expect(loadInviteSubject({ code: 'nobody' })).resolves.toEqual({ kind: 'unreadable' })
         expect(warn).not.toHaveBeenCalled()
+        expect(paths()).toEqual(['/invites/validate'])
     })
 
-    it.each([
-        ['a server error', () => mockServerFetch.mockResolvedValue(answer({ error: 'down' }, 503))],
-        ['a timeout', () => mockServerFetch.mockRejectedValue(new Error('timeout'))],
-        ['a profile of the wrong shape', () => mockServerFetch.mockResolvedValue(answer({ username: 'konrad' }))],
+    it.each<[string, () => void]>([
+        [
+            'a failed code lookup',
+            () =>
+                api(
+                    () => answer(profile()),
+                    () => answer({ error: 'down' }, 503)
+                ),
+        ],
+        ['a failed profile read', () => api(() => answer({ error: 'down' }, 503))],
+        ['a profile of the wrong shape', () => api(() => answer({ username: 'konrad' }))],
     ])('gives %s the site default and logs why', async (_case, arrange) => {
         arrange()
 
@@ -157,12 +174,56 @@ describe('loadInviteSubject: when the read fails', () => {
             kind: 'unreadable',
         })
         expect(warn).toHaveBeenCalledWith(expect.stringContaining('invite lookup failed'), expect.anything())
-        expect(mockServerFetch).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('loadInviteSubject: one 3 s budget for the whole lookup', () => {
+    let budget: AbortController
+    let timeout: jest.SpyInstance
+    beforeEach(() => {
+        mockServerFetch.mockReset()
+        budget = new AbortController()
+        timeout = jest.spyOn(AbortSignal, 'timeout').mockReturnValue(budget.signal)
+        jest.spyOn(console, 'warn').mockImplementation(() => undefined)
+        jest.spyOn(console, 'error').mockImplementation(() => undefined)
+    })
+    afterEach(() => jest.restoreAllMocks())
+
+    // the real transport rejects when its caller's signal aborts
+    const stalls = (init: { signal: AbortSignal }) =>
+        new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(init.signal.reason)))
+
+    it('gives every read the same signal', async () => {
+        api(() => answer(profile({ initiatorLocale: 'es-AR' })))
+        await loadInviteSubject({ code: 'konrad', badge: 'beta_tester' })
+
+        expect(timeout).toHaveBeenCalledTimes(1)
+        expect(timeout).toHaveBeenCalledWith(3000)
+        expect(mockServerFetch).toHaveBeenCalledTimes(3)
+        for (const [, init] of mockServerFetch.mock.calls) expect(init.signal).toBe(budget.signal)
+    })
+
+    it.each([0, 1])('gives up when read %i stalls past the budget', async (stalled) => {
+        let call = 0
+        mockServerFetch.mockImplementation((path: string, init: { signal: AbortSignal }) => {
+            if (call++ === stalled) {
+                queueMicrotask(() => budget.abort(new Error('timeout')))
+                return stalls(init)
+            }
+            return Promise.resolve(path === '/invites/validate' ? resolved('konrad') : answer(profile()))
+        })
+        await expect(loadInviteSubject({ code: 'konrad' })).resolves.toEqual({ kind: 'unreadable' })
+        expect(mockServerFetch).toHaveBeenCalledTimes(stalled + 1)
     })
 })
 
 describe('loadInviteSubject: the inviter’s language (ruling 2)', () => {
-    const englishThenSpanish: ProfileReader = async (_username, language) => ({
+    const signal = expect.any(AbortSignal)
+    beforeEach(() => {
+        mockServerFetch.mockReset()
+        mockServerFetch.mockResolvedValue(resolved('konrad'))
+    })
+    const englishThenSpanish: ProfileReader = async (_username, _signal, language) => ({
         username: 'konrad',
         initiatorLocale: 'es-AR',
         badges: [{ ...betaTester, description: null, name: language === 'es-AR' ? 'Probador Beta' : 'Beta Tester' }],
@@ -179,17 +240,19 @@ describe('loadInviteSubject: the inviter’s language (ruling 2)', () => {
             initiatorLocale: 'es-AR',
             badge: { code: 'BETA_TESTER', name: 'Probador Beta', art },
         })
-        expect(read.mock.calls).toEqual([['konrad'], ['konrad', 'es-AR']])
+        expect(read.mock.calls).toEqual([
+            ['konrad', signal],
+            ['konrad', signal, 'es-AR'],
+        ])
     })
 
     it('sends the card language as Accept-Language on the second read only', async () => {
-        mockServerFetch.mockReset()
-        mockServerFetch.mockResolvedValue(answer(profile({ initiatorLocale: 'pt-BR' })))
+        api(() => answer(profile({ initiatorLocale: 'pt-BR' })))
 
         await loadInviteSubject({ code: 'konrad', badge: 'beta_tester' })
 
-        expect(mockServerFetch.mock.calls[0][1].headers).toBeUndefined()
-        expect(mockServerFetch.mock.calls[1][1]).toMatchObject({
+        expect(mockServerFetch.mock.calls[1][1].headers).toBeUndefined()
+        expect(mockServerFetch.mock.calls[2][1]).toMatchObject({
             includeAuth: false,
             headers: { 'Accept-Language': 'pt-BR' },
         })
@@ -220,7 +283,7 @@ describe('loadInviteSubject: the demo badges (round 6 X3, ported)', () => {
 
     it('swaps in the demo user’s badges outside production, for the real inviter', async () => {
         mockDevTools = true
-        mockServerFetch.mockResolvedValue(answer(profile({ badges: [] })))
+        api(() => answer(profile({ badges: [] })))
 
         const subject = await loadInviteSubject({ code: 'konrad', badge: 'BETA_TESTER', demoBadges: 'true' })
 
@@ -234,7 +297,7 @@ describe('loadInviteSubject: the demo badges (round 6 X3, ported)', () => {
 
     it('never names an inviter who does not exist', async () => {
         mockDevTools = true
-        mockServerFetch.mockResolvedValue(answer({ message: 'not found' }, 404))
+        mockServerFetch.mockResolvedValue(answer({ error: 'Invalid Invite' }, 400))
 
         const subject = await loadInviteSubject({ code: 'CallUs555Now', badge: 'BETA_TESTER', demoBadges: 'true' })
 
@@ -243,7 +306,7 @@ describe('loadInviteSubject: the demo badges (round 6 X3, ported)', () => {
 
     it('still checks the badge against the demo user’s list', async () => {
         mockDevTools = true
-        mockServerFetch.mockResolvedValue(answer(profile({ badges: [] })))
+        api(() => answer(profile({ badges: [] })))
 
         const subject = await loadInviteSubject({ code: 'konrad', badge: 'NOT_A_BADGE', demoBadges: 'true' })
 
@@ -251,7 +314,7 @@ describe('loadInviteSubject: the demo badges (round 6 X3, ported)', () => {
     })
 
     it('ignores the param on a production build and keeps the live profile’s badges', async () => {
-        mockServerFetch.mockResolvedValue(answer(profile({ badges: [] })))
+        api(() => answer(profile({ badges: [] })))
 
         const subject = await loadInviteSubject({ code: 'konrad', badge: 'BETA_TESTER', demoBadges: 'true' })
 

@@ -12,7 +12,7 @@ const inviteValidateDecoder = customDecoder<Record<string, unknown>>('POST /invi
 export async function validateInviteCode(
     inviteCode: string,
     country?: string,
-    timeoutMs?: number
+    signal?: AbortSignal
 ): Promise<{
     data?: {
         success: boolean
@@ -32,7 +32,7 @@ export async function validateInviteCode(
         const response = await serverFetch('/invites/validate', {
             method: 'POST',
             includeAuth: false,
-            ...(timeoutMs === undefined ? {} : { timeoutMs }),
+            ...(signal ? { signal } : {}),
             body: JSON.stringify({ inviteCode, ...(country ? { country } : {}) }),
         })
 

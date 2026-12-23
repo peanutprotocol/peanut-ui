@@ -6,31 +6,30 @@ import { validateInviteCode } from '@/app/actions/invites'
 import { badgeArtKey } from '../badge-art'
 import { toCardLocale } from '../language'
 import type { CardLocale, PreviewSubject } from '../types'
+import { READ_TIMEOUT_MS, UNREADABLE } from './read'
 
 /*
- * The subject of an invite link (/invite?code=<username>&badge=<code>). One
- * public read of the inviter's profile gives the name, the inviter's language
- * and the badges they hold. Legacy codes use POST /invites/validate only
- * after the direct profile is not found; the API owns legacy-code resolution.
- * Referral-offer eligibility does not determine the card. Plan section 1.7.
+ * The subject of an invite link (/invite?code=<code>&badge=<code>). The API
+ * resolves the code first: it owns legacy codes and says which codes belong to
+ * the company account, whose link is nobody's personal invitation. One public
+ * read of the inviter's profile then gives the name, the inviter's language and
+ * the badges they hold. Referral-offer eligibility does not determine the card.
+ * Plan section 1.7.
  *
  * Never throws: an unknown code, a failed or slow read gives `unreadable`,
  * which draws the English site default (D-A). A failure other than "no such
- * user" is logged, so a preview deploy shows why its card fell back.
+ * code" is logged, so a preview deploy shows why its card fell back.
  */
-
-const LOOKUP_TIMEOUT_MS = 3000
-const UNKNOWN_HANDLE = new Set([400, 404])
 
 type Profile = Pick<ApiUser, 'username' | 'badges' | 'initiatorLocale'>
 /** Reads a public profile; `language` asks the API for its badge names in that card language. */
-export type ProfileReader = (username: string, language?: CardLocale) => Promise<Profile>
+export type ProfileReader = (username: string, signal: AbortSignal, language?: CardLocale) => Promise<Profile>
 
 // no session: the owner's visit and a crawler's visit must build the same card
-const readPublicProfile: ProfileReader = (username, language) =>
+const readPublicProfile: ProfileReader = (username, signal, language) =>
     usersApi.getByUsername(username, {
         includeAuth: false,
-        timeoutMs: LOOKUP_TIMEOUT_MS,
+        signal,
         ...(language ? { headers: { 'Accept-Language': language } } : {}),
     })
 
@@ -40,32 +39,27 @@ export async function loadInviteSubject(
     { code, badge, demoBadges }: InviteParams,
     read: ProfileReader = readPublicProfile
 ): Promise<PreviewSubject> {
-    const username = code ? toInviteCode(code) : ''
-    // encoding keeps a slash inside the segment, but a bare dot segment would still climb the api path
-    if (!username || username === '.' || username === '..') return { kind: 'unreadable' }
+    const inviteCode = code ? toInviteCode(code) : ''
+    if (!inviteCode) return UNREADABLE
     const sharedCode = sharedBadgeCode(badge)
+    // one budget for every read below, so a slow API holds the page once, not once per read
+    const signal = AbortSignal.timeout(READ_TIMEOUT_MS)
 
+    const { data: invite, error, status } = await validateInviteCode(inviteCode, undefined, signal)
+    // links on our own pages carry the company account's code: no person invited the reader
+    if (invite?.isSystemInvite) return { kind: 'app' }
+    if (!invite?.onboardingResolved || !invite.username) {
+        // 400: no such code
+        if (error && status !== 400)
+            console.warn('social preview: invite lookup failed, drawing the site default', error)
+        return UNREADABLE
+    }
     let profile: Profile
     try {
-        profile = await read(username)
+        profile = await read(invite.username, signal)
     } catch (error) {
-        // staging answers an unknown handle with 400, the route's contract with 404: both are not failures.
-        // The status is read off the error: in the built server `instanceof ApiError` missed a 400 (boat run)
-        if (!UNKNOWN_HANDLE.has((error as { status?: unknown } | null)?.status as number)) {
-            console.warn('social preview: invite lookup failed, drawing the site default', error)
-            return { kind: 'unreadable' }
-        }
-        const { data } = await validateInviteCode(code!, undefined, LOOKUP_TIMEOUT_MS)
-        // Campaign attribution can resolve to the system user; it is not a personal invitation.
-        const resolved = data?.username ? toInviteCode(data.username) : ''
-        if (!resolved || resolved === username || resolved === 'squirrel' || resolved === '.' || resolved === '..') {
-            return { kind: 'unreadable' }
-        }
-        try {
-            profile = await read(resolved)
-        } catch {
-            return { kind: 'unreadable' }
-        }
+        console.warn('social preview: invite lookup failed, drawing the site default', error)
+        return UNREADABLE
     }
 
     const initiatorLocale = profile.initiatorLocale ?? null
@@ -89,19 +83,20 @@ export async function loadInviteSubject(
     const name =
         language === 'en'
             ? held.name
-            : ((await localizedName(read, profile.username, held.code, language)) ?? held.name)
+            : ((await localizedName(read, signal, profile.username, held.code, language)) ?? held.name)
     return { ...subject, badge: { code: held.code, name, art } }
 }
 
 // the first read answers in English (the server sends no app language); a failed second read keeps that name
 async function localizedName(
     read: ProfileReader,
+    signal: AbortSignal,
     username: string,
     code: string,
     language: CardLocale
 ): Promise<string | null> {
     try {
-        return findSharedBadge((await read(username, language)).badges, code)?.name ?? null
+        return findSharedBadge((await read(username, signal, language)).badges, code)?.name ?? null
     } catch {
         return null
     }

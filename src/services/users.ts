@@ -125,7 +125,7 @@ export const usersApi = {
     /** `init` lets link previews read the public profile without the viewer's session, in a given language. */
     getByUsername: async (
         username: string,
-        init: { includeAuth?: boolean; headers?: Record<string, string>; timeoutMs?: number } = {}
+        init: { includeAuth?: boolean; headers?: Record<string, string>; signal?: AbortSignal } = {}
     ): Promise<ApiUser> => {
         // a handle from a url must stay one path segment
         const response = await serverFetch(`/users/username/${encodeURIComponent(username)}`, {

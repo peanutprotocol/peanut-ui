@@ -28,16 +28,16 @@ describe('I2 creator card', () => {
     })
 
     it('shows I1 with the creator as the inviter when the creator has no card', () => {
-        const subject: SubjectOf<'creator'> = { kind: 'creator', username: 'squirrel', locale: 'es-ar' }
+        const subject: SubjectOf<'creator'> = { kind: 'creator', username: 'konrad', locale: 'es-ar' }
         const result = creatorCard(subject, resolveCardLocale(subject))
 
         expect(result.spec).toMatchObject({
             t: 'invite',
             audience: 'card',
             locale: 'es-AR',
-            intro: 'squirrel te invita a',
+            intro: 'konrad te invita a',
         })
-        expect(result.title).toBe('squirrel te invita a Peanut')
+        expect(result.title).toBe('konrad te invita a Peanut')
     })
 
     it('gives a public page card, its title and description the creator’s', () => {

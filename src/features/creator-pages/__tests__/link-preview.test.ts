@@ -20,8 +20,8 @@ describe('creator link-preview subject', () => {
         })
     })
 
-    it('carries no card for a creator page without one', () => {
-        expect(loadCreatorSubject('squirrel', 'en')).toEqual({ kind: 'creator', username: 'squirrel', locale: 'en' })
+    it('is the site default for the company account, which invites nobody', () => {
+        expect(loadCreatorSubject('squirrel', 'en')).toEqual({ kind: 'default', locale: 'en' })
     })
 
     it.each(['nobody', 'constructor'])('is unreadable for %s, who has no creator page', (username) => {

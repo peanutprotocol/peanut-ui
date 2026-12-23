@@ -313,8 +313,6 @@ export const FIXTURES: PreviewFixture[] = [
     nita('I2.en', 'en', 'Nita’s invite', 'I get paid from abroad with Peanut.', 'Join with Nita'),
     nita('I2.es-419', 'es-419', 'Invitación de Nita', 'Cobro del exterior con Peanut.', 'Únete con Nita'),
     nita('I2.pt-BR', 'pt-br', 'Convite da Nita', 'Eu recebo do exterior com o Peanut.', 'Entre com a Nita'),
-    // a creator page without its own card: I1 with the creator as the inviter
-    { id: 'I2.no-card', subject: { kind: 'creator', username: 'squirrel', locale: 'es-ar' } },
     // I3 merchant (mock parity: Stain Coffee)
     { id: 'I3', subject: { kind: 'merchant', slug: 'stain' } },
     // a photo and no logo file: no disc
