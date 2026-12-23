@@ -166,6 +166,7 @@ export function thisTab(): string {
         // without session storage, a reload looks like another tab: its marker waits out the lease
     }
     if (!tab) {
+        // only compared, never parsed. Not Math.random: the code scan follows it into the payment code
         tab = `${Date.now().toString(36)}-${crypto.getRandomValues(new Uint32Array(2)).join('')}`
         try {
             window.sessionStorage.setItem(TAB_KEY, tab)
