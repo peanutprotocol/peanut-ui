@@ -664,6 +664,23 @@ describe('an account the user could open', () => {
         expect(onOpen).toHaveBeenCalledWith('SPEI_MX')
     })
 
+    it('opens the claim step for a swap, ahead of the one-time transfer the limit would give', () => {
+        const onOpen = jest.fn()
+        mockPush.mockClear()
+        const { container } = list(false, {
+            accounts: { ...NONE, ACH_US: heldAccount('ACH_US') },
+            accountLimit: 1,
+            claimable: {
+                SPEI_MX: { ...offered('SPEI_MX', 'account-limit'), swapFrom: { id: 'usd', currency: 'USD' } },
+            },
+            onOpen,
+        })
+        unfoldOpenAccounts()
+        fireEvent.click(rowOf(container, 'SPEI_MX') as HTMLElement)
+        expect(onOpen).toHaveBeenCalledWith('SPEI_MX')
+        expect(mockPush).not.toHaveBeenCalled()
+    })
+
     // TASK-24909: Bridge reviewing the customer read as a refusal with a support button
     it.each([
         ['waiting-on-provider', { kind: 'waiting-on-provider', userMessage: null }],

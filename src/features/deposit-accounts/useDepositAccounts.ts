@@ -73,6 +73,10 @@ export interface DepositClaimError {
      * rather than showing a backend sentence written for us.
      */
     unavailable: boolean
+    /** a swap that failed: the account it was to replace */
+    swapFrom?: { id: string; currency: string }
+    /** that account is closed already, so its details stopped working although nothing new opened */
+    closedCurrency?: string
 }
 
 export interface UseDepositAccountsResult {
@@ -206,7 +210,7 @@ export function useDepositAccounts({
     }, [dataUpdatedAt])
 
     const claim = useMutation({
-        mutationFn: claimDepositAccount,
+        mutationFn: (method: string) => claimDepositAccount(method, swapFromOf(query.data?.claimable, method)?.id),
         onMutate: (method: string) => {
             const corridor = method as DepositCorridor
             // a fresh attempt owns the error slot: the previous corridor's
@@ -222,7 +226,11 @@ export function useDepositAccounts({
                 return next
             })
             trackClaimStarted(corridor)
-            return { userId, returnTo: currentReverificationDestination() }
+            return {
+                userId,
+                returnTo: currentReverificationDestination(),
+                swapFrom: swapFromOf(query.data?.claimable, method),
+            }
         },
         onSuccess: (result, method: string, context) => {
             const corridor = method as DepositCorridor
@@ -254,6 +262,7 @@ export function useDepositAccounts({
                 code: wireErrorCode(error),
                 status: apiErrorStatus(error),
                 unavailable: isNotAvailableYet(error),
+                swapFrom: context?.swapFrom,
             })
             trackClaimFailed(corridor, error.message)
         },
@@ -421,7 +430,7 @@ export function useDepositAccounts({
         isLoading: enabled && (!userId || query.isLoading || capabilitiesLoading),
         isError: query.isError,
         claimingCorridor,
-        claimError,
+        claimError: withClosedSwap(claimError, query.data?.accounts),
         clearClaimError,
         claim: doClaim,
         refetch: () => {
@@ -432,6 +441,19 @@ export function useDepositAccounts({
             void query.refetch()
         },
     }
+}
+
+const swapFromOf = (claimable: ClaimableCorridor[] | undefined, method: string) =>
+    claimable?.find((corridor) => corridor.method === method)?.swapFrom
+
+/** A failed swap can have closed the old account already. The list read after the failure says so. */
+function withClosedSwap(
+    error: DepositClaimError | undefined,
+    accounts: DepositAccount[] | undefined
+): DepositClaimError | undefined {
+    const { swapFrom } = error ?? {}
+    if (!error || !swapFrom || !accounts || accounts.some((account) => account.id === swapFrom.id)) return error
+    return { ...error, closedCurrency: swapFrom.currency }
 }
 
 /** is any account still provisioning AND still inside its own budget? */

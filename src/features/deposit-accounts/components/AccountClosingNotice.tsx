@@ -1,0 +1,53 @@
+'use client'
+
+import { Callout } from '@/components/0_Bruddle/Callout'
+import { keepDepositAccount } from '@/services/deposit-accounts'
+import { formatEffectiveDate } from '@/utils/format.utils'
+import { captureException } from '@sentry/nextjs'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useLocale } from 'next-intl'
+import type { DepositAccountView } from '../types'
+import { DEPOSIT_ACCOUNTS_QUERY_KEY } from '../useDepositAccounts'
+import { useDepositAccountCopy } from '../useDepositAccountCopy'
+
+/**
+ * The account closes on a date because no money ever arrived in it. Its owner
+ * can keep it once. After that the notice stays and shows the new date.
+ */
+export function AccountClosingNotice({
+    account,
+    closing,
+}: {
+    account: DepositAccountView
+    closing: NonNullable<DepositAccountView['closing']>
+}) {
+    const { t } = useDepositAccountCopy()
+    const locale = useLocale()
+    const queryClient = useQueryClient()
+    const keep = useMutation({
+        mutationFn: () => keepDepositAccount(account.id),
+        onError: (error) => captureException(error),
+        // a refusal means our answer is old, so read it again either way
+        onSettled: () => queryClient.invalidateQueries({ queryKey: DEPOSIT_ACCOUNTS_QUERY_KEY }),
+    })
+    // an answer we lost can still have been kept: then the new date says it, and nothing failed
+    const failed = keep.isError && closing.canKeep
+    const title = t('details.closingTitle', {
+        currency: account.currency,
+        day: formatEffectiveDate(closing.closesAt, locale) ?? '',
+    })
+    return (
+        <Callout
+            priority={failed ? 'error' : 'attention'}
+            title={title}
+            data-testid="deposit-account-closing"
+            ctas={
+                closing.canKeep && !keep.isPending
+                    ? [{ label: t('details.closingKeep'), onClick: () => keep.mutate() }]
+                    : undefined
+            }
+        >
+            {t(failed ? 'details.closingKeepError' : 'details.closingBody')}
+        </Callout>
+    )
+}

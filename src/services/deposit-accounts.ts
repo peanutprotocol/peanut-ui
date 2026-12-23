@@ -34,6 +34,7 @@ const DEPOSIT_ACCOUNTS_DECODER: ApiDecoder<DepositAccountsBody> = {
     },
 }
 const DEPOSIT_CLAIM_DECODER = openApiDecoder('POST /users/deposit-accounts')
+const DEPOSIT_KEEP_DECODER = openApiDecoder('POST /users/deposit-accounts/{id}/keep')
 
 /**
  * One read answers both questions the flow asks: what the user already holds,
@@ -101,12 +102,15 @@ export class DepositClaimReverificationError extends Error {
  * returns the same account rather than opening a second one, and a corridor
  * whose review is already under way is not asked for again, so a double tap is
  * harmless either way.
+ *
+ * `swapFrom` is the user's one, never used account: the API closes it first and
+ * then opens this one.
  */
-export async function claimDepositAccount(method: string): Promise<DepositClaimResult> {
+export async function claimDepositAccount(method: string, swapFrom?: string): Promise<DepositClaimResult> {
     const response = await apiFetch('/users/deposit-accounts', {
         method: 'POST',
         headers: kycClientHeaders(),
-        body: JSON.stringify({ method }),
+        body: JSON.stringify({ method, ...(swapFrom ? { swapFrom } : {}) }),
         offeredStep: { step: 'deposit_account', family: method, follows: ['entry'] },
     })
     if (response.status === 409) {
@@ -126,4 +130,15 @@ export async function claimDepositAccount(method: string): Promise<DepositClaimR
         invalidShapeMessage: 'The deposit account response has the wrong shape.',
     })
     return validateNumericResponse(decoded)
+}
+
+/** Keep an account that is about to close because no money arrived in it. A repeated tap changes nothing. */
+export async function keepDepositAccount(id: string): Promise<void> {
+    const response = await apiFetch(`/users/deposit-accounts/${encodeURIComponent(id)}/keep`, { method: 'POST' })
+    await decodeApiResponseOrThrow(response, DEPOSIT_KEEP_DECODER, {
+        route: '/users/deposit-accounts/{id}/keep',
+        method: 'POST',
+        fallbackMessage: 'Could not keep the account',
+        invalidShapeMessage: 'The keep response has the wrong shape.',
+    })
 }

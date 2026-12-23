@@ -281,6 +281,7 @@ export function AccountsDrawer({
                     onClose={() => setNested(null)}
                     onContactSupport={onContactSupport}
                     holders={model.holders}
+                    limit={model.limit}
                 />
                 <ProvidersLimitsDrawer
                     open={nested === 'providers'}

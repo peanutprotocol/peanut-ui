@@ -5255,7 +5255,13 @@
             "faqSepaShared": "欧元（SEPA）账户适用于整个欧元区。IBAN 可能由另一个欧盟国家签发。",
             "whoCanPay": "谁可以付款",
             "termsAgreement": "开通即表示你同意<terms>{currency}账户条款</terms>。",
-            "providerTerms": "开通即表示你同意<terms>{termsName}</terms>。"
+            "providerTerms": "开通即表示你同意<terms>{termsName}</terms>。",
+            "closedUnused": "该账户因未收到款项，已于{day}关闭。新账户会有新的银行详情。",
+            "swapTitle": "切换到 {currency}",
+            "swapBody": "你的 {from} 账户尚未收到款项，切换后会立即关闭。切换免费，仅限一次。",
+            "swapCloses": "汇入原 {from} 账户的款项会退回给付款人。",
+            "closesIfUnused": "如果一直没有收到款项，账户会关闭。我们会提前 30 天通知你。",
+            "swapClosed": "你的 {from} 账户已关闭。"
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5277,7 +5283,11 @@
             "termsToggle": "限额与手续费",
             "residenceCta": "更新居住地",
             "qrPayCta": "扫二维码付款",
-            "residenceChangeCta": "更改居住地"
+            "residenceChangeCta": "更改居住地",
+            "closingTitle": "{currency} 账户将于{day}关闭",
+            "closingBody": "该账户尚未收到任何款项。你的 Peanut 余额不受影响。",
+            "closingKeep": "保留账户",
+            "closingKeepError": "无法保留该账户，请重试。"
         },
         "share": {
             "copyCta": "复制全部信息",
@@ -5812,7 +5822,7 @@
             "otherWays": "其他充值方式",
             "limits": "限额",
             "notNow": "稍后再说",
-            "limitBody": "默认最多可开通两个银行账户。目前暂停增开账户。",
+            "limitBody": "{limit, plural, other {你最多可开通 # 个银行账户。}}目前暂停增开账户。",
             "providerAccounts": "账户",
             "providerTransfers": "转账",
             "settingUp": "我们的服务商正在设置。",

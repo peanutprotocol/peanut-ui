@@ -147,6 +147,7 @@ describe('the Accounts drawer', () => {
             otherWays: false,
             hasWorkingBank: true,
             lateWait: false,
+            limit: 2,
         }
         renderWithIntl(<VerificationDrawerHost />)
         fireEvent.click(screen.getByRole('button', { name: /USD account/ }))
@@ -177,6 +178,7 @@ describe('the Accounts drawer', () => {
             otherWays: true,
             hasWorkingBank: false,
             lateWait: false,
+            limit: 2,
         }
         renderWithIntl(<VerificationDrawerHost />)
         fireEvent.click(screen.getByTestId('verification-working-route-cta'))
@@ -199,6 +201,7 @@ describe('the Accounts drawer', () => {
             otherWays: true,
             hasWorkingBank: false,
             lateWait: false,
+            limit: 2,
         }
         renderWithIntl(<VerificationDrawerHost />)
         expect(screen.queryByRole('button', { name: 'Got it' })).toBeNull()
@@ -234,6 +237,7 @@ describe('the one-account drawer under review', () => {
         otherWays: !hasWorkingBank,
         hasWorkingBank,
         lateWait: false,
+        limit: 2,
     })
 
     it('offers the working route while no bank account works', async () => {
@@ -348,6 +352,7 @@ describe('the one-account drawer transitions while open', () => {
             otherWays: false,
             hasWorkingBank: false,
             lateWait: false,
+            limit: 2,
         }
         const view = renderWithIntl(<VerificationDrawerHost />)
         expect(mockBankSetupMount).not.toHaveBeenCalled()

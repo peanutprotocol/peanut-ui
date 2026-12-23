@@ -94,6 +94,23 @@ describe('the claim error a user reads', () => {
         expect(screen.queryByText(BACKEND_SENTENCE)).not.toBeInTheDocument()
     })
 
+    it.each([
+        ['a refusal no retry clears', 'DEPOSIT_ACCOUNT_PROVIDER_REFUSED', 409, 'providerRefused'],
+        ['a failure worth a retry', undefined, 500, 'generic'],
+    ] as const)('says a half-done swap closed the old account, then what %s asks for', (_name, code, status, key) => {
+        claimFailedWith({
+            corridor: 'SEPA_EU',
+            message: BACKEND_SENTENCE,
+            code,
+            status,
+            unavailable: false,
+            closedCurrency: 'USD',
+        })
+        expect(
+            screen.getByText(`Your USD account is closed. ${messages.depositAccounts.errors[key]}`)
+        ).toBeInTheDocument()
+    })
+
     it('falls back to the generic sentence for a code the app does not know', () => {
         claimFailedWith({
             corridor: 'SEPA_EU',

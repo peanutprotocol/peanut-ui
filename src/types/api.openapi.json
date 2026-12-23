@@ -36955,6 +36955,16 @@
 															}
 														]
 													},
+													"closedUnusedAt": {
+														"format": "date-time",
+														"type": "string"
+													},
+													"closesIfUnused": {
+														"enum": [
+															true
+														],
+														"type": "boolean"
+													},
 													"country": {
 														"type": "string"
 													},
@@ -37223,6 +37233,21 @@
 															"thirdPartyIndividual"
 														],
 														"type": "object"
+													},
+													"swapFrom": {
+														"properties": {
+															"currency": {
+																"type": "string"
+															},
+															"id": {
+																"type": "string"
+															}
+														},
+														"required": [
+															"id",
+															"currency"
+														],
+														"type": "object"
 													}
 												},
 												"required": [
@@ -37239,6 +37264,22 @@
 										"depositAccounts": {
 											"items": {
 												"properties": {
+													"closing": {
+														"properties": {
+															"canKeep": {
+																"type": "boolean"
+															},
+															"closesAt": {
+																"format": "date-time",
+																"type": "string"
+															}
+														},
+														"required": [
+															"closesAt",
+															"canKeep"
+														],
+														"type": "object"
+													},
 													"country": {
 														"type": "string"
 													},
@@ -37777,6 +37818,10 @@
 									"method": {
 										"maxLength": 64,
 										"minLength": 1,
+										"type": "string"
+									},
+									"swapFrom": {
+										"format": "uuid",
 										"type": "string"
 									}
 								},
@@ -38689,6 +38734,99 @@
 											"type": "object"
 										}
 									]
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/deposit-accounts/{id}/keep": {
+			"post": {
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"example": {
+									"closesAt": "2027-02-27T00:00:00.000Z"
+								},
+								"schema": {
+									"properties": {
+										"closesAt": {
+											"format": "date-time",
+											"type": "string"
+										}
+									},
+									"required": [
+										"closesAt"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
 								}
 							}
 						},
