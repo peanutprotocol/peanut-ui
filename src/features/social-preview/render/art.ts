@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { badgeArtFile } from '../badge-art'
+import sharp from 'sharp'
+import { badgeArtUrl } from '../badge-art'
 import { merchantArtFile } from '../merchant-art'
 import type { BadgeArtKey, MerchantArtKey } from '../types'
 
 /*
- * Every image a card draws, as committed repo files. Art is never drawn in
+ * Every image a card draws: committed repo files, and badge art from the API. Art is never drawn in
  * code (plan section 8): cards lay out type, layout boxes and these files.
  * Satori reads PNG, JPEG and SVG but not WebP, so WebP art is exported once to
  * PNG by scripts/export-social-preview-art.mjs into ../assets/.
@@ -49,7 +50,7 @@ export const ART_FILES = {
 } as const
 
 /**
- * A fixed art file, a badge's art (public/badges, through the badge manifest), or a
+ * A fixed art file, a badge's art (fetched by loadBadgeArt before the card is drawn), or a
  * merchant's photo or logo (public/merchants, through src/data/merchants.ts)
  */
 export type ArtKey = keyof typeof ART_FILES | BadgeArtKey | MerchantArtKey
@@ -60,7 +61,7 @@ const MIME = { '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg
 
 const loaded = new Map<ArtKey, Art>()
 
-/** Reads the file once per server instance. No network access at render time. */
+/** Reads the file once per server instance. Badge art must be loaded before. */
 export function art(key: ArtKey): Art {
     const cached = loaded.get(key)
     if (cached) return cached
@@ -73,13 +74,44 @@ export function art(key: ArtKey): Art {
     return entry
 }
 
+const BADGE_ART_TIMEOUT_MS = 2000
+// the largest badge file is about 0.5 MB
+const BADGE_ART_MAX_BYTES = 1024 * 1024
+
+/**
+ * Fetches a badge's art from the API's badge art route, once per server
+ * instance: file names carry a content hash. The only network read of the
+ * renderer. Throws on a slow, missing, oversized or broken file; the caller
+ * then draws the plain invite card.
+ */
+export async function loadBadgeArt(key: BadgeArtKey): Promise<void> {
+    if (loaded.has(key)) return
+    const url = badgeArtUrl(key)
+    if (!url) throw new Error(`social preview art: no drawable art for ${key}`)
+    const response = await fetch(url, { signal: AbortSignal.timeout(BADGE_ART_TIMEOUT_MS) })
+    if (!response.ok || !response.body) throw new Error(`social preview art: ${response.status} for ${key}`)
+    const chunks: Uint8Array[] = []
+    let size = 0
+    for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+        size += chunk.length
+        if (size > BADGE_ART_MAX_BYTES) throw new Error(`social preview art: ${key} is too large`)
+        chunks.push(chunk)
+    }
+    const bytes = Buffer.concat(chunks)
+    const image = sharp(bytes)
+    const { format, width, height } = await image.metadata()
+    if ((format !== 'svg' && format !== 'png') || !width || !height)
+        throw new Error(`social preview art: ${key} is not SVG or PNG`)
+    // decodes every pixel: satori draws a truncated file as a blank or partial picture without failing
+    await image.stats()
+    loaded.set(key, { src: `data:${MIME[`.${format}`]};base64,${bytes.toString('base64')}`, width, height })
+}
+
 function artFile(key: ArtKey): string {
     const merchant = key.match(/^merchant:(.+):(photo|logo)$/)
-    const file = key.startsWith('badge:')
-        ? badgeArtFile(key.slice('badge:'.length))
-        : merchant
-          ? merchantArtFile(merchant[1], merchant[2] as 'photo' | 'logo')
-          : ART_FILES[key as keyof typeof ART_FILES]
+    const file = merchant
+        ? merchantArtFile(merchant[1], merchant[2] as 'photo' | 'logo')
+        : ART_FILES[key as keyof typeof ART_FILES]
     if (!file) throw new Error(`social preview art: no drawable art for ${key}`)
     return file
 }

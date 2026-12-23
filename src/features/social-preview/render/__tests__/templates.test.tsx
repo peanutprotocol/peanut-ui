@@ -4,11 +4,17 @@ import { FIXTURES } from '../../fixtures'
 import { resolveCardLocale } from '../../language'
 import { knerdSafe } from '../../format'
 import type { CardSpec } from '../../types'
-import { art } from '../art'
+import { art, type ArtKey } from '../art'
 import { cardElement } from '../render-card'
 
 // next/og does not run under Jest; these tests check what the templates hand to satori
 jest.mock('next/og', () => ({ ImageResponse: class {} }))
+// badge art comes from the API; every other picture is the real file
+const BADGE_ART = { src: 'data:image/svg+xml;base64,YmFkZ2U=', width: 100, height: 100 }
+jest.mock('../art', () => {
+    const actual = jest.requireActual<typeof import('../art')>('../art')
+    return { ...actual, art: (key: ArtKey) => (key.startsWith('badge:') ? BADGE_ART : actual.art(key)) }
+})
 
 const cards = FIXTURES.map(({ id, subject }) => [id, cardFor(subject, resolveCardLocale(subject))] as const)
 
@@ -192,13 +198,13 @@ describe('card templates', () => {
         expect(bareCard.textContent).toContain('Stain Coffee')
     })
 
-    it('I4 draws the badge’s committed art', () => {
+    it('I4 draws the badge’s art', () => {
         const [, { spec }] = cards.find(([id]) => id === 'I4')!
         const { container } = render(cardElement(spec))
         const sources = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src'))
         // the badge, the star and two sparkles; no logo, as mocked
         expect(sources).toHaveLength(4)
-        expect(sources).toContain(art('badge:MOST_RESTAURANTS_DEVCON').src)
+        expect(sources).toContain(BADGE_ART.src)
     })
 
     it('M3 paints its text over the art, and fits a five-digit amount to the mock’s 340 px', () => {

@@ -61,7 +61,10 @@ test('every card answers as a chat app needs it', async ({ request }) => {
         expect(headers['content-type'], card.id).toBe(`image/${format}`)
         expect(body.length, `${card.id} bytes`).toBeLessThanOrEqual(MAX_BYTES)
         expect(await sharp(body).metadata(), card.id).toMatchObject({ format, width: 1200, height: 630 })
-        expect(headers['cache-control'], card.id).toBe(CACHE_CONTROL[card.audience])
+        // without an API the badge art cannot be read: the plain invite card answers, uncached
+        const cacheControl =
+            card.template === 'badge' ? [CACHE_CONTROL.card, 'no-store'] : [CACHE_CONTROL[card.audience]]
+        expect(cacheControl, card.id).toContain(headers['cache-control'])
         if (card.audience === 'card') expect(headers['x-robots-tag'], card.id).toBe('noindex, nofollow')
     }
 })

@@ -1,3 +1,4 @@
+import { PEANUT_API_URL } from '@/constants/general.consts'
 import { loadInviteSubject, type ProfileReader } from '../invite'
 
 // the network edge only: the real usersApi builds the api path and its options
@@ -15,7 +16,9 @@ jest.mock('@/constants/dev-tools.consts', () => ({
     },
 }))
 
-const betaTester = { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: '/badges/beta_tester.svg' }
+const ART_FILE = 'beta_tester.09487e5b3f85.svg'
+const betaTester = { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: `${PEANUT_API_URL}/badges/art/${ART_FILE}` }
+const art = `badge:${ART_FILE}`
 const profile = (extra: object = {}) => ({
     userId: 'u-konrad',
     username: 'konrad',
@@ -37,12 +40,12 @@ describe('loadInviteSubject: the profile read (TASK-25435, ported)', () => {
         mockServerFetch.mockResolvedValue(answer(profile()))
     })
 
-    it('reads the inviter profile without a session and returns the badge with local art', async () => {
+    it('reads the inviter profile without a session and returns the badge with its api art', async () => {
         await expect(loadInviteSubject({ code: 'Konrad', badge: 'beta_tester' })).resolves.toEqual({
             kind: 'invite',
             inviter: { name: 'konrad' },
             initiatorLocale: null,
-            badge: { code: 'BETA_TESTER', name: 'Beta Tester' },
+            badge: { code: 'BETA_TESTER', name: 'Beta Tester', art },
         })
         expect(mockServerFetch).toHaveBeenCalledTimes(1)
         expect(mockServerFetch).toHaveBeenCalledWith(
@@ -85,7 +88,7 @@ describe('loadInviteSubject: the profile read (TASK-25435, ported)', () => {
             kind: 'invite',
             inviter: { name: 'konrad' },
             initiatorLocale: 'es-AR',
-            badge: { code: 'BETA_TESTER', name: 'Probador Beta' },
+            badge: { code: 'BETA_TESTER', name: 'Probador Beta', art },
         })
         expect(mockServerFetch.mock.calls.map(([path]) => path)).toEqual([
             '/users/username/konradinvitesyou610',
@@ -115,7 +118,9 @@ describe('loadInviteSubject: the profile read (TASK-25435, ported)', () => {
         ['a hidden badge (the api leaves it out of the profile)', 'shhhhh', [betaTester]],
         ['an ended badge', 'beta_tester', [{ ...betaTester, isActive: false }]],
         ['a badge the inviter does not hold', 'beta_tester', []],
-        ['a badge with no preview art', 'future_badge', [{ ...betaTester, code: 'FUTURE_BADGE' }]],
+        ['a badge with no art', 'future_badge', [{ ...betaTester, code: 'FUTURE_BADGE', iconUrl: null }]],
+        ['a retired local art path', 'beta_tester', [{ ...betaTester, iconUrl: '/badges/beta_tester.svg' }]],
+        ['art on another host', 'beta_tester', [{ ...betaTester, iconUrl: 'https://evil.example/badges/art/a.svg' }]],
         ['no badge at all', null, [betaTester]],
     ])('keeps the plain invite for %s', async (_case, badge, badges) => {
         mockServerFetch.mockResolvedValue(answer(profile({ badges })))
@@ -172,7 +177,7 @@ describe('loadInviteSubject: the inviter’s language (ruling 2)', () => {
             kind: 'invite',
             inviter: { name: 'konrad' },
             initiatorLocale: 'es-AR',
-            badge: { code: 'BETA_TESTER', name: 'Probador Beta' },
+            badge: { code: 'BETA_TESTER', name: 'Probador Beta', art },
         })
         expect(read.mock.calls).toEqual([['konrad'], ['konrad', 'es-AR']])
     })
@@ -223,7 +228,7 @@ describe('loadInviteSubject: the demo badges (round 6 X3, ported)', () => {
             kind: 'invite',
             inviter: { name: 'konrad' },
             initiatorLocale: null,
-            badge: { code: 'BETA_TESTER', name: 'Beta Tester' },
+            badge: { code: 'BETA_TESTER', name: 'Beta Tester', art },
         })
     })
 

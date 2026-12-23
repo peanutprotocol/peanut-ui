@@ -2,7 +2,8 @@ import { captureException } from '@sentry/nextjs'
 import { unreadableCard } from '../kinds/default'
 import { openCard } from '../seal'
 import { cardImageUrl } from '../social-preview'
-import type { Audience } from '../types'
+import type { Audience, CardSpec } from '../types'
+import { loadBadgeArt } from './art'
 import { renderCard } from './render-card'
 
 /*
@@ -38,15 +39,28 @@ export async function renderSealedCard(
     if (!spec) return redirectToDefault()
 
     try {
-        const response = await renderCard(spec)
-        response.headers.set('Cache-Control', CACHE_CONTROL[audience])
-        return response
+        return await draw(spec, CACHE_CONTROL[audience])
     } catch (error) {
         captureException(error, { tags: { feature: 'social-preview', template: spec.t } })
         // the default card itself failed: redirecting would loop
         if (`${url.pathname}${url.search}` === defaultCardUrl()) return new Response(null, { status: 500 })
         return redirectToDefault()
     }
+}
+
+async function draw(spec: CardSpec, cacheControl: string): Promise<Response> {
+    if (spec.t === 'badge') {
+        try {
+            await loadBadgeArt(spec.badgeArt)
+        } catch (error) {
+            captureException(error, { tags: { feature: 'social-preview', template: spec.t } })
+            // uncached, so the badge shows as soon as its art can be read again
+            return draw(spec.fallback, 'no-store')
+        }
+    }
+    const response = await renderCard(spec)
+    response.headers.set('Cache-Control', cacheControl)
+    return response
 }
 
 const redirectToDefault = () =>

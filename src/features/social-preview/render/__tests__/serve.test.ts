@@ -2,11 +2,13 @@
 import { captureException } from '@sentry/nextjs'
 import { cardFor } from '../../card-for'
 import { openCard, sealCard } from '../../seal'
+import { loadBadgeArt } from '../art'
 import { renderCard } from '../render-card'
 import { renderSealedCard } from '../serve'
 
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
 jest.mock('../render-card', () => ({ renderCard: jest.fn() }))
+jest.mock('../art', () => ({ loadBadgeArt: jest.fn() }))
 
 const mockRender = jest.mocked(renderCard)
 const pageSpec = cardFor({ kind: 'default', locale: 'es-AR' }, 'es-AR').spec
@@ -84,6 +86,37 @@ describe('/api/og/[audience]', () => {
         expect(response.status).toBe(302)
         expect(response.headers.get('cache-control')).toBe('no-store')
         expect(captureException).toHaveBeenCalledWith(expect.any(Error), expect.anything())
+    })
+
+    describe('a badge card', () => {
+        const { spec } = cardFor(
+            {
+                kind: 'invite',
+                inviter: { name: 'konrad' },
+                badge: { code: 'BETA_TESTER', name: 'Beta Tester', art: 'badge:beta_tester.svg' },
+            },
+            'en'
+        )
+
+        it('loads the badge art, then draws the badge', async () => {
+            const response = await get(`/api/og/card?t=${sealCard(spec)}`, 'card')
+
+            expect(loadBadgeArt).toHaveBeenCalledWith('badge:beta_tester.svg')
+            expect(mockRender).toHaveBeenCalledWith(spec)
+            expect(response.headers.get('cache-control')).toBe('public, max-age=86400, s-maxage=86400')
+        })
+
+        it('draws the plain invite card, uncached, when the art cannot be read', async () => {
+            jest.mocked(loadBadgeArt).mockRejectedValueOnce(new Error('404'))
+            const response = await get(`/api/og/card?t=${sealCard(spec)}`, 'card')
+
+            expect(response.status).toBe(200)
+            expect(mockRender).toHaveBeenCalledTimes(1)
+            expect(mockRender).toHaveBeenCalledWith(
+                expect.objectContaining({ t: 'invite', intro: 'konrad invites you to' })
+            )
+            expect(response.headers.get('cache-control')).toBe('no-store')
+        })
     })
 
     it('answers 500 when the site default itself fails, instead of redirecting to itself', async () => {

@@ -1,20 +1,25 @@
-import badgeAssets from '@/types/badge-assets.json'
+import { safeBadgeIconUrl } from '@/components/Badges/badge.utils'
+import { PEANUT_API_URL } from '@/constants/general.consts'
 import type { BadgeArtKey } from './types'
 
 /*
- * Badge art for the badge card (I4): the committed files in public/badges that
- * the generated badge manifest names. Satori draws only SVG and PNG, and the
- * card never fetches art over the network, so a badge without such a file
- * keeps the plain invite card.
+ * Badge art for the badge card (I4). The API serves it at /badges/art/<file>;
+ * the card carries only the file name, so the image route can ask no other
+ * host. Satori draws only SVG and PNG: a badge without such a file keeps the
+ * plain invite card.
  */
 
-const ASSETS: Readonly<Record<string, string>> = badgeAssets.assets
-const DRAWABLE = /^\/badges\/[A-Za-z0-9][A-Za-z0-9._-]*\.(svg|png)$/
+const ART_ROUTE = `${PEANUT_API_URL}/badges/art/`
+const DRAWABLE = /\.(?:svg|png)$/
 
-/** The repo path of a badge's art, or null when the card cannot draw it. hasOwn keeps prototype keys out. */
-export function badgeArtFile(code: string): string | null {
-    const file = Object.hasOwn(ASSETS, code) ? ASSETS[code] : null
-    return file && DRAWABLE.test(file) ? `public${file}` : null
+/** The art key of a badge icon the API serves, or null when the card cannot draw it. */
+export function badgeArtKey(iconUrl: string | null | undefined): BadgeArtKey | null {
+    const url = safeBadgeIconUrl(iconUrl)
+    return url && DRAWABLE.test(url) ? `badge:${url.slice(ART_ROUTE.length)}` : null
 }
 
-export const badgeArtKey = (code: string): BadgeArtKey => `badge:${code}`
+/** Where the API serves the art, checked again because the key arrives in an image address. */
+export function badgeArtUrl(key: BadgeArtKey): string | null {
+    const url = `${ART_ROUTE}${key.slice('badge:'.length)}`
+    return badgeArtKey(url) === key ? url : null
+}

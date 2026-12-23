@@ -1,11 +1,13 @@
 /** @jest-environment node */
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import badgeAssets from '@/types/badge-assets.json'
+import sharp from 'sharp'
+import { PEANUT_API_URL } from '@/constants/general.consts'
 import { MERCHANT_SLUGS } from '@/data/merchants'
-import { badgeArtFile, badgeArtKey } from '../../badge-art'
+import { badgeArtKey } from '../../badge-art'
+import type { BadgeArtKey } from '../../types'
 import { merchantArt, merchantArtFile } from '../../merchant-art'
-import { art, ART_FILES, type ArtKey } from '../art'
+import { art, ART_FILES, loadBadgeArt, type ArtKey } from '../art'
 
 type TracingConfig = { outputFileTracingIncludes: Record<string, string[]> }
 
@@ -74,24 +76,6 @@ describe('social preview art and fonts', () => {
         expect(Object.values(ART_FILES).some((file) => file.endsWith('.webp'))).toBe(false)
     })
 
-    const badgeCodes = Object.keys(badgeAssets.assets)
-
-    it.each(badgeCodes)('badge %s has committed art traced into the image route, and reads', (code) => {
-        const file = badgeArtFile(code)
-        expect(file).not.toBeNull()
-        expect(existsSync(path.join(process.cwd(), file!))).toBe(true)
-        expect(routeGlobs.some((glob) => matches(glob, file!))).toBe(true)
-        expect(art(badgeArtKey(code)).width).toBeGreaterThan(0)
-    })
-
-    it('finds badge art only for a known code, never a prototype key', () => {
-        expect(badgeArtFile('BETA_TESTER')).toBe('public/badges/beta_tester.svg')
-        expect(badgeArtFile('OFFRAMP_USER')).toBe('public/badges/offramp_user.png')
-        for (const code of ['NOT_A_BADGE', 'constructor', '__proto__', 'toString'])
-            expect(badgeArtFile(code)).toBeNull()
-        expect(() => art(badgeArtKey('NOT_A_BADGE'))).toThrow(/no drawable art/)
-    })
-
     it.each(MERCHANT_SLUGS)('merchant %s has its page photo traced into the image route, and it reads', (slug) => {
         for (const key of Object.values(merchantArt(slug))) {
             const file = merchantArtFile(slug, key.endsWith(':logo') ? 'logo' : 'photo')!
@@ -110,4 +94,65 @@ describe('social preview art and fonts', () => {
         expect(merchantArtFile('badigitalnomads', 'logo')).toBeNull()
         for (const slug of ['nowhere', 'constructor', '__proto__']) expect(merchantArt(slug)).toEqual({})
     })
+})
+
+describe('badge art from the API', () => {
+    const ART_ROUTE = `${PEANUT_API_URL}/badges/art/`
+    const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20"><path d="M0 0h40v20H0z"/></svg>'
+    const realFetch = global.fetch
+    const mockFetch = jest.fn()
+    beforeEach(() => {
+        mockFetch.mockReset()
+        global.fetch = mockFetch
+    })
+    afterAll(() => {
+        global.fetch = realFetch
+    })
+
+    it.each([
+        ['a missing icon', null],
+        ['a retired local path', '/badges/beta_tester.svg'],
+        ['a format satori cannot draw', `${ART_ROUTE}beta_tester.webp`],
+        ['another host', 'https://evil.example/badges/art/beta_tester.svg'],
+        ['a path that climbs', `${ART_ROUTE}../../secret.svg`],
+    ])('has no key for %s', (_case, iconUrl) => {
+        expect(badgeArtKey(iconUrl)).toBeNull()
+    })
+
+    it('fetches the file from the API once and draws it at its own proportions', async () => {
+        mockFetch.mockResolvedValue(new Response(SVG))
+        const key = badgeArtKey(`${ART_ROUTE}once.svg`)!
+        await loadBadgeArt(key)
+        await loadBadgeArt(key)
+
+        expect(mockFetch).toHaveBeenCalledTimes(1)
+        expect(mockFetch).toHaveBeenCalledWith(`${ART_ROUTE}once.svg`, { signal: expect.any(AbortSignal) })
+        expect(art(key)).toMatchObject({ width: 40, height: 20 })
+        expect(art(key).src).toMatch(/^data:image\/svg\+xml;base64,/)
+    })
+
+    it('refuses a key that points outside the badge art route, without a request', async () => {
+        await expect(loadBadgeArt('badge:../../users/me.svg' as BadgeArtKey)).rejects.toThrow(/no drawable art/)
+        expect(mockFetch).not.toHaveBeenCalled()
+    })
+
+    it.each<[string, () => Promise<Response>]>([
+        ['a missing file', async () => new Response(SVG, { status: 404 })],
+        ['a failed request', async () => Promise.reject(new Error('timeout'))],
+        ['an oversized file', async () => new Response(new Uint8Array(1024 * 1024 + 1))],
+        ['a page instead of a picture', async () => new Response('<html>login</html>')],
+        ['a format satori cannot draw', async () => new Response(new Uint8Array(await blank().webp().toBuffer()))],
+        ['a truncated picture', async () => new Response(cut(await noise().png().toBuffer()))],
+    ])('rejects %s', async (_case, answer) => {
+        mockFetch.mockImplementation(answer)
+        await expect(loadBadgeArt('badge:broken.png')).rejects.toThrow()
+        expect(() => art('badge:broken.png')).toThrow()
+    })
+
+    const blank = () => sharp({ create: { width: 8, height: 8, channels: 3, background: '#fff' } })
+    const cut = (bytes: Buffer) => new Uint8Array(bytes.subarray(0, bytes.length / 2))
+    const noise = () =>
+        sharp(Buffer.from(Array.from({ length: 64 * 64 * 3 }, (_, i) => (i * 7919) % 251)), {
+            raw: { width: 64, height: 64, channels: 3 },
+        })
 })

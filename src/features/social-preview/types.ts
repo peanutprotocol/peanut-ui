@@ -47,7 +47,7 @@ export type PreviewSubject =
           amount?: Money
           date?: string
       } & Started)
-    | ({ kind: 'invite'; inviter: Person; badge?: { code: string; name: string } } & Started)
+    | ({ kind: 'invite'; inviter: Person; badge?: { code: string; name: string; art: BadgeArtKey } } & Started)
     | ({ kind: 'profile'; person: Person } & Started)
     // the landing-page language rule, not the initiator's (ruling 5); card: the creator's own I2, in that language
     | { kind: 'creator'; username: string; locale: string; card?: CreatorCardInput }
@@ -110,8 +110,10 @@ export type HeadlineArt =
     | { kind: 'single'; art: ArtKey }
 
 type Base = { v: 1; audience: Audience; locale: CardLocale; alt: string }
+type InviteBody = { t: 'invite'; intro: string; word: string; tagline: [string, string]; cta: string }
+export type InviteSpec = Base & InviteBody
 
-/** A badge's committed art, by badge code (render/art.ts resolves it) */
+/** A badge's art, by its file name on the API's badge art route (badge-art.ts) */
 export type BadgeArtKey = `badge:${string}`
 
 /** A merchant's photo or logo, by merchant slug (merchant-art.ts resolves it from src/data/merchants.ts) */
@@ -151,7 +153,7 @@ export type CardSpec = Base &
         | { t: 'blog'; ground: Ground; chip: string; kicker?: string; title: string; art: ArtKey; meta: string } // B-A
         | { t: 'app'; intro: string; kicker: [string, string]; footer: string } // I5
         | { t: 'profile'; lead: string; name: string; with: string } // P
-        | { t: 'invite'; intro: string; word: string; tagline: [string, string]; cta: string } // I1
+        | InviteBody // I1
         | {
               t: 'badge'
               badgeArt: BadgeArtKey
@@ -159,6 +161,8 @@ export type CardSpec = Base &
               badgeName: string
               line: string
               cta: string
+              /** drawn instead when the badge art cannot be fetched */
+              fallback: InviteSpec
           } // I4
         | { t: 'creator'; art: CreatorArt; line: string; cta: string } // I2
         // the Knerd word arrives in the spec, as on I1: templates hold no text

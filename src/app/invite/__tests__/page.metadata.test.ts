@@ -53,7 +53,11 @@ describe('invite link preview', () => {
         const preview = await metadataFor({ code: 'konrad', badge: 'beta_tester' })
 
         expect(preview.title).toBe('konrad unlocked Beta Tester on Peanut')
-        expect(preview.spec).toMatchObject({ t: 'badge', badgeArt: 'badge:BETA_TESTER', badgeName: 'Beta Tester' })
+        expect(preview.spec).toMatchObject({
+            t: 'badge',
+            badgeArt: 'badge:beta_tester.09487e5b3f85.svg',
+            badgeName: 'Beta Tester',
+        })
     })
 
     it('speaks the inviter’s language, not the viewer’s', async () => {

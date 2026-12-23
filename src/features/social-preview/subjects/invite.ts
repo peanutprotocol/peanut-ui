@@ -3,7 +3,7 @@ import { DEV_TOOLS_ENABLED } from '@/constants/dev-tools.consts'
 import { usersApi, type ApiUser } from '@/services/users'
 import { toInviteCode } from '@/utils/invite-code.utils'
 import { validateInviteCode } from '@/app/actions/invites'
-import { badgeArtFile } from '../badge-art'
+import { badgeArtKey } from '../badge-art'
 import { toCardLocale } from '../language'
 import type { CardLocale, PreviewSubject } from '../types'
 
@@ -43,9 +43,7 @@ export async function loadInviteSubject(
     const username = code ? toInviteCode(code) : ''
     // encoding keeps a slash inside the segment, but a bare dot segment would still climb the api path
     if (!username || username === '.' || username === '..') return { kind: 'unreadable' }
-    // the card draws only committed SVG or PNG art, so a badge without it keeps the plain invite card
-    const badgeCode = sharedBadgeCode(badge)
-    const sharedCode = badgeCode && badgeArtFile(badgeCode) ? badgeCode : null
+    const sharedCode = sharedBadgeCode(badge)
 
     let profile: Profile
     try {
@@ -78,18 +76,21 @@ export async function loadInviteSubject(
     if (DEV_TOOLS_ENABLED && demoBadges === 'true') {
         const { DEMO_USER } = await import('@/constants/demo-data')
         const held = findSharedBadge(DEMO_USER.user.badges, sharedCode)
-        return held ? { ...subject, badge: { code: held.code, name: held.name } } : subject
+        const art = badgeArtKey(held?.icon)
+        return held && art ? { ...subject, badge: { code: held.code, name: held.name, art } } : subject
     }
     // a badge shows only when the inviter's public profile lists it and it has not ended,
     // so a link cannot claim a badge the inviter does not hold
     const held = findSharedBadge(profile.badges, sharedCode)
-    if (!held) return subject
+    // the card draws only SVG or PNG art from the API, so a badge without it keeps the plain invite card
+    const art = badgeArtKey(held?.icon)
+    if (!held || !art) return subject
     const language = toCardLocale(initiatorLocale) ?? 'en'
     const name =
         language === 'en'
             ? held.name
             : ((await localizedName(read, profile.username, held.code, language)) ?? held.name)
-    return { ...subject, badge: { code: held.code, name } }
+    return { ...subject, badge: { code: held.code, name, art } }
 }
 
 // the first read answers in English (the server sends no app language); a failed second read keeps that name

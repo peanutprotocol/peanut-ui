@@ -30,8 +30,12 @@ const nita = (id: string, locale: string, title: string, line: string, cta: stri
     id,
     subject: { kind: 'creator', username: 'juanacervio', locale, card: { title, art: NITA_ART, line, cta } },
 })
-// the mock's badge: MOST_RESTAURANTS_DEVCON draws public/badges/foodie.svg
-const FOODIE = { code: 'MOST_RESTAURANTS_DEVCON', name: 'Foodie' }
+// the mock's badge: MOST_RESTAURANTS_DEVCON draws foodie.svg from the API's badge art route
+const FOODIE = {
+    code: 'MOST_RESTAURANTS_DEVCON',
+    name: 'Foodie',
+    art: 'badge:foodie.d2e84fe9da3a.svg',
+} as const
 // the mock's send link: oscar sent USD 50 on 8 Dec 2026
 const OSCAR: Person = { name: 'oscar' }
 const claim = (
@@ -290,14 +294,18 @@ export const FIXTURES: PreviewFixture[] = [
         subject: {
             kind: 'invite',
             inviter: EDGE.longName,
-            badge: { code: 'MOST_RESTAURANTS_DEVCON', name: 'Most Restaurants at Devconnect Buenos Aires' },
+            badge: { ...FOODIE, name: 'Most Restaurants at Devconnect Buenos Aires' },
             initiatorLocale: 'es-AR',
         },
     },
     // PNG badge art
     {
         id: 'I4.png-art',
-        subject: { kind: 'invite', inviter: KONRAD, badge: { code: 'OFFRAMP_USER', name: 'Offramp' } },
+        subject: {
+            kind: 'invite',
+            inviter: KONRAD,
+            badge: { code: 'OFFRAMP_USER', name: 'Offramp', art: 'badge:offramp_user.523aa2c7b04b.png' },
+        },
     },
 
     // I2 creator, in the page's language (mock parity: es-AR, Nita)

@@ -9,7 +9,11 @@ import { CARD_LOCALES, type CardLocale, type CardSpec, type SubjectOf } from '..
 import { inviteCard, taglineOf } from '../invite'
 
 const KONRAD = { name: 'konrad' }
-const FOODIE = { code: 'MOST_RESTAURANTS_DEVCON', name: 'Foodie' }
+const FOODIE = {
+    code: 'MOST_RESTAURANTS_DEVCON',
+    name: 'Foodie',
+    art: 'badge:foodie.d2e84fe9da3a.svg',
+} as const
 const invite = (extra: Partial<SubjectOf<'invite'>> = {}): SubjectOf<'invite'> => ({
     kind: 'invite',
     inviter: KONRAD,
@@ -122,7 +126,7 @@ describe('I4 badge card', () => {
         expect(spec).toMatchObject({
             audience: 'card',
             locale,
-            badgeArt: 'badge:MOST_RESTAURANTS_DEVCON',
+            badgeArt: 'badge:foodie.d2e84fe9da3a.svg',
             kicker,
             badgeName: 'Foodie',
             line,
@@ -132,12 +136,14 @@ describe('I4 badge card', () => {
         expect(result.description).toBe(description)
     })
 
-    it.each([
-        ['a badge without committed art', { code: 'FUTURE_BADGE', name: 'Future' }],
-        ['a prototype key', { code: 'constructor', name: 'Constructor' }],
-        ['a name with nothing printable', { code: 'MOST_RESTAURANTS_DEVCON', name: '\u{1F37D}\u{FE0F}' }],
-    ])('keeps the plain invite card for %s', (_case, badge) => {
+    it('keeps the plain invite card for a name with nothing printable', () => {
+        const badge = { ...FOODIE, name: '\u{1F37D}\u{FE0F}' }
         expect(inviteCard(invite({ badge }), 'en').spec.t).toBe('invite')
+    })
+
+    it('carries the plain invite card, for when the art cannot be fetched', () => {
+        const spec = specOf(inviteCard(invite({ badge: FOODIE }), 'es-AR').spec, 'badge')
+        expect(spec.fallback).toEqual(inviteCard(invite(), 'es-AR').spec)
     })
 
     it('cleans and cuts a long badge name', () => {
