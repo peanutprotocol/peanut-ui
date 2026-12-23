@@ -40,6 +40,7 @@ export function useAccountsDrawerModel(enabled: boolean): {
               unavailable: deposit.unavailable,
               claimsEnabled,
               slotsHeld: deposit.slotsHeld,
+              readFailed: deposit.isError,
               accountLimit: deposit.accountLimit,
               residenceIso2s,
               routes: capabilities.routes,

@@ -218,7 +218,8 @@ export const TransactionDetailsReceipt = ({
         )
     }
 
-    const showSeatedSanta = isPublic && christmasActive
+    // a failed, refunded or pending payment is no moment for a mascot
+    const showSeatedSanta = isPublic && christmasActive && transaction?.status === 'completed'
 
     return (
         // xl/24 between the receipt's main sections (approved layout); action

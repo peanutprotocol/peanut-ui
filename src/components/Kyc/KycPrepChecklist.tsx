@@ -24,6 +24,17 @@ const KycPrepChecklist = ({ items = ITEMS }: { items?: readonly PrepItem[] }) =>
 
     return (
         <div className="flex w-full flex-col gap-3 text-left" data-testid="kyc-prep-checklist">
+            {/* first, because the start button is pinned: under the list the warning sat below the first screen */}
+            {needsDocuments && (
+                <Callout priority="attention" title={t('singleSession.title')} data-testid="kyc-prep-single-session">
+                    {/* The banner's own body step is text-body-m, which reads
+                    louder than the requirement titles right above it. */}
+                    <span className="flex flex-col gap-2 text-body-s">
+                        <span>{t('singleSession.body')}</span>
+                        <span>{t('howLong.hosted')}</span>
+                    </span>
+                </Callout>
+            )}
             {/* The requirements are label + value pairs, not claims, so they read
                 as DataRows in a card rather than a tinted checklist. The label is
                 the short document name so the value has room, and what counts as
@@ -37,16 +48,6 @@ const KycPrepChecklist = ({ items = ITEMS }: { items?: readonly PrepItem[] }) =>
                     </div>
                 ))}
             </Card>
-            {needsDocuments && (
-                <Callout priority="attention" title={t('singleSession.title')} data-testid="kyc-prep-single-session">
-                    {/* The banner's own body step is text-body-m, which reads
-                    louder than the requirement titles right above it. */}
-                    <span className="flex flex-col gap-2 text-body-s">
-                        <span>{t('singleSession.body')}</span>
-                        <span>{t('howLong.hosted')}</span>
-                    </span>
-                </Callout>
-            )}
         </div>
     )
 }

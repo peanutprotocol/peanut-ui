@@ -204,10 +204,8 @@ describe('the fee line on the claim screen', () => {
 })
 
 /**
- * "No reference or memo to remember" was said on every corridor, and the
- * Colombian account is credited by key AND reference: a transfer without the
- * reference is not matched to the account. The step states each corridor's
- * own rule.
+ * Colombian details can carry a reference, and none is known before the account
+ * is open: the step promises neither "no reference" nor that there is one.
  */
 describe('the reference condition on the claim screen', () => {
     it('promises no reference where the account needs none', () => {
@@ -217,7 +215,7 @@ describe('the reference condition on the claim screen', () => {
         expect(screen.queryByText(messages.depositAccounts.claim.conditionReference)).not.toBeInTheDocument()
     })
 
-    it('says the reference is required on the Colombian corridor', () => {
+    it('says a reference shown with the details is needed on the Colombian corridor', () => {
         claim({ rail: DEPOSIT_RAILS.BANK_TRANSFER_CO })
 
         expect(screen.getByText(messages.depositAccounts.claim.conditionReference)).toBeInTheDocument()

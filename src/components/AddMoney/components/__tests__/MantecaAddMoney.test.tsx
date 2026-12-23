@@ -1,4 +1,5 @@
 let mockUserId = 'legacy-user'
+let mockLimitBlocks = false
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
         user: {
@@ -163,7 +164,7 @@ jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
     useMultiPhaseKycFlow: () => mockKycFlow,
 }))
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
-    useLimitsValidation: () => ({ isBlocking: false, isWarning: false, currency: 'USD' }),
+    useLimitsValidation: () => ({ isBlocking: mockLimitBlocks, isWarning: false, currency: 'USD' }),
 }))
 
 const mockDeposit = jest.fn()
@@ -248,6 +249,7 @@ jest.mock('@/components/AddMoney/components/MantecaDepositShareDetails', () => (
 
 // records the props MantecaAddMoney hands to the amount step
 type InputStepProps = {
+    details?: React.ReactNode
     tokenAmount?: string
     initialDenomination?: string
     setCurrentDenomination: (denomination: string) => void
@@ -1442,7 +1444,7 @@ describe('fund-origin refusal during deposit', () => {
         await act(() => lastInputStepProps!.onSubmit())
 
         expect(lastInputStepProps!.error).toBe(
-            'This amount requires proof of fund origin. Try up to ARS 1,500,000, or contact support to raise your limit.'
+            'This amount requires proof of fund origin. Try up to ARS 1.500.000, or contact support to raise your limit.'
         )
         expect(mockGetOpenDeposit).not.toHaveBeenCalled()
         expect(lastKycModalProps!.visible).toBe(false)
@@ -1531,6 +1533,49 @@ describe('fund-origin refusal during deposit', () => {
         expect(!!lastInputStepProps!.flowErrorAction).toBe(canRequestLimitIncrease)
     })
 
+    test.each([
+        [
+            'an amount left',
+            { amount: '1500000', currency: 'ARS' },
+            'This amount requires proof of fund origin. Try up to ARS 1.500.000, or upload a document to raise your limit.',
+        ],
+        [
+            'nothing left',
+            { amount: '0', currency: 'ARS' },
+            'You reached your ARS limit. Upload proof of fund origin to raise it.',
+        ],
+        ['no limit named', undefined, en.addMoney.manteca.fundOriginUpload],
+    ])('never sends the user to support next to the upload link: %s', async (_case, limit, copy) => {
+        setCountry('argentina')
+        mockQueryState.amount = '2500000'
+        mockDeposit.mockRejectedValueOnce(
+            new ApiError('Fund origin required', {
+                status: 422,
+                code: 'MANTECA_FUND_ORIGIN_REQUIRED',
+                limit,
+                fundOrigin: { allOperationsBlocked: false, canRequestLimitIncrease: true, geo: 'AR' },
+            })
+        )
+        render(<MantecaAddMoney />)
+
+        await act(() => lastInputStepProps!.onSubmit())
+
+        expect(lastInputStepProps!.error).toBe(copy)
+        expect(lastInputStepProps!.flowErrorAction).toBeTruthy()
+    })
+
+    test.each([
+        ['within the limit', false],
+        ['over the limit', true],
+    ])('says that bank details come next only when they do: %s', (_case, blocks) => {
+        setCountry('argentina')
+        mockLimitBlocks = blocks
+        render(<MantecaAddMoney />)
+        mockLimitBlocks = false
+
+        expect(!!lastInputStepProps!.details).toBe(!blocks)
+    })
+
     test('lowering the amount after a fund-origin refusal clears the error and opens deposit details', async () => {
         setCountry('argentina')
         mockQueryState.amount = '2500000'
@@ -1546,7 +1591,7 @@ describe('fund-origin refusal during deposit', () => {
         const view = render(<MantecaAddMoney />)
 
         await act(() => lastInputStepProps!.onSubmit())
-        expect(lastInputStepProps!.error).toContain('ARS 1,500,000')
+        expect(lastInputStepProps!.error).toContain('ARS 1.500.000')
 
         mockQueryState.amount = '1000000'
         view.rerender(<MantecaAddMoney />)

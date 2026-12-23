@@ -78,4 +78,21 @@ describe('LinkSendSuccessView — christmas seated santa', () => {
         expect(container.firstChild).not.toHaveClass(`${SHORT_SCREEN}:gap-4`)
         expect(container.querySelector(`[class*="max-height:740px"]`)).toBeNull()
     })
+
+    it('leaves santa out on a screen of 600 px or less, where he would push Share link under the bottom nav', () => {
+        jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-25T12:00:00Z'))
+        const original = window.matchMedia
+        window.matchMedia = ((media: string) => ({
+            matches: media === '(max-height: 600px)',
+            addEventListener: jest.fn(),
+            removeEventListener: jest.fn(),
+        })) as unknown as typeof window.matchMedia
+        try {
+            render(<LinkSendSuccessView />)
+            expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
+            expect(screen.getByTestId('success-details-card')).not.toHaveClass('pt-16')
+        } finally {
+            window.matchMedia = original
+        }
+    })
 })
