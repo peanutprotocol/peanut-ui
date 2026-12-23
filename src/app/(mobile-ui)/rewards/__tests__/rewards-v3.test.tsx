@@ -1,5 +1,6 @@
 jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform-mock').createNativePlatformMock())
 
+import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createEvent, fireEvent, render, screen, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
@@ -25,10 +26,16 @@ const mockPush = jest.fn()
 let mockFixture: string | null = null
 let mockIOS = false
 let mockConfigOfferStopped = false
-let mockAuth: { user: { user: { userId: string; username: string } } | null; isFetchingUser: boolean } = {
-    user: { user: { userId: 'user-1', username: 'mike' } },
-    isFetchingUser: false,
+type MockUser = {
+    user: { userId: string; username: string }
+    residence: { verified: null; declared: { country: string } } | null
 }
+// an eligible sharer: argentina, where the offer and its season run
+const ELIGIBLE_SHARER: MockUser = {
+    user: { userId: 'user-1', username: 'mike' },
+    residence: { verified: null, declared: { country: 'AR' } },
+}
+let mockAuth: { user: MockUser | null; isFetchingUser: boolean } = { user: ELIGIBLE_SHARER, isFetchingUser: false }
 
 jest.mock('@/services/rewards', () => ({ getRewards: () => mockGetRewards() }))
 jest.mock('@/utils/api-fetch', () => ({
@@ -64,20 +71,44 @@ jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: mockPush, replace: jest.fn() }),
     usePathname: () => '/rewards',
 }))
-// the shared header pulls in the shell's banners; the title is all these tests read from it
+// the shared header pulls in the shell's banners; these tests read its title and use its trailing info button
 jest.mock('@/components/Global/NavHeader', () => {
-    return function MockNavHeader(p: { title?: string }) {
-        return <h1>{p.title}</h1>
+    return function MockNavHeader(p: { title?: string; rightElement?: ReactNode }) {
+        return (
+            <>
+                <h1>{p.title}</h1>
+                {p.rightElement}
+            </>
+        )
     }
 })
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
 
-import RewardsRoute from '../page'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
+import RewardsPage from '../page'
+
+const RewardsRoute = () => (
+    <NuqsTestingAdapter>
+        <RewardsPage />
+    </NuqsTestingAdapter>
+)
 import RewardsFriendsRoute from '../friends/page'
 import RewardsCircleRoute from '../friends/circle/page'
 import { FIXTURES } from '@/dev/fixtures/registry'
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+/** the season's dates live in How rewards work, behind the header's info icon on /rewards */
+async function openRewardsInfo() {
+    fireEvent.click(await screen.findByTestId('rewards-how-it-works-link'))
+    return screen.findByTestId('rewards-how-it-works')
+}
+
+/** the circle's legend sits behind the header's info icon on /rewards/friends and /rewards/friends/circle */
+async function openCircleLegend() {
+    fireEvent.click(await screen.findByTestId('rewards-circle-info'))
+    return screen.findByTestId('rewards-circle-legend')
+}
 
 function renderRoute(data: RewardsResponse, Route = RewardsRoute) {
     mockGetRewards.mockResolvedValue(data)
@@ -97,7 +128,7 @@ beforeEach(() => {
     mockOfferLive = true
     mockIosShowsMoney = true
     mockFlagRead.mockClear()
-    mockAuth = { user: { user: { userId: 'user-1', username: 'mike' } }, isFetchingUser: false }
+    mockAuth = { user: ELIGIBLE_SHARER, isFetchingUser: false }
     mockGetRewards.mockReset()
     mockApiFetch.mockReset()
     mockPush.mockReset()
@@ -135,8 +166,10 @@ describe('rewards-v3-example', () => {
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText('$30.00')).toBeInTheDocument()
         expect(within(balance).getByText('$20.00 expires 4 Mar')).toBeInTheDocument()
-        expect(within(balance).getByText('To spend on card or QR')).toBeInTheDocument()
-        expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until 7 Jan')
+        expect(within(balance).getByText('Rewards available')).toBeInTheDocument()
+        // the season row has no date: its dates are in How rewards work, behind the header's info icon
+        expect(screen.getByTestId('rewards-season')).toHaveTextContent(/^Navidad season$/)
+        expect(await openRewardsInfo()).toHaveTextContent('Invite by 7 Jan.')
 
         expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Spent $100 or more')
         expect(screen.getByTestId('rewards-friend-mia')).toBeInTheDocument()
@@ -152,11 +185,14 @@ describe('rewards-v3-example', () => {
         expect(within(balance).getByText('$42.40')).toBeInTheDocument()
     })
 
-    it('keeps the season block amount-free: name, invite cutoff, no step amounts', async () => {
+    it('keeps the season row amount-free: its name only, the invite cutoff behind the info icon', async () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         const season = await screen.findByTestId('rewards-season')
-        expect(season.textContent).toContain('Invite until 7 Jan')
+        expect(season).toHaveTextContent(/^Navidad season$/)
         expect(season.textContent).not.toMatch(/\$/)
+        const info = await openRewardsInfo()
+        expect(info).toHaveTextContent('Invite by 7 Jan.')
+        expect(info).toHaveTextContent('Their spend counts until 6 Feb.')
     })
 
     it('shows no points and no progress bar on the screen', async () => {
@@ -241,7 +277,9 @@ describe('rewards-v3-example', () => {
         mockIosShowsMoney = false
         renderRoute(REWARDS_EXAMPLE)
         await screen.findByTestId('rewards-balance')
-        expect(screen.getByTestId('rewards-season')).toHaveTextContent('Navidad seasonInvite until 7 Jan')
+        expect(screen.getByTestId('rewards-season')).toHaveTextContent(/^Navidad season$/)
+        // How rewards work is all money, so ios without money has no info icon
+        expect(screen.queryByTestId('rewards-how-it-works-link')).not.toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-friend-sam')).getByText('Active')).toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-friend-mia')).queryByText('Pending')).not.toBeInTheDocument()
         // the screen title is "Rewards" on ios too (Kush, 9 dec 2026); nothing under it names a reward or money
@@ -326,8 +364,12 @@ describe('rewards-v3 fixture views', () => {
         .filter(([name]) => name.startsWith('rewards-v3-'))
         .flatMap(([name, fixture]) => (fixture.views ?? []).map((view) => ({ name, fixture, view })))
 
+    afterEach(() => jest.useRealTimers())
+
     it('exist for the friend sheet, the review in it, the history and the sheets behind its rows', () => {
         expect(views.map(({ view }) => view.id)).toEqual([
+            'rewards-v3-info',
+            'rewards-v3-invite',
             'rewards-v3-friend-sheet',
             'rewards-v3-season-sheet',
             'rewards-v3-friend-under-review',
@@ -358,6 +400,22 @@ describe('rewards-v3 fixture views', () => {
                 '/rewards/friends': RewardsFriendsRoute,
                 '/rewards/friends/circle': RewardsCircleRoute,
             }[view.route]!
+            // a fixture's dated window (the offer's sign-up window) is its own "now"; only Date is faked
+            if (fixture.now) {
+                jest.useFakeTimers({
+                    now: new Date(fixture.now),
+                    doNotFake: [
+                        'setTimeout',
+                        'clearTimeout',
+                        'setInterval',
+                        'clearInterval',
+                        'setImmediate',
+                        'clearImmediate',
+                        'queueMicrotask',
+                        'nextTick',
+                    ],
+                })
+            }
             renderRoute(fixture.responses!['GET /rewards'] as RewardsResponse, Route)
             for (const testId of view.clickTestIds ?? []) fireEvent.click(await screen.findByTestId(testId))
             await screen.findByTestId(view.expectSelector!.match(/data-testid="([^"]+)"/)![1])
@@ -424,8 +482,28 @@ describe('circle of friends on /rewards/friends', () => {
         expect(caption.parentElement).toHaveClass('gap-2')
         expect(caption.parentElement).toContainElement(screen.getByTestId('rewards-circle'))
         expect(caption.parentElement?.parentElement).toHaveClass('gap-6')
-        expect(screen.getByRole('heading', { name: 'All friends' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'All friends (220)' })).toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-circle')).getAllByRole('button')).toHaveLength(10)
+    })
+
+    it('titles the list "All friends" with the count, and Invite friends opens the invite view of /rewards', async () => {
+        renderRoute(REWARDS_EXAMPLE, RewardsFriendsRoute)
+        await screen.findByTestId('rewards-friends')
+        expect(screen.getByRole('heading', { name: 'All friends (4)' })).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Invite friends' })).toHaveAttribute('href', '/rewards?invite=true')
+    })
+
+    it("opens the circle's legend from the header's info icon, not inside the circle's card", async () => {
+        renderRoute(REWARDS_EXAMPLE, RewardsFriendsRoute)
+        const circle = await screen.findByTestId('rewards-circle')
+        expect(screen.queryByTestId('rewards-circle-legend')).not.toBeInTheDocument()
+        const legend = await openCircleLegend()
+        expect(circle.parentElement).not.toContainElement(legend)
+        expect(
+            within(legend)
+                .getAllByRole('listitem')
+                .map((entry) => entry.textContent)
+        ).toEqual(['Active', 'Not active', 'Invited by a friend', 'Progress to next reward'])
     })
 
     it('says nothing while every friend fits', async () => {
@@ -465,8 +543,6 @@ describe('Your circle on /rewards/friends/circle', () => {
         expect(viewport).toHaveClass('overflow-hidden')
         // at rest the page keeps its scroll
         expect(viewport.style.touchAction).toBe('pan-y')
-        expect(viewport).not.toContainElement(screen.getByTestId('rewards-circle-legend'))
-        expect(viewport.parentElement).toContainElement(screen.getByTestId('rewards-circle-legend'))
         // a ctrl + wheel (the trackpad pinch) zooms in, and then every drag pans the circle
         fireEvent.wheel(viewport, { deltaY: -50, ctrlKey: true })
         expect((viewport.firstElementChild as HTMLElement).style.transform).toMatch(/scale\(1\.6/)
@@ -476,6 +552,11 @@ describe('Your circle on /rewards/friends/circle', () => {
         const drag = createEvent.dragStart(avatar)
         fireEvent(avatar, drag)
         expect(drag.defaultPrevented).toBe(true)
+        // the legend is behind the header's info icon, never in the zoomed circle or its card
+        expect(screen.queryByTestId('rewards-circle-legend')).not.toBeInTheDocument()
+        const legend = await openCircleLegend()
+        expect(viewport).not.toContainElement(legend)
+        expect(viewport.parentElement).not.toContainElement(legend)
     })
 
     it('a plain wheel over the circle at rest scrolls the page: it does not zoom', async () => {
@@ -487,13 +568,15 @@ describe('Your circle on /rewards/friends/circle', () => {
         expect((viewport.firstElementChild as HTMLElement).style.transform).toBe('translate(0px, 0px) scale(1)')
     })
 
-    it('draws the circle in a bordered card with the legend under it: two columns of two', async () => {
+    it("draws the circle in a bordered card, and the header's info icon opens the legend: two columns of two", async () => {
         renderRoute(REWARDS_EXAMPLE, RewardsCircleRoute)
-        const legend = await screen.findByTestId('rewards-circle-legend')
-        const card = legend.parentElement!
+        const card = (await screen.findByTestId('rewards-circle-zoom')).parentElement!
         expect(card).toHaveClass('border', 'p-4')
         expect(card).not.toHaveClass('-mx-4')
         expect(card).toContainElement(screen.getByTestId('rewards-circle'))
+        expect(screen.queryByTestId('rewards-circle-legend')).not.toBeInTheDocument()
+        const legend = await openCircleLegend()
+        expect(card).not.toContainElement(legend)
         // filled by column: Active over Not active, then Invited by a friend over Progress to next reward
         expect(legend).toHaveClass('grid-flow-col', 'grid-rows-2', 'justify-between')
         expect(
@@ -531,7 +614,7 @@ describe('Your circle on /rewards/friends/circle', () => {
         await screen.findByTestId('rewards-circle-friends')
         expect(screen.queryByTestId('rewards-circle-earned')).not.toBeInTheDocument()
         // no ring is drawn without money, so the legend does not explain one
-        expect(screen.getByTestId('rewards-circle-legend')).not.toHaveTextContent(/reward/i)
+        expect(await openCircleLegend()).not.toHaveTextContent(/reward/i)
     })
 
     it('says nothing about the season while none runs', async () => {
@@ -570,7 +653,10 @@ describe('dates', () => {
         )
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).getByText(/^\$20.00 expires 4 Mar$/)).toBeInTheDocument()
-        expect(screen.getByTestId('rewards-season').textContent).toContain('Invite until 7 Jan')
+        // the season's dates are calendar dates, the same in tokyo, read from How rewards work
+        const info = await openRewardsInfo()
+        expect(info).toHaveTextContent('Invite by 7 Jan.')
+        expect(info).toHaveTextContent('Their spend counts until 6 Feb.')
     })
 
     // pt-BR's short month ends in its own period, which must not double the sentence's
@@ -584,12 +670,16 @@ describe('dates', () => {
             </NextIntlClientProvider>
         )
         const season = await screen.findByTestId('rewards-season')
-        expect(season.textContent).toBe('Temporada NavidadConvide até 7 jan')
+        expect(season.textContent).toBe('Temporada Navidad')
+        const info = await openRewardsInfo()
+        expect(info).toHaveTextContent('Convide até 7 jan.')
+        expect(info.textContent).not.toMatch(/\.\./)
     })
 })
 
 describe('rewards-v3-new-inviter', () => {
     it('shows only the balance card: no $0.00, no People invited, no "No invites yet"', async () => {
+        mockAuth = { user: { ...ELIGIBLE_SHARER, residence: null }, isFetchingUser: false }
         renderRoute(REWARDS_NEW_INVITER)
         const balance = await screen.findByTestId('rewards-balance')
         expect(within(balance).queryByText('$0.00')).not.toBeInTheDocument()
@@ -733,15 +823,19 @@ describe('people invited preview', () => {
         const rows = within(await screen.findByTestId('rewards-friends')).getAllByRole('button')
         expect(rows.map((row) => row.textContent?.slice(0, 7))).toEqual(['friend1', 'friend2', 'friend3'])
         expect(screen.getByTestId('rewards-friends-header')).toHaveAttribute('href', '/rewards/friends')
-        expect(screen.getByTestId('rewards-friends-header')).toHaveTextContent(/^People invited$/)
+        expect(screen.getByTestId('rewards-friends-header')).toHaveTextContent(/^People invited \(220\)$/)
     })
 
-    it.each([1, 3, 4])('with %i friends shows at most 3 rows and the header link', async (count) => {
+    it.each([
+        [1, 'People invited'],
+        [3, 'People invited'],
+        [4, 'People invited (4)'],
+    ])('with %i friends shows at most 3 rows and the header link "%s"', async (count, title) => {
         renderRoute(withFriends(count))
         expect(within(await screen.findByTestId('rewards-friends')).getAllByRole('button')).toHaveLength(
             Math.min(count, 3)
         )
-        expect(screen.getByTestId('rewards-friends-header')).toBeInTheDocument()
+        expect(screen.getByTestId('rewards-friends-header').textContent).toBe(title)
     })
 })
 

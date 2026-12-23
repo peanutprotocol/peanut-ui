@@ -1,13 +1,13 @@
 'use client'
 
 import { useState } from 'react'
+import { parseAsBoolean, useQueryState } from 'nuqs'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
-import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
@@ -24,16 +24,13 @@ import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslatio
 import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
-import { referralOfferValues, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
+import { referralOfferValues, sharerCountryAllowsOffer, sharerSeesReferralOffer } from '@/utils/referral-offer.utils'
 import { useReferralOfferForMe } from '@/hooks/useReferralOfferForMe'
-import { useChristmasThemeActive } from '@/features/seasonal/useChristmasThemeActive'
-import { SeatedSantaEdge } from '@/features/seasonal/SeatedSantaEdge'
-import { twMerge } from '@/utils/tw'
-import { FriendOfferProgressCard } from './FriendOfferProgressCard'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { LastSeasonSheet } from './LastSeasonSheet'
 import { RewardNotApprovedSheet } from './RewardNotApprovedSheet'
+import { RewardsInfoButton } from './RewardsInfoButton'
 import { RewardsLoadFailed } from './RewardsLoadFailed'
 import { RewardsHistorySheet } from './RewardsHistorySheet'
 import { RewardsHowItWorksSheet } from './RewardsHowItWorksSheet'
@@ -71,8 +68,9 @@ export function RewardsV3Screen() {
     const { triggerHaptic } = useAppHaptic()
     const { user } = useAuth()
     const { isIOSNative } = useNativePlatform()
-    const christmasActive = useChristmasThemeActive()
     const onBack = useSafeBack('/home')
+    const [inviteView, setInviteView] = useQueryState('invite', parseAsBoolean.withDefault(false))
+    const closeInvite = useSafeBack('/rewards', { replace: true })
     const [inviteOpen, setInviteOpen] = useState(false)
     const [historyOpen, setHistoryOpen] = useState(false)
     const [friend, setFriend] = useState<InvitedFriend | null>(null)
@@ -99,10 +97,24 @@ export function RewardsV3Screen() {
     const openHistory = data.rewards.length > 0 || data.paybacks.length > 0 ? () => setHistoryOpen(true) : undefined
     // a friend row names a next step only while money is on for this user, like a stopped offer otherwise
     const noSteps = offerStopped || !offerLive
-    const offer = referralOfferValues()
+    const configured = referralOfferValues()
     // the empty card shows the offer only where it runs: the sharer's own market, as the share text decides
     const showsOffer = showMoney && !offerStopped && sharerSeesReferralOffer(user?.residence, offerLive)
-    const offerCard = empty && showsOffer ? data.season : null
+    const firstStep = data.season?.steps[0]
+    // Show both sides together only when the two rewards share a target. Fail closed if the API changes.
+    const offer =
+        showsOffer && firstStep?.spendUsd === configured.spend
+            ? { ...configured, inviterReward: firstStep.inviterRewardUsd }
+            : null
+    const canInviteForReward = !!offer
+    const inviting = inviteView && canInviteForReward
+    const showOfferCard = canInviteForReward && (empty || inviting)
+    const invite = () => {
+        setSeasonOpen(false)
+        if (canInviteForReward && !showOfferCard) void setInviteView(true, { history: 'push' })
+        else setInviteOpen(true)
+    }
+    const season = !noSteps && sharerCountryAllowsOffer(user?.residence) ? data.season : null
     const showEarnedRow =
         !empty &&
         showMoney &&
@@ -111,11 +123,10 @@ export function RewardsV3Screen() {
         showMoney && !noSteps ? sortInvitedFriends(data.friends, data.rewards, data.season?.id) : data.friends
     const previewFriends =
         showMoney && !noSteps ? previewInvitedFriends(sortedFriends) : sortedFriends.slice(0, REWARDS_FRIENDS_PREVIEW)
-    const myFriendOffer = showMoney && !offerStopped ? (data.myFriendOffer ?? null) : null
     // the season sheet is all money, so ios gets the row without it
     const seasonRow = (
         <RewardsSeasonRow
-            season={data.season}
+            season={season}
             offerStopped={offerStopped}
             onOpen={showMoney ? () => setSeasonOpen(true) : undefined}
         />
@@ -134,92 +145,75 @@ export function RewardsV3Screen() {
     return (
         <PageContainer>
             <PageStack>
-                <NavHeader title={t('title')} onPrev={onBack} />
+                <NavHeader
+                    title={inviting ? t('inviteFriends') : t('title')}
+                    onPrev={inviting ? closeInvite : onBack}
+                    rightElement={
+                        showMoney &&
+                        (!empty || showOfferCard) && (
+                            <RewardsInfoButton
+                                label={inviting ? t('inviteHowTitle') : t('howTitle')}
+                                testId="rewards-how-it-works-link"
+                                onClick={() => setHowItWorksOpen(true)}
+                            />
+                        )
+                    }
+                />
                 <div className="flex flex-col gap-6">
-                    {offerCard ? (
+                    {showOfferCard ? (
                         <div className="flex flex-col gap-4">
                             <RewardsOfferCard
-                                offer={{
-                                    ...offer,
-                                    inviterReward: offerCard.steps[0]?.inviterRewardUsd ?? offer.inviterReward,
-                                }}
-                                seasonName={offerCard.name}
-                                inviter={user?.invitedBy ?? null}
+                                offer={offer}
                                 me={personFrom(user?.user)}
-                                onInvite={() => setInviteOpen(true)}
+                                sharing={inviting}
+                                onInvite={invite}
                             />
-                            {myFriendOffer && <FriendOfferProgressCard offer={myFriendOffer} />}
                             {seasonRow}
-                            <LinkButton
-                                className="self-center"
-                                onClick={() => setHowItWorksOpen(true)}
-                                data-testid="rewards-how-it-works-link"
-                            >
-                                {t('howTitle')}
-                            </LinkButton>
                         </div>
                     ) : (
                         <div className="flex flex-col gap-4">
-                            {myFriendOffer && <FriendOfferProgressCard offer={myFriendOffer} />}
-                            {/* only seat santa on the balance card when it is the top card; below FriendOfferProgressCard the overhang would open a 128px gap */}
-                            <SeatedSantaEdge enabled={christmasActive && !myFriendOffer}>
-                                <Card
-                                    className={twMerge(
-                                        'flex flex-col items-center gap-4 p-6 text-center',
-                                        // extra top padding keeps santa's dangling feet clear of the balance amount;
-                                        // the short-screen santa is smaller, so its feet need less
-                                        christmasActive &&
-                                            !myFriendOffer &&
-                                            'pt-16 [@media_screen_and_(max-height:740px)]:pt-10'
-                                    )}
-                                    data-testid="rewards-balance"
-                                >
-                                    {empty ? (
-                                        <div className="flex flex-col items-center gap-1" data-testid="rewards-offer">
-                                            <p className="text-heading-s text-foreground-primary">
-                                                {t('offerNoneHeading')}
-                                            </p>
-                                            <p className="text-body-s text-foreground-secondary">{t('offerNone')}</p>
-                                        </div>
-                                    ) : (
-                                        showMoney && (
-                                            <div className="flex flex-col items-center gap-1">
-                                                {/* the amount leads, the text goes under it (Konrad's review, 8 Dec) */}
-                                                <p className="text-heading-xl text-foreground-primary">
-                                                    {money(spendUsd)}
+                            <Card
+                                className="flex flex-col items-center gap-4 p-6 text-center"
+                                data-testid="rewards-balance"
+                            >
+                                {empty ? (
+                                    <div className="flex flex-col items-center gap-1" data-testid="rewards-offer">
+                                        <p className="text-heading-s text-foreground-primary">
+                                            {t('offerNoneHeading')}
+                                        </p>
+                                        <p className="text-body-s text-foreground-secondary">{t('offerNone')}</p>
+                                    </div>
+                                ) : (
+                                    showMoney && (
+                                        <div className="flex flex-col items-center gap-1">
+                                            {/* the amount leads, the text goes under it (Konrad's review, 8 Dec) */}
+                                            <p className="text-heading-xl text-foreground-primary">{money(spendUsd)}</p>
+                                            <p className="text-body-s text-foreground-secondary">{t('toSpend')}</p>
+                                            {expiry && (
+                                                <p
+                                                    className="text-body-s text-foreground-secondary"
+                                                    data-testid="rewards-expiry"
+                                                >
+                                                    {/* one message, since the reader sees one of the two lines */}
+                                                    {t('expires', {
+                                                        part: expiry.amountUsd === spendUsd ? 'all' : 'some',
+                                                        amount: money(expiry.amountUsd),
+                                                        day: lastUsableDay(expiry.at),
+                                                    })}
                                                 </p>
-                                                <p className="text-body-s text-foreground-secondary">{t('toSpend')}</p>
-                                                {expiry && (
-                                                    <p
-                                                        className="text-body-s text-foreground-secondary"
-                                                        data-testid="rewards-expiry"
-                                                    >
-                                                        {/* one message, since the reader sees one of the two lines */}
-                                                        {t('expires', {
-                                                            part: expiry.amountUsd === spendUsd ? 'all' : 'some',
-                                                            amount: money(expiry.amountUsd),
-                                                            day: lastUsableDay(expiry.at),
-                                                        })}
-                                                    </p>
-                                                )}
-                                            </div>
-                                        )
-                                    )}
-                                    <Button variant="primary" className="w-full" onClick={() => setInviteOpen(true)}>
-                                        {t('inviteFriends')}
-                                    </Button>
-                                    {/* a user with a balance had no way to the explainer. its sheet is all money */}
-                                    {!empty && showMoney && (
-                                        <LinkButton
-                                            className="mt-2"
-                                            onClick={() => setHowItWorksOpen(true)}
-                                            data-testid="rewards-how-it-works-link"
-                                        >
-                                            {t('howTitle')}
-                                        </LinkButton>
-                                    )}
-                                </Card>
-                            </SeatedSantaEdge>
+                                            )}
+                                        </div>
+                                    )
+                                )}
+                                <Button
+                                    variant="primary"
+                                    className="w-full"
+                                    onClick={invite}
+                                    data-testid="rewards-invite"
+                                >
+                                    {t('inviteFriends')}
+                                </Button>
+                            </Card>
                             {/* everything peanut ever paid the user; its tap opens the history (decision D2) */}
                             {showEarnedRow && (
                                 <ListItem
@@ -238,7 +232,7 @@ export function RewardsV3Screen() {
                         </div>
                     )}
 
-                    {data.friends.length > 0 && (
+                    {!inviting && data.friends.length > 0 && (
                         <Section>
                             {/* the home activity header (HomeHistory): the whole line opens every friend. the line
                                 is 40px tall, so a pseudo-element adds 2px above and below: a 44px touch target
@@ -249,7 +243,11 @@ export function RewardsV3Screen() {
                                 onClick={() => triggerHaptic()}
                                 data-testid="rewards-friends-header"
                             >
-                                <h2 className="text-heading-card text-foreground-primary">{t('peopleInvited')}</h2>
+                                <h2 className="text-heading-card text-foreground-primary">
+                                    {data.friends.length > REWARDS_FRIENDS_PREVIEW
+                                        ? t('peopleInvitedCount', { count: data.friends.length })
+                                        : t('peopleInvited')}
+                                </h2>
                                 <span className="flex size-10 items-center justify-center">
                                     <Icon name="chevron-right" size={20} className="text-foreground-primary" />
                                 </span>
@@ -289,10 +287,23 @@ export function RewardsV3Screen() {
                         row={lastSeasonOpen ? lastSeason : null}
                         onClose={() => setLastSeasonOpen(false)}
                     />
-                    <RewardsHowItWorksSheet open={howItWorksOpen} onClose={() => setHowItWorksOpen(false)} />
-                    {data.season && (
+                    <RewardsHowItWorksSheet
+                        open={howItWorksOpen}
+                        onClose={() => setHowItWorksOpen(false)}
+                        season={season}
+                        onShowTargets={
+                            inviting
+                                ? () => {
+                                      setHowItWorksOpen(false)
+                                      setSeasonOpen(true)
+                                  }
+                                : undefined
+                        }
+                    />
+                    {season && (
                         <RewardsSeasonSheet
-                            season={data.season}
+                            season={season}
+                            onInvite={canInviteForReward ? invite : undefined}
                             open={seasonOpen}
                             onClose={() => setSeasonOpen(false)}
                         />
@@ -314,6 +325,7 @@ export function RewardsV3Screen() {
                     onClose={() => setInviteOpen(false)}
                     username={user?.user.username ?? ''}
                     source="rewards_page"
+                    inviteOffer={offer}
                 />
             )}
         </PageContainer>

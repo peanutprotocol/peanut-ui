@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import en from '@/i18n/app/messages/en.json'
 import es419 from '@/i18n/app/messages/es-419.json'
@@ -58,25 +58,80 @@ beforeEach(() => {
     mockPush.mockClear()
 })
 
+// the title and deadline copy is owned by the locale files, so the expectations read it from them
+const fill = (message: string, values: Record<string, string>) =>
+    Object.entries(values).reduce((text, [key, value]) => text.replace(`{${key}}`, value), message)
+const titleIn = (locale: keyof typeof LOCALES) =>
+    fill(LOCALES[locale].home.carousel.friendOffer.title, { target: '$100', reward: '$10' })
+const TITLE = titleIn('en')
+// the card button's name starts with its title; the close button's starts with "Close"
+const startsWith = (text: string) => new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`)
+const cardButton = (text = TITLE) => screen.getByRole('button', { name: startsWith(text) })
+
+const openDetails = () => {
+    fireEvent.click(cardButton())
+    return screen.getByTestId('home-friend-offer-details')
+}
+
 describe('FriendOfferCard on Home', () => {
-    it('renders $0 / $100 state with action headline, 0% progress bar, and navigates to /rewards on tap', () => {
+    it('renders $0 / $100 with the target headline, info icon, 0% bar, $0 spent and $100 remaining', () => {
         const { container, onClose } = renderCard(makeOffer({ spentUsd: 0 }))
-        expect(screen.getByText('Spend $100 to get $10 back')).toBeInTheDocument()
-        expect(screen.getByText('Card or QR payments · By 6 Feb')).toBeInTheDocument()
+        const card = screen.getByTestId('home-friend-offer')
+        expect(within(card).getByText(TITLE)).toBeInTheDocument()
+        expect(within(card).getByTestId('icon-info')).toBeInTheDocument()
+        expect(within(card).getByText('$0 spent')).toBeInTheDocument()
+        expect(within(card).getByTestId('home-friend-offer-remaining')).toHaveTextContent('$100')
         expect(container.querySelector('[style*="width: 0%"]')).toBeInTheDocument()
-        fireEvent.click(screen.getByText('Spend $100 to get $10 back'))
-        expect(mockPush).toHaveBeenCalledWith('/rewards')
+        // the deadline moved into the details sheet
+        expect(within(card).queryByText('Card or QR payments · By 6 Feb')).not.toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: /Close/i }))
         expect(onClose).toHaveBeenCalledTimes(1)
     })
 
-    it('renders in-progress $64 / $100 state with 64% progress bar and no dollar remaining copy', () => {
+    it('renders in-progress $64 / $100 with a 64% bar, the spent amount and the remaining amount', () => {
         const { container } = renderCard(makeOffer({ spentUsd: 64 }))
-        expect(screen.getByText('Spend $100 to get $10 back')).toBeInTheDocument()
-        expect(screen.getByText('Card or QR payments · By 6 Feb')).toBeInTheDocument()
-        expect(screen.queryByText(/\$36/)).not.toBeInTheDocument()
+        expect(screen.getByText('$64 spent')).toBeInTheDocument()
+        expect(screen.getByTestId('home-friend-offer-remaining')).toHaveTextContent('$36')
         expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '64')
         expect(container.querySelector('[style*="width: 64%"]')).toBeInTheDocument()
+    })
+
+    it('opens the details sheet on tap, with card or QR and the real deadline, and stays on Home', () => {
+        const onActed = jest.fn()
+        render(
+            <NextIntlClientProvider locale="en" messages={en} timeZone="UTC">
+                <FriendOfferCard
+                    offer={makeOffer({ spentUsd: 64 })}
+                    nowMs={NOW}
+                    onActed={onActed}
+                    onClose={jest.fn()}
+                />
+            </NextIntlClientProvider>
+        )
+        expect(screen.queryByTestId('home-friend-offer-details')).not.toBeInTheDocument()
+        const sheet = openDetails()
+        expect(onActed).toHaveBeenCalledTimes(1)
+        expect(mockPush).not.toHaveBeenCalled()
+        expect(within(sheet).getByText(TITLE)).toBeInTheDocument()
+        expect(within(sheet).getByText(en.referralRewards.howStep1Body)).toBeInTheDocument()
+        expect(within(sheet).getByText('Spend by 6 Feb.')).toBeInTheDocument()
+        expect(within(sheet).getByText('$64 spent')).toBeInTheDocument()
+        expect(within(sheet).getByTestId('home-friend-offer-remaining')).toHaveTextContent('$36')
+        expect(within(sheet).getByText(en.referralRewards.unlockingTooltip)).toBeInTheDocument()
+    })
+
+    it('opens the details from the keyboard: the card is one native button', () => {
+        renderCard(makeOffer({ spentUsd: 64 }))
+        const trigger = cardButton()
+        expect(trigger.tagName).toBe('BUTTON')
+        expect(trigger).toHaveAttribute('type', 'button')
+        trigger.focus()
+        expect(trigger).toHaveFocus()
+        // a native button turns enter and space into a click
+        fireEvent.click(trigger)
+        expect(screen.getByTestId('home-friend-offer-details')).toBeInTheDocument()
+        // the close button is a sibling, not nested in the card button
+        expect(trigger.querySelector('button')).toBeNull()
     })
 
     it('renders LOCKED tomorrow state with On the way badge, Ready tomorrow., and hides progress bar and info icon', () => {
@@ -87,24 +142,41 @@ describe('FriendOfferCard on Home', () => {
         expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
         expect(screen.queryByTestId('home-friend-offer-unlocking-tooltip')).not.toBeInTheDocument()
         expect(screen.queryByTestId('icon-info')).not.toBeInTheDocument()
+        expect(screen.queryByText(/spent/)).not.toBeInTheDocument()
     })
 
-    it('renders IN_REVIEW state without progress bar', () => {
+    it('opens LOCKED details with the ready timing and the unlock wait', () => {
+        renderCard(makeOffer({ spentUsd: 100, state: 'LOCKED', unlocksAt: TOMORROW_ISO }))
+        fireEvent.click(cardButton('$10 reward'))
+        const sheet = screen.getByTestId('home-friend-offer-details')
+        expect(within(sheet).getByText('Ready tomorrow.')).toBeInTheDocument()
+        expect(within(sheet).getByText('On the way')).toBeInTheDocument()
+        expect(within(sheet).getByText(en.referralRewards.unlockingTooltip)).toBeInTheDocument()
+        expect(within(sheet).queryByRole('progressbar')).not.toBeInTheDocument()
+    })
+
+    it('renders IN_REVIEW state without progress bar, and its details say it is under review', () => {
         renderCard(makeOffer({ spentUsd: 100, state: 'IN_REVIEW', unlocksAt: null }))
-        expect(screen.getByText('$10 pending')).toBeInTheDocument()
+        expect(screen.getByText('$10 reward')).toBeInTheDocument()
         expect(screen.getByText('We are reviewing this reward.')).toBeInTheDocument()
         expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+        fireEvent.click(cardButton('$10 reward'))
+        const sheet = screen.getByTestId('home-friend-offer-details')
+        expect(within(sheet).getByText(en.referralRewards.underReviewBody)).toBeInTheDocument()
+        expect(within(sheet).queryByRole('progressbar')).not.toBeInTheDocument()
     })
 
     it.each([
-        ['es-419', 'Gasta $100 para recibir $10 de vuelta', 'Pagos con tarjeta o QR · Hasta el 6 feb'],
-        ['es-AR', 'Gastá $100 para recibir $10 de vuelta', 'Pagos con tarjeta o QR · Hasta el 6 feb'],
-        ['pt-BR', 'Gaste $100 para receber $10 de volta', 'Pagamentos com cartão ou QR · Até 6 fev'],
-        ['zh-Hans', '累计消费满 $100 拿回 $10', '用卡或扫码付款 · 截止至 2月6日'],
-    ] as const)('renders localized copy cleanly in %s', (locale, wantTitle, wantDesc) => {
+        ['es-419', 'Hasta el 6 feb.'],
+        ['es-AR', 'Hasta el 6 feb.'],
+        ['pt-BR', 'Até 6 fev.'],
+        ['zh-Hans', '消费截止日期为2月6日。'],
+    ] as const)('renders localized copy cleanly in %s', (locale, wantDesc) => {
         renderCard(makeOffer({ spentUsd: 64 }), locale)
-        expect(screen.getByText(wantTitle)).toBeInTheDocument()
-        expect(screen.getByText(wantDesc)).toBeInTheDocument()
+        const card = screen.getByTestId('home-friend-offer')
+        expect(within(card).getByText(titleIn(locale))).toBeInTheDocument()
+        fireEvent.click(within(card).getAllByRole('button')[0])
+        expect(within(screen.getByTestId('home-friend-offer-details')).getByText(wantDesc)).toBeInTheDocument()
     })
 })
 

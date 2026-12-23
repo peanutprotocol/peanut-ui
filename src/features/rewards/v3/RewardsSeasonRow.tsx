@@ -7,7 +7,6 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import type { RewardsResponse } from '@/services/rewards'
-import { useRewardsFormat } from './useRewardsFormat'
 
 interface RewardsSeasonRowProps {
     /** the running season; null, or a stopped offer, shows the next season instead */
@@ -17,10 +16,9 @@ interface RewardsSeasonRowProps {
     onOpen?: () => void
 }
 
-/** the row under the balance card: the running season and its last invite day, or the next season to come */
+/** the row under the balance card: the running season, or the next season to come */
 export function RewardsSeasonRow({ season, offerStopped, onOpen }: RewardsSeasonRowProps) {
     const t = useReferralOfferTranslations('referralRewards')
-    const { calendarDay } = useRewardsFormat()
 
     if (!season || offerStopped) {
         return (
@@ -38,7 +36,6 @@ export function RewardsSeasonRow({ season, offerStopped, onOpen }: RewardsSeason
             data-testid="rewards-season"
             leading={<Image src={SANTA_HAT} alt="" className="size-8 object-contain" />}
             title={t('seasonTitle', { name: season.name })}
-            body={t('seasonRowBody', { day: calendarDay(season.endDate) })}
             chevron={!!onOpen}
             onClick={onOpen}
         />

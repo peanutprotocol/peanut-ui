@@ -3,6 +3,7 @@ import React from 'react'
 import { act, cleanup, screen, within } from '@testing-library/react'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import en from '@/i18n/app/messages/en.json'
 import { renderWithIntl } from '@/test-utils/intl'
 import { checklistProgress, type OnboardingState } from '@/utils/activation-step.utils'
 import type { JourneyState, ZoneSurfaceProps } from '../types'
@@ -295,19 +296,21 @@ describe('friend-side $10 back card in Home attention zone', () => {
         state: 'IN_PROGRESS' as const,
         unlocksAt: null,
     }
+    // the copy is owned by the locale files, so the title is read from them
+    const TITLE = en.home.carousel.friendOffer.title.replace('{target}', '$100').replace('{reward}', '$10')
 
     test('shows FriendOfferCard when onboarding is done and hides it for 7 days on close', async () => {
         mockOnboarding = onboarding({ firstPaymentDone: true, step: 'completed' })
         mockState = state({ activated: true, invitesSent: 0, myFriendOffer: offer })
         await mount()
-        expect(screen.getByText('Spend $100 to get $10 back')).toBeInTheDocument()
-        expect(screen.getByText('Card or QR payments · By 6 Feb')).toBeInTheDocument()
+        expect(screen.getByText(TITLE)).toBeInTheDocument()
+        expect(screen.getByText('$64 spent')).toBeInTheDocument()
         expect(screen.queryByTestId('zone-invite')).not.toBeInTheDocument()
 
         await act(async () => {
-            screen.getByRole('button', { name: /Close/i }).click()
+            screen.getByRole('button', { name: /^Close/i }).click()
         })
-        expect(screen.queryByText('Spend $100 to get $10 back')).not.toBeInTheDocument()
+        expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
         // once snoozed, the next attention zone card takes the slot
         expect(screen.getByTestId('zone-invite')).toBeInTheDocument()
     })
@@ -317,26 +320,26 @@ describe('friend-side $10 back card in Home attention zone', () => {
         mockState = state({ activated: false, myFriendOffer: offer })
         await mount()
         expect(screen.getByTestId('zone-checklist')).toBeInTheDocument()
-        expect(screen.queryByText('Spend $100 to get $10 back')).not.toBeInTheDocument()
+        expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
     })
 
     test('does not flash FriendOfferCard while onboarding is still loading (T1/T2 unknown)', async () => {
         mockState = state({ onboarding: null, activated: false, myFriendOffer: offer })
         await mount()
-        expect(screen.queryByText('Spend $100 to get $10 back')).not.toBeInTheDocument()
+        expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
     })
 
     test('does not render FriendOfferCard when rewardsOfferStopped is true or off Home', async () => {
         mockOnboarding = onboarding({ firstPaymentDone: true, step: 'completed' })
         mockState = state({ activated: true, invitesSent: 0, myFriendOffer: offer, rewardsOfferStopped: true })
         await mount()
-        expect(screen.queryByText('Spend $100 to get $10 back')).not.toBeInTheDocument()
+        expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
         expect(screen.getByTestId('zone-invite')).toBeInTheDocument()
 
         cleanup()
         mockState = state({ activated: true, invitesSent: 0, myFriendOffer: offer, route: 'other' })
         await mount()
-        expect(screen.queryByText('Spend $100 to get $10 back')).not.toBeInTheDocument()
+        expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
     })
 
     test('captures ATTENTION_SHOWN, ATTENTION_ACTED, and ATTENTION_SNOOZED for FriendOfferCard', async () => {
@@ -353,7 +356,7 @@ describe('friend-side $10 back card in Home attention zone', () => {
         })
 
         await act(async () => {
-            screen.getByText('Spend $100 to get $10 back').click()
+            screen.getByText(TITLE).click()
         })
         expect(captureMock).toHaveBeenCalledWith(ANALYTICS_EVENTS.ATTENTION_ACTED, {
             ask: 'friend-offer',
@@ -361,9 +364,12 @@ describe('friend-side $10 back card in Home attention zone', () => {
             tier: 3,
             settled: false,
         })
+        // the tap opens the details sheet on Home instead of leaving for /rewards
+        expect(screen.getByTestId('home-friend-offer-details')).toBeInTheDocument()
 
+        // the open sheet hides the page from the accessibility tree, so the close button is found among hidden nodes
         await act(async () => {
-            screen.getByRole('button', { name: /Close/i }).click()
+            screen.getByRole('button', { name: /^Close/i, hidden: true }).click()
         })
         expect(captureMock).toHaveBeenCalledWith(ANALYTICS_EVENTS.ATTENTION_SNOOZED, {
             ask: 'friend-offer',

@@ -9,39 +9,28 @@ import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import type { Person } from '@/lib/person/person.types'
-import { personFrom } from '@/lib/person/person'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface RewardsOfferCardProps {
-    /** the friend's reward and the inviter's first step */
-    offer: { reward: number; inviterReward: number }
-    seasonName: string
-    /** who invited this user (GET /users/me invitedBy); null for a user who signed up alone */
-    inviter: string | null
+    offer: { spend: number; reward: number; inviterReward: number }
     me: Person | null
+    sharing: boolean
     onInvite: () => void
 }
 
-/**
- * the balance card of a user with nothing earned and nobody invited, where the offer runs: the sitting
- * mascot in the santa hat on the card's top edge, "Better with friends" and the offer. an invited user also
- * sees the chain from their inviter, through them, to the friend they could invite
- */
-export function RewardsOfferCard({ offer, seasonName, inviter, me, onInvite }: RewardsOfferCardProps) {
+export function RewardsOfferCard({ offer, me, sharing, onInvite }: RewardsOfferCardProps) {
     const t = useReferralOfferTranslations('referralRewards')
-    const { money } = useRewardsFormat()
-    const amounts = { reward: money(offer.reward), inviterReward: money(offer.inviterReward) }
-    const link = <span aria-hidden className="mt-4 w-5 shrink-0 border-t border-border-default" />
-    const slot = (avatar: React.ReactNode, label: string) => (
-        <span className="flex w-16 flex-col items-center gap-1">
+    const { compactMoney } = useRewardsFormat()
+    const column = (avatar: React.ReactNode, label: string, value: number) => (
+        <div className="flex flex-col items-center gap-1">
             {avatar}
-            <span className="text-body-xs text-foreground-secondary">{label}</span>
-        </span>
+            <span className="mt-1 text-body-xs text-foreground-secondary">{label}</span>
+            <strong className="text-heading-m">{compactMoney(value)}</strong>
+        </div>
     )
 
     return (
         <Card className="relative mt-25 flex flex-col items-center gap-4 px-6 pt-16 pb-6" data-testid="rewards-balance">
-            {/* the mascot seats on the card's top edge (design.md assets: PEANUT_SITTING never floats) */}
             <Image
                 src={PEANUT_SITTING_SANTA}
                 alt=""
@@ -52,29 +41,33 @@ export function RewardsOfferCard({ offer, seasonName, inviter, me, onInvite }: R
                 align="center"
                 size="s"
                 data-testid="rewards-offer"
-                title={t('emptyTitle')}
-                description={
-                    inviter
-                        ? t('emptyInvitedOffer', { inviter, season: seasonName, ...amounts })
-                        : t('emptyOffer', { season: seasonName, ...amounts })
+                title={
+                    <span className="block text-balance">
+                        {t('offerSpendTitle', { spend: compactMoney(offer.spend) })}
+                    </span>
                 }
             />
-            {inviter && (
-                <div className="flex items-start justify-center gap-2" data-testid="rewards-invite-chain">
-                    {slot(<UserAvatar person={personFrom({ username: inviter })} size="s" decorative />, inviter)}
-                    {link}
-                    {slot(me && <UserAvatar person={me} size="s" decorative />, t('chainYou'))}
-                    {link}
-                    {slot(
-                        <span className="flex size-8 items-center justify-center rounded-full border border-dashed border-border-default">
-                            <Icon name="plus" size={16} />
-                        </span>,
-                        t('chainYourFriend')
-                    )}
-                </div>
-            )}
-            <Button variant="primary" className="w-full" onClick={onInvite}>
-                {t('inviteFriends')}
+            <div className="my-2 grid w-full grid-cols-2 divide-x divide-border-default text-center">
+                {column(me && <UserAvatar person={me} size="s" decorative />, t('youGet'), offer.inviterReward)}
+                {column(
+                    <span
+                        aria-hidden
+                        className="flex size-8 items-center justify-center rounded-full border border-dashed border-border-default"
+                    >
+                        <Icon name="plus" size={16} />
+                    </span>,
+                    t('friendGets'),
+                    offer.reward
+                )}
+            </div>
+            <Button
+                variant="primary"
+                icon={sharing ? 'share' : undefined}
+                className="w-full"
+                onClick={onInvite}
+                data-testid="rewards-share-invite"
+            >
+                {sharing ? t('shareInvite') : t('inviteFriends')}
             </Button>
         </Card>
     )

@@ -4372,11 +4372,37 @@ export const FIXTURES: Record<string, Fixture> = {
     // referral v3: names starting rewards-v3- open the new Rewards screen whatever GET /rewards says
     'rewards-v3-example': {
         route: '/rewards',
-        about: 'Referral v3 Rewards: a $30 balance (its history behind a link), the Navidad season row, the first 3 of four friends with their next step under the People invited header, one reward pending.',
-        responses: { 'GET /rewards': REWARDS_SCREEN_DEFAULT },
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 Rewards with a balance, Earned so far, the season and the first three friends.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_SCREEN_DEFAULT,
+            'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
         completeResponses: ['GET /rewards'],
         fullPage: true,
         views: [
+            {
+                id: 'rewards-v3-info',
+                name: 'Rewards: how rewards work',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-how-it-works-link'],
+                expectSelector: '[data-testid="rewards-how-it-works"]',
+            },
+            {
+                id: 'rewards-v3-invite',
+                name: 'Rewards: both sides of an invite',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-invite'],
+                expectSelector: '[data-testid="rewards-share-invite"]',
+            },
             {
                 id: 'rewards-v3-friend-sheet',
                 name: 'Rewards: the sheet of one friend',
@@ -4431,7 +4457,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-invited-friend': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 Rewards for an invited friend with nothing earned yet: the offer card names the inviter and draws the chain to the next friend.',
+        about: 'Referral v3 Rewards for an invited friend with nothing earned yet: the invite offer shows the two payouts and keeps personal progress on Home.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_NEW_INVITER,
@@ -4620,7 +4646,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-ux-clarity': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 UX clarity: plain Earned so far, single-date Navidad season row, smart-sorted friends with one clean status line, pre-sweep and pre-season FriendSheet Option C states.',
+        about: 'Referral v3 UX clarity: plain Earned so far, Navidad season row with dates in the info sheet, smart-sorted friends with one clean status line, pre-sweep and pre-season FriendSheet Option C states.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_UX_CLARITY,
@@ -4678,7 +4704,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-friend-offer': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /rewards with bar-only $10 back progress card below the offer card.',
+        about: 'Referral v3 invited friend on /rewards with progress shown only on Home.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
@@ -4695,7 +4721,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-friend-offer-locked': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /rewards after crossing $100 ($10 on the way with tooltip, ready tomorrow).',
+        about: 'Referral v3 invited friend on /rewards after crossing $100, with timing shown on Home.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,
@@ -4713,7 +4739,7 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/home',
         balance: INVITE_PROMPT_BALANCE,
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /home with bar-only $10 back on first $100 CarouselCTA.',
+        about: 'Referral v3 invited friend on /home with progress towards the first $100 and a details sheet.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
@@ -4725,7 +4751,7 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/home',
         balance: INVITE_PROMPT_BALANCE,
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /home with $10 reward On the way badge + DS tooltip CarouselCTA.',
+        about: 'Referral v3 invited friend on /home with $10 reward On the way badge and timing details.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,
