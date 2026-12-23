@@ -22,6 +22,7 @@ import { TRANSACTIONS } from '@/constants/query.consts'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { isAmountWithinBalance } from '@/utils/balance.utils'
 import { getBridgeChainName } from '@/utils/bridge-accounts.utils'
+import { bankPayoutCreateError } from '@/utils/bank-payout-error.utils'
 import {
     getBankPayout,
     getOfframpConfigFromAccount,
@@ -29,7 +30,7 @@ import {
     railJurisdictionForBank,
 } from '@/utils/bridge.utils'
 import { createOfframp, confirmOfframp } from '@/app/actions/offramp'
-import { API_ERROR_CODES, ApiError } from '@/services/api-error'
+import { API_ERROR_CODES } from '@/services/api-error'
 import { useAuth } from '@/context/authContext'
 import { useTosGuard } from '@/hooks/useTosGuard'
 import { useMultiPhaseKycFlow } from '@/hooks/useMultiPhaseKycFlow'
@@ -122,7 +123,13 @@ export function useBridgeOfframpFlow() {
     const tErrors = useTranslations('errors')
     const toFriendlyError = useFriendlyError()
 
-    const { selectedBankAccount: bankAccount, setSelectedBankAccount, error, setError } = useWithdrawFlow()
+    const {
+        selectedBankAccount: bankAccount,
+        setSelectedBankAccount,
+        setRefusedBankAccount,
+        error,
+        setError,
+    } = useWithdrawFlow()
     // The provider refused the saved account for good; the review offers to add it again instead of Retry.
     const [isBankAccountNotUsable, setIsBankAccountNotUsable] = useState(false)
     const [urlAmount, setUrlAmount] = useWithdrawAmount()
@@ -269,11 +276,15 @@ export function useBridgeOfframpFlow() {
     // under-enforcing.
     const payoutMinimum = bankPayoutMinimum(accountCurrency)
     const minNeedsRate = !bankCurrency && payoutMinimum > 1
+    // The provider refuses a third decimal (TASK-22271), so a longer amount
+    // goes out rounded down to the cent, on a USD account too.
+    const amountInCents = usdAmountInCents(urlAmount)
+    const usdAmount = amountInCents && Number(amountInCents) < Number(urlAmount) ? amountInCents : urlAmount
     // USD typed for an account paid in EUR, GBP, MXN or COP goes out rounded
     // down to the cent, the one figure the quote prices and create sends: the
     // quote gives the bank payout for exactly that USDC, so the review shows
     // the API's figure and never multiplies a rate itself (TASK-25700).
-    const usdCents = !bankCurrency && accountCurrency ? usdAmountInCents(urlAmount) : null
+    const usdCents = !bankCurrency && accountCurrency ? amountInCents : null
     // One rate for the amount, the minimum and the bank amount the review
     // shows: the quote. Without an amount to price it is fetched for the rate
     // alone, for every account paid in EUR, GBP, MXN or COP.
@@ -283,7 +294,7 @@ export function useBridgeOfframpFlow() {
         sourceAmount: usdCents ?? undefined,
         enabled: step === 'review' && !isLoading && !pendingSend.isPending,
     })
-    const amountToWithdraw = bankCurrency ? (bankQuote.quote?.sourceAmount ?? '') : (usdCents ?? urlAmount)
+    const amountToWithdraw = bankCurrency ? (bankQuote.quote?.sourceAmount ?? '') : (usdCents ?? usdAmount)
     // a quote whose refresh failed stays on screen but is not confirmed
     const isQuoteCurrent = !!bankQuote.quote && !bankQuote.isError
     // the quote prices the payout on both paths, so only a current one is confirmed
@@ -573,17 +584,15 @@ export function useBridgeOfframpFlow() {
 
             if (error) {
                 const notUsable = code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE
-                if (notUsable) {
+                const detailsRefused = code === API_ERROR_CODES.BANK_PAYOUT_ACCOUNT_REFUSED
+                if (notUsable || detailsRefused) {
                     setIsBankAccountNotUsable(true)
-                    // the API switched the account off: refetch so the saved list drops it
-                    void fetchUser()
+                    setRefusedBankAccount(bankAccount)
                 }
-                setError({
-                    showError: true,
-                    errorMessage: notUsable
-                        ? toFriendlyError(new ApiError(error, { status: status ?? 409, code }))
-                        : error,
-                })
+                // the API switched the account off: refetch so the saved list drops it
+                if (notUsable) void fetchUser()
+                const payoutError = bankPayoutCreateError({ error, code, status })
+                setError({ showError: true, errorMessage: payoutError ? toFriendlyError(payoutError) : error })
                 errorAlreadyDisplayed = true
                 throw new Error(error)
             }

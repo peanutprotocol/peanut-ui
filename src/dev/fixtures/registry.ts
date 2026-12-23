@@ -1399,6 +1399,24 @@ const WIRE_WITHDRAWAL_ENTRY = {
     extraData: { kind: 'OFFRAMP', provider: 'BRIDGE', usdAmount: '100', payoutFeeUsd: 20, payoutRail: 'wire' },
 }
 
+const CRYPTO_WITHDRAWAL_ENTRY = {
+    uuid: 'fixture-crypto-withdrawal',
+    type: 'TRANSACTION_INTENT',
+    timestamp: new Date('2026-12-18T14:20:00.000Z'),
+    createdAt: new Date('2026-12-18T14:18:00.000Z'),
+    completedAt: new Date('2026-12-18T14:20:00.000Z'),
+    amount: '64.5',
+    chainId: '42161',
+    tokenSymbol: 'USDC',
+    tokenAddress: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+    txHash: `0x${'4be1c07d'.repeat(8)}`,
+    status: 'COMPLETED',
+    userRole: 'SENDER',
+    senderAccount: { identifier: 'demo', type: 'PEANUT_WALLET', isUser: true, username: 'demo' },
+    recipientAccount: { identifier: '0x9e5b1f0c4a7d3286be1f05c9a2d4783e6b0faec9', type: 'address', isUser: false },
+    extraData: { kind: 'CRYPTO_WITHDRAW', usdAmount: '64.5' },
+}
+
 const RECEIPT_ATTACHMENT_ENTRY = {
     uuid: 'fixture-receipt-attachment',
     type: 'TRANSACTION_INTENT',
@@ -5305,6 +5323,14 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'crypto-withdrawal-receipt': {
+        route: `/history?tx=${CRYPTO_WITHDRAWAL_ENTRY.uuid}`,
+        about: 'The receipt drawer of a crypto withdrawal: the Transaction ID leads as an explorer link, with no address row.',
+        responses: {
+            'GET /users/history': { entries: [CRYPTO_WITHDRAWAL_ENTRY], hasMore: false },
+            [`GET /history/${CRYPTO_WITHDRAWAL_ENTRY.uuid}`]: CRYPTO_WITHDRAWAL_ENTRY,
+        },
+    },
     'pix-receipt-send': {
         route: `/history?tx=${AVENIA_SEND_ID}`,
         about: "The receipt of a Pix send to another person's key: the holder by name, the Pix key row punctuated, the raw key copied.",
@@ -7363,7 +7389,14 @@ export const FIXTURES: Record<string, Fixture> = {
                 ...EXPIRED_ARS_DEPOSIT_ENTRY,
                 uuid: id,
                 status: 'REFUNDED',
-                extraData: { kind: 'ONRAMP', provider: 'BRIDGE', usdAmount: '10', returnReason: { code: reason } },
+                extraData: {
+                    kind: 'ONRAMP',
+                    provider: 'BRIDGE',
+                    usdAmount: '10',
+                    returnReason: { code: reason },
+                    returnReference: 'FIXTURE-RETURN-000123',
+                    returnedAt: '2026-09-02T15:04:00.000Z',
+                },
             }
             return [
                 `history-returned-deposit-${reason.replaceAll('_', '-')}`,

@@ -5,11 +5,12 @@ export type ResidenceStickerSet = readonly [string, string, string]
 export const RESIDENCE_STICKER_DIR = '/residence-stickers'
 
 /**
- * The sign-up Residence screen's easter egg: a resident of one of these 26
- * countries gets three local stickers slapped around the mascot. Data only, so
- * the design-system Assets page can list the art without importing the hero.
+ * Three local stickers appear around the mascot when a resident picks their
+ * country during sign-up. Keep this map independent of the hero so
+ * the design-system Assets page can list the same art.
  * Art generated, never drawn in code. The first 20 approved by Konrad, 2026-11-15
- * (TASK-24899); CN, HK, TW, JP, SG and MY picked by Aleks, 2026-12-14 (TASK-25995).
+ * (TASK-24899). Aleks picked CN, HK, TW, JP, SG and MY on 2026-12-14 (TASK-25995).
+ * Konrad approved the expanded 50-country set on 2026-12-22 (TASK-25314).
  */
 export const RESIDENCE_STICKERS: Readonly<Record<string, ResidenceStickerSet>> = {
     AR: ['ar-mate.webp', 'ar-sol.webp', 'ar-alfajor.webp'],
@@ -38,6 +39,30 @@ export const RESIDENCE_STICKERS: Readonly<Record<string, ResidenceStickerSet>> =
     JP: ['jp-sushi.webp', 'jp-fuji.webp', 'jp-manekineko.webp'],
     SG: ['sg-chillicrab.webp', 'sg-otter.webp', 'sg-orchid.webp'],
     MY: ['my-nasilemak.webp', 'my-tapir.webp', 'my-wau.webp'],
+    GB: ['gb-buttered-crumpet.webp', 'gb-robin.webp', 'gb-red-telephone-box.webp'],
+    BD: ['bd-fuchka.webp', 'bd-bengal-tiger.webp', 'bd-cycle-rickshaw.webp'],
+    PL: ['pl-pierog.webp', 'pl-bocian.webp', 'pl-smok-wawelski.webp'],
+    CA: ['ca-butter-tart.webp', 'ca-beaver.webp', 'ca-hockey-puck.webp'],
+    IN: ['in-jalebi.webp', 'in-indian-peafowl.webp', 'in-auto-rickshaw.webp'],
+    AU: ['au-lamington.webp', 'au-kookaburra.webp', 'au-sydney-opera-house.webp'],
+    RO: ['ro-papanasi.webp', 'ro-dalmatian-pelican.webp', 'ro-mocanita-steam-train.webp'],
+    TH: ['th-mango-sticky-rice.webp', 'th-siamese-fighting-fish.webp', 'th-tuk-tuk.webp'],
+    NL: ['nl-stroopwafel.webp', 'nl-tulip.webp', 'nl-bakfiets.webp'],
+    AT: ['at-apfelstrudel.webp', 'at-edelweiss.webp', 'at-riesenrad.webp'],
+    DZ: ['dz-fennec.webp', 'dz-deglet-nour.webp', 'dz-timgad-arch.webp'],
+    EG: ['eg-koshari.webp', 'eg-felucca.webp', 'eg-jerboa.webp'],
+    LT: ['lt-saltibarsciai.webp', 'lt-baltic-amber.webp', 'lt-trakai-island-castle.webp'],
+    CH: ['ch-rosti.webp', 'ch-alpine-marmot.webp', 'ch-alphorn.webp'],
+    KE: ['ke-kiondo-basket.webp', 'ke-lilac-breasted-roller.webp', 'ke-matatu.webp'],
+    PK: ['pk-sindhri-mango.webp', 'pk-indus-river-dolphin.webp', 'pk-truck-art-lorry.webp'],
+    TR: ['tr-simit.webp', 'tr-van-cat.webp', 'tr-cappadocia-balloon.webp'],
+    MO: ['mo-macanese-egg-tart.webp', 'mo-black-faced-spoonbill.webp', 'mo-triciclo-pedicab.webp'],
+    VN: ['vn-banh-mi.webp', 'vn-red-shanked-douc.webp', 'vn-hoi-an-lantern.webp'],
+    HN: ['hn-baleada.webp', 'hn-scarlet-macaw.webp', 'hn-lenca-pottery-jar.webp'],
+    AE: ['ae-luqaimat.webp', 'ae-arabian-oryx.webp', 'ae-dubai-creek-abra.webp'],
+    UA: ['ua-kyiv-cake.webp', 'ua-chestnut-blossom.webp', 'ua-bandura.webp'],
+    RU: ['ru-samovar.webp', 'ru-baikal-seal.webp', 'ru-balalaika.webp'],
+    EC: ['ec-blue-footed-booby.webp', 'ec-paja-toquilla-hat.webp', 'ec-bolon-de-verde.webp'],
 }
 
 export function residenceStickerSrc(file: string): string {

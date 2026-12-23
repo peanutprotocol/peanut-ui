@@ -1,0 +1,69 @@
+diff --git a/android/src/main/java/com/capacitorjs/plugins/share/SharePlugin.java b/android/src/main/java/com/capacitorjs/plugins/share/SharePlugin.java
+index 9b97dc0135f38236f2733ae82d972ca305f807ef..aaf258c8545c105c9ccf90d1e80cb70f8e7f3412 100644
+--- a/android/src/main/java/com/capacitorjs/plugins/share/SharePlugin.java
++++ b/android/src/main/java/com/capacitorjs/plugins/share/SharePlugin.java
+@@ -9,6 +9,7 @@ import android.webkit.MimeTypeMap;
+ import androidx.activity.result.ActivityResult;
+ import androidx.core.content.ContextCompat;
+ import androidx.core.content.FileProvider;
++import androidx.lifecycle.Lifecycle;
+ import com.getcapacitor.JSArray;
+ import com.getcapacitor.JSObject;
+ import com.getcapacitor.Plugin;
+@@ -32,6 +33,7 @@ public class SharePlugin extends Plugin {
+     private boolean isPresenting = false;
+     private ComponentName chosenComponent;
+     private String expectedNonce;
++    private PluginCall presentingCall;
+ 
+     @Override
+     public void load() {
+@@ -82,6 +84,7 @@ public class SharePlugin extends Plugin {
+             callResult.put("activityType", chosenComponent != null ? chosenComponent.getPackageName() : "");
+             call.resolve(callResult);
+         }
++        presentingCall = null;
+         isPresenting = false;
+         expectedNonce = null;
+     }
+@@ -158,7 +161,18 @@ public class SharePlugin extends Plugin {
+             chooser.addCategory(Intent.CATEGORY_DEFAULT);
+             stopped = false;
+             isPresenting = true;
+-            startActivityForResult(call, chooser, "activityResult");
++            // share() runs on the plugin thread, the activity callbacks on the main thread. Launch
++            // there, and only from a resumed activity: then a pause always comes before the next
++            // resume, so handleOnResume cannot cancel a sheet that is still opening.
++            bridge.executeOnMainThread(() -> {
++                if (!getActivity().getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) {
++                    isPresenting = false;
++                    call.reject("Share canceled");
++                    return;
++                }
++                presentingCall = call;
++                startActivityForResult(call, chooser, "activityResult");
++            });
+         } else {
+             call.reject("Can't share while sharing is in progress");
+         }
+@@ -204,6 +218,20 @@ public class SharePlugin extends Plugin {
+         }
+     }
+ 
++    // MainActivity is singleTask: leaving through the launcher can drop the share sheet's result,
++    // and isPresenting then blocked every later share until an app restart. Android delivers a
++    // real result before onResume, so a call that still waits here has no result coming.
++    @Override
++    protected void handleOnResume() {
++        super.handleOnResume();
++        if (presentingCall == null) return;
++        // answer the waiting JS call too, or its button stays busy
++        presentingCall.reject("Share canceled");
++        presentingCall = null;
++        isPresenting = false;
++        expectedNonce = null;
++    }
++
+     @Override
+     protected void handleOnDestroy() {
+         expectedNonce = null;

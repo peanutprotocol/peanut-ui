@@ -30,7 +30,8 @@ import {
     currentBankWithdrawRouteKey,
     useBankWithdrawKycDraft,
 } from '@/features/withdraw/BankWithdrawKycDraft'
-import { useWithdrawAmount } from '@/features/withdraw/useWithdrawAmount'
+import { useWithdrawAmount, useWithdrawDestinationAmount } from '@/features/withdraw/useWithdrawAmount'
+import { bankAmountCurrency } from '@/features/withdraw/bank-amount'
 import { withdrawAmountStepUrl } from '@/features/withdraw/routes'
 import { liveRailsForCountry } from '@/features/destinations/country-rails'
 import { type Account } from '@/interfaces/interfaces'
@@ -132,6 +133,7 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
     const withdrawFlow = useOptionalWithdrawFlow()
     // the one typed amount, carried in the URL across /withdraw/* routes
     const [urlAmount, setUrlAmount] = useWithdrawAmount()
+    const [destinationAmount] = useWithdrawDestinationAmount()
 
     // inline sumsub kyc flow for bridge bank users who need verification
     // regionIntent is NOT passed here to avoid creating a backend record on mount.
@@ -372,6 +374,23 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
         [gate, openTos, currentCountry?.path, openPendingModal]
     )
 
+    /**
+     * The amount step for the account just picked or added. When it replaces a
+     * refused one paid in the same bank currency, the amount stays as typed. In
+     * another currency the number means something else, so it is dropped: a UK
+     * IBAN is paid in EUR, a UK sort code in GBP.
+     */
+    const amountStepUrl = (account: Account) => {
+        const currency = bankAmountCurrency(account)
+        const isSameCurrency = !!currency && currency === bankAmountCurrency(withdrawFlow?.refusedBankAccount)
+        return withdrawAmountStepUrl({
+            method: isBankFromSend ? methodParam : null,
+            amount: urlAmount,
+            destinationAmount: isSameCurrency ? destinationAmount : null,
+            amountCurrency: isSameCurrency && urlAmount && !destinationAmount ? 'usd' : null,
+        })
+    }
+
     const handleFormSubmit = async (payload: AddBankAccountPayload): Promise<{ error?: string; silent?: boolean }> => {
         const generation = submitGenerationRef.current
         const cancelled = () =>
@@ -469,9 +488,8 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
             (acc) => acc.id === result.data?.id && acc.bridgeAccountId === result.data?.bridgeAccountId
         )
 
-        if (addedAccount) {
-            withdrawFlow?.setSelectedBankAccount(addedAccount)
-        } else {
+        let destinationAccount = addedAccount
+        if (!destinationAccount) {
             // fallback to the previous method if we can't find the new account
             // this can happen if the user object is not updated immediately
             const newAccountFromResponse = result.data as Account
@@ -491,13 +509,14 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                 bankName: newAccountFromResponse.details?.bankName || null,
                 accountOwnerName: `${payload.accountOwnerName.firstName} ${payload.accountOwnerName.lastName}`,
             }
-            withdrawFlow?.setSelectedBankAccount(newAccountFromResponse)
+            destinationAccount = newAccountFromResponse
         }
+        withdrawFlow?.setSelectedBankAccount(destinationAccount)
 
         // The destination is settled — the amount step is next, and it is
         // the last thing the user fills in before the review.
         selectBankMethod()
-        router.push(withdrawAmountStepUrl({ method: isBankFromSend ? methodParam : null, amount: urlAmount }))
+        router.push(amountStepUrl(destinationAccount))
         return {}
     }
 
@@ -722,15 +741,14 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
                     restoredOwnIbanDraft={draftOrigin ? kycDraft?.read(draftOrigin) : undefined}
                     error={null}
                     amountDisplay={urlAmount}
+                    refusedAccountId={withdrawFlow?.refusedBankAccount?.id}
                     onExistingAccount={(account) => {
                         // the typed account already exists — select it and carry
                         // on to the amount step, keeping the send marker
                         if (flow === 'withdraw') kycDraft?.clear()
                         selectBankMethod()
                         withdrawFlow?.setSelectedBankAccount(account)
-                        router.push(
-                            withdrawAmountStepUrl({ method: isBankFromSend ? methodParam : null, amount: urlAmount })
-                        )
+                        router.push(amountStepUrl(account))
                     }}
                 />
                 {sharedModals}

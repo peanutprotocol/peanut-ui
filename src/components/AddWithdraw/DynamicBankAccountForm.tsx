@@ -111,6 +111,8 @@ interface DynamicBankAccountFormProps {
     /** Withdraw flow: the typed account already exists — select it and skip the add.
      *  When omitted (claim flow) submission proceeds normally. */
     onExistingAccount?: (account: Account) => void
+    /** A saved account whose bank details were refused: typed again, it is submitted, not selected. */
+    refusedAccountId?: string | null
 }
 
 export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, DynamicBankAccountFormProps>(
@@ -127,6 +129,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
             hideEmailInput = false,
             amountDisplay,
             onExistingAccount,
+            refusedAccountId,
         },
         ref
     ) => {
@@ -476,7 +479,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                 // the old behavior pushed a claim user into the withdraw flow,
                 // which dead-ended on its no-amount guard.
                 const existingAccount = findSavedBankAccount(savedAccounts, corridor, cleanedAccountNumber, data)
-                if (existingAccount && onExistingAccount) {
+                if (existingAccount && onExistingAccount && existingAccount.id !== refusedAccountId) {
                     onExistingAccount(existingAccount)
                     return
                 }

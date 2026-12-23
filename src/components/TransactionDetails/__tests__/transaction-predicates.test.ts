@@ -160,6 +160,19 @@ describe('isSplittable', () => {
         expect(isSplittable(txWithStatus('CARD_SPEND_CLEAR', 'failed'))).toBe(false)
     })
 
+    // TASK-23189: a refund booked as a negative card spend keeps the card-spend kind
+    test('a card refund is NOT splittable — there is no bill in money coming back', () => {
+        const refund = {
+            status: 'completed',
+            extraDataForDrawer: {
+                originalType: 'TRANSACTION_INTENT',
+                kind: 'CARD_SPEND_AUTH',
+                cardPayment: { isRefund: true },
+            },
+        } as unknown as TransactionDetails
+        expect(isSplittable(refund)).toBe(false)
+    })
+
     test('non-QR / non-card kinds are never splittable', () => {
         expect(isSplittable(txWithStatus('DIRECT_TRANSFER', 'completed'))).toBe(false)
         expect(isSplittable(txWithStatus('SEND_LINK', 'completed'))).toBe(false)

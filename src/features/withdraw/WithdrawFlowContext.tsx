@@ -84,6 +84,13 @@ interface WithdrawFlowContextType {
     setError: (error: FlowErrorState) => void
     selectedBankAccount: Account | null
     setSelectedBankAccount: (account: Account | null) => void
+    /**
+     * The saved account a payout was refused for. Typing it again must reach
+     * the API, which can repair it, and not pick the same saved account
+     * (TASK-22271). Its currency is the one the amount was typed in.
+     */
+    refusedBankAccount: Account | null
+    setRefusedBankAccount: (account: Account | null) => void
     selectedMethod: WithdrawMethod | null
     setSelectedMethod: (method: WithdrawMethod | null) => void
     chargeDetails: TRequestChargeResponse | null
@@ -132,6 +139,7 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
     const [selectedBankAccount, setSelectedBankAccount] = useState<Account | null>(
         bankDraft?.account ?? addMoneyReturn?.account ?? null
     )
+    const [refusedBankAccount, setRefusedBankAccount] = useState<Account | null>(null)
     const [selectedMethod, setSelectedMethod] = useState<WithdrawMethod | null>(
         bankDraft?.method ?? addMoneyReturn?.method ?? null
     )
@@ -145,6 +153,7 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
         setShowCompatibilityModal(false)
         setWithdrawData(null)
         setSelectedBankAccount(null)
+        setRefusedBankAccount(null)
         setRecipient({ address: '', name: '' })
         setNetworkUnconfirmed(false)
         setScannedRecipient(null)
@@ -183,6 +192,8 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
             setError,
             selectedBankAccount,
             setSelectedBankAccount,
+            refusedBankAccount,
+            setRefusedBankAccount,
             selectedMethod,
             setSelectedMethod,
             chargeDetails,
@@ -207,6 +218,7 @@ export const WithdrawFlowProvider: React.FC<{ children: ReactNode }> = ({ childr
             scannedRecipient,
             error,
             selectedBankAccount,
+            refusedBankAccount,
             selectedMethod,
             chargeDetails,
             transactionHash,
