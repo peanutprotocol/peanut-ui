@@ -451,7 +451,7 @@ describe('the history', () => {
         const waiting = screen.getByTestId('rewards-history-waiting')
         const waitingRows = within(waiting).getAllByTestId(/^rewards-history-sheet-row-/)
         expect(waitingRows.map((row) => row.textContent)).toEqual([
-            'QR paymentUnder review$2.50',
+            'QR paymentPending$2.50',
             'miaUnder review$20',
             'miaOn the way$10',
             'samOn the way$20',

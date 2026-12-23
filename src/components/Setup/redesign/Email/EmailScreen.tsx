@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { useTranslations } from 'next-intl'
-import { LINK_BUTTON_CLASSES } from '@/components/0_Bruddle/LinkButton'
+import { useFormatter, useTranslations } from 'next-intl'
+import { LINK_BUTTON_CLASSES, LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { SetupDocLink } from '@/components/Setup/components/SetupDocsDrawer'
 import { useSetupSupportClick } from '@/components/Setup/useSetupSupportClick'
 import type { StepComponentProps } from '@/components/Setup/Setup.types'
@@ -23,6 +23,7 @@ import { SETUP_LEAD_CLASS } from '@/components/Setup/redesign/shell/shell.consts
 export function EmailScreen(_props: StepComponentProps) {
     const t = useTranslations('setupRedesign')
     const tSetup = useTranslations('setup')
+    const format = useFormatter()
     const { track } = useSignupControl()
     const supportLink = useSetupSupportClick({ key: 'deletedAccountEmail' }, () => track('contact_support', 'tap'))
     const step = useEmailStep()
@@ -36,11 +37,36 @@ export function EmailScreen(_props: StepComponentProps) {
         wasValid.current = step.valid
     }, [step.valid])
 
+    const restore = step.accountRestore
+    const deletedMessage = () => {
+        if (step.sameAccount) return t('email.sameAccount')
+        switch (restore.notice) {
+            case null:
+                return t('email.restorableAccount')
+            case 'restorable':
+                return tSetup('passkey.accountRestorable', {
+                    deadline: restore.deadline
+                        ? format.dateTime(new Date(restore.deadline), {
+                              year: 'numeric',
+                              month: 'long',
+                              day: 'numeric',
+                          })
+                        : '',
+                })
+            case 'restore-failed':
+                return tSetup('passkey.restoreFailed')
+            case 'expired':
+                return tSetup('passkey.restoreExpired')
+            case 'deleted':
+                return t('email.deletedAccount')
+        }
+    }
+
     const message =
         step.mode === 'invalid'
             ? t('email.invalid')
             : step.mode === 'deleted'
-              ? t('email.deletedAccount')
+              ? deletedMessage()
               : step.mode === 'taken'
                 ? t(step.sameAccount ? 'email.sameAccount' : 'email.taken')
                 : step.mode === 'failed'
@@ -52,6 +78,8 @@ export function EmailScreen(_props: StepComponentProps) {
     const note = <p className="mt-2 w-full border-t border-border-subtle pt-3">{t('email.note')}</p>
     const taken = step.mode === 'taken' && !step.saving
     const deleted = step.mode === 'deleted' && !step.saving
+    // the log-in found an account that cannot come back: only support can help
+    const gone = deleted && restore.notice === 'deleted'
 
     return (
         <SetupScreen
@@ -63,7 +91,7 @@ export function EmailScreen(_props: StepComponentProps) {
             art={<EmailArt beat={beat} />}
             state={step.state}
             footer={
-                deleted
+                gone
                     ? {
                           primary: {
                               label: t('email.contactSupport'),
@@ -78,45 +106,63 @@ export function EmailScreen(_props: StepComponentProps) {
                           // keep the primary button at the same vertical baseline as the other states
                           reserve: note,
                       }
-                    : taken
+                    : deleted
                       ? {
-                            // v7 etaken: an established account holds it, so log in to it first, then recover it
                             primary: {
-                                label: t('email.logIn'),
+                                label: restore.offered ? tSetup('passkey.restoreAccount') : t('email.logInToRestore'),
                                 testId: 'setup-redesign-primary',
-                                loading: step.isLoggingIn,
-                                disabled: step.isLoggingIn,
-                                onClick: () => void step.logIn(),
+                                loading: step.isLoggingIn || restore.busy,
+                                disabled: step.isLoggingIn || restore.busy,
+                                onClick: () => void (restore.offered ? restore.restore() : step.logIn()),
                             },
-                            // the recovery page ends with Contact support, so a failed log-in needs no line of its own
                             slot: (
                                 <span className="self-start pt-6" data-testid="setup-redesign-slot">
-                                    <SetupDocLink
-                                        kind="account-recovery"
-                                        href="/en/help/account-recovery"
-                                        className={LINK_BUTTON_CLASSES}
-                                    >
-                                        {t('email.recover')}
-                                    </SetupDocLink>
+                                    <LinkButton onClick={() => supportLink.open()}>
+                                        {t('email.contactSupport')}
+                                    </LinkButton>
                                 </span>
                             ),
-                            // the button keeps the height it has under the note in the other states
                             reserve: note,
                         }
-                      : {
-                            primary: {
-                                label: t('common.continue'),
-                                testId: 'setup-redesign-primary',
-                                loading: step.saving,
-                                disabled: step.saving || !step.canContinue,
-                                onClick: () => void step.save(),
-                            },
-                            slot: (
-                                <span className="w-full" data-testid="setup-redesign-slot">
-                                    {note}
-                                </span>
-                            ),
-                        }
+                      : taken
+                        ? {
+                              // v7 etaken: an established account holds it, so log in to it first, then recover it
+                              primary: {
+                                  label: t('email.logIn'),
+                                  testId: 'setup-redesign-primary',
+                                  loading: step.isLoggingIn,
+                                  disabled: step.isLoggingIn,
+                                  onClick: () => void step.logIn(),
+                              },
+                              // the recovery page ends with Contact support, so a failed log-in needs no line of its own
+                              slot: (
+                                  <span className="self-start pt-6" data-testid="setup-redesign-slot">
+                                      <SetupDocLink
+                                          kind="account-recovery"
+                                          href="/en/help/account-recovery"
+                                          className={LINK_BUTTON_CLASSES}
+                                      >
+                                          {t('email.recover')}
+                                      </SetupDocLink>
+                                  </span>
+                              ),
+                              // the button keeps the height it has under the note in the other states
+                              reserve: note,
+                          }
+                        : {
+                              primary: {
+                                  label: t('common.continue'),
+                                  testId: 'setup-redesign-primary',
+                                  loading: step.saving,
+                                  disabled: step.saving || !step.canContinue,
+                                  onClick: () => void step.save(),
+                              },
+                              slot: (
+                                  <span className="w-full" data-testid="setup-redesign-slot">
+                                      {note}
+                                  </span>
+                              ),
+                          }
             }
         >
             <form

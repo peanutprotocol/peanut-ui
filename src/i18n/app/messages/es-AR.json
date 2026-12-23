@@ -823,6 +823,7 @@
             "logIn": "Iniciar sesión en esa cuenta",
             "recover": "Recuperar mi cuenta",
             "sameAccount": "Esa es la cuenta que acabás de crear. Elegí la otra passkey.",
+            "restorableAccount": "La cuenta de este email fue eliminada. Iniciá sesión para restaurarla o usá otro email.",
             "deletedAccount": "La cuenta de este email fue eliminada. Probá con otro email o contactá a soporte.",
             "enterDifferentEmail": "Ingresá otro email para continuar.",
             "clearAria": "Borrar"

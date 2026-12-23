@@ -7,6 +7,7 @@ import { useToast } from '@/components/0_Bruddle/Toast'
 import { updateUserById } from '@/app/actions/users'
 import { USER } from '@/constants/query.consts'
 import { useAuth } from '@/context/authContext'
+import { useAccountRestore } from '@/features/setup/useAccountRestore'
 import { reportEmailSaveFailure } from '@/features/setup/report-email-save-failure'
 import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
@@ -62,6 +63,8 @@ export function useEmailStep() {
     const { handleLoginClick, isLoggingIn } = useLogin({ redirect: false })
     const toast = useToast()
     const tSetup = useTranslations('setup')
+    // the deleted account behind this email can come back for 30 days: its log-in brings the offer (TASK-26084)
+    const accountRestore = useAccountRestore({ surface: 'signup', logIn: () => logIn() })
 
     const valid = isValidEmail(email.trim())
     const canContinue = keepCurrentEmail || (valid && mode !== 'invalid' && mode !== 'taken' && mode !== 'deleted')
@@ -93,6 +96,7 @@ export function useEmailStep() {
         setMode('edit')
         setKeepCurrentEmail(false)
         setSameAccount(false)
+        accountRestore.loginStarted()
     }
 
     const blur = () => {
@@ -114,6 +118,7 @@ export function useEmailStep() {
     const logIn = async () => {
         track('log_in', 'tap')
         setSameAccount(false)
+        accountRestore.loginStarted()
         try {
             const left = await handleLoginClick({ scopeToUser: false, stayIfUserId: user?.user.userId })
             if (!left) {
@@ -123,6 +128,11 @@ export function useEmailStep() {
         } catch (error) {
             if (getPasskeyErrorCode(error) === 'LOGIN_CANCELED') return
             trackError('log_in', getPasskeyErrorCode(error) ?? classifyPasskeyError(error).code)
+            if (getPasskeyErrorCode(error) === 'ACCOUNT_DELETED') {
+                setMode('deleted')
+                accountRestore.accountDeleted(error)
+                return
+            }
             const key = getPasskeyErrorSetupKey(error)
             toast.error(key ? tSetup(key) : tSetup('loginFailed'))
             if (!isAlreadyReported(error)) captureException(error)
@@ -254,6 +264,7 @@ export function useEmailStep() {
         blur,
         acceptSuggestion,
         logIn,
+        accountRestore,
         sameAccount,
         isLoggingIn,
         save,
