@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import { ApiError } from '@/services/api-error'
-import { claimDepositAccount, fetchDepositAccounts } from '@/services/deposit-accounts'
+import { claimDepositAccount, fetchDepositAccounts, keepDepositAccount } from '@/services/deposit-accounts'
 import { reportApiContractError } from '@/utils/api-contracts'
 import { INVALID_RESPONSE_SHAPE_CODE } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
@@ -110,5 +110,34 @@ describe('deposit-accounts service decode boundary', () => {
 
         await expect(claimDepositAccount('SEPA_EU')).resolves.toEqual(body)
         expect(mockReportContract).not.toHaveBeenCalled()
+    })
+})
+
+describe('the swap and keep requests', () => {
+    const answer = (status: number, body: unknown) =>
+        mockApiFetch.mockResolvedValue({
+            ok: status < 400,
+            status,
+            json: async () => body,
+            text: async () => JSON.stringify(body),
+            clone: () => ({ text: async () => JSON.stringify(body) }),
+        } as unknown as Response)
+
+    it.each([
+        ['a swap', 'acc-usd', { method: 'SEPA_EU', swapFrom: 'acc-usd' }],
+        ['an ordinary claim', undefined, { method: 'SEPA_EU' }],
+    ])('%s names exactly the account it gives up', async (_name, swapFrom, body) => {
+        answer(200, { outcome: 'endorsement_pending' })
+        await claimDepositAccount('SEPA_EU', swapFrom)
+        expect(JSON.parse(String(mockApiFetch.mock.calls[0][1]?.body))).toEqual(body)
+    })
+
+    it('keeps the account it was given, and passes a refusal on', async () => {
+        answer(200, { closesAt: '2027-02-27T00:00:00.000Z' })
+        await expect(keepDepositAccount('acc/1')).resolves.toBeUndefined()
+        expect(mockApiFetch).toHaveBeenCalledWith('/users/deposit-accounts/acc%2F1/keep', { method: 'POST' })
+
+        answer(409, { error: 'This account is already closing' })
+        await expect(keepDepositAccount('acc-1')).rejects.toMatchObject({ status: 409 })
     })
 })

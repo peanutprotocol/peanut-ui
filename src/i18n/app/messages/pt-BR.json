@@ -5261,7 +5261,7 @@
             "swapBody": "Sua conta em {from} fecha na hora, porque ainda não recebeu dinheiro. É grátis, e você pode fazer isso uma única vez.",
             "swapCloses": "O dinheiro enviado para os dados antigos em {from} volta para quem enviou.",
             "closesIfUnused": "Fecha se não receber dinheiro. Avisamos 30 dias antes.",
-            "swapHalfDone": "Sua conta em {from} foi fechada, mas a conta em {currency} não abriu. Tente de novo para abrir."
+            "swapClosed": "Sua conta em {from} foi fechada."
         },
         "details": {
             "heading": "{currency} · {rail}",
