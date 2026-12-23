@@ -31,7 +31,7 @@ interface RewardsSeasonSheetProps {
  */
 export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheetProps) {
     const t = useReferralOfferTranslations('referralRewards')
-    const { compactMoney, calendarDay } = useRewardsFormat()
+    const { money, compactMoney, calendarDay } = useRewardsFormat()
     const title = t('seasonTitle', { name: season.name })
 
     return (
@@ -51,11 +51,11 @@ export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheet
                             {season.steps.map((step, i) => (
                                 <DataRow
                                     key={step.spendUsd}
-                                    label={t('stepSpent', { spend: compactMoney(step.spendUsd) })}
+                                    label={t('stepSpent', { spend: money(step.spendUsd) })}
                                     value={
                                         i === 0
-                                            ? compactMoney(step.inviterRewardUsd)
-                                            : t('stepRewardMore', { reward: compactMoney(step.inviterRewardUsd) })
+                                            ? money(step.inviterRewardUsd)
+                                            : t('stepRewardMore', { reward: money(step.inviterRewardUsd) })
                                     }
                                 />
                             ))}

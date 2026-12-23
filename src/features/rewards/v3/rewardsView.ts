@@ -92,7 +92,7 @@ export const friendStatusKey = (status: InvitedFriendStatus) => FRIEND_STATUS_KE
 
 // the api's friends[].earnedUsd counts every state but FORFEITED, waiting ones included; the sheet splits it by
 // state so a locked reward reads "On the way" there as it does in the history (round 6 F2)
-export const EARNED_STATES: ReadonlySet<RewardDisplayState> = new Set([
+const EARNED_STATES: ReadonlySet<RewardDisplayState> = new Set([
     RewardDisplayState.AVAILABLE,
     RewardDisplayState.EXPIRING,
     RewardDisplayState.SPENT,
@@ -123,7 +123,7 @@ export type RewardBadge = {
     status: 'neutral' | 'processing' | 'pending' | 'completed' | 'failed'
     key:
         | 'stateLocked'
-        | 'stateInReview'
+        | 'statePending'
         | 'stateAvailable'
         | 'statePartlySpent'
         | 'stateSpent'
@@ -138,7 +138,7 @@ export type RewardBadge = {
 // locked rewards wear the yellow pending badge; spent and expired stay neutral
 const REWARD_BADGES: Record<RewardDisplayState, RewardBadge> = {
     LOCKED: { status: 'pending', key: 'stateLocked' },
-    IN_REVIEW: { status: 'processing', key: 'stateInReview' },
+    IN_REVIEW: { status: 'processing', key: 'statePending' },
     AVAILABLE: { status: 'completed', key: 'stateAvailable' },
     // a date is not a status (design.md badges): the expiry shows under the amount, not in the badge
     EXPIRING: { status: 'completed', key: 'stateAvailable' },
@@ -567,7 +567,7 @@ export type FriendRowDisplayKey =
     | 'friendNotEligibleThisSeason'
 
 export type FriendRowDisplay =
-    | { key: FriendRowDisplayKey | 'stateInReview' }
+    | { key: FriendRowDisplayKey | 'statePending' }
     | { key: 'friendAmountUnderReview' | 'friendAmountOnTheWay' | 'friendAmountEarned'; amountUsd: number }
     | { key: 'friendTargetReached'; spendUsd: number }
 
@@ -617,7 +617,7 @@ export function friendRowDisplay(
     if (friend.inReview || totals.inReviewUsd > 0) {
         return totals.inReviewUsd > 0
             ? { key: 'friendAmountUnderReview', amountUsd: totals.inReviewUsd }
-            : { key: 'stateInReview' }
+            : { key: 'statePending' }
     }
     if (totals.onTheWayUsd > 0) {
         return { key: 'friendAmountOnTheWay', amountUsd: totals.onTheWayUsd }

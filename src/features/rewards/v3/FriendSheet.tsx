@@ -21,7 +21,7 @@ import { personFrom } from '@/lib/person/person'
 import type { InvitedFriend, Reward, RewardsSeason } from '@/services/rewards'
 import { profileUrl } from '@/utils/native-routes'
 import { sharerCountryAllowsOffer } from '@/utils/referral-offer.utils'
-import { EARNED_STATES, friendRingProgress, friendSheetModel, rewardBadge } from './rewardsView'
+import { friendRingProgress, friendSheetModel, rewardBadge } from './rewardsView'
 import { FriendProgressAvatar } from './FriendProgressAvatar'
 import { useRewardsFormat } from './useRewardsFormat'
 
@@ -115,11 +115,7 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                                 isUnlocking ? `friend-sheet-unlocking-tooltip-${row.id}` : undefined
                                             }
                                             value={
-                                                badge ? (
-                                                    <Badge status={badge.status} customText={t(badge.key)} />
-                                                ) : EARNED_STATES.has(row.state) ? (
-                                                    <Badge status="completed" customText={t('stepPaid')} />
-                                                ) : null
+                                                badge ? <Badge status={badge.status} customText={t(badge.key)} /> : null
                                             }
                                         />
                                     )

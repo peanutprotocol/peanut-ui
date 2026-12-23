@@ -1,7 +1,7 @@
 {
     "budget": 60,
     "screens": {
-        "app/(mobile-ui)/add-money/[country]/[regional-method]/page.tsx": 778,
+        "app/(mobile-ui)/add-money/[country]/[regional-method]/page.tsx": 777,
         "app/(mobile-ui)/add-money/[country]/bank/page.tsx": 268,
         "app/(mobile-ui)/add-money/[country]/page.tsx": 418,
         "app/(mobile-ui)/add-money/page.tsx": 120,
@@ -98,8 +98,8 @@
         "features/pix/components/PixVerifyScreen.tsx": 83,
         "features/rates-fees/FeesScheduleView.tsx": 85,
         "features/rates-fees/RatesAndFeesScreen.tsx": 105,
-        "features/rewards/v3/FriendSheet.tsx": 110,
-        "features/rewards/v3/RewardsHowItWorksSheet.tsx": 70,
+        "features/rewards/v3/FriendSheet.tsx": 109,
+        "features/rewards/v3/RewardsHowItWorksSheet.tsx": 66,
         "features/rewards/v3/RewardsV3Screen.tsx": 101,
         "features/verification/components/AccountDrawer.tsx": 98,
         "features/verification/components/AccountsDrawer.tsx": 124,

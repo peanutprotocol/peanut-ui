@@ -191,7 +191,7 @@ describe('rewardBadge', () => {
             return [status, catalog[key]]
         }
         expect(badge('LOCKED')).toEqual(['pending', 'On the way'])
-        expect(badge('IN_REVIEW')).toEqual(['processing', 'Under review'])
+        expect(badge('IN_REVIEW')).toEqual(['processing', 'Pending'])
         expect(badge('AVAILABLE')).toEqual(['completed', 'Available'])
         expect(badge('EXPIRING')).toEqual(['completed', 'Available'])
         expect(badge('EXPIRED')).toEqual(['neutral', 'Expired'])
@@ -986,13 +986,13 @@ describe('rewards v3 ux clarity helpers', () => {
                 false
             )
         ).toEqual({ key: 'spendUnder100' })
-        // in review with amount leads with "$20 under review"; with $0 falls back to Under review
+        // in review with amount leads with "$20 under review"; with $0 falls back to Pending
         expect(friendRowDisplay(mia, { earnedUsd: 20, onTheWayUsd: 0, inReviewUsd: 20 }, true, false)).toEqual({
             key: 'friendAmountUnderReview',
             amountUsd: 20,
         })
         expect(friendRowDisplay(mia, { earnedUsd: 0, onTheWayUsd: 0, inReviewUsd: 0 }, true, false)).toEqual({
-            key: 'stateInReview',
+            key: 'statePending',
         })
         expect(
             friendRowDisplay(
