@@ -255,6 +255,12 @@ export function getMonthlyFreeUsd(
     return Number(row?.withdrawFreeMonthlyUsd ?? 0) || 0
 }
 
+/** The percentage fee on a USD withdrawal in dollars, rounded to the cent as the API does before it takes it off. */
+export function usdPayoutPctFee(amountUsd: number, pctFee: number, monthlyFreeUsd: number): number {
+    const chargedCents = Math.max(0, Math.round((amountUsd - monthlyFreeUsd) * 100))
+    return Math.round((chargedCents * Math.round(pctFee * 10_000)) / 10_000) / 100
+}
+
 /** Find a non-zero flat fee for the converter card (returns null when $0 so no zero-fee row renders). */
 export function getActiveFlatFeeForCurrency(
     schedule: FxFeeSchedule,

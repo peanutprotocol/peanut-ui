@@ -21,6 +21,7 @@ import {
     QR_ENABLED_CURRENCIES,
     type RatesDirection,
     usdPayoutFees,
+    usdPayoutPctFee,
 } from './rates-fees.utils'
 import { RatesCurrencyPicker } from './RatesCurrencyPicker'
 
@@ -68,7 +69,11 @@ export function RateConverterCard({
     const oppositeRate = isUsd ? 1 : isAdd ? rateEntry?.sellRate : rateEntry?.buyRate
 
     const parsedAmount = parseLocaleAmount(amountInput, locale)
-    const activeFlatFee = getActiveFlatFeeForCurrency(feeSchedule, currency, direction, userCountryCode)
+    const monthlyFreeUsd = getMonthlyFreeUsd(feeSchedule, currency, direction)
+    const flatFee = getActiveFlatFeeForCurrency(feeSchedule, currency, direction, userCountryCode)
+    // inside the free month a dollar withdrawal pays only what the wire itself costs
+    const activeFlatFee =
+        monthlyFreeUsd > 0 && parsedAmount <= monthlyFreeUsd && flatFee?.railHint !== 'wire' ? null : flatFee
     const usdFees = usdPayoutFees(feeSchedule, locale)
     // Deduct mandatory local-rail flat fees (e.g. BR resident Avenia Pix R$ 0.75) on both
     // deposit and withdrawal estimates, but never deduct optional USD Wire ($20) from the default ACH estimate.
@@ -78,9 +83,11 @@ export function RateConverterCard({
             : 0
     // Peanut's percentage comes off the amount typed: euros coming in, dollars going out
     const pctFee = getPctFee(feeSchedule, currency, direction)
-    // the first part of each month's dollar withdrawals pays none of it
-    const monthlyFreeUsd = getMonthlyFreeUsd(feeSchedule, currency, direction)
-    const pctFeeLocal = pctFee ? Math.max(0, parsedAmount - monthlyFreeUsd) * pctFee : 0
+    const pctFeeLocal = !pctFee
+        ? 0
+        : isUsd && !isAdd
+          ? usdPayoutPctFee(parsedAmount, pctFee, monthlyFreeUsd)
+          : parsedAmount * pctFee
 
     const convertedAmount =
         activeRate && activeRate > 0

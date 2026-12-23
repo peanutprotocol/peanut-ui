@@ -116,6 +116,28 @@ describe('useUsdPayoutSpeeds', () => {
         expect(mockGetFees).toHaveBeenCalledTimes(2)
     })
 
+    it('says nothing about the free month after a refusal, also when the re-read fails', async () => {
+        const schedule = {
+            active: true,
+            effectiveFrom: null,
+            bps: 50,
+            flatUsd: '0.00',
+            freeMonthlyUsd: '1000.00',
+            freeRemainingUsd: '100.00',
+        }
+        mockGetFees.mockResolvedValue({ data: { ...FEES, schedule } })
+        const view = render()
+        await waitFor(() => expect(view.result.current.monthlyAllowance?.freeRemainingUsd).toBe('100.00'))
+        mockGetFees.mockResolvedValue({ error: 'down' })
+
+        act(() => view.result.current.applyFreshFee('ach', { feeUsd: '0.50', bankReceivesUsd: '99.50' }))
+
+        await waitFor(() => expect(view.result.current.monthlyAllowance).toBeNull())
+        await waitFor(() => expect(mockGetFees).toHaveBeenCalledTimes(2), { timeout: 4000 })
+        await waitFor(() => expect(view.result.current.options[0]).toMatchObject({ feeUsd: '0.50' }))
+        expect(view.result.current.monthlyAllowance).toBeNull()
+    })
+
     it('after a failed fee read, the fee the backend answered with still shows', async () => {
         mockGetFees.mockResolvedValue({ error: 'down' })
         const view = render()

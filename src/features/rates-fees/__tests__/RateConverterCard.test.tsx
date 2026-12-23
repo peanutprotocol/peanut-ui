@@ -113,6 +113,8 @@ describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
     it.each([
         ['500', '500', '$0'],
         ['2000', '1,995', '$5'],
+        // half a cent goes up before it comes off, as the API does
+        ['1001', '1,000.99', '$0.01'],
     ])('charges only what is above the free month: %s', (amount, received, fee) => {
         const withFreeMonth: FxFeeSchedule = {
             ...feeSchedule,
@@ -133,5 +135,30 @@ describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
 
         expect(screen.getByText(received)).toBeInTheDocument()
         expect(screen.getByText(fee)).toBeInTheDocument()
+    })
+
+    it.each([
+        ['500', '500', false],
+        ['1500', '1,496.50', true],
+    ])('waives a fixed part inside the free month too: %s', (amount, received, charged) => {
+        const withFreeMonth: FxFeeSchedule = {
+            ...feeSchedule,
+            bankTransfers: feeSchedule.bankTransfers.map((row) =>
+                row.id === 'usd-ach-out' ? { ...row, withdrawFreeMonthlyUsd: '1000.00' } : row
+            ),
+        }
+        render(
+            <Harness
+                initial="USD"
+                direction="withdraw"
+                onSelect={jest.fn()}
+                feeSchedule={withFreeMonth}
+                amount={amount}
+            />,
+            { wrapper: IntlWrapper }
+        )
+
+        expect(screen.getByText(received)).toBeInTheDocument()
+        expect(screen.queryAllByText('$1')).toHaveLength(charged ? 1 : 0)
     })
 })

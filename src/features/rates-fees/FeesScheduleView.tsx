@@ -63,6 +63,8 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
     // a paused rail starts no transfer, so its row says Paused, not a fee
     const feeOrPaused = (id: string, fee: string) => (byId.get(id)?.paused ? tStatus('paused') : fee)
     const { ach: usdAchFee, wire: usdWireFee } = usdPayoutFees(schedule, locale)
+    // without Peanut's percentage, which the provider does not charge
+    const usdWireProviderFee = formatMoneyFee(byId.get('usd-wire-out')?.flatFee ?? '0', '$', locale)
     const usdPctFee = getPctFee(schedule, 'USD', 'withdraw')
     const usdFreeMonthly = getMonthlyFreeUsd(schedule, 'USD', 'withdraw')
     const eurSepaFee = formatMoneyFee(byId.get('eur-sepa')?.flatFee ?? '0', '€', locale)
@@ -117,7 +119,7 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
                             })}{' '}
                         </>
                     )}
-                    {t('notes.bankTransfers', { wireFee: usdWireFee, pixFee: pixBrFee })}
+                    {t('notes.bankTransfers', { wireFee: usdWireProviderFee, pixFee: pixBrFee })}
                 </p>
             </div>
 
