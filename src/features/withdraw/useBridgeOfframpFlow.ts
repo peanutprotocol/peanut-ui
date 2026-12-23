@@ -59,6 +59,7 @@ import { useWithdrawAmount, useWithdrawDestinationAmount } from './useWithdrawAm
 import { SAVED_ACCOUNT_PARAM, useSavedAccountParam } from './useSavedAccountParam'
 import { bankAmountCurrency, normalizeBankAmount } from './bank-amount'
 import { useBridgeOfframpQuote } from '@/hooks/useBridgeOfframpQuote'
+import { useSubmissionKey } from '@/hooks/useSubmissionKey'
 import { bankStepGuards } from './step-guards'
 import {
     BRIDGE_OFFRAMP_MIN_USD,
@@ -83,6 +84,9 @@ import {
     payoutDefaultReferenceNoteForRail,
     payoutNoteForRail,
 } from './bank-reference'
+
+/** The API still works on the first request with this key. */
+const IDEMPOTENCY_KEY_IN_PROGRESS = 'IDEMPOTENCY_KEY_IN_PROGRESS'
 
 /** Where a Bridge withdrawal stands, from its OFFRAMP intent. Bridge books it; confirm only adds the hash. */
 function offrampOrderState(status: HistoryIntentStatus | undefined): SendOrderState {
@@ -239,6 +243,12 @@ export function useBridgeOfframpFlow() {
         },
         [stepper]
     )
+    // One key per withdrawal. A confirm repeated before any deposit left the
+    // wallet (a dismissed passkey, a lost answer) gets the same transfer back.
+    // Once a deposit may have left, or the API answered with an error, the
+    // next confirm is a new withdrawal, also for the same amount.
+    const submissionKey = useSubmissionKey()
+    const keysUsedUp = useRef(0)
     const pendingSend = usePendingChargeSend({
         intent: bankAccount?.bridgeAccountId ? `withdraw-bridge:${bankAccount.bridgeAccountId}` : null,
         walletAddress: address as Hash | undefined,
@@ -580,9 +590,20 @@ export function useBridgeOfframpFlow() {
                     ...bankReferenceDestinationFields(destination.paymentRail, reference),
                 },
             }
-            const { data, error, code, status } = await createOfframp(createPayload)
+            const { data, error, code, status } = await createOfframp({
+                ...createPayload,
+                idempotencyKey: submissionKey({
+                    ...createPayload,
+                    // the payout and the fee are fixed when the transfer is made: a new one needs a new transfer
+                    quotedPayout: bankQuote.quote?.destinationAmount,
+                    speedFeeUsd,
+                    keysUsedUp: keysUsedUp.current,
+                }),
+            })
 
             if (error) {
+                // no status: the answer was lost, so the API may hold the transfer
+                if (status !== undefined && code !== IDEMPOTENCY_KEY_IN_PROGRESS) keysUsedUp.current += 1
                 const notUsable = code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE
                 const detailsRefused = code === API_ERROR_CODES.BANK_PAYOUT_ACCOUNT_REFUSED
                 if (notUsable || detailsRefused) {
@@ -609,7 +630,14 @@ export function useBridgeOfframpFlow() {
                 data.depositInstructions.toAddress as `0x${string}`,
                 createPayload.amount,
                 // Card-balance funding links to this offramp, so Activity shows one withdrawal
-                { kind: 'FIAT_OFFRAMP', fundsIntentId: data.intentId, onBroadcast: pendingSend.onBroadcast }
+                {
+                    kind: 'FIAT_OFFRAMP',
+                    fundsIntentId: data.intentId,
+                    onBroadcast: (broadcast) => {
+                        keysUsedUp.current += 1
+                        pendingSend.onBroadcast(broadcast)
+                    },
+                }
             )
 
             if (receipt !== null && isTxReverted(receipt)) {
