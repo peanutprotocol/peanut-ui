@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Exports the WebP art the social preview cards draw to PNG, once, into
-// src/features/social-preview/assets/. Satori (next/og) cannot read WebP. The
+// src/features/social-preview/assets/. Satori (next/og) cannot read WebP or draw alpha masks. The
 // PNGs are committed; nothing is converted per request.
 //
 //   node scripts/export-social-preview-art.mjs
@@ -23,6 +23,8 @@ const OUT = path.join(ROOT, 'src/features/social-preview/assets')
 const ART = [
     // D-A draws it at 583 x 650; the only source is a 320 x 320 animation, so it stays 320
     ['peanut-waving-hello.png', 'public/press/assets/mascots/peanut-waving-hello.webp', [583, 650]],
+    // an SVG, but its eyes are alpha masks, which next/og 16.5 stopped drawing; B-A draws it largest
+    ['coin-usd-face.png', 'src/assets/onboarding/coin-usd-face.svg', [340, 340]],
     // headline family (sp3)
     ['peanut-walking.png', 'public/press/assets/mascots/peanut-walking.webp', [300, 380]],
     ['phone-buddy.png', 'src/assets/illustrations/phone-buddy.webp', [420, 440]],

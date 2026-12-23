@@ -358,7 +358,6 @@ let nextConfig = {
             './src/assets/fonts/*.ttf',
             './src/assets/brand/*.svg',
             './src/features/social-preview/assets/*',
-            './src/assets/onboarding/coin-usd-face.svg',
             './src/assets/illustrations/star.svg',
             './src/assets/illustrations/flag-ar.svg',
             './src/assets/illustrations/flag-br.svg',

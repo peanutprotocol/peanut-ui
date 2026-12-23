@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
 import { PEANUT_API_URL } from '@/constants/general.consts'
@@ -69,6 +69,13 @@ describe('social preview art and fonts', () => {
         expect(art('e1-paper')).toMatchObject({ width: 240, height: 240 })
         expect(art('e1-nita-wordmark')).toMatchObject({ width: 230, height: 97 })
         expect(art('e1-nita-cutout')).toMatchObject({ width: 306, height: 600 })
+    })
+
+    it('draws no SVG with an alpha mask: next/og 16.5 leaves the masked part out (the coin lost its eyes)', () => {
+        const masked = Object.values(ART_FILES).filter(
+            (file) => file.endsWith('.svg') && readFileSync(file, 'utf8').includes('mask-type="alpha"')
+        )
+        expect(masked).toEqual([])
     })
 
     it('uses the frame-0 PNG export of the waving mascot, never WebP (satori cannot read it)', () => {

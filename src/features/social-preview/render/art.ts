@@ -16,7 +16,7 @@ import type { BadgeArtKey, MerchantArtKey } from '../types'
  */
 export const ART_FILES = {
     'logo-lockup': 'src/assets/brand/logo-lockup.svg',
-    'coin-usd-face': 'src/assets/onboarding/coin-usd-face.svg',
+    'coin-usd-face': 'src/features/social-preview/assets/coin-usd-face.png',
     star: 'src/assets/illustrations/star.svg',
     sparkle: 'src/assets/illustrations/sparkle.svg',
     'peanut-card-hand': 'src/assets/cards/peanut-card-hand.svg',
