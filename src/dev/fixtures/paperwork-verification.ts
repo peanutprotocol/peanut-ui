@@ -487,7 +487,7 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         },
     },
     'paperwork-verification-ars-setting-up': {
-        capture: { expectSelector: '[data-testid="verify-feature-done"]' },
+        capture: { expectSelector: '[data-testid="feature-setting-up"]' },
         route: '/add-money/argentina/manteca',
         geoCountry: 'AR',
         about: 'A verified Argentine user waits while their ARS account is being set up.',

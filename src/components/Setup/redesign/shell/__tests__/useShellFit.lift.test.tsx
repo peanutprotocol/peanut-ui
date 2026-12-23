@@ -52,6 +52,11 @@ describe('useShellFit: the lift', () => {
         expect(shell.dataset.fold).toBeUndefined()
     })
 
+    it('lifts to the same 16 px when the content ends less than 8 px above the footer', () => {
+        // the content ends at 32 + 173 = 205 of the panel's 211 px: 6 px of room, so the stage gives 10 more
+        expect(fit(173, 555).style.getPropertyValue('--sr-fit-lift')).toBe('10px')
+    })
+
     it('does not lift content that fits, or a screen without a footer (the web landing scrolls)', () => {
         expect(fit(170, 555).style.getPropertyValue('--sr-fit-lift')).toBe('')
         document.body.innerHTML = ''

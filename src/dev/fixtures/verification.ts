@@ -529,6 +529,9 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
             actions: [
                 { clickSelector: '[data-testid="verification-providers-link"]' },
                 { clickSelector: '[data-testid="verification-providers-drawer"] [data-provider="manteca-ar"]' },
+                { reveal: '[data-testid="cap-nudge-verify"]' },
+                // the first scroll can run while the drawer slides in and stop anywhere; this one starts from rest
+                { reveal: '[data-testid="cap-nudge-verify"]' },
             ],
             expectSelector: '[data-testid="cap-nudge-verify"]',
         },

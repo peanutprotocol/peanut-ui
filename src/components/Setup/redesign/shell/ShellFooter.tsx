@@ -65,6 +65,10 @@ export function ShellFooter({
                 const rect = el.getBoundingClientRect()
                 if (rect.height) end = Math.max(end, rect.bottom - rootTop)
             }
+            // The link under the slot is the last line of /setup/finish. Its 44px tap area (LinkButton) reaches
+            // under its text, and it must end on screen too: scrollHeight counts it, the link's own box does not.
+            const link = belowRef.current?.querySelector('button, a')
+            if (link) end = Math.max(end, link.getBoundingClientRect().top - rootTop + link.scrollHeight)
             for (const el of [slotRef.current, belowRef.current]) {
                 if (!el) continue
                 const range = document.createRange()

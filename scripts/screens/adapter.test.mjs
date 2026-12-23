@@ -56,6 +56,34 @@ test('external paid-request keeps unknown endpoints and unsupported methods stri
     }
 })
 
+test('no sample user reads as an unfinished sign-up, which the app sends to /setup', () => {
+    const output = execFileSync(
+        process.execPath,
+        [
+            '--import',
+            'tsx',
+            '--input-type=module',
+            '-e',
+            `
+ import adapter from './scripts/screens/adapter.ts'; import registry from './src/dev/fixtures/registry.ts';
+ import signup from './src/features/setup/unfinished-signup.ts';
+ const sent=[]; let read=0;
+ for(const [name,fixture] of Object.entries(registry.FIXTURES)) {
+ if(fixture.fails?.includes('GET /users/me')||fixture.rejects?.['GET /users/me']) continue;
+ const profile=await (await adapter.answer(name,'/users/me','GET')).json();
+ if(!profile?.user) continue;
+ read++; if(signup.unfinishedSignupRoute(profile)) sent.push(name);
+ }
+ console.log('RESULT:'+JSON.stringify({sent,read}));
+ `,
+        ],
+        { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }
+    )
+    const { sent, read } = JSON.parse(output.split('RESULT:')[1])
+    assert.ok(read > 500)
+    assert.deepEqual(sent, [])
+})
+
 test('strict synthetic transport answers shared config and legacy rates without live requests', () => {
     const output = execFileSync(
         process.execPath,

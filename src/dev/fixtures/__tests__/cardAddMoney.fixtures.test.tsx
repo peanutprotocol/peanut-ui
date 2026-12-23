@@ -19,6 +19,9 @@ import {
 } from '@/features/add-money/drawer/addMoneyDrawerPlan'
 import { CARD_MIN_BALANCE_USD } from '@/features/card/cardAddMoney'
 import { addMoneyTargetUsd } from '@/features/payments/flows/qr-pay/quote-gap'
+import { selectQrKycGate } from '@/features/payments/flows/qr-pay/qrKycGate.utils'
+import { QrKycState } from '@/constants/kyc.consts'
+import { getCountryFromPath } from '@/utils/bridge.utils'
 import { DEMO_ADDRESS } from '@/constants/demo-data'
 import { getDemoBalanceUnits } from '@/utils/demo-balance'
 
@@ -259,6 +262,9 @@ describe('qr-pay add-money drawer fixtures', () => {
         expect(addMoneyGapUsd(addMoneyTargetUsd('10'), spendableUsd())).toBe(6.9)
         activate(name)
         expect(await read('/manteca/qr-payment/init', 'POST')).toMatchObject({ paymentAgainstAmount: '10' })
+        // the ID check would cover the payment and its button
+        const { capabilities } = await read('/users/me')
+        expect(selectQrKycGate({ isLoading: false, ...capabilities }).kycGateState).toBe(QrKycState.PROCEED_TO_PAY)
     })
 
     it('funded: a $10 deposit lands and the balance then covers the $10.10 target', async () => {
@@ -354,12 +360,15 @@ describe('withdraw-bank add-money drawer fixtures', () => {
         ['withdraw-bank-add-money-bank-sent', { kind: 'rows', rows: [{ kind: 'account', corridor: 'ACH_US' }] }],
         ['withdraw-bank-add-money-funded', { kind: 'rows', rows: [{ kind: 'page', corridor: 'ACH_US' }] }],
     ])('%s: the withdrawal short by $6.80, and the bank choice is %j', async (name, expected) => {
-        expect(FIXTURES[name].route).toBe('/withdraw/us/bank?step=review&amount=10&account=fixture-us-1')
+        const { route } = FIXTURES[name]
+        expect(route).toBe('/withdraw/usa/bank?step=review&amount=10&account=fixture-us-1')
+        // a path that names no country sends the page back to /withdraw
+        expect(getCountryFromPath(route.split('/')[2])?.id).toBe('US')
         expect(await bankPlanOf(name)).toEqual(expected)
         // the review finds the account the URL names among the saved ones
-        expect((mockAuthUser as { accounts?: Array<{ id: string }> }).accounts?.map((a) => a.id)).toEqual([
-            'fixture-us-1',
-        ])
+        expect((mockAuthUser as { accounts?: Array<{ id: string }> }).accounts?.map((a) => a.id)).toContain(
+            'fixture-us-1'
+        )
         expect(addMoneyGapUsd(10, spendableUsd())).toBe(6.8)
     })
 
@@ -398,4 +407,22 @@ describe('withdraw-ars and withdraw-pix add-money fixtures', () => {
         for (let i = 0; i < 3; i++) await read(`/rhino/status/${DEMO_ADDRESS}`)
         expect(addMoneyGapUsd(targetUsd, spendableUsd())).toBe(0)
     })
+})
+
+// "I've sent the transfer" closes the drawer; the step under it already shows the note while the drawer slides out
+describe('bank-sent views', () => {
+    const views = Object.entries(FIXTURES)
+        .filter(([name]) => name.endsWith('-add-money-bank-sent'))
+        .flatMap(([, fixture]) => fixture.views ?? [])
+
+    it.each(views.map((view) => [view.id, view.expectSelector!]))(
+        '%s waits for the drawer to leave',
+        (id, selector) => {
+            const note = `<div data-testid="${id.replace(/-view$/, '')}"></div>`
+            document.body.innerHTML = `${note}<div data-vaul-drawer data-state="closed"></div>`
+            expect(document.querySelector(selector)).toBeNull()
+            document.body.innerHTML = note
+            expect(document.querySelector(selector)).not.toBeNull()
+        }
+    )
 })

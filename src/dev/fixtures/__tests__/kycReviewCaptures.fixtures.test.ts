@@ -99,33 +99,30 @@ describe('KYC review screen captures', () => {
             expect(SCREENS.some((screen) => screen.fixture === `paperwork-verification-${suffix}`)).toBe(true)
     })
 
+    // both accounts open on arrival (TASK-25059, TASK-25694): only missing answers wait for a tap
     it.each([
-        ['bank', 'EUR', true],
-        // ARS Add money starts the peso account on arrival, so there is nothing to tap (TASK-25059)
-        ['local', 'ARS', false],
-    ])(
-        'shows %s consent untapped, passes an account already on, and taps for every other answer when it asks',
-        (feature, currency, asks) => {
-            const tap = [{ clickSelector: '[data-testid="kyc-activation-continue"]' }]
-            for (const state of [
-                'ready',
-                'on',
-                'setting-up',
-                'pending',
-                'action-required',
-                'refused',
-                'failed',
-                'questions-missing',
-            ]) {
-                const id = `feature-activation-${feature}-${state}`
-                const report = response(id, 'GET /users/me').capabilities.features[feature]
-                const expected = state === 'on' ? 'on' : 'ready'
-                expect(report.state).toBe(expected)
-                expect(report.accounts[currency].state).toBe(expected)
-                expect(SCREENS.find((screen) => screen.fixture === id)?.actions).toEqual(
-                    !asks || state === 'ready' || state === 'on' ? undefined : tap
-                )
-            }
+        ['bank', 'EUR'],
+        ['local', 'ARS'],
+    ])('opens the %s account on arrival, and taps only when answers are missing', (feature, currency) => {
+        const tap = [{ clickSelector: '[data-testid="kyc-activation-continue"]' }]
+        for (const state of [
+            'ready',
+            'on',
+            'setting-up',
+            'pending',
+            'action-required',
+            'refused',
+            'failed',
+            'questions-missing',
+        ]) {
+            const id = `feature-activation-${feature}-${state}`
+            const report = response(id, 'GET /users/me').capabilities.features[feature]
+            const expected = state === 'on' ? 'on' : 'ready'
+            expect(report.state).toBe(expected)
+            expect(report.accounts[currency].state).toBe(expected)
+            expect(SCREENS.find((screen) => screen.fixture === id)?.actions).toEqual(
+                state === 'questions-missing' ? tap : undefined
+            )
         }
-    )
+    })
 })
