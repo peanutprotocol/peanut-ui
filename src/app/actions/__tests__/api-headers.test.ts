@@ -33,6 +33,8 @@ jest.mock('@/utils/capacitor', () => ({
 }))
 
 jest.mock('@/services/step-up', () => ({
+    STEP_UP_HEADER: 'x-step-up-token',
+    requestWithStepUp: jest.fn((send: (proof: string) => Promise<Response>) => send('fresh-proof')),
     withStepUpHeader: jest.fn(async (headers: Record<string, string>) => ({
         ...headers,
         'x-step-up-token': 'fresh-proof',
