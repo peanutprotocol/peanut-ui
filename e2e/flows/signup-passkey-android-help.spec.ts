@@ -4,7 +4,7 @@
  * WHAT THIS PROVES
  * - Each new screen renders from its dev surface with the catalog copy: the second-cancel help, the two timeout
  *   screens (sheet hung, left the app) and the two pre-check screens (no screen lock, no password manager).
- * - The buttons each screen offers, in order: Try again (+ support line), or Open settings then Try again.
+ * - The buttons each screen offers, in order: Try again, or Open settings then Try again; the support line on all.
  *
  * WHAT IT DOES NOT PROVE
  * - That a phone reaches these states. The Android plugin, its cancel messages, the timer's outcome and the
@@ -107,11 +107,19 @@ test.describe('03 Passkey — Android help screens', () => {
                 await expect(page.getByTestId('passkey-open-settings')).toBeEnabled()
             } else {
                 await expect(buttons).toHaveText([retry])
-                await expect(page.getByRole('link', { name: supportLink })).toHaveAttribute(
-                    'href',
-                    'https://peanut.me/support'
-                )
             }
+            await expect(page.getByRole('link', { name: supportLink })).toHaveAttribute(
+                'href',
+                'https://peanut.me/support'
+            )
+            // The button's hard shadow takes 4 px of the gap, so less than 12 reads as touching (release 174).
+            const gaps = await footer(page).evaluate((root) => {
+                const boxes = [...root.querySelectorAll('button, a')].map((el) => el.getBoundingClientRect())
+                const between = boxes.slice(1).map((box, i) => box.top - boxes[i].bottom)
+                return { between: Math.min(...between), edge: innerHeight - boxes[boxes.length - 1].bottom }
+            })
+            expect(gaps.between, 'space between the actions').toBeGreaterThanOrEqual(11.5)
+            expect(gaps.edge, 'space under the support link').toBeGreaterThanOrEqual(12)
             // A help screen never shows dev's drawer on top.
             await expect(page.getByRole('dialog')).toHaveCount(0)
         })

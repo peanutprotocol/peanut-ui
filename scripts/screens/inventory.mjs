@@ -8,7 +8,8 @@ const ROUTE_EXCLUSIONS = new Map([
     ],
     ['/qr', 'Routing alias for QR scanner and claim destinations; those destination screens are catalogued separately'],
     ['/points', 'Routing alias for the Rewards destination, which is catalogued separately'],
-    ['/points/invites', 'Routing alias for the Rewards invites destination, which is catalogued separately'],
+    ['/points/invites', 'Routing alias for the Rewards destination, which is catalogued separately'],
+    ['/rewards/invites', 'Routing alias for the Rewards destination, which is catalogued separately'],
     ['/card-payment', 'Routing alias for the card payment destination, which is catalogued separately'],
     ['/request/pay', 'Routing alias for the request payment destination, which is catalogued separately'],
     ['/pay/[...recipient]', 'Routing alias for the send destination, which is catalogued separately'],
@@ -53,6 +54,7 @@ const STAR_LP_ROUTES = new Set([
     '/self-custody',
     '/tools/argentina-tourist-payment-calculator',
     '/tools/brazil-pix-tourist-calculator',
+    '/tools/freelancer-usd-salary-calculator',
 ])
 
 // Reviewed v1 boundaries. Product routes without a scenario stay visible as gaps.

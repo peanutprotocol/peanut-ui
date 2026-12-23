@@ -8,6 +8,7 @@ import { PAYMENT_METHOD_SLUGS } from '@/data/seo/payment-methods'
 import { FULL_SITE_LOCALES, SUPPORTED_LOCALES } from '@/i18n/types'
 import { listContentTopics } from '@/lib/content-topics'
 import { isPermanentRedirectPath } from '@/lib/seo/redirects'
+import { LOCALIZED_TOOL_LOCALES, TOOL_SLUGS, toolPath } from '@/lib/seo/tools'
 import { STAR_LP_ROUTES } from '@/components/Marketing/StarLp/starLp.consts'
 import { MERCHANT_SLUGS } from '@/data/merchants'
 import {
@@ -59,8 +60,18 @@ export function getIndexablePages(): IndexablePage[] {
 
         // Public pages
         { path: '/careers', priority: 0.7, changeFrequency: 'monthly' },
-        { path: '/tools/argentina-tourist-payment-calculator', priority: 0.8, changeFrequency: 'weekly' },
-        { path: '/tools/brazil-pix-tourist-calculator', priority: 0.8, changeFrequency: 'weekly' },
+        ...TOOL_SLUGS.map((slug) => ({
+            path: toolPath(slug, 'en'),
+            priority: 0.8,
+            changeFrequency: 'weekly' as const,
+        })),
+        ...LOCALIZED_TOOL_LOCALES.flatMap((locale) =>
+            TOOL_SLUGS.map((slug) => ({
+                path: toolPath(slug, locale),
+                priority: 0.72,
+                changeFrequency: 'weekly' as const,
+            }))
+        ),
         ...Object.values(STAR_LP_ROUTES).map((path) => ({
             path,
             priority: 0.8,

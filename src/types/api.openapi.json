@@ -7,6 +7,7 @@
 					"WITHDRAWAL_COOLDOWN_ACTIVE",
 					"WITHDRAWAL_SIGNATURE_COOLDOWN",
 					"WITHDRAWAL_SIGNATURE_EXPIRED",
+					"WITHDRAWAL_SIGNATURE_REJECTED",
 					"WITHDRAWAL_SUBMISSION_FAILED",
 					"WITHDRAWAL_PENDING_CONFIRMATION",
 					"STALE_CARD_APPROVAL",
@@ -40,6 +41,9 @@
 					"MANTECA_ACCOUNT_REJECTED",
 					"MANTECA_TEMPORARILY_UNAVAILABLE",
 					"MANTECA_FUND_ORIGIN_REQUIRED",
+					"MANTECA_WITHDRAW_REFUSED_CURRENCY",
+					"MANTECA_WITHDRAW_REFUSED_TAX_ID",
+					"MANTECA_WITHDRAW_REFUSED",
 					"PROVIDER_REJECTED",
 					"MANTECA_SOURCE_OVER_MONTHLY_CAP",
 					"MANTECA_MERCHANT_VOLUME_NEAR_CAP",
@@ -4971,6 +4975,68 @@
 												"type": "string"
 											},
 											"type": "array"
+										},
+										"emergencyGate": {
+											"properties": {
+												"active": {
+													"const": true,
+													"type": "boolean"
+												},
+												"body": {
+													"type": "string"
+												},
+												"ctaLabel": {
+													"type": "string"
+												},
+												"ctaUrl": {
+													"type": "string"
+												},
+												"mode": {
+													"anyOf": [
+														{
+															"const": "freeze",
+															"type": "string"
+														},
+														{
+															"const": "store_update",
+															"type": "string"
+														},
+														{
+															"const": "ota_now",
+															"type": "string"
+														}
+													]
+												},
+												"platforms": {
+													"items": {
+														"anyOf": [
+															{
+																"const": "ios",
+																"type": "string"
+															},
+															{
+																"const": "android",
+																"type": "string"
+															},
+															{
+																"const": "web",
+																"type": "string"
+															}
+														]
+													},
+													"type": "array"
+												},
+												"title": {
+													"type": "string"
+												}
+											},
+											"required": [
+												"active",
+												"mode",
+												"title",
+												"body"
+											],
+											"type": "object"
 										},
 										"enableFullMaintenance": {
 											"type": "boolean"
@@ -34153,6 +34219,12 @@
 														{
 															"enum": [
 																"EMAIL_ON_DORMANT_ACCOUNT"
+															],
+															"type": "string"
+														},
+														{
+															"enum": [
+																"EMAIL_ON_DELETED_ACCOUNT"
 															],
 															"type": "string"
 														}

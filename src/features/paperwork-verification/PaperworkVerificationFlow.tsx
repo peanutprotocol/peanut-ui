@@ -277,7 +277,7 @@ async function readIdentityStatus(): Promise<SumsubKycStatus | undefined> {
 /**
  * /verify: the Smart Paperwork Verification identity check. Peanut asks the questions the
  * signup features need (each Continue writes them to Sumsub), then the
- * midpoint picks the ID, then Sumsub takes the photos and the selfie. The
+ * ID picker selects the ID, then Sumsub takes the photos and the selfie. The
  * server is the source of truth for every answer and for where to resume.
  */
 export function PaperworkVerificationFlow(props: CandidateProps = {}) {
@@ -477,7 +477,7 @@ function PaperworkVerificationAccount({
                 }}
             >
                 {state.kind === 'loading' ? (
-                    <VerifyLoading onBack={exit} />
+                    <VerifyLoading onBack={exit} variant={candidate ? 'steps' : 'start'} />
                 ) : (
                     <LoadFailed
                         updating={state.updating}
@@ -1093,7 +1093,7 @@ function PaperworkVerificationSteps({
             attemptId = fresh?.attemptId ?? null
         }
         if (!attemptId) {
-            setIdError(t('midpoint.failed'))
+            setIdError(t('idPicker.failed'))
             return
         }
         const outcome = await identity.open(attemptId, document, candidate ? session.current : undefined)
@@ -1121,9 +1121,9 @@ function PaperworkVerificationSteps({
             if (outcome.message) setIdError(outcome.message)
             void stepper.goTo('id')
         }
-        if (outcome.kind === 'document-not-allowed') backToDocuments(outcome.message ?? t('midpoint.failed'))
+        if (outcome.kind === 'document-not-allowed') backToDocuments(outcome.message ?? t('idPicker.failed'))
         if (outcome.kind === 'complete') void reload()
-        if (outcome.kind === 'failed') setIdError(outcome.message ?? t('midpoint.failed'))
+        if (outcome.kind === 'failed') setIdError(outcome.message ?? t('idPicker.failed'))
         if (outcome.kind === 'questions-missing') {
             setDocumentRequired(false)
             setStatus('NOT_STARTED')

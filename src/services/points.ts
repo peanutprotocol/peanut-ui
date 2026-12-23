@@ -377,10 +377,6 @@ export const pointsApi = {
         })
     },
 
-    getUserInvitesGraph: async (): Promise<InvitesGraphResponse> => {
-        return fetchInvitesGraph('/invites/user-graph')
-    },
-
     getCashStatus: async (): Promise<{
         success: boolean
         data: {

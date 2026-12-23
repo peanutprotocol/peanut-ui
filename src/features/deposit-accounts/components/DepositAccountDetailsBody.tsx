@@ -114,6 +114,9 @@ export function DepositAccountDetailsBody({
                                     <DepositFeeLine rail={rail} />
                                 </p>
                                 <p className="text-body-xs text-foreground-secondary">{arrivalDetail(rail.corridor)}</p>
+                                {rail.currency === 'USD' && (
+                                    <p className="text-body-xs text-foreground-secondary">{t('details.achPushOnly')}</p>
+                                )}
                             </Accordion.Content>
                         </Accordion.Item>
                     </Accordion>

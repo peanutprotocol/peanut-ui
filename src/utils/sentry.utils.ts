@@ -129,6 +129,7 @@ const BODY_SENSITIVE_URLS: RegExp[] = [
     /\/kyc\/(?:start|submit|update)/,
     /\/bridge\/customers/,
     /\/manteca\/(?:user|widgets)/,
+    /\/users\/manteca\/limit-increase(?:[/?]|$)/,
     /\/sumsub\/(?:applicant|token)/,
 ]
 
@@ -210,10 +211,12 @@ const SENSITIVE_KEYS = new Set([
     'idnumber',
     'nationalid',
     'nationalidnumber',
-    // Manteca (Spanish)
+    // Manteca (Spanish + proof-of-funds review notes)
     'documento',
     'numerodocumento',
     'numerodedocumento',
+    'usercomment',
+    'rejectioncomment',
     // Bank account numbers
     'iban',
     'swift',

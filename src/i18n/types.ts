@@ -197,6 +197,7 @@ export interface Translations {
     footerStatus: string
     footerArgentinaQrCalculator: string
     footerBrazilPixCalculator: string
+    footerFreelancerSalaryCalculator: string
     footerGoogleFavorites: string
     footerCareers: string
     footerTeaserLabel: string
@@ -352,4 +353,25 @@ export interface Translations {
     filterCompare: string
     noContentResults: string
     backTo: string // "Back to {name}"
+
+    // App walkthrough (real screens in MDX content)
+    walkthroughTitle: string
+    walkthroughNote: string
+    walkthroughNoteRates: string // "… {date} …"
+    walkthroughNotePix: string
+    walkthroughQrScan: string
+    walkthroughQrReview: string
+    walkthroughQrReceipt: string
+    walkthroughBankChoose: string
+    walkthroughBankShare: string
+    walkthroughBankReceive: string
+    walkthroughAltQrArgentinaScan: string
+    walkthroughAltQrArgentinaReview: string
+    walkthroughAltQrArgentinaReceipt: string
+    walkthroughAltPixScan: string
+    walkthroughAltPixReview: string
+    walkthroughAltPixReceipt: string
+    walkthroughAltBankChoose: string
+    walkthroughAltBankShare: string
+    walkthroughAltBankReceive: string
 }

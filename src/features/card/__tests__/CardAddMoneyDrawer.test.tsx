@@ -8,6 +8,7 @@ import { DEPOSIT_RAIL_ORDER } from '@/features/deposit-accounts/rails'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import type { GateState } from '@/utils/capability-gate'
 import type { AddMoneyPickerMethod } from '@/features/add-money/addMoneyMethods'
+import { isCapacitor } from '@/utils/capacitor'
 import { readStoredValue, writeStoredValue } from '@/utils/safe-storage'
 import { CardAcquisitionScreen } from '../components/CardAcquisitionScreen'
 import { cardOpenBankKey } from '../cardAddMoney'
@@ -16,6 +17,10 @@ const mockCapture = jest.fn()
 jest.mock('posthog-js', () => ({
     __esModule: true,
     default: { capture: (...args: unknown[]) => mockCapture(...args) },
+}))
+jest.mock('@/utils/capacitor', () => ({
+    ...jest.requireActual('@/utils/capacitor'),
+    isCapacitor: jest.fn(),
 }))
 const mockPush = jest.fn()
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush, replace: jest.fn() }) }))
@@ -160,6 +165,7 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+    jest.mocked(isCapacitor).mockReturnValue(false)
     mockLive = 2.5
     mockLiveFails = false
     mockWalletAddress = '0xwallet'
@@ -299,11 +305,42 @@ describe('funding step', () => {
 describe('"Add money" before the $10 step', () => {
     const tappedAddMoney = () => writeStoredValue(cardOpenBankKey(props.userId), '1', 'sessionStorage')
 
-    it('opens the one held account details from the milestone tap, reported once', () => {
+    it.each([
+        ['pix_br', '/add-money/pix?'],
+        ['bank_transfer_ar', '/add-money?country=argentina&view=manteca&step=inputAmount&amount=7.50&currency=USD&'],
+        ['faster_payments_gb', '/add-money?country=united-kingdom&view=bank&'],
+        ['sepa_eu', '/add-money?country=germany&view=bank&'],
+        ['ach_us', '/add-money?country=usa&view=bank&amount=7.50&'],
+        ['automatic Pix shortcut', '/add-money/pix?'],
+    ])('commits the funding URL before navigating to the native %s page', async (rail, href) => {
+        jest.mocked(isCapacitor).mockReturnValue(true)
+        const shortcut = rail === 'automatic Pix shortcut'
+        readiness = {
+            ...readiness,
+            ready: { ...noneReady, transfer: shortcut ? [] : ['USD', 'EUR', 'GBP'] },
+            pickerMethods: shortcut ? ['pix', 'bank', 'crypto'] : ['pix', 'ars', 'bank', 'crypto'],
+        }
+        const { urlUpdates } = renderFunding({}, '?card_step=available')
+        let origin: string | undefined
+        mockPush.mockImplementationOnce(() => {
+            origin = urlUpdates.at(-1)?.queryString
+        })
+        fireEvent.click(screen.getByText('addFunds'))
+        if (!shortcut) {
+            // Tap as soon as the row exists. Always awaiting findBy would let a pending history write win.
+            const row = `card-add-money-rail-${rail}`
+            fireEvent.click(screen.queryByTestId(row) ?? (await screen.findByTestId(row)))
+        }
+        await waitFor(() => expect(mockPush).toHaveBeenCalledTimes(1))
+        expect(origin).toBe('?card_step=funding')
+        expect(mockPush).toHaveBeenCalledWith(`${href}returnTo=%2Fcard%3Fcard_step%3Dfunding`)
+    })
+
+    it('opens the one held account details from the milestone tap, reported once', async () => {
         readiness = { ...readiness, ready: { ...noneReady, account: ['USD'] } }
         renderFunding({}, '?card_step=available')
         fireEvent.click(screen.getByText('addFunds'))
-        expect(within(drawer()).getByTestId('card-add-money-bank-details')).toHaveTextContent('900123456789')
+        expect(await screen.findByTestId('card-add-money-bank-details')).toHaveTextContent('900123456789')
         expect(mockCapture.mock.calls.filter(([name]) => name === ANALYTICS_EVENTS.CARD_GATE_ADD_FUNDS_TAPPED)).toEqual(
             [[ANALYTICS_EVENTS.CARD_GATE_ADD_FUNDS_TAPPED, { step: 'available', funded: false, method: null }]]
         )

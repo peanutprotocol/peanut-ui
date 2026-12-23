@@ -16,10 +16,14 @@ jest.mock('@/hooks/useSumsubActionFlow', () => ({
     useSumsubActionFlow: () => ({ showWrapper: false, isLoading: false, handleInitiate: jest.fn() }),
 }))
 jest.mock('@/hooks/useLimits', () => ({ useLimits: () => ({ mantecaLimits: null, refetch: jest.fn() }) }))
+jest.mock('@/features/verification/verificationDrawerParams', () => ({
+    useVerificationDrawer: () => ({ openLimitIncrease: jest.fn() }),
+}))
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
     useLimitsValidation: () => ({ isBlocking: false, currency: 'BRL' }),
 }))
 jest.mock('@/features/limits/utils', () => ({
+    overLimitAction: jest.requireActual('@/features/limits/utils').overLimitAction,
     getLimitsWarningCardProps: () => null,
     isBrUserEligibleForLimitIncrease: () => false,
 }))

@@ -1,3 +1,4 @@
+import { PEANUT_API_URL } from '@/constants/general.consts'
 import { generateMetadata } from '../page'
 
 // the network edges only: the invite lookup and the inviter's public profile
@@ -11,7 +12,11 @@ jest.mock('@/lib/hosting/get-origin', () => ({ __esModule: true, default: async 
 jest.mock('@/components/Invites/InvitesPage', () => ({ __esModule: true, default: () => null }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
-const betaTester = { code: 'BETA_TESTER', name: 'Beta Tester', iconUrl: '/badges/beta_tester.svg' }
+const betaTester = {
+    code: 'BETA_TESTER',
+    name: 'Beta Tester',
+    iconUrl: `${PEANUT_API_URL}/badges/art/beta_tester.09487e5b3f85.svg`,
+}
 
 async function metadataFor(search: Record<string, string>) {
     const metadata = await generateMetadata({
@@ -46,7 +51,7 @@ describe('invite link preview (TASK-25435)', () => {
         ['an unknown code', 'not_a_badge', [betaTester]],
         ['a hidden badge (the api leaves it out of the profile)', 'shhhhh', [betaTester]],
         ['an ended badge', 'beta_tester', [{ ...betaTester, isActive: false }]],
-        ['a badge with no preview art', 'future_badge', [{ ...betaTester, code: 'FUTURE_BADGE' }]],
+        ['a badge with no preview art', 'future_badge', [{ ...betaTester, code: 'FUTURE_BADGE', iconUrl: null }]],
         ['a prototype key', 'constructor', [betaTester]],
     ])("keeps today's preview for %s", async (_case, badge, badges) => {
         mockGetByUsername.mockResolvedValue({ username: 'konrad', badges })
@@ -64,6 +69,28 @@ describe('invite link preview (TASK-25435)', () => {
         const preview = await metadataFor({ code: 'konrad', badge: 'beta_tester' })
 
         expect(preview.title).toBe('konrad invited you to join Peanut')
+    })
+
+    it('names nobody for the company code and keeps the default image', async () => {
+        mockValidateInviteCode.mockResolvedValue({
+            data: {
+                success: true,
+                onboardingResolved: true,
+                attributionResolved: true,
+                username: 'squirrel',
+                isSystemInvite: true,
+            },
+        })
+
+        const metadata = await generateMetadata({
+            params: Promise.resolve({}),
+            searchParams: Promise.resolve({ code: 'SQUIRRELINVITESYOU' }),
+        })
+
+        expect(metadata.title).toBe('Get the Peanut app')
+        expect(metadata.description).toMatch(/^Join Peanut/)
+        expect(JSON.stringify(metadata)).not.toMatch(/squirrel/i)
+        expect(metadata.openGraph?.images).toEqual([expect.objectContaining({ url: '/metadata-img.png' })])
     })
 
     it('never looks up a profile for a plain invite', async () => {

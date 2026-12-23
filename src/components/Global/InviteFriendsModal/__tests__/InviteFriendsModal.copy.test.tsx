@@ -18,24 +18,13 @@ jest.mock('@/components/Global/ActionModal', () => ({
     ),
 }))
 jest.mock('@/components/Global/ShareButton', () => ({ __esModule: true, default: () => null }))
-// true only once the api has put the user on the old rewards
-let mockOldPromise = true
-jest.mock('@/features/rewards/v3/useRewardsV3Screen', () => ({ useOldRewardsPromise: () => mockOldPromise }))
 
 const copy = en.global.inviteFriendsModal
 
 describe('InviteFriendsModal description without the offer', () => {
-    it('says what the v3 rewards screen says, and the same until the api answers: no reward per friend payment', () => {
-        mockOldPromise = false
+    it('uses neutral copy with no reward promise per friend payment', () => {
         renderWithIntl(<InviteFriendsModal visible onClose={jest.fn()} username="satoshi" />)
 
         expect(screen.getByTestId('invite-modal-description')).toHaveTextContent(copy.descriptionNoRewards)
-    })
-
-    it('keeps the legacy line while the legacy rewards screen is live', () => {
-        mockOldPromise = true
-        renderWithIntl(<InviteFriendsModal visible onClose={jest.fn()} username="satoshi" />)
-
-        expect(screen.getByTestId('invite-modal-description')).toHaveTextContent(copy.description)
     })
 })

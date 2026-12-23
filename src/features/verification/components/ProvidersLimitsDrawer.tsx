@@ -1,16 +1,15 @@
 'use client'
 
-import { Button } from '@/components/0_Bruddle/Button'
 import { DataRow } from '@/components/0_Bruddle/DataRow'
-import { Section } from '@/components/0_Bruddle/Section'
 import Card from '@/components/Global/Card'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import { ProviderHelp } from '@/components/Provider/ProviderHelp'
 import { PROVIDERS } from '@/constants/providers.consts'
-import ProviderLimitCard from '@/features/limits/components/ProviderLimitCard'
+import ProviderLimitsSection from '@/features/limits/components/ProviderLimitsSection'
 import { providerLimits } from '@/features/limits/providerLimits'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useLimits } from '@/hooks/useLimits'
+import type { MantecaLimitIncreaseGeo } from '@/services/manteca-limit-increase'
 import type { ProviderId } from '@/types/provider.types'
 import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
@@ -26,6 +25,7 @@ export function ProvidersLimitsDrawer({
     accountsProvider,
     transferProviders,
     mantecaHelp,
+    onRequestHigherLimit,
 }: {
     open: boolean
     onClose: () => void
@@ -34,16 +34,16 @@ export function ProvidersLimitsDrawer({
     transferProviders: ProviderId[]
     /**
      * added to the info drawer of the Manteca entity (ARS or BRL) whose rail hit its monthly limit: the
-     * "Verify income" nudge (Aleks, 30 Nov 2026)
+     * "Increase limits" nudge (Aleks, 30 Nov 2026)
      */
     mantecaHelp?: { providerId: ProviderId | null; content: ReactNode; hasAction: boolean; onSheetChange?: () => void }
+    onRequestHigherLimit?: (geo: MantecaLimitIncreaseGeo) => void
 }) {
     const t = useTranslations('verification.drawers')
-    const tCommon = useTranslations('common')
     const { limits } = useLimits({ enabled: open })
     const { capabilities } = useCapabilities()
     // The Manteca entity at its monthly limit may serve none of the rows above: a resident of Brazil reads
-    // Avenia on BRL. It then gets a row of its own, under its limit, so "Verify income" has a place.
+    // Avenia on BRL. It then gets a row of its own, under its limit, so "Increase limits" has a place.
     const capProvider = mantecaHelp?.providerId
     const capRow =
         capProvider && capProvider !== accountsProvider && !transferProviders.includes(capProvider)
@@ -86,16 +86,11 @@ export function ProvidersLimitsDrawer({
                             />
                         ))}
                     </Card>
-                    {boxes.length > 0 && (
-                        <Section title={t('limits')}>
-                            {boxes.map((limit) => (
-                                <ProviderLimitCard key={`${limit.kind}-${limit.currency}`} limit={limit} />
-                            ))}
-                        </Section>
-                    )}
-                    <Button variant="primary" className="w-full" onClick={onClose}>
-                        {tCommon('gotIt')}
-                    </Button>
+                    <ProviderLimitsSection
+                        title={t('limits')}
+                        boxes={boxes}
+                        onRequestHigherLimit={onRequestHigherLimit}
+                    />
                 </div>
             </DrawerContent>
         </Drawer>

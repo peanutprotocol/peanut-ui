@@ -7,11 +7,8 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
-import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
-import { Callout } from '@/components/0_Bruddle/Callout'
 import NavHeader from '@/components/Global/NavHeader'
-import KycPrepChecklist from '@/components/Kyc/KycPrepChecklist'
-import { PeanutDoesntStoreAnyPersonalInformation } from '@/components/Kyc/PeanutDoesntStoreAnyPersonalInformation'
+import { HostedVerificationPrepScreen } from '@/components/Kyc/HostedVerificationPrepScreen'
 import { useHostedVerification } from '@/hooks/useHostedVerification'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSafeBack } from '@/hooks/useSafeBack'
@@ -59,9 +56,6 @@ const IDENTITY_ROUTE = BANK_ACCOUNT_HREF
 export const AdditionalVerificationView = (): React.JSX.Element => {
     const { track } = useKycControl('hosted-check', 'kyc_provider_request')
     const t = useTranslations('kyc.hostedPrep')
-    const tPrep = useTranslations('kyc.prep')
-    const tKyc = useTranslations('kyc')
-    const tCommon = useTranslations('common')
     const router = useRouter()
     const onBack = useSafeBack(IDENTITY_ROUTE)
     const handleBack = () => {
@@ -140,65 +134,19 @@ export const AdditionalVerificationView = (): React.JSX.Element => {
     }
 
     return (
-        <PageStack gap="6">
-            <NavHeader title={t('title')} onPrev={handleBack} />
-
-            <PageStack.Center>
-                {/* Bubble centered, prose not: the checklist right below is
-                    left-aligned, and a centered paragraph above it reads as a
-                    second column. */}
-                <Card className="gap-3 p-4">
-                    <IconBubble {...CONCEPT_ICONS.verification} size="l" className="self-center" />
-                    <p className="text-body-s text-foreground-secondary">
-                        {isSelfie ? t('descriptionSelfie') : isAdvisory ? t('descriptionAdvisory') : t('description')}
-                    </p>
-                    {/* The selfie replaces the proof of address: the only thing to have ready is the selfie. */}
-                    <KycPrepChecklist items={isSelfie ? ['selfie'] : undefined} />
-                    {isSelfie && (
-                        <p className="text-body-xs text-foreground-secondary" data-testid="hosted-selfie-return-hint">
-                            {t('selfieReturnHint')}
-                        </p>
-                    )}
-                    {/* Callout, not a bare <p>: it carries role="alert", so a
-                        screen reader hears the failure instead of leaving focus on
-                        a CTA that silently did nothing. */}
-                    {error && (
-                        <Callout priority="error" data-testid="hosted-start-error">
-                            {error}
-                        </Callout>
-                    )}
-                    {isSettling && (
-                        <Callout priority="info" data-testid="hosted-settling">
-                            {t('checking')}
-                        </Callout>
-                    )}
-                    {stillPendingAfterReturn && !isSettling && (
-                        <Callout priority="attention" data-testid="hosted-still-pending">
-                            {t('stillPending')}
-                        </Callout>
-                    )}
-                    <Button
-                        variant="primary"
-                        shadowSize="4"
-                        icon="check-circle"
-                        iconPosition="left"
-                        disabled={isStarting || isSettling}
-                        onClick={() => {
-                            track('continue', 'tap')
-                            void start()
-                        }}
-                    >
-                        {isStarting ? tCommon('loading') : isSelfie ? tKyc('continueVerification') : tPrep('startCta')}
-                    </Button>
-                </Card>
-            </PageStack.Center>
-
-            <PageStack.Footer>
-                <PeanutDoesntStoreAnyPersonalInformation
-                    className="w-full justify-center"
-                    onOpen={() => track('privacy_help', 'tap')}
-                />
-            </PageStack.Footer>
-        </PageStack>
+        <HostedVerificationPrepScreen
+            isSelfie={isSelfie}
+            isAdvisory={isAdvisory}
+            isStarting={isStarting}
+            isSettling={isSettling}
+            stillPendingAfterReturn={stillPendingAfterReturn}
+            error={error}
+            onBack={handleBack}
+            onStart={() => {
+                track('continue', 'tap')
+                void start()
+            }}
+            onPrivacyHelp={() => track('privacy_help', 'tap')}
+        />
     )
 }

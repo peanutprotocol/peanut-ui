@@ -366,7 +366,9 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
         renderFlow()
         expect(screen.getByTestId('verify-steps-loading')).toBeInTheDocument()
         expect(screen.getByTestId('verify-steps-continue')).toBeInTheDocument()
-        expect(screen.getByRole('heading', { name: 'ID check' })).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Verify your identity' })).toBeInTheDocument()
+        expect(screen.getByTestId('setup-redesign-verify-start')).toHaveAttribute('data-ground', 'pink')
+        expect(screen.getByTestId('verify-steps-loading').querySelectorAll('li')).toHaveLength(2)
         expect(screen.getByTestId('verify-steps-continue')).toBeDisabled()
         expect(screen.queryByText('loading')).not.toBeInTheDocument()
 
@@ -610,7 +612,7 @@ describe('PaperworkVerificationFlow: the steps overview', () => {
         expect(notice).toHaveTextContent('Everything else you picked stays available.')
     })
 
-    it('the last answer opens the document choice directly, with no midpoint, and Back returns to the last question', async () => {
+    it('the last answer opens the document choice directly, with no intermediate screen, and Back returns to the last question', async () => {
         mockSave
             .mockResolvedValueOnce({ kind: 'saved', next: 'tax' })
             .mockResolvedValueOnce({ kind: 'saved', next: null })

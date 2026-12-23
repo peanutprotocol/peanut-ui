@@ -65,8 +65,14 @@ const base: JourneyInputs = {
 }
 
 describe('buildJourneyState', () => {
-    test('native trailing-slash Home is Home', () => {
+    test('native trailing-slash Home is Home and /card or /card/* is card', () => {
         expect(buildJourneyState(base).route).toBe('home')
+        expect(buildJourneyState({ ...base, pathname: '/card' }).route).toBe('card')
+        expect(buildJourneyState({ ...base, pathname: '/card/' }).route).toBe('card')
+        expect(buildJourneyState({ ...base, pathname: '/card/add-to-wallet/' }).route).toBe('card')
+        expect(buildJourneyState({ ...base, pathname: '/card/pin' }).route).toBe('card')
+        expect(buildJourneyState({ ...base, pathname: '/card-recovery' }).route).toBe('other')
+        expect(buildJourneyState({ ...base, pathname: '/card-payment' }).route).toBe('other')
         expect(buildJourneyState({ ...base, pathname: '/profile' }).route).toBe('other')
     })
 
@@ -205,5 +211,24 @@ describe('summarizeHistory', () => {
         expect(
             summarizeHistory([entry('REQUEST_PAY', '2026-09-01T00:00:00Z', 'SENDER')]).hasReceivedRequestPayment
         ).toBeUndefined()
+    })
+})
+
+describe('myFriendOffer offerStopped gating', () => {
+    const offer = {
+        inviterHandle: 'kush',
+        spentUsd: 40,
+        targetUsd: 100,
+        rewardUsd: 10,
+        spendEndDate: '2027-02-06',
+        state: 'IN_PROGRESS' as const,
+        unlocksAt: null,
+    }
+
+    test('hides myFriendOffer when rewardsOfferStopped is true', () => {
+        expect(buildJourneyState({ ...base, myFriendOffer: offer, rewardsOfferStopped: false }).myFriendOffer).toEqual(
+            offer
+        )
+        expect(buildJourneyState({ ...base, myFriendOffer: offer, rewardsOfferStopped: true }).myFriendOffer).toBeNull()
     })
 })

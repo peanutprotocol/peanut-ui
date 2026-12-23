@@ -26,7 +26,7 @@ describe('screen catalogue', () => {
                 'qr-camera-permission',
                 '54-d-qrbottomdrawer',
                 'fixture-rewards',
-                'fixture-rewards-invites',
+                'fixture-rewards-v3-example',
                 'p22-card',
                 'p47-pay-request',
                 'p55-send-recipient',
@@ -61,7 +61,7 @@ describe('screen catalogue', () => {
                 '20-a-setupnotificationsmodal',
             ])
         )
-        expect(SCREENS.find(({ id }) => id === 'fixture-rewards-invites')?.flow).toBe('Rewards')
+        expect(SCREENS.find(({ id }) => id === 'fixture-rewards-v3-example')?.flow).toBe('Rewards')
     })
 
     it('sorts screens by their configured order; a flag variant shares the order of the screen it follows', () => {

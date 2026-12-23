@@ -5,6 +5,7 @@ import { isGoneMarketingPath } from '@/constants/gone-routes.consts'
 import { getTranslations, t } from '@/i18n'
 import { DEFAULT_LOCALE, type Locale, type Translations } from '@/i18n/types'
 import { resolveContentHref } from '@/lib/content'
+import { isToolLocale, toolPath } from '@/lib/seo/tools'
 import { countryIso2 } from '@/data/seo/country-display'
 import { localizedCountryName, ptBrFromPreposition } from '@/utils/country-name.utils'
 
@@ -156,6 +157,7 @@ export function SEOFooter({
         const key = LEARN_MORE_LABELS[entry.slug]
         return key ? i18n[key] : entry.name
     }
+    const toolLocale = isToolLocale(locale) ? locale : 'en'
 
     // pb-24 clears the fixed StickyMobileCTA, which only the landing
     // (home, /lp) renders — every other route keeps the plain py-8.
@@ -200,11 +202,14 @@ export function SEOFooter({
                         {/* Sits directly under Supported Networks, at the end of
                             the resource links and before the articles. */}
                         <FooterLink href={`/${locale}/status`}>{i18n.footerStatus}</FooterLink>
-                        <FooterLink href="/tools/argentina-tourist-payment-calculator">
+                        <FooterLink href={toolPath('argentina-tourist-payment-calculator', toolLocale)}>
                             {i18n.footerArgentinaQrCalculator}
                         </FooterLink>
-                        <FooterLink href="/tools/brazil-pix-tourist-calculator">
+                        <FooterLink href={toolPath('brazil-pix-tourist-calculator', toolLocale)}>
                             {i18n.footerBrazilPixCalculator}
+                        </FooterLink>
+                        <FooterLink href={toolPath('freelancer-usd-salary-calculator', toolLocale)}>
+                            {i18n.footerFreelancerSalaryCalculator}
                         </FooterLink>
                         <FooterLink href="https://www.google.com/preferences/favorites?q=peanut.me" external>
                             {i18n.footerGoogleFavorites}

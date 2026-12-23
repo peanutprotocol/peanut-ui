@@ -38,8 +38,9 @@ import { closeRefusedCorridors } from '@/features/deposit-accounts/reportClosure
 import type { FeatureReport, RailCapability } from '@/types/capabilities'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { pointsApi } from '@/services/points'
+import { REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
 import { inviteTriggerFact } from '@/features/rewards/v3/inviteTrigger'
-import { rewardsWaitingUsd } from '@/features/rewards/v3/rewardsView'
+import { rewardsOfferStopped, rewardsWaitingUsd } from '@/features/rewards/v3/rewardsView'
 import { rewardsQueryOptions } from '@/features/rewards/v3/useRewards'
 import { useRewardsV3ScreenFrom } from '@/features/rewards/v3/useRewardsV3Screen'
 import type { HistoryEntry } from '@/utils/history.utils'
@@ -53,7 +54,7 @@ import { POST_SIGNUP_ACTIONS } from '@/components/Global/PostSignupActionManager
 import { consentApi, type ConsentStatusResponse } from '@/services/consent'
 import { legalPolicyForSlug } from '@/constants/legal-policies'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
-import { isSameRoute } from '@/constants/routes'
+import { isCardRoute, isSameRoute } from '@/constants/routes'
 import { selectHomeTasks } from '@/utils/bridge-tasks.utils'
 import { getStoredRedirect, getUserPreferences } from '@/utils/general.utils'
 import { visibleHomeTasks } from './taskVisibility'
@@ -216,6 +217,7 @@ export interface JourneyInputs {
     cardNeedsSetup: boolean
     activeCardId: string | null
     cardSetupPath: JourneyState['card']['setupPath']
+    cardSkippedOnCardPage?: boolean
     cardNeedsFunding: JourneyState['card']['needsFunding']
     redirectDestination: string | undefined
     balanceUnits: bigint | undefined
@@ -240,6 +242,8 @@ export interface JourneyInputs {
     hasEmail: boolean
     hasFullName: boolean
     rewardsPendingUsd: number | undefined
+    myFriendOffer?: JourneyState['myFriendOffer']
+    rewardsOfferStopped?: boolean
     referralInviteTrigger?: JourneyState['referralInviteTrigger']
     serverLedger: unknown
     arrival: JourneyState['arrival']
@@ -267,7 +271,7 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
         userLoaded: input.userLoaded,
         isNative: input.isNative,
         deviceType: input.deviceType,
-        route: isSameRoute(input.pathname, '/home') ? 'home' : 'other',
+        route: isSameRoute(input.pathname, '/home') ? 'home' : isCardRoute(input.pathname) ? 'card' : 'other',
         consent,
         identity: input.identity,
         onboarding: input.onboarding,
@@ -281,6 +285,7 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
             activeCardId: input.activeCardId,
             setupPath: input.cardSetupPath,
             needsFunding: input.cardNeedsFunding,
+            skippedOnCardPage: input.cardSkippedOnCardPage,
         },
         postAuthRedirect: hasPostSignupRedirect(input.redirectDestination),
         postAuthRedirectDestination: hasPostSignupRedirect(input.redirectDestination)
@@ -319,6 +324,8 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
         hasEmail: input.hasEmail,
         hasFullName: input.hasFullName,
         rewardsPendingUsd: input.rewardsPendingUsd,
+        rewardsOfferStopped: input.rewardsOfferStopped ?? false,
+        myFriendOffer: input.rewardsOfferStopped ? null : (input.myFriendOffer ?? null),
         referralInviteTrigger: input.referralInviteTrigger,
         serverLedger: input.serverLedger,
         arrival: input.arrival,
@@ -329,9 +336,10 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
  * Composes the hooks the app already has into one plain object the manager
  * reads. Almost everything is `/users/me` and its two embedded read-models;
  * consent status is the one extra request, once per session per user. Off
- * Home only the terms prompt, banners and inline notices can show, so the data
- * only Home's asks read (card funding, history, deposit accounts, rewards, the
- * IP country) is fetched on Home only.
+ * Home only the terms prompt, card setup prompts (on `/card/*`), banners and
+ * inline notices can show, so Home-only data (history, deposit accounts,
+ * rewards, the IP country) stays Home-only, and card funding reads run on
+ * Home and `/card/*` only.
  */
 export function useJourneyState(): JourneyState {
     const { storeUpdatePrompt } = useOtaUpdate()
@@ -340,6 +348,8 @@ export function useJourneyState(): JourneyState {
     const pathname = usePathname()
     const isHomeRoute = isSameRoute(pathname, '/home')
     const onHome = isHomeRoute || isSameRoute(pathname, '/dev/attention')
+    const onCard = isCardRoute(pathname)
+    const cardFundingRoute = onHome || onCard
     const { identity, status, needsAction, isTerminalFailure, isRegionRestricted } = useIdentityVerification()
     const { identityVerified: isVerified } = useVerification()
     const {
@@ -356,7 +366,7 @@ export function useJourneyState(): JourneyState {
     const { overview, isLoading: overviewLoading } = useRainCardOverview()
     const activeCard = fact('activeCard', () => findActiveCard(overview), null)
     const hasActiveCard = activeCard?.status === 'ACTIVE'
-    const fundingAccess = useCardFundingAccess({ enabled: hasActiveCard && onHome })
+    const fundingAccess = useCardFundingAccess({ enabled: hasActiveCard && cardFundingRoute })
     const fundingInputs = { hasActiveCard, accessLoading: fundingAccess.isLoading, access: fundingAccess.access }
     // same key and request as useRainFunding, so FundingSetupPrompt and the verdict read one answer
     const fundingUserId = user?.user?.userId
@@ -364,7 +374,7 @@ export function useJourneyState(): JourneyState {
         queryKey: [RAIN_CARD_FUNDING_QUERY_KEY, fundingUserId],
         queryFn: () => rainApi.getCardFunding(),
         enabled:
-            onHome &&
+            cardFundingRoute &&
             fact('cardSetupPath', () => cardSetupPath(fundingInputs), 'none') === 'managed' &&
             !!fundingUserId,
         staleTime: 30_000,
@@ -407,7 +417,6 @@ export function useJourneyState(): JourneyState {
     const epoch = useJourneyEpoch()
     const depositAccountsEnabled = useDepositAccountsEnabled()
     const deposit = useAttentionDepositAccounts(userId, depositAccountsEnabled && onHome)
-    // same key as useRewardsFlow, so Rewards and the card read one answer
     const cashStatus = useQuery({
         queryKey: ['cashStatus', userId],
         queryFn: () => pointsApi.getCashStatus(),
@@ -615,6 +624,7 @@ export function useJourneyState(): JourneyState {
                     cardNeedsSetup: fact('cardNeedsSetup', () => cardNeedsSetup(overview), false),
                     activeCardId: fact('activeCard', () => findActiveCard(overview)?.id ?? null, null),
                     cardSetupPath: setupPath,
+                    cardSkippedOnCardPage: fundingHold.skippedOnCardPage,
                     cardNeedsFunding: needsFunding,
                     redirectDestination: fact('storedRedirect', () => getStoredRedirect()?.destination, undefined),
                     balanceUnits: balance,
@@ -649,6 +659,15 @@ export function useJourneyState(): JourneyState {
                         rewardsV3On,
                         cashStatus.isError ? 0 : cashStatus.data?.data?.rewards?.pendingUsd
                     ),
+                    rewardsOfferStopped: rewardsOfferStopped(
+                        rewardsV3.data?.offerStopped ?? false,
+                        REFERRAL_V3_OFFER_STOPPED
+                    ),
+                    myFriendOffer:
+                        rewardsV3On &&
+                        !rewardsOfferStopped(rewardsV3.data?.offerStopped ?? false, REFERRAL_V3_OFFER_STOPPED)
+                            ? (rewardsV3.data?.myFriendOffer ?? null)
+                            : null,
                     referralInviteTrigger,
                     serverLedger: user?.attention,
                     arrival: !arrivalChecked ? 'unknown' : arrival ? 'raised' : 'none',
@@ -680,6 +699,7 @@ export function useJourneyState(): JourneyState {
             overview,
             overviewLoading,
             setupPath,
+            fundingHold.skippedOnCardPage,
             needsFunding,
             balance,
             migrationOn,

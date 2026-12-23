@@ -7,6 +7,7 @@ import { useToast } from '@/components/0_Bruddle/Toast'
 import { updateUserById } from '@/app/actions/users'
 import { USER } from '@/constants/query.consts'
 import { useAuth } from '@/context/authContext'
+import { useAccountRestore } from '@/features/setup/useAccountRestore'
 import { reportEmailSaveFailure } from '@/features/setup/report-email-save-failure'
 import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
@@ -27,13 +28,14 @@ import {
  * What the field shows besides the value: a wrong address, one another account holds (`taken`), a failed save,
  * an account still loading.
  */
-export type EmailMode = 'edit' | 'invalid' | 'taken' | 'failed' | 'not-ready'
+export type EmailMode = 'edit' | 'invalid' | 'taken' | 'deleted' | 'failed' | 'not-ready'
 
 export type EmailState =
     | 'default'
     | 'filled'
     | 'invalid'
     | 'already-registered'
+    | 'deleted-account'
     | 'save-failed'
     | 'saving'
     | 'not-ready'
@@ -54,6 +56,9 @@ export function useEmailStep() {
     const [keepCurrentEmail, setKeepCurrentEmail] = useState(false)
     // "Log in to that account" opened the new sign-up itself: its passkey was picked, not the older account's
     const [sameAccount, setSameAccount] = useState(false)
+    // a log-in answers later: what the field shows by then decides, not what it showed at the tap
+    const modeRef = useRef(mode)
+    modeRef.current = mode
     const savingRef = useRef(false)
     const saveAttemptsRef = useRef(0)
     const { track, trackOnce, trackError } = useSignupControl()
@@ -61,9 +66,11 @@ export function useEmailStep() {
     const { handleLoginClick, isLoggingIn } = useLogin({ redirect: false })
     const toast = useToast()
     const tSetup = useTranslations('setup')
+    // the deleted account behind this email can come back for 30 days: its log-in brings the offer (TASK-26084)
+    const accountRestore = useAccountRestore({ surface: 'signup', logIn: logInRestored })
 
     const valid = isValidEmail(email.trim())
-    const canContinue = keepCurrentEmail || (valid && mode !== 'invalid' && mode !== 'taken')
+    const canContinue = keepCurrentEmail || (valid && mode !== 'invalid' && mode !== 'taken' && mode !== 'deleted')
     // A hint, not a gate: Continue keeps the address as typed.
     const suggestion = valid && mode === 'edit' && !keepCurrentEmail && !saving ? suggestEmailFix(email) : null
 
@@ -71,17 +78,19 @@ export function useEmailStep() {
         ? 'saving'
         : keepCurrentEmail
           ? 'kept-current'
-          : mode === 'taken'
-            ? 'already-registered'
-            : mode === 'failed'
-              ? 'save-failed'
-              : mode === 'invalid'
-                ? 'invalid'
-                : mode === 'not-ready'
-                  ? 'not-ready'
-                  : valid
-                    ? 'filled'
-                    : 'default'
+          : mode === 'deleted'
+            ? 'deleted-account'
+            : mode === 'taken'
+              ? 'already-registered'
+              : mode === 'failed'
+                ? 'save-failed'
+                : mode === 'invalid'
+                  ? 'invalid'
+                  : mode === 'not-ready'
+                    ? 'not-ready'
+                    : valid
+                      ? 'filled'
+                      : 'default'
 
     const change = (value: string) => {
         trackOnce('email', 'change')
@@ -90,6 +99,7 @@ export function useEmailStep() {
         setMode('edit')
         setKeepCurrentEmail(false)
         setSameAccount(false)
+        accountRestore.loginStarted()
     }
 
     const blur = () => {
@@ -105,12 +115,19 @@ export function useEmailStep() {
         change(suggestion)
     }
 
+    // The account is live again before its log-in: a cancelled passkey prompt leaves "Log in to that account".
+    function logInRestored() {
+        setMode('taken')
+        return logIn()
+    }
+
     // "Log in to that account": the passkey sheet; useLogin opens the account of the passkey picked.
     // Not scoped to the signed-in user: that is the new account, and the email belongs to an older one.
     // So the picker also offers the new account's passkey; picking it stays here with a line (Kush, 2026-11-18).
     const logIn = async () => {
         track('log_in', 'tap')
         setSameAccount(false)
+        accountRestore.loginStarted()
         try {
             const left = await handleLoginClick({ scopeToUser: false, stayIfUserId: user?.user.userId })
             if (!left) {
@@ -120,6 +137,12 @@ export function useEmailStep() {
         } catch (error) {
             if (getPasskeyErrorCode(error) === 'LOGIN_CANCELED') return
             trackError('log_in', getPasskeyErrorCode(error) ?? classifyPasskeyError(error).code)
+            // Only the email of a deleted account asks for this. From an active account's email the passkey picked
+            // belongs to another account, so nothing here may offer to restore it.
+            if (getPasskeyErrorCode(error) === 'ACCOUNT_DELETED' && modeRef.current === 'deleted') {
+                accountRestore.accountDeleted(error)
+                return
+            }
             const key = getPasskeyErrorSetupKey(error)
             toast.error(key ? tSetup(key) : tSetup('loginFailed'))
             if (!isAlreadyReported(error)) captureException(error)
@@ -162,6 +185,18 @@ export function useEmailStep() {
                 }))
                 if (result.error) {
                     const code = 'code' in result ? result.code : undefined
+                    // check deleted account before matching the legacy error text, since the api keeps
+                    // the same error string for safe deploy ordering
+                    if (code === 'EMAIL_ON_DELETED_ACCOUNT') {
+                        addBreadcrumb({
+                            category: 'signup',
+                            level: 'info',
+                            message: 'Sign-up email belongs to a deleted account',
+                        })
+                        setMode('deleted')
+                        trackError('email', 'deleted_account')
+                        return
+                    }
                     // Every holder is the taken state, a dormant one too: sign-up never finishes without a saved
                     // email (TASK-25379). EMAIL_IN_USE, or the text alone, is an older API that cannot tell holders apart.
                     const duplicate =
@@ -239,6 +274,7 @@ export function useEmailStep() {
         blur,
         acceptSuggestion,
         logIn,
+        accountRestore,
         sameAccount,
         isLoggingIn,
         save,

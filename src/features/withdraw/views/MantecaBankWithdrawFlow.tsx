@@ -38,7 +38,8 @@ import { useRainControllerRepair } from '@/hooks/wallet/useRainControllerRepair'
 import { useSignedSpendRecovery } from '@/hooks/wallet/useSignedSpendRecovery'
 import { useStaleSessionGuard } from '@/hooks/wallet/useStaleSessionGuard'
 import { SessionKeyGrantRequiredError } from '@/hooks/wallet/spendPreflight'
-import { friendlyError } from '@/utils/friendly-error.utils'
+import { friendlyError, type FriendlyErrorCode } from '@/utils/friendly-error.utils'
+import { isCeremonyTimeoutError } from '@/utils/webauthn.utils'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { resolveOfframpSpendRecipient } from '@/utils/manteca.utils'
 import { rainCentsToUsdcUnits, isAmountWithinBalance, parseUsdAmountToUnits } from '@/utils/balance.utils'
@@ -94,12 +95,16 @@ import {
 } from '@/constants/manteca.consts'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { TRANSACTIONS } from '@/constants/query.consts'
-import { useLimitsValidation } from '@/features/limits/hooks/useLimitsValidation'
+import { useLimitsValidation, type LimitCheckAmount } from '@/features/limits/hooks/useLimitsValidation'
+import { useMantecaLimitIncrease } from '@/hooks/useMantecaLimitIncrease'
+import { useVerificationDrawer } from '@/features/verification/verificationDrawerParams'
 import { MIN_MANTECA_WITHDRAW_AMOUNT } from '@/constants/payment.consts'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
-import { getLimitsWarningCardProps, isBrUserEligibleForLimitIncrease } from '@/features/limits/utils'
+import OverLimitButton from '@/features/limits/components/OverLimitButton'
+import { getLimitsWarningCardProps, isBrUserEligibleForLimitIncrease, overLimitAction } from '@/features/limits/utils'
+import { isPeriodLimitConstraint } from '@/features/limits/providerLimits'
 import { useSumsubActionFlow } from '@/hooks/useSumsubActionFlow'
 import { initiateIncreaseLimits } from '@/app/actions/increase-limits'
 import { SumsubKycWrapper } from '@/components/Kyc/SumsubKycWrapper'
@@ -118,6 +123,7 @@ import {
 import {
     classifyMantecaHistoryEntries,
     isAmbiguousMantecaSubmitResult,
+    refusedAfterFundingMessage,
     resolveMantecaReadDestination,
     type BookedMantecaWithdrawal,
 } from '@/features/withdraw/manteca-withdraw-recovery'
@@ -139,6 +145,21 @@ import { estimatedTargetUsd } from '@/features/add-money/drawer/addMoneyDrawerPl
 import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
 import { spendableBalanceOffer } from '@/features/withdraw/amount-validation'
 
+/**
+ * Passkey failures whose copy tells the user to try again. They end the signature, before
+ * anything is ordered or sent, so Withdraw stays enabled for the next try. A failure after the
+ * submit never carries these codes: it goes to recovery (MantecaWithdrawRecovery.tla).
+ */
+const RETRYABLE_PASSKEY_CODES: ReadonlySet<string> = new Set<FriendlyErrorCode>([
+    'passkeyNotCompleted',
+    'passkeyVerificationIncomplete',
+    'passkeyAssociationUnavailable',
+    'passkeyDeviceLocked',
+    'passkeyBiometryRequired',
+    'passkeySettling',
+    'passkeyStillOpen',
+])
+
 /** The order a signed withdrawal pays: the card preparation when it has one, else the price lock. */
 const withdrawalOrderId = (artifact: SignedSpendArtifact, priceLockCode: string) =>
     artifact.strategy === 'collateral-only'
@@ -146,6 +167,14 @@ const withdrawalOrderId = (artifact: SignedSpendArtifact, priceLockCode: string)
         : artifact.strategy === 'mixed'
           ? artifact.rainPreparationId
           : priceLockCode
+
+/** What a price lock moves, for the limits check: its USDC is what leaves, not a conversion of the bank amount. */
+const lockedAmounts = (lock: WithdrawPriceLock): LimitCheckAmount => ({
+    amount: lock.usdAmount,
+    localAmount: lock.fiatAmount,
+    exchangeRate: parseFloat(lock.price),
+    isUsdExact: true,
+})
 
 /** What leaves this device with a signed withdrawal, so recovery can look it up. */
 function withdrawalBroadcast(artifact: SignedSpendArtifact): SpendBroadcast {
@@ -168,22 +197,24 @@ async function readBookedWithdrawal(
     destination: string | null,
     showBooked: (booked: BookedMantecaWithdrawal) => void
 ): Promise<SendOrderRead> {
-    if (destination === null) return { state: 'settling' }
-    const query = new URLSearchParams({ from: new Date(send.startedAt).toISOString(), limit: '20' })
+    if (destination === null && !send.txHash) return { state: 'settling' }
+    const query = new URLSearchParams({ from: new Date(send.startedAt).toISOString(), limit: '100' })
     const response = await serverFetch(`/users/history?${query.toString()}`, { method: 'GET', cache: 'no-store' })
     if (!response.ok) throw new Error(`Failed to read the withdrawal: ${response.status}`)
     // a body that is not a history page throws like a failed read, so the send stays held (PEANUT-UI-V2T);
     // it threw before too, on `entries`, which keeps MantecaWithdrawRecovery.tla's ownHistory = "none"
     const page = parseHistoryPage(await response.json())
     if (!page) throw new Error('The withdrawal read has the wrong shape.')
-    return classifyMantecaHistoryEntries(page.entries, destination, showBooked)
+    return classifyMantecaHistoryEntries(page.entries, destination, showBooked, send.txHash)
 }
 
 /**
  * Where a withdrawal whose answer was lost stands. The backend submits it
  * before it creates the Manteca order, so the chain (the user op, read by the
  * recovery) or the card preparation says whether money moved, and the booked
- * order says whether it completed.
+ * order says whether it completed. A closed order alone never says that nothing
+ * moved: Manteca can refuse it after the money arrived. The hold then ends with
+ * the refund of that transfer.
  */
 async function readWithdrawal(
     send: PendingChargeSend,
@@ -191,11 +222,11 @@ async function readWithdrawal(
     showBooked: (booked: BookedMantecaWithdrawal) => void
 ): Promise<SendOrderRead> {
     const booked = await readBookedWithdrawal(send, destination, showBooked)
-    if (booked.state !== 'settling' || !send.backendBroadcast) return booked
+    if (!send.backendBroadcast || booked.state === 'completed' || booked.state === 'returned') return booked
     const preparation = await rainApi.getWithdrawalStatus(send.chargeId)
     if (preparation.state === 'failed' || preparation.state === 'cancelled') return { state: 'closed' }
     return preparation.state === 'completed' && preparation.txHash
-        ? { state: 'settling', txHash: preparation.txHash as `0x${string}` }
+        ? { state: booked.state, txHash: preparation.txHash as `0x${string}` }
         : { state: 'settling' }
 }
 
@@ -254,6 +285,20 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         request: WithdrawInitRequest
         usdAmount: string
     } | null>(null)
+    // A lock over the user's limits, and the request that minted it: the locked
+    // rate can take an amount over a cap that it fits at the indicative rate.
+    // Dropped and explained on the amount step the same way.
+    const [overLimitQuote, setOverLimitQuote] = useState<{
+        request: WithdrawInitRequest
+        lock: ReceivedLock<WithdrawPriceLock>
+    } | null>(null)
+    // An expired quote says nothing about today's rate, so the same amount may ask for a new one.
+    useEffect(() => {
+        const deadline = overLimitQuote?.lock.deadline
+        if (deadline === undefined) return
+        const timer = setTimeout(() => setOverLimitQuote(null), Math.max(0, deadline - Date.now()))
+        return () => clearTimeout(timer)
+    }, [overLimitQuote])
     // Neutral notice shown on review after a controller-rotation re-quote.
     const [quoteUpdatedNotice, setQuoteUpdatedNotice] = useState<string | null>(null)
     /** The replacement quote could not be minted: the review control retries the
@@ -484,13 +529,57 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         refetch: refetchCurrency,
     } = useCurrency(selectedCountry?.currency ?? null)
 
-    // validates withdrawal against user's limits
-    // currency comes from country config - hook normalizes it internally
+    // Clear stale price lock only when transitioning OUT of review back to amount/bank-details (R2-F31),
+    // including via browser back navigation — never when handleContinue sets priceLock right before
+    // stepper.goTo('review') finishes updating the URL step.
+    const prevWithdrawStepRef = useRef(step)
+    useEffect(() => {
+        const prevStep = prevWithdrawStepRef.current
+        prevWithdrawStepRef.current = step
+        if (prevStep === 'review' && (step === 'amount' || step === 'bank-details')) {
+            setPriceLock(null)
+            setWithdrawInitRequest(null)
+        }
+    }, [step])
+
+    // The lock request Continue would send for the amount on screen.
+    const requestOnScreen = useMemo(
+        () =>
+            usdAmount && currencyCode
+                ? mantecaWithdrawInitRequest({ usdAmount, currencyAmount, currency: currencyCode, amountEnteredIn })
+                : null,
+        [usdAmount, currencyAmount, currencyCode, amountEnteredIn]
+    )
+
+    // validates withdrawal against user's limits — use locked quote values ONLY while on review (R2-F31),
+    // or while the amount on screen is the one whose lock went over a limit,
+    // passing local amount + sell rate so USD per-tx caps and local-currency limits never mix units
+    const overLimitLock =
+        overLimitQuote && requestOnScreen && sameWithdrawInitRequest(overLimitQuote.request, requestOnScreen)
+            ? overLimitQuote.lock
+            : null
+    const checkedLock = step === 'review' ? priceLock : overLimitLock
     const limitsValidation = useLimitsValidation({
         flowType: 'offramp',
-        amount: usdAmount,
         currency: selectedCountry?.currency,
+        ...(checkedLock
+            ? lockedAmounts(checkedLock)
+            : {
+                  amount: usdAmount,
+                  localAmount: currencyAmount,
+                  exchangeRate: currencyPrice?.sell,
+                  isUsdExact: amountEnteredIn === 'usd',
+              }),
     })
+    const { validateAmount } = limitsValidation
+    const mantecaGeo = selectedCountry?.id === 'AR' ? 'AR' : selectedCountry?.id === 'BR' ? 'BR' : null
+    const inAppLimitIncrease = useMantecaLimitIncrease({
+        geo: mantecaGeo,
+        enabled: !!mantecaGeo && !limitsValidation.servedByAvenia,
+    })
+    const { openLimitIncrease } = useVerificationDrawer()
+    const [fundOriginBlockedGeo, setFundOriginBlockedGeo] = useState<'AR' | 'BR' | null>(null)
+    const tLimits = useTranslations('limits')
     // the card is the only thing that can replace the amount message, so the
     // message rule reads the same props the card is rendered from
     const limitsCardProps = getLimitsWarningCardProps({
@@ -535,9 +624,10 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         setCurrencyAmount: setSeededCurrencyAmount,
     })
 
-    // BR self-service limit increase flow
+    // BR self-service limit increase flow (scoped to BRL/USDT so dual-geo AR+BR users on ARS never hit BR Sumsub — R2-F34)
     const { mantecaLimits, refetch: refetchLimits } = useLimits()
-    const isBrEligible = !limitsValidation.servedByAvenia && isBrUserEligibleForLimitIncrease(mantecaLimits)
+    const isBrEligible =
+        !limitsValidation.servedByAvenia && isBrUserEligibleForLimitIncrease(mantecaLimits, selectedCountry?.currency)
     const limitIncreaseFlow = useSumsubActionFlow({
         fetchToken: initiateIncreaseLimits,
         onSuccess: refetchLimits,
@@ -667,20 +757,35 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
 
         // lock the price before showing review screen
         // this ensures user sees the exact amount they'll receive
-        if (!usdAmount || !currencyCode) return
+        if (!requestOnScreen) return
 
-        const initRequest = mantecaWithdrawInitRequest({
-            usdAmount,
-            currencyAmount,
-            currency: currencyCode,
-            amountEnteredIn,
-        })
         setIsLockingPrice(true)
+        setFundOriginBlockedGeo(null)
         try {
-            const result = await mantecaApi.initiateWithdraw(initRequest)
+            const result = await mantecaApi.initiateWithdraw(requestOnScreen)
 
             if (result.error) {
                 if (handleMantecaError(result.error, result.code)) return
+                if (result.code === API_ERROR_CODES.MANTECA_FUND_ORIGIN_REQUIRED) {
+                    const targetGeo = result.geo ?? mantecaGeo
+                    const canUpload = !!targetGeo && (result.canRequestLimitIncrease || inAppLimitIncrease.canRequest)
+                    if (canUpload) setFundOriginBlockedGeo(targetGeo)
+                    setErrorMessage(
+                        !result.allOperationsBlocked
+                            ? tErrors('mantecaFundOriginRequired')
+                            : canUpload
+                              ? tLimits('increaseDrawer.allOperationsBlockedError')
+                              : tErrors('providerRejected'),
+                        result.code
+                    )
+                    return
+                }
+                if (result.code === API_ERROR_CODES.MANTECA_SOURCE_OVER_MONTHLY_CAP) {
+                    // the locked rate or a payment made since put it over; fresh limits bring back the limit card
+                    void refetchLimits()
+                    setErrorMessage(t('errors.overRemainingLimit'))
+                    return
+                }
                 setErrorMessage(
                     result.code === API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE
                         ? tErrors('transferTemporarilyUnavailable')
@@ -692,18 +797,24 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
             }
 
             if (result.data) {
+                // Over a limit adding money cannot help, so this comes before the balance.
+                if (validateAmount(lockedAmounts(result.data)).isBlocking) {
+                    setOverLimitQuote({ request: requestOnScreen, lock: receiveLock(result.data) })
+                    return
+                }
+                setOverLimitQuote(null)
                 // A typed local amount is priced at the locked rate, which can
                 // be worse than the rate this screen converts with, so the lock
                 // can need more USDC than the balance. Drop it and let the
                 // amount step say so.
                 if (!isAmountWithinBalance(result.data.usdAmount, balance)) {
-                    setUnaffordableQuote({ request: initRequest, usdAmount: result.data.usdAmount })
+                    setUnaffordableQuote({ request: requestOnScreen, usdAmount: result.data.usdAmount })
                     return
                 }
                 setUnaffordableQuote(null)
                 // The field keeps the amount the user entered; review shows
                 // the lock's amounts.
-                setWithdrawInitRequest(initRequest)
+                setWithdrawInitRequest(requestOnScreen)
                 setPriceLock(receiveLock(result.data))
                 void stepper.goTo('review')
             }
@@ -726,21 +837,24 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         countryConfig?.needsBankCode,
         countryConfig?.needsAccountType,
         usdAmount,
-        currencyCode,
-        currencyAmount,
-        amountEnteredIn,
+        requestOnScreen,
         isAmountWithinLiveBalance,
         isUserMantecaKycApprovedForCountry,
+        inAppLimitIncrease.canRequest,
+        mantecaGeo,
+        tLimits,
         isLockingPrice,
         pendingSend.isPending,
         validateSubmissionAmount,
         destinationConfirmed,
         handleMantecaError,
+        refetchLimits,
         accountRejected,
         balance,
         balanceErrorMessage,
         limitsValidation.isLoading,
         limitsValidation.isBlocking,
+        validateAmount,
         stepper,
         t,
         tErrors,
@@ -828,6 +942,11 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
             limitsValidation.isLoading ||
             limitsValidation.isBlocking
         ) {
+            // A limit that changed on review, or a refreshed quote: the amount step says why.
+            // Nothing is signed or sent yet, so no pay guard is held.
+            if (limitsValidation.isBlocking && withdrawInitRequest) {
+                setOverLimitQuote({ request: withdrawInitRequest, lock: priceLock })
+            }
             void stepper.goTo('amount')
             return
         }
@@ -928,7 +1047,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     // Grant prompt was attempted inside signSpend and failed.
                     // Telling the user "you'll be asked" is misleading — they
                     // may retry and hit the same loop. Give an actionable hint.
-                    setErrorMessage(t('errors.cardAuthFailed'))
+                    setErrorMessage(tErrors('cardAuthorizationFailed'))
                 } else if ((error as Error).toString().includes('not allowed')) {
                     setErrorMessage(t('errors.confirmTransaction'))
                 } else if (classified.kind === 'code' && classified.code === 'genericSupport') {
@@ -942,8 +1061,9 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     // (backend wire code, or a user action). Network-layer
                     // failures are the exception: once `connectionLost` existed
                     // they classified HERE instead of genericSupport above, which
-                    // silently ended their Sentry reporting (TASK-21956).
-                    if (isNetworkLayerFailure(error)) {
+                    // silently ended their Sentry reporting (TASK-21956). A
+                    // passkey timeout is reported for the same reason.
+                    if (isNetworkLayerFailure(error) || isCeremonyTimeoutError(error)) {
                         void captureNetworkTriagedFailure(error, {
                             tags: { ...criticalFlowTags('withdraw-manteca'), withdraw_step: 'sign' },
                         })
@@ -1064,6 +1184,14 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     error_message: result.error,
                 })
 
+                // The money moved and is coming back, so this is no review to confirm again.
+                const refusedMessage = refusedAfterFundingMessage(result.code)
+                if (refusedMessage) {
+                    setErrorMessage(t(refusedMessage))
+                    setOutcome('failure')
+                    void stepper.goTo('failure')
+                    return
+                }
                 if (result.code === API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE) {
                     setErrorMessage(tErrors('transferTemporarilyUnavailable'))
                     return
@@ -1080,11 +1208,15 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
 
                 if (handleMantecaError(result.message ?? result.error, result.code)) return
 
-                // handle third-party account error with user-friendly message
-                if (result.error === 'TAX_ID_MISMATCH' || result.error === 'CUIT_MISMATCH') {
-                    setErrorMessage(tCommon('ownAccountOnly'))
-                } else if (result.code === API_ERROR_CODES.USER_OP_REVERTED) {
+                if (result.code === API_ERROR_CODES.USER_OP_REVERTED) {
                     setErrorMessage(toFriendlyError(result), 'userOpReverted')
+                } else if (result.code === API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED) {
+                    // The API checks the signature before it funds or orders anything,
+                    // so this 400 is a definite refusal (`clean_fail` in
+                    // MantecaWithdrawRecovery.tla): the send guard is already clear and
+                    // Withdraw stays on. A tap signs a new card withdrawal; the refused
+                    // one is never sent again.
+                    setErrorMessage(tErrors('cardAuthorizationFailed'), 'paymentNotSent')
                 } else {
                     setErrorMessage(result.message ?? result.error)
                 }
@@ -1170,6 +1302,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         setAmountEnteredIn('local')
         setWithdrawInitRequest(null)
         setUnaffordableQuote(null)
+        setOverLimitQuote(null)
         setDestinationAddress(paramAddress ?? '')
         setSelectedBank(null)
         setAccountType(null)
@@ -1206,16 +1339,8 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         // screen would send the same request: any other amount gets a new lock.
         const unaffordable =
             unaffordableQuote !== null &&
-            !!currencyCode &&
-            sameWithdrawInitRequest(
-                unaffordableQuote.request,
-                mantecaWithdrawInitRequest({
-                    usdAmount,
-                    currencyAmount,
-                    currency: currencyCode,
-                    amountEnteredIn,
-                })
-            ) &&
+            requestOnScreen !== null &&
+            sameWithdrawInitRequest(unaffordableQuote.request, requestOnScreen) &&
             !isAmountWithinBalance(unaffordableQuote.usdAmount, balance)
         // only check min amount and balance here - max amount is handled by limits validation
         if (paymentAmount < parseUnits(MIN_MANTECA_WITHDRAW_AMOUNT.toString(), PEANUT_WALLET_TOKEN_DECIMALS)) {
@@ -1232,8 +1357,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         currencyAmount,
         balance,
         unaffordableQuote,
-        currencyCode,
-        amountEnteredIn,
+        requestOnScreen,
         hasPendingTransactions,
         isLoading,
         t,
@@ -1271,6 +1395,17 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         limitsValidation.isBlocking ||
         isLockingPrice ||
         pendingSend.isPending
+    const onIncreaseLimits = !isPeriodLimitConstraint(limitsValidation)
+        ? undefined
+        : isBrEligible && limitsValidation.isBlocking
+          ? limitIncreaseFlow.handleInitiate
+          : inAppLimitIncrease.canRequest && limitsValidation.isMantecaUser && mantecaGeo
+            ? () => void openLimitIncrease(mantecaGeo, limitsValidation.isBlocking ? 'cap_block' : 'close_to_limit')
+            : undefined
+    const increaseLimitsLoading = isBrEligible ? limitIncreaseFlow.isLoading : false
+    // over the limit the primary button is the way on (Continue would stay disabled), so the card drops its
+    // link. it never locks a price or sends: it opens support or the limit request
+    const overLimit = overLimitAction(limitsCardProps, !!onIncreaseLimits)
     const withdrawBalance = (usd: number) => {
         setUsdAmount(usd.toFixed(2))
         if (currencyPrice) setCurrencyAmount((usd * currencyPrice.sell).toFixed(2))
@@ -1541,9 +1676,10 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                             // a filled balance means "withdraw everything": the USD amount is the one to
                             // deliver, until the user types
                             onBalanceFilled={() => setAmountEnteredIn('usd')}
-                            onAmountTyped={(symbol) =>
+                            onAmountTyped={(symbol) => {
+                                if (priceLock) setPriceLock(null)
                                 setAmountEnteredIn(symbol.toUpperCase() === 'USD' ? 'usd' : 'local')
-                            }
+                            }}
                             walletBalance={balance !== undefined ? formattedSpendableBalance : undefined}
                             // the amount field is in the local currency while the balance row is
                             // usd, so the fill converts with currencyPrice.sell — the same
@@ -1560,13 +1696,20 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                     {limitsCardProps && (
                         <LimitsWarningCard
                             {...limitsCardProps}
-                            onIncreaseLimits={
-                                isBrEligible && limitsValidation.isBlocking
-                                    ? limitIncreaseFlow.handleInitiate
-                                    : undefined
-                            }
-                            isIncreaseLimitsLoading={limitIncreaseFlow.isLoading}
+                            showSupportLink={!overLimit && limitsCardProps.showSupportLink}
+                            onIncreaseLimits={overLimit ? undefined : onIncreaseLimits}
+                            isIncreaseLimitsLoading={increaseLimitsLoading}
                         />
+                    )}
+                    {fundOriginBlockedGeo && (
+                        <Button
+                            variant="secondary"
+                            className="w-full"
+                            onClick={() => void openLimitIncrease(fundOriginBlockedGeo, 'uif_block')}
+                            data-testid="withdraw-manteca-increase-limits-cta"
+                        >
+                            {tLimits('increase.cta')}
+                        </Button>
                     )}
 
                     <WithdrawAddMoneyActions
@@ -1587,16 +1730,27 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                         fromSendFlow={isFromSendFlow}
                         testId="withdraw-manteca-add-money"
                     >
-                        <Button
-                            variant="primary"
-                            shadowSize="4"
-                            onClick={handlePrepareReview}
-                            loading={isLockingPrice}
-                            disabled={continueDisabled}
-                            className="w-full"
-                        >
-                            {tCommon('continue')}
-                        </Button>
+                        {overLimit ? (
+                            <OverLimitButton
+                                action={overLimit}
+                                onIncreaseLimits={onIncreaseLimits}
+                                loading={increaseLimitsLoading}
+                                // only Brazil's request answers here; Argentina's opens its own drawer
+                                failed={isBrEligible && !!limitIncreaseFlow.error}
+                                submitted={isBrEligible && limitIncreaseFlow.isComplete}
+                            />
+                        ) : (
+                            <Button
+                                variant="primary"
+                                shadowSize="4"
+                                onClick={handlePrepareReview}
+                                loading={isLockingPrice}
+                                disabled={continueDisabled}
+                                className="w-full"
+                            >
+                                {tCommon('continue')}
+                            </Button>
+                        )}
                     </WithdrawAddMoneyActions>
                     {/* The price lock runs from this step, so its failure shows here.
                         An amount error already shows under the input. */}
@@ -1754,6 +1908,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                             (!!errorMessage &&
                                 errorCode !== 'balanceSettling' &&
                                 errorCode !== 'paymentNotSent' &&
+                                !(errorCode && RETRYABLE_PASSKEY_CODES.has(errorCode)) &&
                                 !requoteFailed) ||
                             isLoading ||
                             isLockingPrice ||

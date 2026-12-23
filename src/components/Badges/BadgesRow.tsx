@@ -7,9 +7,8 @@ import { Tooltip } from '../Tooltip'
 import { twMerge } from '@/utils/tw'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Icon } from '../Global/Icons/Icon'
-import { getBadgeDescription, getBadgeIcon } from './badge.utils'
+import { getBadgeDescription, getBadgeDisplayName, getBadgeIcon } from './badge.utils'
 import { displayableBadges } from '@/constants/badges.consts'
-import { useBadgeCopy } from './useBadgeCopy'
 import { BadgeImage } from './BadgeImage'
 
 type UIBadge = {
@@ -37,7 +36,6 @@ interface BadgesRowProps {
  */
 const BadgesRow = ({ badges, className, isSelfProfile = true }: BadgesRowProps) => {
     const t = useTranslations('badges')
-    const badgeCopy = useBadgeCopy()
     const viewportRef = useRef<HTMLDivElement>(null)
     const [visibleCount, setVisibleCount] = useState<number>(4)
     const [startIdx, setStartIdx] = useState<number>(0)
@@ -112,11 +110,8 @@ const BadgesRow = ({ badges, className, isSelfProfile = true }: BadgesRowProps) 
                     {visibleBadges.map((badge) => {
                         // visitors read the api's third-person `publicDescription`;
                         // the owner reads the second-person description.
-                        const { name: displayName, description: selfDescription } = badgeCopy(
-                            badge.code,
-                            badge.name,
-                            badge.description
-                        )
+                        const displayName = getBadgeDisplayName(badge.code, badge.name)
+                        const selfDescription = getBadgeDescription(badge.description)
                         const displayDescription = isSelfProfile
                             ? selfDescription
                             : (getBadgeDescription(badge.publicDescription) ?? selfDescription)

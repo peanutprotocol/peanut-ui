@@ -18,6 +18,8 @@ jest.mock('posthog-js', () => ({ capture: jest.fn() }))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn(), captureMessage: jest.fn() }))
 jest.mock('../ledgerSync', () => ({ scheduleLedgerSync: jest.fn() }))
 jest.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }))
+let mockPathname = '/home'
+jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), usePathname: () => mockPathname }))
 jest.mock('@/utils/overlay-visibility', () => ({
     ...jest.requireActual('@/utils/overlay-visibility'),
     useAnyOverlayOpen: () => false,
@@ -103,7 +105,7 @@ jest.mock('@/hooks/wallet/useRainFunding', () => ({
 import { AttentionProvider, resetAttentionSessionForTests, useAttentionOptional } from '../AttentionProvider'
 import { AttentionInterrupt } from '../AttentionInterrupt'
 import { readLedger } from '../ledger'
-import { resetFundingPromptHoldsForTests } from '../cardFunding'
+import { getFundingPromptHold, resetFundingPromptHoldsForTests } from '../cardFunding'
 import { updateUserPreferences } from '@/utils/general.utils'
 import EnableAutoBalanceBanner from '@/components/Home/EnableAutoBalanceBanner'
 import FundingSetupPrompt from '@/components/Home/FundingSetupPrompt'
@@ -195,6 +197,7 @@ async function click(text: string) {
 }
 
 beforeEach(() => {
+    mockPathname = '/home'
     window.localStorage.clear()
     resetAttentionSessionForTests()
     resetFundingPromptHoldsForTests()
@@ -242,6 +245,20 @@ describe('finish-card-setup settles only on approval for the card it was granted
         expect(readLedger('user-a')['finish-card-setup']).toMatchObject({ version: 'card-a' })
         expect(readLedger('user-a')['finish-card-setup']?.dismissedAt).toBeDefined()
         expect(latest?.decision.interrupt).toBeNull()
+    })
+
+    test('opens on /card even while Home-only arrival is unknown, and stays closed on other routes', async () => {
+        mockState = { ...state({ needsSetup: true, setupPath: 'legacy' }), route: 'card', arrival: 'unknown' }
+        await mount()
+        expect(latest?.decision.interrupt).toBe('finish-card-setup')
+        expect(screen.getAllByTestId('modal')).toHaveLength(1)
+    })
+
+    test('does not open on unrelated routes', async () => {
+        mockState = { ...state({ needsSetup: true, setupPath: 'legacy' }), route: 'other', arrival: 'unknown' }
+        await mount()
+        expect(latest?.decision.interrupt).toBeNull()
+        expect(screen.queryByTestId('modal')).not.toBeInTheDocument()
     })
 })
 
@@ -302,4 +319,45 @@ test('nothing mounts FundingSetupPrompt directly: it opens only as the manager a
     }
     walk(root)
     expect(offenders).toEqual([])
+})
+
+describe('a skip on the Card page', () => {
+    afterEach(() => jest.useRealTimers())
+
+    test.each([
+        ['finish-card-setup', { needsSetup: true, setupPath: 'legacy' }, 'legacy'],
+        ['finish-card-funding', { needsSetup: true, setupPath: 'managed', needsFunding: true }, 'managed'],
+    ] as const)('closes %s there, never opens it on another screen, and keeps it for Home', async (ask, card, mode) => {
+        jest.useFakeTimers()
+        mockAccess = { fundingMode: mode, enrollmentAllowed: false }
+        const go = (pathname: string, route: JourneyState['route']) => {
+            mockPathname = pathname
+            mockState = {
+                ...state({ ...card, skippedOnCardPage: getFundingPromptHold('card-a').skippedOnCardPage }),
+                route,
+            }
+        }
+        go('/card', 'card')
+        const view = await mount()
+        expect(latest?.decision.interrupt).toBe(ask)
+
+        await click('skipForNow')
+        go('/card', 'card')
+        await act(async () => view.rerender(<Tree />))
+        expect(screen.queryByTestId('modal')).not.toBeInTheDocument()
+        // past the host's deadline for a prompt that shows nothing
+        await act(async () => {
+            jest.advanceTimersByTime(15_000)
+        })
+
+        go('/send', 'other')
+        await act(async () => view.rerender(<Tree />))
+        expect(screen.queryByTestId('modal')).not.toBeInTheDocument()
+
+        go('/home', 'home')
+        await act(async () => view.rerender(<Tree />))
+        expect(latest?.decision.interrupt).toBe(ask)
+        expect(screen.getByTestId('modal')).toBeInTheDocument()
+        expect(screen.queryByText('skipForNow')).not.toBeInTheDocument()
+    })
 })

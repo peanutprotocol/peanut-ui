@@ -7,7 +7,7 @@ import { useLocale, useTranslations } from 'next-intl'
 import Image from 'next/image'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
-import { CarouselDots } from '@/components/0_Bruddle/CarouselDots'
+import { ProgressDots } from '@/components/Setup/redesign/shell/ProgressDots'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
@@ -49,7 +49,7 @@ function Flag({ country }: { country: string }) {
 type Choice = PaperworkVerificationDocument
 
 /**
- * The midpoint: the questions are done and the user picks the ID they hold.
+ * the ID picker: the questions are done and the user picks the ID they hold.
  * Each row is a document and the country that issued it (the residence for a
  * permit or a licence, the nationality for a passport or a national ID), and a
  * tap opens Sumsub on it. Anything else is in "Other document"; a document
@@ -179,7 +179,7 @@ export function IdentityDocumentScreen({
             temporary_protection_offered: protectionChoices.length > 0,
             temporary_protection_in_main: protectionInMain && protectionChoices.length > 0,
         })
-        // Once per visit to the midpoint.
+        // once per visit to the ID picker.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
 
@@ -289,10 +289,10 @@ export function IdentityDocumentScreen({
                     <Icon name="chevron-up" size={20} className="-rotate-90" />
                 </Button>
                 {progress ? (
-                    <CarouselDots
-                        count={progress.total}
-                        activeIndex={Math.max(0, Math.min(progress.current - 1, progress.total - 1))}
-                        aria-label={t('progress', progress)}
+                    <ProgressDots
+                        total={progress.total}
+                        index={Math.max(0, Math.min(progress.current - 1, progress.total - 1))}
+                        label={t('progress', progress)}
                         className="justify-center px-4"
                     />
                 ) : (
@@ -305,7 +305,7 @@ export function IdentityDocumentScreen({
             </div>
             <div className="@container flex min-h-0 flex-1 flex-col gap-3 px-6 pt-6 pb-6 @max-[20rem]:px-3">
                 <h1 className="text-heading-m whitespace-pre-line text-foreground-primary">
-                    {t(restart ? 'midpoint.restartTitle' : 'documentList.title')}
+                    {t(restart ? 'idPicker.restartTitle' : 'documentList.title')}
                 </h1>
                 {restart && reason && (
                     <Callout priority="attention" className="w-full text-left" data-testid="verify-restart-reason">
@@ -314,7 +314,7 @@ export function IdentityDocumentScreen({
                 )}
                 {notice}
                 <p className="text-body-m leading-[1.625rem] text-foreground-secondary">
-                    {t(restart ? 'midpoint.restartDescription' : 'documentList.description')}
+                    {t(restart ? 'idPicker.restartDescription' : 'documentList.description')}
                 </p>
                 {document && !pickable && featureRefused === 0 && (
                     <Callout priority="error" className="w-full text-left" data-testid="verify-id-none-accepted">
@@ -350,7 +350,7 @@ export function IdentityDocumentScreen({
                 {!document && documentsLoading && <DocumentListSkeleton />}
                 {(error || (!document && !documentsLoading)) && (
                     <Callout priority="error" className="w-full text-left" data-testid="verify-id-error">
-                        {error ?? t('midpoint.unavailable')}
+                        {error ?? t('idPicker.unavailable')}
                     </Callout>
                 )}
                 {onChangeResidence && (
@@ -368,7 +368,7 @@ export function IdentityDocumentScreen({
                     </p>
                 )}
                 <p className="mt-auto pt-4 text-center text-body-xs text-foreground-secondary">
-                    {t('midpoint.privacy')}
+                    {t('idPicker.privacy')}
                 </p>
             </div>
             <Drawer

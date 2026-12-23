@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from 'fs'
 import { join } from 'path'
 import { FIXTURES } from '@/dev/fixtures/registry'
+import { openApiDecoder } from '@/utils/api-decode'
 
 const names = Object.keys(FIXTURES)
 
@@ -95,6 +96,17 @@ describe('fixture registry', () => {
                 expect(routeExists(route) ? route : `${name} → missing ${route}`).toBe(route)
         }
     })
+
+    it.each(['rewards', 'huge-rewards-cash', 'empty-rewards'])(
+        '%s mocks GET /rewards with a schema-valid v3 response',
+        (name) => {
+            const fixture = FIXTURES[name]
+            expect(fixture.completeResponses).toContain('GET /rewards')
+            const payload = fixture.responses?.['GET /rewards'] as { rewardsV3Screen?: boolean } | undefined
+            expect(payload?.rewardsV3Screen).toBe(true)
+            expect(openApiDecoder('GET /rewards').decode(payload)).toMatchObject({ ok: true })
+        }
+    )
 })
 
 // The whole system hangs off one build-time constant. If that gate ever stops

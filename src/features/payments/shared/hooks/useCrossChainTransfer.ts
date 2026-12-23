@@ -57,6 +57,9 @@ import { encodeRhinoDepositWithId } from '@/utils/rhino-deposit.utils'
  *  through the bridge quote/commit flow which supports the wider token set. */
 const SDA_SUPPORTED_TOKENS = new Set(['USDC', 'USDT'])
 
+/** Slack for a device clock that runs ahead of the API's, which decides when a commitment has expired. */
+const COMMITMENT_EXPIRY_MARGIN_MS = 1_000
+
 export interface CrossChainSourceInfo {
     address: Address
     tokenAddress: Address
@@ -188,8 +191,18 @@ export function useCrossChainTransfer(): UseCrossChainTransferReturn {
     const [path, setPath] = useState<CrossChainPath | null>(null)
     const [quoteExpiresAt, setQuoteExpiresAt] = useState<string | null>(null)
     const [commitmentId, setCommitmentId] = useState<string | null>(null)
+    /**
+     * The bridge quote committed behind `transactions`, and the charge it is
+     * for. The API refuses a second commitment on a charge until the first
+     * one's quote expires (409), so this one is kept while it can still be
+     * signed, and waited out when it cannot (TASK-23300).
+     */
+    const committedQuoteRef = useRef<{ contextId: string; expiresAt: string } | null>(null)
 
     const reset = useCallback(() => {
+        // a calculation still running, or waiting for an expiry, has no screen left to fill
+        ++quoteGenerationRef.current
+        committedQuoteRef.current = null
         setTransactions(null)
         setSdaAddress(null)
         setReceiveAmount(null)
@@ -233,6 +246,9 @@ export function useCrossChainTransfer(): UseCrossChainTransferReturn {
 
     const calculate = useCallback(
         async ({ source, destination, context, contextId, senderPeanutWalletAddress }: CalculateInput) => {
+            const committed = committedQuoteRef.current?.contextId === contextId ? committedQuoteRef.current : null
+            if (committed && !isQuoteNearExpiry(committed.expiresAt)) return
+
             const generation = ++quoteGenerationRef.current
             const isCurrent = () => generation === quoteGenerationRef.current
             /** Wrap a setter so a superseded quote cannot write through it. */
@@ -256,6 +272,15 @@ export function useCrossChainTransfer(): UseCrossChainTransferReturn {
             setCommitmentId(null)
 
             try {
+                const waitMs = committed
+                    ? new Date(committed.expiresAt).getTime() + COMMITMENT_EXPIRY_MARGIN_MS - Date.now()
+                    : 0
+                if (waitMs > 0) {
+                    await new Promise((resolve) => setTimeout(resolve, waitMs))
+                    if (!isCurrent()) return
+                }
+                committedQuoteRef.current = null
+
                 const _isXChain = source.chainId !== destination.chainId
                 const _isDiffToken = !areEvmAddressesEqual(source.tokenAddress, destination.tokenAddress)
                 setIsXChain(_isXChain)
@@ -312,7 +337,10 @@ export function useCrossChainTransfer(): UseCrossChainTransferReturn {
                         setFeeUsd: live(setFeeUsd),
                         setEstimatedGasCostUsd: live(setEstimatedGasCostUsd),
                         setIsFeeEstimationError: live(setIsFeeEstimationError),
-                        setQuoteExpiresAt: live(setQuoteExpiresAt),
+                        setQuoteExpiresAt: live((expiresAt: string | null) => {
+                            setQuoteExpiresAt(expiresAt)
+                            committedQuoteRef.current = expiresAt ? { contextId, expiresAt } : null
+                        }),
                         setCommitmentId: live(setCommitmentId),
                     })
                     if (isCurrent()) setPath('bridge')

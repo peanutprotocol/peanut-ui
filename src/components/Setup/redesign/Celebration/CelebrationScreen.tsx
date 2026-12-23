@@ -1,5 +1,7 @@
 'use client'
 
+import { useContext, useEffect } from 'react'
+import { QueryClientContext } from '@tanstack/react-query'
 import { useTranslations } from 'next-intl'
 import Loading from '@/components/Global/Loading'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
@@ -11,13 +13,17 @@ import { useAuth } from '@/context/authContext'
 import { useSetupFlowContext } from '@/features/setup/SetupFlowContext'
 import { useSignupControl } from '@/features/setup/useSignupControl'
 import { isProviderVerified } from '@/features/kyc-features/providerVerified'
+import {
+    paperworkVerificationPlanQuery,
+    prefetchPaperworkVerification,
+} from '@/features/paperwork-verification/usePaperworkVerificationStart'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useAccountSetup } from '@/hooks/useAccountSetup'
 import { twMerge } from '@/utils/tw'
 import { CelebrationArt } from './CelebrationArt'
 import { useCelebrationRedirect } from './useCelebrationRedirect'
 import { useCelebrationVerify } from './useCelebrationVerify'
-import { useVerifyStartEligible } from './useVerifyStartEligible'
+import { useCelebrationVerifyCta } from './useCelebrationVerifyCta'
 
 /**
  * 12 Celebration (step `advantage-control` after sign-up completes): full pink stage, the whistling peanut, the
@@ -36,14 +42,24 @@ export function CelebrationScreen({ quiet = false }: { quiet?: boolean }) {
     const { capabilities } = useCapabilities()
     const { handleRedirect } = useAccountSetup()
     const { track } = useSignupControl()
-    const eligible = useVerifyStartEligible(signupCompleted)
-    // the gate before the ID check: no Verify identity here; after the wait the gate's own screen follows (/verify)
+    const queryClient = useContext(QueryClientContext)
+    const eligible = useCelebrationVerifyCta(signupCompleted)
+    // the gate before the id check: no verify identity here; after the wait the gate's own screen follows (/verify)
     const gated = eligible && user?.kycDepositGate?.required === true
     const buttons = eligible && !gated
     const verify = useCelebrationVerify()
     const remindLater = useRemindLater()
     // a quiet exit never shows the buttons, so it never holds the redirect for them
     useCelebrationRedirect(signupCompleted, buttons && !quiet, quiet, gated && !quiet ? '/verify' : undefined)
+
+    const userId = user?.user.userId
+    useEffect(() => {
+        if (process.env.NODE_ENV === 'development') return
+        if (!buttons || quiet || !userId || !queryClient) return
+        // warm the exact keys cachedLoad reads on /verify so tapping verify opens without a cold loader
+        void queryClient.prefetchQuery(paperworkVerificationPlanQuery(userId)).catch(() => {})
+        prefetchPaperworkVerification(queryClient, userId)
+    }, [buttons, quiet, userId, queryClient])
 
     if (!signupCompleted) return null
     // Confirm later: the account is not confirmed yet, so leave at once without the party

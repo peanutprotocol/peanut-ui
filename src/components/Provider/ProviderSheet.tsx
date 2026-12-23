@@ -8,7 +8,7 @@ import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import Card from '@/components/Global/Card'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/Global/Drawer'
 import { PaymentInfoRow } from '@/components/Payment/PaymentInfoRow'
-import { PROVIDERS } from '@/constants/providers.consts'
+import { CARD_ISSUER_NAME, PROVIDERS } from '@/constants/providers.consts'
 import type { ProviderId } from '@/types/provider.types'
 import { openExternalUrl } from '@/utils/capacitor'
 
@@ -79,7 +79,7 @@ export const ProviderSheet = ({
         provider.regulator && { label: t('field.regulator'), value: provider.regulator },
         { label: t('field.role'), value: t(`role.${provider.role}`) },
         provider.programManager && { label: t('field.programManager'), value: provider.programManager },
-        { label: t('field.execution'), value: t(`execution.${provider.role}`, { brand }) },
+        { label: t('field.execution'), value: t(`execution.${provider.role}`, { brand, issuer: CARD_ISSUER_NAME }) },
         { label: t('field.peanutRole'), value: t(isCard ? 'peanutRoleCard' : 'peanutRole') },
         provider.termsUrl && {
             label: t('field.terms'),
@@ -140,7 +140,9 @@ export const ProviderSheet = ({
                             ))}
                         </Card>
                         {relationshipKey && (
-                            <p className="text-body-s text-foreground-primary">{t(relationshipKey, { brand })}</p>
+                            <p className="text-body-s text-foreground-primary">
+                                {t(relationshipKey, { brand, issuer: CARD_ISSUER_NAME })}
+                            </p>
                         )}
                         {children}
                         {dismissAsLink ? (

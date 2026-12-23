@@ -34,7 +34,7 @@ const preselected = (sdkConfig: KycAttemptSession['sdkConfig'] | undefined) =>
 
 /**
  * The ID + selfie session of the Smart Paperwork Verification attempt. The document picked at
- * the midpoint only preselects it in Sumsub; a token refresh mints again with
+ * the ID picker only preselects it in Sumsub; a token refresh mints again with
  * the same pick.
  */
 export function usePaperworkVerificationIdentity({

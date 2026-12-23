@@ -26,10 +26,15 @@ import ApplicationStatusScreen from '@/components/Card/ApplicationStatusScreen'
 import type { UseIdentityVerificationResult } from '@/hooks/useIdentityVerification'
 
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn(), setPersonProperties: jest.fn() } }))
-jest.mock('@/utils/capacitor', () => ({ openExternalUrl: jest.fn() }))
+jest.mock('@/utils/capacitor', () => ({ openExternalUrl: jest.fn(), isCapacitor: () => false }))
 jest.mock('@/components/0_Bruddle/Button', () => ({
-    Button: ({ children, onClick, disabled, ...rest }: React.ComponentProps<'button'>) => (
-        <button onClick={onClick} disabled={disabled} data-testid={rest['data-testid' as keyof typeof rest]}>
+    Button: ({ children, onClick, disabled, 'aria-label': ariaLabel, ...rest }: React.ComponentProps<'button'>) => (
+        <button
+            onClick={onClick}
+            disabled={disabled}
+            aria-label={ariaLabel}
+            data-testid={rest['data-testid' as keyof typeof rest]}
+        >
             {children}
         </button>
     ),
@@ -147,8 +152,8 @@ jest.mock('@/components/0_Bruddle/ListItem', () => ({
 }))
 jest.mock('../RejectLabelsList', () => ({ RejectLabelsList: () => null }))
 jest.mock('../SumsubKycModals', () => ({ SumsubKycModals: () => null }))
-jest.mock('@/features/paperwork-verification/components/IdentityCheckIntroScreen', () => ({
-    IdentityCheckIntroScreen: () => null,
+jest.mock('@/features/paperwork-verification/components/VerifyStartModal', () => ({
+    VerifyStartModal: () => null,
 }))
 jest.mock('@/features/paperwork-verification/usePaperworkVerificationRedirect', () => ({
     usePaperworkVerificationRedirect: () => false,
@@ -287,7 +292,7 @@ it('uses the paperwork context for shared provider request controls', () => {
 
 it('records AdditionalVerificationView back/start/privacy help and its completed-screen CTA', () => {
     const view = renderWithIntl(<AdditionalVerificationView />)
-    tap('Back')
+    tap(/back/i)
     tap(/i have these, start/i)
     tap(/doesn.t store/i)
     mockHostedPending = false

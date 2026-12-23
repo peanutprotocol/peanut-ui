@@ -12,7 +12,9 @@ import {
     SpendRecoveryQuoteReviewError,
     submitSignedSpend,
 } from '@/hooks/wallet/signSpendRetry'
-import { API_ERROR_CODES, wireErrorCode } from '@/services/api-error'
+import { API_ERROR_CODES, apiErrorFundOrigin, wireErrorCode } from '@/services/api-error'
+
+type FundOriginMeta = NonNullable<ReturnType<typeof apiErrorFundOrigin>>
 import { qrPaymentDisplayStatus } from '@/utils/qr-payment.utils'
 
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
@@ -38,7 +40,7 @@ import {
     type SpendStrategy,
 } from '@/hooks/wallet/spendPreflight'
 import { friendlyError } from '@/utils/friendly-error.utils'
-import { isPasskeyBusyError, isPasskeyCleanupPendingError } from '@/utils/webauthn.utils'
+import { isCeremonyTimeoutError, isPasskeyBusyError, isPasskeyCleanupPendingError } from '@/utils/webauthn.utils'
 import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { useCooldownRemaining } from '@/hooks/useCooldownRemaining'
 import { useRainCardOverview } from '@/hooks/useRainCardOverview'
@@ -175,7 +177,10 @@ export function useQrPayFlowController(
     // Rail name for outage copy. Defined here rather than reusing
     // `paymentMethodName` below because the failure-copy maps need it.
     const qrMethodName = (qrType && NAME_BY_QR_TYPE[qrType as QrType]) || 'QR'
-    const { scanFailureCopy, amountEntryFailureCopy, pixRecurringErrorMessage } = useQrFailureCopy(qrType, qrMethodName)
+    const { scanFailureCopy, amountEntryFailureCopy, fundOriginCopy, pixRecurringErrorMessage } = useQrFailureCopy(
+        qrType,
+        qrMethodName
+    )
 
     /*
      * Stable across this scan's four attempts, so a retry after a timeout
@@ -188,8 +193,10 @@ export function useQrPayFlowController(
     // the replacement quote is being obtained, cancellable by leaving.
     const submittedPaymentRef = useRef(false)
     const [amountEntryRejection, setAmountEntryRejection] = useState<ReturnType<typeof classifyQrInitError>>(null)
+    const [amountEntryFundOrigin, setAmountEntryFundOrigin] = useState<FundOriginMeta | null>(null)
     useEffect(() => {
         setAmountEntryRejection(null)
+        setAmountEntryFundOrigin(null)
         submittedPaymentRef.current = false
     }, [scanIdempotencyKey])
     const [quoteUpdatedNotice, setQuoteUpdatedNotice] = useState<string | null>(null)
@@ -674,6 +681,14 @@ export function useQrPayFlowController(
         [paymentLock, fetchedPaymentLock, paymentLockError, paymentLockFailureReason, paymentLockFetchStatus]
     )
 
+    const scanFundOrigin = useMemo<FundOriginMeta | null>(() => {
+        if (scanOutcome.kind !== 'failed' || scanOutcome.reason !== QR_INIT_CODE.FUND_ORIGIN) return null
+        const parsed = apiErrorFundOrigin(paymentLockError ?? paymentLockFailureReason)
+        if (parsed) return parsed
+        const fallbackGeo = targetMantecaCountry === 'BR' ? 'BR' : 'AR'
+        return { allOperationsBlocked: true, canRequestLimitIncrease: false, geo: fallbackGeo }
+    }, [scanOutcome, paymentLockError, paymentLockFailureReason, targetMantecaCountry])
+
     /*
      * The guard wins: it fires before the query is even enabled, and its
      * verdicts (a recurring Pix code, an unparseable QR) are terminal.
@@ -686,7 +701,9 @@ export function useQrPayFlowController(
             (isPixKeyNotFound(pixKeyOwnerError) ? tWithdraw('pixKey.notFound') : null) ??
             // Manteca's scan only: a Pix code the route has since moved to the pay routes leaves it behind
             (paymentProcessor === 'MANTECA' && scanOutcome.kind === 'failed'
-                ? scanFailureCopy[scanOutcome.reason]
+                ? scanFundOrigin
+                    ? fundOriginCopy(scanFundOrigin)
+                    : scanFailureCopy[scanOutcome.reason]
                 : null) ??
             // the provider's read of a code refused it: unpayable, as a refused Manteca scan
             pixPayment.codeRefusal,
@@ -697,6 +714,8 @@ export function useQrPayFlowController(
             tWithdraw,
             paymentProcessor,
             scanOutcome,
+            scanFundOrigin,
+            fundOriginCopy,
             scanFailureCopy,
             pixPayment.codeRefusal,
         ]
@@ -706,6 +725,7 @@ export function useQrPayFlowController(
         (amountEntryRejection && SUPPORT_ACTIONABLE_FAILURES.has(amountEntryRejection.code)) ||
         (scanOutcome.kind === 'failed' && SUPPORT_ACTIONABLE_FAILURES.has(scanOutcome.reason)) ||
         false
+    const fundOriginLimitIncrease = amountEntryFundOrigin ?? scanFundOrigin
     // The API refused the scan for identity, whatever the capabilities said:
     // the card offers the verification step instead of only "Go back".
     const initErrorNeedsVerification = scanOutcome.kind === 'failed' && scanOutcome.reason === QR_INIT_CODE.KYC
@@ -860,7 +880,10 @@ export function useQrPayFlowController(
              * re-POST a rejection no amount can change and minting another
              * Manteca price lock on the refund path.
              */
-            if (errorCode === 'amountRetryable') setErrorMessage(null)
+            if (errorCode === 'amountRetryable') {
+                setErrorMessage(null)
+                setAmountEntryFundOrigin(null)
+            }
         },
         [errorCode, setErrorMessage, setCurrencyAmount]
     )
@@ -1096,10 +1119,17 @@ export function useQrPayFlowController(
                      * be followed — the same dead end `balanceSettling` exists
                      * to avoid.
                      */
-                    setErrorMessage(
-                        amountEntryFailureCopy[deterministic.code] ?? scanFailureCopy[deterministic.code],
-                        deterministic.amountRetryable ? 'amountRetryable' : null
-                    )
+                    let copy = amountEntryFailureCopy[deterministic.code] ?? scanFailureCopy[deterministic.code]
+                    if (deterministic.code === QR_INIT_CODE.FUND_ORIGIN) {
+                        const fundOrigin: FundOriginMeta = apiErrorFundOrigin(error) ?? {
+                            allOperationsBlocked: true,
+                            canRequestLimitIncrease: false,
+                            geo: targetMantecaCountry === 'BR' ? 'BR' : 'AR',
+                        }
+                        setAmountEntryFundOrigin(fundOrigin)
+                        copy = fundOriginCopy(fundOrigin)
+                    }
+                    setErrorMessage(copy, deterministic.amountRetryable ? 'amountRetryable' : null)
                 } else {
                     void captureNetworkTriagedFailure(error, {
                         tags: { ...criticalFlowTags('qr-pay'), qr_pay_step: 'initiate' },
@@ -1260,7 +1290,11 @@ export function useQrPayFlowController(
                     tags: { ...criticalFlowTags('qr-pay'), qr_pay_step: 'sign', qr_pay_failure: 'passkey_busy' },
                 })
                 setErrorMessage(t('errors.passkeyBusy'), 'signRetryable')
-            } else if (classified.kind === 'code' && classified.code === 'genericSupport') {
+            } else if (
+                // The shared copy for a passkey timeout does not say "You weren't charged".
+                isCeremonyTimeoutError(error) ||
+                (classified.kind === 'code' && classified.code === 'genericSupport')
+            ) {
                 // Keep the flow-specific fallback — "couldn't sign" beats the
                 // generic support copy on a signing failure — and the Sentry report.
                 void captureNetworkTriagedFailure(error, {
@@ -1451,7 +1485,13 @@ export function useQrPayFlowController(
             const errorMsg = (error as Error).message || 'Could not complete payment'
 
             // Handle specific error cases
-            if (errorMsg.toLowerCase().includes('nonce')) {
+            if (wireErrorCode(error) === API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED) {
+                // Refused before anything was sent or ordered: Pay stays on and signs again.
+                submittedPaymentRef.current = false
+                setMantecaSigningStarted(false)
+                setErrorMessage(tErrors('cardAuthorizationFailed'), 'signRetryable')
+                finishAttempt('failed')
+            } else if (errorMsg.toLowerCase().includes('nonce')) {
                 setErrorMessage(t('errors.accountStateChanged'))
                 finishAttempt('failed')
             } else if (errorMsg.toLowerCase().includes('expired') || errorMsg.toLowerCase().includes('stale')) {
@@ -1487,9 +1527,11 @@ export function useQrPayFlowController(
         currencyAmount,
         scanFailureCopy,
         amountEntryFailureCopy,
+        fundOriginCopy,
         timestamp,
         setLoadingState,
         qrType,
+        targetMantecaCountry,
         handleStaleSession,
         t,
         toFriendlyError,
@@ -1857,6 +1899,7 @@ export function useQrPayFlowController(
         errorInitiatingPayment,
         initErrorNeedsSupport,
         initErrorKycStep,
+        fundOriginLimitIncrease,
         isBlockingError,
         balanceErrorMessage,
         isShortOfBalance: !!balanceError?.shortOfBalance,

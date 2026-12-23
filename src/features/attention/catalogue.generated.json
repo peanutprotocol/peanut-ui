@@ -1,6 +1,6 @@
 {
     "source": "peanut-api-ts/src/attention/catalogue.ts",
-    "sourceDigest": "3ba2eb29c7eb6213f353144e14d59158cf3dfe484519c7ac8b1013c9ab39a215",
+    "sourceDigest": "b7b1d5cc567e13118b71802322526bbf4ca2ff390ef25e7ebde6779e8fe59b1b",
     "catalogueVersion": 1,
     "settings": {
         "settleMs": 4000,
@@ -89,7 +89,7 @@
             "tier": 1,
             "rank": 6,
             "surfaces": ["interrupt"],
-            "policy": { "interrupt": "always" },
+            "policy": { "interrupt": "always", "routes": "any" },
             "analyticsKey": "finish_card_setup",
             "emailMappings": []
         },
@@ -98,7 +98,7 @@
             "tier": 1,
             "rank": 7,
             "surfaces": ["interrupt"],
-            "policy": { "interrupt": "always", "expiryDays": 0 },
+            "policy": { "interrupt": "always", "routes": "any", "expiryDays": 0 },
             "analyticsKey": "finish_card_funding",
             "emailMappings": []
         },
@@ -197,7 +197,7 @@
             "surfaces": ["zone"],
             "policy": { "interrupt": "session" },
             "analyticsKey": "next_payment",
-            "emailMappings": [{ "prefix": "lifecycle.win_back_" }]
+            "emailMappings": []
         },
         {
             "id": "share-bank-details",

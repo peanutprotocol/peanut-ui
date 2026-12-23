@@ -38,7 +38,7 @@
         "copiedToClipboard": "已复制到剪贴板",
         "savedToDocuments": "已保存到文档",
         "maybeLater": "稍后再说",
-        "tryAgain": "再试一次",
+        "tryAgain": "重试",
         "skipForNow": "暂时跳过",
         "gotIt": "知道了",
         "contactSupport": "联系客服",
@@ -190,10 +190,6 @@
             }
         },
         "carousel": {
-            "invite": {
-                "title": "邀请好友，赚取奖励",
-                "description": "邀请好友加入 Peanut。好友使用 Peanut Card 或扫码付款时，你就能获得奖励。"
-            },
             "notifications": {
                 "title": "别错过最新动态！",
                 "description": "开启通知，及时获取钱包动态的提醒。",
@@ -203,10 +199,6 @@
             "qrPay": {
                 "title": "使用<b>二维码付款</b>",
                 "description": "享受最优汇率，像<b>本地人</b>一样付款，还能赚<b>奖励</b>。"
-            },
-            "latamInvite": {
-                "title": "二维码付款赚<b>奖励</b>",
-                "description": "邀请好友<b>赚更多奖励</b>。他们用得越多，你赚得越多！"
             },
             "bugBounty": {
                 "title": "帮我们改进，<b>得 $5！</b>",
@@ -226,14 +218,6 @@
             "closeVerificationPrompt": "关闭验证提示",
             "closeNotificationPrompt": "关闭通知提示",
             "iosCopy": {
-                "invite": {
-                    "title": "邀请好友加入 Peanut",
-                    "description": "在 Peanut 上只需一个用户名即可互相付款。"
-                },
-                "latamInvite": {
-                    "title": "邀请好友加入 Peanut",
-                    "description": "在 Peanut 上只需一个用户名即可互相付款。"
-                },
                 "qrPay": {
                     "description": "享受最优汇率，像<b>本地人</b>一样付款，还能赚取<b>积分</b>。"
                 },
@@ -286,6 +270,13 @@
             "completeProfile": {
                 "title": "完善你的个人资料",
                 "description": "添加你的姓名，这样朋友收到你的付款时就能认出你。"
+            },
+            "friendOffer": {
+                "title": "累计消费满 {target} 拿回 {reward}",
+                "desc": "用卡或扫码付款 · 截止至 {day}",
+                "rewardTitle": "{reward} 奖励",
+                "inReviewTitle": "{reward} 审核中",
+                "inReviewDesc": "我们正在审核这笔奖励。"
             }
         },
         "pendingTasks": {
@@ -308,8 +299,8 @@
             "verifyDescriptionCorridor": "完成验证以解锁{corridor}。",
             "verifyDescriptionCorridorAdvisory": "完成验证以继续使用{corridor}。",
             "tosTitle": "接受服务条款",
-            "tosDescription": "同意服务提供商的条款即可开通银行转账。",
-            "tosDescriptionAdvisory": "请同意服务提供商的条款，以便继续使用银行转账。",
+            "tosDescription": "同意服务商的条款即可开通银行转账。",
+            "tosDescriptionAdvisory": "请同意服务商的条款，以便继续使用银行转账。",
             "tosSepaTitle": "接受更新后的服务商条款",
             "tosSepaDescription": "请接受服务商更新后的服务条款，以开通欧元和英镑银行转账。",
             "tosSepaDescriptionAdvisory": "接受我们服务商更新后的服务条款，以继续使用欧元和英镑银行转账。",
@@ -741,12 +732,21 @@
             "leftThisMonth": "本月剩余 {asset}",
             "roomDeposit": "充值",
             "roomPayout": "{operations, select, withdraw {提现} pay {付款} other {提现和付款}}",
-            "roomAll": "{operations, select, withdraw {充值与提现} pay {充值与支付} other {充值、提现与支付}}"
+            "roomAll": "{operations, select, withdraw {充值与提现} pay {充值与支付} other {充值、提现与支付}}",
+            "limitsHeader": "{asset} · {operations}",
+            "leftThisMonthRow": "本月剩余",
+            "leftThisYearRow": "本年剩余",
+            "requestHigherLimit": "提高限额",
+            "increaseFor": "提高 {currency} 限额",
+            "uploadNewDocument": "上传新文件",
+            "increaseUnderReview": "提额申请审核中",
+            "increaseAdditionalDocNeeded": "需要补充文件"
         },
         "capNudge": {
             "description": "你已达到每月限额。验证收入以申请更高限额。",
-            "cta": "验证收入",
-            "underReview": "已收到收入验证。我们团队正在审核你的限额。"
+            "cta": "提高限额",
+            "underReview": "已收到收入验证。我们团队正在审核你的限额。",
+            "closeToLimitDescription": "你已接近限额。上传资金来源证明以申请更高限额。"
         },
         "increase": {
             "cta": "提高限额"
@@ -762,6 +762,77 @@
             "payUpTo": "你最多可支付 {amount}。",
             "payUpToPerTransaction": "每笔交易最多可支付 {amount}。",
             "resetsInDays": "限额将在 {days, plural, one {# 天} other {# 天}}后重置。"
+        },
+        "increaseDrawer": {
+            "title": "申请提高额度",
+            "intro": "请上传收入证明。我们的支付合作伙伴将审核您的文件并设定新额度。",
+            "acceptedTitle": "接受的文件",
+            "pickerTitle": "添加收入证明",
+            "pickerRule": "PDF、JPG、PNG 或 HEIC。最多 8 个文件。",
+            "noteLabel": "备注（可选）",
+            "notePlaceholder": "如有需要，可补充说明收入来源",
+            "noteCounter": "{count} / {max}",
+            "submitCta": "提交审核",
+            "contactSupport": "需要帮助？联系客服",
+            "allOperationsBlockedError": "在进行转账前需要提供资金来源证明。请上传文件以继续。",
+            "checklist": {
+                "ar": {
+                    "employee": "受雇员工：最近 3 份工资单（recibos de sueldo）。",
+                    "monotributista": "个体税户（Monotributista）：Constancia de Opción 以及最近 3 份已缴 VEP 和付款凭证。",
+                    "autonomo": "自雇人士（Autónomo）：最近 3 份已缴 IVA 申报表及提交回执。",
+                    "foreign": "境外雇主或客户：纳税申报表、注册会计师证明，或收入/资产出售证明。",
+                    "notAccepted": "仅提供银行对账单或身份证件将不予接受。"
+                },
+                "br": {
+                    "payslip": "工资单（holerite）。",
+                    "irpf": "个人所得税申报表（IRPF）。",
+                    "bankOrAssets": "显示稳定收入的银行对账单，或资产出售/股息证明。"
+                }
+            },
+            "underReview": {
+                "title": "文件审核中",
+                "description": "我们已将您的文件发送给支付合作伙伴。审核完成后我们会第一时间通知您。"
+            },
+            "approved": {
+                "title": "提额已获批",
+                "description": "您的新额度现已生效。",
+                "descriptionWithAmount": "我们的支付合作伙伴已将您的额度更新为 {amount}。",
+                "monthlyLimit": "每月额度",
+                "yearlyLimit": "每年额度"
+            },
+            "rejected": {
+                "title": "需要补充文件",
+                "description": "我们的支付合作伙伴未能通过您的文件。请上传新文件重试。",
+                "feedbackTitle": "合作伙伴反馈",
+                "uploadNewCta": "上传新文件"
+            },
+            "uploadFailed": {
+                "title": "无法处理您的文件",
+                "description": "请使用清晰的 PDF 或照片重试。",
+                "retryCta": "重试"
+            },
+            "ineligible": {
+                "title": "通过客服申请提额",
+                "description": "此账户目前不支持应用内上传文件。请联系客服获取帮助。"
+            },
+            "errors": {
+                "invalidFiles": "请选择有效的 PDF、JPG、PNG 或 HEIC 文件，每个不超过 10 MB。",
+                "unreadablePdf": "其中一个 PDF 无法读取或受密码保护。请上传未加密的副本。",
+                "mergedTooLarge": "文件总大小过大，无法一起发送。请减少文件数量或压缩文件大小。",
+                "invalidComment": "请将备注控制在 500 字以内。",
+                "alreadyInProgress": "您已有正在审核中的提额申请。",
+                "tooManyPending": "待审核文件过多。请等待当前审核完成。",
+                "providerPaused": "提额申请暂时暂停，请稍后再试。",
+                "providerUnavailable": "支付合作伙伴暂时不可用，请稍后重试。",
+                "ineligible": "此账户目前不符合应用内提额申请条件。",
+                "unknown": "无法确认上传是否成功。请检查状态或重试。",
+                "tooManyFiles": "最多可附加 {max} 个文件。",
+                "heicMultiUnsupported": "每次请仅上传一张 HEIC 照片；如需上传多个文件，请使用 JPG、PNG 或 PDF。"
+            },
+            "loadError": {
+                "title": "无法加载限额详情",
+                "description": "请检查网络连接后重试。"
+            }
         }
     },
     "exchangeRate": {
@@ -1270,6 +1341,11 @@
             "logIn": "登录该账户",
             "recover": "找回账户",
             "sameAccount": "这是刚创建的账户，请选择另一把通行密钥。",
+            "restorableAccount": "账户已注销，或许仍可恢复。",
+            "logInToRestore": "登录并恢复",
+            "deletedAccount": "此邮箱对应的账户已注销。请尝试其他邮箱或联系客服。",
+            "contactSupport": "联系客服",
+            "enterDifferentEmail": "请输入其他邮箱以继续。",
             "clearAria": "清除"
         },
         "notif": {
@@ -1532,6 +1608,12 @@
             "triggerLabel": "请求币种：{currency}",
             "exactNote": "通过银行以{currency}付款的付款人会看到这个确切金额。其他付款人看到的是估算金额。"
         },
+        "split": {
+            "label": "分摊人数",
+            "people": "{count} 人",
+            "shares": "账单 ${bill}，每人 ${share}",
+            "partOfBill": "账单 ${bill} 中的 ${amount}"
+        },
         "bankInstructions": {
             "title": "接受银行转账",
             "disclosure": "付款人会看到你的全名和银行账户信息。"
@@ -1569,13 +1651,13 @@
         },
         "headers": {
             "pay": "支付",
-            "send": "发送",
+            "send": "转账",
             "receipt": "收据",
             "confirmPayment": "确认付款",
             "contribute": "出资"
         },
         "actions": {
-            "send": "发送"
+            "send": "转账"
         },
         "success": {
             "addedExternal": "已添加",
@@ -1640,6 +1722,7 @@
             "requestClosedTitle": "此请求已关闭",
             "externalPaymentNotConfirmed": "无法确认这笔付款。如果资金已从你的钱包转出，请联系客服。",
             "paymentNotSent": "这笔付款未完成，资金未从你的钱包转出。你可以重试。",
+            "paymentReturned": "这笔付款未成功。款项已退回你的余额。你可以重试。",
             "requestTokenNotAccepted": "不支持 {symbol}。请向发送方索取 USDC 或 USDT 链接。",
             "requestTokenRetired": "此请求已无法支付。请索取一个新的 USDC 请求。"
         },
@@ -1859,8 +1942,8 @@
             "genericDecode": "我们无法解析这个特定的二维码。请询问商家是否可以生成 Mercado Pago 二维码",
             "providerIssues": "我们目前遇到 {method} 付款问题。我们正在尽快修复",
             "connectionLost": "你的设备似乎处于离线状态。请检查连接后重新扫描。未扣除任何费用。",
-            "monthlyCapReached": "这笔付款超出了你剩余的每月限额，该限额在充值、提现和二维码付款之间共享。请尝试较小金额，或联系客服提高限额。",
-            "monthlyCapReachedFixedAmount": "这笔扣款超出了你剩余的每月限额，该限额在充值、提现和二维码付款之间共享。请要求较小金额的扣款，或联系客服提高限额。",
+            "monthlyCapReached": "这笔付款超出了你的剩余限额，该限额在充值、提现和二维码付款之间共享。请尝试较小金额，或联系客服提高限额。",
+            "monthlyCapReachedFixedAmount": "这笔扣款超出了你的剩余限额，该限额在充值、提现和二维码付款之间共享。请要求较小金额的扣款，或联系客服提高限额。",
             "merchantNotAvailable": "我们目前无法向该商家完成二维码付款。请尝试其他付款方式或其他商家。",
             "merchantNotAvailableTrySmaller": "我们目前无法向该商家完成此金额的二维码付款。请尝试较小金额、其他付款方式或其他商家。",
             "kycRequired": "请先完成身份验证，才能使用二维码付款。",
@@ -2072,7 +2155,6 @@
         },
         "errors": {
             "balanceReturnFailed": "无法退回你的卡内余额。请重试或联系客服。",
-            "authorizationFailed": "卡片授权失败。请重试或联系客服。",
             "walletNotReady": "钱包尚未就绪。请稍后重试。",
             "unexpectedStrategy": "提现方式异常，请联系客服。",
             "cardDetailsLoading": "卡片详情仍在加载。请稍后重试。"
@@ -2140,7 +2222,7 @@
         "terms": {
             "title": "接受条款",
             "description": "请查看并接受",
-            "issuerPrivacyPolicy": "Third National 隐私政策",
+            "issuerPrivacyPolicy": "{issuer} 隐私政策",
             "esign": "我接受<link>电子签名同意书</link>",
             "cardTermsIssuer": "我接受<terms>{partner} 卡条款</terms>以及<privacy>发卡机构隐私政策</privacy>",
             "accuracy": "我证明所提供的信息准确无误，并将遵守与我的 {partner} Spend Card 相关的所有规则和要求。",
@@ -2320,7 +2402,7 @@
             "pixDetails": "扫描或复制码",
             "arsDetails": "Mercado Pago 或你的银行",
             "cryptoDetails": "从钱包或交易所",
-            "openAccount": "开设银行账户",
+            "openAccount": "开通银行账户",
             "crypto": "加密货币",
             "cryptoDescription": "从钱包或交易所",
             "bankTransfer": "银行转账",
@@ -2383,6 +2465,7 @@
             "maxDepositFor": "{network}最高充值额：",
             "minDepositForLabel": "{network} 最低到账金额",
             "maxDepositForLabel": "{network}最高充值额",
+            "belowMinimumLoss": "低于最低金额的充值（包括测试充值）可能永久丢失。",
             "bridgingVarianceNote": "充值会跨链到Arbitrum，金额可能略有差异（±0.1%）。",
             "bridgingVarianceNoteEvm": "通过 Arbitrum 网络转入的 USDC 将全额到账。从其他网络转入或使用其他代币时，跨链兑换可能导致到账金额略有差异（±0.1%）。",
             "addressErrorTitle": "无法准备充值地址",
@@ -2409,7 +2492,7 @@
             "openTransferTitle": "你的转账仍在处理中",
             "openTransferDescription": "{currency} {amount} 正在等待你的银行转账。新的金额将替换它。",
             "openTransferCta": "查看转账详情",
-            "sendOnlyOwnAccountDescription": "不支持来自第三方账户的充值，资金可能会丢失。",
+            "sendOnlyOwnAccountDescription": "不支持来自他人账户的转账，无法计入您的 Peanut 余额。",
             "depositAddress": "充值地址",
             "alias": "别名",
             "razonSocial": "公司名称",
@@ -2427,7 +2510,26 @@
             "etaInstant": "通常几分钟内到账",
             "seeTransferDetails": "查看详情",
             "fundOriginLimit": "此金额需要提供资金来源证明。请尝试充值不超过 {currency} {amount}，或联系客服提高限额。",
-            "fundOriginLimitReached": "你已达到 {currency} 限额，需要提供资金来源证明才能继续充值。请联系客服提高限额。"
+            "fundOriginLimitReached": "你已达到 {currency} 限额，需要提供资金来源证明才能继续充值。请联系客服提高限额。",
+            "fundOriginLimitUpload": "此金额需要提供资金来源证明。请尝试不超过 {currency} {amount} 的金额，或上传文件以提高限额。",
+            "fundOriginLimitReachedUpload": "你已达到 {currency} 限额。请上传资金来源证明以提高限额。",
+            "fundOriginUpload": "此金额需要提供资金来源证明。请尝试更小的金额，或上传文件以提高限额。",
+            "fundOriginAllBlocked": "充值前需要提供资金来源证明。请上传文件以继续。",
+            "copyAlias": "复制别名",
+            "copyCvu": "复制 CVU",
+            "aliasCopiedToast": "已复制别名",
+            "cvuCopiedToast": "已复制 CVU",
+            "amountCopiedToast": "已复制金额",
+            "howToTransferTitle": "如何转账",
+            "howToTransferStep1": "复制别名或 CVU",
+            "howToTransferStep2": "打开 Mercado Pago 或你的银行应用，转入精确金额",
+            "howToTransferStep3": "等待几分钟 — 余额会自动更新",
+            "replaceOpenTitle": "替换进行中的转账？",
+            "replaceOpenDescription": "你的 {currency} {amount} 转账仍在进行中。发起新转账会取消它。如果你已经汇款，请等待到账。",
+            "replaceOpenConfirm": "发起新转账",
+            "changeAmount": "更改金额",
+            "orderCheckFailedTitle": "无法加载您的转账",
+            "orderCheckFailedDescription": "请检查网络连接并重试以查看转账详情。"
         },
         "processingDepositTitle": "正在处理充值",
         "processingDepositBody": "我们正在确认你的充值。",
@@ -2694,13 +2796,16 @@
             "enterAccountAddress": "请输入你的账户地址",
             "completeBankDetails": "请填写完整的银行信息",
             "lockRateFailed": "无法锁定汇率。请重试。",
-            "cardAuthFailed": "卡片授权失败。请重试或联系客服。",
+            "overRemainingLimit": "此金额超出您的剩余限额。请减少金额或联系客服。",
             "confirmTransaction": "请确认这笔交易。",
             "signFailed": "无法签署交易。",
             "unexpected": "提现意外失败。如果问题持续，请联系客服",
             "completeAccountSetup": "请完成账户设置。前往“设置”更新你的个人资料。",
             "minWithdrawAmount": "提现金额不得低于 {amount} 美元",
-            "feeExceedsAmount": "网络手续费高于本次提现金额。请输入更大金额或选择更便宜的网络。"
+            "feeExceedsAmount": "网络手续费高于本次提现金额。请输入更大金额或选择更便宜的网络。",
+            "refusedCurrency": "提现币种与此账户不符。款项正在退回你的余额。",
+            "refusedTaxId": "你只能提现到本人名下的银行账户。款项正在退回你的余额。",
+            "refused": "我们的支付合作伙伴无法接受这笔提现。款项正在退回你的余额。"
         },
         "resolvesTo": "解析为",
         "withdrawToBank": "添加新的银行账户",
@@ -2796,7 +2901,7 @@
         "requestedInCurrency": "已请求 {amount}",
         "pendingLinkDeviceNote": "请使用创建此链接的设备来取消或重新分享。",
         "type": {
-            "send": "发送",
+            "send": "转账",
             "receive": "接收",
             "request": "请求",
             "withdraw": "提现",
@@ -2937,7 +3042,6 @@
         },
         "perk": {
             "title": "Peanut 奖励",
-            "subtitle": "邀请好友加入 Peanut。好友使用 Peanut Card 或扫码付款时，你就能获得奖励。",
             "statusCompleted": "已完成",
             "received": "已收到"
         },
@@ -3059,8 +3163,7 @@
                 "generic": "Peanut 给你送来了一份惊喜！"
             },
             "perk": {
-                "title": "来自 Peanut 的收款",
-                "subtitle": "在 Peanut 上做有趣的事情就能获得积分。"
+                "title": "来自 Peanut 的收款"
             },
             "actions": {
                 "inviteFriends": "邀请好友加入 Peanut"
@@ -3105,35 +3208,6 @@
             "busy": "下载繁忙。请稍后再试。",
             "saveUnavailable": "此设备无法保存文件。请从网页版下载。",
             "failed": "下载失败。请重试。"
-        }
-    },
-    "rewards": {
-        "youHave": "你有",
-        "pendingCallout": "等待领取。开始消费即可领取。",
-        "noPendingRewards": "目前没有待处理的奖励。",
-        "lifetimeRewards": "累计奖励：{amount}。邀请好友可赚取更多。",
-        "inviteNow": "立即邀请",
-        "pointsLabel": "{count, plural, one {积分} other {积分}}",
-        "pointsAbbrev": "{count, plural, one {分} other {分}}",
-        "invitedYou": "邀请了你。",
-        "earnWhenFriendsUse": "好友使用 Peanut Card 或二维码付款时，你就能获得奖励。",
-        "peopleYouInvited": "已邀请人数",
-        "signupPending": "注册待完成",
-        "unnamedInvite": "未命名邀请",
-        "noInvitesYet": "还没有邀请",
-        "shareInviteLinkPrompt": "发送你的邀请链接，开始赚取更多奖励",
-        "shareInviteLink": "分享邀请链接",
-        "loadInvitesFailed": "邀请加载失败！",
-        "contactSupport": "请联系客服。",
-        "friendsEarnedYou": "好友带给你的奖励",
-        "starAlt": "星星",
-        "invitesTitle": "奖励",
-        "iosCopy": {
-            "invitesTitle": "网络",
-            "lifetimeRewards": "目前已赚取：{amount}",
-            "earnWhenFriendsUse": "在 Peanut 上做有趣的事情就能获得积分。",
-            "shareInviteLinkPrompt": "发送你的邀请链接，让好友加入。",
-            "friendsEarnedYou": "你的人脉"
         }
     },
     "invites": {
@@ -3181,211 +3255,13 @@
             "rewards": "赚取 ${targetUsd} 奖励。",
             "identityVerification": "完成身份验证。",
             "cardPurchase": "使用 Peanut Card 完成首笔消费。",
-            "cardSpend": "使用 Peanut Card 消费 ${targetUsd}。",
+            "cardSpend": "使用 Peanut Card 消费 ${amount}。",
             "ensPayment": "使用 ENS 名称发送或接收一笔付款。",
             "campaign": "参加符合条件的 Peanut 活动。",
             "specialRecognition": "通过 Peanut 里程碑、贡献或特别表彰获得此徽章。"
         },
         "benefit": {
             "avatars": "{count, plural, one {# 个头像} other {# 个头像}}"
-        },
-        "catalog": {
-            "FIRST_INVITE": {
-                "name": "首次邀请",
-                "description": "拉朋友入伙。一个搞定，还有整个网络等着你。"
-            },
-            "SECOND_INVITE": {
-                "name": "第二次邀请",
-                "description": "口碑传开了。两位朋友加入，还在涨。"
-            },
-            "THIRD_INVITE": {
-                "name": "第三次邀请",
-                "description": "三位朋友，无一落空。向你致敬。"
-            },
-            "MINI_INFLUENCER": {
-                "name": "迷你影响者",
-                "description": "一次一个邀请，建起了小小粉丝团。"
-            },
-            "INFLUENCER_25": {
-                "name": "影响者",
-                "description": "二十五人到位。点赞滚滚而来。"
-            },
-            "MEGA_INFLUENCER": {
-                "name": "超级影响者",
-                "description": "一百位朋友加入。你现在算是个大人物了。"
-            },
-            "DUNBAR": {
-                "name": "邓巴",
-                "description": "150 人，多到你记不住。他们达到了邓巴数。"
-            },
-            "MOST_INVITES": {
-                "name": "邀请最多",
-                "description": "拉来的用户比 Coinbase 广告还多！"
-            },
-            "CERTIFIED_YAPPER": {
-                "name": "认证话痨",
-                "description": "认证大嗓门。他们把 Peanut 讲了个遍，省得我们开口。"
-            },
-            "GIGA_YAPPER": {
-                "name": "超级话痨",
-                "description": "超级大声。他们不是提到 Peanut，而是到处广播。"
-            },
-            "FIRST_CRUMB": {
-                "name": "第一美元",
-                "description": "赚到第一美元。证明它真的能赚钱。"
-            },
-            "DOUBLE_DIGITS": {
-                "name": "两位数",
-                "description": "跨入两位数。现在是真金白银了。"
-            },
-            "CARD_FIRST_SWIPE": {
-                "name": "首次刷卡",
-                "description": "你让你的卡开始干活了。"
-            },
-            "CARD_SPENT_1K": {
-                "name": "$1K 俱乐部",
-                "description": "刷了 $1K。你把钱用在了你的卡上。"
-            },
-            "CARD_PIONEER": {
-                "name": "卡片先锋",
-                "description": "你从一开始就支持 Peanut Card。"
-            },
-            "FOUNDING_PIONEER": {
-                "name": "创始先锋",
-                "description": "在 Peanut 还没上线之前，你就在参与建设了。"
-            },
-            "ENS": {
-                "name": "点名高手",
-                "description": "你用名称给别人转过账，或用自己的名称收过款。"
-            },
-            "VERIFIED": {
-                "name": "已验证",
-                "description": "身份证件已检查，身份已确认。你已正式通过验证。"
-            },
-            "BETA_TESTER": {
-                "name": "Beta 测试员",
-                "description": "你把东西弄坏，别人就不用再踩坑了。欢迎加入混乱俱乐部。Beta 测试员徽章已解锁。"
-            },
-            "OG_2025_10_12": {
-                "name": "元老",
-                "description": "你是真正的元老。在 Peanut 还没火之前，你就已经在用了。"
-            },
-            "CARD_CLOSED_BETA": {
-                "name": "卡片早期测试员",
-                "description": "懂的都懂。在别人还不知道这张卡存在的时候，你已经在测试了。"
-            },
-            "CARD_ALPHA": {
-                "name": "封闭 Alpha 测试员",
-                "description": "在 Card 还靠胶带和希望撑着的时候，你就开始测试了。"
-            },
-            "BUG_WHISPERER": {
-                "name": "Bug 低语者",
-                "description": "你发现了一个真实的 bug，报告了它，还留了下来。我们欠你一杯啤酒。"
-            },
-            "SUPPORT_SURVIVOR": {
-                "name": "客服幸存者",
-                "description": "你发现了一个真实的 bug，报告了它，还留了下来。我们欠你一杯啤酒。"
-            },
-            "SHHHHH": {
-                "name": "嘘——",
-                "description": "你知道这个秘密。"
-            },
-            "NOT_SO_SHHHH": {
-                "name": "大嘴巴",
-                "description": "你没能守住秘密，还因此赚到了钱。"
-            },
-            "ARBITRUM": {
-                "name": "Arbitrum 原住民",
-                "description": "在 Arbitrum 上相遇，完成双向入驻。"
-            },
-            "FOUNDER_HOUSE": {
-                "name": "创始人之家",
-                "description": "你曾现身 Founder Haus。链上能量，线下握手。"
-            },
-            "ETHFLORIPA_HUB": {
-                "name": "EthFloripa 枢纽",
-                "description": "魔法之岛，宝贝。椰子和共识。"
-            },
-            "IRL_NOMADS": {
-                "name": "游牧模式",
-                "description": "没有固定地址，只有好咖啡和更好的 Wi-Fi。认证游民。"
-            },
-            "EVENT_ALUMNI": {
-                "name": "活动老玩家",
-                "description": "老派玩家。你比大多数人都更早进入这个房间。"
-            },
-            "TOUCHED_GRASS": {
-                "name": "摸过草",
-                "description": "你和 Peanut 一起走出屏幕，到户外踩了踩草地。"
-            },
-            "OFFRAMP_USER": {
-                "name": "出金用户",
-                "description": "你迁移到了 Peanut。我们欢迎了你。"
-            },
-            "PSYOPS_DIVISION": {
-                "name": "心理战部门",
-                "description": "已加入心理战部门。欢迎进入影响力游戏。"
-            },
-            "TOKEN_NATION_SP_2026": {
-                "name": "Token Nation 2026",
-                "description": "圣保罗，宝贝。你来了，你领取了，你在墙上留了标记。"
-            },
-            "FESTA_JUNINA_2026": {
-                "name": "Arraiá 认证",
-                "description": "你和我们一起跳了四对舞。Arraiá 已解锁。"
-            },
-            "MANICERO": {
-                "name": "花生小贩",
-                "description": "小花生，大能量。Manicero。"
-            },
-            "NITA": {
-                "name": "Nita 的推荐",
-                "description": "Nita 介绍你来的。你凭她一句话就进来了。"
-            },
-            "NAIJA": {
-                "name": "9JA",
-                "description": "Naija 从不落后。你最早就在这里。"
-            },
-            "TERERE": {
-                "name": "Tereré",
-                "description": "Tereré 已解锁。第一轮你就在场。"
-            },
-            "DEVCONNECT_BA_2025": {
-                "name": "Devconnect 2025",
-                "description": "不是匿名。摸过草、握过手，和 Vitalik 呼吸过同一片空气。"
-            },
-            "SEEDLING_DEVCONNECT_BA_2025": {
-                "name": "幼苗",
-                "description": "你正和我们一起把 Peanut 传出去。"
-            },
-            "ARBIVERSE_DEVCONNECT_BA_2025": {
-                "name": "Peanut 🤝 Arbiverse",
-                "description": "你在 Devconnect 2025 来到了超棒的 Arbiverse 展位。"
-            },
-            "PRODUCT_HUNT": {
-                "name": "Product Hunt",
-                "description": "希望贩子。你这一票感觉像一份 VC 投资条款清单！"
-            },
-            "MOST_RESTAURANTS_DEVCON": {
-                "name": "Devcon 最多餐厅",
-                "description": "你真是个美食家！"
-            },
-            "BIG_SPENDER_5K": {
-                "name": "大额消费 5K",
-                "description": "你是顶级消费者。"
-            },
-            "MOST_PAYMENTS_DEVCON": {
-                "name": "Devcon 最多支付",
-                "description": "印钞机。你转钱就像小事一桩。支付次数最多！"
-            },
-            "BIGGEST_REQUEST_POT": {
-                "name": "最大收款罐",
-                "description": "豪客还是乞讨大师？你创建的罐子贡献者最多。"
-            },
-            "WAITLIST_SKIP": {
-                "name": "早鸟通行证",
-                "description": "你用早鸟通行证加入了 Peanut。"
-            }
         },
         "toastAvatars": "{count, plural, one {# 个新头像已解锁} other {# 个新头像已解锁}}",
         "mystery": {
@@ -3591,7 +3467,7 @@
         },
         "bridgeTos": {
             "title": "接受条款",
-            "description": "接受我们服务提供商的条款以开启银行转账。",
+            "description": "接受服务商的条款以开启银行转账。",
             "lastStepDescription": "最后一步：接受服务条款，即可在美国、欧洲和墨西哥使用银行转账。",
             "errorTitle": "无法加载条款",
             "loadFailed": "无法加载条款。你可以稍后从动态中接受。",
@@ -3912,7 +3788,7 @@
                 },
                 "proofOfAddress": {
                     "label": "地址",
-                    "title": "近期证明",
+                    "title": "地址证明",
                     "body": "过去3个月内的水电账单、银行对账单或官方信函，需显示你的姓名和地址。并非每个人都会被要求提供，且之后无法补充。"
                 }
             },
@@ -3927,10 +3803,12 @@
         },
         "hostedPrep": {
             "title": "需要了解的事项",
-            "description": "我们的服务提供方需要你再提供一些信息，银行转账才能正常使用。",
-            "descriptionAdvisory": "我们的服务提供方需要你再提供一些信息，以保持银行转账正常使用。",
-            "descriptionSelfie": "我们的服务提供方接受在其页面上用自拍代替地址证明。",
-            "checking": "正在与我们的服务提供方确认…",
+            "prepTitle": "补充身份验证",
+            "selfieTitle": "快速自拍一张",
+            "description": "我们的服务商需要你再提供一些信息，银行转账才能正常使用。",
+            "descriptionAdvisory": "我们的服务商需要你再提供一些信息，以保持银行转账正常使用。",
+            "descriptionSelfie": "我们的服务商接受在其页面上用自拍代替地址证明。",
+            "checking": "正在与我们的服务商确认…",
             "stillPending": "如果你已完成验证，就无需再做任何操作。状态可能需要几分钟更新，若有人工审核则更久。重新开始会创建一次新的验证。",
             "done": {
                 "title": "这里没有需要处理的事项",
@@ -3951,8 +3829,8 @@
             },
             "ready": {
                 "title": "银行账户可用",
-                "description": "开设账户以获取你的银行信息。",
-                "cta": "开设账户"
+                "description": "开通账户以获取你的银行信息。",
+                "cta": "开通账户"
             },
             "inReviewDescription": "我们的服务商正在审核你的请求。暂时无需操作。准备就绪后我们会通知你。"
         },
@@ -3976,7 +3854,7 @@
         },
         "supplement": {
             "proofOfAddressTitle": "添加地址证明",
-            "proofOfAddressDescription": "你的身份证件已验证。要开设银行账户，我们的支付合作伙伴还需要一份地址证明，例如近期的银行对账单或水电费账单。",
+            "proofOfAddressDescription": "你的身份证件已验证。要开通银行账户，我们的支付合作伙伴还需要一份地址证明，例如近期的银行对账单或水电费账单。",
             "proofOfAddressCta": "添加地址证明",
             "later": "稍后再说",
             "uncollectable": "{feature}：我们无法在应用内完成此设置。请联系客服，我们会为你完成。",
@@ -3988,8 +3866,8 @@
             "reverify": {
                 "inviteTitle": "重新验证身份",
                 "inviteCard": "你是在我们更新身份验证流程之前完成验证的。要获取卡片，发卡机构需要新的证件照片和自拍。你现有的账户仍可正常使用。",
-                "inviteBank": "你是在我们更新身份验证流程之前完成验证的。要开设银行账户，我们的服务商需要新的证件照片和自拍。你现有的账户仍可正常使用。",
-                "inviteLocal": "你是在我们更新身份验证流程之前完成验证的。要开设本地账户，我们的服务商需要新的证件照片和自拍。你现有的账户仍可正常使用。",
+                "inviteBank": "你是在我们更新身份验证流程之前完成验证的。要开通银行账户，我们的服务商需要新的证件照片和自拍。你现有的账户仍可正常使用。",
+                "inviteLocal": "你是在我们更新身份验证流程之前完成验证的。要开通本地账户，我们的服务商需要新的证件照片和自拍。你现有的账户仍可正常使用。",
                 "start": "验证身份",
                 "pendingTitle": "我们正在审核你的身份",
                 "pendingDescription": "你现有的账户仍可正常使用。",
@@ -4293,7 +4171,7 @@
                 "unknownStep": "此步骤已不可用。请重新打开此检查以继续。",
                 "rateLimited": "尝试次数过多。请稍等一分钟后再试。"
             },
-            "midpoint": {
+            "idPicker": {
                 "restartTitle": "使用其他证件验证身份",
                 "restartDescription": "选择要和自拍照一起上传的身份证件。验证完成前，扫码付款可能会暂停。",
                 "privacy": "Sumsub 会安全处理你的证件。",
@@ -4310,7 +4188,7 @@
                 "title": "我们需要再看一下你的身份证件",
                 "terminalTitle": "我们无法验证你的身份证件",
                 "cta": "前往首页",
-                "retry": "再试一次"
+                "retry": "重试"
             },
             "poa": {
                 "title": "添加地址证明",
@@ -4350,7 +4228,7 @@
                 "description": "请检查你的网络连接后重试。你目前已填写的答案已保存。",
                 "updatingTitle": "你的身份验证正在更新",
                 "updatingDescription": "你的身份验证正在更新，请一分钟后再试。",
-                "retry": "再试一次"
+                "retry": "重试"
             },
             "toggleNotes": {
                 "isPep": "或我的近亲或伴侣担任公职。",
@@ -4698,7 +4576,6 @@
         },
         "inviteFriendsModal": {
             "title": "邀请好友！",
-            "description": "分享你的链接。当你邀请的好友使用 Peanut Card 或二维码付款时，你就能获得奖励。",
             "shareSheetTitle": "分享邀请链接",
             "shareCta": "分享邀请链接",
             "descriptionNoRewards": "分享你的链接，让好友加入 Peanut。",
@@ -4964,7 +4841,10 @@
             "bankSectionTitle": "银行账户",
             "selectNewMethod": "选择新方式",
             "flagAlt": "{country}旗帜",
-            "flagAltGeneric": "国家或地区旗帜"
+            "flagAltGeneric": "国家或地区旗帜",
+            "deleteTitle": "删除此银行账户？",
+            "deleteBody": "过往付款仍保留在交易记录中。你可以重新添加该账户。",
+            "deleteUnconfirmed": "到此账户的一笔提现尚未确认。请先打开该账户查看，然后再删除。"
         },
         "savedAddresses": {
             "title": "加密货币地址簿",
@@ -4981,6 +4861,7 @@
             "namePlaceholder": "例如 工资",
             "deleteCta": "删除",
             "editFailed": "无法保存名称。请重试。",
+            "deleteFailed": "无法删除。请重试。",
             "editAria": "编辑{name}"
         },
         "pointsCard": {
@@ -5020,7 +4901,6 @@
         "maintenanceBody": "此功能暂时不可用，我们正在处理中。你的资金是安全的，其他功能照常运行。",
         "iosCopy": {
             "inviteFriendsModal": {
-                "description": "分享你的链接，让好友加入 Peanut。",
                 "descriptionOffer": "分享你的链接，让好友加入 Peanut。",
                 "shareTextOffer": "来 Peanut 找我吧。"
             },
@@ -5083,6 +4963,7 @@
         "rainCooldownRetryNow": "银行卡冷却时间已结束。你现在可以重试。",
         "rainInsufficientCollateral": "你的银行卡没有足够的抵押品来完成这笔提现。",
         "staleCardApproval": "请先重新启用卡片，再提现。只需点按一次，用通行密钥验证即可。",
+        "cardAuthorizationFailed": "卡片授权失败。没有资金变动。请重试或联系客服。",
         "providerRejected": "我们的支付合作伙伴无法为你的账户接受这笔交易。没有资金变动。请联系客服。",
         "mantecaAccountRejected": "你的账户无法在此国家/地区充值或提现。你仍然可以使用 QR 支付。如需帮助，请联系客服。",
         "mantecaAccountRejectedForCountry": "你无法在{country}充值或提现。QR 支付仍然可用。",
@@ -5210,6 +5091,9 @@
             "CARD_SPENT_1K": {
                 "stack": "消费达人系列"
             },
+            "CARD_SPENT_10K": {
+                "bag": "钱袋"
+            },
             "DEVCONNECT_BA_2025": {
                 "sun": "Devconnect 太阳"
             },
@@ -5325,7 +5209,7 @@
         "list": {
             "addTitle": "充值",
             "heldTitle": "账户",
-            "openTitle": "开设账户",
+            "openTitle": "开通账户",
             "otherWaysTitle": "通过 Peanut 转移资金的其他方式",
             "otherWaysBody": "这些方式也可以充值和提现。它们不是以你的名义开设的账户。",
             "notOfferedBody": "我们无法为你开设 {currency} 账户。客服团队可以帮你查看原因。",
@@ -5352,8 +5236,9 @@
             "accountLimitWhyLabel": "为什么有限额？",
             "errorTitle": "我们无法加载账户",
             "errorBody": "你的账户没有问题。检查一下连接，然后再试一次。",
-            "errorRetry": "再试一次",
-            "badgeUnderReview": "审核中"
+            "errorRetry": "重试",
+            "badgeUnderReview": "审核中",
+            "accountLimitNotice": "{left, plural, other {你还可以开通 # 个银行账户，开通后无法更换币种。}}"
         },
         "claim": {
             "heading": "以{currency}收款",
@@ -5364,7 +5249,7 @@
             "benefitStable": "分享一次，每次收款都能用",
             "benefitBalance": "以美元到账 Peanut 余额",
             "conditionNoReference": "无需记住任何参考号或备注。",
-            "conditionReference": "每笔转账都必须填写你账户信息中显示的参考号，否则无法匹配到你的账户。",
+            "conditionReference": "如果你的账户信息中显示了参考号，每笔转账都必须填写，否则无法匹配到你的账户。",
             "cta": "开通{currency}账户",
             "errorTitle": "无法开通账户",
             "faqSepaShared": "欧元（SEPA）账户适用于整个欧元区。IBAN 可能由另一个欧盟国家签发。",
@@ -5382,11 +5267,12 @@
             "unavailableCta": "选择其他币种",
             "timedOutTitle": "无法开通{currency}账户",
             "timedOutBody": "未产生任何费用。请稍后再试，或选择其他币种。",
-            "timedOutRetry": "再试一次",
+            "timedOutRetry": "重试",
             "revokedTitle": "{currency}银行账户信息已失效",
             "revokedBody": "汇入该账户的款项会退回给付款人。请通知所有向你付款的人停止使用该账户，然后联系客服更换。",
             "revokedCta": "联系客服",
             "topUpCta": "改添加{currency}账户",
+            "achPushOnly": "请从你的银行或应用发起转账。通过直接扣款收款的应用无法使用这些信息。",
             "referenceRequired": "每笔转账都需要填写此附言。",
             "termsToggle": "限额与手续费",
             "residenceCta": "更新居住地",
@@ -5497,7 +5383,7 @@
             "limitBody": "暂时无法增开银行账户。现有账户不受影响。",
             "limitBodyHeld": "这是你当前的限额。用其中一个账户充值即可。",
             "reviewTitle": "正在为你创建{currency}账户",
-            "reviewBody": "通常需要几分钟，有时可能更久。准备好后我们会通知你。",
+            "reviewBody": "通常需要几分钟，有时可能更久，甚至需要几个工作日。准备好后我们会通知你。",
             "reviewCta": "返回充值",
             "blockedBody": "无法开通此账户，应用内无法解决。请联系客服，我们会帮你查看。",
             "finishReviewTitle": "{currency}账户还需一次确认",
@@ -5516,7 +5402,8 @@
             "addressRetryCta": "再次发送",
             "addressReviewTitle": "正在核验地址",
             "addressReviewBody": "你无需操作。地址通过审核后，{currency}账户即可开通，此页面会自动更新。",
-            "addressSent": "家庭住址已提交核验"
+            "addressSent": "家庭住址已提交核验",
+            "reviewDeleteNote": "注销账户不会加快审核。"
         },
         "senderLimit": {
             "businessOnly": {
@@ -5635,9 +5522,9 @@
     },
     "provider": {
         "label": {
-            "provider": "服务提供商",
-            "accountProvider": "账户提供商",
-            "cardProvider": "卡提供商"
+            "provider": "服务商",
+            "accountProvider": "账户服务商",
+            "cardProvider": "卡服务商"
         },
         "sheetIntro": "此服务由 {brand} 提供，而非 Peanut。",
         "relationship": "你与 {brand} 之间按其条款建立直接关系。",
@@ -5674,12 +5561,12 @@
             "mantecaAr": "{brand} 处理本地付款和货币兑换",
             "mantecaBr": "{brand} 处理本地付款和货币兑换",
             "rhino": "{brand} 在不同网络之间转移你的加密货币",
-            "thirdNational": "由 Third National 发行和结算",
+            "thirdNational": "由 {issuer} 发行和结算",
             "aveniaBr": "{brand} 处理本地付款和货币兑换"
         },
         "peanutRole": "Peanut 提供自托管钱包软件，不提供转账服务。",
-        "cardRelationship": "你根据卡片条款与 Third National 有直接关系。",
-        "cardRelationshipProspective": "当你接受卡片条款时，你与 Third National 有直接关系。",
+        "cardRelationship": "你根据卡片条款与 {issuer} 有直接关系。",
+        "cardRelationshipProspective": "当你接受卡片条款时，你与 {issuer} 有直接关系。",
         "peanutRoleCard": "Peanut 制作钱包应用。它不是发卡机构，也不是贷款方。",
         "termsName": {
             "bridgeUs": "Bridge 美国条款",
@@ -5718,6 +5605,7 @@
             "loginRecovery": "通行密钥登录恢复",
             "passkeyError": "通行密钥帮助（{errorName}）",
             "usernameCheck": "用户名检查失败",
+            "deletedAccountEmail": "我正在尝试使用已注销账户的邮箱注册。",
             "homeFunded": "首次支付帮助",
             "activeIssue": "Peanut 应用内问题",
             "bugReport": "{route} 上的错误报告（{category}）",
@@ -5775,10 +5663,9 @@
         "spendUnder100": "消费低于$100",
         "spend100To10k": "消费$100或以上",
         "spend10kPlus": "消费$10,000或以上",
-        "earnedLabel": "已获得",
-        "earnedFromFriend": "本赛季你从{handle}赚取了{amount}",
-        "underReviewBody": "这笔奖励需要进一步审核。暂时无需操作。",
-        "stateLocked": "正在路上",
+        "underReviewBody": "我们正在审核这笔奖励。无需操作，准备就绪后我们会通知你。",
+        "stateLocked": "即将到账",
+        "unlockingTooltip": "奖励约需 1 天后才能使用。",
         "stateAvailable": "可用",
         "statePartlySpent": "部分已使用",
         "lastSeason": "上一季",
@@ -5822,8 +5709,6 @@
         "notApprovedBody": "这笔奖励未通过审核。客服可以说明原因。",
         "paidBackFromRewards": "奖励",
         "paidBackAmount": "+{amount}",
-        "paybackPaid": "{kind, select, QR_PAY {扫码付款} other {用卡付款}} · 已用奖励返还",
-        "paybackPending": "{kind, select, QR_PAY {扫码付款} other {用卡付款}} · 正在用奖励返还",
         "iosCopy": {
             "underReviewBody": "Peanut 正在审核。暂时无需操作。",
             "loadFailed": "此页面未能加载。",
@@ -5832,7 +5717,9 @@
             "emptyOffer": "分享你的链接，让好友加入 Peanut。",
             "emptyInvitedOffer": "{inviter} 邀请了你。分享你的链接，让朋友也能加入 Peanut。",
             "paidBackAmount": "{amount}",
-            "earnedFromFriends": "你的人脉"
+            "earnedFromFriends": "你的人脉",
+            "seasonEarlierFriends": "此前加入的好友也会包含在内。",
+            "historyInviteReward": "邀请"
         },
         "circleTitle": "朋友圈",
         "circleShowing": "显示 {shown} / {total} 位好友",
@@ -5852,20 +5739,45 @@
         "seasonStepsTitle": "好友消费时",
         "stepSpent": "已消费 {spend}",
         "stepRewardMore": "+{reward}",
-        "seasonFriendGets": "好友累计有效消费满 {spend}，可获 {reward} 奖励。",
+        "seasonFriendGets": "好友用卡或扫码累计消费满 {spend}，可获 {reward} 奖励。",
         "seasonSpendUntil": "其消费在 {day} 前均计入。",
         "seasonRewardLife": "奖励在 {days, plural, one {# 天} other {# 天}}后解锁，并在 {months, plural, one {# 个月} other {# 个月}}后过期。",
         "nextSeasonTitle": "下一季",
         "nextSeasonBody": "即将推出",
-        "friendNext": "下一步：消费 {spend} → +{reward}",
+        "friendNotEligibleThisSeason": "本季不符合条件",
         "friendAllStepsDone": "所有步骤已完成",
-        "friendNextLabel": "下一步：消费 {spend}",
         "friendNextProgress": "距下一步的进度为 {percent}%",
         "emptyTitle": "和朋友一起更好",
         "emptyOffer": "{season} 活动期间，邀请好友达成消费目标，好友可获 {reward}，你可获 {inviterReward}。",
         "emptyInvitedOffer": "{inviter} 邀请了你。{season} 活动期间，邀请好友达成消费目标，好友可获 {reward}，你可获 {inviterReward}。",
         "chainYou": "你",
-        "chainYourFriend": "你的朋友"
+        "chainYourFriend": "你的朋友",
+        "unlocksTomorrowPeriod": "明天可用。",
+        "unlocksOnDayPeriod": "将于 {day} 可用。",
+        "unlocksSoonPeriod": "即将可用。",
+        "seasonEarlierFriends": "你在本季前邀请的好友同样可计入奖励。",
+        "ineligiblePreSeason": "不符合本季条件。在活动开始前消费已满 {maxSpend}。",
+        "stepMilestoneForSpent": "消费满 {spend} 得 {reward}",
+        "friendLaterStepHelper": "用卡或扫码付款均计入。",
+        "earnedThisSeasonLabel": "本季已获得",
+        "shareFriendOfferCta": "分享 {reward} 优惠",
+        "shareFriendOfferText": "嗨！别忘了截至 {day} 用 Peanut Card 或扫码累计消费满 {spend}，即可拿回 {reward}。",
+        "friendOfferTitle": "累计消费满 {target} 拿回 {reward}",
+        "friendOfferInvitedBy": "{inviter} 邀请 · {day} 前用卡或扫码消费",
+        "historyWaiting": "等待中",
+        "historyInviteReward": "邀请奖励",
+        "historyReward": "奖励",
+        "historyExpiredTitle": "奖励已过期",
+        "historyExpiredBody": "未使用的奖励",
+        "historyPaybackTitle": "{kind, select, QR_PAY {扫码付款} other {用卡付款}}",
+        "historyRewardsUsed": "已用奖励",
+        "notApprovedBodyKept": "已返还的 {kept} 会保留在你的钱包中。客服可以说明原因。",
+        "friendAmountUnderReview": "{amount} 审核中",
+        "friendAmountOnTheWay": "{amount} 即将到账",
+        "friendTargetReached": "已达成 {spend} 目标",
+        "friendAmountEarned": "已赚取 {amount}",
+        "friendFirstTargetTitle": "赚取 {reward}",
+        "friendFirstTargetBody": "{handle} 用卡或扫码累计消费满 {spend} 可拿回 {friendReward}。"
     },
     "verification": {
         "screen": {
@@ -5921,7 +5833,8 @@
             "bankTitle": "银行转账",
             "afterIdCheck": "身份验证通过后即可使用。",
             "afterIdRefused": "文件未被接受，因此无法设置。",
-            "sharedStepBody": "一步即可解锁这些账户。"
+            "sharedStepBody": "一步即可解锁这些账户。",
+            "bankReviewing": "我们的服务商正在审核请求。部分审核需要几个工作日，完成后我们会通知你。"
         },
         "actionSummary": {
             "answerQuestions": "回答问题",
@@ -5991,7 +5904,7 @@
         "checking": "正在检查…",
         "closed": "此请求已关闭。",
         "refusedTitle": "你的回答未送达。",
-        "refusedBody": "我们提供商的系统在审核前拒绝了这些交易。请联系客服以完成此请求。"
+        "refusedBody": "服务商的系统在审核前拒绝了这些交易。请联系客服以完成此请求。"
     },
     "partners": {
         "title": "资金由谁处理",
@@ -6045,8 +5958,8 @@
             },
             "thirdNational": {
                 "title": "Peanut Card",
-                "body": "由 Third National 发行。{brand} 负责管理该计划，并非银行。",
-                "detail": "Peanut Card 由 Third National 发行，该公司在波多黎各持牌，并获 Visa 授权。{brand} 是我们的卡计划合作伙伴，负责管理该计划，并非银行。他们仅处理你的卡支付，并承担相应的美国义务。"
+                "body": "由 {issuer} 发行。{brand} 负责管理该计划，并非银行。",
+                "detail": "Peanut Card 由 {issuer} 发行，该公司在波多黎各持牌，并获 Visa 授权。{brand} 是我们的卡计划合作伙伴，负责管理该计划，并非银行。他们仅处理你的卡支付，并承担相应的美国义务。"
             },
             "rhino": {
                 "title": "跨网络加密货币",

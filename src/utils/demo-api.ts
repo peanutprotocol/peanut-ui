@@ -22,6 +22,7 @@ import { parseResidenceRestrictionSets } from '@/utils/residence-restriction-set
 import { deriveResidenceRestrictionsFrom, isQrResidenceRestricted } from '@/utils/residence-restrictions'
 import { DEMO_RESIDENCE_RESTRICTIONS, KYC_USER_READS } from '@/utils/demo-kyc'
 import { CLAIMABLE_USD_PREVIEW, DEPOSIT_RAIL_POLICY } from '@/features/deposit-accounts/__fixtures__/railPolicy'
+import { REWARDS_SCREEN_DEFAULT } from '@/features/rewards/v3/__fixtures__/rewards'
 import type { DepositAccount } from '@/features/deposit-accounts/types'
 import type { RainCardFunding, RainFundingAccess } from '@/services/rain'
 import type { NotificationPreferences } from '@/services/notifications'
@@ -225,7 +226,7 @@ const DEMO_BADGE_CATALOG = [
         description: 'You put your card to work.',
         publicDescription: 'They put their card to work.',
         shareLine: 'Just put my Peanut card to work for the first time 💳',
-        iconUrl: '/badges/happy_card.svg',
+        iconUrl: `${PEANUT_API_URL}/badges/art/happy_card.5e4c75ae4e3b.svg`,
         unlock: { kind: 'card_purchase' },
         earnable: true,
     },
@@ -235,7 +236,7 @@ const DEMO_BADGE_CATALOG = [
         description: '$1K swiped.',
         publicDescription: '$1K swiped.',
         shareLine: 'Crossed $1K on the Peanut card 💳',
-        iconUrl: '/badges/money_stack.svg',
+        iconUrl: `${PEANUT_API_URL}/badges/art/money_stack.fa298bce4eb6.svg`,
         unlock: { kind: 'card_spend', targetUsd: 1000 },
         earnable: true,
     },
@@ -245,7 +246,7 @@ const DEMO_BADGE_CATALOG = [
         description: 'You paid at a name. Or got paid at yours.',
         publicDescription: 'They moved money with an ENS name.',
         shareLine: 'One ENS name, no address to copy 🔷',
-        iconUrl: '/badges/ens.svg',
+        iconUrl: `${PEANUT_API_URL}/badges/art/ens.f2535790ce59.svg`,
         unlock: { kind: 'ens_payment' },
         earnable: true,
     },
@@ -255,7 +256,7 @@ const DEMO_BADGE_CATALOG = [
         description: 'Found on Tron. Where the dollars actually move.',
         publicDescription: 'Found on Tron. Where the dollars actually move.',
         shareLine: 'Peanut × Tron 🔺',
-        iconUrl: '/badges/tron.svg',
+        iconUrl: `${PEANUT_API_URL}/badges/art/tron.79c00b5c4116.svg`,
         unlock: { kind: 'campaign' },
         earnable: true,
     },
@@ -809,6 +810,35 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
     },
     { method: 'POST', pattern: '/users/information-requests/:id/answers', handler: () => ({ status: 'accepted' }) },
 
+    // Manteca in-app limit-increase status and document upload (TASK-26141).
+    // Default demo response keeps featureEnabled=false so existing capture fixtures stay unchanged;
+    // limit-increase fixtures override this route with their own state.
+    {
+        method: 'GET',
+        pattern: '/users/manteca/limit-increase',
+        handler: () => ({
+            featureEnabled: false,
+            eligible: false,
+            ineligibleReason: 'feature_disabled',
+            geo: 'AR',
+            limits: {
+                currency: 'ARS',
+                monthlyLimit: '1000000',
+                availableMonthlyLimit: '950000',
+                yearlyLimit: '12000000',
+                availableYearlyLimit: '11800000',
+            },
+            closeToLimit: false,
+            closeToLimitTimeframe: null,
+            request: null,
+        }),
+    },
+    {
+        method: 'POST',
+        pattern: '/users/manteca/limit-increase',
+        handler: () => ({ id: 'demo-limit-increase-1', status: 'PENDING_REVIEW' }),
+    },
+
     // send links
     { method: 'GET', pattern: '/send-links', handler: () => demoSendLink('demo-pubkey') },
     { method: 'POST', pattern: '/send-links', handler: () => demoSendLink('demo-pubkey') },
@@ -1123,6 +1153,7 @@ const ROUTES: Array<{ method: string; pattern: string; handler: Handler }> = [
     },
 
     // points / perks / rewards
+    { method: 'GET', pattern: '/rewards', handler: () => REWARDS_SCREEN_DEFAULT },
     {
         method: 'GET',
         pattern: '/points',

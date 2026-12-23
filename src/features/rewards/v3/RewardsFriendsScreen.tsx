@@ -22,7 +22,7 @@ import { CircleNewest } from './CircleNewest'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { RewardsLoadFailed } from './RewardsLoadFailed'
-import { earnedFromFriendsUsd, friendRewardTotals, rewardsOfferStopped, rewardsShowMoney } from './rewardsView'
+import { earnedFromFriendsUsd, rewardsOfferStopped, rewardsShowMoney, sortInvitedFriends } from './rewardsView'
 import { useRewards } from './useRewards'
 import { useRewardsFormat } from './useRewardsFormat'
 
@@ -31,8 +31,7 @@ const REWARDS_CIRCLE_PATH = '/rewards/friends/circle'
 
 /**
  * people invited, from the header of that name on rewards: what the user earned from friends, the circle (expand
- * opens Your circle), then every friend with the same rows and friend sheet as the rewards screen (Konrad's mock,
- * TASK-25297)
+ * opens Your circle), then every friend with smart sort and FriendSheet (Konrad's mock, TASK-25297)
  */
 export function RewardsFriendsScreen() {
     const t = useReferralOfferTranslations('referralRewards')
@@ -43,7 +42,7 @@ export function RewardsFriendsScreen() {
     // a deep link has no rewards entry in history to go back to
     const onBack = useSafeBack('/rewards')
     const [friend, setFriend] = useState<InvitedFriend | null>(null)
-    const { query, noUser, retry } = useRewards()
+    const { query, noUser, retry } = useRewards({ refresh: true })
     const { data, isPending, isError } = query
 
     if (isError || noUser) return <RewardsLoadFailed title={t('peopleInvited')} onPrev={onBack} onRetry={retry} />
@@ -52,6 +51,8 @@ export function RewardsFriendsScreen() {
     // no next step on a friend until money is on for this user, like a stopped offer
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED) || !offerLive
     const hasFriends = data.friends.length > 0
+    const sortedFriends =
+        showMoney && !offerStopped ? sortInvitedFriends(data.friends, data.rewards, data.season?.id) : data.friends
 
     return (
         <PageContainer>
@@ -96,7 +97,9 @@ export function RewardsFriendsScreen() {
                         </div>
                         <Section title={t('allFriends')}>
                             <InvitedFriendsList
-                                friends={data.friends}
+                                friends={sortedFriends}
+                                rewards={data.rewards}
+                                seasonId={data.season?.id}
                                 showMoney={showMoney}
                                 offerStopped={offerStopped}
                                 onSelect={setFriend}
@@ -107,7 +110,8 @@ export function RewardsFriendsScreen() {
             </PageStack>
             <FriendSheet
                 friend={friend}
-                totals={friend ? friendRewardTotals(friend.id, data.rewards) : null}
+                rewards={data.rewards}
+                season={data.season}
                 showMoney={showMoney}
                 offerStopped={offerStopped}
                 onClose={() => setFriend(null)}
