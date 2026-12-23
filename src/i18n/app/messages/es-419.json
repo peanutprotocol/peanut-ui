@@ -4733,6 +4733,8 @@
         "backendErrorScreen": {
             "title": "Algo salió mal",
             "description": "Estamos teniendo problemas para conectarnos con nuestros servidores.",
+            "slowTitle": "Está tardando más de lo normal",
+            "slowDescription": "Revisa tu conexión a internet e inténtalo de nuevo.",
             "tryAgain": "Intentar de nuevo",
             "loggingOut": "Cerrando sesión...",
             "logOut": "Cerrar sesión"

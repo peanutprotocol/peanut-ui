@@ -2293,6 +2293,9 @@
         "offlineScreen": {
             "description": "No se detectó conexión a internet. Revisá la configuración de tu red e intentalo de nuevo."
         },
+        "backendErrorScreen": {
+            "slowDescription": "Revisá tu conexión a internet e intentalo de nuevo."
+        },
         "peanutActionCard": {
             "requestTitle": "Pedí dinero",
             "requestDescription": "No hace falta una cuenta, solo mandá un DM.",

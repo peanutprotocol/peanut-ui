@@ -182,7 +182,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
      * On native, `authReady()` can park before the user query ever fires (see
      * utils/auth-token.ts), so `isFetchingUser` stays true, the /setup bounce
      * above never arms, and the mascot runs forever. After 15s hand the person
-     * the backend error screen instead — it already offers a reload and a
+     * the error screen's `timeout` state instead — it offers a reload and a
      * logout that skips the backend call, which is exactly what a parked
      * token needs.
      *
@@ -218,7 +218,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     // a network blip) would replace the entire app with the error screen even though
     // valid user data was still in the cache
     if (userFetchError && !isFetchingUser && !isPublicPath && !user) {
-        return <BackendErrorScreen />
+        return <BackendErrorScreen reason="fetch_error" />
     }
 
     // For public paths, skip user loading and just show content when ready
@@ -233,7 +233,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     } else {
         // for protected paths, wait for auth to settle before rendering
         if (!isReady || isFetchingUser || !user || isCheckingAccount || needsRedirect) {
-            if (authGateExpired) return <BackendErrorScreen />
+            if (authGateExpired) return <BackendErrorScreen reason="timeout" />
             return (
                 <div className="flex h-dvh w-full flex-col items-center justify-center">
                     <Loading variant="mascot" />
