@@ -192,6 +192,8 @@ export function depositGateView(gate: GateState, claimable?: ClaimableCorridor):
     if (gate.kind === 'loading') return { claimable: false }
     const supplementInReview = gate.kind === 'pending' && gate.reason?.code === 'requirements_in_review'
     if (gate.kind === 'ready' || (claimable && NO_RAIL_YET.has(gate.kind) && !supplementInReview)) {
+        // at the limit, but the one account they hold may be exchanged for this one
+        if (claimable?.swapFrom) return { claimable: true }
         return claimable?.blockedBy ? blockNotice(claimable.blockedBy) : { claimable: true }
     }
 

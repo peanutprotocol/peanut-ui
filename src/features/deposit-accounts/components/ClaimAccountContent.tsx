@@ -54,6 +54,7 @@ export function ClaimAccountContent({
     onContactSupport,
     isUnavailable = false,
     isPaused = false,
+    onTopUp,
     onClaim,
     onBack,
 }: {
@@ -70,6 +71,8 @@ export function ClaimAccountContent({
     isUnavailable?: boolean
     /** the rail is paused for everyone (`RAIL_PAUSED`): no claim passes until it reopens */
     isPaused?: boolean
+    /** a swap only: one transfer in this currency, which needs no swap */
+    onTopUp?: () => void
     onClaim: () => void
     onBack: () => void
 }) {
@@ -80,6 +83,8 @@ export function ClaimAccountContent({
     const tGlobal = useTranslations('global')
     const tProvider = useTranslations('provider')
     const locale = useLocale()
+    // the user's one account, never used, which this one replaces
+    const swapFrom = terms?.swapFrom
     const bridgeProviderId = useBridgeProviderId()
     // only bridge corridors are claimable, but the rail says so rather than this screen assuming it
     const providerId = rail.provider === 'bridge' ? bridgeProviderId : null
@@ -99,20 +104,24 @@ export function ClaimAccountContent({
             <div className="flex flex-col gap-6">
                 <TitleBlock
                     size="s"
-                    title={t('claim.heading', { currency: rail.currency })}
+                    title={t(swapFrom ? 'claim.swapTitle' : 'claim.heading', { currency: rail.currency })}
                     description={
                         // we closed the last account here because no money arrived: say so before offering a new one
-                        terms?.closedUnusedAt
-                            ? t('claim.closedUnused', { day: formatEffectiveDate(terms.closedUnusedAt, locale) ?? '' })
-                            : t(
-                                  // who may pay, as the claim terms say (TASK-24913): only the holder (a Texas
-                                  // resident's USD), businesses but not individuals (EUR, GBP, COP), or anyone
-                                  terms?.rules?.thirdPartyIndividual?.policy === 'unavailable'
-                                      ? terms.rules.thirdPartyBusiness === 'unavailable'
-                                          ? 'claim.subheadingOwnAccounts'
-                                          : 'claim.subheadingBusinessPayers'
-                                      : 'claim.subheading'
-                              )
+                        swapFrom
+                            ? t('claim.swapBody', { from: swapFrom.currency })
+                            : terms?.closedUnusedAt
+                              ? t('claim.closedUnused', {
+                                    day: formatEffectiveDate(terms.closedUnusedAt, locale) ?? '',
+                                })
+                              : t(
+                                    // who may pay, as the claim terms say (TASK-24913): only the holder (a Texas
+                                    // resident's USD), businesses but not individuals (EUR, GBP, COP), or anyone
+                                    terms?.rules?.thirdPartyIndividual?.policy === 'unavailable'
+                                        ? terms.rules.thirdPartyBusiness === 'unavailable'
+                                            ? 'claim.subheadingOwnAccounts'
+                                            : 'claim.subheadingBusinessPayers'
+                                        : 'claim.subheading'
+                                )
                     }
                 />
 
@@ -213,6 +222,8 @@ export function ClaimAccountContent({
                         items={[
                             // what it costs, before the account is opened
                             <DepositFeeLine key="fee" rail={rail} />,
+                            ...(swapFrom ? [t('claim.swapCloses', { from: swapFrom.currency })] : []),
+                            ...(terms?.closesIfUnused ? [t('claim.closesIfUnused')] : []),
                             // A euro account is a shared SEPA one, so the IBAN can
                             // be issued in another EU country — said plainly here so
                             // a user who reached it by picking, say, France is not
@@ -236,8 +247,13 @@ export function ClaimAccountContent({
                             disabled={isClaiming}
                             onClick={onClaim}
                         >
-                            {t('claim.cta', { currency: rail.currency })}
+                            {t(swapFrom ? 'claim.swapTitle' : 'claim.cta', { currency: rail.currency })}
                         </Button>
+                        {onTopUp && (
+                            <Button variant="secondary" className="w-full" disabled={isClaiming} onClick={onTopUp}>
+                                {t('gate.topUpCta')}
+                            </Button>
+                        )}
                         {/* The terms the tap agrees to: the provider's own, named by
                             their title. It sits under the button, so the shell
                             reservation still clears the button. */}

@@ -8,7 +8,7 @@ import {
     PROVISIONING_POLL_MS,
     useDepositAccounts,
 } from '../useDepositAccounts'
-import { CLAIMABLE_USD_PREVIEW } from '../__fixtures__/railPolicy'
+import { CLAIMABLE_EUR, CLAIMABLE_USD_PREVIEW } from '../__fixtures__/railPolicy'
 import type { ClaimableCorridor, DepositAccount, DepositCorridor, UnavailableCorridor } from '../types'
 import { withFeatureReport } from '@/test-utils/featureReport.fixture'
 import type { RailCapability } from '@/types/capabilities'
@@ -420,6 +420,21 @@ describe('useDepositAccounts', () => {
      * The claim error used to be a single global string, so a failed EUR claim
      * greeted the user on the USD claim screen before USD had been tried.
      */
+    it('names the account to give up when the claim is a swap, and only then', async () => {
+        resolveAccounts(
+            [account({ railId: 'bridge.ach_us' })],
+            [{ ...CLAIMABLE_EUR, blockedBy: 'account-limit', swapFrom: { id: 'usd', currency: 'USD' } }]
+        )
+        claimDepositAccount.mockResolvedValue({ outcome: 'opened' })
+        const { result } = renderHook(() => useDepositAccounts(), { wrapper })
+        await waitFor(() => expect(result.current.isLoading).toBe(false))
+
+        act(() => result.current.claim('SEPA_EU'))
+        await waitFor(() => expect(claimDepositAccount).toHaveBeenLastCalledWith('SEPA_EU', 'usd'))
+        act(() => result.current.claim('SPEI_MX'))
+        await waitFor(() => expect(claimDepositAccount).toHaveBeenLastCalledWith('SPEI_MX', undefined))
+    })
+
     it('keeps a claim failure on the corridor that produced it', async () => {
         resolveAccounts([])
         claimDepositAccount.mockRejectedValue(new Error('Could not open the account'))

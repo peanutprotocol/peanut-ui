@@ -206,7 +206,11 @@ export function useDepositAccounts({
     }, [dataUpdatedAt])
 
     const claim = useMutation({
-        mutationFn: claimDepositAccount,
+        mutationFn: (method: string) =>
+            claimDepositAccount(
+                method,
+                query.data?.claimable.find((corridor) => corridor.method === method)?.swapFrom?.id
+            ),
         onMutate: (method: string) => {
             const corridor = method as DepositCorridor
             // a fresh attempt owns the error slot: the previous corridor's

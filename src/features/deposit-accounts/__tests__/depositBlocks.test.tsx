@@ -109,6 +109,9 @@ describe('what a block does to the gate view', () => {
 
     it('turns a running review into a wait', () => {
         expect(depositGateView(READY, terms('endorsement-pending')).notice?.action).toBe('pending-review')
+        // the limit does not hold a corridor the one unused account may be exchanged for
+        const swap = { ...terms('account-limit')!, swapFrom: { id: 'usd', currency: 'USD' } }
+        expect(depositGateView(READY, swap)).toEqual({ claimable: true })
     })
 
     it('gives a review waiting on the user its own kind, never the identity gate', () => {

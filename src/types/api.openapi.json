@@ -36959,6 +36959,12 @@
 														"format": "date-time",
 														"type": "string"
 													},
+													"closesIfUnused": {
+														"enum": [
+															true
+														],
+														"type": "boolean"
+													},
 													"country": {
 														"type": "string"
 													},
@@ -37225,6 +37231,21 @@
 															"ownAccount",
 															"thirdPartyBusiness",
 															"thirdPartyIndividual"
+														],
+														"type": "object"
+													},
+													"swapFrom": {
+														"properties": {
+															"currency": {
+																"type": "string"
+															},
+															"id": {
+																"type": "string"
+															}
+														},
+														"required": [
+															"id",
+															"currency"
 														],
 														"type": "object"
 													}
@@ -37797,6 +37818,10 @@
 									"method": {
 										"maxLength": 64,
 										"minLength": 1,
+										"type": "string"
+									},
+									"swapFrom": {
+										"format": "uuid",
 										"type": "string"
 									}
 								},

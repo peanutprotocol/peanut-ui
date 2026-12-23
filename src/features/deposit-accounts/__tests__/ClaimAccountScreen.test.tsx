@@ -12,7 +12,13 @@ jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn()
 const openWhoCanPay = () =>
     fireEvent.click(screen.getByRole('button', { name: messages.depositAccounts.claim.whoCanPay }))
 
-type ClaimProps = { error?: string; isUnavailable?: boolean; rail?: DepositRail; terms?: ClaimableCorridor }
+type ClaimProps = {
+    onTopUp?: () => void
+    error?: string
+    isUnavailable?: boolean
+    rail?: DepositRail
+    terms?: ClaimableCorridor
+}
 
 const claim = ({ rail = DEPOSIT_RAILS.SEPA_EU, ...props }: ClaimProps = {}) =>
     render(
@@ -63,6 +69,35 @@ describe('the claim screen when the backend refuses to open an account', () => {
             )
         ).toBeInTheDocument()
         expect(screen.getByRole('button', { name: /open .* account/i })).toBeEnabled()
+    })
+
+    it('offers a swap as a swap: what closes, that it is once, and the one-time transfer beside it', () => {
+        const onTopUp = jest.fn()
+        claim({
+            terms: { ...CLAIMABLE_EUR, blockedBy: 'account-limit', swapFrom: { id: 'usd', currency: 'USD' } },
+            onTopUp,
+        })
+
+        // the title and the button
+        expect(screen.getAllByText('Switch to EUR')).toHaveLength(2)
+        expect(
+            screen.getByText(
+                'Your USD account closes right away, because no money has arrived in it yet. This is free, and you can do it once.'
+            )
+        ).toBeInTheDocument()
+        expect(screen.getByText('Money sent to the old USD details goes back to the sender.')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Switch to EUR' })).toBeEnabled()
+        fireEvent.click(screen.getByRole('button', { name: messages.depositAccounts.gate.topUpCta }))
+        expect(onTopUp).toHaveBeenCalled()
+    })
+
+    it('says an unused account closes only when the API says the rule is on', () => {
+        const line = 'Closes if no money arrives. We tell you 30 days before.'
+        const { unmount } = claim({ terms: CLAIMABLE_EUR })
+        expect(screen.queryByText(line)).not.toBeInTheDocument()
+        unmount()
+        claim({ terms: { ...CLAIMABLE_EUR, closesIfUnused: true } })
+        expect(screen.getByText(line)).toBeInTheDocument()
     })
 
     it('keeps the conditions on screen when nothing has failed', () => {

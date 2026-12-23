@@ -497,6 +497,7 @@ export function DepositAccountsFlow({
                 }
                 isUnavailable={failure?.unavailable}
                 isPaused={paused}
+                onTopUp={terms?.swapFrom && hasTopUp && onTopUp ? () => onTopUp(corridor) : undefined}
                 // no screen change here: once the account exists, resolveScreen
                 // moves the user on by itself, and if it never does the error
                 // renders on this screen rather than nowhere

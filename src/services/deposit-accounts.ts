@@ -102,12 +102,15 @@ export class DepositClaimReverificationError extends Error {
  * returns the same account rather than opening a second one, and a corridor
  * whose review is already under way is not asked for again, so a double tap is
  * harmless either way.
+ *
+ * `swapFrom` is the user's one, never used account: the API closes it first and
+ * then opens this one.
  */
-export async function claimDepositAccount(method: string): Promise<DepositClaimResult> {
+export async function claimDepositAccount(method: string, swapFrom?: string): Promise<DepositClaimResult> {
     const response = await apiFetch('/users/deposit-accounts', {
         method: 'POST',
         headers: kycClientHeaders(),
-        body: JSON.stringify({ method }),
+        body: JSON.stringify({ method, ...(swapFrom ? { swapFrom } : {}) }),
         offeredStep: { step: 'deposit_account', family: method, follows: ['entry'] },
     })
     if (response.status === 409) {

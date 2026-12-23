@@ -5256,7 +5256,11 @@
             "whoCanPay": "Quem pode pagar",
             "termsAgreement": "Ao abrir a conta, você aceita os <terms>termos da conta em {currency}</terms>.",
             "providerTerms": "Ao abrir a conta, você aceita os <terms>{termsName}</terms>.",
-            "closedUnused": "Esta conta foi fechada em {day} porque não recebeu dinheiro. Uma nova terá novos dados bancários."
+            "closedUnused": "Esta conta foi fechada em {day} porque não recebeu dinheiro. Uma nova terá novos dados bancários.",
+            "swapTitle": "Trocar para {currency}",
+            "swapBody": "Sua conta em {from} fecha na hora, porque ainda não recebeu dinheiro. É grátis, e você pode fazer isso uma única vez.",
+            "swapCloses": "O dinheiro enviado para os dados antigos em {from} volta para quem enviou.",
+            "closesIfUnused": "Fecha se não receber dinheiro. Avisamos 30 dias antes."
         },
         "details": {
             "heading": "{currency} · {rail}",

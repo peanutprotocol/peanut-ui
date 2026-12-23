@@ -18476,6 +18476,8 @@ export interface paths {
                                 blockedBy?: "account-limit" | "endorsement-pending" | "endorsement-required";
                                 /** Format: date-time */
                                 closedUnusedAt?: string;
+                                /** @enum {boolean} */
+                                closesIfUnused?: true;
                                 country: string;
                                 currency: string;
                                 matching: {
@@ -18526,6 +18528,10 @@ export interface paths {
                                             currency: string;
                                         };
                                     };
+                                };
+                                swapFrom?: {
+                                    currency: string;
+                                    id: string;
                                 };
                             }[];
                             depositAccounts: {
@@ -18639,6 +18645,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         method: string;
+                        /** Format: uuid */
+                        swapFrom?: string;
                     };
                 };
             };

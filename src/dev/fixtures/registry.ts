@@ -8095,6 +8095,26 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'get-paid-claim-swap': {
+        route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
+        about: 'A limit of one, and the dollar account never received money: it can be exchanged for a euro one, once.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'GET /users/deposit-accounts': {
+                depositAccounts: [DEPOSIT_ACCOUNT_USD],
+                accountLimit: 1,
+                accountsHeld: 1,
+                claimable: [
+                    {
+                        ...CLAIMABLE_EUR,
+                        blockedBy: 'account-limit',
+                        swapFrom: { id: DEPOSIT_ACCOUNT_USD.id, currency: 'USD' },
+                        closesIfUnused: true,
+                    },
+                ],
+            },
+        },
+    },
     'get-paid-details-usd': {
         route: '/add-money?method=bank&step=details&corridor=ACH_US',
         about: 'Dollar details: businesses and same-surname family unlimited, anyone else capped.',

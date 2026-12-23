@@ -5256,7 +5256,11 @@
             "whoCanPay": "Who can pay",
             "termsAgreement": "By opening, you agree to the <terms>{currency} account terms</terms>.",
             "providerTerms": "By opening, you agree to the <terms>{termsName}</terms>.",
-            "closedUnused": "This account closed on {day} because no money arrived. A new one comes with new bank details."
+            "closedUnused": "This account closed on {day} because no money arrived. A new one comes with new bank details.",
+            "swapTitle": "Switch to {currency}",
+            "swapBody": "Your {from} account closes right away, because no money has arrived in it yet. This is free, and you can do it once.",
+            "swapCloses": "Money sent to the old {from} details goes back to the sender.",
+            "closesIfUnused": "Closes if no money arrives. We tell you 30 days before."
         },
         "details": {
             "heading": "{currency} · {rail}",

@@ -209,7 +209,9 @@ export function AccountsHubList({
     // Only the limit holds the row, and the top-up rides the same rail: a residence or an identity that
     // closes the account closes the top-up too, so those rows keep their own reason
     // (`useDepositCountryRouting` makes the same call for a country).
+    // An account that can be swapped for this one opens the claim step, which offers the top-up too.
     const limitTopUp = (row: OpenAccountRow) =>
+        !accounts?.claimable?.[row.corridor]?.swapFrom &&
         (atLimit || accounts?.claimable?.[row.corridor]?.blockedBy === 'account-limit') &&
         !row.identityRefused &&
         !paused(row.corridor) &&
@@ -224,9 +226,14 @@ export function AccountsHubList({
         ) : undefined
 
     // Before each pick, above the rows it is about: an opened account's currency cannot be changed (Dec 19 China wave).
+    // With a limit of one it can, once (the free swap), so there is nothing to warn about.
     // Only where a listed row opens: a refused identity, a closed residence or a search can leave no pick to make.
     const limitNotice =
-        counter && accountLimit !== undefined && !atLimit && shownOpen.some((row) => row.openable) ? (
+        counter &&
+        accountLimit !== undefined &&
+        accountLimit > 1 &&
+        !atLimit &&
+        shownOpen.some((row) => row.openable) ? (
             <p className="text-body-s text-foreground-secondary" data-testid="account-limit-notice">
                 {t('list.accountLimitNotice', { left: accountLimit - slotsHeld })}
             </p>
