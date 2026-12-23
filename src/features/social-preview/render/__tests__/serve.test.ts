@@ -126,4 +126,24 @@ describe('/api/og/[audience]', () => {
 
         expect(response.status).toBe(500)
     })
+
+    it('answers 500 for a failing site default on a PR preview, where its address is absolute', async () => {
+        const env = process.env
+        process.env = { ...env, VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'feat/x', VERCEL_URL: 'pr.vercel.app' }
+        try {
+            await jest.isolateModulesAsync(async () => {
+                const { renderSealedCard: serve } = await import('../serve')
+                const { renderCard: render } = await import('../render-card')
+                const params = Promise.resolve({ audience: 'page' })
+                const redirect = await serve(new Request('https://pr.vercel.app/api/og/page?t=x'), { params })
+                const fallback = redirect.headers.get('location')!
+                expect(fallback).toMatch(/^https:\/\/pr\.vercel\.app\//)
+                jest.mocked(render).mockRejectedValueOnce(new Error('satori failed'))
+
+                expect((await serve(new Request(fallback), { params })).status).toBe(500)
+            })
+        } finally {
+            process.env = env
+        }
+    })
 })

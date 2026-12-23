@@ -43,7 +43,8 @@ export async function renderSealedCard(
     } catch (error) {
         captureException(error, { tags: { feature: 'social-preview', template: spec.t } })
         // the default card itself failed: redirecting would loop
-        if (`${url.pathname}${url.search}` === defaultCardUrl()) return new Response(null, { status: 500 })
+        // (its address is absolute on PR previews)
+        if (url.search === new URL(defaultCardUrl(), url).search) return new Response(null, { status: 500 })
         return redirectToDefault()
     }
 }
