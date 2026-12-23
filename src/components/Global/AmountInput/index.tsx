@@ -524,12 +524,12 @@ const AmountInput = ({
                                 // was: one stray letter used to wipe the whole amount (TASK-23499)
                                 if (value === '' && e.target.value.trim() !== '') return
                                 isEditingRef.current = true
+                                setDecimalMark(local?.mark ?? ',')
                                 if (value === shownValue) return
                                 onAmountTyped?.(displaySymbol)
                                 // a payer who emptied the field takes the next suggestion
                                 suggestionArmedRef.current = value === ''
                                 setDisplayValue(value)
-                                setDecimalMark(local?.mark ?? ',')
                                 setExactAmount(amountOf(value))
                                 setExactSymbol(displaySymbol)
                             }}

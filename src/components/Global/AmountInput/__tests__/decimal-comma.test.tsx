@@ -116,15 +116,24 @@ describe.each(['ARS', 'R$', 'COP'])('a %s amount typed with a dot keypad', (symb
         expect(primary).toHaveBeenLastCalledWith(sent)
     })
 
-    it('a second typed dot or a comma changes nothing, and deleting back keeps the decimal', () => {
+    it('a second typed dot changes nothing, and deleting back keeps the decimal', () => {
         const { field, primary, type } = setup(symbol)
-        type('10.5.,')
+        type('10.5.')
         expect(field.value).toBe('10.5')
         expect(primary).toHaveBeenLastCalledWith('10.5')
         fireEvent.change(field, { target: { value: '10.' } })
         expect(primary).toHaveBeenLastCalledWith('10.')
         type('7')
         expect(primary).toHaveBeenLastCalledWith('10.7')
+    })
+
+    it('a comma after the typed dot takes its place, and the next digits never extend the amount', () => {
+        const { field, primary, type } = setup(symbol)
+        type('50.50,')
+        expect(field.value).toBe('50,50')
+        type('25')
+        expect(field.value).toBe('50,50')
+        expect(primary).toHaveBeenLastCalledWith('50.50')
     })
 })
 
@@ -140,7 +149,8 @@ describe('a currency with no decimals', () => {
     it.each([
         ['COP', '50000,50', '50.000,', '50000', '50.000'],
         ['COP', '50000.50', '50.000.50', '50000', '50.000'],
-        ['COP', '50000.50,', '50.000.50', '50000', '50.000'],
+        ['COP', '50000.50,', '50.000,', '50000', '50.000'],
+        ['COP', '50000.50,00', '50.000,', '50000', '50.000'],
         ['COP', '50.000', '50.000', '50000', '50.000'],
         ['COP', '1.500.000,99', '1.500.000,', '1500000', '1.500.000'],
         ['COP', ',5', ',', '', ''],
