@@ -78,7 +78,10 @@ describe('extractPaymentValue', () => {
         expect(extractPaymentValue('Account 12345678 IBAN GB29NWBK60161331926819', 'ukAccount')).toBe('12345678')
         expect(extractPaymentValue('Jane Doe\n40-12-34 12345678', 'ukAccount')).toBe('12345678')
         expect(extractPaymentValue('Account no. 123456\nSort code 20-90-90', 'ukAccount')).toBe('123456')
+        expect(extractPaymentValue('Acc. No. 1234567', 'ukAccount')).toBe('1234567')
         expect(extractPaymentValue('Número de cuenta: 1234567', 'ukAccount')).toBe('1234567')
+        expect(extractPaymentValue('My account number is 12345678', 'ukAccount')).toBe('12345678')
+        expect(extractPaymentValue(' 12345678 ', 'ukAccount')).toBe('12345678')
     })
 
     it.each([
@@ -96,6 +99,12 @@ describe('extractPaymentValue', () => {
         'Account number\nSort code\n123456\n401234',
         'Sort code 12-34-56\nReference 20261222',
         'GB29NWBK60161331926819\nReference number: 20261222',
+        'GB29NWBK60161331926819\nRef. No. 20261222',
+        'GB29NWBK60161331926819\nReference: INV-20261222',
+        'GB29NWBK60161331926819\nCustomer number 20261222',
+        'Sort code\nAccount number\n401234\n****5678',
+        '401234\n****5678',
+        '080000\n1234567890',
         'Jane Doe 654321',
     ])('leaves the text alone when no single unbroken number can be the account: %s', (text) => {
         expect(extractPaymentValue(text, 'ukAccount')).toBeNull()

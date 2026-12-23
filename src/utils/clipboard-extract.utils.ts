@@ -52,9 +52,23 @@ const LABELLED_SORT_CODE =
 /** Six digits written in pairs, the way banks print a sort code: 12-34-56. */
 const IN_PAIRS = /^\d{2}\D+\d{2}\D+\d{2}$/
 
-/** Whether these words stand right before the number, also as "Account number:" or "Ref no.". */
-const hasLabel = (text: string, words: string, number: string): boolean =>
-    new RegExp(`(?:^|[^\\p{L}])(?:${words})(?:\\s*(?:number|no|nr))?[^\\p{L}\\d]*${number}(?!\\d)`, 'iu').test(text)
+/** Stars, dots or x-es in front of the last digits: the bank hides the account number. */
+const MASKED_NUMBER = /[*•●]{2}|x{2}\d/i
+
+/**
+ * What says that a number is the UK account number: the account label or a sort code right before it, or a
+ * paste of only that number. Anything else can be a reference, a date or a phone number, which also fits the field.
+ */
+function isNamedUkAccount(text: string, number: string): boolean {
+    const gap = '[^\\p{L}\\d]'
+    // two short codes under each other can be two sort codes, so a short number needs one written in pairs
+    const inPairs = number.length === 8 ? `${gap}?` : gap
+    return [
+        `(?:^|[^\\p{L}])(?:acc|acct|account|a/c|cuenta|conta)[\\s.]*(?:number|no|nr)?(?:\\s+is)?${gap}*${number}(?!\\d)`,
+        `(?:^|\\D)\\d{2}${inPairs}\\d{2}${inPairs}\\d{2}${gap}+${number}(?!\\d)`,
+        `^${gap}*${number}${gap}*$`,
+    ].some((pattern) => new RegExp(pattern, 'iu').test(text))
+}
 
 /**
  * Finds the relevant payment token inside arbitrary pasted text and returns it cleaned,
@@ -111,12 +125,8 @@ export function extractPaymentValue(text: string, kind: PasteFieldKind): string 
             const withoutSortCode = splitOffAccountNumbers(text).replace(LABELLED_SORT_CODE, '\n')
             const candidates = longNumbers(withoutSortCode).filter((n) => countDigits(n) <= 8 && !IN_PAIRS.test(n))
             const [number] = candidates
-            if (candidates.length !== 1 || !/^\d+$/.test(number)) return null
-            // The bank can hide the account number, or list it apart from its label: then the one number
-            // left is a reference or a sort code. A short number needs the account label, or no words at all.
-            if (hasLabel(text, 'ref\\p{L}*|invoice', number)) return null
-            const isNamed = hasLabel(text, 'acc|acct|account|a/c|cuenta|conta', number)
-            return number.length === 8 || isNamed || !/\p{L}/u.test(text) ? number : null
+            if (candidates.length !== 1 || !/^\d+$/.test(number) || MASKED_NUMBER.test(text)) return null
+            return isNamedUkAccount(text, number) ? number : null
         }
 
         case 'clabe':
