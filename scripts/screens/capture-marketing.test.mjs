@@ -23,6 +23,8 @@ const runGit = (args, input) =>
 const runtimeGated = new Map([
     // ClientProviders mounts the marketing catalogue only when isMarketingRoute() is true.
     ['src/app/ClientProviders.tsx', ['src/i18n/app/MarketingIntlProvider.tsx']],
+    // The root layout takes only its <head> title and description from the landing page.
+    ['src/app/layout.tsx', ['src/lib/seo/landing.ts']],
     // Link-preview card strings reach only <head> metadata and the sealed card image; no capture draws either.
     [
         'src/features/social-preview/strings.ts',
