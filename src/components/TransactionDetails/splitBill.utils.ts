@@ -65,8 +65,13 @@ function looksLikePaymentKey(name: string): boolean {
     if (/\S@/.test(name)) return true
     // a random key (UUID), or any key cut at 25 characters
     if (/^\S{25,}$/.test(name)) return true
-    // a CPF, CNPJ or phone, bare, punctuated or masked
-    return /^[\d\s+().*/-]+$/.test(name) && name.replace(/\D/g, '').length >= 6
+    // an Argentine alias (juan.perez.mp)
+    if (/^[\w-]+(\.[\w-]+)+$/.test(name)) return true
+    // a CPF, CNPJ, CVU or phone, punctuated or masked, also beside a name: a Brazilian sole trader is
+    // registered as "FULL NAME 11144477735" or "12.345.678 FULL NAME"
+    return (name.match(/[\d*•X][\d*•X\s().+/-]*/gi) ?? []).some(
+        (run) => run.replace(/[^\d*•X]/gi, '').length >= 6 && /\d/.test(run)
+    )
 }
 
 /** The name the request comment may use although the link must not carry it, or null. Never a payment key. */

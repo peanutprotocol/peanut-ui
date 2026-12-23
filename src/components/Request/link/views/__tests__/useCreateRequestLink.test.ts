@@ -116,8 +116,17 @@ jest.mock('@/utils/clipboard.utils', () => ({
 }))
 
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
-// identity debounce keeps the autosave path synchronous in tests
-jest.mock('@/hooks/useDebounce', () => ({ useDebounce: (value: unknown) => value }))
+// identity debounce keeps the autosave path synchronous in tests; one test needs the real delay
+let mockRealDebounce = false
+jest.mock('@/hooks/useDebounce', () => {
+    const actual = jest.requireActual('@/hooks/useDebounce')
+    return {
+        useDebounce: (value: unknown, delay: number) => {
+            const debounced = actual.useDebounce(value, delay)
+            return mockRealDebounce ? debounced : value
+        },
+    }
+})
 jest.mock('@/constants/harness.consts', () => ({
     ...jest.requireActual('@/constants/harness.consts'),
     HARNESS_ENABLED: false,
@@ -812,6 +821,46 @@ describe('useCreateRequestLink', () => {
                 const link = splitQr('Jane Doe')
                 mockUserId = 'u2'
                 expect(comment(link)).toBe('')
+            })
+        })
+
+        describe('a comment deleted from a split', () => {
+            const cleared = { message: '', fileUrl: '', rawFile: undefined }
+
+            beforeEach(() => {
+                window.sessionStorage.clear()
+                apiUpdate.mockResolvedValue({})
+            })
+            afterEach(() => {
+                mockRealDebounce = false
+                jest.useRealTimers()
+            })
+
+            it('does not come back when the request is created before the autosave delay ends', async () => {
+                jest.useFakeTimers()
+                mockRealDebounce = true
+                const result = open('?bill=30&merchant=Corner%20Cafe')
+                act(() => result.current.handleAttachmentOptionsChange(cleared))
+                await act(async () => {
+                    await result.current.generateLink()
+                })
+                expect(result.current.requestId).toBe('req-1')
+                await act(async () => {
+                    jest.advanceTimersByTime(2000)
+                })
+
+                expect(apiCreate.mock.lastCall?.[0].reference).toBeUndefined()
+                expect(apiUpdate).not.toHaveBeenCalled()
+            })
+
+            it('is deleted on the request too when it was created with it', async () => {
+                const result = open('?bill=30&merchant=Corner%20Cafe')
+                await act(async () => {
+                    await result.current.generateLink()
+                })
+                await act(async () => result.current.handleAttachmentOptionsChange(cleared))
+
+                expect(apiUpdate).toHaveBeenCalledWith('req-1', expect.objectContaining({ reference: '' }))
             })
         })
 

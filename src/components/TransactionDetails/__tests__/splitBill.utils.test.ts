@@ -72,13 +72,27 @@ describe('splitPayeeOutsideUrl', () => {
         'a.very.long.address.of.someone@example.com'.slice(0, 25),
         '123e4567-e89b-42d3-a456-426614174000',
         '123e4567-e89b-42d3-a456-426614174000'.slice(0, 25),
+        // a tax id or a phone beside a name
+        'MARIA DA SILVA 11144477735',
+        'JOAO SOUZA 111.444.777-35',
+        'ANA LIMA - 11144477735',
+        '12.345.678 ANA LIMA',
+        'JOAO SOUZA ***.444.777-**',
+        'XXX.444.777-XX',
+        'Pix +5511999999999',
+        'tel:+5511999999999',
+        'cvu 0000003100012345678901',
+        'juan.perez.mp',
     ])('never uses a payment key as the name: %s', (key) => {
         expect(qr(key)).toBeNull()
     })
 
-    test.each(['7-Eleven', 'Store 24', '1882', 'Bar @ Home'])('keeps a name that only resembles a key: %s', (name) => {
-        expect(qr(name)).toBe(name)
-    })
+    test.each(['7-Eleven', 'Store 24', '1882', 'Bar @ Home', 'Dr. Ahorro', 'Mercado 1º de Mayo 1234', 'Max Xavier'])(
+        'keeps a name that only resembles a key: %s',
+        (name) => {
+            expect(qr(name)).toBe(name)
+        }
+    )
 })
 
 describe('amountToCents', () => {
