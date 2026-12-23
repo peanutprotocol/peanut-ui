@@ -32,6 +32,7 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { formatBankAmount } from '@/utils/currency'
+import { notifyHaptic } from '@/utils/haptics'
 
 // Below the smallest fiat minimum the recipient loses every fiat claim rail
 // (bank / Pix / Mercado Pago all reject at claim time) and is left with only
@@ -111,6 +112,8 @@ const LinkSendInitialView = () => {
 
             setLink(created.link)
             setView('SUCCESS')
+            // the deposit goes through sendTransactions, which has no buzz of its own (useSendMoney does)
+            notifyHaptic('success')
             fetchBalance()
             queryClient.invalidateQueries({
                 queryKey: [TRANSACTIONS],

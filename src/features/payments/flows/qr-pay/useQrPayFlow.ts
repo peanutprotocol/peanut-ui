@@ -109,6 +109,7 @@ import { useRewards } from '@/features/rewards/v3/useRewards'
 import { useRewardsV3ScreenFrom } from '@/features/rewards/v3/useRewardsV3Screen'
 import { useQrPayRoute } from './useQrPayRoute'
 import { setStuckFlowBusy } from '@/features/stuck-detector/signalStore'
+import { notifyHaptic } from '@/utils/haptics'
 
 const MAX_QR_PAYMENT_AMOUNT = '2000'
 const MIN_QR_PAYMENT_AMOUNT = '0.1'
@@ -1758,6 +1759,9 @@ export function useQrPayFlowController(
     useEffect(() => {
         if (isSuccess) {
             queryClient.invalidateQueries({ queryKey: [TRANSACTIONS] })
+            // both QR rails pay through signSpend or sendTransactions, which have no buzz of their own (useSendMoney does);
+            // a paid Pix read lands here too, through setIsSuccess, so this is the one buzz for either rail
+            notifyHaptic('success')
             // The commit: success state has rendered. Reported here, not where
             // setIsSuccess was called, so the stage means what it says.
             const telemetry = attemptTelemetryRef.current

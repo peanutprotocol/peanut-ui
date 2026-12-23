@@ -410,6 +410,17 @@ describe('a paid Pix payment to the user’s own account', () => {
         expect(surface()?.paidReward?.perk).toBeNull()
     })
 
+    it('buzzes the success pattern once when the paid read lands', async () => {
+        const vibrate = jest.fn()
+        Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true })
+        mockPixApi.readPayment.mockResolvedValue({ ...read('paid', 'COMPLETED'), perk })
+        const surface = renderProbe()
+
+        await waitFor(() => expect(surface()?.isSuccess).toBe(true))
+        await waitFor(() => expect(vibrate).toHaveBeenCalledWith([15, 60, 25]))
+        expect(vibrate).toHaveBeenCalledTimes(1)
+    })
+
     it.each([
         ['false', { selfPay: false }],
         ['absent (an older API)', {}],
