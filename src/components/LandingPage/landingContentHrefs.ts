@@ -23,3 +23,16 @@ export const EN_LANDING_CONTENT_HREFS = {
 export type LandingContentHrefs = Record<keyof typeof EN_LANDING_CONTENT_HREFS, string>
 
 export type LandingContentHrefKey = keyof LandingContentHrefs
+
+export type LandingMarqueeHrefs = Pick<
+    LandingContentHrefs,
+    | 'pricing'
+    | 'whatAreDigitalDollars'
+    | 'sendEurosArgentina'
+    | 'stablecoinBalanceVisaMerchants'
+    | 'supportedGeographies'
+    | 'securityCustody'
+    | 'help'
+>
+
+export type NoFeesHrefs = Pick<LandingContentHrefs, 'wiseComparison' | 'paypalComparison'>

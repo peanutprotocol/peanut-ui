@@ -270,6 +270,13 @@
             "completeProfile": {
                 "title": "Complete your profile",
                 "description": "Add your name so friends recognize you when you pay them."
+            },
+            "friendOffer": {
+                "title": "Spend {target} to get {reward} back",
+                "desc": "Card or QR payments · By {day}",
+                "rewardTitle": "{reward} reward",
+                "inReviewTitle": "{reward} pending",
+                "inReviewDesc": "We are reviewing this reward."
             }
         },
         "pendingTasks": {
@@ -729,14 +736,15 @@
             "limitsHeader": "{asset} · {operations}",
             "leftThisMonthRow": "Left this month",
             "leftThisYearRow": "Left this year",
-            "requestHigherLimit": "Request higher limit",
+            "requestHigherLimit": "Increase limits",
+            "increaseFor": "Increase {currency} limit",
             "uploadNewDocument": "Upload new document",
             "increaseUnderReview": "Limit increase under review",
             "increaseAdditionalDocNeeded": "Additional document needed"
         },
         "capNudge": {
             "description": "You've hit your monthly limit. Verify your income to request a higher one.",
-            "cta": "Verify income",
+            "cta": "Increase limits",
             "underReview": "Income verification received. Our team is reviewing your limit.",
             "closeToLimitDescription": "You're close to your limit. Upload proof of funds to request a higher one."
         },
@@ -759,7 +767,8 @@
             "title": "Request a higher limit",
             "intro": "Upload proof of income. Our payments partner reviews your document and sets your new limit.",
             "acceptedTitle": "Accepted documents",
-            "pickerRule": "Up to 8 files (PDF, JPG, PNG, HEIC) — we combine multiple files into one PDF.",
+            "pickerTitle": "Add proof of income",
+            "pickerRule": "PDF, JPG, PNG or HEIC. Up to 8 files.",
             "noteLabel": "Note (optional)",
             "notePlaceholder": "Add context about your income source if needed",
             "noteCounter": "{count} / {max}",
@@ -809,7 +818,7 @@
             "errors": {
                 "invalidFiles": "Please choose valid PDF, JPG, PNG, or HEIC files up to 10 MB each.",
                 "unreadablePdf": "One of the PDF files could not be read or is password-protected. Please upload an unlocked copy.",
-                "mergedTooLarge": "Your combined files exceed the 10 MB limit. Try fewer or smaller files.",
+                "mergedTooLarge": "Your files are too large to send together. Try fewer or smaller files.",
                 "invalidComment": "Please keep your note under 500 characters.",
                 "alreadyInProgress": "You already have a limit increase under review.",
                 "tooManyPending": "Too many pending documents. Please wait for the current review to finish.",
@@ -818,7 +827,7 @@
                 "ineligible": "This account is not eligible for in-app limit increases right now.",
                 "unknown": "We couldn't confirm your upload. Please check your status or try again.",
                 "tooManyFiles": "You can attach up to {max} files.",
-                "heicMultiUnsupported": "Upload one HEIC photo at a time, or use JPG, PNG, or PDF to combine multiple files."
+                "heicMultiUnsupported": "Upload one HEIC photo at a time, or use JPG, PNG, or PDF for several files."
             },
             "loadError": {
                 "title": "Couldn't load your limit details",
@@ -1156,7 +1165,7 @@
         },
         "landing": {
             "title": "Get paid from the US and Europe.",
-            "sub": "Pay by QR in Argentina and Brazil. If approved, pay wherever Visa is accepted.",
+            "sub": "Receive from abroad. Pay by QR in Argentina and Brazil, or anywhere Visa is accepted.",
             "cta": "Sign up",
             "loginBtn": "Log in",
             "recover": "Need to recover a Peanut account?",
@@ -1332,6 +1341,8 @@
             "logIn": "Log in to that account",
             "recover": "Recover my account",
             "sameAccount": "That’s the account you just made. Pick the other passkey.",
+            "restorableAccount": "Account deleted. You may still restore it.",
+            "logInToRestore": "Log in to restore",
             "deletedAccount": "This email’s account was deleted. Try another email or contact support.",
             "contactSupport": "Contact support",
             "enterDifferentEmail": "Enter a different email to continue.",
@@ -1597,6 +1608,12 @@
             "triggerLabel": "Request currency: {currency}",
             "exactNote": "A payer who pays by bank in {currency} sees this exact amount. Other payers see an estimate."
         },
+        "split": {
+            "label": "Split between",
+            "people": "{count, plural, one {# person} other {# people}}",
+            "shares": "${bill} bill, ${share} each",
+            "partOfBill": "${amount} of the ${bill} bill"
+        },
         "bankInstructions": {
             "title": "Accept bank transfer",
             "disclosure": "Payers see your full name and bank details."
@@ -1705,6 +1722,7 @@
             "requestClosedTitle": "This request is closed",
             "externalPaymentNotConfirmed": "This payment could not be confirmed. If money left your wallet, contact support.",
             "paymentNotSent": "This payment did not go through, and no money left your wallet. You can try again.",
+            "paymentReturned": "This payment didn't go through. The money is back in your balance. You can try again.",
             "requestTokenNotAccepted": "{symbol} isn’t supported. Ask the sender for a USDC or USDT link.",
             "requestTokenRetired": "This request can't be paid anymore. Ask for a new one in USDC."
         },
@@ -1924,8 +1942,8 @@
             "genericDecode": "We could not decode this particular QR code. Please ask the Merchant if they can generate a Mercado Pago QR",
             "providerIssues": "We are currently experiencing issues with {method} payments. We are working to fix it as soon as possible",
             "connectionLost": "Your device seems to be offline. Check your connection and scan again. Nothing has been charged.",
-            "monthlyCapReached": "This payment is over your remaining monthly limit, which is shared across deposits, withdrawals and QR payments. Try a smaller amount, or contact support to raise your limit.",
-            "monthlyCapReachedFixedAmount": "This charge is over your remaining monthly limit, which is shared across deposits, withdrawals and QR payments. Ask for a smaller charge, or contact support to raise your limit.",
+            "monthlyCapReached": "This payment is over your remaining limit, which is shared across deposits, withdrawals and QR payments. Try a smaller amount, or contact support to raise your limit.",
+            "monthlyCapReachedFixedAmount": "This charge is over your remaining limit, which is shared across deposits, withdrawals and QR payments. Ask for a smaller charge, or contact support to raise your limit.",
             "merchantNotAvailable": "We can't complete QR payments to this merchant right now. Try another payment method, or a different merchant.",
             "merchantNotAvailableTrySmaller": "We can't complete QR payments of this size to this merchant right now. Try a smaller amount, another payment method, or a different merchant.",
             "kycRequired": "Finish verifying your identity to pay with QR.",
@@ -2136,8 +2154,7 @@
             "retryNow": "The card balance can move now. Try again."
         },
         "errors": {
-            "balanceReturnFailed": "Could not return your card balance. Please try again or contact support.",
-            "authorizationFailed": "Card authorization failed. Please try again or contact support.",
+            "balanceReturnFailed": "Couldn't return your card balance. Try again or contact support.",
             "walletNotReady": "Wallet not ready. Please retry in a moment.",
             "unexpectedStrategy": "Unexpected withdrawal strategy. Please contact support.",
             "cardDetailsLoading": "Card details still loading. Please retry in a moment."
@@ -2322,15 +2339,15 @@
             "navTitle": "Get a card",
             "lookingUpTitle": "Looking you up…",
             "lookingUpBody": "Checking your badges.",
-            "availableTitle": "Continue your card application",
-            "fundingBody": "Once your balance reaches $10, you can continue your application. Approval is still subject to issuer review.",
+            "availableTitle": "You're in. One step left.",
+            "fundingBody": "You need at least $10 in your Peanut balance to get your card. The card is free, and the money stays yours to spend with it.",
             "balanceUnavailable": "Balance unavailable, retrying.",
-            "fundedBody": "Your balance meets the minimum. The issuer will review your application.",
+            "fundedBody": "Your balance covers it. Continue to request your card.",
             "addFunds": "Add money",
             "issuedTitle": "Meet your Peanut card.",
             "issuedBody": "It’s ready for online and contactless payments.",
             "viewCard": "View card",
-            "fundingBodyGap": "Add {gap} to bring your balance from {balance} to {minimum}. The money stays yours. The issuer still needs to approve your application."
+            "fundingBodyGap": "Your card needs {minimum} in your balance. You have {balance}, so add {gap}. The money stays yours."
         },
         "addressStep": {
             "required": "To continue your card application, add your home address. Pick the country or region you live in now, not your nationality.",
@@ -2448,6 +2465,7 @@
             "maxDepositFor": "Max deposit for {network}:",
             "minDepositForLabel": "Minimum received on {network}",
             "maxDepositForLabel": "Max deposit for {network}",
+            "belowMinimumLoss": "Deposits under the minimum, even test ones, can be lost for good.",
             "bridgingVarianceNote": "Deposits are bridged to Arbitrum and can vary slightly (±0.1%).",
             "bridgingVarianceNoteEvm": "USDC on Arbitrum arrives at the full amount. Deposits from other chains or tokens are bridged and can vary slightly (±0.1%).",
             "addressErrorTitle": "We couldn't prepare the deposit address",
@@ -2474,7 +2492,7 @@
             "openTransferTitle": "Your transfer is still open",
             "openTransferDescription": "{currency} {amount} is waiting for your bank transfer. A new amount replaces it.",
             "openTransferCta": "See transfer details",
-            "sendOnlyOwnAccountDescription": "Deposits from third-party accounts are not supported and funds may be lost.",
+            "sendOnlyOwnAccountDescription": "Transfers from someone else's account aren't supported and can't be credited to your Peanut balance.",
             "depositAddress": "Deposit address",
             "alias": "Alias",
             "razonSocial": "Razón Social",
@@ -2493,7 +2511,25 @@
             "seeTransferDetails": "See details",
             "fundOriginLimit": "This amount requires proof of fund origin. Try up to {currency} {amount}, or contact support to raise your limit.",
             "fundOriginLimitReached": "You reached your {currency} limit and need proof of fund origin to add more. Contact support to raise your limit.",
-            "fundOriginAllBlocked": "Proof of fund origin is required before you can add money. Upload a document to continue."
+            "fundOriginLimitUpload": "This amount requires proof of fund origin. Try up to {currency} {amount}, or upload a document to raise your limit.",
+            "fundOriginLimitReachedUpload": "You reached your {currency} limit. Upload proof of fund origin to raise it.",
+            "fundOriginUpload": "This amount requires proof of fund origin. Try a smaller amount, or upload a document to raise your limit.",
+            "fundOriginAllBlocked": "Proof of fund origin is required before you can add money. Upload a document to continue.",
+            "copyAlias": "Copy Alias",
+            "copyCvu": "Copy CVU",
+            "aliasCopiedToast": "Alias copied",
+            "cvuCopiedToast": "CVU copied",
+            "amountCopiedToast": "Amount copied",
+            "howToTransferTitle": "How to transfer",
+            "howToTransferStep1": "Copy the Alias or CVU",
+            "howToTransferStep2": "Open Mercado Pago or your bank and transfer the exact amount",
+            "howToTransferStep3": "Wait a few minutes — your balance updates automatically",
+            "replaceOpenTitle": "Replace your open transfer?",
+            "replaceOpenDescription": "Your {currency} {amount} transfer is still open. A new one cancels it. If you already sent the money, wait for it to arrive.",
+            "replaceOpenConfirm": "Start new transfer",
+            "changeAmount": "Change amount",
+            "orderCheckFailedTitle": "Couldn't load your transfer",
+            "orderCheckFailedDescription": "Check your connection and try again to see your transfer details."
         },
         "processingDepositTitle": "Processing deposit",
         "processingDepositBody": "We're confirming your deposit.",
@@ -2759,14 +2795,17 @@
             "depositAddressFailed": "Failed to get deposit address from the backend.",
             "enterAccountAddress": "Please enter your account address",
             "completeBankDetails": "Please complete the bank details",
-            "lockRateFailed": "Could not lock exchange rate. Please try again.",
-            "cardAuthFailed": "Card authorization failed. Please try again or contact support.",
+            "lockRateFailed": "Couldn't lock exchange rate. Try again.",
+            "overRemainingLimit": "This is over your remaining limit. Try a smaller amount or contact support.",
             "confirmTransaction": "Please confirm the transaction.",
             "signFailed": "Could not sign the transaction.",
             "unexpected": "Withdraw failed unexpectedly. If problem persists contact support",
             "completeAccountSetup": "Please complete your account setup. Go to Settings to update your profile.",
             "minWithdrawAmount": "Withdraw amount must be at least USD {amount}",
-            "feeExceedsAmount": "The network fee is more than this withdrawal. Enter a larger amount or pick a cheaper network."
+            "feeExceedsAmount": "The network fee is more than this withdrawal. Enter a larger amount or pick a cheaper network.",
+            "refusedCurrency": "The withdrawal currency does not match this account. The money is on its way back to your balance.",
+            "refusedTaxId": "You can only withdraw to accounts under your name. The money is on its way back to your balance.",
+            "refused": "Our payment partner couldn't accept this withdrawal. The money is on its way back to your balance."
         },
         "resolvesTo": "resolves to",
         "withdrawToBank": "Add new bank account",
@@ -3216,7 +3255,7 @@
             "rewards": "Earn ${targetUsd} in rewards.",
             "identityVerification": "Complete identity verification.",
             "cardPurchase": "Make your first purchase with the Peanut Card.",
-            "cardSpend": "Spend ${targetUsd} with the Peanut Card.",
+            "cardSpend": "Spend ${amount} with the Peanut Card.",
             "ensPayment": "Send or receive a payment using an ENS name.",
             "campaign": "Join an eligible Peanut campaign or event.",
             "specialRecognition": "Earn this through a Peanut milestone, contribution, or special recognition."
@@ -3749,7 +3788,7 @@
                 },
                 "proofOfAddress": {
                     "label": "Address",
-                    "title": "Recent proof",
+                    "title": "Proof of address",
                     "body": "A utility bill, bank statement, or official letter from the last 3 months showing your name and address. Not everyone is asked for it, and there is no way to add it later."
                 }
             },
@@ -4694,6 +4733,8 @@
         "backendErrorScreen": {
             "title": "Something went wrong",
             "description": "We're having trouble connecting to our servers.",
+            "slowTitle": "This is taking longer than usual",
+            "slowDescription": "Check your internet connection and try again.",
             "tryAgain": "Try Again",
             "loggingOut": "Logging out...",
             "logOut": "Log out"
@@ -4802,7 +4843,10 @@
             "bankSectionTitle": "Bank accounts",
             "selectNewMethod": "Select new method",
             "flagAlt": "{country} flag",
-            "flagAltGeneric": "Country flag"
+            "flagAltGeneric": "Country flag",
+            "deleteTitle": "Delete this bank account?",
+            "deleteBody": "Past payments stay in Activity. You can add it again.",
+            "deleteUnconfirmed": "A withdrawal to this account is not confirmed yet. Open the account to check it, then delete it."
         },
         "savedAddresses": {
             "title": "Crypto address book",
@@ -4819,6 +4863,7 @@
             "namePlaceholder": "e.g. Payroll",
             "deleteCta": "Delete",
             "editFailed": "Could not save the name. Try again.",
+            "deleteFailed": "Could not delete it. Try again.",
             "editAria": "Edit {name}"
         },
         "pointsCard": {
@@ -4920,6 +4965,7 @@
         "rainCooldownRetryNow": "The card cool-down has ended. You can try again now.",
         "rainInsufficientCollateral": "Your card doesn’t have enough collateral for this withdrawal.",
         "staleCardApproval": "Your card needs to be re-enabled before you can withdraw. It only takes one passkey tap.",
+        "cardAuthorizationFailed": "Card authorization failed. No money moved. Try again or contact support.",
         "providerRejected": "Our payment partner couldn't accept this for your account. No money moved. Contact support.",
         "mantecaAccountRejected": "Deposits and withdrawals in this country aren’t available for your account. You can still pay with QR. Contact support for help.",
         "mantecaAccountRejectedForCountry": "You can’t add or withdraw money in {country}. QR payments still work.",
@@ -5046,6 +5092,9 @@
             },
             "CARD_SPENT_1K": {
                 "stack": "Spender Stack"
+            },
+            "CARD_SPENT_10K": {
+                "bag": "Money Bag"
             },
             "DEVCONNECT_BA_2025": {
                 "sun": "Devconnect Sun"
@@ -5190,7 +5239,8 @@
             "errorTitle": "We could not load the accounts",
             "errorBody": "Your accounts are fine. Check the connection and try again.",
             "errorRetry": "Try again",
-            "badgeUnderReview": "Under review"
+            "badgeUnderReview": "Under review",
+            "accountLimitNotice": "{left, plural, one {You can open # more bank account, and you can’t change its currency later.} other {You can open # bank accounts, and you can’t change their currencies later.}}"
         },
         "claim": {
             "heading": "Get paid in {currency}",
@@ -5201,7 +5251,7 @@
             "benefitStable": "Share once, use for every payment",
             "benefitBalance": "Arrives as USD in the Peanut balance",
             "conditionNoReference": "No reference or memo to remember.",
-            "conditionReference": "Every transfer needs the reference shown with your details, or it cannot be matched to you.",
+            "conditionReference": "If your details show a reference, every transfer needs it to be matched to you.",
             "cta": "Open {currency} account",
             "errorTitle": "We could not open the account",
             "faqSepaShared": "A Euro (SEPA) account works across the Eurozone. The IBAN may be issued in another EU country.",
@@ -5224,7 +5274,7 @@
             "revokedBody": "Anything sent to them is returned to the sender. Tell anyone who pays you to stop using them, then contact support to have them replaced.",
             "revokedCta": "Contact support",
             "topUpCta": "Add {currency} instead",
-            "achPushOnly": "Send money from your bank or app (push). Other platforms can't pull money from these details by ACH.",
+            "achPushOnly": "Start the transfer from your bank or app. Apps that take money by direct debit cannot use these details.",
             "referenceRequired": "Every transfer needs this reference.",
             "termsToggle": "Limits and fees",
             "residenceCta": "Update residence",
@@ -5335,7 +5385,7 @@
             "limitBody": "You can’t open another bank account right now. Your existing accounts are unaffected.",
             "limitBodyHeld": "That is your current limit. Add money with one of them.",
             "reviewTitle": "We're creating the {currency} account",
-            "reviewBody": "This usually takes a few minutes, but in some cases it can take longer. We'll let you know when it's ready.",
+            "reviewBody": "This usually takes a few minutes, but it can take longer, sometimes several business days. We’ll let you know when it’s ready.",
             "reviewCta": "Back to Add money",
             "blockedBody": "We could not open this account, and nothing in the app can fix it. Contact support and we will look into it.",
             "finishReviewTitle": "One more check for the {currency} account",
@@ -5354,7 +5404,8 @@
             "addressRetryCta": "Send again",
             "addressReviewTitle": "We are checking the address",
             "addressReviewBody": "Nothing for you to do. {currency} accounts open once it is approved, and this page updates by itself.",
-            "addressSent": "Home address sent for checking"
+            "addressSent": "Home address sent for checking",
+            "reviewDeleteNote": "Deleting your account won’t speed this up."
         },
         "senderLimit": {
             "businessOnly": {
@@ -5614,10 +5665,9 @@
         "spendUnder100": "Spent under $100",
         "spend100To10k": "Spent $100 or more",
         "spend10kPlus": "Spent $10,000 or more",
-        "earnedLabel": "Earned",
-        "earnedFromFriend": "You earned {amount} from {handle} this season",
-        "underReviewBody": "This reward needs a closer look. Nothing to do for now.",
+        "underReviewBody": "We are reviewing this reward. No action needed, and we will notify you once it is ready.",
         "stateLocked": "On the way",
+        "unlockingTooltip": "Rewards take about 1 day before you can spend them.",
         "stateAvailable": "Available",
         "statePartlySpent": "Partly spent",
         "lastSeason": "Last season",
@@ -5661,8 +5711,6 @@
         "notApprovedBody": "This reward did not pass review. Support can say why.",
         "paidBackFromRewards": "Rewards",
         "paidBackAmount": "+{amount}",
-        "paybackPaid": "Paid back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
-        "paybackPending": "Paying back on a {kind, select, QR_PAY {QR payment} other {card payment}}",
         "iosCopy": {
             "underReviewBody": "Peanut is checking this. Nothing to do for now.",
             "loadFailed": "This page did not load.",
@@ -5671,7 +5719,9 @@
             "emptyOffer": "Share your link so friends can join you on Peanut.",
             "emptyInvitedOffer": "{inviter} invited you. Share your link so friends can join you on Peanut.",
             "paidBackAmount": "{amount}",
-            "earnedFromFriends": "Your network"
+            "earnedFromFriends": "Your network",
+            "seasonEarlierFriends": "Friends who joined earlier are included too.",
+            "historyInviteReward": "Invite"
         },
         "circleTitle": "Circle of friends",
         "circleShowing": "Showing {shown} of {total} friends",
@@ -5691,20 +5741,45 @@
         "seasonStepsTitle": "When a friend spends",
         "stepSpent": "{spend} spent",
         "stepRewardMore": "+{reward}",
-        "seasonFriendGets": "Your friend gets {reward} back on their first {spend}.",
+        "seasonFriendGets": "Your friend gets {reward} back on their first {spend} spent on card or QR.",
         "seasonSpendUntil": "Their spend counts until {day}.",
         "seasonRewardLife": "Rewards unlock after {days, plural, one {# day} other {# days}} and expire {months, plural, one {# month} other {# months}} later.",
         "nextSeasonTitle": "Next season",
         "nextSeasonBody": "Coming soon",
-        "friendNext": "Next: {spend} spent → +{reward}",
+        "friendNotEligibleThisSeason": "Not eligible this season",
         "friendAllStepsDone": "All steps done",
-        "friendNextLabel": "Next: {spend} spent",
         "friendNextProgress": "{percent}% of the way to the next step",
         "emptyTitle": "Better with friends",
         "emptyOffer": "Give {reward} back, get {inviterReward} this {season}.",
         "emptyInvitedOffer": "{inviter} invited you. Give {reward} back, get {inviterReward} this {season}.",
         "chainYou": "you",
-        "chainYourFriend": "your friend"
+        "chainYourFriend": "your friend",
+        "unlocksTomorrowPeriod": "Ready tomorrow.",
+        "unlocksOnDayPeriod": "Ready on {day}.",
+        "unlocksSoonPeriod": "Ready soon.",
+        "seasonEarlierFriends": "Friends you invited before this season also count for rewards.",
+        "ineligiblePreSeason": "Does not qualify for this season. Already reached {maxSpend} before the season started.",
+        "stepMilestoneForSpent": "{reward} for {spend} spent",
+        "friendLaterStepHelper": "Card or QR payments count.",
+        "earnedThisSeasonLabel": "Earned this season",
+        "shareFriendOfferCta": "Share {reward} offer",
+        "shareFriendOfferText": "Hey! Don't forget you get {reward} back on your first {spend} spent with your Peanut Card or QR by {day}.",
+        "friendOfferTitle": "Spend {target} to get {reward} back",
+        "friendOfferInvitedBy": "Invited by {inviter} · spend on card or QR by {day}",
+        "historyWaiting": "Waiting",
+        "historyInviteReward": "Invite reward",
+        "historyReward": "Reward",
+        "historyExpiredTitle": "Rewards expired",
+        "historyExpiredBody": "Unused rewards",
+        "historyPaybackTitle": "{kind, select, QR_PAY {QR payment} other {Card payment}}",
+        "historyRewardsUsed": "Rewards used",
+        "notApprovedBodyKept": "{kept} already paid back stays in your wallet. Support can say why.",
+        "friendAmountUnderReview": "{amount} under review",
+        "friendAmountOnTheWay": "{amount} on the way",
+        "friendTargetReached": "{spend} target reached",
+        "friendAmountEarned": "{amount} earned",
+        "friendFirstTargetTitle": "Earn {reward}",
+        "friendFirstTargetBody": "{handle} gets {friendReward} back on the first {spend} spent by card or QR."
     },
     "verification": {
         "screen": {
@@ -5760,7 +5835,8 @@
             "bankTitle": "Bank transfer",
             "afterIdCheck": "This opens after the ID check.",
             "afterIdRefused": "The documents were not accepted, so this cannot be set up.",
-            "sharedStepBody": "One step unlocks these accounts."
+            "sharedStepBody": "One step unlocks these accounts.",
+            "bankReviewing": "Our provider is reviewing the request. Some reviews take several business days, and we’ll let you know when it’s done."
         },
         "actionSummary": {
             "answerQuestions": "Answer questions",

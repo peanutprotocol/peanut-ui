@@ -45,6 +45,8 @@ export function ShellFooter({
     const [fitLift, setFitLift] = useState(0)
     const base: SetupFooterStack = spec?.secondary ? (spec.below ? '3' : '2') : '1'
     const stack: SetupFooterStack = base === '1' && noteLift ? 'n' : base
+    // the link line under two buttons is tapped, so it keeps the full distance to the edge
+    const fitGap = stack === '3' ? FOOT_GAP : FIT_GAP
     const liftVar = stack === '3' ? '--sr-lift-3' : stack === '1' ? null : '--sr-lift-2'
 
     // The footer must end on screen at any text size, and the panel must know where it starts. Measured without
@@ -72,7 +74,7 @@ export function ShellFooter({
             }
             const lift = liftVar ? px(getComputedStyle(shell).getPropertyValue(liftVar)) : 0
             const top = root.offsetTop - lift
-            const extra = Math.max(0, Math.ceil(top + end - (shell.clientHeight - FIT_GAP)))
+            const extra = Math.max(0, Math.ceil(top + end - (shell.clientHeight - fitGap)))
             setFitLift(extra)
             onTop(top - extra)
             shell.style.setProperty('--sr-footer-top', `${top - extra}px`)
@@ -86,7 +88,7 @@ export function ShellFooter({
             shell.style.removeProperty('--sr-footer-top')
             onTop(null)
         }
-    }, [liftVar, spec, onTop])
+    }, [liftVar, fitGap, spec, onTop])
 
     useLayoutEffect(() => {
         const root = rootRef.current
@@ -143,8 +145,9 @@ export function ShellFooter({
                     {primary.label}
                 </CrossfadeLabel>
             </Button>
+            {/* 12 px between the buttons at every size and stack, as PageStack.Footer: the hard shadow takes 4 of them */}
             {secondary ? (
-                <div className={twMerge('flex flex-col items-stretch pt-3 signup-sm:pt-2', stack === '3' && 'pt-2')}>
+                <div className="flex flex-col items-stretch pt-3" data-setup-footer-secondary>
                     <Button
                         variant="secondary"
                         className={twMerge(

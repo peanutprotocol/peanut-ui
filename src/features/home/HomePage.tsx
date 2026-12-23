@@ -30,7 +30,7 @@ export function HomePage() {
         isIdentityVerified,
         isOnboardingComplete,
         onboarding,
-        spendableBalance,
+        totalBalance,
         isFetchingSpendableBalance,
         isSpendableBalanceStale,
         isBalanceUnavailable,
@@ -44,9 +44,9 @@ export function HomePage() {
     useHomeViewAnalytics(isPageLoading)
     // "never added money" waits for the live balance: a cached or unread balance is not an empty one
     useBankReadyReminder(
-        !isSpendableBalanceReady || spendableBalance === undefined
+        !isSpendableBalanceReady || totalBalance === undefined
             ? undefined
-            : onboarding.addMoneyDone || spendableBalance > 0n,
+            : onboarding.addMoneyDone || totalBalance > 0n,
         addMoney.isLoading ? undefined : addMoney.pickerMethods
     )
 
@@ -61,7 +61,7 @@ export function HomePage() {
                 <BalanceSection
                     addMoneyEntry={addMoney.entry}
                     isVerified={isIdentityVerified}
-                    balance={spendableBalance}
+                    balance={totalBalance}
                     isFetching={isFetchingSpendableBalance}
                     isStale={isSpendableBalanceStale}
                     isUnavailable={isBalanceUnavailable}

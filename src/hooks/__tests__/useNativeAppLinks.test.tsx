@@ -404,6 +404,16 @@ describe('launch-url replay guard', () => {
         expect(stashInvite).not.toHaveBeenCalled()
     })
 
+    it('opens home when an invite link names a path that the native shell reserves', async () => {
+        setSessionVerified(true)
+        launchUrl = 'https://peanut.me/invite?code=alice&redirect_uri=%2F_capacitor_internal_%2Fpage'
+
+        renderHook(() => useNativeAppLinks())
+
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/home'))
+        expect(push).toHaveBeenCalledTimes(1)
+    })
+
     it('settles badge campaigns for a verified signed-in invite without stashing or forwarding code', async () => {
         setSessionVerified(true)
         launchUrl = 'https://peanut.me/invite?code=alice&badge_campaign=bug_whisperer'

@@ -31,6 +31,7 @@ const model = (over: Partial<AccountsDrawerInput>) =>
         held: [],
         claimsEnabled: true,
         slotsHeld: 0,
+        readFailed: false,
         residenceIso2s: ['DE'],
         locked: false,
         ...over,
@@ -67,6 +68,28 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         // EUR's name is not known, so it keeps the usual naming; the MXN account says the provider holds it,
         // and its own answer wins over the usual naming
         expect(m.holders).toEqual({ user: ['USD', 'EUR', 'COP'], provider: ['GBP', 'MXN'] })
+    })
+
+    // an opened account cannot change currency, so the limit is stated before Set up (Dec 19 China wave)
+    it('states the accounts left while a row offers Set up, and nothing at the limit or with claims off', () => {
+        expect(model({}).slotsLeft).toBe(2)
+        expect(model({ ...holding('ACH_US') }).slotsLeft).toBe(1)
+        expect(model({ ...holding('ACH_US'), accountLimit: 4 }).slotsLeft).toBe(3)
+        expect(model({ ...holding('ACH_US', 'SEPA_EU'), accountLimit: 2 }).slotsLeft).toBeUndefined()
+        expect(model({ claimsEnabled: false }).slotsLeft).toBeUndefined()
+    })
+
+    it('keeps stating the limit while other currencies are in review: a review holds no slot (Chip, ui#4716)', () => {
+        const inReview = e('setting_up', { inReview: true })
+        const m = model({ report: report({ USD: inReview, EUR: inReview }) })
+        expect(m.mine.find((row) => row.currency === 'GBP')?.link).toBe('set-up')
+        expect(m.slotsLeft).toBe(2)
+    })
+
+    it('states no count when the accounts could not be read, though rows still offer Set up (Chip, ui#4716)', () => {
+        const m = model({ readFailed: true })
+        expect(m.mine.some((row) => row.link === 'set-up')).toBe(true)
+        expect(m.slotsLeft).toBeUndefined()
     })
 
     it('lists every bank currency under one heading, USD and EUR first', () => {

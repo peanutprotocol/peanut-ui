@@ -1,7 +1,7 @@
 'use client'
 
-import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { useMantecaLimitIncrease } from '@/hooks/useMantecaLimitIncrease'
 import type { MantecaLimitIncreaseGeo } from '@/services/manteca-limit-increase'
 import { useTranslations } from 'next-intl'
@@ -23,7 +23,8 @@ function formatRemaining(raw: string, currency: string): string | null {
 
 /**
  * One limit of a provider in the Limits box: Avenia's room by operation, or Manteca's monthly + yearly
- * remaining allowance with live limit-increase status and an on-demand "Request higher limit" button.
+ * remaining allowance with live limit-increase status. `onRequestHigherLimit` adds an "Increase {currency} limit"
+ * link, for a drawer with several cards that can request; with one, the drawer's primary button is the action.
  */
 export default function ProviderLimitCard({
     limit,
@@ -83,15 +84,13 @@ export default function ProviderLimitCard({
                     </Callout>
                 )}
                 {showRequestButton && (
-                    <Button
-                        variant="secondary"
-                        size="small"
-                        className="w-full"
+                    <LinkButton
+                        className="self-start"
                         data-testid={`request-higher-limit-${limit.geo}`}
                         onClick={() => onRequestHigherLimit(limit.geo)}
                     >
-                        {isRejected ? t('uploadNewDocument') : t('requestHigherLimit')}
-                    </Button>
+                        {isRejected ? t('uploadNewDocument') : t('increaseFor', { currency: limit.currency })}
+                    </LinkButton>
                 )}
             </div>
         ) : undefined

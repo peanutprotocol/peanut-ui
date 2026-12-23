@@ -44,6 +44,8 @@ import {
 import {
     REWARDS_SCREEN_DEFAULT,
     REWARDS_FIRST_FRIEND_REWARD,
+    REWARDS_FRIEND_OFFER_LOCKED,
+    REWARDS_FRIEND_OFFER_PROGRESS,
     REWARDS_FRIEND_STEP,
     REWARDS_ALL_STATES_REFUSED_UNSPENT,
     REWARDS_CIRCLE_BUSY,
@@ -54,6 +56,7 @@ import {
     REWARDS_NEW_INVITER,
     REWARDS_ONE_IN_REVIEW,
     REWARDS_PAYBACKS,
+    REWARDS_UX_CLARITY,
 } from '@/features/rewards/v3/__fixtures__/rewards'
 
 const ROUTES = {
@@ -1394,6 +1397,24 @@ const WIRE_WITHDRAWAL_ENTRY = {
     recipientAccount: { identifier: '938636999398030', type: 'US', isUser: false },
     currency: { amount: '80.00', code: 'USD' },
     extraData: { kind: 'OFFRAMP', provider: 'BRIDGE', usdAmount: '100', payoutFeeUsd: 20, payoutRail: 'wire' },
+}
+
+const CRYPTO_WITHDRAWAL_ENTRY = {
+    uuid: 'fixture-crypto-withdrawal',
+    type: 'TRANSACTION_INTENT',
+    timestamp: new Date('2026-12-18T14:20:00.000Z'),
+    createdAt: new Date('2026-12-18T14:18:00.000Z'),
+    completedAt: new Date('2026-12-18T14:20:00.000Z'),
+    amount: '64.5',
+    chainId: '42161',
+    tokenSymbol: 'USDC',
+    tokenAddress: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+    txHash: `0x${'4be1c07d'.repeat(8)}`,
+    status: 'COMPLETED',
+    userRole: 'SENDER',
+    senderAccount: { identifier: 'demo', type: 'PEANUT_WALLET', isUser: true, username: 'demo' },
+    recipientAccount: { identifier: '0x9e5b1f0c4a7d3286be1f05c9a2d4783e6b0faec9', type: 'address', isUser: false },
+    extraData: { kind: 'CRYPTO_WITHDRAW', usdAmount: '64.5' },
 }
 
 const RECEIPT_ATTACHMENT_ENTRY = {
@@ -2932,7 +2953,7 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
     ),
     'setup-redesign-email-deleted': setupRedesign(
         'email-filled',
-        '09 Email: a deleted account has the address; offer contact support.',
+        '09 Email: a deleted account has the address; log in to restore it.',
         {
             rejects: {
                 'POST /update-user': {
@@ -4567,6 +4588,122 @@ export const FIXTURES: Record<string, Fixture> = {
         responses: { 'GET /rewards': REWARDS_CUTOVER_MOST_UNCLAIMED.after },
         completeResponses: ['GET /rewards'],
     },
+    'rewards-v3-ux-clarity': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 UX clarity: plain Earned so far, single-date Navidad season row, smart-sorted friends with one clean status line, pre-sweep and pre-season FriendSheet Option C states.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_UX_CLARITY,
+            'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
+        completeResponses: ['GET /rewards'],
+        fullPage: true,
+        views: [
+            {
+                id: 'rewards-v3-ux-friends',
+                name: 'Rewards UX: People invited unified smart-sorted list',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                expectSelector: '[data-testid="rewards-friend-maria_b"]',
+            },
+            {
+                id: 'rewards-v3-ux-sheet-locked',
+                name: 'Rewards UX: FriendSheet with $20 for $100 spent On the way + tooltip',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-ana_b'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+            {
+                id: 'rewards-v3-ux-sheet-share',
+                name: 'Rewards UX: FriendSheet with Share $10 offer CTA',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-friend-tomas_ar'],
+                expectSelector: '[data-testid="rewards-friend-sheet"]',
+            },
+            {
+                id: 'rewards-v3-ux-sheet-presweep',
+                name: 'Rewards UX: FriendSheet synthetic pre-sweep On the way row',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                clickTestIds: ['rewards-friend-elena_mx'],
+                expectSelector: '[data-testid="rewards-friend-presweep"]',
+            },
+            {
+                id: 'rewards-v3-ux-sheet-ineligible',
+                name: 'Rewards UX: FriendSheet ineligible Callout (pre-season)',
+                flow: 'Rewards',
+                route: '/rewards/friends',
+                clickTestIds: ['rewards-friend-maria_b'],
+                expectSelector: '[data-testid="rewards-friend-ineligible"]',
+            },
+        ],
+    },
+    'rewards-v3-friend-offer': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invited friend on /rewards with bar-only $10 back progress card below the offer card.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
+            'GET /users/me': {
+                invitedBy: 'kush',
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-friend-offer-locked': {
+        route: '/rewards',
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invited friend on /rewards after crossing $100 ($10 on the way with tooltip, ready tomorrow).',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,
+            'GET /users/me': {
+                invitedBy: 'kush',
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-friend-offer-home': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invited friend on /home with bar-only $10 back on first $100 CarouselCTA.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+        },
+        completeResponses: ['GET /rewards'],
+    },
+    'rewards-v3-friend-offer-home-locked': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 invited friend on /home with $10 reward On the way badge + DS tooltip CarouselCTA.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+        },
+        completeResponses: ['GET /rewards'],
+    },
     // the rewards-v3- prefix turns the new rewards screen on for this capture
     'rewards-v3-invite-prompt': {
         capture: { expectSelector: INVITE_PROMPT_SELECTOR },
@@ -5184,6 +5321,14 @@ export const FIXTURES: Record<string, Fixture> = {
                 ],
                 hasMore: false,
             },
+        },
+    },
+    'crypto-withdrawal-receipt': {
+        route: `/history?tx=${CRYPTO_WITHDRAWAL_ENTRY.uuid}`,
+        about: 'The receipt drawer of a crypto withdrawal: the Transaction ID leads as an explorer link, with no address row.',
+        responses: {
+            'GET /users/history': { entries: [CRYPTO_WITHDRAWAL_ENTRY], hasMore: false },
+            [`GET /history/${CRYPTO_WITHDRAWAL_ENTRY.uuid}`]: CRYPTO_WITHDRAWAL_ENTRY,
         },
     },
     'pix-receipt-send': {
@@ -7057,6 +7202,21 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     send: { route: '/send', about: 'Send: the method picker — link, contacts, bank or Mercado Pago.' },
     request: { route: '/request', about: 'Request money: amount entry.' },
+    'request-split-bill': {
+        route: '/request?bill=30&merchant=Corner%20Cafe',
+        about: 'Split this bill: the request opens at half the $30 bill, the 2 people stop of the slider (TASK-25900).',
+        capture: { expectSelector: '[data-testid="request-split"]' },
+    },
+    'request-split-bill-three': {
+        route: '/request?bill=30&amount=20&merchant=Corner%20Cafe',
+        about: 'Split this bill at the 3 people stop: $10 each, the request asks the two friends for $20.',
+        capture: { expectSelector: '[data-testid="request-split"]' },
+    },
+    'request-split-bill-typed': {
+        route: '/request?bill=30&amount=12&merchant=Corner%20Cafe',
+        about: 'Split this bill with an amount of its own: the slider sits between stops and names no group.',
+        capture: { expectSelector: '[data-testid="request-split"]' },
+    },
     'request-contact-blocked': {
         route: '/request?recipient=alice',
         about: 'Addressed request blocked for a user without a prior money transfer.',

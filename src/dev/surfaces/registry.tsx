@@ -1323,7 +1323,11 @@ export const SURFACES: Record<string, Surface> = {
     },
     '61-d-backenderrorscreen': {
         ...SURFACE_META['61-d-backenderrorscreen'],
-        render: () => <BackendErrorScreen />,
+        render: () => <BackendErrorScreen reason="fetch_error" />,
+    },
+    '61-d-backenderrorscreen-slow': {
+        ...SURFACE_META['61-d-backenderrorscreen-slow'],
+        render: () => <BackendErrorScreen reason="timeout" />,
     },
     '62-d-unsupportedwebviewscreen': {
         ...SURFACE_META['62-d-unsupportedwebviewscreen'],
@@ -1874,6 +1878,22 @@ export const SURFACES: Record<string, Surface> = {
         render: () => (
             <SetupScreen screenId="passkey" username="luckyotter">
                 <PasskeyScreenView passkey={previewPasskey('no-provider')} />
+            </SetupScreen>
+        ),
+    },
+    'setup-redesign-passkey-failed-android': {
+        ...SETUP_REDESIGN_SURFACES['setup-redesign-passkey-failed-android'],
+        render: () => (
+            <SetupScreen screenId="passkey" username="luckyotter">
+                <PasskeyScreenView passkey={previewPasskey('android-setup')} />
+            </SetupScreen>
+        ),
+    },
+    'setup-redesign-passkey-cannot-create-other': {
+        ...SETUP_REDESIGN_SURFACES['setup-redesign-passkey-cannot-create-other'],
+        render: () => (
+            <SetupScreen screenId="passkey" username="luckyotter">
+                <PasskeyScreenView passkey={previewPasskey(null, { isProviderUnsupportedOpen: true })} />
             </SetupScreen>
         ),
     },

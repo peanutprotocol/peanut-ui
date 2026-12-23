@@ -217,7 +217,7 @@ describe('useLimitsValidation: Manteca currency conversion (TASK-26136)', () => 
         })
         expect(cardProps?.type).toBe('attention')
         expect(cardProps?.items[0]?.text).not.toContain('ARS 2,000')
-        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to ARS 1.73M')
+        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to ARS 1.725.000')
     })
 
     it('blocks when ARS amount exceeds availableMonthlyLimit even though USD amount < raw ARS number', () => {
@@ -502,7 +502,7 @@ describe('useLimitsValidation: Manteca currency conversion (TASK-26136)', () => 
             flowType: 'offramp',
             currency: blocked.current.currency,
         })
-        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to R$ 2,000')
+        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to R$ 2.000')
     })
 
     it('floors sub-cent remaining limits to at most 2 decimals and handles corporate unlimited caps', () => {
@@ -635,7 +635,50 @@ describe('useLimitsValidation: Manteca currency conversion (TASK-26136)', () => 
             currency: result.current.currency,
         })
         expect(cardProps?.items).toHaveLength(1)
-        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to ARS 450,000')
+        expect(cardProps?.items[0]?.text).toBe('You can withdraw up to ARS 450.000')
         expect(cardProps?.items[0]?.perTransaction).toBe(false)
+    })
+})
+
+describe('useLimitsValidation: an amount at the $2,000 cap', () => {
+    beforeEach(() => {
+        mockRoutes = []
+        mockRails = [MANTECA_RAIL]
+        mockLimits = {
+            manteca: [{ ...MANTECA_ARG_ARS, monthlyLimit: '6000000', availableMonthlyLimit: '6000000' }],
+            bridge: null,
+            avenia: null,
+        }
+    })
+    const check = (options: { amount: string; localAmount: string; exchangeRate: number; isUsdExact?: boolean }) =>
+        renderHook(() => useLimitsValidation({ flowType: 'offramp', currency: 'ARS', ...options })).result.current
+
+    it('allows exactly $2,000 at a rate whose division leaves float noise', () => {
+        expect(3493240 / 1746.62).toBeGreaterThan(2000)
+        expect(check({ amount: '2000.00', localAmount: '3493240', exchangeRate: 1746.62 }).isBlocking).toBe(false)
+    })
+
+    it('blocks one centavo over the cap', () => {
+        const result = check({ amount: '2000.00', localAmount: '3493240.01', exchangeRate: 1746.62 })
+        expect(result.isBlocking).toBe(true)
+        expect(result.remainingLimit).toBe(2000)
+        expect(result.limitWindow).toBe('per-transaction')
+    })
+
+    it('reads an exact USD amount as it is, not through its rounded conversion', () => {
+        // 2000 x 1746.623456 = 3,493,246.912, which a cent field may hold as .92: $2,000.0000046
+        const rounded = { amount: '2000', localAmount: '3493246.92', exchangeRate: 1746.623456 }
+        expect(check({ ...rounded, isUsdExact: true }).isBlocking).toBe(false)
+        expect(check(rounded).isBlocking).toBe(true)
+        // one USDC base unit over is a real overage
+        expect(check({ ...rounded, amount: '2000.000001', isUsdExact: true }).isBlocking).toBe(true)
+    })
+
+    it('checks a lock that is not on screen against the same limits', () => {
+        const onScreen = check({ amount: '1999.31', localAmount: '2900000', exchangeRate: 1450.5 })
+        expect(onScreen.isBlocking).toBe(false)
+        const lock = { amount: '2009.353889', localAmount: '2900000.00', exchangeRate: 1443.25, isUsdExact: true }
+        expect(onScreen.validateAmount(lock)).toMatchObject({ isBlocking: true, limitWindow: 'per-transaction' })
+        expect(onScreen.validateAmount({ ...lock, amount: '1999.31' }).isBlocking).toBe(false)
     })
 })

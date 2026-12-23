@@ -6,7 +6,12 @@ function stripMarkdownForSchema(text: string): string {
     return text
         .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
         .replace(/\*\*([^*]+)\*\*/g, '$1')
+        .replace(/__([^_]+)__/g, '$1')
+        .replace(/\*([^*]+)\*/g, '$1')
+        .replace(/(^|[^\w])_([^_]+)_(?=[^\w]|$)/g, '$1$2')
+        .replace(/~~([^~]+)~~/g, '$1')
         .replace(/`([^`]+)`/g, '$1')
+        .replace(/\s+/g, ' ')
         .trim()
 }
 
@@ -32,6 +37,7 @@ export interface ArticleMeta {
     title: string
     description: string
     url: string
+    image?: string
     schemaType?: 'Article' | 'BlogPosting'
     datePublished?: string
     dateModified?: string
@@ -42,22 +48,30 @@ export function articleSchema({
     title,
     description,
     url,
+    image = `${baseUrl}/metadata-img.png`,
     schemaType = 'Article',
     datePublished,
     dateModified,
     inLanguage,
 }: ArticleMeta) {
+    const canonicalUrl = `${baseUrl}${url}`
     return {
         '@context': 'https://schema.org',
         '@type': schemaType,
         headline: title,
         description,
-        url: `${baseUrl}${url}`,
+        url: canonicalUrl,
+        image,
+        mainEntityOfPage: {
+            '@type': 'WebPage',
+            '@id': canonicalUrl,
+        },
         ...(inLanguage ? { inLanguage } : {}),
         ...(datePublished ? { datePublished } : {}),
         ...(dateModified ? { dateModified } : {}),
         author: {
             '@type': 'Organization',
+            '@id': `${baseUrl}/#organization`,
             name: 'Peanut',
             url: baseUrl,
         },

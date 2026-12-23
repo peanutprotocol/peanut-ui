@@ -86,7 +86,7 @@ export function ReceiptDetailsCard({
     const tAccounts = useTranslations('setupRedesign.accounts')
     const router = useRouter()
     const formatDate = useReceiptDateFormatter()
-    const { rowVisibilityConfig, isGuestBankClaim, isPeanutWalletToken, country, pixPayoutRows } = vm
+    const { rowVisibilityConfig, isGuestBankClaim, isPeanutWalletToken, country, leadsWithTxId, pixPayoutRows } = vm
 
     const bankAccountLabel = (type: string) => {
         const key = bankAccountLabelKey(type)
@@ -147,6 +147,32 @@ export function ReceiptDetailsCard({
         />
     )
 
+    const txIdRow = rowVisibilityConfig.txId && transaction.txHash && (
+        /* the `typeof value === 'string'` gate in DataRow keeps the
+           copy glyph off the explorer-link branch. */
+        <DataRow
+            label={t('rows.txId')}
+            value={
+                transaction.explorerUrl ? (
+                    <Link
+                        href={transaction.explorerUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        // the pseudo-element extends the 20px line into the row's padding: a 44px hit area
+                        className="relative flex max-w-full min-w-0 items-center gap-2 after:absolute after:inset-x-0 after:-inset-y-3 hover:underline"
+                    >
+                        <span className="min-w-0 truncate">{shortenStringLong(transaction.txHash)}</span>
+                        <Icon name="external-link" size={14} className="shrink-0" />
+                    </Link>
+                ) : (
+                    shortenStringLong(transaction.txHash)
+                )
+            }
+            allowCopy
+            copyValue={transaction.txHash}
+        />
+    )
+
     return (
         <Card position={shouldShowQrShare ? 'top' : 'solo'} className={twMerge(receiptDataRowCardClassName, className)}>
             {/* request pot: progress and contributors first (Activity/Request board) */}
@@ -157,6 +183,8 @@ export function ReceiptDetailsCard({
 
             {/* who: the counterparty and the account */}
             <DataRowGroup>
+                {leadsWithTxId && txIdRow}
+
                 {/* plain text: the payer's bank wrote it */}
                 {rowVisibilityConfig.from && (
                     <DataRow
@@ -310,30 +338,7 @@ export function ReceiptDetailsCard({
                     <DataRow label={statusDateLabel(statusDate.kind)} value={formatDate(statusDate.date)} />
                 )}
 
-                {rowVisibilityConfig.txId && transaction.txHash && (
-                    /* the `typeof value === 'string'` gate in DataRow keeps the
-                       copy glyph off the explorer-link branch. */
-                    <DataRow
-                        label={t('rows.txId')}
-                        value={
-                            transaction.explorerUrl ? (
-                                <Link
-                                    href={transaction.explorerUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex max-w-full min-w-0 items-center gap-2 hover:underline"
-                                >
-                                    <span className="min-w-0 truncate">{shortenStringLong(transaction.txHash)}</span>
-                                    <Icon name="external-link" size={14} className="shrink-0" />
-                                </Link>
-                            ) : (
-                                shortenStringLong(transaction.txHash)
-                            )
-                        }
-                        allowCopy
-                        copyValue={transaction.txHash}
-                    />
-                )}
+                {!leadsWithTxId && txIdRow}
 
                 {rowVisibilityConfig.cardPayment && <CardPaymentRows transaction={transaction} group="trace" />}
 

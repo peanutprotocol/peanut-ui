@@ -22,6 +22,9 @@ patchedDependencies:
   '@capacitor/clipboard':
     hash: 9f44785cca88b2ad8bbee92a2ca1f24d7b8a8ccadc7948993a8202a65a915f85
     path: patches/@capacitor__clipboard.patch
+  '@capacitor/share':
+    hash: 4fdc42e54a736749a457a20b5c4f23dbfefc12d72a2c3cfab3b1302ef9fc3909
+    path: patches/@capacitor__share.patch
   '@capgo/capacitor-passkey@8.2.2':
     hash: c837b9b3399546f50969e3d2bf5c14995c14121c6bcdb1530c28a90baa55349b
     path: patches/@capgo__capacitor-passkey.patch
@@ -80,7 +83,7 @@ importers:
         version: 8.0.1(@capacitor/core@8.2.0)
       '@capacitor/share':
         specifier: 8.0.2
-        version: 8.0.2(@capacitor/core@8.2.0)
+        version: 8.0.2(patch_hash=4fdc42e54a736749a457a20b5c4f23dbfefc12d72a2c3cfab3b1302ef9fc3909)(@capacitor/core@8.2.0)
       '@capacitor/splash-screen':
         specifier: ^8.0.1
         version: 8.0.1(@capacitor/core@8.2.0)
@@ -8996,7 +8999,7 @@ snapshots:
     dependencies:
       '@capacitor/core': 8.2.0
 
-  '@capacitor/share@8.0.2(@capacitor/core@8.2.0)':
+  '@capacitor/share@8.0.2(patch_hash=4fdc42e54a736749a457a20b5c4f23dbfefc12d72a2c3cfab3b1302ef9fc3909)(@capacitor/core@8.2.0)':
     dependencies:
       '@capacitor/core': 8.2.0
 

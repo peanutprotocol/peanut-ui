@@ -1,9 +1,8 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useLimits } from '@/hooks/useLimits'
 import { useCapabilities } from '@/hooks/useCapabilities'
-import type { MantecaLimit } from '@/interfaces/interfaces'
 import {
     MAX_QR_PAYMENT_AMOUNT_FOREIGN,
     MAX_MANTECA_DEPOSIT_AMOUNT,
@@ -39,16 +38,10 @@ const NO_LIMIT_CHECK: LimitValidationResult = {
 
 export type { LimitCurrency, LimitFlowType, LimitValidationResult }
 
-interface UseLimitsValidationOptions {
-    flowType: LimitFlowType
+/** The amount to check, as the caller holds it. */
+export interface LimitCheckAmount {
     /** transaction amount in USD */
     amount: number | string | null | undefined
-    /**
-     * currency code for the transaction (ARS, BRL, USD)
-     * for qr payments this determines which manteca limit to check
-     * defaults to USD
-     */
-    currency?: LimitCurrency | string
     /**
      * live exchange rate in local currency per 1 USD (e.g. ARS per USD, BRL per USD).
      * required to compare USD per-transaction caps against local-currency monthly limits
@@ -60,6 +53,33 @@ interface UseLimitsValidationOptions {
      * by the caller. avoids rounding drift against local-currency monthly limits.
      */
     localAmount?: number | string | null | undefined
+    /**
+     * `amount` is the exact USD that moves (typed in USD, or taken from a price lock), so `localAmount`
+     * is only its conversion, rounded to a cent. Without this, `amount` may be a rounded-down estimate
+     * of `localAmount`, and the higher of the two is checked.
+     */
+    isUsdExact?: boolean
+}
+
+interface UseLimitsValidationOptions extends LimitCheckAmount {
+    flowType: LimitFlowType
+    /**
+     * currency code for the transaction (ARS, BRL, USD)
+     * for qr payments this determines which manteca limit to check
+     * defaults to USD
+     */
+    currency?: LimitCurrency | string
+}
+
+/** The user's limits for one operation: everything the check needs besides the amount. */
+interface OperationLimits extends Pick<
+    ReturnType<typeof useLimits>,
+    'mantecaLimits' | 'bridgeLimits' | 'aveniaLimits' | 'hasMantecaLimits' | 'hasBridgeLimits'
+> {
+    flowType: LimitFlowType
+    currency: LimitCurrency
+    mantecaUnread: boolean
+    servedByAvenia: boolean
 }
 
 /** Parse a user-entered or formatted numeric amount, returning 0 for empty/invalid/non-positive values. */
@@ -71,67 +91,56 @@ function parseAmountInput(value: number | string | null | undefined): number {
 }
 
 /**
- * hook to validate amounts against user's transaction limits.
- * uses the presence of API-returned limits (which are gated behind ENABLED rails on the backend).
- * A BRL operation uses the limits of the provider the API's Pix route for it names: Avenia's monthly
- * room when the route is Avenia's, whatever Manteca limits the user still holds.
+ * `localAmount / rate` in USD without floating-point noise: 3,493,240 / 1746.62 computes to
+ * 2000.0000000000002, not 2000. One cent of any local currency we serve is worth far more than the
+ * ninth decimal, so an amount that is really over a cap stays over it.
  */
-export function useLimitsValidation({
-    flowType,
-    amount,
-    currency: currencyInput,
-    exchangeRate,
-    localAmount,
-}: UseLimitsValidationOptions) {
-    const { limits, mantecaLimits, bridgeLimits, aveniaLimits, isLoading, hasMantecaLimits, hasBridgeLimits } =
-        useLimits()
-    const { capabilities } = useCapabilities()
+function localToUsd(localAmount: number, exchangeRate: number): number {
+    return Number((localAmount / exchangeRate).toFixed(9))
+}
 
-    // normalize currency to valid LimitCurrency type
-    const currency = mapToLimitCurrency(currencyInput)
-    const servedByAvenia = brlLimitsProvider(capabilities.routes, flowType, currency) === 'avenia'
-    // Manteca's limits could not be read for a user who holds Manteca: a local operation checks nothing
-    // here (the API still refuses over the limit), and a QR payment never falls to the foreign cap
-    const mantecaUnread =
-        limitsUnavailable(limits, 'manteca') && !servedByAvenia && (flowType === 'qr-payment' || currency !== 'USD')
-    // Avenia's room could not be read for an operation it serves: nothing to check here either
-    const aveniaUnread = servedByAvenia && limitsUnavailable(limits, 'avenia')
-
+/** Checks one amount against the user's limits for one operation. */
+function validateAmountAgainstLimits(
+    {
+        flowType,
+        currency,
+        mantecaLimits,
+        bridgeLimits,
+        aveniaLimits,
+        hasMantecaLimits,
+        hasBridgeLimits,
+        mantecaUnread,
+        servedByAvenia,
+    }: OperationLimits,
+    { amount, localAmount, exchangeRate, isUsdExact }: LimitCheckAmount
+): LimitValidationResult {
     // determine if user is "local" (has manteca limits = enabled manteca rails)
     const isLocalUser = hasMantecaLimits
 
     const validExchangeRate =
         typeof exchangeRate === 'number' && Number.isFinite(exchangeRate) && exchangeRate > 0 ? exchangeRate : null
 
-    const parsedUsdAmount = useMemo(() => parseAmountInput(amount), [amount])
-    const parsedLocalAmount = useMemo(() => parseAmountInput(localAmount), [localAmount])
+    const parsedUsdAmount = parseAmountInput(amount)
+    const parsedLocalAmount = parseAmountInput(localAmount)
 
     // transaction amount in USD: when both localAmount and live rate are available, take the max with
     // `localAmount / exchangeRate` so 2-decimal USD flooring never lets >$2,000 slip past per-tx caps (F25)
-    const numericAmount = useMemo(() => {
-        if (parsedLocalAmount > 0 && validExchangeRate !== null) {
-            const derivedUsd = parsedLocalAmount / validExchangeRate
-            return Math.max(parsedUsdAmount, derivedUsd)
-        }
-        return parsedUsdAmount
-    }, [parsedUsdAmount, parsedLocalAmount, validExchangeRate])
+    const numericAmount =
+        !isUsdExact && parsedLocalAmount > 0 && validExchangeRate !== null
+            ? Math.max(parsedUsdAmount, localToUsd(parsedLocalAmount, validExchangeRate))
+            : parsedUsdAmount
 
     // get relevant manteca limit based on currency (falling back to BRA USDT for Brazil)
-    const relevantMantecaLimit = useMemo<MantecaLimit | null>(
-        () => findMantecaLimitForCurrency(mantecaLimits, currency),
-        [mantecaLimits, currency]
-    )
+    const relevantMantecaLimit = findMantecaLimitForCurrency(mantecaLimits, currency)
 
     // calculate days until monthly reset (first of next month)
-    const daysUntilMonthlyReset = useMemo(() => {
-        const now = new Date()
-        const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1)
-        const diffTime = nextMonth.getTime() - now.getTime()
-        return Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-    }, [])
+    // counted in calendar days: in a month whose clocks go back, elapsed hours read one day too many at midnight
+    const now = new Date()
+    const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+    const daysUntilMonthlyReset = lastDayOfMonth - now.getDate() + 1
 
     // validate for manteca users (argentina/brazil)
-    const mantecaValidation = useMemo<LimitValidationResult>(() => {
+    const mantecaValidation = (): LimitValidationResult => {
         if (!hasMantecaLimits || !relevantMantecaLimit) {
             return NO_LIMIT_CHECK
         }
@@ -281,19 +290,11 @@ export function useLimitsValidation({
             limitCurrency: periodLimitCurrency,
             limitWindow: periodWindow,
         }
-    }, [
-        hasMantecaLimits,
-        relevantMantecaLimit,
-        numericAmount,
-        parsedLocalAmount,
-        validExchangeRate,
-        daysUntilMonthlyReset,
-        flowType,
-    ])
+    }
 
     // validate for bridge users (us/europe/mexico) - per transaction limits
     // bridge limits are always in USD
-    const bridgeValidation = useMemo<LimitValidationResult>(() => {
+    const bridgeValidation = (): LimitValidationResult => {
         if (!hasBridgeLimits || !bridgeLimits) {
             return NO_LIMIT_CHECK
         }
@@ -339,11 +340,11 @@ export function useLimitsValidation({
             daysUntilReset: null,
             limitCurrency: 'USD',
         }
-    }, [hasBridgeLimits, bridgeLimits, flowType, numericAmount])
+    }
 
     // qr payment validation for foreign users (non-manteca kyc, or cross-border manteca users without a limit for this currency)
     // foreign qr limits are always in USD
-    const foreignQrValidation = useMemo<LimitValidationResult>(() => {
+    const foreignQrValidation = (): LimitValidationResult => {
         if (flowType !== 'qr-payment' || (isLocalUser && relevantMantecaLimit !== null)) {
             return NO_LIMIT_CHECK
         }
@@ -370,63 +371,113 @@ export function useLimitsValidation({
             daysUntilReset: null,
             limitCurrency: 'USD',
         }
-    }, [flowType, isLocalUser, relevantMantecaLimit, numericAmount])
+    }
 
     // Avenia's room: Pix in for a deposit, Pix out for a withdrawal, a key send or a QR payment
-    const aveniaValidation = useMemo<LimitValidationResult | null>(() => {
+    const aveniaValidation = (): LimitValidationResult | null => {
         if (!servedByAvenia || !aveniaLimits) return null
         const room = flowType === 'onramp' ? aveniaLimits.deposit : aveniaLimits.payout
         return monthlyRoomValidation(room, numericAmount, daysUntilMonthlyReset)
-    }, [servedByAvenia, aveniaLimits, flowType, numericAmount, daysUntilMonthlyReset])
+    }
 
     // combined result - the provider that serves the operation, else manteca for local users, bridge for others
-    const validation = useMemo<LimitValidationResult>(() => {
-        if (mantecaUnread) {
-            return NO_LIMIT_CHECK
-        }
-        if (servedByAvenia) {
-            // no Avenia room read (yet): nothing to check here; the API's limit refusal still holds
-            return aveniaValidation ?? NO_LIMIT_CHECK
-        }
-
-        // for qr payments
-        if (flowType === 'qr-payment') {
-            // local users with a Manteca limit for this currency use Manteca limits;
-            // cross-border Manteca users (e.g. AR account paying BRL QR) fall back to the foreign QR cap (F22)
-            if (isLocalUser && hasMantecaLimits && relevantMantecaLimit) {
-                return mantecaValidation
-            }
-            // foreign users have fixed per-tx limit
-            return foreignQrValidation
-        }
-
-        // for onramp/offramp - check which provider applies
-        // only use manteca if there's a relevant limit for the currency (prevents skipping bridge validation)
-        if (hasMantecaLimits && relevantMantecaLimit) {
-            return mantecaValidation
-        }
-        if (hasBridgeLimits) {
-            return bridgeValidation
-        }
-
-        // no enabled rails - no limits to validate
+    if (mantecaUnread) {
         return NO_LIMIT_CHECK
-    }, [
-        mantecaUnread,
-        servedByAvenia,
-        aveniaValidation,
-        flowType,
-        isLocalUser,
-        hasMantecaLimits,
-        hasBridgeLimits,
-        relevantMantecaLimit,
-        mantecaValidation,
-        bridgeValidation,
-        foreignQrValidation,
-    ])
+    }
+    if (servedByAvenia) {
+        // no Avenia room read (yet): nothing to check here; the API's limit refusal still holds
+        return aveniaValidation() ?? NO_LIMIT_CHECK
+    }
+
+    // for qr payments
+    if (flowType === 'qr-payment') {
+        // local users with a Manteca limit for this currency use Manteca limits;
+        // cross-border Manteca users (e.g. AR account paying BRL QR) fall back to the foreign QR cap (F22)
+        if (isLocalUser && hasMantecaLimits && relevantMantecaLimit) {
+            return mantecaValidation()
+        }
+        // foreign users have fixed per-tx limit
+        return foreignQrValidation()
+    }
+
+    // for onramp/offramp - check which provider applies
+    // only use manteca if there's a relevant limit for the currency (prevents skipping bridge validation)
+    if (hasMantecaLimits && relevantMantecaLimit) {
+        return mantecaValidation()
+    }
+    if (hasBridgeLimits) {
+        return bridgeValidation()
+    }
+
+    // no enabled rails - no limits to validate
+    return NO_LIMIT_CHECK
+}
+
+/**
+ * hook to validate amounts against user's transaction limits.
+ * uses the presence of API-returned limits (which are gated behind ENABLED rails on the backend).
+ * A BRL operation uses the limits of the provider the API's Pix route for it names: Avenia's monthly
+ * room when the route is Avenia's, whatever Manteca limits the user still holds.
+ */
+export function useLimitsValidation({
+    flowType,
+    amount,
+    currency: currencyInput,
+    exchangeRate,
+    localAmount,
+    isUsdExact,
+}: UseLimitsValidationOptions) {
+    const { limits, mantecaLimits, bridgeLimits, aveniaLimits, isLoading, hasMantecaLimits, hasBridgeLimits } =
+        useLimits()
+    const { capabilities } = useCapabilities()
+
+    // normalize currency to valid LimitCurrency type
+    const currency = mapToLimitCurrency(currencyInput)
+    const servedByAvenia = brlLimitsProvider(capabilities.routes, flowType, currency) === 'avenia'
+    // Manteca's limits could not be read for a user who holds Manteca: a local operation checks nothing
+    // here (the API still refuses over the limit), and a QR payment never falls to the foreign cap
+    const mantecaUnread =
+        limitsUnavailable(limits, 'manteca') && !servedByAvenia && (flowType === 'qr-payment' || currency !== 'USD')
+    // Avenia's room could not be read for an operation it serves: nothing to check here either
+    const aveniaUnread = servedByAvenia && limitsUnavailable(limits, 'avenia')
+
+    const validateAmount = useCallback(
+        (check: LimitCheckAmount) =>
+            validateAmountAgainstLimits(
+                {
+                    flowType,
+                    currency,
+                    mantecaLimits,
+                    bridgeLimits,
+                    aveniaLimits,
+                    hasMantecaLimits,
+                    hasBridgeLimits,
+                    mantecaUnread,
+                    servedByAvenia,
+                },
+                check
+            ),
+        [
+            flowType,
+            currency,
+            mantecaLimits,
+            bridgeLimits,
+            aveniaLimits,
+            hasMantecaLimits,
+            hasBridgeLimits,
+            mantecaUnread,
+            servedByAvenia,
+        ]
+    )
+    const validation = useMemo(
+        () => validateAmount({ amount, localAmount, exchangeRate, isUsdExact }),
+        [validateAmount, amount, localAmount, exchangeRate, isUsdExact]
+    )
 
     return {
         ...validation,
+        /** the same check for another amount, such as a price lock that is not on screen yet */
+        validateAmount,
         isLoading,
         // the effective currency being used for validation
         currency,

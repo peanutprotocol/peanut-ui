@@ -476,6 +476,10 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
     },
     '60-d-offlinescreen': { name: 'OfflineScreen', path: 'Global/OfflineScreen/index.tsx' },
     '61-d-backenderrorscreen': { name: 'BackendErrorScreen', path: 'Global/BackendErrorScreen/index.tsx' },
+    '61-d-backenderrorscreen-slow': {
+        name: 'BackendErrorScreen, slow loading',
+        path: 'Global/BackendErrorScreen/index.tsx',
+    },
     '62-d-unsupportedwebviewscreen': {
         name: 'UnsupportedWebViewScreen',
         path: 'Global/UnsupportedWebViewScreen/index.tsx',
@@ -791,6 +795,14 @@ export const SETUP_REDESIGN_SURFACES: Record<string, SurfaceMeta> = {
     },
     'setup-redesign-passkey-check-no-provider': {
         name: 'Sign-up redesign: 03 Passkey, pre-check found no password manager',
+        path: 'Setup/redesign/Passkey/PasskeyScreenView.tsx',
+    },
+    'setup-redesign-passkey-failed-android': {
+        name: 'Sign-up redesign: 03 Passkey, Android could not set one up',
+        path: 'Setup/redesign/Passkey/PasskeyScreenView.tsx',
+    },
+    'setup-redesign-passkey-cannot-create-other': {
+        name: 'Sign-up redesign: 03 Passkey, password manager refused on Android web',
         path: 'Setup/redesign/Passkey/PasskeyScreenView.tsx',
     },
     'setup-redesign-passkey-login-recovery': {

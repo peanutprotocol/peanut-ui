@@ -1,21 +1,113 @@
 /**
- * Build the `/request` prefill URL for the "Split this bill" CTA (shown on QR
- * payments and card spends). The request screen reads `amount` + `merchant`
- * from the query to seed a bill-split request.
+ * The "Split this bill" deep link (shown on QR payments and card spends) and
+ * the share math the request screen runs on it (TASK-25900).
  *
- * Two rules baked in (both had real bugs):
- *  - Omit `merchant` for the "Card payment" fallback (a card spend with no
- *    merchant name) so the request comment isn't "Bill split for Card payment".
- *  - URL-encode the merchant so reserved chars (e.g. "Tigers & Lions") can't
- *    break the query string.
- *  - Strip a leading sign so the prefill can never be negative.
+ * The requester already paid the whole bill, so the request asks the others
+ * for their shares only: with N people, one share is the bill / N rounded down
+ * to the cent, and the request is (N - 1) shares. The requester absorbs any
+ * leftover cent. One request covers every friend; a request link already
+ * takes several payers.
  */
-export function buildSplitBillRequestUrl(amount: number | bigint | string, merchantName?: string | null): string {
-    const merchantParam =
-        merchantName && merchantName !== 'Card payment' ? `&merchant=${encodeURIComponent(merchantName)}` : ''
-    // A split request must never carry a negative amount — strip a leading sign
-    // so a stray "-15" can't seed `/request?amount=-15`. Done on the string form
-    // to stay exact for bigint/string inputs.
-    const positiveAmount = String(amount).replace(/^-/, '')
-    return `/request?amount=${encodeURIComponent(positiveAmount)}${merchantParam}`
+
+/** The payer and one friend: the split a bill opens with. */
+const DEFAULT_SPLIT_PEOPLE = 2
+/**
+ * The largest group with a stop on the slider. The stops for more people sit
+ * under a finger's width apart, so a bigger group types the amount.
+ */
+const MAX_SPLIT_PEOPLE = 5
+
+/** What a receipt calls a card spend whose merchant is unknown: a placeholder, not a name. */
+const UNNAMED_CARD_SPEND = 'Card payment'
+
+/** The payment a bill is split from, as the receipt and the QR success screen know it. */
+export interface SplitBillPayment {
+    /** The history kind: QR_PAY, CARD_SPEND_CLEAR… */
+    kind: string | undefined
+    /** What was paid, in dollars. */
+    amount: number | bigint | string
+    /** Who was paid, as the screen names them. */
+    payeeName: string | null | undefined
+}
+
+/**
+ * The payee as the link may name them, or null. A URL reaches analytics and
+ * request logs, so it never names a person.
+ *
+ * Only a card spend names a business: the card network's merchant. A QR
+ * payment never does as far as the app can tell. Its name is whatever the
+ * code or the key's owner lookup says, and a person can be behind a Pix key, a
+ * Pix code or a Mercado Pago code alike. The receipt gets no field that tells
+ * a shop from a person, so no QR payment carries a name.
+ */
+function shareableMerchant({ kind, payeeName }: SplitBillPayment): string | null {
+    if (kind !== 'CARD_SPEND_AUTH' && kind !== 'CARD_SPEND_CLEAR') return null
+    const name = payeeName?.trim()
+    return name && name !== UNNAMED_CARD_SPEND ? name : null
+}
+
+/**
+ * Build the `/request` deep link for the "Split this bill" CTA. The one place
+ * that decides what the link says about a payment: every entry point hands
+ * over the payment as it is. The request screen reads `bill` and `merchant`
+ * from the query, and adds `amount` once the requester moves off the opening
+ * split.
+ *
+ *  - The merchant is URL-encoded, so reserved chars ("Tigers & Lions") can't
+ *    break the query string.
+ *  - A leading sign is stripped, so the bill can never be negative. Done on
+ *    the string form to stay exact for bigint and string inputs.
+ */
+export function buildSplitBillRequestUrl(payment: SplitBillPayment): string {
+    const merchant = shareableMerchant(payment)
+    const merchantParam = merchant ? `&merchant=${encodeURIComponent(merchant)}` : ''
+    const bill = String(payment.amount).replace(/^-/, '')
+    return `/request?bill=${encodeURIComponent(bill)}${merchantParam}`
+}
+
+/** An amount in whole cents, rounded half-up, or null when it is not a positive amount. */
+export function amountToCents(amount: string | null): number | null {
+    const match = amount ? /^(\d*)(?:\.(\d*))?$/.exec(amount) : null
+    if (!match) return null
+    const fraction = (match[2] ?? '').padEnd(3, '0')
+    const cents = Number(match[1] || '0') * 100 + Number(fraction.slice(0, 2)) + (Number(fraction[2]) >= 5 ? 1 : 0)
+    return Number.isSafeInteger(cents) && cents > 0 ? cents : null
+}
+
+/** One person's equal share in cents, rounded down: the requester absorbs the leftover cents. */
+export function splitShareCents(billCents: number, people: number): number {
+    return Math.floor(billCents / people)
+}
+
+/** What the request asks for, in cents: the shares of everyone but the requester. */
+export function splitRequestCents(billCents: number, people: number): number {
+    return splitShareCents(billCents, people) * (people - 1)
+}
+
+/** An equal split on the slider: how many people, and what the request then asks for. */
+export interface SplitStop {
+    people: number
+    requestCents: number
+}
+
+/**
+ * The equal splits of a bill, from 2 people up, each asking for more than the
+ * one before. Shares round down, so on a bill of a few cents a larger group
+ * can ask for the same or less: those have no position of their own, and
+ * neither has a split whose share is 0.
+ */
+export function splitStops(billCents: number): SplitStop[] {
+    const stops: SplitStop[] = []
+    for (let people = DEFAULT_SPLIT_PEOPLE; people <= MAX_SPLIT_PEOPLE; people++) {
+        const requestCents = splitRequestCents(billCents, people)
+        if (requestCents > (stops.at(-1)?.requestCents ?? 0)) stops.push({ people, requestCents })
+    }
+    return stops
+}
+
+/** Cents as the text the amount field holds: "15", "15.50". */
+export function centsToAmountText(cents: number): string {
+    const whole = Math.floor(cents / 100)
+    const rest = cents % 100
+    return rest ? `${whole}.${String(rest).padStart(2, '0')}` : String(whole)
 }

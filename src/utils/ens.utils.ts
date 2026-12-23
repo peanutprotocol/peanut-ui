@@ -2,6 +2,30 @@ import { JustaName } from '@justaname.id/sdk'
 import { rpcUrls } from '@/constants/general.consts'
 import { mainnet } from 'viem/chains'
 
+/** The SDK takes one RPC URL, so a failed lookup asks the next public RPC. */
+async function getPrimaryName(address: string, siteUrl: string, ensDomain: string) {
+    let lastError: unknown
+    for (const providerUrl of rpcUrls[mainnet.id]) {
+        try {
+            const justAName = JustaName.init({
+                networks: [{ chainId: mainnet.id, providerUrl }],
+                ensDomains: [
+                    {
+                        chainId: mainnet.id,
+                        ensDomain,
+                        apiKey: process.env.JUSTANAME_API_KEY || '', // i dont even have an API key but it works haha @facu
+                    },
+                ],
+                config: { domain: 'peanut.me', origin: siteUrl },
+            })
+            return await justAName.subnames.getPrimaryNameByAddress({ address })
+        } catch (error) {
+            lastError = error
+        }
+    }
+    throw lastError
+}
+
 /**
  * Resolves an Ethereum address to its username using JustaName ENS resolution
  * @param address - The Ethereum address to resolve
@@ -10,12 +34,6 @@ import { mainnet } from 'viem/chains'
  */
 export async function resolveAddressToUsername(address: string, siteUrl: string): Promise<string | null> {
     try {
-        const mainnetRpcUrl = rpcUrls[mainnet.id]?.[0]
-        if (!mainnetRpcUrl) {
-            console.error('ENS resolution: No mainnet RPC URL configured')
-            return null
-        }
-
         const ensDomain = process.env.NEXT_PUBLIC_JUSTANAME_ENS_DOMAIN
 
         if (!ensDomain || ensDomain.trim() === '') {
@@ -23,29 +41,7 @@ export async function resolveAddressToUsername(address: string, siteUrl: string)
             return null
         }
 
-        const justAName = JustaName.init({
-            networks: [
-                {
-                    chainId: 1, // Ethereum Mainnet
-                    providerUrl: mainnetRpcUrl,
-                },
-            ],
-            ensDomains: [
-                {
-                    chainId: 1,
-                    ensDomain,
-                    apiKey: process.env.JUSTANAME_API_KEY || '', // i dont even have an API key but it works haha @facu
-                },
-            ],
-            config: {
-                domain: 'peanut.me',
-                origin: siteUrl,
-            },
-        })
-
-        const ensName = await justAName.subnames.getPrimaryNameByAddress({
-            address,
-        })
+        const ensName = await getPrimaryName(address, siteUrl, ensDomain)
 
         if (ensName?.name) {
             // Strip domain to get username
