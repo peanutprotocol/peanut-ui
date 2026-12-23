@@ -9,6 +9,7 @@ import { ReceiptDetailsCard } from '../ReceiptDetailsCard'
 import { useReceiptViewModel } from '../useReceiptViewModel'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
 import type { TransactionDetails } from '../transactionTransformer'
+import type { ReceiptSurface } from '../transaction-types'
 
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
 jest.mock('@/context/authContext', () => ({ useOptionalAuth: () => null }))
@@ -18,8 +19,16 @@ const mockCopy = jest.fn(async (_text: string) => true)
 jest.mock('@/utils/clipboard.utils', () => ({ copyTextToClipboard: (text: string) => mockCopy(text) }))
 
 // rendered without a parent drawer, as on a receipt page
-function Card({ transaction, isPublic = false }: { transaction: TransactionDetails; isPublic?: boolean }) {
-    const vm = useReceiptViewModel(transaction, { isPublic, surface: 'page' })
+function Card({
+    transaction,
+    isPublic = false,
+    surface = 'page',
+}: {
+    transaction: TransactionDetails
+    isPublic?: boolean
+    surface?: ReceiptSurface
+}) {
+    const vm = useReceiptViewModel(transaction, { isPublic, surface })
     return (
         <QueryClientProvider client={new QueryClient()}>
             <ToastProvider>
@@ -147,6 +156,27 @@ describe("ReceiptDetailsCard — deposit into the user's bank details", () => {
         expect(screen.getByText('≈ EUR 21.33')).toBeInTheDocument()
         expect(screen.getByText('Exchange rate')).toBeInTheDocument()
         expect(screen.queryByText('Converted')).not.toBeInTheDocument()
+    })
+})
+
+describe('ReceiptDetailsCard — a deposit the bank sent back (TASK-25464)', () => {
+    const returned = vaDeposit(
+        { status: 'refunded', actionLabelKey: 'type.returnedToSender' },
+        { returnReference: 'TEST-RETURN-REF-0123456789' }
+    )
+
+    it('prints the return reference whole and copies it', async () => {
+        renderWithIntl(<Card transaction={returned} />)
+        expect(screen.getByText('Return reference')).toBeInTheDocument()
+        const value = screen.getByText('TEST-RETURN-REF-0123456789')
+        expect(value.closest('.ds-data-row-copyable-value')).toBeNull()
+        fireEvent.click(value.parentElement!.querySelector('button')!)
+        await waitFor(() => expect(mockCopy).toHaveBeenCalledWith('TEST-RETURN-REF-0123456789'))
+    })
+
+    it('a shared receipt never shows it', () => {
+        renderWithIntl(<Card transaction={returned} isPublic />)
+        expect(screen.queryByText('Return reference')).not.toBeInTheDocument()
     })
 })
 
@@ -279,6 +309,42 @@ describe('ReceiptDetailsCard — network fee (TASK-23487)', () => {
         expect(
             fee.compareDocumentPosition(screen.getByText('Recipient receives')) & Node.DOCUMENT_POSITION_FOLLOWING
         ).toBeTruthy()
+    })
+})
+
+describe('ReceiptDetailsCard — the Transaction ID of a crypto withdrawal', () => {
+    const txHash = `0x${'a1'.repeat(32)}`
+    const withdrawal = vaDeposit(
+        {
+            direction: 'withdraw',
+            userName: '0x9e5b1f0c4a7d3286be1f05c9a2d4783e6b0faec9',
+            currency: undefined,
+            txHash,
+            explorerUrl: `https://arbiscan.io/tx/${txHash}`,
+            bankAccountDetails: { identifier: '0x9e5b1f0c4a7d3286be1f05c9a2d4783e6b0faec9', type: 'address' },
+        },
+        {
+            kind: 'CRYPTO_WITHDRAW',
+            originalUserRole: EHistoryUserRole.SENDER,
+            isDepositAccountDeposit: undefined,
+            receipt: undefined,
+        }
+    )
+    const isBefore = (a: HTMLElement, b: HTMLElement) =>
+        !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+    it('opens the drawer card as an explorer link, in place of the address', () => {
+        renderWithIntl(<Card transaction={withdrawal} surface="drawer" />)
+        expect(screen.getByRole('link')).toHaveAttribute('href', `https://arbiscan.io/tx/${txHash}`)
+        expect(screen.queryByText('Address')).not.toBeInTheDocument()
+        expect(isBefore(screen.getByText('Transaction ID'), screen.getByText('Created'))).toBe(true)
+    })
+
+    it('stays under the dates on the full receipt, which keeps the address', () => {
+        renderWithIntl(<Card transaction={withdrawal} />)
+        expect(screen.getByRole('link')).toHaveAttribute('href', `https://arbiscan.io/tx/${txHash}`)
+        expect(isBefore(screen.getByText('Address'), screen.getByText('Created'))).toBe(true)
+        expect(isBefore(screen.getByText('Created'), screen.getByText('Transaction ID'))).toBe(true)
     })
 })
 

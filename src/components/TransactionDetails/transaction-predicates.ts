@@ -35,6 +35,10 @@ export function isPixPayout(transaction: Pick<TransactionDetails, 'extraDataForD
     return !!drawer?.isPix && (drawer.kind === 'OFFRAMP' || drawer.kind === 'QR_PAY')
 }
 
+export function isCryptoWithdrawal(transaction: TransactionDetails): boolean {
+    return isKind(transaction, 'CRYPTO_WITHDRAW')
+}
+
 /** A Rain card *spend* (not a refund or reversal). Kind-based so refunds
  *  (REFUND/OTHER) and auth reversals are excluded. Card-spend eligibility for
  *  the "Split this bill" CTA layers a settled-status check on top — see
@@ -48,10 +52,13 @@ export function isCardSpend(transaction: TransactionDetails): boolean {
  *  so a freshly-authorized card hold (`pending`) IS splittable — settlement can
  *  take days and we don't make users wait. The only card spends excluded are the
  *  ones that didn't stick: refunded, failed, and `cancelled` (the auth was
- *  reversed or expired — "Hold released, funds back on your card"). QR pays keep
- *  their prior behaviour (splittable unless refunded/failed). */
+ *  reversed or expired — "Hold released, funds back on your card"). A card
+ *  refund is money back, so there is no bill to split. QR pays keep their prior
+ *  behaviour (splittable unless refunded/failed). */
 export function isSplittable(transaction: TransactionDetails): boolean {
     if (transaction.status === 'refunded' || transaction.status === 'failed') return false
+    // a refund booked as a negative card spend keeps the card-spend kind
+    if (transaction.extraDataForDrawer?.cardPayment?.isRefund) return false
     if (isQRPayment(transaction)) return true
     if (isCardSpend(transaction)) return transaction.status !== 'cancelled'
     return false

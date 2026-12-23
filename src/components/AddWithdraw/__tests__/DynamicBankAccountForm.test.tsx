@@ -157,6 +157,7 @@ const US_INITIAL_DATA = {
 const renderForm = (props: {
     onSuccess: jest.Mock
     onExistingAccount?: (account: unknown) => void
+    refusedAccountId?: string
     flow: 'claim' | 'withdraw'
     initialData?: Partial<typeof US_INITIAL_DATA>
 }) => {
@@ -170,6 +171,7 @@ const renderForm = (props: {
             error={null}
             onSuccess={props.onSuccess}
             onExistingAccount={props.onExistingAccount}
+            refusedAccountId={props.refusedAccountId}
         />
     )
     return ref
@@ -217,6 +219,23 @@ describe('DynamicBankAccountForm — existing-account branch (Chip round 9)', ()
         expect(onSuccess).toHaveBeenCalledTimes(1)
         expect(onSuccess).toHaveBeenCalledWith(
             expect.objectContaining({ accountNumber: '123456789', routingNumber: '026009593' }),
+            expect.anything()
+        )
+    })
+
+    // the API repairs or replaces it; selecting it again would pay the refused details (TASK-22271)
+    it('withdraw flow: a saved account whose details were refused goes to the API when typed again', async () => {
+        const onSuccess = jest.fn(async () => ({}))
+        const onExistingAccount = jest.fn()
+        const ref = renderForm({ flow: 'withdraw', onSuccess, onExistingAccount, refusedAccountId: 'acct-1' })
+
+        await act(async () => {
+            ref.current!.handleSubmit()
+        })
+
+        expect(onExistingAccount).not.toHaveBeenCalled()
+        expect(onSuccess).toHaveBeenCalledWith(
+            expect.objectContaining({ accountNumber: '123456789' }),
             expect.anything()
         )
     })

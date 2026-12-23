@@ -18,6 +18,10 @@ export type CreateOfframpSuccessResponse = {
     intentId?: string
 }
 
+/** The body of a refused create. A gateway answers a 502 with plain text, which says nothing to a user. */
+const readErrorBody = (response: Response): Promise<{ userMessage?: string; error?: string; code?: string }> =>
+    response.json().catch(() => ({}))
+
 /**
  * Initiate an off-ramp transfer.
  *
@@ -46,9 +50,8 @@ export async function createOfframp(
             timeoutMs: 60_000,
         })
 
-        const data = await response.json()
-
         if (!response.ok) {
+            const data = await readErrorBody(response)
             return {
                 error: data.userMessage || data.error || 'Failed to create off-ramp transfer.',
                 code: data.code,
@@ -56,7 +59,7 @@ export async function createOfframp(
             }
         }
 
-        return { data }
+        return { data: await response.json() }
     } catch (error) {
         console.error('Error calling create off-ramp API:', error)
         if (error instanceof Error) {
@@ -159,9 +162,8 @@ export async function createOfframpForGuest(
             timeoutMs: 60_000,
         })
 
-        const data = await response.json()
-
         if (!response.ok) {
+            const data = await readErrorBody(response)
             return {
                 error: data.userMessage || data.error || 'Failed to create off-ramp transfer for guest.',
                 code: data.code,
@@ -169,7 +171,7 @@ export async function createOfframpForGuest(
             }
         }
 
-        return { data }
+        return { data: await response.json() }
     } catch (error) {
         console.error('Error calling create off-ramp for guest API:', error)
         if (error instanceof Error) {

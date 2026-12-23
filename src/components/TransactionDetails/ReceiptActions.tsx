@@ -463,7 +463,6 @@ export function ReceiptActions({
             {canCloseRequest && setIsLoading && onClose && (
                 <Button
                     icon="ban"
-                    iconSize={18}
                     loading={isLoading}
                     disabled={isLoading}
                     onClick={closeNeedsConfirm ? () => setShowCloseRequestConfirm(true) : handleCloseRequest}
@@ -519,7 +518,6 @@ export function ReceiptActions({
                     </Button>
                     <Button
                         icon="ban"
-                        iconSize={18}
                         disabled={isLoading}
                         onClick={handleRejectRequest}
                         variant="secondary"

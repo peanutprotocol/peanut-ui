@@ -22,6 +22,8 @@ jest.mock('@/utils/auth-token', () => ({
         ...extra,
     })),
     getAuthToken: jest.fn(() => 'test-token'),
+    getClearEpoch: jest.fn(() => 0),
+    tokenUserId: jest.fn(() => 'user-1'),
 }))
 
 jest.mock('@/constants/general.consts', () => ({

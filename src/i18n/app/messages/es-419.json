@@ -1857,6 +1857,7 @@
                 "alreadyClaimed": "Este enlace ya se reclamó a una cuenta bancaria.",
                 "notClaimable": "Este enlace ya no se puede reclamar.",
                 "unsupported": "Este enlace no se puede reclamar a una cuenta bancaria. Reclámalo a una billetera.",
+                "amountNotPayable": "El monto de este enlace no se puede enviar a una cuenta bancaria. Reclámalo a una billetera.",
                 "linkInvalid": "No pudimos verificar este enlace. Ábrelo de nuevo e inténtalo otra vez.",
                 "inProgress": "Este enlace se está reclamando ahora mismo. Espera un momento e inténtalo otra vez.",
                 "accountLimit": "Se agregaron demasiadas cuentas bancarias para este enlace. Contacta a soporte para reclamarlo."
@@ -3022,6 +3023,7 @@
             "recipientReceives": "El destinatario recibe",
             "senderNote": "Nota del remitente",
             "paymentReference": "Referencia que enviamos",
+            "returnReference": "Referencia de la devolución",
             "pointsEarned": "Puntos ganados",
             "networkFee": "Comisión de red",
             "attachment": "Adjunto",
@@ -3036,9 +3038,10 @@
             "pixPayerNote": "Enviado vía Pix por {legalName} ({taxId}), a través de su banco {bank}."
         },
         "returnedReason": "El banco devolvió este pago.",
-        "returnedReasonThirdParty": "Salió de la cuenta de otra persona, y esta cuenta no la acepta.",
-        "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Espera antes de enviar el siguiente y escríbele a soporte si te vuelve a pasar.",
-        "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Envíala de nuevo con el nombre exacto de los datos bancarios.",
+        "returnedReasonThirdParty": "Esta cuenta no acepta transferencias desde la cuenta de otra persona.",
+        "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Espera antes de enviar más. Escríbele a soporte si te vuelve a pasar.",
+        "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Usa el nombre exacto de los datos bancarios.",
+        "returnedTiming": "{reason} El plazo de la devolución depende del banco del remitente.",
         "returnedStatus": "Devuelto",
         "awaitingTransferNote": "Envía la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, toca Más acciones y luego Cancelar depósito.",
         "verificationDepositNote": "Se usa para confirmar tu cuenta. No se suma a tu saldo.",
@@ -4742,6 +4745,8 @@
         "backendErrorScreen": {
             "title": "Algo salió mal",
             "description": "Estamos teniendo problemas para conectarnos con nuestros servidores.",
+            "slowTitle": "Está tardando más de lo normal",
+            "slowDescription": "Revisa tu conexión a internet e inténtalo de nuevo.",
             "tryAgain": "Intentar de nuevo",
             "loggingOut": "Cerrando sesión...",
             "logOut": "Cerrar sesión"
@@ -4978,6 +4983,9 @@
         "mantecaAccountRejectedForCountry": "No puedes agregar ni retirar dinero en {country}. Puedes seguir pagando con QR.",
         "mantecaFundOriginRequired": "Este monto requiere comprobante de origen de fondos. Prueba con un monto menor o contacta a soporte para aumentar tu límite.",
         "bankAccountNotUsable": "Esta cuenta bancaria ya no se puede usar. Agrégala de nuevo.",
+        "bankPayoutAmountRefused": "Los bancos no pueden recibir este monto. Prueba con otro de dos decimales como máximo.",
+        "bankPayoutAccountRefused": "Estos datos bancarios fueron rechazados. Revísalos y agrega la cuenta de nuevo, o contacta a soporte.",
+        "bankPayoutRefused": "Esta transferencia bancaria fue rechazada. No se movió dinero. Revisa los datos o contacta a soporte.",
         "belowMinBridgeAmount": "Este monto está por debajo del mínimo para esta red. Prueba con un monto mayor o con otra red.",
         "cardRateLimited": "Demasiadas solicitudes con la tarjeta. Espera un momento e inténtalo de nuevo.",
         "linkTransactionHashFetch": "No pudimos cargar la transacción de este enlace. Actualiza la página e inténtalo de nuevo.",

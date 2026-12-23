@@ -1050,6 +1050,7 @@
                 "alreadyClaimed": "Este enlace ya se reclamó a una cuenta bancaria.",
                 "notClaimable": "Este enlace ya no se puede reclamar.",
                 "unsupported": "Este enlace no se puede reclamar a una cuenta bancaria. Reclamalo a una billetera.",
+                "amountNotPayable": "El monto de este enlace no se puede enviar a una cuenta bancaria. Reclamalo a una billetera.",
                 "linkInvalid": "No pudimos verificar este enlace. Abrilo de nuevo e intentalo otra vez.",
                 "inProgress": "Este enlace se está reclamando ahora mismo. Esperá un momento e intentalo otra vez.",
                 "accountLimit": "Se agregaron demasiadas cuentas bancarias para este enlace. Contactá a soporte para reclamarlo."
@@ -1559,8 +1560,8 @@
             "depositOrderExpired": "La orden de depósito venció"
         },
         "pendingLinkDeviceNote": "Usá el dispositivo donde lo creaste para cancelar o volver a compartir este enlace.",
-        "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar el siguiente y escribile a soporte si te vuelve a pasar.",
-        "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Enviala de nuevo con el nombre exacto de los datos bancarios.",
+        "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar más. Escribile a soporte si te vuelve a pasar.",
+        "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Usá el nombre exacto de los datos bancarios.",
         "awaitingTransferNote": "Enviá la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, tocá Más acciones y luego Cancelar depósito.",
         "actions": {
             "inviteFriends": "Invitá amigos y ganá más recompensas",
@@ -2296,6 +2297,9 @@
         "offlineScreen": {
             "description": "No se detectó conexión a internet. Revisá la configuración de tu red e intentalo de nuevo."
         },
+        "backendErrorScreen": {
+            "slowDescription": "Revisá tu conexión a internet e intentalo de nuevo."
+        },
         "peanutActionCard": {
             "requestTitle": "Pedí dinero",
             "requestDescription": "No hace falta una cuenta, solo mandá un DM.",
@@ -2393,6 +2397,9 @@
         "providerRejected": "Nuestro socio de pagos no pudo aceptar esta operación para tu cuenta. No se movió plata. Contactá a soporte.",
         "mantecaFundOriginRequired": "Este monto requiere comprobante de origen de fondos. Probá con un monto menor o contactá a soporte para aumentar tu límite.",
         "bankAccountNotUsable": "Esta cuenta bancaria ya no se puede usar. Agregala de nuevo.",
+        "bankPayoutAmountRefused": "Los bancos no pueden recibir este monto. Probá con otro de dos decimales como máximo.",
+        "bankPayoutAccountRefused": "Estos datos bancarios fueron rechazados. Revisalos y agregá la cuenta de nuevo, o contactá a soporte.",
+        "bankPayoutRefused": "Esta transferencia bancaria fue rechazada. No se movió plata. Revisá los datos o contactá a soporte.",
         "belowMinBridgeAmount": "Este monto está por debajo del mínimo para esta red. Probá con un monto mayor o con otra red.",
         "cardRateLimited": "Demasiadas solicitudes con la tarjeta. Esperá un momento e intentalo de nuevo.",
         "linkTransactionHashFetch": "No pudimos cargar la transacción de este enlace. Actualizá la página e intentalo de nuevo.",

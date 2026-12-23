@@ -4,6 +4,7 @@ import {
     type NetworkFeeDetails,
     type TransactionDirection,
     type TransactionType as TransactionCardType,
+    type RefundedPayment,
 } from '@/components/TransactionDetails/transaction-types'
 import { EHistoryUserRole, type HistoryEntry } from '@/hooks/useTransactionHistory'
 import type { PixPayoutView, RewardsPaidBackView } from '@/utils/history.utils'
@@ -424,6 +425,8 @@ export interface TransactionDetails {
          *  (e.g. `provider === 'MANTECA'`) instead of inferring from the
          *  presence/absence of other fields. */
         provider?: Provider
+        /** Refunds only: what was refunded. Picks the refund's icon. */
+        refundOf?: RefundedPayment
         /** Bridge sub-flow discriminator. Only set for `provider === 'BRIDGE'`
          *  entries — separates the four Bridge paths that share an intent kind
          *  (ONRAMP, OFFRAMP, BANK_SEND_LINK_CLAIM, GUEST_DIRECT_SEND). */
@@ -471,6 +474,9 @@ export interface TransactionDetails {
         returnedBeforeConversion?: true
         /** Why the bank sent the deposit back; picks the receipt's reason line. */
         returnReasonCode?: DepositReturnReasonCode
+        /** What the sender's bank finds a returned deposit by, and when it was sent back. Owner only. */
+        returnReference?: string
+        returnedAt?: string
         /** A bank deposit that never reaches the balance — a bank's
          *  verification micro-deposit, or one under the rail minimum. */
         depositKind?: 'verification' | 'below_minimum'
@@ -851,6 +857,7 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             originalUserRole: displayUserRole,
             kind: intentKindOf(entry),
             provider: entry.extraData?.provider as Provider | undefined,
+            refundOf: out.refundOf,
             bridgeFlow: entry.extraData?.bridgeFlow,
             publicReceipt: entry.extraData?.publicReceipt || undefined,
             pixCodePayable: pixCodePayable(entry.extraData, Date.now()) || undefined,
@@ -870,6 +877,8 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
             wasReturned: returnedStatus === 'RETURNED' || returnedStatus === 'REFUNDED' || undefined,
             returnedBeforeConversion: isPixDepositReturned || undefined,
             returnReasonCode: isDepositReturned ? entry.extraData?.returnReason?.code : undefined,
+            returnReference: entry.extraData?.returnReference?.trim() || undefined,
+            returnedAt: entry.extraData?.returnedAt || undefined,
             payerName:
                 isDepositAccountDeposit || depositKind
                     ? entry.extraData?.senderName?.trim() || entry.senderAccount?.fullName?.trim() || undefined

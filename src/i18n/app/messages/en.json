@@ -1857,6 +1857,7 @@
                 "alreadyClaimed": "This link has already been claimed to a bank account.",
                 "notClaimable": "This link can no longer be claimed.",
                 "unsupported": "This link cannot be claimed to a bank account. Claim it to a wallet instead.",
+                "amountNotPayable": "This link's amount can't be sent to a bank account. Claim it to a wallet instead.",
                 "linkInvalid": "We could not verify this link. Open the link again and try once more.",
                 "inProgress": "This link is being claimed right now. Wait a moment and try again.",
                 "accountLimit": "Too many bank accounts were added for this link. Contact support to claim it."
@@ -3022,6 +3023,7 @@
             "recipientReceives": "Recipient receives",
             "senderNote": "Sender's note",
             "paymentReference": "Reference we sent",
+            "returnReference": "Return reference",
             "pointsEarned": "Points earned",
             "networkFee": "Network fee",
             "attachment": "Attachment",
@@ -3036,9 +3038,10 @@
             "pixPayerNote": "Sent via Pix by {legalName} ({taxId}), through its bank {bank}."
         },
         "returnedReason": "The bank sent this payment back.",
-        "returnedReasonThirdParty": "It came from someone else's account, which this account does not accept.",
-        "returnedReasonTooManyRecent": "Too many deposits arrived in a short time. Wait before sending the next one, and talk to support if it happens again.",
-        "returnedReasonNameMismatch": "The name on the transfer did not match this account. Send it again with the exact name in the bank details.",
+        "returnedReasonThirdParty": "This account doesn't accept transfers from someone else's account.",
+        "returnedReasonTooManyRecent": "Too many deposits arrived in a short time. Wait before sending more. Talk to support if it happens again.",
+        "returnedReasonNameMismatch": "The name on the transfer didn't match this account. Use the exact name in the bank details.",
+        "returnedTiming": "{reason} Return timing depends on the sender's bank.",
         "returnedStatus": "Returned",
         "awaitingTransferNote": "Send the bank transfer with the deposit message below. If you won’t send it, tap More actions, then Cancel deposit.",
         "verificationDepositNote": "Used to confirm your account. Not added to your balance.",
@@ -4742,6 +4745,8 @@
         "backendErrorScreen": {
             "title": "Something went wrong",
             "description": "We're having trouble connecting to our servers.",
+            "slowTitle": "This is taking longer than usual",
+            "slowDescription": "Check your internet connection and try again.",
             "tryAgain": "Try Again",
             "loggingOut": "Logging out...",
             "logOut": "Log out"
@@ -4978,6 +4983,9 @@
         "mantecaAccountRejectedForCountry": "You can’t add or withdraw money in {country}. QR payments still work.",
         "mantecaFundOriginRequired": "This amount requires proof of fund origin. Try a smaller amount, or contact support to raise your limit.",
         "bankAccountNotUsable": "This bank account can't be used anymore. Add it again.",
+        "bankPayoutAmountRefused": "Banks can't receive this amount. Try another one with two decimals at most.",
+        "bankPayoutAccountRefused": "These bank details were refused. Check them and add the account again, or contact support.",
+        "bankPayoutRefused": "This bank transfer was refused. No money moved. Check the details or contact support.",
         "belowMinBridgeAmount": "This amount is below the minimum for this network. Try a larger amount or another network.",
         "cardRateLimited": "Too many card requests. Please wait a moment and try again.",
         "linkTransactionHashFetch": "We couldn’t load this link’s transaction. Please refresh and try again.",

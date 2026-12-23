@@ -37,7 +37,7 @@
         "components/Claim/Link/Initial.view.tsx": 344,
         "components/Claim/Link/Onchain/Success.view.tsx": 253,
         "components/Claim/Link/views/BankFlowManager.view.tsx": 519,
-        "components/Claim/Link/views/Confirm.bank-claim.view.tsx": 243,
+        "components/Claim/Link/views/Confirm.bank-claim.view.tsx": 247,
         "components/Kyc/HostedVerificationPrepScreen.tsx": 340,
         "components/Kyc/InitiateKycModal.tsx": 237,
         "components/Kyc/KycStatusDrawer.tsx": 274,

@@ -288,6 +288,7 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
             isPeer={transaction.isPeerActuallyUser}
             isLinkTransaction={isLinkTx}
             transactionType={type}
+            refundOf={transaction.extraDataForDrawer?.refundOf}
             status={status}
             size="s"
             countryCode={getBankAccountCountryCode(transaction.bankAccountDetails, transaction.currency?.code)}

@@ -1323,7 +1323,11 @@ export const SURFACES: Record<string, Surface> = {
     },
     '61-d-backenderrorscreen': {
         ...SURFACE_META['61-d-backenderrorscreen'],
-        render: () => <BackendErrorScreen />,
+        render: () => <BackendErrorScreen reason="fetch_error" />,
+    },
+    '61-d-backenderrorscreen-slow': {
+        ...SURFACE_META['61-d-backenderrorscreen-slow'],
+        render: () => <BackendErrorScreen reason="timeout" />,
     },
     '62-d-unsupportedwebviewscreen': {
         ...SURFACE_META['62-d-unsupportedwebviewscreen'],

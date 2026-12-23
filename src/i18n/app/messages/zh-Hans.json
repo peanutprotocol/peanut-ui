@@ -1857,6 +1857,7 @@
                 "alreadyClaimed": "此链接已被领取到银行账户。",
                 "notClaimable": "此链接已无法领取。",
                 "unsupported": "此链接无法领取到银行账户。请改为领取到钱包。",
+                "amountNotPayable": "此链接的金额无法发送到银行账户。请改为领取到钱包。",
                 "linkInvalid": "我们无法验证此链接。请重新打开链接再试一次。",
                 "inProgress": "此链接正在被领取。请稍候再试。",
                 "accountLimit": "为此链接添加的银行账户过多。请联系客服人员领取。"
@@ -3022,6 +3023,7 @@
             "recipientReceives": "收款方收到",
             "senderNote": "付款人备注",
             "paymentReference": "我们发送的参考号",
+            "returnReference": "退款参考号",
             "pointsEarned": "已获得积分",
             "networkFee": "网络手续费",
             "attachment": "附件",
@@ -3036,9 +3038,10 @@
             "pixPayerNote": "由 {legalName}（{taxId}）通过其银行 {bank} 经 Pix 发送。"
         },
         "returnedReason": "银行退回了这笔付款。",
-        "returnedReasonThirdParty": "这笔钱来自他人的账户，此账户不接受。",
-        "returnedReasonTooManyRecent": "短时间内入账过多。请等待后再发送下一笔，如再次发生请联系客服。",
-        "returnedReasonNameMismatch": "转账上的姓名与此账户不符。请使用银行详情中的准确姓名重新发送。",
+        "returnedReasonThirdParty": "此账户不接受来自他人账户的转账。",
+        "returnedReasonTooManyRecent": "短时间内入账过多。请稍后再发送。如再次发生，请联系客服。",
+        "returnedReasonNameMismatch": "转账上的姓名与此账户不符。请使用银行详情中的准确姓名。",
+        "returnedTiming": "{reason}退款时间取决于付款人的银行。",
         "returnedStatus": "已退回",
         "awaitingTransferNote": "发送银行转账时请附上以下入账信息。如果不打算发送，请点击更多操作，然后取消入账。",
         "verificationDepositNote": "用于确认你的账户。不会添加到余额中。",
@@ -4742,6 +4745,8 @@
         "backendErrorScreen": {
             "title": "出了点问题",
             "description": "我们连接服务器时遇到问题。",
+            "slowTitle": "耗时比平时长",
+            "slowDescription": "请检查你的网络连接后重试。",
             "tryAgain": "重试",
             "loggingOut": "正在退出登录…",
             "logOut": "退出登录"
@@ -4978,6 +4983,9 @@
         "mantecaAccountRejectedForCountry": "你无法在{country}充值或提现。QR 支付仍然可用。",
         "mantecaFundOriginRequired": "此金额需要提供资金来源证明。请尝试更小的金额，或联系客服以提高限额。",
         "bankAccountNotUsable": "此银行账户已无法使用。请重新添加。",
+        "bankPayoutAmountRefused": "银行无法接收此金额。请尝试其他金额，最多两位小数。",
+        "bankPayoutAccountRefused": "这些银行信息被拒绝。请检查后重新添加账户，或联系客服。",
+        "bankPayoutRefused": "此银行转账被拒绝，资金未发生变动。请检查信息或联系客服。",
         "belowMinBridgeAmount": "此金额低于该网络的最低限额。请尝试更大的金额或选择其他网络。",
         "cardRateLimited": "银行卡请求过于频繁。请稍等片刻后重试。",
         "linkTransactionHashFetch": "我们无法加载此链接的交易。请刷新后重试。",

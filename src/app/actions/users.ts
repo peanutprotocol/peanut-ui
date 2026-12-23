@@ -8,7 +8,7 @@ import { serverFetch } from '@/utils/api-fetch'
 import { customDecoder, decodeApiResponse, openApiDecoder } from '@/utils/api-decode'
 import { isRecord } from '@/utils/is-record'
 import { kycClientHeaders } from '@/utils/kyc-client-headers'
-import { withStepUpHeader } from '@/services/step-up'
+import { requestWithStepUp, STEP_UP_HEADER, withStepUpHeader } from '@/services/step-up'
 
 const apiUserDecoder = customDecoder<ApiUser>('UpdateUserResponse', (body) =>
     isRecord(body) ? (body as unknown as ApiUser) : null
@@ -134,11 +134,13 @@ export const addBankAccount = async (
     payload: AddBankAccountPayload
 ): Promise<{ data?: AddedBankAccount; error?: string }> => {
     try {
-        const response = await serverFetch('/users/accounts', {
-            method: 'POST',
-            body: JSON.stringify(payload),
-            headers: await withStepUpHeader({}),
-        })
+        const response = await requestWithStepUp((proof) =>
+            serverFetch('/users/accounts', {
+                method: 'POST',
+                body: JSON.stringify(payload),
+                headers: { [STEP_UP_HEADER]: proof },
+            })
+        )
 
         const decoded = await decodeApiResponse(response, addedBankAccountDecoder, {
             route: '/users/accounts',

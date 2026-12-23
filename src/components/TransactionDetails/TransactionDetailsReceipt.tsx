@@ -158,12 +158,16 @@ export const TransactionDetailsReceipt = ({
         getCancelDepositKind(transaction, false) === 'bridge-onramp'
             ? t('awaitingTransferNote')
             : undefined
+    const returnedLine =
+        returnReasonLine && transaction.extraDataForDrawer?.returnReference
+            ? t('returnedTiming', { reason: returnReasonLine })
+            : returnReasonLine
     const statusNote =
         depositKind === 'verification'
             ? t('verificationDepositNote')
             : depositKind === 'below_minimum' && minimumAmountDisplay
               ? t('belowMinimumNote', { min: minimumAmountDisplay })
-              : (returnReasonLine ??
+              : (returnedLine ??
                 (requestedAmountDisplay
                     ? t('requestedInCurrency', { amount: requestedAmountDisplay })
                     : awaitingTransferNote))
@@ -238,6 +242,7 @@ export const TransactionDetailsReceipt = ({
                 isVerified={transaction.isVerified}
                 isLinkTransaction={transaction.extraDataForDrawer?.isLinkTransaction}
                 transactionType={transaction.extraDataForDrawer?.transactionCardType}
+                refundOf={transaction.extraDataForDrawer?.refundOf}
                 avatarUrl={avatarUrl ?? getAvatarUrl(transaction)}
                 merchantLogo={
                     isCardPaymentEntry(transaction) ? transaction.extraDataForDrawer?.cardPayment?.merchantLogo : null

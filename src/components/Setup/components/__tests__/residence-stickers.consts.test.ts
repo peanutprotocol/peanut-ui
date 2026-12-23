@@ -3,10 +3,13 @@ import path from 'path'
 import { RESIDENCE_STICKERS, RESIDENCE_STICKER_DIR, residenceStickerSrc } from '../residence-stickers.consts'
 
 const PUBLIC_DIR = path.join(process.cwd(), 'public')
-const COUNTRIES = 'AR BR US ES PY MX PT DE CO PH FR NG PE ID IT AO UY CL BO VE CN HK TW JP SG MY'.split(' ')
+const COUNTRIES =
+    'AR BR US ES PY MX PT DE CO PH FR NG PE ID IT AO UY CL BO VE CN HK TW JP SG MY GB BD PL CA IN AU RO TH NL AT DZ EG LT CH KE PK TR MO VN HN AE UA RU EC'.split(
+        ' '
+    )
 
 describe('residence stickers', () => {
-    it('covers exactly the 26 sticker countries', () => {
+    it('covers the 50 approved residence countries', () => {
         expect(Object.keys(RESIDENCE_STICKERS).sort()).toEqual([...COUNTRIES].sort())
     })
 
@@ -16,7 +19,7 @@ describe('residence stickers', () => {
             expect(files).toHaveLength(3)
             expect(new Set(files).size).toBe(3)
             for (const file of files) {
-                expect(file).toMatch(new RegExp(`^${code.toLowerCase()}-[a-z]+\\.webp$`))
+                expect(file).toMatch(new RegExp(`^${code.toLowerCase()}-[a-z]+(?:-[a-z]+)*\\.webp$`))
                 expect(fs.existsSync(path.join(PUBLIC_DIR, residenceStickerSrc(file)))).toBe(true)
             }
         }
