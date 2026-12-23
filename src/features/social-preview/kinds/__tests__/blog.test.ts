@@ -106,3 +106,15 @@ describe('blog card', () => {
         expect(openCard(token, 'page')).toMatchObject({ t: 'blog', locale: 'pt-BR', kicker: 'RECOMPENSAS' })
     })
 })
+
+it('gives a Chinese post the site default card and keeps its own text and article tags', () => {
+    const preview = socialPreview(post({ locale: 'zh-hans', title: '用花生付款', description: '几分钟即可开始。' }))
+    const [{ url }] = preview.openGraph!.images as { url: string }[]
+
+    expect(openCard(new URL(url, 'https://peanut.me').searchParams.get('t')!, 'page')).toMatchObject({ t: 'default' })
+    expect(preview).toMatchObject({
+        title: '用花生付款 | Peanut',
+        description: '几分钟即可开始。',
+        openGraph: { type: 'article', authors: ['Konrad'] },
+    })
+})

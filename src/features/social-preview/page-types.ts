@@ -102,8 +102,8 @@ const PAGE = (type: PageType['type'], ground: Ground, chip?: ChipKey, rest: Part
     ...rest,
 })
 
-// /en, /es-419, /es-ar, /pt-br
-const LOCALE_PREFIX = /^\/(en|es-419|es-ar|pt-br)(?=\/|$)/i
+// /en, /es-419, /es-ar, /pt-br, /zh-hans
+const LOCALE_PREFIX = /^\/(en|es-419|es-ar|pt-br|zh-hans)(?=\/|$)/i
 
 /** The page type of a canonical path ('/es-ar/argentina') or URL. */
 export function pageTypeOf(canonical: string | undefined): PageType {

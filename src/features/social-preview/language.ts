@@ -1,3 +1,4 @@
+import { drawable } from './format'
 import type { CardLocale, PreviewSubject } from './types'
 
 /**
@@ -15,6 +16,13 @@ export function toCardLocale(tag?: string | null): CardLocale | null {
     if (is('en')) return 'en'
     return null
 }
+
+/**
+ * Whether a page's own card can be drawn. The card fonts hold no Chinese and a
+ * render never downloads a font, so a page in Simplified Chinese, or with a
+ * Chinese title, shows the site default card under its own title and description.
+ */
+export const canDrawPage = (locale: string, title: string): boolean => toCardLocale(locale) !== null && drawable(title)
 
 /**
  * The card's language. Person links use the initiator's language, never the

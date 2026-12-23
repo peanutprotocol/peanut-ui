@@ -24,7 +24,8 @@ export function hubMetadata({
     const owner = locales.includes(locale) ? locale : DEFAULT_LOCALE
     const canonical = localizedPath(route, owner, ...segments)
     return {
-        ...generateMetadata({ ...copy, locale: owner, canonical }),
+        // the copy is in the URL's language even where the directory falls back to English
+        ...generateMetadata({ ...copy, locale, canonical }),
         ...(locale !== owner ? { robots: { index: false } } : {}),
         alternates: { canonical, languages: getAlternatesFor(locales, route, ...segments) },
     }

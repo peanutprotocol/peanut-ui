@@ -1,7 +1,9 @@
 import { cut, knerdFit, TITLE_MAX } from '../format'
+import { canDrawPage } from '../language'
 import { artFor, COMPARE_LEFT, flagFor, pageTypeOf } from '../page-types'
 import { resolveCardStrings } from '../strings'
 import type { CardLocale, CardResult, CardSpec, SubjectOf } from '../types'
+import { defaultCard } from './default'
 
 /*
  * Page cards, the headline family H1-H10 (plan section 2.3): a public page's
@@ -70,6 +72,9 @@ export function splitHeadline(headline: string, entity: string | undefined): Spl
 }
 
 export function pageCard(subject: SubjectOf<'page'>, locale: CardLocale): CardResult {
+    const { title, description } = subject
+    if (!canDrawPage(subject.locale, subject.headline))
+        return defaultCard({ kind: 'default', title, description }, locale)
     const { locale: cardLocale, strings } = resolveCardStrings('page', locale)
     const page = strings.card
     const type = pageTypeOf(subject.canonical)
@@ -114,9 +119,9 @@ export function pageCard(subject: SubjectOf<'page'>, locale: CardLocale): CardRe
     }
 
     return {
-        spec: { v: 1, audience: 'page', locale: cardLocale, alt: cut(subject.title, TITLE_MAX), ...card() } as CardSpec,
-        title: subject.title,
-        description: subject.description,
+        spec: { v: 1, audience: 'page', locale: cardLocale, alt: cut(title, TITLE_MAX), ...card() } as CardSpec,
+        title,
+        description,
         ogType: 'website',
     }
 }

@@ -104,7 +104,7 @@ export const ADDRESS = /^0x[0-9a-f]{40}$/i
 // other character (emoji, CJK, bidi controls, rare punctuation) would make the
 // renderer fetch a fallback font from a CDN at render time (plan section 1.5).
 const MONTSERRAT_CHARSET: ReadonlySet<string> = new Set(Object.keys(FONTS['montserrat-800'].advances))
-const drawable = (text: string) => [...text].every((ch) => MONTSERRAT_CHARSET.has(ch))
+export const drawable = (text: string) => [...text].every((ch) => MONTSERRAT_CHARSET.has(ch))
 
 /**
  * A person as a card prints them: name, else a short address; ".peanut.me"

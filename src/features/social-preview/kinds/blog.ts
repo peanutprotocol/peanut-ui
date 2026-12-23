@@ -1,7 +1,9 @@
 import { resolveCardStrings } from '../strings'
 import { cut, formatCardDate, knerdFit, TITLE_MAX } from '../format'
+import { canDrawPage } from '../language'
 import type { ArtKey } from '../render/art'
 import type { CardResult, CardLocale, Ground, SubjectOf } from '../types'
+import { defaultCard } from './default'
 
 /*
  * B-A, every blog post (ruling 3): a tilted Knerd kicker, the post title, art
@@ -53,6 +55,14 @@ export function blogCard(subject: SubjectOf<'blog'>, locale: CardLocale): CardRe
     const author = capitalized(subject.author.trim())
     const date = formatCardDate(subject.date, strings.common.monthsShort)
     const title = `${subject.title} | Peanut`
+    const article = {
+        ...(date ? { publishedTime: new Date(subject.date).toISOString() } : {}),
+        authors: [author],
+    }
+    if (!canDrawPage(subject.locale, subject.title)) {
+        const { spec } = defaultCard({ kind: 'default', title }, locale)
+        return { spec, title, description: subject.description, ogType: 'article', article }
+    }
     return {
         spec: {
             v: 1,
@@ -70,9 +80,6 @@ export function blogCard(subject: SubjectOf<'blog'>, locale: CardLocale): CardRe
         title,
         description: subject.description,
         ogType: 'article',
-        article: {
-            ...(date ? { publishedTime: new Date(subject.date).toISOString() } : {}),
-            authors: [author],
-        },
+        article,
     }
 }
