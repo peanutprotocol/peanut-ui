@@ -450,8 +450,8 @@ describe('circle of friends on /rewards/friends', () => {
                 .firstElementChild!.className.includes('opacity-40')
         expect(faded('ben')).toBe(true)
         expect(faded('sam')).toBe(false)
-        // active friends carry the green dot; no friend's name is drawn as text
-        expect(within(circle).getAllByRole('img', { name: 'Active' })).toHaveLength(2)
+        // Only progress rings and faded avatars mark friends in the circle.
+        expect(within(circle).queryByRole('img', { name: 'Active' })).not.toBeInTheDocument()
         expect(circle).not.toHaveTextContent(/sam|ben/)
     })
 
@@ -503,7 +503,7 @@ describe('circle of friends on /rewards/friends', () => {
             within(legend)
                 .getAllByRole('listitem')
                 .map((entry) => entry.textContent)
-        ).toEqual(['Active', 'Not active', 'Invited by a friend', 'Progress to next reward'])
+        ).toEqual(['Not active', 'Invited by a friend', 'Progress to next reward'])
     })
 
     it('says nothing while every friend fits', async () => {
@@ -529,6 +529,8 @@ describe('Your circle on /rewards/friends/circle', () => {
         expect(screen.getByTestId('rewards-circle-earned')).toHaveTextContent('You earned $1,070.00 this season')
         expect(screen.getByTestId('rewards-circle')).toBeInTheDocument()
         expect(screen.getByTestId('rewards-circle-friends')).toHaveTextContent('4 friends2 active')
+        expect(screen.queryByRole('img', { name: 'Active' })).not.toBeInTheDocument()
+        expect(document.querySelector('.bg-background-icon-bubble-green')).not.toBeInTheDocument()
     })
 
     it('sizes the circle to what is drawn, and zooms the circle only: the legend stays outside', async () => {
@@ -577,13 +579,11 @@ describe('Your circle on /rewards/friends/circle', () => {
         expect(screen.queryByTestId('rewards-circle-legend')).not.toBeInTheDocument()
         const legend = await openCircleLegend()
         expect(card).not.toContainElement(legend)
-        // filled by column: Active over Not active, then Invited by a friend over Progress to next reward
-        expect(legend).toHaveClass('grid-flow-col', 'grid-rows-2', 'justify-between')
         expect(
             within(legend)
                 .getAllByRole('listitem')
                 .map((entry) => entry.textContent)
-        ).toEqual(['Active', 'Not active', 'Invited by a friend', 'Progress to next reward'])
+        ).toEqual(['Not active', 'Invited by a friend', 'Progress to next reward'])
     })
 
     it('with 220 friends says "Showing 10 of 220 friends" under the card', async () => {

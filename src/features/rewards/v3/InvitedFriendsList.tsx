@@ -66,7 +66,6 @@ export function InvitedFriendsList({
                             <FriendProgressAvatar
                                 person={personFrom({ username: invited.handle, avatarKey: invited.avatarKey })}
                                 progress={friendRingProgress(invited, showMoney, offerStopped)}
-                                activeLabel={null}
                             />
                         }
                         title={invited.handle}

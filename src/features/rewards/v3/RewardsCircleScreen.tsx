@@ -104,8 +104,7 @@ export function RewardsCircleScreen() {
                         <ListItem
                             title={friendsTitle}
                             trailing={
-                                <span className="flex items-center gap-2 text-body-s text-foreground-secondary">
-                                    <span aria-hidden className="size-2 rounded-full bg-background-icon-bubble-green" />
+                                <span className="text-body-s text-foreground-secondary">
                                     {t('circleActive', { count: activeCount })}
                                 </span>
                             }

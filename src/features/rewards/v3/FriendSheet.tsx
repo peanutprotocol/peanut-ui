@@ -74,7 +74,6 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                         avatarKey: friend.avatarKey,
                                     })}
                                     progress={friendRingProgress(friend, showMoney, offerStopped)}
-                                    activeLabel={null}
                                 />
                             }
                             title={friend.handle}

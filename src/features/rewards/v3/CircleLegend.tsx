@@ -19,27 +19,12 @@ interface CircleLegendProps {
 }
 
 const ENTRY = 'flex min-w-0 items-start gap-2'
-// one 16px box per mark, so the labels of a column start on one line
 const SWATCH = 'flex size-4 shrink-0 items-center justify-center'
 
-/**
- * what the marks of Your circle mean, in the info sheet. two equal columns filled top to bottom, so the free
- * space sits between the columns and a long label wraps inside its own cell. each swatch repeats a mark the graph
- * draws with the same tokens: the active dot, a faded avatar, an invitee dot and the ring colour
- */
 function CircleLegend({ sample, showsRing }: CircleLegendProps) {
     const t = useReferralOfferTranslations('referralRewards')
     return (
-        <ul
-            className="grid grid-flow-col grid-cols-[repeat(2,minmax(0,auto))] grid-rows-2 justify-between gap-x-4 gap-y-2 text-body-xs text-foreground-secondary"
-            data-testid="rewards-circle-legend"
-        >
-            <li className={ENTRY}>
-                <span aria-hidden className={SWATCH}>
-                    <span className="size-2.5 rounded-full border border-border-default bg-background-icon-bubble-green" />
-                </span>
-                {t('statusActive')}
-            </li>
+        <ul className="flex flex-col gap-3 text-body-s text-foreground-secondary" data-testid="rewards-circle-legend">
             <li className={ENTRY}>
                 <span aria-hidden className={SWATCH}>
                     <UserAvatar
