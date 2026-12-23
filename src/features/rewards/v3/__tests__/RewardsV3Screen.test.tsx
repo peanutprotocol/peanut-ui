@@ -90,9 +90,11 @@ import { RewardsV3Screen } from '../RewardsV3Screen'
 
 // the money switch is on unless a test turns it off; kill-switches-store.test.ts covers off, missing and failed answers
 let mockOfferLive = true
+let mockSwitchesAnswered = true
 jest.mock('@/features/kill-switches/useKillSwitches', () => ({
     ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
     useReferralOfferLive: () => mockOfferLive,
+    useKillSwitchesAnswered: () => mockSwitchesAnswered,
 }))
 
 const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
@@ -180,6 +182,7 @@ beforeEach(() => {
     mockInvitedBy = null
     mockIOS = false
     mockOfferLive = true
+    mockSwitchesAnswered = true
     mockOpenSupport.mockClear()
 })
 
@@ -263,6 +266,23 @@ describe('the balance card', () => {
             expect(screen.queryByText(/marce/)).not.toBeInTheDocument()
         })
 
+        it('does not open a plain invitation or advertise next season while the switch is loading', async () => {
+            mockOfferLive = false
+            mockSwitchesAnswered = false
+            renderWith(REWARDS_SCREEN_DEFAULT, RewardsV3Screen, '?invite=true')
+            const card = await screen.findByTestId('rewards-balance')
+            expect(screen.queryByRole('button', { name: 'Plain invitation' })).not.toBeInTheDocument()
+            expect(screen.queryByTestId('rewards-next-season')).not.toBeInTheDocument()
+            expect(within(card).getByRole('button', { name: 'Invite friends' })).toBeEnabled()
+        })
+
+        it('opens the plain invitation once the switch has answered off', async () => {
+            mockOfferLive = false
+            renderWith(REWARDS_SCREEN_DEFAULT, RewardsV3Screen, '?invite=true')
+            expect(await screen.findByRole('button', { name: 'Plain invitation' })).toBeInTheDocument()
+            expect(screen.queryByTestId('rewards-offer')).not.toBeInTheDocument()
+        })
+
         it('opens the neutral invitation directly from People invited when the campaign has stopped', async () => {
             mockBack.mockClear()
             renderWith({ ...REWARDS_SCREEN_DEFAULT, offerStopped: true }, RewardsV3Screen, '?invite=true')
@@ -278,6 +298,7 @@ describe('the balance card', () => {
             expect(navTitle()).toHaveTextContent(/^Rewards$/)
             expect(document.body).not.toHaveTextContent(/When your friend|You get|Your friend gets/)
             expect(screen.queryByTestId('rewards-season')).not.toBeInTheDocument()
+            expect(screen.queryByTestId('rewards-next-season')).not.toBeInTheDocument()
         })
     })
 

@@ -83,27 +83,24 @@ export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: Frie
 
     return (
         <>
-            <Card className="relative p-4" data-testid="home-friend-offer">
-                {/* one native button for the whole card: tab focus, enter and space open the details */}
+            <Card className="relative gap-2 p-4" data-testid="home-friend-offer">
+                {/* Extend the title hit area over the card, keeping the progressbar outside the button. */}
                 <button
                     type="button"
                     onClick={openDetails}
                     aria-haspopup="dialog"
-                    className="flex w-full flex-col gap-2 rounded-sm text-start focus-visible:outline-[3px] focus-visible:outline-action-focus"
+                    className="flex flex-wrap items-center gap-1 rounded-sm pr-6 text-start text-label-l text-foreground-primary after:absolute after:inset-0 after:z-1 focus-visible:outline-[3px] focus-visible:outline-action-focus"
                 >
-                    {/* the close button sits over the top-right corner, so the title row stops short of it */}
-                    <span className="flex flex-wrap items-center gap-1 pr-6 text-label-l text-foreground-primary">
-                        <span>{title}</span>
-                        {inProgress ? <Icon name="info" size={20} className="shrink-0" /> : badge}
-                    </span>
-                    {inProgress ? (
-                        progress
-                    ) : (
-                        <span className="text-body-xs text-foreground-secondary">
-                            {locked ? lockedTiming : t('friendOffer.inReviewDesc')}
-                        </span>
-                    )}
+                    <span>{title}</span>
+                    {inProgress ? <Icon name="info" size={20} className="shrink-0" /> : badge}
                 </button>
+                {inProgress ? (
+                    progress
+                ) : (
+                    <span className="text-body-xs text-foreground-secondary">
+                        {locked ? lockedTiming : t('friendOffer.inReviewDesc')}
+                    </span>
+                )}
                 <CarouselDismissButton label={t('closeTitled', { title })} onClick={onClose} />
             </Card>
 

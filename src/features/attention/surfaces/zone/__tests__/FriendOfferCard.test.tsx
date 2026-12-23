@@ -112,6 +112,7 @@ describe('FriendOfferCard on Home', () => {
         const { container } = renderCard(makeOffer({ spentUsd: 64 }))
         expect(screen.getByText('$64 spent')).toBeInTheDocument()
         expect(screen.getByTestId('home-friend-offer-remaining')).toHaveTextContent('$36')
+        expect(cardButton()).toHaveAccessibleName(TITLE)
         expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '64')
         expect(container.querySelector('[style*="width: 64%"]')).toBeInTheDocument()
     })

@@ -18,6 +18,7 @@ import NavHeader from '@/components/Global/NavHeader'
 import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
 import { useAuth } from '@/context/authContext'
 import { useModalsContextOptional } from '@/context/ModalsContext'
+import { useKillSwitchesAnswered } from '@/features/kill-switches/useKillSwitches'
 import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
@@ -63,6 +64,7 @@ const InviteFriendsModal = dynamic(() => import('@/components/Global/InviteFrien
 export function RewardsV3Screen() {
     const t = useReferralOfferTranslations('referralRewards')
     const offerLive = useReferralOfferForMe()
+    const switchesAnswered = useKillSwitchesAnswered()
     const { money, lastUsableDay } = useRewardsFormat()
     const modals = useModalsContextOptional()
     const { triggerHaptic } = useAppHaptic()
@@ -108,15 +110,18 @@ export function RewardsV3Screen() {
             : null
     const canInviteForReward = !!offer
     const inviting = inviteView && canInviteForReward
-    // The People invited link still opens the plain share modal outside a paid campaign.
-    const sharingWithoutOffer = inviteView && !canInviteForReward
+    // A cold link can load rewards before the switch. Mounting the plain modal now would also log a false impression.
+    const eligibleCountry = sharerCountryAllowsOffer(user?.residence)
+    const awaitingOffer =
+        !switchesAnswered && !offerLive && !offerStopped && showMoney && eligibleCountry && !!firstStep
+    const sharingWithoutOffer = inviteView && !canInviteForReward && !awaitingOffer
     const showOfferCard = canInviteForReward && (empty || inviting)
     const invite = () => {
         setSeasonOpen(false)
         if (canInviteForReward && !showOfferCard) void setInviteView(true, { history: 'push' })
         else setInviteOpen(true)
     }
-    const season = !noSteps && sharerCountryAllowsOffer(user?.residence) ? data.season : null
+    const season = !noSteps && eligibleCountry ? data.season : null
     const showEarnedRow =
         !empty &&
         showMoney &&
@@ -126,7 +131,8 @@ export function RewardsV3Screen() {
     const previewFriends =
         showMoney && !noSteps ? previewInvitedFriends(sortedFriends) : sortedFriends.slice(0, REWARDS_FRIENDS_PREVIEW)
     // the season sheet is all money, so ios gets the row without it
-    const seasonRow = (
+    // Only show “Next season” between seasons or after a stop, never for a hidden active campaign.
+    const seasonRow = (season || !data.season || offerStopped) && (
         <RewardsSeasonRow
             season={season}
             offerStopped={offerStopped}
