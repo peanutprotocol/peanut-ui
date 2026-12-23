@@ -751,6 +751,19 @@ describe('09 Email: EMAIL_ON_DELETED_ACCOUNT (TASK-25125)', () => {
         expect(mockRestoreAccount).toHaveBeenCalledWith('restore-token')
     })
 
+    it('locks the address while the restore runs, so its answer never lands on another one', async () => {
+        mockLogin.mockRejectedValueOnce(deletedLogin({ token: 'restore-token', deadline: '2027-01-15T12:00:00Z' }))
+        let answer: (value: string) => void = () => {}
+        mockRestoreAccount.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+        const { button } = await reachDeleted()
+
+        fireEvent.click(await button('setupRedesign.email.logInToRestore'))
+        fireEvent.click(await button('setup.passkey.restoreAccount'))
+        await waitFor(() => expect(field()).toBeDisabled())
+        await act(async () => answer('not-restorable'))
+        expect(field()).toBeEnabled()
+    })
+
     it('a cancelled log-in after the restore leaves the live account, not "Log in to restore"', async () => {
         mockLogin
             .mockRejectedValueOnce(deletedLogin({ token: 'restore-token', deadline: '2027-01-15T12:00:00Z' }))

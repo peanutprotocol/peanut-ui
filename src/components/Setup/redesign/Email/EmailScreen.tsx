@@ -185,7 +185,8 @@ export function EmailScreen(_props: StepComponentProps) {
                     value={step.email}
                     mode={step.mode}
                     valid={step.valid}
-                    disabled={step.saving}
+                    // the answer of a restore belongs to the address it started from
+                    disabled={step.saving || restore.busy}
                     message={message}
                     status={step.keepCurrentEmail ? tSetup('notifications.changeAnytime') : undefined}
                     onChange={step.change}

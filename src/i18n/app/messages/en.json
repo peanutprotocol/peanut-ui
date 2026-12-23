@@ -1341,7 +1341,7 @@
             "logIn": "Log in to that account",
             "recover": "Recover my account",
             "sameAccount": "That’s the account you just made. Pick the other passkey.",
-            "restorableAccount": "This account was deleted. Log in to restore it.",
+            "restorableAccount": "Account deleted. You may still restore it.",
             "logInToRestore": "Log in to restore",
             "deletedAccount": "This email’s account was deleted. Try another email or contact support.",
             "contactSupport": "Contact support",
