@@ -3409,6 +3409,11 @@ const SEND_LINK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
             ],
         }
     ),
+    'send-link-add-money-ars': sendLinkAddMoney(
+        'Send a $10 link with $3.20 spendable: tap Add $6.80, pick the ARS account, go back. The link is still $10.',
+        ARS_TOP_UP_RESIDENT,
+        {}
+    ),
     'send-link-add-money-funded': sendLinkAddMoney(
         'Send a $10 link with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Create link turns on, not created (wait ~15 s).',
         CARD_US_USER,
@@ -3437,6 +3442,13 @@ const QR_ADD_MONEY_LOCK = {
         paymentAgainstAmount: '10',
         paymentPrice: '5.5',
     },
+}
+/** An Argentine user who may pay by Pix: the drawer's bank way is the peso top-up page. */
+const PESO_ADD_MONEY_USER = {
+    ...ARS_TOP_UP_RESIDENT,
+    identityVerification: { status: 'verified' },
+    depositAccounts: { enabled: true },
+    capabilities: { ...MANTECA_AR_CAPABILITIES, routes: [PIX_PAY_READY_ROUTE] },
 }
 const qrAddMoney = (
     about: string,
@@ -3514,6 +3526,23 @@ const QR_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     '[data-testid="qr-pay-repeat-confirm"]'
                 ),
             ],
+        }
+    ),
+    // TASK-26213: the ARS row leaves for the peso top-up page, whose own ?amount= is the gap in dollars
+    'qr-pay-add-money-ars': qrAddMoney(
+        'Pay an open-amount Pix code with $3.20 spendable: type an amount, tap Add, pick the ARS account, go back. The payment never shows the top-up amount.',
+        {},
+        {
+            responses: {
+                'GET /users/me': PESO_ADD_MONEY_USER,
+                'GET /manteca/prices': { effectiveBuy: '5.5', effectiveSell: '5.5' },
+                'POST /manteca/qr-payment/init': {
+                    ...QR_ADD_MONEY_LOCK['POST /manteca/qr-payment/init'],
+                    code: '',
+                    paymentAssetAmount: '',
+                    paymentAgainstAmount: '',
+                },
+            },
         }
     ),
     'qr-pay-add-money-funded': qrAddMoney(
