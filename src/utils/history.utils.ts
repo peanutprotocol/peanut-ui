@@ -260,18 +260,20 @@ export interface HistoryEntryExtraData {
      *  Owner-only; absent until the provider gives them. */
     returnReference?: string | null
     returnedAt?: string | null
-    /** A Bridge deposit that never reaches the balance (TASK-23245):
+    /** A Bridge deposit with no credit of its own (TASK-23245):
      *  `verification` is a bank's account-check micro-deposit the user reads
      *  and types into the other app; `below_minimum` is under the rail
-     *  minimum. Absent on every normal deposit. */
-    depositKind?: 'verification' | 'below_minimum'
+     *  minimum and waits for the next deposit; `added_to_next_deposit` was
+     *  under it and a later deposit's credit includes it. Absent on every
+     *  normal deposit. */
+    depositKind?: 'verification' | 'below_minimum' | 'added_to_next_deposit'
     /** The sender as the provider reported it, e.g. "CHARLES SCHWAB". */
     senderName?: string | null
     /** The exact amount and ISO currency the bank sent, shown instead of the
-     *  converted USD amount on the two deposit kinds above. */
+     *  converted USD amount on the deposit kinds above. */
     depositAmount?: string | null
     depositCurrency?: string | null
-    /** `below_minimum` only: the rail minimum, in `depositCurrency`. */
+    /** Both below-minimum kinds: the rail minimum, in `depositCurrency`. */
     minimumAmount?: string | null
     /** What the payer wrote on a bank transfer into a deposit account.
      *  Third-party text, so the API sends it to the account owner only. */

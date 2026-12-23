@@ -110,8 +110,8 @@ export const TransactionDetailsReceipt = ({
     // pot used to lead with its goal here and with its collected total there,
     // so a $100 pot that collected $40 printed two different headlines.
     const headline = receiptHeadlineAmount(transaction, safeAmount, getTransactionSign(transaction))
-    // a deposit that never reaches the balance leads with the exact amount the
-    // bank sent, unsigned (TASK-23245)
+    // a deposit with no credit of its own leads with the exact amount the bank
+    // sent, unsigned (TASK-23245)
     const depositKind = transaction.extraDataForDrawer?.depositKind
     const depositAmountDisplay = depositKind ? transaction.extraDataForDrawer?.depositAmountDisplay : undefined
     const amountDisplay =
@@ -167,10 +167,12 @@ export const TransactionDetailsReceipt = ({
             ? t('verificationDepositNote')
             : depositKind === 'below_minimum' && minimumAmountDisplay
               ? t('belowMinimumNote', { min: minimumAmountDisplay })
-              : (returnedLine ??
-                (requestedAmountDisplay
-                    ? t('requestedInCurrency', { amount: requestedAmountDisplay })
-                    : awaitingTransferNote))
+              : depositKind === 'added_to_next_deposit'
+                ? t('addedToNextDepositNote')
+                : (returnedLine ??
+                  (requestedAmountDisplay
+                      ? t('requestedInCurrency', { amount: requestedAmountDisplay })
+                      : awaitingTransferNote))
 
     // QR + Share + Cancel block: pending, has a link, and either the sender of
     // a send-link OR the recipient of a request. Both gates route through the

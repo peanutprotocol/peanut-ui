@@ -3036,7 +3036,8 @@
         "returnedStatus": "Devuelto",
         "awaitingTransferNote": "Envía la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, toca Más acciones y luego Cancelar depósito.",
         "verificationDepositNote": "Se usa para confirmar tu cuenta. No se suma a tu saldo.",
-        "belowMinimumNote": "Este depósito fue menor al mínimo de {min}, así que no se puede agregar ni devolver.",
+        "belowMinimumNote": "Llegará con tu próximo depósito de {min} o más.",
+        "addedToNextDepositNote": "Llegó con tu siguiente depósito.",
         "perkBanner": {
             "title": "¡Ganaste una recompensa!",
             "capped": "Recompensa de ${amount}. ¡Se alcanzó el límite de la campaña!",

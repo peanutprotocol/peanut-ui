@@ -7411,6 +7411,44 @@ export const FIXTURES: Record<string, Fixture> = {
             ]
         })
     ),
+    ...Object.fromEntries(
+        (
+            [
+                ['below_minimum', 'FUNDS_RECEIVED', 'still held, with the next deposit it waits for'],
+                ['added_to_next_deposit', 'CANCELED', 'Completed, added with the next deposit'],
+            ] as const
+        ).map(([depositKind, status, about]) => {
+            const id = `fixture-small-deposit-${depositKind.replaceAll('_', '-')}`
+            const entry = {
+                ...PENDING_EUR_DEPOSIT_ENTRY,
+                uuid: id,
+                status,
+                amount: '0.40',
+                ...(status === 'CANCELED' && { cancelledAt: new Date('2026-09-04T09:30:00.000Z') }),
+                currency: { amount: '0.40', code: 'EUR' },
+                extraData: {
+                    kind: 'ONRAMP',
+                    provider: 'BRIDGE',
+                    usdAmount: '0.40',
+                    depositKind,
+                    depositAmount: '0.40',
+                    depositCurrency: 'EUR',
+                    minimumAmount: '1',
+                },
+            }
+            return [
+                `history-small-deposit-${depositKind.replaceAll('_', '-')}`,
+                {
+                    route: `/history?tx=${id}`,
+                    about: `Receipt of a EUR deposit under the minimum: ${about}.`,
+                    responses: {
+                        'GET /users/history': { entries: [entry], hasMore: false },
+                        [`GET /history/${id}`]: entry,
+                    },
+                },
+            ]
+        })
+    ),
     'history-receipt-attachment': {
         route: '/history',
         about: 'A completed request payment with an attachment. Open its receipt to check download states.',
