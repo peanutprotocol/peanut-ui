@@ -543,13 +543,11 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
     it('says how much of the free month is left while the payout fee is on, and nothing while it is off', () => {
         const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '40.00', percent: 0.5 }
         const { unmount } = renderWithIntl(<UsdHarness initial="ach" monthlyAllowance={allowance} />)
-        expect(
-            screen.getByText(/first \$1,000 in dollar withdrawals each month has no 0\.5% fee\..*you have \$40 left/)
-        ).toBeInTheDocument()
+        expect(screen.getByText('No 0.5% fee on your first $1,000 a month. $40 left.')).toBeInTheDocument()
         unmount()
 
         renderWithIntl(<UsdHarness initial="ach" />)
-        expect(screen.queryByText(/dollar withdrawals each month/)).toBeNull()
+        expect(screen.queryByText(/on your first/)).toBeNull()
     })
 
     it('reads the wire fee in the tab label from the backend option, never a fixed number', () => {

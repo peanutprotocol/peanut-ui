@@ -934,7 +934,7 @@
             },
             "notes": {
                 "bankTransfers": "美元电汇（{wireFee}）和巴西居民 Pix（{pixFee}）为服务商手续费。",
-                "usdFreeMonthly": "每月前 {free} 的美元提现免收 {percent} 的手续费。",
+                "usdFreeMonthly": "美元提现：每月前 {free} 免收 {percent} 手续费。",
                 "cardVisa": "跨币种付款或跨境付款时，Visa 可能会采用自己的汇率并收取网络费。",
                 "cryptoNetworks": "{networks} 等。其他代币按市场汇率兑换。"
             },
@@ -2668,7 +2668,7 @@
             "speedFree": "免费",
             "speedWireBelowMinimum": "电汇至少需要 {amount}。",
             "feeChanged": "手续费现为 {fee}。请核对金额后再次确认。",
-            "freeMonthly": "每月前 {free} 的美元提现免收 {percent} 的手续费。本次提现前，你还剩 {left}。",
+            "freeMonthly": "每月前 {free} 免收 {percent} 手续费。还剩 {left}。",
             "speedAccountCannotTake": "此账户无法接收电汇",
             "arrives": "到账时间",
             "bankReceives": "银行到账",

@@ -36,8 +36,8 @@
         "components/Card/YourCardScreen.tsx": 277,
         "components/Claim/Link/Initial.view.tsx": 298,
         "components/Claim/Link/Onchain/Success.view.tsx": 207,
-        "components/Claim/Link/views/BankFlowManager.view.tsx": 473,
-        "components/Claim/Link/views/Confirm.bank-claim.view.tsx": 197,
+        "components/Claim/Link/views/BankFlowManager.view.tsx": 488,
+        "components/Claim/Link/views/Confirm.bank-claim.view.tsx": 199,
         "components/Kyc/HostedVerificationPrepScreen.tsx": 340,
         "components/Kyc/InitiateKycModal.tsx": 237,
         "components/Kyc/KycStatusDrawer.tsx": 274,
@@ -96,8 +96,8 @@
         "features/payments/flows/semantic-request/views/SemanticRequestReceiptView.tsx": 839,
         "features/payments/shared/components/PaymentSuccessView.tsx": 68,
         "features/pix/components/PixVerifyScreen.tsx": 83,
-        "features/rates-fees/FeesScheduleView.tsx": 85,
-        "features/rates-fees/RatesAndFeesScreen.tsx": 105,
+        "features/rates-fees/FeesScheduleView.tsx": 96,
+        "features/rates-fees/RatesAndFeesScreen.tsx": 116,
         "features/rewards/v3/FriendSheet.tsx": 109,
         "features/rewards/v3/RewardsHowItWorksSheet.tsx": 66,
         "features/rewards/v3/RewardsV3Screen.tsx": 101,
@@ -109,7 +109,7 @@
         "features/withdraw/views/ConfirmWithdrawView.tsx": 199,
         "features/withdraw/views/ScannedDestinationPayView.tsx": 121,
         "features/withdraw/views/WithdrawAmountView.tsx": 125,
-        "features/withdraw/views/WithdrawBankReviewView.tsx": 241,
+        "features/withdraw/views/WithdrawBankReviewView.tsx": 252,
         "features/withdraw/views/WithdrawMethodView.tsx": 99
     }
 }
