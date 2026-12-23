@@ -1,13 +1,74 @@
-import { rpcUrls } from '@/constants/general.consts'
+import { PEANUT_API_URL, rpcUrls } from '@/constants/general.consts'
+import { authReady, getAuthHeaders } from '@/utils/auth-token'
 import { BUNDLER_URL, PAYMASTER_URL, PEANUT_WALLET_CHAIN } from '@/constants/zerodev.consts'
 import type { PublicClient, Chain, Transport } from 'viem'
 import { createPublicClient, http, fallback } from 'viem'
-import { mainnet, base, linea } from 'viem/chains'
+import { arbitrum, arbitrumSepolia, base, bsc, linea, mainnet, optimism, polygon } from 'viem/chains'
 import { getChain } from '@/utils/chain-registry'
 
 // Type-only: emits no code, so viem's chain registry stays out of the bundle.
 type ViemChains = typeof import('viem/chains')
 export type ChainId = ViemChains[keyof ViemChains]['id']
+
+const RANK_INTERVAL_MS = 5 * 60_000
+
+/** Resolves at once in a visible tab and on the server, else when the tab becomes visible. */
+const tabVisible = (): Promise<void> =>
+    new Promise((resolve) => {
+        if (typeof document === 'undefined' || !document.hidden) return resolve()
+        const onChange = () => {
+            if (document.hidden) return
+            document.removeEventListener('visibilitychange', onChange)
+            resolve()
+        }
+        document.addEventListener('visibilitychange', onChange)
+    })
+
+/**
+ * viem's ranking loop runs for the life of the page and has no stop. In a hidden
+ * tab the probe waits, and the loop with it, so the tab sends nothing. It must not
+ * report a success instead: ten of those would replace every real sample and put a
+ * dead RPC back in front.
+ */
+export const probeWhenVisible = async ({ transport }: { transport: ReturnType<Transport> }): Promise<unknown> => {
+    await tabVisible()
+    return transport.request({ method: 'net_listening' })
+}
+
+/** The chains our API answers (peanut-api-ts, src/rpc-proxy/policy.ts). */
+const API_RPC_CHAINS: ReadonlySet<number> = new Set([
+    mainnet.id,
+    optimism.id,
+    bsc.id,
+    polygon.id,
+    base.id,
+    arbitrum.id,
+    arbitrumSepolia.id,
+])
+
+/** POST /rpc/:chainId on our API. It answers 503 while it is switched off there. */
+const apiRpc = (chainId: number): Transport =>
+    http(`${PEANUT_API_URL}/rpc/${chainId}`, {
+        onFetchRequest: async (_request, init) => {
+            // native reads the session from storage after a cold start
+            await authReady()
+            return { ...init, headers: { ...(init.headers as Record<string, string>), ...getAuthHeaders() } }
+        },
+    })
+
+/**
+ * Asks `last` only when every ranked RPC failed. It stays out of the ranking, or
+ * its low latency would put it first. Both are built once: viem's `fallback`
+ * builds its transports again for every request, and a ranked one starts a probe
+ * loop each time that never ends.
+ */
+export const withLastRpc =
+    (ranked: Transport, last: Transport): Transport =>
+    (params) => {
+        const once = { ...params, retryCount: 0 }
+        const [rankedRpc, lastRpc] = [ranked(once), last(once)]
+        return fallback([() => rankedRpc, () => lastRpc])(params)
+    }
 
 /**
  * Returns viem transport with fallback
@@ -17,16 +78,20 @@ export type ChainId = ViemChains[keyof ViemChains]['id']
 export function getTransportWithFallback(chainId: ChainId): Transport {
     const providerUrls = rpcUrls?.[chainId]
     if (!providerUrls || !Array.isArray(providerUrls) || providerUrls.length === 0) {
-        // If no premium providers are configured, viem will use a default one
+        // viem uses the chain's default RPC
         return http()
     }
-    return fallback(
+    const hasLastRpc = API_RPC_CHAINS.has(chainId)
+    const ranked = fallback(
         providerUrls.map((u) => http(u)),
-        // Viem checks the status of the provider every 60 seconds and notes latency
-        // and stability. The provider that viem will try first depend on this
-        // ranking
-        { rank: { interval: 60_000 } }
+        // viem measures latency and stability, and asks the best RPC first
+        {
+            rank: { interval: RANK_INTERVAL_MS, ping: probeWhenVisible },
+            // one round of the public RPCs, then ours; `withLastRpc` retries the whole
+            ...(hasLastRpc ? { retryCount: 0 } : {}),
+        }
     )
+    return hasLastRpc ? withLastRpc(ranked, apiRpc(chainId)) : ranked
 }
 
 const ZERODEV_V3_URL = process.env.NEXT_PUBLIC_ZERO_DEV_RECOVERY_BUNDLER_URL
