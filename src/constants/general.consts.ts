@@ -1,78 +1,31 @@
 import { mainnet, arbitrum, arbitrumSepolia, polygon, optimism, base, bsc, scroll, linea } from 'viem/chains'
 
-// Verified 2026-05-13 with curl from staging.peanut.me origin.
-// Commented entries are kept inline for visibility — re-enable when fixed.
-//
-// COMMENTED OUT (broken from browser):
-//   • Infura + Alchemy: NEXT_PUBLIC_* keys exposed in bundle, free-tier
-//     quota burned by every visitor (429s); Alchemy's origin allowlist
-//     also excludes staging.peanut.me (CORS). Re-enable only after moving
-//     the keys server-side behind /api/rpc/[chainId]. The infuraUrl /
-//     alchemyUrl builders that used to live here were removed (no callers
-//     after the comment-out); /api/health/rpc reads the env vars directly.
-//   • eth.public-rpc.com: returns 403 to OPTIONS preflight.
-//   • rpc.ankr.com/*: now requires an API key ("Unauthorized" -32000).
-//   • polygon-rpc.com: "API key disabled, tenant disabled" (401).
-//
-// All other URLs verified working with proper CORS for staging.peanut.me.
+/**
+ * Public RPCs only. This file ships to every browser and the repo is public, so a
+ * provider key here is open to anyone: strangers used the Chainstack one until
+ * the account was paused (2026-12-23, TASK-25793). A keyed URL fails CI
+ * (scripts/__tests__/no-keyed-rpc-urls.test.js); calls that need a key go through the API.
+ *
+ * Two or more per chain, because `fallback` needs a second one to move to. Each
+ * answered with CORS for https://peanut.me on 2026-12-23. Known not to work from a
+ * browser: rpc.ankr.com (needs a key), polygon-rpc.com (401), eth.merkle.io (rate limit).
+ * A new host also goes into `chainRpcHosts` in next.config.js.
+ */
 export const rpcUrls: Record<number, string[]> = {
-    [mainnet.id]: [
-        'https://ethereum-mainnet.core.chainstack.com/006d2d45e7727fb2d5ff46ffc19a2958', // Chainstack (primary)
-        // infuraUrl('mainnet'),
-        // alchemyUrl('eth-mainnet'),
-        // 'https://eth.public-rpc.com', // 403 preflight
-        'https://ethereum.publicnode.com', // Public fallback
-        // 'https://rpc.ankr.com/eth', // requires API key
-    ].filter(Boolean) as string[],
-    [arbitrum.id]: [
-        'https://arbitrum-mainnet.core.chainstack.com/78d8b6bbaa8ae6d8ce2546c13b619288', // Chainstack (primary)
-        // infuraUrl('arbitrum-mainnet'),
-        // alchemyUrl('arb-mainnet'),
-        'https://arb1.arbitrum.io/rpc', // Official public RPC
-        'https://arbitrum.publicnode.com', // Public fallback
-        // 'https://rpc.ankr.com/arbitrum', // requires API key
-    ].filter(Boolean) as string[],
+    [mainnet.id]: ['https://ethereum-rpc.publicnode.com', 'https://eth.drpc.org'],
+    [arbitrum.id]: ['https://arb1.arbitrum.io/rpc', 'https://arbitrum.publicnode.com'],
     [arbitrumSepolia.id]: [
-        'https://arbitrum-sepolia.publicnode.com', // publicnode (primary) — keyless, CORS *, reliable
-        'https://arbitrum-sepolia.drpc.org', // drpc — keyless fallback
-        'https://sepolia-rollup.arbitrum.io/rpc', // Official Arbitrum Sepolia (503-prone) — last resort
-    ].filter(Boolean) as string[],
-    [polygon.id]: [
-        'https://polygon-mainnet.core.chainstack.com/e8d733c7341e28d98e4cf66c61c42aa6', // Chainstack (primary)
-        // infuraUrl('polygon-mainnet'),
-        // alchemyUrl('polygon-mainnet'),
-        // 'https://polygon-rpc.com', // tenant disabled (401)
-        'https://polygon-bor-rpc.publicnode.com', // Public fallback
-        // 'https://rpc.ankr.com/polygon', // requires API key
-    ].filter(Boolean) as string[],
-    [optimism.id]: [
-        // infuraUrl('optimism-mainnet'),
-        // alchemyUrl('opt-mainnet'),
-        'https://mainnet.optimism.io', // Official Optimism RPC
-    ].filter(Boolean) as string[],
-    [base.id]: [
-        'https://base-mainnet.core.chainstack.com/01f0761d79d1b6e9d234d7ab69a90b19', // Chainstack (primary)
-        // infuraUrl('base-mainnet'),
-        // alchemyUrl('base-mainnet'),
-        'https://mainnet.base.org', // Official Base RPC
-    ].filter(Boolean) as string[],
-    [bsc.id]: [
-        'https://bsc-mainnet.core.chainstack.com/2d9b1537fa4555562f8e15fd08bf8ed5', // Chainstack (primary)
-        'https://bsc-dataseed.bnbchain.org', // Official BSC RPC
-        // infuraUrl('bsc-mainnet'),
-        // alchemyUrl('bsc-mainnet'),
-        'https://bsc.publicnode.com', // Public fallback
-    ].filter(Boolean) as string[],
-    [scroll.id]: [
-        // infuraUrl('scroll-mainnet'),
-        'https://rpc.scroll.io', // Official Scroll RPC
-    ].filter(Boolean) as string[],
-    // recover funds reads Linea balances (TASK-23850); verified 2026-10-28 with
-    // curl from staging.peanut.me origin (CORS *, chain id 59144)
-    [linea.id]: [
-        'https://rpc.linea.build', // Official Linea RPC
-        'https://linea-rpc.publicnode.com', // Public fallback
-    ].filter(Boolean) as string[],
+        'https://arbitrum-sepolia.publicnode.com',
+        'https://arbitrum-sepolia.drpc.org',
+        'https://sepolia-rollup.arbitrum.io/rpc', // often answers 503
+    ],
+    [polygon.id]: ['https://polygon-bor-rpc.publicnode.com', 'https://polygon.drpc.org'],
+    [optimism.id]: ['https://mainnet.optimism.io', 'https://optimism-rpc.publicnode.com'],
+    [base.id]: ['https://mainnet.base.org', 'https://base-rpc.publicnode.com'],
+    [bsc.id]: ['https://bsc-dataseed.bnbchain.org', 'https://bsc.publicnode.com'],
+    [scroll.id]: ['https://rpc.scroll.io', 'https://scroll.drpc.org'],
+    // recover funds reads Linea balances (TASK-23850)
+    [linea.id]: ['https://rpc.linea.build', 'https://linea-rpc.publicnode.com'],
 }
 
 export const PEANUT_API_URL = (
