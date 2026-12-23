@@ -2,6 +2,7 @@ import { formatUnits } from 'viem'
 import { BASE_URL, STABLE_COINS } from '@/constants/general.consts'
 import { parseSendLinkPreview, type SendLinkPreview } from '@/services/sendLinks'
 import { resolveAddressToUsername } from '@/utils/ens.utils'
+import { getParamsFromLink } from '@/utils/peanut-link.utils'
 import { getTokenDetails } from '@/utils/token.utils'
 import type { Money, PreviewSubject, SubjectOf } from '../types'
 import { one, type Query, READ_TIMEOUT_MS, readPublic, UNREADABLE } from './read'
@@ -31,11 +32,12 @@ const CARD_STATUS: Record<string, SubjectOf<'claim'>['status']> = {
 export async function loadClaimSubject(query: ClaimQuery): Promise<PreviewSubject> {
     const chainId = one(query.c)
     const depositIdx = one(query.i)
-    // links made before contract versions were in the URL are v4.3
-    const contractVersion = one(query.v) || 'v4.3'
     if (!chainId || !/^\d+$/.test(chainId) || !depositIdx || !/^\d+$/.test(depositIdx)) return UNREADABLE
-    if (!/^v[\d.]+$/.test(contractVersion)) return UNREADABLE
     try {
+        // the page's own rule for a link without a version, so the card shows the deposit the page opens
+        const params = new URLSearchParams({ c: chainId, v: one(query.v) ?? '' })
+        const { contractVersion } = getParamsFromLink(`${BASE_URL}/claim?${params}`)
+        if (!/^v[\d.]+$/.test(contractVersion)) return UNREADABLE
         const link = await readPublic(
             '/send-links',
             `/send-links?c=${chainId}&v=${contractVersion}&i=${depositIdx}`,

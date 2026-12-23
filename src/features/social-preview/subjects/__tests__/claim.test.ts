@@ -73,10 +73,15 @@ describe('loadClaimSubject', () => {
         expect(mockFetch).toHaveBeenCalledWith('/send-links?c=42161&v=v4.4&i=159', expect.anything())
     })
 
-    it('takes v4.3 when the link has no version, as links made before versions did', async () => {
+    it.each([
+        [{ c: '42161', i: '7' }, 'c=42161&v=v4.4&i=7'],
+        [{ c: '42161', i: ['7', '8'] }, 'c=42161&v=v4.4&i=7'],
+        [{ c: '42161', v: 'undefined', i: '7' }, 'c=42161&v=v4.4&i=7'],
+        [{ c: '421614', i: '7' }, 'c=421614&v=v4.3&i=7'],
+    ])('reads %p, a link without a version, at the version the page opens', async (query, lookup) => {
         mockFetch.mockResolvedValue(answer(200, PREVIEW))
-        await loadClaimSubject({ c: '42161', i: '7' })
-        expect(mockFetch).toHaveBeenCalledWith('/send-links?c=42161&v=v4.3&i=7', expect.anything())
+        await loadClaimSubject(query)
+        expect(mockFetch).toHaveBeenCalledWith(`/send-links?${lookup}`, expect.anything())
     })
 
     it('gives no amount for a token that is no USD stablecoin, or for dust under a cent', async () => {
@@ -136,6 +141,8 @@ describe('loadClaimSubject', () => {
         [{ c: 'abc', i: '1' }],
         [{ c: '42161', i: '1', v: 'v4&x=1' }],
         [{ c: ['', '42161'], i: '1' }],
+        // no vault on this chain, so no version to assume
+        [{ c: '999999', i: '1' }],
     ])('does not ask the API about %p', async (query) => {
         expect(await loadClaimSubject(query)).toEqual({ kind: 'unreadable' })
         expect(mockFetch).not.toHaveBeenCalled()
