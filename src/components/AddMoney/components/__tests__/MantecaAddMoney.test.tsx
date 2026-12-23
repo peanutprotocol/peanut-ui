@@ -249,6 +249,7 @@ jest.mock('@/components/AddMoney/components/MantecaDepositShareDetails', () => (
 
 // records the props MantecaAddMoney hands to the amount step
 type InputStepProps = {
+    details?: React.ReactNode
     tokenAmount?: string
     initialDenomination?: string
     setCurrentDenomination: (denomination: string) => void

@@ -2521,7 +2521,7 @@
             "cvuCopiedToast": "CVU copiado",
             "amountCopiedToast": "Valor copiado",
             "howToTransferTitle": "Como transferir",
-            "howToTransferStep1": "Copie o Alias ou CVU abaixo",
+            "howToTransferStep1": "Copie o Alias ou CVU",
             "howToTransferStep2": "Abra o Mercado Pago ou seu banco e transfira o valor exato",
             "howToTransferStep3": "Aguarde alguns minutos — seu saldo é atualizado automaticamente",
             "replaceOpenTitle": "Substituir sua transferência aberta?",

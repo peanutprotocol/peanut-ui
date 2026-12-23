@@ -2521,7 +2521,7 @@
             "cvuCopiedToast": "已复制 CVU",
             "amountCopiedToast": "已复制金额",
             "howToTransferTitle": "如何转账",
-            "howToTransferStep1": "复制下方的别名或 CVU",
+            "howToTransferStep1": "复制别名或 CVU",
             "howToTransferStep2": "打开 Mercado Pago 或你的银行应用，转入精确金额",
             "howToTransferStep3": "等待几分钟 — 余额会自动更新",
             "replaceOpenTitle": "替换进行中的转账？",

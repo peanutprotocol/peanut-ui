@@ -2521,7 +2521,7 @@
             "cvuCopiedToast": "CVU copied",
             "amountCopiedToast": "Amount copied",
             "howToTransferTitle": "How to transfer",
-            "howToTransferStep1": "Copy the Alias or CVU below",
+            "howToTransferStep1": "Copy the Alias or CVU",
             "howToTransferStep2": "Open Mercado Pago or your bank and transfer the exact amount",
             "howToTransferStep3": "Wait a few minutes — your balance updates automatically",
             "replaceOpenTitle": "Replace your open transfer?",
