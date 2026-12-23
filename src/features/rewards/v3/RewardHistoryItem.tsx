@@ -50,7 +50,7 @@ export function RewardHistoryItem({ row, onExplain, position, 'data-testid': tes
 
     let body: React.ReactNode
     if (row.state === 'IN_REVIEW') {
-        body = <Badge status="processing" customText={t('statePending')} />
+        body = <Badge status="processing" customText={t('stateInReview')} />
     } else if (row.state === 'LOCKED') {
         body = <Badge status="pending" customText={t('stateLocked')} />
     } else if (isRefused) {

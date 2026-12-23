@@ -291,6 +291,8 @@ export function QrPayFormView() {
                                 action={overLimit}
                                 onIncreaseLimits={onIncreaseLimits}
                                 loading={increaseLimitsLoading}
+                                error={isBrQrEligible ? qrLimitIncreaseFlow.error : null}
+                                submitted={isBrQrEligible && qrLimitIncreaseFlow.isComplete}
                             />
                         ) : isShortOfBalance && !payBlocked && !bankSent ? (
                             <Button

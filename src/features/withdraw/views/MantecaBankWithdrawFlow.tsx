@@ -1735,6 +1735,8 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
                                 action={overLimit}
                                 onIncreaseLimits={onIncreaseLimits}
                                 loading={increaseLimitsLoading}
+                                error={isBrEligible ? limitIncreaseFlow.error : null}
+                                submitted={isBrEligible && limitIncreaseFlow.isComplete}
                             />
                         ) : (
                             <Button

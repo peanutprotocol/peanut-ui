@@ -62,7 +62,7 @@ export function FriendOfferProgressCard({ offer }: FriendOfferProgressCardProps)
                         value={
                             <Badge
                                 status={offer.state === 'LOCKED' ? 'pending' : 'processing'}
-                                customText={t(offer.state === 'LOCKED' ? 'stateLocked' : 'statePending')}
+                                customText={t(offer.state === 'LOCKED' ? 'stateLocked' : 'stateInReview')}
                             />
                         }
                     />
