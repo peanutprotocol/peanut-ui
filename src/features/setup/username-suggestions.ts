@@ -39,7 +39,7 @@ const isSpanish = (locale: string) => locale.toLowerCase().startsWith('es')
 const usable = (name: string) => USERNAME_PATTERN.test(name) && !isReservedSignupUsername(name)
 
 /** Where a mount starts in the idea list, so two people rarely see the same first name. Tests mock it. */
-export const randomSuggestionStart = () => Math.floor(Math.random() * 140)
+export const randomSuggestionStart = () => crypto.getRandomValues(new Uint32Array(1))[0] % 140
 
 /**
  * Endless ideas from index `start` on: en adjective + noun, es noun + adjective. Each pair shows once per lap of

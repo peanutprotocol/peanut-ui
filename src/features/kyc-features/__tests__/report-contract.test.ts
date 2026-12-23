@@ -220,6 +220,7 @@ describe('every screen shows the feature report', () => {
                 held: [],
                 claimsEnabled: true,
                 slotsHeld: 0,
+                readFailed: false,
                 residenceIso2s: [],
                 locked: false,
             })

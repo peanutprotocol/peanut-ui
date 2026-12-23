@@ -13,6 +13,7 @@ const ctx = {
     contributors: [] as Contributor[],
     totalAmount: 100,
     totalCollected: 0,
+    shareAmount: '',
     error: { showError: false, errorMessage: '' },
     setError: jest.fn(),
     setIsLoading: jest.fn(),
@@ -49,6 +50,33 @@ beforeEach(() => {
     ctx.totalAmount = 100
     ctx.totalCollected = 0
     ctx.contributors = []
+    ctx.shareAmount = ''
+})
+
+test('a split bill suggests one share to every friend, capped at what is left', () => {
+    ctx.totalAmount = 20
+    ctx.shareAmount = '10'
+    expect(renderHookWithIntl(() => useContributePotFlow()).result.current.sliderDefaults).toEqual({
+        percentage: 50,
+        suggestedAmount: 10,
+    })
+    ctx.totalCollected = 14
+    ctx.contributors = [charge('14')]
+    expect(renderHookWithIntl(() => useContributePotFlow()).result.current.sliderDefaults.suggestedAmount).toBe(6)
+    ctx.totalCollected = 20
+    expect(renderHookWithIntl(() => useContributePotFlow()).result.current.sliderDefaults.suggestedAmount).toBe(0)
+})
+
+test('the last friend of a split bill is offered the full share, not one cent less', () => {
+    // $36 for five people: four friends at $7.20, three of them paid
+    ctx.totalAmount = 28.8
+    ctx.shareAmount = '7.20'
+    ctx.totalCollected = 21.6
+    ctx.contributors = [charge('7.20')]
+    expect(renderHookWithIntl(() => useContributePotFlow()).result.current.sliderDefaults).toEqual({
+        percentage: 100,
+        suggestedAmount: 7.2,
+    })
 })
 
 test('an untouched pot suggests the whole amount', () => {

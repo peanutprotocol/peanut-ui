@@ -107,6 +107,14 @@ describe('estimate versus locked price', () => {
         expect(screen.getByText(/≈ USD 57\.25/)).toBeInTheDocument()
     })
 
+    it('shows the legal name alone, as a bank app does, and the bank details before the steps', () => {
+        renderIn('en')
+        const name = screen.getByText('SIXALIME S.A.U.')
+        expect(name.textContent).toBe('SIXALIME S.A.U.')
+        const steps = screen.getByText('Copy the Alias or CVU')
+        expect(name.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
     it('the transfer details, after the order locked its price, show the USD amount without "≈"', () => {
         renderIn('en')
         expect(screen.getByText('57.26 USD')).toBeInTheDocument()
