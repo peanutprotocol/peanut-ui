@@ -224,3 +224,10 @@ describe('square rule', () => {
         }
     })
 })
+
+it('treats an amount that rounds to zero cents as no amount', () => {
+    const dust = { amount: '0.004', currency: 'USD' }
+    expect(specOf(request({ asked: dust })).spec).toMatchObject({ t: 'profile' })
+    expect(specOf(request({ received: dust })).spec).toMatchObject({ t: 'request', amount: 'USD 25' })
+    expect(specOf(request({ asked: { amount: '0.005', currency: 'USD' } })).spec).toMatchObject({ amount: 'USD 0.01' })
+})

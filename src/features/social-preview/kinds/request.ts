@@ -32,7 +32,9 @@ export function requestCard(subject: Request, locale: CardLocale): CardResult {
     return profileCard({ kind: 'profile', person: subject.requester, initiatorLocale: subject.initiatorLocale }, locale)
 }
 
-const positive = (money?: Money): Money | undefined => (money && Number(money.amount) > 0 ? money : undefined)
+// under half a cent rounds to "USD 0", so it counts as no amount
+const positive = (money?: Money): Money | undefined =>
+    money && Math.round(Number(money.amount) * 100) > 0 ? money : undefined
 const paidInFull = (received: Money, asked: Money): boolean =>
     received.currency === asked.currency && Number(received.amount) >= Number(asked.amount)
 
