@@ -5255,7 +5255,8 @@
             "faqSepaShared": "A Euro (SEPA) account works across the Eurozone. The IBAN may be issued in another EU country.",
             "whoCanPay": "Who can pay",
             "termsAgreement": "By opening, you agree to the <terms>{currency} account terms</terms>.",
-            "providerTerms": "By opening, you agree to the <terms>{termsName}</terms>."
+            "providerTerms": "By opening, you agree to the <terms>{termsName}</terms>.",
+            "closedUnused": "This account closed on {day} because no money arrived. You can open a new one, with new bank details."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5277,7 +5278,11 @@
             "termsToggle": "Limits and fees",
             "residenceCta": "Update residence",
             "qrPayCta": "Pay a QR code",
-            "residenceChangeCta": "Change residence"
+            "residenceChangeCta": "Change residence",
+            "closingTitle": "{currency} account closes {day}",
+            "closingBody": "No money has arrived in it yet. Your Peanut balance stays as it is.",
+            "closingKeep": "Keep account",
+            "closingKeepError": "We couldn’t keep the account. Try again."
         },
         "share": {
             "copyCta": "Copy all details",
@@ -5812,7 +5817,7 @@
             "otherWays": "Other ways to add money",
             "limits": "Limits",
             "notNow": "Not now",
-            "limitBody": "The default limit is two bank accounts. We’ve paused opening extra accounts for now.",
+            "limitBody": "{limit, plural, one {You can have # bank account.} other {You can have # bank accounts.}} We’ve paused opening extra accounts for now.",
             "providerAccounts": "Accounts",
             "providerTransfers": "Transfers",
             "settingUp": "Our provider is setting this up.",

@@ -104,6 +104,8 @@ export interface AccountsDrawerModel {
      * review holds no slot until the user opens its account.
      */
     slotsLeft?: number
+    /** how many accounts the user may hold */
+    limit: number
 }
 
 export interface AccountsDrawerInput {
@@ -270,6 +272,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         hasWorkingBank,
         lateWait: [...mine, ...transfers].some(late),
         ...(sharedStep ? { sharedStep, sharedStepMultiple: actionMine.length > 1 } : {}),
+        limit,
         ...(!input.readFailed && !full && mine.some((row) => row.link === 'set-up')
             ? { slotsLeft: limit - slotsHeld }
             : {}),

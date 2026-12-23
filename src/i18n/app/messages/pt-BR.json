@@ -5255,7 +5255,8 @@
             "faqSepaShared": "Uma conta em euros (SEPA) funciona em toda a zona do euro. O IBAN pode ser emitido em outro país da UE.",
             "whoCanPay": "Quem pode pagar",
             "termsAgreement": "Ao abrir a conta, você aceita os <terms>termos da conta em {currency}</terms>.",
-            "providerTerms": "Ao abrir a conta, você aceita os <terms>{termsName}</terms>."
+            "providerTerms": "Ao abrir a conta, você aceita os <terms>{termsName}</terms>.",
+            "closedUnused": "Esta conta foi fechada em {day} porque não recebeu dinheiro. Você pode abrir uma nova, com novos dados bancários."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5277,7 +5278,11 @@
             "termsToggle": "Limites e tarifas",
             "residenceCta": "Atualizar residência",
             "qrPayCta": "Pagar um código QR",
-            "residenceChangeCta": "Alterar residência"
+            "residenceChangeCta": "Alterar residência",
+            "closingTitle": "A conta em {currency} fecha em {day}",
+            "closingBody": "Ela ainda não recebeu dinheiro. Seu saldo do Peanut continua igual.",
+            "closingKeep": "Manter a conta",
+            "closingKeepError": "Não conseguimos manter a conta. Tente de novo."
         },
         "share": {
             "copyCta": "Copiar todos os dados",
@@ -5812,7 +5817,7 @@
             "otherWays": "Outras formas de adicionar dinheiro",
             "limits": "Limites",
             "notNow": "Agora não",
-            "limitBody": "O limite padrão é de duas contas bancárias. No momento, não é possível abrir contas adicionais.",
+            "limitBody": "{limit, plural, one {Você pode ter # conta bancária.} other {Você pode ter # contas bancárias.}} No momento, não é possível abrir contas adicionais.",
             "providerAccounts": "Contas",
             "providerTransfers": "Transferências",
             "settingUp": "Nosso provedor está configurando isso.",

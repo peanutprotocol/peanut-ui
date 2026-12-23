@@ -36955,6 +36955,10 @@
 															}
 														]
 													},
+													"closedUnusedAt": {
+														"format": "date-time",
+														"type": "string"
+													},
 													"country": {
 														"type": "string"
 													},
@@ -37239,6 +37243,22 @@
 										"depositAccounts": {
 											"items": {
 												"properties": {
+													"closing": {
+														"properties": {
+															"canKeep": {
+																"type": "boolean"
+															},
+															"closesAt": {
+																"format": "date-time",
+																"type": "string"
+															}
+														},
+														"required": [
+															"closesAt",
+															"canKeep"
+														],
+														"type": "object"
+													},
 													"country": {
 														"type": "string"
 													},
@@ -37797,6 +37817,22 @@
 									"properties": {
 										"depositAccount": {
 											"properties": {
+												"closing": {
+													"properties": {
+														"canKeep": {
+															"type": "boolean"
+														},
+														"closesAt": {
+															"format": "date-time",
+															"type": "string"
+														}
+													},
+													"required": [
+														"closesAt",
+														"canKeep"
+													],
+													"type": "object"
+												},
 												"country": {
 													"type": "string"
 												},
@@ -38689,6 +38725,96 @@
 											"type": "object"
 										}
 									]
+								}
+							}
+						},
+						"description": "Default Response"
+					}
+				}
+			}
+		},
+		"/users/deposit-accounts/{id}/keep": {
+			"post": {
+				"parameters": [
+					{
+						"in": "path",
+						"name": "id",
+						"required": true,
+						"schema": {
+							"format": "uuid",
+							"type": "string"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"closesAt": {
+											"format": "date-time",
+											"type": "string"
+										}
+									},
+									"required": [
+										"closesAt"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"404": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"409": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
+								}
+							}
+						},
+						"description": "Default Response"
+					},
+					"500": {
+						"content": {
+							"application/json": {
+								"schema": {
+									"properties": {
+										"error": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"error"
+									],
+									"type": "object"
 								}
 							}
 						},

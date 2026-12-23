@@ -10,6 +10,7 @@ import NavHeader from '@/components/Global/NavHeader'
 import { setStuckAccountDetailsActive } from '@/features/stuck-detector/signalStore'
 import type { DepositAccountView, DepositRail } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
+import { AccountClosingNotice } from './AccountClosingNotice'
 import { DepositAccountDetailsBody } from './DepositAccountDetailsBody'
 import { DepositShareActions } from './DepositShareActions'
 
@@ -112,6 +113,7 @@ export function DepositAccountDetailsScreen({
     return (
         <PageStack>
             <NavHeader title={t('title')} onPrev={onBack} />
+            {account.closing && <AccountClosingNotice account={account} closing={account.closing} />}
             <DepositAccountDetailsBody rail={rail} account={account} userName={userName} />
 
             {/* Keep both sharing actions behind the same eligibility check. */}

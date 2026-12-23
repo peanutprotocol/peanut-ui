@@ -54,6 +54,17 @@ describe('the claim screen when the backend refuses to open an account', () => {
         expect(screen.queryByText(messages.depositAccounts.gate.notYetTitle)).not.toBeInTheDocument()
     })
 
+    it('says why the last account closed before it offers a new one', () => {
+        claim({ terms: { ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:00:00.000Z' } })
+
+        expect(
+            screen.getByText(
+                'This account closed on January 28, 2027 because no money arrived. You can open a new one, with new bank details.'
+            )
+        ).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /open .* account/i })).toBeEnabled()
+    })
+
     it('keeps the conditions on screen when nothing has failed', () => {
         claim()
 

@@ -2498,7 +2498,8 @@
             "subheading": "Datos bancarios para recibir pagos. Compartilos con empleadores, clientes o plataformas como Deel.",
             "subheadingBusinessPayers": "Datos bancarios para recibir pagos. Compartilos con empleadores, empresas o plataformas como Deel.",
             "termsAgreement": "Al abrir la cuenta, aceptás los <terms>términos de la cuenta en {currency}</terms>.",
-            "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>."
+            "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>.",
+            "closedUnused": "Esta cuenta se cerró el {day} porque no recibió dinero. Podés abrir una nueva, con datos bancarios nuevos."
         },
         "details": {
             "unavailableTitle": "Todavía no hay datos en {currency}",
@@ -2507,7 +2508,8 @@
             "topUpCta": "Ingresar {currency} de otra forma",
             "achPushOnly": "Iniciá la transferencia desde tu banco o app. Las apps que cobran por débito automático no pueden usar estos datos.",
             "residenceCta": "Actualizar residencia",
-            "qrPayCta": "Pagá un código QR"
+            "qrPayCta": "Pagá un código QR",
+            "closingKeepError": "No pudimos conservar la cuenta. Intentá de nuevo."
         },
         "share": {
             "textIntroOwn": "Estos son mis datos bancarios para cobrar en {currency}:",
@@ -2667,7 +2669,8 @@
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación.",
-            "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te vamos a avisar cuando termine."
+            "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te vamos a avisar cuando termine.",
+            "limitBody": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Por ahora no se pueden abrir cuentas adicionales."
         },
         "actionSummary": {
             "takeSelfie": "Sacar una selfie"

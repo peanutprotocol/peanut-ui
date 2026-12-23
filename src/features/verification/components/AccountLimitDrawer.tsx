@@ -15,11 +15,14 @@ export function AccountLimitDrawer({
     onClose,
     onContactSupport,
     holders,
+    limit,
 }: {
     open: boolean
     onClose: () => void
     onContactSupport: () => void
     holders: AccountHolders
+    /** how many accounts this user may hold: the API's answer, or the default on an old API */
+    limit: number
 }) {
     const t = useTranslations('verification.drawers')
     const tCommon = useTranslations('common')
@@ -39,7 +42,7 @@ export function AccountLimitDrawer({
                                 )}
                             </p>
                         )}
-                        <p>{t('limitBody')}</p>
+                        <p>{t('limitBody', { limit })}</p>
                     </div>
                     <Button variant="primary" className="w-full" onClick={onContactSupport}>
                         {tCommon('contactSupport')}

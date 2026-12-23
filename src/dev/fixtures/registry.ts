@@ -8072,6 +8072,29 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'Euro details: businesses only until an individual volume is agreed, with a 1 EUR floor.',
         responses: { ...VA_READY_RESPONSE, 'GET /users/deposit-accounts': { depositAccounts: [DEPOSIT_ACCOUNT_EUR] } },
     },
+    'get-paid-details-closing': {
+        route: '/add-money?method=bank&step=details&corridor=SEPA_EU',
+        about: 'No money ever arrived in the account, so it closes on a date; one tap keeps it.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'GET /users/deposit-accounts': {
+                depositAccounts: [
+                    { ...DEPOSIT_ACCOUNT_EUR, closing: { closesAt: '2027-01-28T00:00:00.000Z', canKeep: true } },
+                ],
+            },
+        },
+    },
+    'get-paid-claim-closed-unused': {
+        route: '/add-money?method=bank&step=claim&corridor=SEPA_EU',
+        about: 'The last euro account closed because no money arrived: the step says so and offers a new one.',
+        responses: {
+            ...VA_READY_RESPONSE,
+            'GET /users/deposit-accounts': {
+                depositAccounts: [],
+                claimable: [{ ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:05:00.000Z' }],
+            },
+        },
+    },
     'get-paid-details-usd': {
         route: '/add-money?method=bank&step=details&corridor=ACH_US',
         about: 'Dollar details: businesses and same-surname family unlimited, anyone else capped.',

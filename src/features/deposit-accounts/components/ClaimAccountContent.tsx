@@ -1,6 +1,6 @@
 'use client'
 
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { Accordion } from '@/components/0_Bruddle/Accordion'
 import { Button } from '@/components/0_Bruddle/Button'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
@@ -16,6 +16,7 @@ import { ProviderHelp } from '@/components/Provider/ProviderHelp'
 import { PROVIDERS } from '@/constants/providers.consts'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { corridorNeedsReference } from '../instructionRows'
+import { formatEffectiveDate } from '@/utils/format.utils'
 import type { ClaimableCorridor, DepositRail } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { DepositFeeLine } from './DepositFeeLine'
@@ -78,6 +79,7 @@ export function ClaimAccountContent({
     // catalog does not carry two English strings with two translations.
     const tGlobal = useTranslations('global')
     const tProvider = useTranslations('provider')
+    const locale = useLocale()
     const bridgeProviderId = useBridgeProviderId()
     // only bridge corridors are claimable, but the rail says so rather than this screen assuming it
     const providerId = rail.provider === 'bridge' ? bridgeProviderId : null
@@ -98,15 +100,20 @@ export function ClaimAccountContent({
                 <TitleBlock
                     size="s"
                     title={t('claim.heading', { currency: rail.currency })}
-                    description={t(
-                        // who may pay, as the claim terms say (TASK-24913): only the holder (a Texas
-                        // resident's USD), businesses but not individuals (EUR, GBP, COP), or anyone
-                        terms?.rules?.thirdPartyIndividual?.policy === 'unavailable'
-                            ? terms.rules.thirdPartyBusiness === 'unavailable'
-                                ? 'claim.subheadingOwnAccounts'
-                                : 'claim.subheadingBusinessPayers'
-                            : 'claim.subheading'
-                    )}
+                    description={
+                        // we closed the last account here because no money arrived: say so before offering a new one
+                        terms?.closedUnusedAt
+                            ? t('claim.closedUnused', { day: formatEffectiveDate(terms.closedUnusedAt, locale) ?? '' })
+                            : t(
+                                  // who may pay, as the claim terms say (TASK-24913): only the holder (a Texas
+                                  // resident's USD), businesses but not individuals (EUR, GBP, COP), or anyone
+                                  terms?.rules?.thirdPartyIndividual?.policy === 'unavailable'
+                                      ? terms.rules.thirdPartyBusiness === 'unavailable'
+                                          ? 'claim.subheadingOwnAccounts'
+                                          : 'claim.subheadingBusinessPayers'
+                                      : 'claim.subheading'
+                              )
+                    }
                 />
 
                 <ListGroup>
