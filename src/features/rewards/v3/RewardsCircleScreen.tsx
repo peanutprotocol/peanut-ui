@@ -16,7 +16,8 @@ import { useSelfPerson } from '@/lib/person/useSelfPerson'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { CircleGraph } from './CircleGraph'
-import { CircleLegend } from './CircleLegend'
+import { CircleInfo } from './CircleLegend'
+import { REWARDS_NAV_TITLE_CLASSES } from './RewardsInfoButton'
 import { CircleNewest } from './CircleNewest'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
@@ -28,7 +29,7 @@ import { useRewardsFormat } from './useRewardsFormat'
 
 /**
  * Your circle, the expanded graph from People invited (Konrad's mock, TASK-25297): what the user earned from friends
- * this season, the circle in a card with its legend, and a "N friends · M active" row that opens every friend with their
+ * this season, the circle with its legend behind the info button, and a "N friends · M active" row that opens every friend with their
  * activity. the api has no last-active time yet, so a row says "Active", not "Active · 6 days ago"
  */
 export function RewardsCircleScreen() {
@@ -52,8 +53,6 @@ export function RewardsCircleScreen() {
     const seasonEarnedUsd = showMoney && data.season ? earnedFromFriendsUsd(data.rewards, data.season.id) : 0
     const activeCount = data.friends.filter((f) => f.status === 'ACTIVE').length
     const friendsTitle = t('circleFriends', { count: data.friends.length })
-    // the legend's faded avatar is a real friend's: a dormant one where there is one
-    const sample = data.friends.find((f) => f.status === 'DORMANT') ?? data.friends[0]
     // a row of the list opens the friend sheet in its place, so two sheets never stack
     const openFriend = (selected: InvitedFriend) => {
         setListOpen(false)
@@ -62,8 +61,15 @@ export function RewardsCircleScreen() {
 
     return (
         <PageContainer>
-            <PageStack>
-                <NavHeader title={t('yourCircle')} onPrev={onBack} />
+            <PageStack className="@container">
+                <NavHeader
+                    titleClassName={REWARDS_NAV_TITLE_CLASSES}
+                    title={t('yourCircle')}
+                    onPrev={onBack}
+                    rightElement={
+                        <CircleInfo friends={data.friends} showsRing={friendFacts(showMoney, offerStopped).nextStep} />
+                    }
+                />
                 <div className="flex flex-col gap-6">
                     {seasonEarnedUsd > 0 && (
                         <p className="text-body-m-semibold text-foreground-primary" data-testid="rewards-circle-earned">
@@ -74,7 +80,7 @@ export function RewardsCircleScreen() {
                     <div className="flex flex-col gap-2">
                         <Card className="gap-4 p-4">
                             {/* the card is as tall as the circle drawn, which sits in its middle. pinch or
-                                ctrl + wheel zooms the circle only: the legend and the caption stay outside */}
+                                ctrl + wheel zooms the circle only: the caption stays outside */}
                             <div
                                 {...panZoom.viewport}
                                 className="w-full overflow-hidden select-none"
@@ -92,12 +98,6 @@ export function RewardsCircleScreen() {
                                     />
                                 </div>
                             </div>
-                            {sample && (
-                                <CircleLegend
-                                    sample={sample}
-                                    showsRing={friendFacts(showMoney, offerStopped).nextStep}
-                                />
-                            )}
                         </Card>
                         <CircleNewest friends={data.friends} />
                     </div>
@@ -105,8 +105,7 @@ export function RewardsCircleScreen() {
                         <ListItem
                             title={friendsTitle}
                             trailing={
-                                <span className="flex items-center gap-2 text-body-s text-foreground-secondary">
-                                    <span aria-hidden className="size-2 rounded-full bg-background-icon-bubble-green" />
+                                <span className="text-body-s text-foreground-secondary">
                                     {t('circleActive', { count: activeCount })}
                                 </span>
                             }

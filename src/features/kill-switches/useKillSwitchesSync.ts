@@ -2,7 +2,7 @@
 
 import { useOptionalAuth } from '@/context/authContext'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef } from 'react'
 import { isDemoMode } from '@/utils/demo'
 import { useHydrationSnapshot } from '@/utils/native-platform'
 import {
@@ -10,10 +10,9 @@ import {
     hasKillSwitchesAnswered,
     resetKillSwitchesSession,
     startKillSwitches,
-    subscribeKillSwitches,
 } from './kill-switches-store'
 import { maintenanceRedirectTarget } from './kill-switches.utils'
-import { useKillSwitches } from './useKillSwitches'
+import { useKillSwitches, useKillSwitchesAnswered } from './useKillSwitches'
 
 /**
  * Starts the kill-switch fetches, moves the user to /maintenance while full
@@ -26,7 +25,7 @@ export function useKillSwitchesSync(): void {
     const pathname = usePathname()
     const { enableFullMaintenance } = useKillSwitches()
     const demoMode = useHydrationSnapshot(isDemoMode, () => false)
-    const answered = useSyncExternalStore(subscribeKillSwitches, hasKillSwitchesAnswered, () => false)
+    const answered = useKillSwitchesAnswered()
     const userId = useOptionalAuth()?.user?.user.userId ?? null
     const prevUserId = useRef<string | null>(null)
 

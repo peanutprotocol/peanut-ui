@@ -20,6 +20,8 @@ interface InviteFriendsModalProps {
     onClose: () => void
     username: string
     source?: string
+    /** Rewards can suppress the offer when the server stops the campaign before its scheduled end. */
+    inviteOffer?: ReturnType<typeof referralOfferValues> | null
 }
 
 /**
@@ -29,14 +31,20 @@ interface InviteFriendsModalProps {
  *
  * Used in: CardSuccessScreen, Profile, PointsPage
  */
-export default function InviteFriendsModal({ visible, onClose, username, source }: InviteFriendsModalProps) {
+export default function InviteFriendsModal({
+    visible,
+    onClose,
+    username,
+    source,
+    inviteOffer = referralOfferValues(),
+}: InviteFriendsModalProps) {
     const origin = useAppOrigin()
     const t = useAppTranslations('global')
     const tOffer = useReferralOfferTranslations('global')
     const offerLive = useReferralOfferForMe()
     const { user } = useAuth()
     const { inviteLink } = generateInviteCodeLink(username, REFERRAL_SOURCES.INVITE_MODAL, origin)
-    const offer = sharerSeesReferralOffer(user?.residence, offerLive) ? referralOfferValues() : null
+    const offer = sharerSeesReferralOffer(user?.residence, offerLive) ? inviteOffer : null
     // outside the offer, rewards promises nothing per friend payment, so neither does this modal
     const description = offer
         ? tOffer('inviteFriendsModal.descriptionOffer', offer)
