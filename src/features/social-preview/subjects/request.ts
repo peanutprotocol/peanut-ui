@@ -1,4 +1,5 @@
 import { isAddress } from 'viem'
+import { TransactionIntentStatus } from '@/constants/api-enums.generated'
 import { couldBeRecipient } from '@/constants/routes'
 import { parseAmountAndToken } from '@/lib/url-parser/parser'
 import { normalizeEnsName } from '@/lib/validation/ens'
@@ -132,7 +133,11 @@ const decimal = (value: string): boolean => /^(\d+\.?\d*|\.\d+)$/.test(value) &&
 // the charges that are a payment between two people; a withdrawal is a charge too, and gets the site default
 const PERSON_KINDS: ReadonlySet<string> = new Set(['P2P_REQUEST_FULFILL', 'DIRECT_TRANSFER', 'P2P_SEND'])
 // an unpaid charge in one of these states cannot be paid any more
-const ENDED: ReadonlySet<string> = new Set(['CANCELLED', 'FAILED', 'REFUNDED'])
+const ENDED: ReadonlySet<string> = new Set([
+    TransactionIntentStatus.CANCELLED,
+    TransactionIntentStatus.FAILED,
+    TransactionIntentStatus.REFUNDED,
+])
 
 type ChargeRead = Pick<TRequestChargeResponse, 'tokenSymbol' | 'tokenAmount' | 'initiatorLocale'> & {
     betweenPeople: boolean
