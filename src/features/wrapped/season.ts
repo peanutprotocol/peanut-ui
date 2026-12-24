@@ -5,6 +5,10 @@ export function eligibleForWrapped(createdAt?: Date | string) {
     return !!createdAt && new Date(createdAt).getTime() < YEAR_END
 }
 
+export function showWrappedReplay(createdAt?: Date | string, now = Date.now()) {
+    return eligibleForWrapped(createdAt) && now >= Date.UTC(2026, 11, 1)
+}
+
 export function showWrappedEntry(createdAt?: Date | string, now = Date.now()) {
-    return eligibleForWrapped(createdAt) && now >= Date.UTC(2026, 11, 1) && now < Date.UTC(2027, 1, 1)
+    return showWrappedReplay(createdAt, now) && now < Date.UTC(2027, 1, 1)
 }

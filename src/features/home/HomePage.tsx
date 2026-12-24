@@ -58,7 +58,7 @@ export function HomePage() {
     return (
         <PageContainer>
             <div className="flex h-full w-full flex-col gap-6">
-                <HomeTopNav showRewards={isActivated} showWrapped={showWrapped} />
+                <HomeTopNav showRewards={isActivated} />
                 <BalanceSection
                     addMoneyEntry={addMoney.entry}
                     isVerified={isIdentityVerified}
@@ -74,6 +74,7 @@ export function HomePage() {
                 <div className="flex flex-col gap-2">
                     <HomeAttention />
                     <HomeHistory
+                        showWrapped={showWrapped}
                         username={username ?? undefined}
                         hideTxnAmount={isBalanceHidden}
                         hideEmptyState={!isOnboardingComplete}

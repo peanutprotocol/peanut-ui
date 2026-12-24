@@ -1,5 +1,6 @@
 'use client'
 
+import { showWrappedReplay } from '@/features/wrapped/season'
 import { useAboutHelpPreload } from '@/hooks/useAboutHelpPreload'
 import { Button } from '@/components/0_Bruddle/Button'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
@@ -57,6 +58,7 @@ export const Profile = () => {
     const { capabilities } = useCapabilities()
     const isProviderVerifiedUser = isProviderVerified(capabilities.features)
     const t = useAppTranslations('profile')
+    const wrapped = useAppTranslations('wrapped')
     const tVerification = useAppTranslations('verification.screen')
     const { locale } = useAppLocale()
     const { pendingBundle, storeUpdateRequired } = useOtaUpdate()
@@ -116,6 +118,13 @@ export const Profile = () => {
                         />
                         {/* points and tier live on /badges for everyone since TASK-25403 */}
                         <ProfileMenuItem icon="achievements" label={t('menu.badgesAndPoints')} href="/badges" />
+                        {showWrappedReplay(user?.user.createdAt) && (
+                            <ProfileMenuItem
+                                icon={<Image src="/wrapped/gift.webp" alt="" width={20} height={20} unoptimized />}
+                                label={wrapped('entry')}
+                                href="/home/wrapped"
+                            />
+                        )}
                         {/* the star marks rewards here and points on badges & points: konrad's open call, kept on both */}
                         <ProfileMenuItem
                             icon={<Image src={STAR_STRAIGHT_ICON} alt={t('menu.starAlt')} width={20} height={20} />}

@@ -7,7 +7,11 @@ jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
 jest.mock('nuqs', () => ({ ...jest.requireActual('nuqs'), useQueryState: () => [false, jest.fn()] }))
 jest.mock('@/hooks/useAboutHelpPreload', () => ({ useAboutHelpPreload: () => undefined }))
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ logoutUser: jest.fn(), isLoggingOut: false, user: { user: { username: 'tomas' } } }),
+    useAuth: () => ({
+        logoutUser: jest.fn(),
+        isLoggingOut: false,
+        user: { user: { username: 'tomas', createdAt: '2026-09-10T00:00:00Z' } },
+    }),
 }))
 jest.mock('@/hooks/useVerification', () => ({ useVerification: () => ({ identityVerified: true }) }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
@@ -42,4 +46,14 @@ describe('Profile menu: Rewards and Badges & points', () => {
         expect(screen.queryByText('Points', { exact: true })).not.toBeInTheDocument()
         expect(screen.queryByText('Badges', { exact: true })).not.toBeInTheDocument()
     })
+})
+
+it('offers a replay below Badges even once Home discovery has ended', () => {
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2027, 1, 1))
+    try {
+        renderWithIntl(<Profile />)
+        expect(screen.getByText(en.wrapped.entry).closest('a')).toHaveAttribute('href', '/home/wrapped')
+    } finally {
+        clock.mockRestore()
+    }
 })
