@@ -183,17 +183,17 @@
 }
 /* The draft art is softer than the palette. Scope the adjustment to these
    stickers, including their poster copies, never the entire year. */
-.art[src$='/wrapped/world.webp'] {
+.art[data-sticker='/wrapped/world.webp'] {
     filter: saturate(1.55) contrast(1.04) brightness(1.04);
 }
-.art[src$='/wrapped/tap.webp'] {
+.art[data-sticker='/wrapped/tap.webp'] {
     filter: saturate(1.32) hue-rotate(-16deg) brightness(1.07);
 }
-.art[src$='/wrapped/gift.webp'] {
+.art[data-sticker='/wrapped/gift.webp'] {
     filter: brightness(1.12) saturate(1.1);
 }
-.art[src$='/wrapped/crew.webp'],
-.art[src$='/wrapped/new.webp'] {
+.art[data-sticker='/wrapped/crew.webp'],
+.art[data-sticker='/wrapped/new.webp'] {
     filter: saturate(1.23) brightness(1.05);
 }
 .corner0,

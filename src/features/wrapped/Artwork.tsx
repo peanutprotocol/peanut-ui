@@ -21,6 +21,7 @@ export function Decal({ src, className }: { src: string; className?: string }) {
             width={450}
             height={450}
             src={src}
+            data-sticker={src}
             unoptimized
             loading="eager"
             draggable={false}
