@@ -7,12 +7,14 @@ import {
     type HistoryEntry,
 } from '@/utils/history.utils'
 
-/** The signed-in user's 2026 recap. Counts only: no amounts, names or ids leave this module. */
+/** The signed-in user's 2026 recap. No amounts, names or ids leave this module. */
 export interface WrappedFacts {
     total: number
     months: number[]
+    weeks?: { start: string; countries: string[]; dual: boolean }[]
     activeDays: number
     purchaseDays: number
+    repeatVisits?: number
     countries: string[]
     cards: number
     qr: number
@@ -20,6 +22,8 @@ export interface WrappedFacts {
     bankOut: number
     cryptoIn: number
     peers: number
+    sent?: number
+    received?: number
     mutual: boolean
     joins: number
     invited: boolean
@@ -79,6 +83,27 @@ type Row =
     | { type: 'card' | 'qr'; country: string | null; key: string }
     | { type: 'pixSend' | 'bankIn' | 'bankOut' | 'cryptoIn' | 'cryptoOut' }
 
+function monday(date: Date) {
+    const start = new Date(date)
+    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7))
+    return start.toISOString().slice(0, 10)
+}
+
+// Activity may default currency.code to USD for display. Only a local card charge
+// or an explicit bank leg can prove dollars. Crypto valuations never qualify.
+function fiatCurrency(type: Row['type'], entry: HistoryEntry) {
+    const x = entry.extraData
+    if (type === 'card') {
+        return Number(x?.cardLocalAmount) > 0 ? x?.cardLocalCurrency?.toUpperCase() : undefined
+    }
+    if (type !== 'bankIn' && type !== 'bankOut' && type !== 'qr') return
+    const code = entry.currency?.code?.toUpperCase()
+    // Bridge projects the actual fiat source on deposits and the destination on withdrawals.
+    const bank =
+        (type === 'bankIn' && x?.bridgeFlow === 'ONRAMP') || (type === 'bankOut' && x?.bridgeFlow === 'OFFRAMP')
+    return Number(entry.currency?.amount) > 0 && (code === 'ARS' || bank) ? code : undefined
+}
+
 function classify(entry: HistoryEntry, viewerId: string): Row | null {
     const kind = entry.extraData?.kind ?? ''
     const x = entry.extraData
@@ -125,14 +150,16 @@ export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedPro
     const months = Array<number>(12).fill(0)
     const days = new Set<string>()
     const purchaseDays = new Set<string>()
+    const weeks = new Map<string, { countries: Set<string>; currencies: Set<string> }>()
+    const merchantDays = new Map<string, Set<string>>()
     const countries = new Set<string>()
     const seen = new Set<string>()
     const sentTo = new Set<string>()
     const receivedFrom = new Set<string>()
-    const counts = { cards: 0, qr: 0, bankIn: 0, bankOut: 0, cryptoIn: 0 }
+    const counts = { cards: 0, qr: 0, bankIn: 0, bankOut: 0, cryptoIn: 0, sent: 0, received: 0 }
     let total = 0
 
-    function record(timestamp: string | Date, row: Row) {
+    function record(timestamp: string | Date, row: Row, entry?: HistoryEntry) {
         if (!inYear(timestamp)) return
         if ('key' in row) {
             if (seen.has(row.key)) return
@@ -143,15 +170,32 @@ export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedPro
         total++
         months[date.getUTCMonth()]++
         days.add(day)
+        const start = monday(date)
+        const week = weeks.get(start) ?? { countries: new Set<string>(), currencies: new Set<string>() }
+        weeks.set(start, week)
+        const currency = entry && fiatCurrency(row.type, entry)
+        if (currency) week.currencies.add(currency)
+        if (row.type === 'card') {
+            const name = entry?.extraData?.merchantName?.trim().toLowerCase()
+            if (name) {
+                const visits = merchantDays.get(name) ?? new Set<string>()
+                visits.add(day)
+                merchantDays.set(name, visits)
+            }
+        }
         switch (row.type) {
             case 'peer':
+                counts[row.outgoing ? 'sent' : 'received']++
                 if (row.peer) (row.outgoing ? sentTo : receivedFrom).add(row.peer)
                 break
             case 'card':
             case 'qr':
                 counts[row.type === 'card' ? 'cards' : 'qr']++
                 purchaseDays.add(day)
-                if (row.country) countries.add(row.country)
+                if (row.country) {
+                    countries.add(row.country)
+                    week.countries.add(row.country)
+                }
                 break
             case 'bankIn':
             case 'bankOut':
@@ -180,7 +224,7 @@ export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedPro
 
     for (const entry of dedupeHistoryEntriesByUuid(entries)) {
         const row = classify(entry, viewerId)
-        if (row) record(entry.timestamp, row)
+        if (row) record(entry.timestamp, row, entry)
     }
 
     const peers = new Set([...sentTo, ...receivedFrom])
@@ -194,6 +238,14 @@ export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedPro
     return {
         total,
         months,
+        weeks: [...weeks]
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([start, week]) => ({
+                start,
+                countries: [...week.countries].sort(),
+                dual: week.currencies.has('ARS') && week.currencies.has('USD'),
+            })),
+        repeatVisits: Math.max(0, ...Array.from(merchantDays.values(), (visits) => visits.size)),
         activeDays: days.size,
         purchaseDays: purchaseDays.size,
         countries: [...countries].sort(),

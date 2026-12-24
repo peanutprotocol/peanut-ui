@@ -28,6 +28,57 @@ it('counts only rows inside UTC 2026', () => {
     expect(facts.months[0]).toBe(1)
     expect(facts.months[11]).toBe(1)
     expect(facts.activeDays).toBe(2)
+    expect(facts.weeks?.map((week) => week.start)).toEqual(['2025-12-29', '2026-12-28'])
+})
+
+it('groups activity by UTC Monday and stamps only purchases, once per country per week', () => {
+    const sunday = new Date('2026-03-15T23:59:59Z')
+    const monday = new Date('2026-03-16T00:00:00Z')
+    const usd = { cardLocalCurrency: 'usd', cardLocalAmount: '420', merchantCountry: 'USA' }
+    const facts = forMember(
+        row('ONRAMP', { timestamp: monday, userRole: 'RECIPIENT', currency: { code: 'ARS', amount: '1520' } }),
+        row('CARD_SPEND_CLEAR', { timestamp: sunday, extraData: usd }),
+        row('CARD_SPEND_CLEAR', { extraData: usd }),
+        row('QR_PAY', { currency: { code: 'ars', amount: '1520' } })
+    )
+    expect(facts.weeks).toEqual([
+        { start: '2026-03-09', countries: ['AR', 'US'], dual: true },
+        { start: '2026-03-16', countries: [], dual: false },
+    ])
+})
+
+it('requires explicit fiat amounts in the same week, excluding holds and USD display values', () => {
+    const display = { code: 'USD', amount: '12' }
+    const pesos = row('ONRAMP', { userRole: 'RECIPIENT', currency: { code: 'ARS', amount: '15000' } })
+    const bank = row('OFFRAMP', { extraData: { bridgeFlow: 'OFFRAMP' }, currency: display })
+    const facts = forMember(
+        pesos,
+        row('CRYPTO_DEPOSIT', { userRole: 'RECIPIENT', currency: display }),
+        row('DIRECT_TRANSFER', { currency: display }),
+        row('CARD_SPEND_CLEAR', { currency: display, extraData: { cardLocalCurrency: 'USD', cardLocalAmount: '0' } }),
+        row('CARD_SPEND_AUTH', { status: 'PENDING', extraData: { cardLocalCurrency: 'USD', cardLocalAmount: '20' } }),
+        row('QR_PAY', { currency: display }),
+        row('OFFRAMP', { currency: display })
+    )
+    expect(facts.weeks).toEqual([{ start: '2026-03-09', countries: [], dual: false }])
+    expect(forMember(pesos, bank).weeks).toEqual([{ start: '2026-03-09', countries: [], dual: true }])
+})
+
+it('exposes only the highest distinct-day card count for a named merchant', () => {
+    const visit = (day: number, merchantName: string) =>
+        row('CARD_SPEND_CLEAR', { timestamp: new Date(Date.UTC(2026, 2, day)), extraData: { merchantName } })
+    const facts = forMember(
+        visit(1, 'Corner Coffee'),
+        visit(1, 'Corner Coffee'),
+        visit(2, ' CORNER COFFEE '),
+        visit(3, 'Other shop'),
+        visit(4, ' '),
+        visit(5, ' '),
+        visit(6, ' '),
+        row('CARD_SPEND_CLEAR', { status: 'REFUNDED', extraData: { merchantName: 'Corner Coffee' } })
+    )
+    expect(facts.repeatVisits).toBe(2)
+    expect(JSON.stringify(facts)).not.toMatch(/corner|coffee|other shop/i)
 })
 
 it.each([
@@ -115,6 +166,7 @@ it('counts pot payments once by payment date', () => {
         row('DIRECT_TRANSFER', { recipientAccount: user('ana') })
     )
     expect(facts).toMatchObject({ total: 3, activeDays: 3, peers: 1, mutual: true, purchaseDays: 0 })
+    expect(facts).toMatchObject({ sent: 1, received: 2 })
     expect(facts.months).toEqual([1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1])
 })
 
@@ -193,7 +245,7 @@ it('counts distinct Peanut peers and finds a mutual one', () => {
 
     const back = row('P2P_REQUEST_FULFILL', { userRole: 'RECIPIENT', senderAccount: user('bo') })
     const both = forMember(...rows, back)
-    expect(both).toMatchObject({ peers: 2, mutual: true })
+    expect(both).toMatchObject({ peers: 2, mutual: true, sent: 4, received: 1 })
 })
 
 it('reads invites and badges from the profile', () => {

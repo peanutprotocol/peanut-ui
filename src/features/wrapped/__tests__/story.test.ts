@@ -1,5 +1,5 @@
 import type { WrappedFacts } from '../facts'
-import { identity, isMoment, story } from '../story'
+import { collect, countryOptions, duration, identity, isMoment, story, sticker } from '../story'
 import { quiet } from '../testFixtures'
 
 it.each<[string, Partial<WrappedFacts>]>([
@@ -23,8 +23,16 @@ it.each<[string, Partial<WrappedFacts>]>([
 })
 
 it('never invents friends, stamps or a first purchase', () => {
-    expect(story(quiet)).toEqual(['gift', 'encore', 'flick', 'final'])
-    expect(story({ ...quiet, total: 1, peers: 1 })).toEqual(['gift', 'move', 'flick', 'final'])
+    expect(story(quiet)).toEqual(['gift', 'encore', 'role', 'album', 'toss', 'final', 'awards'])
+    expect(story({ ...quiet, total: 1, peers: 1 })).toEqual([
+        'gift',
+        'move',
+        'role',
+        'album',
+        'toss',
+        'final',
+        'awards',
+    ])
 })
 it('protects the export boundary when several interests overlap', () => {
     const rich = {
@@ -37,6 +45,44 @@ it('protects the export boundary when several interests overlap', () => {
         invited: true,
         joins: 2,
     }
-    expect(story(rich).filter(isMoment)).toEqual(['relay', 'thanks', 'mutual', 'banana', 'crypto', 'mate'])
+    expect(story(rich).filter(isMoment)).toEqual(['crypto', 'mate', 'banana', 'thanks', 'relay', 'mutual', 'coupon'])
     expect(story({ ...quiet, total: 17 })).not.toContain('banana')
+})
+
+it('never loses a sticker on a wrong guess or a skipped game', () => {
+    const slides = story(quiet, 'late')
+    const result = collect(slides, [])
+    expect(result.map((item) => item.src)).toEqual([sticker('encore'), sticker('late')])
+    expect(result.map((item) => item.from)).toEqual(['encore', 'late'])
+    expect(collect(story(quiet), [])).toHaveLength(1)
+    expect(duration('toss')).toBe(0)
+    expect(duration('quiz')).toBe(0)
+})
+it('includes the right answer once even if there were only two countries', () => {
+    for (let i = 2; i < 40; i++) {
+        const options = countryOptions(i)
+        expect(new Set(options).size).toBe(3)
+        expect(options).toContain(i)
+        expect(Math.min(...options)).toBeGreaterThan(0)
+    }
+})
+it('selects evidenced dual weeks and preserves distinct sticker sources under the cap', () => {
+    const countries = ['AR', 'BR', 'US', 'FR', 'ES', 'DE', 'CA', 'JP', 'MX', 'PT', 'CH', 'IS']
+    const weeks = Array.from({ length: 3 }, (_, i) => ({ start: '2026-02-0' + i, countries: ['AR'], dual: true }))
+    const f = { ...quiet, weeks, countries, mutual: true, invited: true, joins: 2, qr: 24, cards: 20, total: 44 }
+    expect(identity(f)).toEqual('dual')
+    expect(story({ ...f, weeks: weeks.slice(0, 2) })).not.toContain('dual')
+    const list = collect(story(f), countries)
+    expect(list.length).toBe(10)
+    expect(new Set(list.map((item) => item.src)).size).toBe(10)
+    expect(list.map((item) => item.from)).toEqual(
+        expect.arrayContaining(['dual', 'mate', 'relay', 'mutual', 'thanks', 'banana'])
+    )
+    expect(list.some((item) => item.src.includes('undefined'))).toBe(false)
+})
+it('requires distinct regular days and enough deposits for onchain copy', () => {
+    expect(story({ ...quiet, repeatVisits: 5, total: 5 })).not.toContain('regular')
+    expect(identity({ ...quiet, repeatVisits: 6, total: 6 })).toBe('regular')
+    expect(story({ ...quiet, cryptoIn: 5, total: 50 })).not.toContain('crypto')
+    expect(identity({ ...quiet, cryptoIn: 12, total: 36 })).toBe('crypto')
 })

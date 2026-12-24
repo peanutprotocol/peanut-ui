@@ -4903,9 +4903,49 @@ export const FIXTURES: Record<string, Fixture> = {
                 entries: Array.from({ length: 36 }, (_, index) => ({
                     ...CARD_SPEND_ENTRY,
                     uuid: `wrapped-${index}`,
-                    timestamp: new Date(Date.UTC(2026, 9 - Math.floor(index / 14), 28 - (index % 14))),
-                    extraData: { ...CARD_SPEND_ENTRY.extraData, merchantCountry: ['AR', 'BR', 'JP', 'IS'][index % 4] },
+                    timestamp: new Date(Date.UTC(2026, 9, 28 - 7 * Math.floor(index / 3) - (index % 3))),
+                    extraData: {
+                        ...CARD_SPEND_ENTRY.extraData,
+                        merchantCountry: ['AR', 'BR', 'JP', 'IS'][Math.floor(index / 9)],
+                        merchantName: `Shop ${index}`,
+                    },
                 })),
+                hasMore: false,
+            },
+        },
+    },
+    'wrapped-pesos': {
+        route: '/home/wrapped',
+        about: 'Wrapped 2026. A regular with 22 weeks of QR payments in pesos and card payments in dollars.',
+        responses: {
+            'GET /users/me': {
+                invitesSent: ['ana', 'dani', 'luz'].map((name) => ({ inviteeId: name, inviteeUsername: name })),
+                invitedBy: 'marce',
+                user: { createdAt: '2026-03-01T00:00:00Z', avatarKey: 'basic.frog', badges: [] },
+            },
+            'GET /users/history': {
+                entries: [
+                    ...Array.from({ length: 22 }, (_, i) => [
+                        {
+                            ...PUBLIC_RECEIPT_QR_PAY_ENTRY,
+                            uuid: `wrapped-qr-${i}`,
+                            timestamp: new Date(Date.UTC(2026, 9, 28 - 7 * i)),
+                        },
+                        {
+                            ...CARD_SPEND_ENTRY,
+                            uuid: `wrapped-card-${i}`,
+                            timestamp: new Date(Date.UTC(2026, 9, 27 - 7 * i)),
+                            extraData: {
+                                ...CARD_SPEND_ENTRY.extraData,
+                                merchantCountry: 'US',
+                                cardLocalCurrency: 'usd',
+                                cardLocalAmount: '450',
+                            },
+                        },
+                    ]).flat(),
+                    PEER_HISTORY_ENTRY('wrapped-sent', '5', 'Lunch', AVATAR_PEERS[0], false),
+                    PEER_HISTORY_ENTRY('wrapped-received', '8', 'Coffee', AVATAR_PEERS[0], true),
+                ],
                 hasMore: false,
             },
         },
