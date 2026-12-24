@@ -1,6 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import Card from '@/components/Global/Card'
 import { twMerge } from '@/utils/tw'
 
 // ponytail: swap to 0_Bruddle/Skeleton once peanut-ui#4805 merges
@@ -35,32 +36,30 @@ export function ZoneSkeletonCover({ covered, children }: { covered: boolean; chi
             {/* nothing to cover while the zone draws no card: the frame
                 would show as a bare 2px line (peer-empty) */}
             {covered && (
-                <div
-                    aria-hidden
-                    data-testid="home-attention-skeleton"
-                    className="absolute inset-0 overflow-hidden rounded-sm border border-border-default bg-background-default peer-empty:hidden"
-                >
-                    {/* the progress head: one body-s line, then the 6px bar */}
-                    <div className="flex flex-col gap-2 p-4">
-                        <span className="flex h-5 items-center">
-                            <span className={twMerge(FILL, 'h-3 w-24')} />
-                        </span>
-                        <span className={twMerge(FILL, 'h-1.5 w-full rounded-full')} />
-                    </div>
-                    {ROWS.map((row) => (
-                        <div key={row} className="flex items-center gap-3 border-t border-border-default p-4">
-                            <span className={twMerge(FILL, 'size-8 shrink-0 rounded-full')} />
-                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                                <span className="flex h-5 items-center">
-                                    <span className={twMerge(FILL, 'h-4 w-36 max-w-full')} />
-                                </span>
-                                <span className="flex h-5 items-center">
-                                    <span className={twMerge(FILL, 'h-3 w-24 max-w-full')} />
-                                </span>
-                            </div>
-                            <span className={twMerge(FILL, 'size-5 shrink-0 rounded-full')} />
+                <div aria-hidden data-testid="home-attention-skeleton" className="absolute inset-0 peer-empty:hidden">
+                    <Card className="h-full overflow-hidden p-0">
+                        {/* the progress head: one body-s line, then the 6px bar */}
+                        <div className="flex flex-col gap-2 p-4">
+                            <span className="flex h-5 items-center">
+                                <span className={twMerge(FILL, 'h-3 w-24')} />
+                            </span>
+                            <span className={twMerge(FILL, 'h-1.5 w-full rounded-full')} />
                         </div>
-                    ))}
+                        {ROWS.map((row) => (
+                            <div key={row} className="flex items-center gap-3 border-t border-border-default p-4">
+                                <span className={twMerge(FILL, 'size-8 shrink-0 rounded-full')} />
+                                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                    <span className="flex h-5 items-center">
+                                        <span className={twMerge(FILL, 'h-4 w-36 max-w-full')} />
+                                    </span>
+                                    <span className="flex h-5 items-center">
+                                        <span className={twMerge(FILL, 'h-3 w-24 max-w-full')} />
+                                    </span>
+                                </div>
+                                <span className={twMerge(FILL, 'size-5 shrink-0 rounded-full')} />
+                            </div>
+                        ))}
+                    </Card>
                 </div>
             )}
         </div>
