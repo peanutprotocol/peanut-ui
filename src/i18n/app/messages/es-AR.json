@@ -1,4 +1,8 @@
 {
+    "wrapped": {
+        "place": "Tocá o lanzá un sticker",
+        "choice": "Elegí un póster"
+    },
     "rateGate": {
         "title": "Tipo de cambio no disponible"
     },

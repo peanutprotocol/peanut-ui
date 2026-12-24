@@ -1,4 +1,5 @@
-import { computeWrappedFacts, historyCoversYear, type WrappedProfile } from '../facts'
+import { computeWrappedFacts, historyCoversYear, YEAR_END, type WrappedProfile } from '../facts'
+import type { ChargeEntry, Payment } from '@/services/services.types'
 import type { HistoryEntry } from '@/utils/history.utils'
 
 const ME = 'user-me'
@@ -93,9 +94,30 @@ describe('computeWrappedFacts', () => {
         expect(computeWrappedFacts([row('CARD_SPEND_CLEAR', overrides as Overrides)], profile()).total).toBe(0)
     })
 
-    it('skips card funding, rewards, reversals, chargebacks and request pots', () => {
+    it('counts a sent link only once claimed, including legacy claim timestamps', () => {
+        const rows = [
+            row('SEND_LINK', { recipientAccount: user('pending') }),
+            row('SEND_LINK', { status: 'CLAIMED', recipientAccount: user('claimed') }),
+            row('SEND_LINK', { claimedAt: '2026-03-11T00:00:00Z', recipientAccount: user('legacy') }),
+            row('SEND_LINK_CLAIM', { userRole: 'RECIPIENT', senderAccount: user('sender') }),
+        ]
+        expect(computeWrappedFacts(rows, profile())).toMatchObject({ total: 3, peers: 3 })
+    })
+
+    it('counts settled card authorizations and skips pending holds', () => {
+        const rows = [
+            row('CARD_SPEND_AUTH', { status: 'PENDING' }),
+            row('CARD_SPEND_AUTH', { status: 'approved' }),
+            row('CARD_SPEND_AUTH', { extraData: { intentStatus: 'AWAITING_SETTLEMENT' } }),
+            row('CARD_SPEND_AUTH', { extraData: { intentStatus: 'COMPLETED' } }),
+        ]
+        expect(computeWrappedFacts(rows, profile())).toMatchObject({ total: 1, cards: 1 })
+    })
+
+    it('skips funding, rewards, reversals, chargebacks and unpaid requests', () => {
         const rows = [
             row('INTERNAL_TRANSFER'),
+            row('QR_PAY', { extraData: { provider: 'PEANUT' } }),
             row('REWARD_PAYOUT', { userRole: 'RECIPIENT' }),
             row('PERK_REWARD', { userRole: 'RECIPIENT' }),
             row('CARD_AUTH_REVERSAL'),
@@ -104,6 +126,54 @@ describe('computeWrappedFacts', () => {
             row('P2P_REQUEST_FULFILL', { isRequestLink: true, extraData: { isRequestPotRollup: true } }),
         ]
         expect(computeWrappedFacts(rows, profile()).total).toBe(0)
+    })
+
+    it('counts each paid request charge once across repeated pot rows, on the payment date', () => {
+        const charge = (
+            uuid: string,
+            createdAt: string,
+            userId: string | null,
+            status: Payment['status'] = 'SUCCESSFUL'
+        ) =>
+            ({
+                uuid,
+                status: 'COMPLETED',
+                payments: [
+                    {
+                        status,
+                        createdAt,
+                        payerAccount: { userId, identifier: 'payer', type: 'WALLET_SMART', user: null },
+                    } as Payment,
+                ],
+            }) as ChargeEntry
+        const pot = (charges: ChargeEntry[]) =>
+            row('P2P_REQUEST_FULFILL', {
+                uuid: 'same-request',
+                timestamp: new Date('2027-01-02T00:00:00Z'),
+                userRole: 'RECIPIENT',
+                status: 'OPEN',
+                isRequestLink: true,
+                extraData: { isRequestPotRollup: true },
+                charges,
+            })
+        const first = charge('one', '2026-01-01T00:00:00Z', 'ana')
+        const second = charge('two', '2026-12-31T23:59:59Z', null)
+        const facts = computeWrappedFacts(
+            [
+                pot([second, charge('late', '2027-01-01T00:00:00Z', 'bo')]),
+                pot([
+                    second,
+                    first,
+                    charge('failed', '2026-02-01T00:00:00Z', 'bo', 'FAILED'),
+                    charge('self', '2026-02-01T00:00:00Z', ME),
+                    { ...first, uuid: 'refunded', status: 'REFUNDED' },
+                ]),
+                row('DIRECT_TRANSFER', { recipientAccount: user('ana') }),
+            ],
+            profile()
+        )
+        expect(facts).toMatchObject({ total: 3, activeDays: 3, peers: 1, mutual: true, purchaseDays: 0 })
+        expect(facts.months).toEqual([1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1])
     })
 
     it('skips the onboarding test transaction and money between own accounts', () => {
@@ -241,18 +311,26 @@ describe('computeWrappedFacts', () => {
             profile(
                 { invitedBy: 'kush', invitesSent, user: { badges } as WrappedProfile['user'] },
                 '2026-02-01T00:00:00Z'
-            )
+            ),
+            YEAR_END - 1
         )
         expect(newcomer).toMatchObject({ invited: true, joins: 1, badges: 1, joinedThisYear: true })
 
         // an older account's invitees carry no join date, so the 2026 count stays unknown
-        const veteran = computeWrappedFacts([], profile({ invitesSent }))
+        const veteran = computeWrappedFacts([], profile({ invitesSent }), YEAR_END - 1)
         expect(veteran).toMatchObject({ invited: false, joins: 0, joinedThisYear: false })
+    })
+
+    it('cannot attribute undated joins to 2026 after the year ends', () => {
+        const inviter = profile({ invitesSent: [{ inviteeId: 'a', inviteeUsername: 'ana' }] }, '2026-02-01')
+        expect(computeWrappedFacts([], inviter, YEAR_END - 1).joins).toBe(1)
+        expect(computeWrappedFacts([], inviter, YEAR_END).joins).toBe(0)
     })
 })
 
 describe('historyCoversYear', () => {
-    const page = (entries: HistoryEntry[], hasMore = true) => ({ entries, hasMore })
+    const uuid = '11111111-1111-4111-8111-111111111111'
+    const page = (entries: HistoryEntry[], hasMore = true, cursor?: string) => ({ entries, hasMore, cursor })
 
     it('needs at least one page', () => {
         expect(historyCoversYear([])).toBe(false)
@@ -262,11 +340,24 @@ describe('historyCoversYear', () => {
         expect(historyCoversYear([page([row('QR_PAY')], false)])).toBe(true)
     })
 
-    it('is covered once a row reaches before 2026', () => {
-        expect(historyCoversYear([page([row('QR_PAY')])])).toBe(false)
-        expect(
-            historyCoversYear([page([row('QR_PAY')]), page([row('QR_PAY', { timestamp: new Date('2025-12-30') })])])
-        ).toBe(true)
+    it('uses the cursor even when the visible rows already include a 2025 perk', () => {
+        const old = row('PERK_REWARD', { timestamp: new Date('2025-12-30') })
+        const boundary = page([old], true, `2026-01-01T00:00:00.000Z::${uuid}`)
+        expect(historyCoversYear([boundary])).toBe(false)
+        expect(historyCoversYear([boundary, page([], true, `2025-12-31T23:59:59.999Z::${uuid}`)])).toBe(true)
+    })
+
+    it.each([undefined, 'opaque', '2025-01-01', '2025-12-01T00:00:00.000Z::invalid', `bad::${uuid}`])(
+        'cannot prove coverage with cursor %s',
+        (cursor) => {
+            const old = row('QR_PAY', { timestamp: new Date('2025-12-01') })
+            expect(historyCoversYear([page([old], true, cursor)])).toBe(false)
+        }
+    )
+
+    it('rejects a stalled cursor even if it looks old', () => {
+        const repeated = page([], true, `2025-12-31T23:59:59.999Z::${uuid}`)
+        expect(historyCoversYear([repeated, repeated])).toBe(false)
     })
 
     it('ignores open request links, which repeat on every page whatever their age', () => {

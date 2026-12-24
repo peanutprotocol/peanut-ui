@@ -31,6 +31,7 @@ export type HistoryResponse = {
 
 // Hook options
 type UseTransactionHistoryOptions = {
+    cacheScope?: string
     mode?: 'infinite' | 'latest'
     limit?: number
     enabled?: boolean
@@ -242,6 +243,7 @@ export function useTransactionHistory(options: {
 
 export function useTransactionHistory(options: {
     mode?: 'infinite'
+    cacheScope?: string
     limit?: number
     enabled?: boolean
 }): InfiniteHistoryResult
@@ -253,6 +255,7 @@ export function useTransactionHistory(options: {
  */
 export function useTransactionHistory({
     mode = 'infinite',
+    cacheScope,
     limit,
     enabled = true,
     username,
@@ -352,7 +355,8 @@ export function useTransactionHistory({
 
     // Infinite scrolling (main history page).
     const infiniteQuery = useInfiniteQuery({
-        queryKey: [TRANSACTIONS, 'infinite', { limit: infiniteLimit }],
+        // A year recap can read many pages. Keep them out of the scrolling feed and scope them to its viewer.
+        queryKey: [TRANSACTIONS, 'infinite', { limit: infiniteLimit, cacheScope }],
         queryFn: ({ pageParam, signal }) => fetchHistory({ cursor: pageParam, limit: infiniteLimit, signal }),
         initialPageParam: undefined as string | undefined,
         getNextPageParam: (lastPage, _allPages, lastPageParam) => {

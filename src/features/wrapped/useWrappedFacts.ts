@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo } from 'react'
+import { eligibleForWrapped } from './season'
 import { useAuth } from '@/context/authContext'
 import { useTransactionHistory } from '@/hooks/useTransactionHistory'
 import { computeWrappedFacts, historyCoversYear, type WrappedFacts } from '@/features/wrapped/facts'
@@ -14,18 +15,22 @@ export const MAX_WRAPPED_PAGES = 60
  */
 export function useWrappedFacts(): { facts: WrappedFacts | null; loading: boolean; error: boolean; retry: () => void } {
     const { user, isFetchingUser, fetchUser } = useAuth()
-    const history = useTransactionHistory({ mode: 'infinite', enabled: !!user })
+    const history = useTransactionHistory({
+        mode: 'infinite',
+        enabled: eligibleForWrapped(user?.user.createdAt),
+        cacheScope: `wrapped-2026-${user?.user.userId}`,
+    })
     const { data, hasNextPage, isFetching, isError, fetchNextPage, refetch } = history
     const pages = data?.pages
     const loaded = pages?.length ?? 0
-    // an unmoved cursor ends the feed too (getNextPageParam returns no next page)
-    const covered = !!pages && (historyCoversYear(pages) || !hasNextPage)
-    const truncated = !covered && loaded >= MAX_WRAPPED_PAGES
+    // A stalled cursor and a genuine end of history both stop pagination. Only the latter proves coverage.
+    const covered = !!pages && historyCoversYear(pages)
+    const truncated = !covered && loaded > 0 && (!hasNextPage || loaded >= MAX_WRAPPED_PAGES)
 
     useEffect(() => {
-        if (!pages || covered || truncated || isFetching || isError) return
+        if (!user || !pages || covered || truncated || isFetching || isError) return
         void fetchNextPage()
-    }, [pages, covered, truncated, isFetching, isError, fetchNextPage])
+    }, [user, pages, covered, truncated, isFetching, isError, fetchNextPage])
 
     const facts = useMemo(
         () =>

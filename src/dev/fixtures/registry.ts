@@ -4890,6 +4890,38 @@ export const FIXTURES: Record<string, Fixture> = {
             expectSelector: '[data-testid="points-explainer"]',
         },
     },
+    'wrapped-passport': {
+        route: '/home/wrapped',
+        about: 'Wrapped 2026. Open the gift, compare the payment stamps and export the private preview.',
+        responses: {
+            'GET /users/me': {
+                invitesSent: [],
+                invitedBy: null,
+                user: { createdAt: '2026-03-01T00:00:00Z', avatarKey: 'basic.frog' },
+            },
+            'GET /users/history': {
+                entries: Array.from({ length: 36 }, (_, index) => ({
+                    ...CARD_SPEND_ENTRY,
+                    uuid: `wrapped-${index}`,
+                    timestamp: new Date(Date.UTC(2026, 9 - Math.floor(index / 14), 28 - (index % 14))),
+                    extraData: { ...CARD_SPEND_ENTRY.extraData, merchantCountry: ['AR', 'BR', 'JP', 'IS'][index % 4] },
+                })),
+                hasMore: false,
+            },
+        },
+    },
+    'wrapped-quiet': {
+        route: '/home/wrapped',
+        about: 'Wrapped for a new account without purchases, invitations or badges.',
+        responses: {
+            'GET /users/me': {
+                invitesSent: [],
+                invitedBy: null,
+                user: { createdAt: '2026-09-10T00:00:00Z', badges: [] },
+            },
+            'GET /users/history': { entries: [], hasMore: false },
+        },
+    },
     history: { route: '/history', about: 'Activity list, four entries, both directions.' },
     'add-money': {
         route: '/add-money?method=bank',
