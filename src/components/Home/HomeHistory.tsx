@@ -310,12 +310,27 @@ const HomeHistory = ({
         return m
     }, [combinedEntries])
 
+    const activityHeader = !isViewingOwnHistory ? (
+        <h2 className="text-heading-card text-foreground-primary">{t('latestTransactions')}</h2>
+    ) : (
+        <Link href="/history" className="flex items-center justify-between" onClick={() => triggerHaptic()}>
+            <h2 className="text-heading-card text-foreground-primary">{t('activity')}</h2>
+            <span className="flex size-10 items-center justify-center">
+                <Icon name="chevron-right" size={20} className="text-foreground-primary" />
+            </span>
+        </Link>
+    )
+
     // show loading state
     if (isLoading) {
+        // the loaded header and spacing, so the rows do not drop when data lands; the link works before it does
         return (
-            <Section title={t('activity')}>
+            <div
+                className={twMerge('mx-auto space-y-3 w-full md:space-y-3 md:max-w-2xl', isLoggedIn ? 'pb-4' : 'pb-0')}
+            >
+                {activityHeader}
                 <SkeletonList count={5} body trailing />
-            </Section>
+            </div>
         )
     }
 
@@ -424,16 +439,7 @@ const HomeHistory = ({
                     </div>
                 </>
             )}
-            {!isViewingOwnHistory ? (
-                <h2 className="text-heading-card text-foreground-primary">{t('latestTransactions')}</h2>
-            ) : (
-                <Link href="/history" className="flex items-center justify-between" onClick={() => triggerHaptic()}>
-                    <h2 className="text-heading-card text-foreground-primary">{t('activity')}</h2>
-                    <span className="flex size-10 items-center justify-center">
-                        <Icon name="chevron-right" size={20} className="text-foreground-primary" />
-                    </span>
-                </Link>
-            )}
+            {activityHeader}
             {/* container for the transaction cards */}
             <div className="h-full w-full">
                 {/* map over the latest entries and render transactioncard */}
