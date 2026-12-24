@@ -68,6 +68,7 @@ function getLoadedThroughMs(pages: HistoryResponse[] | undefined): number {
 const HistoryPage = () => {
     const t = useTranslations('history')
     const tCommon = useTranslations('common')
+    const tStatements = useTranslations('statements')
     const format = useFormatter()
     const { user } = useAuth()
     const queryClient = useQueryClient()
@@ -315,7 +316,7 @@ const HistoryPage = () => {
                         variant="ghost"
                         href="/profile/statements"
                         className={NAV_CIRCLE_BUTTON_CLASSES}
-                        aria-label={t('exportStatement')}
+                        aria-label={tStatements('title')}
                         data-testid="history-export"
                     >
                         <Icon name="download" size={20} />

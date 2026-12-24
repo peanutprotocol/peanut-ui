@@ -76,7 +76,7 @@ import HistoryPage from '../page'
 describe('HistoryPage export button', () => {
     it('links the header export button to the statements page', () => {
         render(<HistoryPage />)
-        const link = screen.getByRole('link', { name: 'history.exportStatement' })
+        const link = screen.getByRole('link', { name: 'statements.title' })
         expect(link).toHaveAttribute('href', '/profile/statements')
     })
 })

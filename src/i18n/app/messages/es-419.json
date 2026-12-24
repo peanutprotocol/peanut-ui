@@ -3180,8 +3180,7 @@
         "empty": "Aún no hay transacciones",
         "loadingMore": "Cargando más...",
         "today": "Hoy",
-        "yesterday": "Ayer",
-        "exportStatement": "Exportar estado de cuenta"
+        "yesterday": "Ayer"
     },
     "statements": {
         "title": "Estados de cuenta",

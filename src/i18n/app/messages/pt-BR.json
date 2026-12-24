@@ -3180,8 +3180,7 @@
         "empty": "Nenhuma transação ainda",
         "loadingMore": "Carregando mais...",
         "today": "Hoje",
-        "yesterday": "Ontem",
-        "exportStatement": "Exportar extrato"
+        "yesterday": "Ontem"
     },
     "statements": {
         "title": "Extratos",

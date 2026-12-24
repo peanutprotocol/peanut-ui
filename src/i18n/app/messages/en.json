@@ -3180,8 +3180,7 @@
         "empty": "No transactions yet",
         "loadingMore": "Loading more...",
         "today": "Today",
-        "yesterday": "Yesterday",
-        "exportStatement": "Export statement"
+        "yesterday": "Yesterday"
     },
     "statements": {
         "title": "Statements",

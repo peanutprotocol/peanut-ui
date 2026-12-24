@@ -3180,8 +3180,7 @@
         "empty": "暂无交易",
         "loadingMore": "正在加载更多...",
         "today": "今天",
-        "yesterday": "昨天",
-        "exportStatement": "导出账单"
+        "yesterday": "昨天"
     },
     "statements": {
         "title": "账单",
