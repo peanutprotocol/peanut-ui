@@ -116,6 +116,17 @@ it('ignores cached history while authentication is pending', () => {
     expect(fetchNextPage).not.toHaveBeenCalled()
 })
 
+it('settles without paging or retrying for a member who joined in 2027', () => {
+    mockAuth = { user: profile({}, '2027-01-01T00:00:00Z'), isFetchingUser: false }
+    setHistory([page([december])])
+    const { result } = renderHook(useWrappedFacts)
+    expect(result.current).toMatchObject({ ineligible: true, facts: null, loading: false, error: false })
+    result.current.retry()
+    expect(fetchNextPage).not.toHaveBeenCalled()
+    expect(refetch).not.toHaveBeenCalled()
+    expect(mockFetchUser).not.toHaveBeenCalled()
+})
+
 it('retries a missing profile after loading', () => {
     mockAuth = { user: null, isFetchingUser: true }
     setHistory(undefined)

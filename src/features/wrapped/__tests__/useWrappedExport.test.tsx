@@ -134,6 +134,26 @@ it('ignores stale renders', async () => {
     expect(shared.size).toBe('current'.length)
 })
 
+it('rejects saved callbacks after editing the preview, including a return to the same design', async () => {
+    const { result, rerender } = await ready()
+    const original = result.current
+    for (const posterKey of ['es', 'en']) {
+        rerender({ posterKey })
+        expect(result.current).toMatchObject({ busy: true, status: 'idle' })
+        act(() => original.share())
+        await settled(result)
+        act(() => {
+            original.share()
+            original.save()
+        })
+        expect(share).not.toHaveBeenCalled()
+        expect(mockDownload).not.toHaveBeenCalled()
+    }
+    act(() => result.current.share())
+    expect(share).toHaveBeenCalledTimes(1)
+    await settled(result)
+})
+
 it('ignores stale render failures', async () => {
     const stale = deferred<Blob | null>()
     mockToBlob.mockReturnValueOnce(stale.promise)

@@ -12,11 +12,12 @@ export const MAX_WRAPPED_PAGES = 60
 export function useWrappedFacts() {
     const { user, isFetchingUser, fetchUser } = useAuth()
     const id = user?.user.userId
+    const ineligible = !!user && !eligibleForWrapped(user.user.createdAt)
     const [snapshot, setSnapshot] = useState<{ id: string; facts: WrappedFacts } | null>(null)
-    const facts = snapshot && snapshot.id === id ? snapshot.facts : null
+    const facts = !ineligible && snapshot && snapshot.id === id ? snapshot.facts : null
     const history = useTransactionHistory({
         mode: 'infinite',
-        enabled: !facts && eligibleForWrapped(user?.user.createdAt),
+        enabled: !!user && !ineligible && !facts,
         cacheScope: `wrapped-2026-${user?.user.userId}`,
     })
     const { data, hasNextPage, isFetching, isError, fetchNextPage, refetch } = history
@@ -27,7 +28,7 @@ export function useWrappedFacts() {
     const truncated = !covered && loaded > 0 && (!hasNextPage || loaded >= MAX_WRAPPED_PAGES)
 
     useEffect(() => {
-        if (facts || !user || !pages || truncated || isFetching || isError) return
+        if (facts || !user || ineligible || !pages || truncated || isFetching || isError) return
         if (!covered) {
             void fetchNextPage()
             return
@@ -40,15 +41,16 @@ export function useWrappedFacts() {
                 user
             ),
         })
-    }, [facts, user, pages, covered, truncated, isFetching, isError, fetchNextPage])
+    }, [facts, user, ineligible, pages, covered, truncated, isFetching, isError, fetchNextPage])
 
     const noUser = !user && !isFetchingUser
-    const error = !facts && (noUser || truncated || isError)
+    const error = !ineligible && !facts && (noUser || truncated || isError)
     const retry = () => {
+        if (ineligible) return
         if (noUser) void fetchUser()
         else if (pages && !covered && !truncated) void fetchNextPage()
         else void refetch()
     }
 
-    return { facts, loading: !facts && !error, error, retry }
+    return { facts, ineligible, loading: !ineligible && !facts && !error, error, retry }
 }

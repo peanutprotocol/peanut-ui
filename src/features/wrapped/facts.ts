@@ -39,7 +39,14 @@ export type WrappedProfile = Pick<IUserProfile, 'invitedBy' | 'invitesSent'> & {
 export const YEAR_START = Date.UTC(2026, 0, 1)
 export const YEAR_END = Date.UTC(2027, 0, 1)
 
-const COMPLETED = new Set<string>(['COMPLETED', 'completed', 'CLAIMED', 'PAYMENT_PROCESSED', 'approved'])
+const COMPLETED = new Set<string>([
+    'COMPLETED',
+    'completed',
+    'CLAIMED',
+    'PAYMENT_PROCESSED',
+    'payment_processed',
+    'approved',
+])
 
 /** The requester sees the individual payments inside the request's rollup instead. */
 const PEER_KINDS = new Set(['DIRECT_TRANSFER', 'P2P_SEND', 'P2P_REQUEST_FULFILL', 'SEND_LINK', 'SEND_LINK_CLAIM'])
