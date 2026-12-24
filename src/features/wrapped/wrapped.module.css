@@ -28,7 +28,7 @@
 }
 .stage[data-tone='sky'],
 .poster[data-tone='sky'] {
-    background: var(--color-blue-300);
+    background: var(--color-background-marketing-sky);
 }
 .stage[data-tone='mint'],
 .poster[data-tone='mint'] {
@@ -36,15 +36,15 @@
 }
 .stage[data-tone='gold'],
 .poster[data-tone='gold'] {
-    background: var(--color-yellow-500);
+    background: var(--color-background-accent-yellow);
 }
 .stage[data-tone='pink'],
 .poster[data-tone='pink'] {
-    background: var(--color-pink-200);
+    background: var(--color-avatar-pink);
 }
 .stage[data-tone='lilac'],
 .poster[data-tone='lilac'] {
-    background: var(--color-purple-200);
+    background: var(--color-background-badge-accent);
 }
 .segments,
 .actions,
@@ -60,12 +60,12 @@
     gap: 3px;
 }
 .segments span {
-    background: var(--color-white);
+    background: var(--color-background-default);
     height: 3px;
     flex: 1;
 }
 .segments span[data-active='true'] {
-    background: var(--color-black);
+    background: var(--color-foreground-over-color-primary);
 }
 .mark {
     gap: 6px;
@@ -191,11 +191,11 @@
     aspect-ratio: 1;
     border: 1px solid var(--color-border-default);
     border-radius: 100%;
-    background: var(--color-white);
+    background: var(--color-background-default);
     padding: 3px;
 }
 .tray button[aria-pressed='true'] {
-    background: var(--color-pink-500);
+    background: var(--color-background-brand);
     box-shadow: 2px 2px var(--color-border-default);
 }
 .tray img {
@@ -219,13 +219,13 @@
 }
 .bars span {
     flex: 1;
-    background: var(--color-white);
+    background: var(--color-background-default);
     border: 1px solid currentColor;
     border-radius: 4px 4px 0 0;
     transform-origin: bottom;
 }
 .bars span[data-peak='true'] {
-    background: var(--color-pink-500);
+    background: var(--color-background-brand);
     box-shadow: 2px -2px currentColor;
 }
 .stamps,
@@ -298,15 +298,15 @@
     .scene .corner0,
     .scene .corner1,
     .scene .corner2,
-    .stamps img,
+    .scene .stamps img,
     .bananas img {
         animation: land 0.49s cubic-bezier(0.15, 0.83, 0.31, 1.3) backwards;
     }
-    .stamps div:nth-child(2n) img,
+    .scene .stamps div:nth-child(2n) img,
     .bananas img:nth-child(2n) {
         animation-delay: 0.15s;
     }
-    .stamps div:nth-child(3n) img,
+    .scene .stamps div:nth-child(3n) img,
     .bananas img:nth-child(3n) {
         animation-delay: 0.29s;
     }
@@ -397,4 +397,13 @@
 }
 .poster .stamps[data-dense='true'] img {
     max-height: 12cqw;
+}
+
+@container (max-width: 306px) {
+    .preview .actions {
+        gap: 6px;
+    }
+    .preview .actions > button:last-child {
+        padding-inline: 8px;
+    }
 }

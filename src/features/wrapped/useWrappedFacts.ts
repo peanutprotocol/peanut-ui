@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { eligibleForWrapped } from './season'
 import { useAuth } from '@/context/authContext'
 import { useTransactionHistory } from '@/hooks/useTransactionHistory'
@@ -10,44 +10,48 @@ import { computeWrappedFacts, historyCoversYear, type WrappedFacts } from '@/fea
 export const MAX_WRAPPED_PAGES = 60
 
 /**
- * The signed-in user's 2026 recap. Starts reading history when the screen mounts and follows the cursor back
- * to 2026-01-01. Facts stay null until the year is fully read, so a partial read never shows as a total.
+ * The signed-in user's 2026 recap. Starts reading history when the screen mounts and follows the cursor
+ * until the feed ends. Facts stay null until the year is fully read, so a partial read never shows as a total.
  */
 export function useWrappedFacts(): { facts: WrappedFacts | null; loading: boolean; error: boolean; retry: () => void } {
     const { user, isFetchingUser, fetchUser } = useAuth()
+    const id = user?.user.userId
+    const [snapshot, setSnapshot] = useState<{ id: string; facts: WrappedFacts } | null>(null)
+    const facts = snapshot && snapshot.id === id ? snapshot.facts : null
     const history = useTransactionHistory({
         mode: 'infinite',
-        enabled: eligibleForWrapped(user?.user.createdAt),
+        enabled: !facts && eligibleForWrapped(user?.user.createdAt),
         cacheScope: `wrapped-2026-${user?.user.userId}`,
     })
     const { data, hasNextPage, isFetching, isError, fetchNextPage, refetch } = history
-    const pages = data?.pages
+    const pages = history.isFetchedAfterMount ? data?.pages : undefined
     const loaded = pages?.length ?? 0
     // A stalled cursor and a genuine end of history both stop pagination. Only the latter proves coverage.
     const covered = !!pages && historyCoversYear(pages)
     const truncated = !covered && loaded > 0 && (!hasNextPage || loaded >= MAX_WRAPPED_PAGES)
 
     useEffect(() => {
-        if (!user || !pages || covered || truncated || isFetching || isError) return
-        void fetchNextPage()
-    }, [user, pages, covered, truncated, isFetching, isError, fetchNextPage])
-
-    const facts = useMemo(
-        () =>
-            user && pages && covered
-                ? computeWrappedFacts(
-                      pages.flatMap((page) => page.entries),
-                      user
-                  )
-                : null,
-        [user, pages, covered]
-    )
+        if (facts || !user || !pages || truncated || isFetching || isError) return
+        if (!covered) {
+            void fetchNextPage()
+            return
+        }
+        // Capture the first complete, fresh result once. A cache hit or background retry must
+        // never change the order of the slides during playback.
+        setSnapshot({
+            id: user.user.userId,
+            facts: computeWrappedFacts(
+                pages.flatMap((page) => page.entries),
+                user
+            ),
+        })
+    }, [facts, user, pages, covered, truncated, isFetching, isError, fetchNextPage])
 
     const noUser = !user && !isFetchingUser
     const error = !facts && (noUser || truncated || isError)
     const retry = () => {
         if (noUser) void fetchUser()
-        else if (data && !truncated) void fetchNextPage()
+        else if (pages && !covered && !truncated) void fetchNextPage()
         else void refetch()
     }
 

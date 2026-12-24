@@ -55,7 +55,7 @@ export function Wrapped() {
             </div>
         )
     const avatar = avatarSrc(user.user.avatarKey)
-    return <Story key={user.user.userId} initial={facts} avatar={avatar} exit={exit} />
+    return <Story key={user.user.userId} facts={facts} avatar={avatar} exit={exit} />
 }
 
 function dateRange(locale: string) {
@@ -63,12 +63,10 @@ function dateRange(locale: string) {
     return { start: format.format(YEAR_START), end: format.format(Math.min(Date.now(), YEAR_END - 1)) }
 }
 
-function Story({ initial, avatar, exit }: { initial: WrappedFacts; avatar: string | null; exit: () => void }) {
+function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | null; exit: () => void }) {
     const t = useTranslations('wrapped')
     const locale = useLocale()
     const { triggerHaptic } = useAppHaptic()
-    // Freeze a single run, including its order, across background refetches.
-    const [facts] = useState(initial)
     const [range] = useState(() => dateRange(locale))
     const slides = story(facts)
     const primary = identity(facts)

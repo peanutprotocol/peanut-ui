@@ -68,6 +68,7 @@ export function PosterScreen({ moment, countries, decals, tone, changeColor, clo
                                 }}
                                 aria-label={t('save')}
                                 icon="download"
+                                shape={file.canShare ? 'square' : 'default'}
                                 variant={file.canShare ? 'secondary' : 'primary'}
                             >
                                 {!file.canShare && t('save')}

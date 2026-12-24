@@ -43,6 +43,7 @@ function setHistory(pages: ReturnType<typeof page>[] | undefined, extra: Record<
     mockHistory = {
         data: pages && { pages, pageParams: [] },
         hasNextPage: !!pages?.[pages.length - 1]?.hasMore,
+        isFetchedAfterMount: true,
         isFetching: false,
         isError: false,
         fetchNextPage,
@@ -63,9 +64,15 @@ it('follows the cursor until the year is covered, without showing a partial tota
     expect(result.current).toMatchObject({ facts: null, loading: true, error: false })
     expect(fetchNextPage).toHaveBeenCalledTimes(1)
 
-    setHistory([first, page([qr('2026-01-01T00:00:00Z')], true, '2025-12-31T23:59:59.999Z')])
+    const december = page([], true, '2025-12-31T23:59:59.999Z')
+    setHistory([first, december])
     rerender()
-    expect(fetchNextPage).toHaveBeenCalledTimes(1)
+    expect(result.current.facts).toBeNull()
+    expect(fetchNextPage).toHaveBeenCalledTimes(2)
+    const late = { ...qr('2026-01-02T00:00:00Z'), createdAt: new Date('2025-12-30') }
+    setHistory([first, december, page([late], false)])
+    rerender()
+    expect(fetchNextPage).toHaveBeenCalledTimes(2)
     expect(result.current.loading).toBe(false)
     expect(result.current.facts).toMatchObject({ total: 2, qr: 2 })
 })
@@ -135,4 +142,17 @@ it('waits for the profile, then fails and refetches it when there is no user', (
     expect(result.current.error).toBe(true)
     result.current.retry()
     expect(mockFetchUser).toHaveBeenCalledTimes(1)
+})
+
+it('waits for the opening refresh, then keeps that snapshot while playing', () => {
+    const old = qr('2026-05-01')
+    setHistory([page([old], false)], { isFetching: true, isFetchedAfterMount: false })
+    const { result, rerender } = renderHook(() => useWrappedFacts())
+    expect(result.current.facts).toBeNull()
+    setHistory([page([qr('2026-12-24'), old], false)])
+    rerender()
+    expect(result.current.facts?.total).toBe(2)
+    setHistory([page([old], false)], { isFetching: true })
+    rerender()
+    expect(result.current.facts?.total).toBe(2)
 })

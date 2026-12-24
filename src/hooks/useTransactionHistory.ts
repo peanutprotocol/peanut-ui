@@ -374,8 +374,9 @@ export function useTransactionHistory({
             return lastPage.cursor
         },
         enabled: mode === 'infinite' && enabled,
-        staleTime: 30 * 1000,
-        gcTime: 5 * 60 * 1000,
+        // A scoped recap freezes a single run. Start fresh on re-entry and release the extra pages on exit.
+        staleTime: cacheScope ? 0 : 30 * 1000,
+        gcTime: cacheScope ? 0 : 5 * 60 * 1000,
     })
 
     return mode === 'latest' ? latestQuery : infiniteQuery

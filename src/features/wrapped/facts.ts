@@ -1,6 +1,5 @@
 import { addressCountryAlpha2 } from '@/components/AddWithdraw/bank-corridors'
 import type { IUserProfile } from '@/interfaces/interfaces'
-import { isUuid } from '@/utils/general.utils'
 import {
     dedupeHistoryEntriesByUuid,
     EHistoryUserRole,
@@ -213,22 +212,15 @@ export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedPro
         joins,
         // the api sends invitedBy only for a personal invite, never for a system code
         invited: !!profile.invitedBy,
-        badges: (profile.user.badges ?? []).filter((b) => b.isVisible !== false && b.code !== BETA_BADGE).length,
+        badges: (profile.user.badges ?? []).filter(
+            (b) => b.isVisible !== false && b.code !== BETA_BADGE && inYear(b.earnedAt)
+        ).length,
         joinedThisYear,
     }
 }
 
-/**
- * A page can show a 2025 perk alongside unread 2026 intents. The API cursor takes the newest unread
- * boundary across all sources. An unrecognized cursor cannot prove coverage, so keep paging.
- */
-export function historyCoversYear(pages: { entries: HistoryEntry[]; hasMore: boolean; cursor?: string }[]): boolean {
-    const last = pages.at(-1)
-    if (!last) return false
-    if (!last.hasMore) return true
-    if (!last.cursor || last.cursor === pages.at(-2)?.cursor) return false
-    const [stamp, uuid, ...rest] = last.cursor.split('::')
-    if (!uuid || !isUuid(uuid) || rest.length) return false
-    const time = timeOf(stamp)
-    return time < YEAR_START && new Date(time).toISOString() === stamp
+// The cursor is based on creation time. A transfer created in December 2025 might have
+// completed in January 2026. Only the end of the feed proves coverage of completion dates.
+export function historyCoversYear(pages: { hasMore: boolean }[]): boolean {
+    return pages.at(-1)?.hasMore === false
 }

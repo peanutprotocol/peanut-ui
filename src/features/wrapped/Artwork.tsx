@@ -9,7 +9,7 @@ export function Mark() {
     const t = useTranslations('wrapped')
     return (
         <div className={styles.mark}>
-            <Image src={WORDMARK} alt="Peanut" width={86} height={26} unoptimized /> {t('entry')}
+            <Image src={WORDMARK} alt="Peanut" width={86} height={26} loading="eager" unoptimized /> {t('entry')}
         </div>
     )
 }

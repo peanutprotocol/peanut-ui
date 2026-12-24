@@ -306,6 +306,18 @@ describe('computeWrappedFacts', () => {
             { inviteeId: 'a', inviteeUsername: 'ana' },
             { inviteeId: 'b', inviteeUsername: '' },
         ]
+        const edgeGrants = [
+            '2025-12-31T23:59:59Z',
+            '2026-01-01T00:00:00Z',
+            '2026-12-31T23:59:59Z',
+            '2027-01-01T00:00:00Z',
+        ].map((earnedAt, i) => ({ ...badges[1], code: 'badge-' + i, earnedAt }))
+        const member = profile()
+        member.user.badges = edgeGrants
+        expect(computeWrappedFacts([], member).badges).toBe(2)
+        member.user.badges = [edgeGrants[0], edgeGrants[3]]
+        expect(computeWrappedFacts([], member).badges).toBe(0)
+
         const newcomer = computeWrappedFacts(
             [],
             profile(
@@ -340,11 +352,11 @@ describe('historyCoversYear', () => {
         expect(historyCoversYear([page([row('QR_PAY')], false)])).toBe(true)
     })
 
-    it('uses the cursor even when the visible rows already include a 2025 perk', () => {
+    it('continues past pre-2026 cursors because completion dates can be later', () => {
         const old = row('PERK_REWARD', { timestamp: new Date('2025-12-30') })
         const boundary = page([old], true, `2026-01-01T00:00:00.000Z::${uuid}`)
         expect(historyCoversYear([boundary])).toBe(false)
-        expect(historyCoversYear([boundary, page([], true, `2025-12-31T23:59:59.999Z::${uuid}`)])).toBe(true)
+        expect(historyCoversYear([boundary, page([], true, `2025-12-31T23:59:59.999Z::${uuid}`)])).toBe(false)
     })
 
     it.each([undefined, 'opaque', '2025-01-01', '2025-12-01T00:00:00.000Z::invalid', `bad::${uuid}`])(
