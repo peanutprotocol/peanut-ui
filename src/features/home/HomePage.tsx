@@ -26,6 +26,7 @@ export function HomePage() {
         isPageLoading,
         address,
         username,
+        showWrapped,
         isActivated,
         isIdentityVerified,
         isOnboardingComplete,
@@ -57,7 +58,7 @@ export function HomePage() {
     return (
         <PageContainer>
             <div className="flex h-full w-full flex-col gap-6">
-                <HomeTopNav showRewards={isActivated} />
+                <HomeTopNav showRewards={isActivated} showWrapped={showWrapped} />
                 <BalanceSection
                     addMoneyEntry={addMoney.entry}
                     isVerified={isIdentityVerified}

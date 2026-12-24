@@ -1,4 +1,23 @@
 {
+    "wrapped": {
+        "unwrap": "Mantené para agitar",
+        "place": "Tocá o lanzá un sticker",
+        "choice": "Elegí un póster",
+        "toss": "Lanzá a Peanut",
+        "aim": "Lanzá a Peanut hacia los stickers",
+        "tapTargets": "Tocá los stickers",
+        "makePoster": "Armar póster",
+        "swap": "Deslizá para cambiar de lugar",
+        "avatar": "Elegí un avatar",
+        "challenge": "¿Cuántos creés?",
+        "receipt": "Tu ticket",
+        "print": "Tirá hacia abajo",
+        "role": "Elegí tu rol",
+        "line": {
+            "mutual": "Vos me pagaste y yo te pagué.",
+            "mate": "Argentina en mi ticket."
+        }
+    },
     "rateGate": {
         "title": "Tipo de cambio no disponible"
     },

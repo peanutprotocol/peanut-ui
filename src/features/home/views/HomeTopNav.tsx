@@ -1,6 +1,7 @@
 'use client'
 
 import { SANTA_HAT } from '@/assets/mascot'
+import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { NAV_CIRCLE_BUTTON_CLASSES } from '@/components/Global/NavHeader/navHeader.consts'
 import { Icon } from '@/components/Global/Icons/Icon'
@@ -13,10 +14,12 @@ import Link from 'next/link'
 
 interface HomeTopNavProps {
     showRewards: boolean
+    showWrapped?: boolean
 }
 
-export function HomeTopNav({ showRewards }: HomeTopNavProps) {
+export function HomeTopNav({ showRewards, showWrapped }: HomeTopNavProps) {
     const t = useAppTranslations('home')
+    const wrapped = useTranslations('wrapped')
     const { triggerHaptic } = useAppHaptic()
     // the navidad season's hat replaces the star only inside its window (christmas.ts, the signup cutoff);
     // outside it, and on the server render, the chip keeps the star
@@ -34,6 +37,17 @@ export function HomeTopNav({ showRewards }: HomeTopNavProps) {
             >
                 <Icon name="menu" size={20} />
             </Button>
+            {showWrapped && (
+                <Link
+                    href="/home/wrapped"
+                    prefetch={false}
+                    onClick={() => triggerHaptic()}
+                    className="flex min-h-11 items-center gap-1 text-button-m"
+                >
+                    <Image src="/wrapped/gift.webp" alt="" width={28} height={28} className="-rotate-6" />
+                    {wrapped('entry')}
+                </Link>
+            )}
             {showRewards && (
                 <Link
                     // the chip says rewards and opens rewards, so users see the program is still on (TASK-25833)
