@@ -41,17 +41,17 @@ it.each([
     ['a returned Pix deposit', { extraData: { pixReturned: true as const } }],
     ['a viewer of someone else', { userRole: 'NONE' as const }],
 ])('skips %s', (_label, overrides) => {
-    expect(computeWrappedFacts([row('CARD_SPEND_CLEAR', overrides as Overrides)], profile()).total).toBe(0)
+    expect(forMember(row('CARD_SPEND_CLEAR', overrides as Overrides)).total).toBe(0)
 })
 
-it('counts a sent link only once claimed, including legacy claim timestamps', () => {
+it('counts claimed links including legacy claims', () => {
     const rows = [
         row('SEND_LINK', { recipientAccount: user('pending') }),
         row('SEND_LINK', { status: 'CLAIMED', recipientAccount: user('claimed') }),
         row('SEND_LINK', { claimedAt: '2026-03-11T00:00:00Z', recipientAccount: user('legacy') }),
         row('SEND_LINK_CLAIM', { userRole: 'RECIPIENT', senderAccount: user('sender') }),
     ]
-    expect(computeWrappedFacts(rows, profile())).toMatchObject({ total: 3, peers: 3 })
+    expect(forMember(...rows)).toMatchObject({ total: 3, peers: 3 })
 })
 
 it('counts settled card authorizations and skips pending holds', () => {
@@ -61,7 +61,7 @@ it('counts settled card authorizations and skips pending holds', () => {
         row('CARD_SPEND_AUTH', { extraData: { intentStatus: 'AWAITING_SETTLEMENT' } }),
         row('CARD_SPEND_AUTH', { extraData: { intentStatus: 'COMPLETED' } }),
     ]
-    expect(computeWrappedFacts(rows, profile())).toMatchObject({ total: 1, cards: 1 })
+    expect(forMember(...rows)).toMatchObject({ total: 1, cards: 1 })
 })
 
 it('skips funding, rewards, reversals, chargebacks and unpaid requests', () => {
@@ -75,10 +75,10 @@ it('skips funding, rewards, reversals, chargebacks and unpaid requests', () => {
         row('REFUND', { userRole: 'RECIPIENT' }),
         row('P2P_REQUEST_FULFILL', { isRequestLink: true, extraData: { isRequestPotRollup: true } }),
     ]
-    expect(computeWrappedFacts(rows, profile()).total).toBe(0)
+    expect(forMember(...rows).total).toBe(0)
 })
 
-it('counts each paid request charge once across repeated pot rows, on the payment date', () => {
+it('counts pot payments once by payment date', () => {
     const charge = (uuid: string, createdAt: string, userId: string | null, status: Payment['status'] = 'SUCCESSFUL') =>
         ({
             uuid,
@@ -127,19 +127,18 @@ it('skips the onboarding test transaction and money between own accounts', () =>
         row('SEND_LINK', { status: 'CLAIMED', recipientAccount: user(ME) }),
         row('CRYPTO_DEPOSIT', { userRole: 'RECIPIENT', senderAccount: user(ME) }),
     ]
-    expect(computeWrappedFacts(rows, profile()).total).toBe(0)
+    expect(forMember(...rows).total).toBe(0)
 })
 
 it('dedupes repeated pages and both legs of one card spend', () => {
     const auth = row('CARD_SPEND_AUTH', { extraData: { rainTransactionId: 'rain-1', merchantCountry: 'USA' } })
     const clear = row('CARD_SPEND_CLEAR', { extraData: { parentRainTxId: 'rain-1', merchantCountry: 'USA' } })
     const facts = computeWrappedFacts([auth, auth, clear], profile())
-    expect(facts.cards).toBe(1)
-    expect(facts.total).toBe(1)
+    expect(facts).toMatchObject({ cards: 1, total: 1 })
     expect(facts.countries).toEqual(['US'])
 })
 
-it('derives countries from purchases only and normalizes them to alpha-2', () => {
+it('uses alpha-2 countries for purchases only', () => {
     const facts = forMember(
         row('CARD_SPEND_CLEAR', { extraData: { merchantCountry: 'de' } }),
         row('CARD_SPEND_CLEAR', { extraData: { merchantCountry: 'Narnia' } }),
@@ -189,11 +188,11 @@ it('counts distinct Peanut peers and finds a mutual one', () => {
         row('DIRECT_TRANSFER', { recipientAccount: user('bo') }),
         row('SEND_LINK', { status: 'CLAIMED', recipientAccount: { identifier: 'x', type: 'bank', isUser: false } }),
     ]
-    const oneWay = computeWrappedFacts(rows, profile())
+    const oneWay = forMember(...rows)
     expect(oneWay).toMatchObject({ peers: 2, mutual: false, total: 4 })
 
     const back = row('P2P_REQUEST_FULFILL', { userRole: 'RECIPIENT', senderAccount: user('bo') })
-    const both = computeWrappedFacts([...rows, back], profile())
+    const both = forMember(...rows, back)
     expect(both).toMatchObject({ peers: 2, mutual: true })
 })
 
@@ -230,7 +229,7 @@ it('reads invites and badges from the profile', () => {
     )
     expect(newcomer).toMatchObject({ invited: true, joins: 1, badges: 1, joinedThisYear: true })
 
-    // an older account's invitees carry no join date, so the 2026 count stays unknown
+    // Older accounts lack dated invitations.
     const veteran = computeWrappedFacts([], profile({ invitesSent }), YEAR_END - 1)
     expect(veteran).toMatchObject({ invited: false, joins: 0, joinedThisYear: false })
 })

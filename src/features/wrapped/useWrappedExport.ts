@@ -14,30 +14,18 @@ import {
 
 export type WrappedExportStatus = 'idle' | 'ready' | 'saved' | 'error'
 
-export interface WrappedExport {
-    busy: boolean
-    status: WrappedExportStatus
-    canShare: boolean
-    canSave: boolean
-    share: () => void
-    save: () => void
-    retry: () => void
-}
-
-// Reserve the share action while rendering.
 const PROBE_FILE = () => new File([], POSTER_FILE_NAME, { type: 'image/png' })
 
 // Pre-render on every edit so the share sheet opens within the tap's user activation.
-export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string, title: string): WrappedExport {
+export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string, title: string) {
     const [poster, setPoster] = useState<File | null>(null)
     const [status, setStatus] = useState<WrappedExportStatus>('idle')
     const [rendering, setRendering] = useState(true)
     const [delivering, setDelivering] = useState(false)
     const [attempt, setAttempt] = useState(0)
-    // decided after mount: the server render has no navigator
     const [support, setSupport] = useState({ canShare: false, canSave: false })
     const deliveringRef = useRef(false)
-    // bumps with every render run; a share or save that ends after it drops its result
+    // Ignore results from earlier edits.
     const generation = useRef(0)
     const mounted = useRef(true)
     useEffect(() => {
@@ -71,7 +59,6 @@ export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string
                 if (isCurrent()) setRendering(false)
             })
         return () => {
-            // the effect re-runs or the preview unmounts: this run is stale
             if (generation.current === run) generation.current++
         }
     }, [ref, key, attempt])
@@ -86,7 +73,6 @@ export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string
         setDelivering(true)
         const run = generation.current
         const isCurrent = () => mounted.current && generation.current === run
-        // called without an await first: the web share sheet needs the tap's activation
         let sending: Promise<DeliveryOutcome>
         try {
             sending = send(poster)
@@ -96,7 +82,6 @@ export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string
         sending
             .then((outcome) => {
                 if (!isCurrent()) return
-                // a dismissed sheet is the user's choice, not a failure
                 if (outcome === 'cancelled') setStatus((current) => (current === 'error' ? 'ready' : current))
                 else setStatus(outcome === 'saved' ? 'saved' : 'ready')
             })

@@ -6,10 +6,10 @@ import { useAuth } from '@/context/authContext'
 import { useTransactionHistory } from '@/hooks/useTransactionHistory'
 import { computeWrappedFacts, type WrappedFacts } from '@/features/wrapped/facts'
 
-/** Bounded work: 60 pages of 50 rows. A year that needs more reads as an error, never as a short total. */
+// Stop at 3,000 rows. Never show partial counts.
 export const MAX_WRAPPED_PAGES = 60
 
-export function useWrappedFacts(): { facts: WrappedFacts | null; loading: boolean; error: boolean; retry: () => void } {
+export function useWrappedFacts() {
     const { user, isFetchingUser, fetchUser } = useAuth()
     const id = user?.user.userId
     const [snapshot, setSnapshot] = useState<{ id: string; facts: WrappedFacts } | null>(null)
@@ -22,8 +22,7 @@ export function useWrappedFacts(): { facts: WrappedFacts | null; loading: boolea
     const { data, hasNextPage, isFetching, isError, fetchNextPage, refetch } = history
     const pages = history.isFetchedAfterMount ? data?.pages : undefined
     const loaded = pages?.length ?? 0
-    // The cursor follows creation time, but a December 2025 transfer might settle in January 2026.
-    // Only the end of the feed proves coverage. A stalled cursor still has hasMore=true.
+    // The cursor dates creation, not settlement. A stalled page still hasMore.
     const covered = pages?.at(-1)?.hasMore === false
     const truncated = !covered && loaded > 0 && (!hasNextPage || loaded >= MAX_WRAPPED_PAGES)
 
@@ -33,8 +32,7 @@ export function useWrappedFacts(): { facts: WrappedFacts | null; loading: boolea
             void fetchNextPage()
             return
         }
-        // Capture the first complete, fresh result once. A cache hit or background retry must
-        // never change the order of the slides during playback.
+        // Freeze playback after the first complete refresh.
         setSnapshot({
             id: user.user.userId,
             facts: computeWrappedFacts(

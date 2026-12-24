@@ -44,9 +44,12 @@ function setup(node: HTMLElement | null = posterNode()) {
     })
 }
 
+const settled = (result: ReturnType<typeof setup>['result'], status = 'ready') =>
+    waitFor(() => expect(result.current).toMatchObject({ status, busy: false }))
+
 async function ready() {
     const view = setup()
-    await waitFor(() => expect(view.result.current.status).toBe('ready'))
+    await settled(view.result)
     return view
 }
 
@@ -74,8 +77,7 @@ it('renders a story PNG without sharing', async () => {
     const { result } = setup()
     expect(result.current).toMatchObject({ busy: true, status: 'idle' })
 
-    await waitFor(() => expect(result.current.status).toBe('ready'))
-    expect(result.current.busy).toBe(false)
+    await settled(result)
     expect(mockToBlob).toHaveBeenLastCalledWith(
         expect.any(HTMLElement),
         expect.objectContaining({
@@ -92,19 +94,18 @@ it('renders a story PNG without sharing', async () => {
 it('retries a failed capture', async () => {
     mockToBlob.mockRejectedValueOnce(new Error('canvas tainted'))
     const { result } = setup()
-    await waitFor(() => expect(result.current.status).toBe('error'))
-    expect(result.current.busy).toBe(false)
+    await settled(result, 'error')
 
     act(() => result.current.share())
     expect(share).not.toHaveBeenCalled()
 
     act(() => result.current.retry())
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    await settled(result)
 })
 
 it.each([null, document.createElement('div')])('rejects a missing or unmeasurable poster %p', async (node) => {
     const { result } = setup(node)
-    await waitFor(() => expect(result.current.status).toBe('error'))
+    await settled(result, 'error')
     expect(mockToBlob).not.toHaveBeenCalled()
 })
 
@@ -120,7 +121,7 @@ it('ignores stale renders', async () => {
     await waitFor(() => expect(mockToBlob).toHaveBeenCalledTimes(1))
 
     rerender({ posterKey: 'es' })
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    await settled(result)
 
     // the first run finishes last, with its own PNG
     await act(async () => stale.resolve(image('old')))
@@ -140,7 +141,7 @@ it('ignores stale render failures', async () => {
     await waitFor(() => expect(mockToBlob).toHaveBeenCalledTimes(1))
 
     rerender({ posterKey: 'es' })
-    await waitFor(() => expect(result.current.status).toBe('ready'))
+    await settled(result)
     await act(async () => stale.reject(new Error('late failure')))
     await act(async () => {})
     expect(result.current.status).toBe('ready')
@@ -158,7 +159,7 @@ it('shares only the image file, inside the tap', async () => {
     expect(data.files).toHaveLength(1)
     expect(data.files[0]).toMatchObject({ name: 'peanut-wrapped-2026.png', type: 'image/png' })
 
-    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', busy: false }))
+    await settled(result)
 })
 
 it('handles share dismissal', async () => {
@@ -166,8 +167,7 @@ it('handles share dismissal', async () => {
     const { result } = await ready()
 
     act(() => result.current.share())
-    await waitFor(() => expect(result.current.busy).toBe(false))
-    expect(result.current.status).toBe('ready')
+    await settled(result)
 })
 
 it('reuses the PNG after a failed share', async () => {
@@ -175,11 +175,11 @@ it('reuses the PNG after a failed share', async () => {
     const { result } = await ready()
 
     act(() => result.current.share())
-    await waitFor(() => expect(result.current.status).toBe('error'))
+    await settled(result, 'error')
     expect(result.current.canShare).toBe(true)
 
     act(() => result.current.share())
-    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', busy: false }))
+    await settled(result)
     expect(share).toHaveBeenCalledTimes(2)
 })
 
@@ -194,7 +194,7 @@ it('ignores a second tap while the sheet is open', async () => {
     expect(share).toHaveBeenCalledTimes(1)
 
     await act(async () => open.resolve())
-    await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', busy: false }))
+    await settled(result)
 })
 
 it('drops a share result that ends after the key changed', async () => {
@@ -205,8 +205,7 @@ it('drops a share result that ends after the key changed', async () => {
     act(() => result.current.share())
     rerender({ posterKey: 'es' })
     await act(async () => open.resolve())
-    await waitFor(() => expect(result.current.status).toBe('ready'))
-    expect(result.current.busy).toBe(false)
+    await settled(result)
 })
 
 it.each([true, false])('keeps web save without file sharing (share API present: %s)', async (available) => {

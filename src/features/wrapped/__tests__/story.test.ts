@@ -1,6 +1,5 @@
 import type { WrappedFacts } from '../facts'
 import { identity, isMoment, story } from '../story'
-
 import { quiet } from '../testFixtures'
 
 it.each<[string, Partial<WrappedFacts>]>([
