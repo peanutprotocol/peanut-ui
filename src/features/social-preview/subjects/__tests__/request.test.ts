@@ -318,13 +318,18 @@ describe('loadRequestSubject', () => {
             expect(await loadRequestSubject({ chargeId: CHARGE_ID })).toEqual({ kind: 'unreadable' })
         })
 
-        it.each(['CANCELLED', 'FAILED', 'REFUNDED'])(
+        it.each(['CANCELLED', 'REFUNDED'])(
             'gives an unpaid %s charge an unreadable subject, because nobody can pay it',
             async (status) => {
                 answer(200, charge(false, { status }))
                 expect(await loadRequestSubject({ chargeId: CHARGE_ID })).toEqual({ kind: 'unreadable' })
             }
         )
+
+        it('keeps the card of an unpaid charge the API timed out as FAILED, which can still be paid', async () => {
+            answer(200, charge(false, { status: 'FAILED' }))
+            expect(await loadRequestSubject({ chargeId: CHARGE_ID })).toMatchObject({ kind: 'request', status: 'open' })
+        })
 
         it('keeps the card of a direct send', async () => {
             answer(200, charge(false, { intentKind: 'DIRECT_TRANSFER' }))

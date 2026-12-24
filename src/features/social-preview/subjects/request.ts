@@ -132,12 +132,9 @@ const decimal = (value: string): boolean => /^(\d+\.?\d*|\.\d+)$/.test(value) &&
 
 // the charges that are a payment between two people; a withdrawal is a charge too, and gets the site default
 const PERSON_KINDS: ReadonlySet<string> = new Set(['P2P_REQUEST_FULFILL', 'DIRECT_TRANSFER', 'P2P_SEND'])
-// an unpaid charge in one of these states cannot be paid any more
-const ENDED: ReadonlySet<string> = new Set([
-    TransactionIntentStatus.CANCELLED,
-    TransactionIntentStatus.FAILED,
-    TransactionIntentStatus.REFUNDED,
-])
+// An unpaid charge in one of these states cannot be paid any more. FAILED is not one of them: the API also
+// writes it on a charge nobody paid for six hours (its reaper), and the page still takes that payment.
+const ENDED: ReadonlySet<string> = new Set([TransactionIntentStatus.CANCELLED, TransactionIntentStatus.REFUNDED])
 
 type ChargeRead = Pick<TRequestChargeResponse, 'tokenSymbol' | 'tokenAmount' | 'initiatorLocale'> & {
     betweenPeople: boolean
@@ -189,7 +186,7 @@ function parseCharge(body: unknown): ChargeRead | null {
  * unpaid, it asks for the charge's amount (M1). A token that is no USD
  * stablecoin has no card amount: a paid one gets the site default, an unpaid
  * one cannot be paid any more (TASK-23850). A withdrawal, and an unpaid charge
- * that was cancelled or failed, get the site default.
+ * that was cancelled or refunded, get the site default.
  */
 async function chargeSubject(uuid: string): Promise<PreviewSubject> {
     const charge = await read('/request-charges/{uuid}', `/request-charges/${uuid}`, parseCharge)
