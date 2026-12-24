@@ -6,6 +6,7 @@ import { countryOptions, type Role } from './story'
 import type { Card } from './journey'
 import { Mark, Portrait, Stamps } from './Artwork'
 import { Collage, type Design } from './StickerFlickScreen'
+import { WishCard } from './WishCard'
 import { Bananas } from './HighlightsScreen'
 import styles from './wrapped.module.css'
 
@@ -55,7 +56,9 @@ export function PosterScreen({
         >
             <div className={styles.poster} ref={ref} data-tone={tone}>
                 <Mark />
-                {card === 'stamps' ? (
+                {typeof card === 'object' ? (
+                    <WishCard {...card} />
+                ) : card === 'stamps' ? (
                     quiz ? (
                         <>
                             <h2>{t('quiz')}</h2>

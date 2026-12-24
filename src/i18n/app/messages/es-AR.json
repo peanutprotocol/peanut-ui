@@ -1,5 +1,10 @@
 {
     "wrapped": {
+        "forYou": "Para vos",
+        "welcome": "¡Ya estás acá!",
+        "pickWish": "Elegí un deseo",
+        "catchWish": "Atrapá tu deseo",
+        "helloLine": "¡Qué bueno que estés acá!",
         "unwrap": "Mantené para agitar",
         "place": "Tocá o lanzá un sticker",
         "choice": "Elegí un póster",

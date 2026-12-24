@@ -70,8 +70,19 @@ export function stamp(country: string) {
     const file = RESIDENCE_STICKERS[country]?.[0]
     return file ? RESIDENCE_STICKER_DIR + '/' + file : null
 }
+export const wishes = ['trips', 'tacos', 'coffee'] as const
+export type Wish = (typeof wishes)[number]
+export type WishDesign = { wish?: Wish; face: string; souvenir: string }
+export const wishArt: Record<Wish, string> = {
+    trips: sticker('passport'),
+    tacos: '/residence-stickers/mx-taco.webp',
+    coffee: sticker('regular'),
+}
+
 export type Scene =
     | 'gift'
+    | 'wish'
+    | 'hello'
     | 'currencies'
     | 'weeks'
     | 'quiz'
@@ -93,12 +104,15 @@ export const isMoment = (scene: Scene): scene is Moment => Object.hasOwn(artwork
 export function story(f: WrappedFacts, role?: Role): Scene[] {
     const primary = identity(f)
     const scenes: Scene[] = ['gift']
+    if (f.joinedThisYear && !f.total && primary !== 'class') scenes.push('class')
     if (primary === 'dual') scenes.push('currencies', 'weeks')
     scenes.push(primary)
     if (f.countries.length > 1) scenes.push('quiz')
-    if (f.countries.length) scenes.push('stamps')
+    // In a one-payment story the payment card itself shows the country sticker.
+    const short = f.total <= 1
+    if (f.countries.length && (!short || primary !== 'debut')) scenes.push('stamps')
     if (primary !== 'dual' && f.weeks?.some((w) => w.countries.length) && f.weeks.length >= 2) scenes.push('weeks')
-    if (f.countries.includes('AR')) scenes.push('mate')
+    if (!short && f.countries.includes('AR')) scenes.push('mate')
     if (onchain(f) && primary !== 'crypto') scenes.push('crypto')
     if ((f.repeatVisits ?? 0) >= 6 && primary !== 'regular') scenes.push('regular')
     if (f.qr >= 3 && primary !== 'qr') scenes.push('qr')
@@ -114,6 +128,7 @@ export function story(f: WrappedFacts, role?: Role): Scene[] {
         scenes.push('coupon')
     }
     if (f.badges && primary !== 'collector') scenes.push('collector')
+    if (short) return [...scenes, 'wish', 'toss', 'hello']
     if (scenes.length <= 6) {
         scenes.push('role')
         if (role) scenes.push(role)
@@ -129,6 +144,13 @@ export function collect(slides: Scene[], countries: string[]): Keepsake[] {
         if (!picks.has(item.src)) picks.set(item.src, item)
     }
     slides.forEach((scene) => {
+        if (scene === 'debut' && countries.length === 1 && !slides.includes('stamps')) {
+            const src = stamp(countries[0])
+            if (src) {
+                add({ src, country: countries[0], from: scene })
+                return
+            }
+        }
         if (isMoment(scene)) add({ src: sticker(scene), moment: scene, from: scene })
     })
     for (const country of countries) {
@@ -155,6 +177,8 @@ export function countryOptions(count: number) {
 export function duration(scene: Scene) {
     switch (scene) {
         case 'gift':
+        case 'wish':
+        case 'hello':
         case 'role':
         case 'final':
         case 'awards':

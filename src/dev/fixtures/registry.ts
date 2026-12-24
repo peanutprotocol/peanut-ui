@@ -4950,6 +4950,27 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'wrapped-first-payment': {
+        route: '/home/wrapped',
+        about: 'Wrapped for a new member who paid once in Argentina.',
+        responses: {
+            'GET /users/me': {
+                invitesSent: [],
+                invitedBy: null,
+                user: { createdAt: '2026-12-01T00:00:00Z', badges: [] },
+            },
+            'GET /users/history': {
+                entries: [
+                    {
+                        ...CARD_SPEND_ENTRY,
+                        timestamp: new Date('2026-12-03T11:00:00Z'),
+                        extraData: { ...CARD_SPEND_ENTRY.extraData, merchantCountry: 'AR' },
+                    },
+                ],
+                hasMore: false,
+            },
+        },
+    },
     'wrapped-quiet': {
         route: '/home/wrapped',
         about: 'Wrapped for a new account without purchases, invitations or badges.',

@@ -867,3 +867,82 @@
         transform: translateY(-50%);
     }
 }
+
+.wishes {
+    display: grid;
+    gap: min(5cqw, 2.5dvh);
+    width: 100%;
+}
+.wishes button {
+    display: flex;
+    align-items: center;
+    gap: 4cqw;
+    padding: 1cqw 5cqw 1cqw 3cqw;
+    min-height: 44px;
+    background: var(--color-background-default);
+    border: 1px solid var(--color-border-default);
+    border-radius: 999px;
+    box-shadow: 4px 4px var(--color-border-default);
+    font-weight: 850;
+    font-size: 6cqw;
+    line-height: 1.08;
+    text-align: left;
+}
+.wishes button:active {
+    translate: 4px 4px;
+    box-shadow: none;
+}
+.wishes span {
+    flex: 1;
+}
+.wishes img {
+    width: 19cqw;
+    height: min(19cqw, 10dvh);
+    object-fit: contain;
+    rotate: -7deg;
+}
+.wishFace,
+.souvenir {
+    position: absolute;
+    bottom: 3%;
+    width: 30%;
+    height: 32%;
+    left: 0;
+    rotate: -12deg;
+}
+.souvenir {
+    left: auto;
+    right: 0;
+    rotate: 10deg;
+}
+.scene .wishLine,
+.poster .wishLine {
+    font-size: 7.5cqw;
+    font-weight: 900;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .scene .wishFace,
+    .scene .souvenir {
+        animation: land 0.4s 0.24s var(--ease-spring) backwards;
+    }
+    .scene .souvenir {
+        animation-delay: 0.38s;
+    }
+}
+
+.spark {
+    position: absolute;
+    top: 16%;
+    right: 3%;
+    width: 7%;
+    height: auto;
+    rotate: 14deg;
+}
+.spark:first-child {
+    left: 3%;
+    top: 38%;
+    width: 9%;
+    rotate: -14deg;
+}

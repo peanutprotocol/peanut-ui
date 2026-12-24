@@ -1,12 +1,13 @@
-import type { Moment, Role, Scene } from './story'
+import type { Moment, Role, Scene, Wish, WishDesign } from './story'
 
-export type Card = Moment | 'stamps' | 'question'
+export type Card = Moment | 'stamps' | 'question' | WishDesign
 type Panel = 'story' | 'preview' | 'book' | 'avatar'
 export interface Journey {
     scene: Scene
     panel: Panel
     playing: boolean
     role?: Role
+    wish?: Wish
     card?: Card
     completed: boolean
     holding: boolean
@@ -16,6 +17,7 @@ export const initial: Journey = { scene: 'gift', panel: 'story', playing: false,
 type Event =
     | { type: 'go'; scene: Scene; play?: boolean }
     | { type: 'role'; role: Role }
+    | { type: 'wish'; wish?: Wish }
     | { type: 'skip' }
     | { type: 'pause' }
     | { type: 'play' }
@@ -33,9 +35,12 @@ export function transition(state: Journey, event: Event): Journey {
                 ...state,
                 scene: event.scene,
                 holding: false,
+                completed: event.scene === 'toss' ? false : state.completed,
                 playing: event.play ?? state.playing,
                 panel: 'story',
             }
+        case 'wish':
+            return { ...state, wish: event.wish, scene: event.wish ? 'toss' : 'hello', completed: false }
         case 'role':
             return { ...state, role: event.role, scene: event.role }
         case 'skip':
