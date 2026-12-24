@@ -2,10 +2,11 @@ import { toInviteCode } from './invite-code.utils'
 
 /**
  * Where an install reads its inviter from, strongest first: a link the person opened, the Play install
- * referrer, the clipboard hand-off, then the value an earlier screen stored. Android and iOS share this order
+ * referrer, the clipboard hand-off, then an inviter typed on the invite step or a value another screen stored: any
+ * hand-off replaces those two. Android and iOS share this order
  * (TASK-25291); invite-stash.ts stores the winner and registration clears it once /invites/accept consumed it.
  */
-export const INVITE_HANDOFF_SOURCES = ['deep_link', 'install_referrer', 'clipboard', 'stored'] as const
+export const INVITE_HANDOFF_SOURCES = ['deep_link', 'install_referrer', 'clipboard', 'typed', 'stored'] as const
 export type InviteHandoffSource = (typeof INVITE_HANDOFF_SOURCES)[number]
 /** The sources that write the stash; `stored` is what they leave behind. */
 export type WrittenInviteSource = Exclude<InviteHandoffSource, 'stored'>

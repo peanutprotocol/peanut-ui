@@ -1273,3 +1273,135 @@ describe('04 Invite: paste an invite link (iOS, TASK-25291)', () => {
         expect(field()).not.toHaveAttribute('aria-invalid')
     })
 })
+
+// Continue stashes the inviter the person chose here; Back or a restore mounts the step again on that stash
+describe('04 Invite: coming back to a typed inviter (TASK-25789)', () => {
+    const pasteMike = async () => {
+        mockCapacitorIOS = true
+        localStorage.setItem(CLIPBOARD_URL_SEEN_KEY, String(Date.now()))
+        mockClipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=mike') })
+        const view = renderInvite()
+        await advance(0)
+        await tap(screen.getByRole('button', { name: k('invite.pasteAria') }))
+        await advance(0)
+        return view
+    }
+    const missGhostLink = async () => {
+        mockValidateInviter.mockImplementation(async (code: string) => (code === 'ghost' ? NOT_FOUND : FOUND))
+        stashInvite('ghost', EInviteType.PAYMENT_LINK, 'deep_link')
+        const view = renderInvite()
+        await advance(0)
+        return view
+    }
+    const openPassively = async () => {
+        stashAcquisitionInvite('creator')
+        const view = renderInvite()
+        await advance(0)
+        return view
+    }
+    /** Replace the inviter on show with "bobby", Continue, leave the step. */
+    const chooseBobbyAndLeave = async (view: ReturnType<typeof renderInvite>) => {
+        await typeAndSettle('bobby')
+        await tap(primary())
+        expect(readInviteCode()).toBe('bobby')
+        view.unmount()
+    }
+    const comeBack = async (selection = 'bobby') => {
+        renderInvite({ selection })
+        await advance(0)
+    }
+    const expectEditable = (value: string) => {
+        expect(field()).toHaveValue(value)
+        expect(field()).not.toHaveAttribute('readonly')
+        expect(skip()).toBeInTheDocument()
+    }
+    const expectLocked = (value: string) => {
+        expect(field()).toHaveValue(value)
+        expect(field()).toHaveAttribute('readonly')
+        expect(within(footer()).queryByRole('button', { name: k('common.skip') })).toBeNull()
+    }
+    const settle = async (userId: string) => {
+        mockAcceptInvite.mockResolvedValue({
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            claims: [],
+        })
+        await act(async () => {
+            await settlePendingInviteAttribution(userId, 'registration')
+        })
+    }
+
+    it.each([
+        ['an edited paste', pasteMike],
+        ['a link inviter not found', missGhostLink],
+        ['a replaced passive inviter', openPassively],
+    ])('after %s, the typed inviter comes back filled in, editable, with Skip', async (_case, open) => {
+        await chooseBobbyAndLeave(await open())
+        await comeBack()
+        expectEditable('bobby')
+    })
+
+    it('stays editable when the draft is gone and only the stash remembers the inviter', async () => {
+        await chooseBobbyAndLeave(await missGhostLink())
+        await comeBack('')
+        expectEditable('bobby')
+    })
+
+    it('Continue without a change credits the typed inviter', async () => {
+        await chooseBobbyAndLeave(await missGhostLink())
+        await comeBack()
+        await tap(primary())
+        await settle('user-back-same')
+        expect(mockAcceptInvite.mock.calls).toEqual([['bobby', EInviteType.DIRECT]])
+    })
+
+    it('Continue with another name replaces the typed inviter, and that one comes back editable too', async () => {
+        await chooseBobbyAndLeave(await missGhostLink())
+        const second = renderInvite({ selection: 'bobby' })
+        await advance(0)
+        await typeAndSettle('carol')
+        await tap(primary())
+        second.unmount()
+        await comeBack('carol')
+        expectEditable('carol')
+        await settle('user-back-other')
+        expect(mockAcceptInvite.mock.calls).toEqual([['carol', EInviteType.DIRECT]])
+    })
+
+    it('Skip clears the typed inviter, so nobody is credited', async () => {
+        await chooseBobbyAndLeave(await missGhostLink())
+        await comeBack()
+        await tap(skip())
+        expect(probe.context.inviteSelection).toBe('')
+        expect(readInviteCode()).toBe('')
+        await settle('user-back-skip')
+        expect(mockAcceptInvite).not.toHaveBeenCalled()
+    })
+
+    it('a found link inviter is still locked after Continue and a return', async () => {
+        stashInvite('mike', EInviteType.PAYMENT_LINK, 'deep_link')
+        const first = renderInvite()
+        await advance(0)
+        await tap(primary())
+        first.unmount()
+        await comeBack('mike')
+        expectLocked('mike')
+    })
+
+    it.each(['nora', 'bobby'])('a link from "%s" opened after the typed choice locks the step', async (inviter) => {
+        await chooseBobbyAndLeave(await missGhostLink())
+        stashInvite(inviter, EInviteType.DIRECT, 'deep_link')
+        await comeBack()
+        expectLocked(inviter)
+    })
+
+    it('a link opened while the step is back on show locks it to the new inviter', async () => {
+        await chooseBobbyAndLeave(await missGhostLink())
+        await comeBack()
+        expectEditable('bobby')
+        await act(async () => stashInvite('nora', EInviteType.DIRECT, 'deep_link'))
+        await advance(0)
+        expectLocked('nora')
+    })
+})

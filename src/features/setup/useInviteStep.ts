@@ -31,9 +31,13 @@ export type InviteStatus = 'default' | 'typing' | 'checking' | 'found' | 'not-fo
 
 const MISS_STATUSES: readonly InviteStatus[] = ['not-found', 'self', 'check-failed']
 
-/** On ios only the paste tap stashes a clipboard inviter (launch never reads it); android launch reads write it too. */
-function stashedByPaste(): boolean {
-    return isIOSNative() && readInviteSource() === 'clipboard'
+/**
+ * Whether the person chose the stashed inviter on this step, by typing or by the paste tap. On ios only the paste
+ * tap stashes a clipboard inviter (launch never reads it); android launch reads write it too.
+ */
+function chosenHere(): boolean {
+    const source = readInviteSource()
+    return source === 'typed' || (isIOSNative() && source === 'clipboard')
 }
 
 /**
@@ -71,9 +75,9 @@ export function useInviteStep() {
     const acquisitionCode = stashedCode && readInviteIntent() === 'acquisition' ? toInviteCode(stashedCode) : ''
     // set once a link inviter's lookup misses, or on a paste; the person then owns the field until a new link arrives
     const [unlocked, setUnlocked] = useState(false)
-    // a remount after Continue, or a restore, keeps a pasted step editable
+    // a remount after Continue, or a restore, keeps a typed or pasted inviter editable
     useEffect(() => {
-        if (stashedByPaste()) setUnlocked(true)
+        if (chosenHere()) setUnlocked(true)
     }, [])
     const locked = !!invitedCode && !unlocked
     const lockedRef = useRef(locked)
@@ -125,7 +129,7 @@ export function useInviteStep() {
     // accepts the stashed code, not the field. a value equal to the stash is already shown and checked
     useEffect(() => {
         if (!invitedCode || valueRef.current === invitedCode || pastingRef.current) return
-        setUnlocked(stashedByPaste())
+        setUnlocked(chosenHere())
         valueRef.current = invitedCode
         requestRef.current++
         setDraft(invitedCode)
@@ -210,7 +214,7 @@ export function useInviteStep() {
         // after a failed link lookup, or over a passive stash, the person chose another inviter; attribution
         // reads only the stash
         if ((unlocked && invitedCode && code !== invitedCode) || (acquisitionCode && code !== acquisitionCode))
-            stashInvite(code, EInviteType.DIRECT)
+            stashInvite(code, EInviteType.DIRECT, 'typed')
         setInviteSelection(code)
         await handleNext()
     }
