@@ -84,7 +84,7 @@ export function AccountsDrawer({
     const reviewLine = bankUnderReview ? t('bankReviewing') : t('reviewing')
     const buttons = accountsDrawerButtons(model, !!workingRoute)
     const showsRoute = buttons.primary === 'route' || buttons.secondary === 'route'
-    // the step on the button is not repeated on its rows
+    // the step on the button is not repeated on its bank rows; a transfer's step is its own and keeps its link
     const stepOnButton = (row: AccountRow) =>
         buttons.primary === 'step' && row.link === 'step' && (!model.otherSteps || row === model.sharedStep)
 
@@ -111,9 +111,9 @@ export function AccountsDrawer({
             </span>
         </span>
     )
-    const pillAndLink = (row: AccountRow) => {
+    const pillAndLink = (row: AccountRow, hidesStep = false) => {
         const { link } = row
-        const showsLink = link === 'set-up' || link === 'hub' || (link === 'step' && !stepOnButton(row))
+        const showsLink = link === 'set-up' || link === 'hub' || (link === 'step' && !hidesStep)
         return (
             <span className="flex flex-wrap items-center justify-end gap-2">
                 <StatusPill word={row.word} />
@@ -132,6 +132,7 @@ export function AccountsDrawer({
     // limit drawer (ui#4358). A paused row opens the paused drawer the same way, and a row at the limit the "?".
     const accountRow = (row: AccountRow) => {
         const { link } = row
+        const hidesStep = stepOnButton(row)
         const onRowTap =
             link === 'details' || link === 'paused'
                 ? () => onLink(link, row)
@@ -142,7 +143,9 @@ export function AccountsDrawer({
             <DataRow
                 key={row.corridor}
                 label={name(row.corridor, t('accountName', { currency: row.currency }))}
-                value={pillAndLink(row)}
+                value={pillAndLink(row, hidesStep)}
+                // a pill with no link under it never shrinks: a long name wraps instead of running under it
+                wrapLabel={hidesStep || !linkLabel(row)}
                 onClick={onRowTap}
                 trailing={onRowTap ? <Icon name="chevron-right" size={20} /> : undefined}
             />

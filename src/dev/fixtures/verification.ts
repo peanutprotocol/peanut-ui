@@ -23,6 +23,7 @@ const IN_REVIEW: Entry = { state: 'setting_up', inReview: true }
 const LONG_AGO = '2026-01-05T00:00:00.000Z'
 const SETTING_UP_LATE: Entry = { ...SETTING_UP, since: LONG_AGO }
 const REFUSED: Entry = { state: 'refused', reason: 'provider_rejected' }
+const DUPLICATE: Entry = { state: 'refused', reason: 'duplicate_account' }
 const ADDRESS: Entry = { state: 'action_required', action: 'sumsub:address_of_residence' }
 const BRIDGE_POA: Entry = { state: 'action_required', action: 'sumsub:proof_of_address' }
 const VERIFY: Entry = { state: 'action_required', action: 'verify' }
@@ -357,6 +358,21 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'USD works and EUR was closed: Contact support is the only button.',
         { residence: 'DE', bank: { USD: ON, EUR: ON }, held: [usdAccount, closedEurAccount] }
     ),
+    'verification-accounts-two-closed': fixture(
+        'accounts',
+        'USD and EUR were closed: one line for both, then Contact support and Add money with crypto.',
+        { residence: 'DE', bank: { USD: ON, EUR: ON }, held: [closedUsdAccount, closedEurAccount] }
+    ),
+    'verification-accounts-duplicate': fixture(
+        'accounts',
+        'USD and EUR refused because the person has another Peanut account: the duplicate line, not the provider one.',
+        { residence: 'DE', bank: { USD: DUPLICATE, EUR: DUPLICATE } }
+    ),
+    'verification-accounts-ars-step': fixture(
+        'accounts',
+        'USD and EUR share a proof of address, on the button; ARS asks for its own step and keeps its link.',
+        { residence: 'AR', local: OTHER_STEP, bank: { USD: ADDRESS, EUR: ADDRESS } }
+    ),
     'verification-accounts-address-needed': fixture(
         'accounts',
         'Mock "Proof of address needed": USD and EUR ask for a proof of address.',
@@ -458,6 +474,12 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'account',
         'Mock "A provider said no", the USD drawer: Contact support, then Add money with crypto.',
         { residence: 'DE', bank: { USD: REFUSED, EUR: REFUSED } },
+        'USD'
+    ),
+    'verification-account-duplicate': fixture(
+        'account',
+        'The USD drawer when the person has another Peanut account: the duplicate line, then Contact support.',
+        { residence: 'DE', bank: { USD: DUPLICATE, EUR: DUPLICATE } },
         'USD'
     ),
     'verification-qr-brazil': fixture(

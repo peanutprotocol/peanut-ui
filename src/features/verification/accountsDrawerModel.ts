@@ -320,7 +320,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         // the button replaces the late wait's own support link
         return late(row) ? [`${row.currency} account waiting for over a week`] : []
     })
-    // support never leads while the user can still open an account alone
+    // a step that can still open another account goes before support; a row that only offers Set up does not
     const sharedStep = isShared || (sharedStepKeys && supportLines.length > 0) ? actionMine[0] : undefined
 
     return {

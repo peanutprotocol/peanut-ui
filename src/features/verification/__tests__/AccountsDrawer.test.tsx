@@ -3,6 +3,9 @@
  * and an Available account opens its bank details (finding 6).
  */
 import { fireEvent, screen, within } from '@testing-library/react'
+import { createTranslator } from 'next-intl'
+import { APP_LOCALES } from '@/i18n/app/config'
+import { loadMessages } from '@/i18n/app/messages'
 import { renderWithIntl } from '@/test-utils/intl'
 import messages from '@/i18n/app/messages/en.json'
 import type { WorkingRouteKind } from '@/features/add-money/workingRoute'
@@ -236,6 +239,11 @@ describe('review, action and refusal states (Release 172)', () => {
         expect(screen.getByTestId('verification-working-route-cta')).toHaveTextContent('Add money with crypto')
     })
 
+    it.each(APP_LOCALES)('the closed line has its own words for one account and for several (%s)', async (locale) => {
+        const t = createTranslator({ locale, messages: await loadMessages(locale), namespace: 'verification.drawers' })
+        expect(t('closedBody', { count: 1 })).not.toBe(t('closedBody', { count: 2 }))
+    })
+
     it('two reasons name their accounts, and a reason of its own replaces the provider sentence', () => {
         const rows: AccountRow[] = [
             { corridor: 'ACH_US', currency: 'USD', word: 'closed' },
@@ -380,6 +388,25 @@ describe('review, action and refusal states (Release 172)', () => {
 
         fireEvent.click(screen.getByTestId('verification-accounts-not-now'))
         expect(onClose).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+        ['BANK_TRANSFER_AR', 'ARS'],
+        ['PIX_BR', 'BRL'],
+    ] as const)('a transfer keeps the link of its own step beside a shared bank step (%s)', (corridor, currency) => {
+        const usd: AccountRow = {
+            corridor: 'ACH_US',
+            currency: 'USD',
+            word: 'action_needed',
+            link: 'step',
+            addressStep: true,
+        }
+        const transfer = { corridor, currency, word: 'action_needed' as const, link: 'step' as const }
+        const { onLink } = renderDrawer(model([usd], { sharedStep: usd, transfers: [transfer] }))
+        expect(screen.getByTestId('verification-shared-step-cta')).toBeInTheDocument()
+        expect(screen.queryByTestId('verification-account-link-USD')).toBeNull()
+        fireEvent.click(screen.getByTestId(`verification-account-link-${currency}`))
+        expect(onLink).toHaveBeenCalledWith('step', transfer)
     })
 
     it('a step beside a refusal leads, support follows, and there is no third way out', () => {
