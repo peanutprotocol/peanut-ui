@@ -8350,6 +8350,39 @@ export const FIXTURES: Record<string, Fixture> = {
         DEPOSIT_ACCOUNT_USD,
         'New USD account with an ACH example and a link to the routing and account numbers.'
     ),
+    'get-paid-opened-wire': accountOpened(
+        CLAIMABLE_USD_PREVIEW,
+        { ...DEPOSIT_ACCOUNT_USD, instructions: { ...DEPOSIT_ACCOUNT_USD.instructions, paymentRails: ['wire'] } },
+        'USD account that only accepts wires. Check the fee before sending.'
+    ),
+    'get-paid-opened-instant': accountOpened(
+        CLAIMABLE_USD_PREVIEW,
+        { ...DEPOSIT_ACCOUNT_USD, instructions: { ...DEPOSIT_ACCOUNT_USD.instructions, paymentRails: ['fednow'] } },
+        'USD account with instant transfers only. The sending bank chooses FedNow or RTP.'
+    ),
+    'get-paid-opened-gbp': accountOpened(
+        {
+            ...DEPOSIT_ACCOUNT_GBP,
+            method: 'FASTER_PAYMENTS_GB',
+            matching: { sender: DEPOSIT_ACCOUNT_GBP.matching.sender },
+        },
+        {
+            ...DEPOSIT_ACCOUNT_GBP,
+            matching: { ...DEPOSIT_ACCOUNT_GBP.matching, nameOnAccount: 'provider' },
+            instructions: { ...DEPOSIT_ACCOUNT_GBP.instructions, accountHolderName: 'Northwind Payments Ltd' },
+        },
+        'New GBP account held by a partner. Check the payee, sort code and account number.'
+    ),
+    'get-paid-opened-mxn': accountOpened(
+        { ...DEPOSIT_ACCOUNT_MXN, method: 'SPEI_MX', matching: { sender: DEPOSIT_ACCOUNT_MXN.matching.sender } },
+        DEPOSIT_ACCOUNT_MXN,
+        'New MXN account with a CLABE and SPEI limits.'
+    ),
+    'get-paid-opened-cop-key': accountOpened(
+        CLAIMABLE_COP,
+        { ...DEPOSIT_ACCOUNT_COP, rules: CLAIMABLE_COP.rules },
+        'New COP account that only requires the Bre-B key.'
+    ),
     'get-paid-opened-cop': accountOpened(
         CLAIMABLE_COP,
         {
