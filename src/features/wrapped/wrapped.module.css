@@ -416,6 +416,7 @@
     .top button {
         padding-inline: 4px;
     }
+    .preview .actions > button:last-child > div,
     .stage .pop > div {
         display: none;
     }
