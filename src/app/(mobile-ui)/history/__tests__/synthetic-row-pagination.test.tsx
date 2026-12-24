@@ -166,7 +166,8 @@ describe('HistoryPage badge and kyc rows during pagination', () => {
         mockIsFetchingNextPage = true
         rerender(<HistoryPage />)
         expect(rows()).toEqual(['badge:RECENT', 'tx-1', 'tx-2'])
-        expect(screen.getByText('loadingMore')).toBeInTheDocument()
+        // the next page loads as 2 skeleton rows under the list, not as a line of text
+        expect(screen.getByRole('status')).toBeInTheDocument()
 
         mockIsFetchingNextPage = false
         mockPages = [page1, page2]

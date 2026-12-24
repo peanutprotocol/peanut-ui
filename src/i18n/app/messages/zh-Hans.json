@@ -3179,7 +3179,6 @@
         "errorTitle": "无法加载交易记录",
         "errorDescription": "请检查网络连接后重试。",
         "empty": "暂无交易",
-        "loadingMore": "正在加载更多...",
         "today": "今天",
         "yesterday": "昨天"
     },

@@ -391,7 +391,7 @@ const HistoryPage = () => {
                 })}
 
                 <div ref={loaderRef} className="w-full py-4">
-                    {isFetchingNextPage && <div className="w-full text-center">{t('loadingMore')}</div>}
+                    {isFetchingNextPage && <SkeletonList count={2} body trailing />}
                 </div>
             </div>
         </PageStack>
