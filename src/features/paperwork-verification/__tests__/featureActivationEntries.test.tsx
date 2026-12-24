@@ -39,7 +39,11 @@ jest.mock('@/features/kill-switches/useKillSwitches', () => ({
 }))
 jest.mock('@/features/withdraw/views/PixKeySendView', () => ({ __esModule: true, default: () => <div>PIX entry</div> }))
 jest.mock('../FeatureAction', () => ({ FeatureAction: ({ action }: { action: string }) => <div>{action}</div> }))
-jest.mock('../components/StatusScreens', () => ({ FeatureReadyScreen: () => <div>existing setting up screen</div> }))
+jest.mock('../components/StatusScreens', () => ({
+    FeatureReadyScreen: () => <div>existing setting up screen</div>,
+    // the first 30 seconds of a peso account (TASK-26181)
+    FeatureSettingUpScreen: () => <div>existing setting up screen</div>,
+}))
 jest.mock('../components/VerifyLayout', () => ({
     VerifyHeroLayout: ({
         title,
