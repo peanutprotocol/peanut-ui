@@ -1,10 +1,8 @@
 'use client'
 
-import { useEffect } from 'react'
 import { useTranslations } from 'next-intl'
 import { useAuth } from '@/context/authContext'
 import { useSafeBack } from '@/hooks/useSafeBack'
-import { acquireBottomNavHide } from '@/utils/bottom-nav-visibility'
 import { avatarSrc } from '@/components/Avatar/avatar.utils'
 import { Button } from '@/components/0_Bruddle/Button'
 import { useWrappedFacts } from './useWrappedFacts'
@@ -17,22 +15,13 @@ export function Wrapped() {
     const { user } = useAuth()
     const { facts, error, retry, ineligible } = useWrappedFacts()
     const exit = useSafeBack('/home')
-    useEffect(() => acquireBottomNavHide(), [])
-    if (ineligible)
+    if (ineligible || !facts || !user)
         return (
             <div className={styles.feedback}>
                 <Decal src="/wrapped/gift.webp" />
-                <p>{t('later')}</p>
-                <Button onClick={exit}>{t('back')}</Button>
-            </div>
-        )
-    if (!facts || !user)
-        return (
-            <div className={styles.feedback}>
-                <Decal src="/wrapped/gift.webp" />
-                <p role="status">{error ? t('error') : t('loading')}</p>
+                <p role="status">{t(ineligible ? 'later' : error ? 'error' : 'loading')}</p>
                 {error && <Button onClick={retry}>{t('retry')}</Button>}
-                <Button variant="secondary" onClick={exit}>
+                <Button variant={ineligible ? 'primary' : 'secondary'} onClick={exit}>
                     {t('back')}
                 </Button>
             </div>

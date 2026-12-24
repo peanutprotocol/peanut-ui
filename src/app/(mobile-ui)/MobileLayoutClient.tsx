@@ -87,6 +87,8 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     const isReceipt = pathName === '/receipt' || pathName === '/receipt/'
     // The settings root is a full-screen menu. Subpages keep the bottom nav.
     const isSettingsMenu = isSameRoute(pathName, '/settings') || isSameRoute(pathName, '/profile')
+    const isWrapped = isSameRoute(pathName, '/home/wrapped')
+    const hasBottomNav = isUserLoggedIn && !isSettingsMenu && !isWrapped
     const isDev = pathName?.startsWith('/dev') ?? false
     const isDevSurface = isSameRoute(pathName, '/dev/surfaces')
     // Smart Paperwork Verification is a full-screen setup-style flow: no bottom nav, its own insets.
@@ -111,7 +113,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     }, [])
 
     // enable pull-to-refresh for both ios and android
-    usePullToRefresh({ shouldPullToRefresh: useShouldPullToRefresh() })
+    usePullToRefresh({ enabled: !isWrapped, shouldPullToRefresh: useShouldPullToRefresh() })
 
     // no OS long-press link preview on app-shell CTAs and menu rows
     useLongPressGuard()
@@ -263,7 +265,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                 <AppShell
                     variant="app"
                     banner={!isDev && <ShellBannerFallback />}
-                    nav={!isDev && !isSettingsMenu && !isVerify && isUserLoggedIn && <BottomNav />}
+                    nav={!isDev && !isVerify && hasBottomNav && <BottomNav />}
                     // Verification and setup surface previews share the real setup status-bar paint.
                     pageClassName={
                         isVerify || isDevSurface
@@ -279,9 +281,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                         isReceipt && 'p-0',
                         // the 6rem reservation exists to clear the bottom nav, so a
                         // screen without one takes the same inset as a logged-out one
-                        isUserLoggedIn && !isSettingsMenu
-                            ? 'pb-[calc(6rem_+_var(--safe-bottom))]'
-                            : 'pb-[calc(1rem_+_var(--safe-bottom))]',
+                        hasBottomNav ? 'pb-[calc(6rem_+_var(--safe-bottom))]' : 'pb-[calc(1rem_+_var(--safe-bottom))]',
                         isDev && 'p-0 pb-0',
                         // The setup bar already includes the safe inset in its top offset.
                         // Use the viewport as its containing block, like the onboarding shell.

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
-import { Title } from '@/components/0_Bruddle/Title'
 import { useHoldToClaim } from '@/hooks/useHoldToClaim'
 import { shootStarConfetti } from '@/utils/confetti'
 import { cancelHaptic, heavyImpactHaptic } from '@/utils/haptics'
@@ -62,9 +61,7 @@ export function Gift({ onOpen, range, onPop }: { onOpen: () => void; range: stri
     }
     return (
         <>
-            <h1 className={styles.cover}>
-                <Title text={t('cover')} />
-            </h1>
+            <h1 className="-rotate-5 text-heading-xl">{t('cover')}</h1>
             <button
                 {...press}
                 className={styles.gift}

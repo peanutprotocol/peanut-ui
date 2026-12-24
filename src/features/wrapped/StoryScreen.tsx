@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import posthog from 'posthog-js'
 import { Button } from '@/components/0_Bruddle/Button'
@@ -57,16 +57,6 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         tilted: false,
     }
     const preview = panel === 'preview'
-    const stage = useRef<HTMLElement>(null)
-    useEffect(() => {
-        // React delegates touch events at the document, alongside pull-to-refresh.
-        // Stop story gestures here before they get to either document listener.
-        const node = stage.current
-        if (!node) return
-        const keepGesture = (event: TouchEvent) => event.stopPropagation()
-        node.addEventListener('touchstart', keepGesture, { passive: true })
-        return () => node.removeEventListener('touchstart', keepGesture)
-    }, [preview])
     const shareButton = useRef<HTMLButtonElement>(null)
     const trophyButton = useRef<HTMLButtonElement>(null)
     const lastPreview = useRef<Card | undefined>(undefined)
@@ -241,7 +231,6 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
             data-sentry-mask
             data-tone={tone}
             aria-label={t('year')}
-            ref={stage}
             onPointerDownCapture={sound.unlock}
             onKeyDownCapture={sound.unlock}
         >
@@ -290,8 +279,15 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                     </>
                 )}
             </div>
-            <div className={styles.scene} data-playing={running} data-scene={manual ? panel : scene} aria-live="polite">
-                <Fragment key={panel + scene}>{main()}</Fragment>
+            <div className="flex min-h-0 w-full flex-1 flex-col" aria-live="polite">
+                <div
+                    key={panel + scene}
+                    className={styles.scene}
+                    data-playing={running}
+                    data-scene={manual ? panel : scene}
+                >
+                    {main()}
+                </div>
             </div>
             {manual ? (
                 <Button onClick={close}>{t('back')}</Button>
