@@ -82,7 +82,7 @@ describe('web', () => {
 
     it('offers Upload image as a link beside Dismiss, keeping one primary button', () => {
         const { onUploadImage } = renderModal()
-        const upload = screen.getByRole('button', { name: 'Upload image' })
+        const upload = screen.getByRole('button', { name: 'Photos' })
         expect(upload).not.toHaveClass('btn')
         expect(screen.getByRole('button', { name: 'Dismiss' }).parentElement).toBe(upload.parentElement)
         fireEvent.click(upload)

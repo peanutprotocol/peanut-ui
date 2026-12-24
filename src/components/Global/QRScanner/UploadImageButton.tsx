@@ -7,8 +7,8 @@ import { Button } from '@/components/0_Bruddle/Button'
 export default function UploadImageButton({ onClick }: { onClick: () => void }) {
     const t = useTranslations('global')
     return (
-        <Button variant="primary" size="small" icon="upload-cloud" onClick={onClick} className="w-fit">
-            {t('qrScanner.uploadImage')}
+        <Button variant="primary" size="small" icon="image" onClick={onClick} className="w-fit">
+            {t('qrScanner.photos')}
         </Button>
     )
 }

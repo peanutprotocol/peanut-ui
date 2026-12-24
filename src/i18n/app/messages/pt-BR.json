@@ -4522,7 +4522,7 @@
             "paste": "Colar",
             "pastePixCode": "Colar código Pix",
             "pasteAddress": "Colar endereço",
-            "uploadImage": "Enviar imagem",
+            "photos": "Fotos",
             "noQrInImage": "Nenhum código QR encontrado nesta imagem",
             "supportedQrCodes": "Códigos QR aceitos",
             "clipboardEmpty": "A área de transferência está vazia",

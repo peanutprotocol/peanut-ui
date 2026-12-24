@@ -65,7 +65,7 @@ jest.mock('../CameraPermissionDrawer', () => ({
         <div>
             <button onClick={onRetry}>{'Try again'}</button>
             <button onClick={onClose}>{'Dismiss'}</button>
-            <button onClick={onUploadImage}>{'Upload image'}</button>
+            <button onClick={onUploadImage}>{'Photos'}</button>
             {onPaste && <button onClick={onPaste}>{'Paste'}</button>}
         </div>
     ),
@@ -460,7 +460,7 @@ describe('upload image', () => {
         const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
         const openPicker = jest.spyOn(input, 'click')
 
-        fireEvent.click(await screen.findByRole('button', { name: 'Upload image' }))
+        fireEvent.click(await screen.findByRole('button', { name: 'Photos' }))
         expect(openPicker).toHaveBeenCalledTimes(1)
         expect(input).toHaveAttribute('accept', 'image/*')
     })
@@ -495,7 +495,7 @@ describe('upload image', () => {
         const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
         const openPicker = jest.spyOn(input, 'click')
 
-        fireEvent.click(await screen.findByText('Upload image'))
+        fireEvent.click(await screen.findByText('Photos'))
         expect(openPicker).toHaveBeenCalledTimes(1)
     })
 })

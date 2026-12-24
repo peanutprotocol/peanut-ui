@@ -236,7 +236,7 @@ export default function CameraPermissionDrawer({
                         {/* Upload image is a link, not a second button: the
                             one-primary ruling above still holds */}
                         <div className="mt-2 flex justify-center gap-6">
-                            <LinkButton onClick={onUploadImage}>{t('qrScanner.uploadImage')}</LinkButton>
+                            <LinkButton onClick={onUploadImage}>{t('qrScanner.photos')}</LinkButton>
                             <LinkButton onClick={onClose}>{t('qrScanner.cameraPermission.dismiss')}</LinkButton>
                         </div>
                     </div>
