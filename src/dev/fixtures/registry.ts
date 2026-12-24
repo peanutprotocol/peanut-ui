@@ -23,7 +23,7 @@ import {
     CLAIMABLE_USD_PREVIEW,
     DEPOSIT_RAIL_POLICY,
 } from '@/features/deposit-accounts/__fixtures__/railPolicy'
-import type { DepositAccount } from '@/features/deposit-accounts/types'
+import type { ClaimableCorridor, DepositAccount } from '@/features/deposit-accounts/types'
 import { AVATAR_PICKER_PATH } from '@/components/Avatar/avatar.consts'
 import { PAPERWORK_VERIFICATION_FIXTURES } from './paperwork-verification'
 import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_HUB_FIXTURES, VERIFICATION_SCREEN_FIXTURES } from './verification'
@@ -2387,6 +2387,35 @@ const BRIDGE_REVIEW_RESPONSE = {
 /** Every verified-user deposit-account fixture answers the gate the same way, rollout included. */
 const VA_READY_RESPONSE = {
     'GET /users/me': { capabilities: VA_READY_CAPABILITIES, depositAccounts: { enabled: true } },
+}
+
+const EUR_WITH_FEE = { ...CLAIMABLE_EUR.rules!, feePercent: '0.3' }
+
+// The celebration only appears for a claim in this session. The first read
+// offers the account and the refetch after the claim returns its details.
+function accountOpened(offer: ClaimableCorridor, account: DepositAccount, about: string): Fixture {
+    return {
+        route: `/add-money?method=bank&step=claim&corridor=${offer.method}`,
+        about,
+        responses: {
+            'GET /users/me': {
+                ...VA_READY_RESPONSE['GET /users/me'],
+                capabilities: offer.method === 'BANK_TRANSFER_CO' ? BRIDGE_CO_CAPABILITIES : VA_READY_CAPABILITIES,
+            },
+            'POST /users/deposit-accounts': { outcome: 'opened', depositAccount: account },
+        },
+        completeResponses: ['POST /users/deposit-accounts'],
+        sequences: {
+            'GET /users/deposit-accounts': [
+                { depositAccounts: [], claimable: [offer] },
+                { depositAccounts: [account], claimable: [] },
+            ],
+        },
+        capture: {
+            actions: [{ clickSelector: '[data-testid="claim-account"]' }],
+            expectSelector: '[data-testid="account-opened"]',
+        },
+    }
 }
 
 // HANDOFF rule 7: a Bridge one-time transfer that lands while its bank details are
@@ -8234,6 +8263,30 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/deposit-accounts': { depositAccounts: [], claimable: [CLAIMABLE_COP] },
         },
     },
+    'get-paid-opened-eur': accountOpened(
+        CLAIMABLE_EUR,
+        DEPOSIT_ACCOUNT_EUR,
+        'New EUR account with a SEPA example and a copy IBAN button.'
+    ),
+    'get-paid-opened-eur-fee': accountOpened(
+        { ...CLAIMABLE_EUR, rules: EUR_WITH_FEE },
+        { ...DEPOSIT_ACCOUNT_EUR, rules: EUR_WITH_FEE },
+        'New EUR account showing the current fee alongside the SEPA example.'
+    ),
+    'get-paid-opened-usd': accountOpened(
+        CLAIMABLE_USD_PREVIEW,
+        DEPOSIT_ACCOUNT_USD,
+        'New USD account with an ACH example and a link to the routing and account numbers.'
+    ),
+    'get-paid-opened-cop': accountOpened(
+        CLAIMABLE_COP,
+        {
+            ...DEPOSIT_ACCOUNT_COP,
+            rules: CLAIMABLE_COP.rules,
+            instructions: { ...DEPOSIT_ACCOUNT_COP.instructions, depositMessage: 'DEMO1234' },
+        },
+        'New COP account that needs a payment reference. The full instructions come first.'
+    ),
     'get-paid-details-eur': {
         route: '/add-money?method=bank&step=details&corridor=SEPA_EU',
         about: 'Euro details: businesses only until an individual volume is agreed, with a 1 EUR floor.',
