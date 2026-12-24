@@ -398,8 +398,31 @@ export const RESIDENCE_STICKER_ENTRIES: PublicArtEntry[] = Object.entries(RESIDE
     }))
 )
 
-export const RESIDENCE_STICKER_RULE =
-    'Use these stickers only on the sign-up Residence step. Choosing a country with a set brings up the cheering mascot, three local stickers, a star and sparkles.'
+export const RESIDENCE_STICKER_RULE = 'Sign-up and Wrapped 2026. Match each payment country to its first sticker.'
+
+export const WRAPPED_ENTRIES = [
+    'gift',
+    'world',
+    'banana',
+    'tap',
+    'qr',
+    'bank',
+    'new',
+    'crew',
+    'invite',
+    'wave',
+    'rocket',
+    'coffee',
+    'alarm-clock',
+    'avatar-hat',
+    'foodie',
+    'shhhhh',
+    'splitter',
+].map((label) => ({
+    label,
+    src: `/wrapped/${label}.webp`,
+    usedIn: label === 'gift' ? 'Opening' : 'Story and poster',
+}))
 
 /**
  * Avatars. Basics and badge avatars mirror the API manifest

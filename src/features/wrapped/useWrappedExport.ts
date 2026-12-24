@@ -1,0 +1,115 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import * as Sentry from '@/utils/sentry-lazy'
+import {
+    POSTER_FILE_NAME,
+    canSavePoster,
+    canSharePoster,
+    renderPosterPng,
+    savePoster,
+    sharePoster,
+    type DeliveryOutcome,
+} from './export'
+
+export type WrappedExportStatus = 'idle' | 'ready' | 'saved' | 'error'
+
+const PROBE_FILE = () => new File([], POSTER_FILE_NAME, { type: 'image/png' })
+
+// Pre-render on every edit so the share sheet opens within the tap's user activation.
+export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string, title: string) {
+    const [poster, setPoster] = useState<File | null>(null)
+    const [status, setStatus] = useState<WrappedExportStatus>('idle')
+    const [rendering, setRendering] = useState(true)
+    const [delivering, setDelivering] = useState(false)
+    const [attempt, setAttempt] = useState(0)
+    const [support, setSupport] = useState({ canShare: false, canSave: false })
+    const deliveringRef = useRef(false)
+    // Ignore results from earlier edits.
+    const generation = useRef(0)
+    const mounted = useRef(true)
+    useEffect(() => {
+        mounted.current = true
+        return () => {
+            mounted.current = false
+        }
+    }, [])
+
+    useEffect(() => {
+        const run = ++generation.current
+        const isCurrent = () => mounted.current && generation.current === run
+        setPoster(null)
+        setStatus('idle')
+        setRendering(true)
+        const node = ref.current
+        const rendered = node ? renderPosterPng(node) : Promise.reject(new Error('Wrapped poster is not mounted'))
+        rendered
+            .then((blob) => {
+                if (!isCurrent()) return
+                setPoster(new File([blob], POSTER_FILE_NAME, { type: 'image/png' }))
+                setStatus('ready')
+            })
+            .catch(() => {
+                if (!isCurrent()) return
+                Sentry.captureException(new Error('Wrapped poster render failed'), {
+                    tags: { feature: 'wrapped', step: 'render' },
+                })
+                setStatus('error')
+            })
+            .finally(() => {
+                if (isCurrent()) setRendering(false)
+            })
+        return () => {
+            if (generation.current === run) generation.current++
+        }
+    }, [ref, key, attempt])
+
+    useEffect(() => {
+        setSupport({ canShare: canSharePoster(poster ?? PROBE_FILE()), canSave: canSavePoster() })
+    }, [poster])
+
+    const deliver = (step: 'share' | 'save', send: (file: File) => Promise<DeliveryOutcome>) => {
+        if (!poster || deliveringRef.current) return
+        deliveringRef.current = true
+        setDelivering(true)
+        const run = generation.current
+        const isCurrent = () => mounted.current && generation.current === run
+        let sending: Promise<DeliveryOutcome>
+        try {
+            sending = send(poster)
+        } catch (error) {
+            sending = Promise.reject(error)
+        }
+        sending
+            .then((outcome) => {
+                if (!isCurrent()) return
+                if (outcome === 'cancelled') setStatus((current) => (current === 'error' ? 'ready' : current))
+                else setStatus(outcome === 'saved' ? 'saved' : 'ready')
+            })
+            .catch(() => {
+                Sentry.captureException(new Error(`Wrapped poster ${step} failed`), {
+                    tags: { feature: 'wrapped', step },
+                })
+                if (isCurrent()) setStatus('error')
+            })
+            .finally(() => {
+                deliveringRef.current = false
+                if (mounted.current) setDelivering(false)
+            })
+    }
+
+    const retry = useCallback(() => {
+        if (deliveringRef.current) return
+        setAttempt((count) => count + 1)
+    }, [])
+
+    return {
+        busy: rendering || delivering,
+        status,
+        canShare: support.canShare,
+        canSave: support.canSave,
+        share: () => deliver('share', (file) => sharePoster(file, title)),
+        save: () => deliver('save', savePoster),
+        retry,
+    }
+}
