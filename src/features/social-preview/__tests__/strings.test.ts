@@ -53,6 +53,7 @@ const fixture = (tag: string) => ({
         total: `${tag} total`,
         paid: `${tag} paid`,
         title: `${tag} title`,
+        titleNoPayer: `${tag} title no payer`,
         description: `${tag} description`,
     },
     request: {

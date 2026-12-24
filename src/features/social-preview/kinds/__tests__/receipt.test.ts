@@ -61,9 +61,9 @@ describe('a done payment (T2)', () => {
         expect(spec?.t === 'receipt' && spec.rows[2].value).toBe(day)
     })
 
-    it('draws a request payment and a QR payment the same way, the QR one in the merchant’s currency', () => {
+    it('draws a request payment the same way, and a QR payment without its payer, in the merchant’s currency', () => {
         expect(specOf(receipt({ verb: 'request_payment' })).spec).toMatchObject({ t: 'receipt' })
-        const { spec } = specOf(
+        const { preview, spec } = specOf(
             receipt({
                 verb: 'qr_payment',
                 to: { name: 'Padaria Pão Quente' },
@@ -72,7 +72,20 @@ describe('a done payment (T2)', () => {
             })
         )
         expect(spec).toMatchObject({ t: 'receipt', total: 'BRL 503' })
-        expect(spec?.t === 'receipt' && spec.rows[1].value).toBe('Padaria Pão Que…')
+        expect(spec?.t === 'receipt' && spec.rows).toEqual([
+            { label: 'Para', value: 'Padaria Pão Que…' },
+            { label: 'Data', value: '8 dez 2026' },
+        ])
+        expect(preview.title).toBe('Padaria Pão Que… recebeu BRL 503')
+        expect(JSON.stringify([preview, spec])).not.toContain('maria')
+    })
+
+    it.each([
+        ['en', 'Padaria Pão Que… received USD 25'],
+        ['es-AR', 'Padaria Pão Que… recibió USD 25'],
+    ])('titles a QR payment by its payee in %s', (initiatorLocale, title) => {
+        const { preview } = specOf(receipt({ verb: 'qr_payment', to: { name: 'Padaria Pão Quente' }, initiatorLocale }))
+        expect(preview.title).toBe(title)
     })
 
     it('prints an address payer as 0x1234…abcd and drops .peanut.me', () => {

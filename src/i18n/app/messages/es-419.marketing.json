@@ -321,6 +321,7 @@
             "total": "Total",
             "paid": "Pagado",
             "title": "{from} le pagó {amount} a {to}",
+            "titleNoPayer": "{to} recibió {amount}",
             "description": "Pagado el {day}"
         },
         "request": {

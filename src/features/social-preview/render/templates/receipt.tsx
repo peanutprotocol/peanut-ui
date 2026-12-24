@@ -4,7 +4,9 @@ import { Box, Card, COLORS, Img, Logo, Text } from '../primitives'
 
 // the mock's slip (build_receipt2.py slip(), T2) without its time row, so it is 50 px shorter
 const SLIP_W = 420
-const ROW_TOPS = [110, 160, 210] as const
+const ROW_TOP = 110
+const ROW_STEP = 50
+const ROW_COUNT = 3
 const ROW_SIZE = 30
 const VALUE_W = 234
 const AMOUNT_W = SLIP_W - 72
@@ -27,6 +29,8 @@ export const receiptTotalSize = (total: string): number => fitPx('montserrat-800
  */
 export function ReceiptCard({ spec }: { spec: Extract<CardSpec, { t: 'receipt' }> }) {
     const totalSize = receiptTotalSize(spec.total)
+    // a slip without the payer has two rows, centred in the space of three
+    const rowTop = (i: number) => ROW_TOP + ROW_STEP * (i + (ROW_COUNT - spec.rows.length) / 2)
     const label = { size: ROW_SIZE, weight: 600, style: { color: COLORS.ink2 } } as const
     return (
         <Card ground={COLORS.pink}>
@@ -45,10 +49,10 @@ export function ReceiptCard({ spec }: { spec: Extract<CardSpec, { t: 'receipt' }
             >
                 <Logo l={(SLIP_W - 170) / 2} t={34} w={170} />
                 {spec.rows.flatMap(({ label: rowLabel, value }, i) => [
-                    <Text key={`l${i}`} l={36} t={ROW_TOPS[i]} w={200} {...label}>
+                    <Text key={`l${i}`} l={36} t={rowTop(i)} w={200} {...label}>
                         {rowLabel}
                     </Text>,
-                    <Text key={`v${i}`} l={SLIP_W - 270} t={ROW_TOPS[i]} w={VALUE_W} size={ROW_SIZE} align="right">
+                    <Text key={`v${i}`} l={SLIP_W - 270} t={rowTop(i)} w={VALUE_W} size={ROW_SIZE} align="right">
                         {trunc('montserrat-800', value, VALUE_W, ROW_SIZE)}
                     </Text>,
                 ])}

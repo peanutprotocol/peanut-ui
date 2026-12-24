@@ -169,7 +169,7 @@ export type CardSpec = Base &
         | { t: 'merchant'; name: string; word: string; photo?: ArtKey; logo?: ArtKey; line: string } // I3
         | { t: 'claim'; kicker: string; intro: string; amount: string; cta: string } // M3
         | { t: 'closed'; title: string; line: string; cta: string } // M4 and every closed state
-        | { t: 'receipt'; rows: [Row, Row, Row]; totalLabel: string; total: string; paid: string } // T2
+        | { t: 'receipt'; rows: Row[]; totalLabel: string; total: string; paid: string } // T2
         | { t: 'request'; intro: string; amount: string; note?: string; cta: string; ctaSub: string } // M1
         | { t: 'pot'; intro: string; amount: string; goal?: string; progress?: number; payers: string; cta: string } // M2
     )
