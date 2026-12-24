@@ -80,12 +80,17 @@ describe('web', () => {
         expect(screen.queryByText('Open Settings')).not.toBeInTheDocument()
     })
 
-    it('offers Upload image as a link beside Dismiss, keeping one primary button', () => {
+    it('offers Photos as the one secondary button, with Dismiss alone as the tertiary link', () => {
         const { onUploadImage } = renderModal()
-        const upload = screen.getByRole('button', { name: 'Photos' })
-        expect(upload).not.toHaveClass('btn')
-        expect(screen.getByRole('button', { name: 'Dismiss' }).parentElement).toBe(upload.parentElement)
-        fireEvent.click(upload)
+        const photos = screen.getByRole('button', { name: 'Photos' })
+        const dismiss = screen.getByRole('button', { name: 'Dismiss' })
+        expect(photos).toHaveClass('btn', 'btn-secondary')
+        expect(photos).not.toHaveClass('btn-primary')
+        expect(dismiss).not.toHaveClass('btn')
+        expect(dismiss.parentElement?.children).toHaveLength(1)
+        // directly under the primary, above the tertiary
+        expect(screen.getByRole('button', { name: 'Try again' }).nextElementSibling).toBe(photos)
+        fireEvent.click(photos)
         expect(onUploadImage).toHaveBeenCalledTimes(1)
     })
 })

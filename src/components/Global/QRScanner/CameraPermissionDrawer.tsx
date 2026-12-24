@@ -207,10 +207,12 @@ export default function CameraPermissionDrawer({
                             </div>
                         )}
 
-                        {/* one primary + the tertiary Dismiss link — the old
-                            paste CTA made two secondaries, off the recipe (ruled
-                            2026-09-03, kush). trade-off accepted: a camera-denied
-                            native user loses the paste entry on this screen */}
+                        {/* one primary, one secondary, then the tertiary Dismiss
+                            link. The old paste CTA made two secondaries, off the
+                            recipe (ruled 2026-09-03, kush); trade-off accepted: a
+                            camera-denied native user loses the paste entry here.
+                            Photos is the one secondary: a second path of equal
+                            weight that needs no camera (UX audit l1-cam, 24 Dec) */}
                         {canDeepLinkToSettings ? (
                             <Button
                                 variant="primary"
@@ -232,11 +234,16 @@ export default function CameraPermissionDrawer({
                                 {tCommon('tryAgain')}
                             </Button>
                         )}
+                        <Button
+                            variant="secondary"
+                            icon="image"
+                            className="w-full justify-center"
+                            onClick={onUploadImage}
+                        >
+                            {t('qrScanner.photos')}
+                        </Button>
                         {/* mt-2 on the gap-4 column: 24px above the tertiary */}
-                        {/* Upload image is a link, not a second button: the
-                            one-primary ruling above still holds */}
-                        <div className="mt-2 flex justify-center gap-6">
-                            <LinkButton onClick={onUploadImage}>{t('qrScanner.photos')}</LinkButton>
+                        <div className="mt-2 flex justify-center">
                             <LinkButton onClick={onClose}>{t('qrScanner.cameraPermission.dismiss')}</LinkButton>
                         </div>
                     </div>
