@@ -116,6 +116,7 @@ test('qr scanner: Paste and Photos stay on one row with the Android Pix label', 
             const text = walker.nextNode()
             if (text) text.textContent = label
         }, PASTE_PIX_LABEL[locale])
+    await expect(row).toContainText(PASTE_PIX_LABEL[locale])
 
     const buttons = row.locator('button')
     await expect(buttons).toHaveCount(2)
