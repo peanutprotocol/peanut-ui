@@ -4521,6 +4521,8 @@
             "paste": "粘贴",
             "pastePixCode": "粘贴 Pix 码",
             "pasteAddress": "粘贴地址",
+            "photos": "相册",
+            "noQrInImage": "此图片中未找到二维码",
             "supportedQrCodes": "支持的二维码",
             "clipboardEmpty": "剪贴板为空",
             "clipboardUnavailable": "无法访问剪贴板",

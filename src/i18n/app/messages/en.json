@@ -4521,6 +4521,8 @@
             "paste": "Paste",
             "pastePixCode": "Paste Pix code",
             "pasteAddress": "Paste address",
+            "photos": "Photos",
+            "noQrInImage": "No QR code found in this image",
             "supportedQrCodes": "Supported QR codes",
             "clipboardEmpty": "Clipboard is empty",
             "clipboardUnavailable": "Could not access clipboard",

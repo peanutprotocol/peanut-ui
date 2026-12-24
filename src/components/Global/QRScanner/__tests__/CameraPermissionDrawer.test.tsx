@@ -54,9 +54,11 @@ const mockedIsNativeBridge = isNativeBridge as jest.Mock
 const mockedIsAndroidNativeBridge = isAndroidNativeBridge as jest.Mock
 const mockedCanOpenAppSettings = canOpenAppSettings as jest.Mock
 
-function renderModal(onRetry = jest.fn()) {
-    const result = renderWithIntl(<CameraPermissionDrawer visible onRetry={onRetry} onClose={jest.fn()} />)
-    return { ...result, onRetry }
+function renderModal(onRetry = jest.fn(), onUploadImage = jest.fn()) {
+    const result = renderWithIntl(
+        <CameraPermissionDrawer visible onRetry={onRetry} onClose={jest.fn()} onUploadImage={onUploadImage} />
+    )
+    return { ...result, onRetry, onUploadImage }
 }
 
 beforeEach(() => {
@@ -76,6 +78,20 @@ describe('web', () => {
         expect(screen.getByAltText('Step 1: tap “aA” in the address bar')).toBeInTheDocument()
         expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
         expect(screen.queryByText('Open Settings')).not.toBeInTheDocument()
+    })
+
+    it('offers Photos as the one secondary button, with Dismiss alone as the tertiary link', () => {
+        const { onUploadImage } = renderModal()
+        const photos = screen.getByRole('button', { name: 'Photos' })
+        const dismiss = screen.getByRole('button', { name: 'Dismiss' })
+        expect(photos).toHaveClass('btn', 'btn-secondary')
+        expect(photos).not.toHaveClass('btn-primary')
+        expect(dismiss).not.toHaveClass('btn')
+        expect(dismiss.parentElement?.children).toHaveLength(1)
+        // directly under the primary, above the tertiary
+        expect(screen.getByRole('button', { name: 'Try again' }).nextElementSibling).toBe(photos)
+        fireEvent.click(photos)
+        expect(onUploadImage).toHaveBeenCalledTimes(1)
     })
 })
 
