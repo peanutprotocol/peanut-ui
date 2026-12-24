@@ -21,3 +21,16 @@ it('can change or skip a self-selected role', () => {
     expect(skipped.role).toBeUndefined()
     expect(skipped.scene).toBe('album')
 })
+
+it('does not carry an old wish into a skip, change or replay', () => {
+    const tacos = transition(initial, { type: 'wish', wish: 'tacos' })
+    expect(tacos.scene).toBe('toss')
+    const caught = transition(tacos, { type: 'caught' })
+    const back = transition(caught, { type: 'go', scene: 'wish' })
+    const changed = transition(back, { type: 'wish', wish: 'coffee' })
+    expect(changed).toMatchObject({ scene: 'toss', wish: 'coffee', completed: false })
+    const skipped = transition(back, { type: 'wish' })
+    expect(skipped.wish).toBeUndefined()
+    expect(skipped.scene).toBe('hello')
+    expect(transition(caught, { type: 'go', scene: 'gift' })).toEqual(initial)
+})

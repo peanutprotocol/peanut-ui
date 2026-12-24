@@ -8,7 +8,17 @@ import { getShakeClass } from '@/utils/perk.utils'
 import { Decal } from './Artwork'
 import styles from './wrapped.module.css'
 
-export function Gift({ onOpen, range, onPop }: { onOpen: () => void; range: string; onPop: () => void }) {
+export function Gift({
+    onOpen,
+    heading,
+    range,
+    onPop,
+}: {
+    onOpen: () => void
+    heading: string
+    range: string
+    onPop: () => void
+}) {
     const t = useTranslations('wrapped')
     const [opened, setOpened] = useState(false)
     const pop = useCallback(() => {
@@ -61,7 +71,7 @@ export function Gift({ onOpen, range, onPop }: { onOpen: () => void; range: stri
     }
     return (
         <>
-            <h1 className="-rotate-5 text-heading-xl">{t('cover')}</h1>
+            <h1 className="-rotate-5 text-heading-xl">{heading}</h1>
             <button
                 {...press}
                 className={styles.gift}

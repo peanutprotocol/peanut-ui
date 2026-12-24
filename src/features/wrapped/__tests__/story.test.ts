@@ -23,16 +23,39 @@ it.each<[string, Partial<WrappedFacts>]>([
 })
 
 it('never invents friends, stamps or a first purchase', () => {
-    expect(story(quiet)).toEqual(['gift', 'encore', 'role', 'album', 'toss', 'final', 'awards'])
-    expect(story({ ...quiet, total: 1, peers: 1 })).toEqual([
+    expect(story(quiet)).toEqual(['gift', 'encore', 'wish', 'toss', 'hello'])
+    expect(story({ ...quiet, joinedThisYear: true })).toEqual(['gift', 'class', 'wish', 'toss', 'hello'])
+    expect(story({ ...quiet, total: 1, peers: 1 })).toEqual(['gift', 'move', 'wish', 'toss', 'hello'])
+    expect(story({ ...quiet, total: 1, bankIn: 1, invited: true, badges: 1 })).toEqual([
         'gift',
         'move',
-        'role',
-        'album',
+        'thanks',
+        'collector',
+        'wish',
         'toss',
-        'final',
-        'awards',
+        'hello',
     ])
+    expect(story({ ...quiet, joinedThisYear: true, invited: true, badges: 1 })).toEqual([
+        'gift',
+        'class',
+        'guest',
+        'collector',
+        'wish',
+        'toss',
+        'hello',
+    ])
+    expect(duration('wish')).toBe(0)
+    expect(duration('hello')).toBe(0)
+})
+
+it('uses the single payment sticker in place of a second country slide', () => {
+    const facts = { ...quiet, joinedThisYear: true, total: 1, cards: 1, countries: ['AR'] }
+    const slides = story(facts)
+    expect(slides).toEqual(['gift', 'debut', 'wish', 'toss', 'hello'])
+    expect(collect(slides, facts.countries)).toEqual([
+        { from: 'debut', country: 'AR', src: '/residence-stickers/ar-mate.webp' },
+    ])
+    expect(collect(slides, ['XX'])[0].src).toBe(sticker('debut'))
 })
 it('protects the export boundary when several interests overlap', () => {
     const rich = {
@@ -50,10 +73,10 @@ it('protects the export boundary when several interests overlap', () => {
 })
 
 it('never loses a sticker on a wrong guess or a skipped game', () => {
-    const slides = story(quiet, 'late')
+    const slides = story({ ...quiet, total: 2, bankIn: 2 }, 'late')
     const result = collect(slides, [])
-    expect(result.map((item) => item.src)).toEqual([sticker('encore'), sticker('late')])
-    expect(result.map((item) => item.from)).toEqual(['encore', 'late'])
+    expect(result.map((item) => item.src)).toEqual([sticker('move'), sticker('late')])
+    expect(result.map((item) => item.from)).toEqual(['move', 'late'])
     expect(collect(story(quiet), [])).toHaveLength(1)
     expect(duration('toss')).toBe(0)
     expect(duration('quiz')).toBe(0)

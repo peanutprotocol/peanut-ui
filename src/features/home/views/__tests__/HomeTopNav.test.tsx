@@ -68,10 +68,8 @@ describe('HomeTopNav', () => {
     })
 })
 
-it('keeps Wrapped opt-in and links only into the authenticated Home route', () => {
-    const { rerender } = renderWithIntl(<HomeTopNav showRewards />)
+it('leaves the top bar free for Profile and Rewards', () => {
+    renderWithIntl(<HomeTopNav showRewards />)
     expect(screen.queryByRole('link', { name: 'Wrapped ’26' })).not.toBeInTheDocument()
-    rerender(<HomeTopNav showRewards showWrapped />)
-    expect(screen.getByRole('link', { name: 'Wrapped ’26' })).toHaveAttribute('href', '/home/wrapped')
-    expect(screen.getByRole('link', { name: 'Rewards' })).toBeInTheDocument()
+    expect(screen.getAllByRole('link')).toHaveLength(2)
 })

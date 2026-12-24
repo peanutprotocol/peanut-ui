@@ -73,6 +73,37 @@ export function HighlightsScreen({
     const t = useTranslations('wrapped')
     const locale = useLocale()
     const proof = useProof(facts)
+    if (scene === 'class') {
+        return (
+            <>
+                <h2>{t('welcome')}</h2>
+                <Portrait moment="class" />
+                <p>{t('welcomeLine')}</p>
+            </>
+        )
+    }
+    if (scene === 'debut' && facts.total === 1) {
+        const country = facts.countries[0]
+        const art = country && stamp(country)
+        const month = facts.months.findIndex(Boolean)
+        const date = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(
+            Date.UTC(2026, month, 1)
+        )
+        const place = country && new Intl.DisplayNames(locale, { type: 'region' }).of(country)
+        return (
+            <>
+                <h2>{facts.joinedThisYear ? t('firstPayment') : t('title.debut')}</h2>
+                {art ? (
+                    <div className={styles.portrait}>
+                        <Decal src={art} className={styles.hero} />
+                    </div>
+                ) : (
+                    <Portrait moment="debut" />
+                )}
+                <p>{[place, date].filter(Boolean).join(' · ')}</p>
+            </>
+        )
+    }
     if (isMoment(scene)) {
         return (
             <>

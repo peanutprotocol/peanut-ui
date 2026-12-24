@@ -6,9 +6,11 @@ import posthog from 'posthog-js'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import { WishPicker } from './WishPicker'
+import { WishScreen } from './WishScreen'
 import { Gift } from './Gift'
 import { YEAR_START, YEAR_END, type WrappedFacts } from './facts'
-import { collect, duration, identity, isMoment, roles, story, type Role, type Scene } from './story'
+import { collect, duration, identity, isMoment, roles, story, wishArt, type Role, type Scene } from './story'
 import { initial, transition, type Card } from './journey'
 import { Toss } from './Toss'
 import { useSoundtrack } from './useSoundtrack'
@@ -23,6 +25,15 @@ import { PosterScreen } from './PosterScreen'
 import styles from './wrapped.module.css'
 
 const tones = ['sky', 'mint', 'gold', 'pink', 'lilac']
+const welcomeTones: Partial<Record<Scene, number>> = { debut: 2, wish: 4, toss: 0, hello: 2 }
+
+function stepLabel(scene: Scene, book: boolean, skipGame: boolean) {
+    if (book) return 'toss'
+    if (scene === 'role' || scene === 'wish' || skipGame) return 'skip'
+    if (scene === 'toss') return 'makePoster'
+    if (scene === 'quiz') return 'reveal'
+    return 'next'
+}
 
 // Interaction counts measure interest, never a successful post or details of the person's activity.
 function action(type: 'start' | 'preview' | 'share' | 'save' | 'finish') {
@@ -39,8 +50,9 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
     const locale = useLocale()
     const [range] = useState(() => dateRange(locale))
     const [state, dispatch] = useReducer(transition, initial)
-    const { scene, playing, panel, role } = state
+    const { scene, playing, panel, role, wish } = state
     const slides = story(facts, role)
+    const short = slides.includes('wish')
     const index = slides.indexOf(scene)
     const items = collect(slides, facts.countries)
     const earned = items.filter((item) => slides.indexOf(item.from) <= index)
@@ -56,6 +68,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         decals: sources,
         tilted: false,
     }
+    const wishDesign = { wish, face: design.face, souvenir: sources[0] }
     const preview = panel === 'preview'
     const shareButton = useRef<HTMLButtonElement>(null)
     const trophyButton = useRef<HTMLButtonElement>(null)
@@ -68,7 +81,8 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         lastPreview.current = state.card
     }, [scene, state.card])
     const final = scene === 'final'
-    const tone = tones[((final ? 3 : index) + color) % tones.length]
+    const toneIndex = short ? (welcomeTones[scene] ?? index) : final ? 3 : index
+    const tone = tones[(toneIndex + color) % tones.length]
     const paint = () => setColor((c) => c + 1)
     const delay = duration(scene)
     const running = playing && panel === 'story' && !!delay
@@ -109,10 +123,15 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
             setGuessed(false)
         }
         if (destination === 'toss') freezeGame(false)
-        if (destination === 'final' && scene === 'toss') action('finish')
+        if ((destination === 'final' || destination === 'hello') && scene === 'toss') action('finish')
         dispatch({ type: 'go', scene: destination, play })
     }
     const next = (correct = false) => {
+        if (scene === 'wish') {
+            action('finish')
+            dispatch({ type: 'wish' })
+            return
+        }
         if (scene === 'quiz') {
             setGuessed(correct)
             if (correct) sound.play('chime')
@@ -143,26 +162,17 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                 action={action}
             />
         )
-    const share = isMoment(scene)
-        ? scene
-        : scene === 'stamps' && facts.countries.length <= 16
-          ? 'stamps'
-          : final
-            ? design.moment
-            : null
+    let share: Card | null = null
+    if (scene === 'hello') share = wishDesign
+    else if (final) share = design.moment
+    else if (scene === 'stamps' && facts.countries.length <= 16) share = 'stamps'
+    else if (isMoment(scene) && (!short || (scene !== 'class' && scene !== 'debut'))) share = scene
+    const nextIcon = scene === 'hello' ? 'retry' : final ? 'trophy' : 'chevron-right'
+    const nextLabel = scene === 'hello' ? 'again' : final ? 'awards' : 'next'
     const book = panel === 'book' || scene === 'album'
     const manual = panel !== 'story'
     const toss = scene === 'toss'
     const play = toss ? !frozeGame : playing
-    const stepLabel = book
-        ? 'toss'
-        : toss
-          ? 'makePoster'
-          : scene === 'quiz'
-            ? 'reveal'
-            : scene === 'role'
-              ? 'skip'
-              : 'next'
     const main = () => {
         if (panel === 'avatar')
             return (
@@ -175,7 +185,18 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                 />
             )
         if (book) return <Album items={earned} facts={facts} />
-        if (scene === 'gift') return <Gift onOpen={start} onPop={pop} range={t('range', range)} />
+        if (scene === 'gift')
+            return <Gift onOpen={start} onPop={pop} heading={t(short ? 'forYou' : 'cover')} range={t('range', range)} />
+        if (scene === 'wish')
+            return (
+                <WishPicker
+                    choose={(wish) => {
+                        freezeGame(false)
+                        dispatch({ type: 'wish', wish })
+                    }}
+                />
+            )
+        if (scene === 'hello') return <WishScreen {...wishDesign} />
         if (scene === 'role')
             return (
                 <Roles
@@ -189,10 +210,10 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
             return (
                 <>
                     <h2>{t('toss')}</h2>
-                    <p className={styles.aim}>{t('aim')}</p>
+                    <p className={styles.aim}>{t(wish ? 'catchWish' : 'aim')}</p>
                     <p className={styles.tap}>{t('tapTargets')}</p>
                     <Toss
-                        stickers={sources}
+                        stickers={wish ? [wishArt[wish]] : sources}
                         paused={frozeGame}
                         onHold={(value) => dispatch({ type: 'hold', value })}
                         onCatch={(complete) => {
@@ -265,7 +286,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                         >
                             {sound.muted ? <VolumeX size={19} /> : <Volume2 size={19} />}
                         </Button>
-                        {earned.length > 0 && scene !== 'album' && !toss && (
+                        {!short && earned.length > 0 && scene !== 'album' && !toss && (
                             <button
                                 className={styles.pocket}
                                 aria-label={t('album')}
@@ -296,7 +317,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                     <div className={styles.actions}>
                         <Button
                             variant="secondary"
-                            onClick={() => go(slides[index - 1], false)}
+                            onClick={() => go(scene === 'hello' && !wish ? 'wish' : slides[index - 1], false)}
                             aria-label={t('back')}
                             shape="square"
                         >
@@ -333,11 +354,11 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                                     disabled={state.holding}
                                     variant={share ? 'secondary' : 'primary'}
                                     onClick={() => next()}
-                                    aria-label={share ? t(final ? 'awards' : 'next') : undefined}
+                                    aria-label={share ? t(nextLabel) : undefined}
                                     shape={share ? 'square' : 'default'}
-                                    icon={share ? (final ? 'trophy' : 'chevron-right') : undefined}
+                                    icon={share ? nextIcon : undefined}
                                 >
-                                    {!share && t(stepLabel)}
+                                    {!share && t(stepLabel(scene, book, toss && short && !state.completed))}
                                 </Button>
                             </>
                         )}

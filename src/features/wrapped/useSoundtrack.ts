@@ -79,7 +79,7 @@ export function useSoundtrack(scene: Scene, playing: boolean) {
     }, [scene, ready, play, playing, muted])
     useEffect(() => {
         if (scene === 'gift' || scene === 'printing' || !ready) return
-        return play(scene === 'stamps' ? 'stamp' : scene === 'final' ? 'chime' : 'flip')
+        return play(scene === 'stamps' ? 'stamp' : scene === 'final' || scene === 'hello' ? 'chime' : 'flip')
     }, [scene, ready, play])
     useEffect(
         () => () => {
