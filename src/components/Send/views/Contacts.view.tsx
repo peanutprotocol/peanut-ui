@@ -12,7 +12,7 @@ import { VerifiedUserLabel } from '@/components/UserHeader'
 import EmptyState from '@/components/Global/EmptyStates/EmptyState'
 import { Button } from '@/components/0_Bruddle/Button'
 import { useDebounce } from '@/hooks/useDebounce'
-import { ContactsListSkeleton } from '@/components/Common/ContactsListSkeleton'
+import { SkeletonList } from '@/components/0_Bruddle/SkeletonList'
 import { useTranslations } from 'next-intl'
 import { isPlausibleUsername } from '@/constants/routes'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
@@ -188,7 +188,10 @@ export default function ContactsView({ onPrev }: { onPrev: () => void }) {
                 )}
 
                 {isFetchingContacts ? (
-                    <ContactsListSkeleton count={5} />
+                    <div className="space-y-2">
+                        <h2 className="text-body-m-semibold">{t('contacts.yourContacts')}</h2>
+                        <SkeletonList count={5} chevron />
+                    </div>
                 ) : (
                     <>
                         {contacts.length > 0 ? (

@@ -357,6 +357,20 @@ describe('no user', () => {
         renderRoute(REWARDS_EXAMPLE)
         expect(screen.queryByText('Rewards did not load.')).not.toBeInTheDocument()
     })
+
+    it('keeps the header and draws the balance card as a skeleton while rewards load', () => {
+        mockGetRewards.mockReturnValue(new Promise(() => {}))
+        renderWithIntl(
+            <ToastProvider>
+                <QueryClientProvider client={client()}>
+                    <RewardsRoute />
+                </QueryClientProvider>
+            </ToastProvider>
+        )
+        expect(screen.getByText('Rewards')).toBeInTheDocument()
+        expect(screen.getAllByTestId('skeleton').length).toBeGreaterThan(0)
+        expect(screen.queryByTestId('rewards-balance')).not.toBeInTheDocument()
+    })
 })
 
 describe('rewards-v3 fixture views', () => {

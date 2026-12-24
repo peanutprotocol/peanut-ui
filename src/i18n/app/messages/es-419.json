@@ -3187,7 +3187,6 @@
         "errorTitle": "No pudimos cargar la actividad",
         "errorDescription": "Revisa tu conexión e intenta de nuevo.",
         "empty": "Aún no hay transacciones",
-        "loadingMore": "Cargando más...",
         "today": "Hoy",
         "yesterday": "Ayer"
     },
@@ -4835,9 +4834,6 @@
             "inviteNetwork": "Red de invitaciones",
             "nodes": "{count, plural, one {# nodo} other {# nodos}}",
             "edges": "{count, plural, one {# conexión} other {# conexiones}}"
-        },
-        "contactsList": {
-            "title": "Contactos"
         },
         "countryList": {
             "searchPlaceholder": "Buscar país",

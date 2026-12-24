@@ -3187,7 +3187,6 @@
         "errorTitle": "无法加载交易记录",
         "errorDescription": "请检查网络连接后重试。",
         "empty": "暂无交易",
-        "loadingMore": "正在加载更多...",
         "today": "今天",
         "yesterday": "昨天"
     },
@@ -4835,9 +4834,6 @@
             "inviteNetwork": "邀请网络",
             "nodes": "{count, plural, one {# 个节点} other {# 个节点}}",
             "edges": "{count, plural, one {# 条边} other {# 条边}}"
-        },
-        "contactsList": {
-            "title": "联系人"
         },
         "countryList": {
             "searchPlaceholder": "搜索国家",

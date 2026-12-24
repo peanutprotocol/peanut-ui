@@ -25,7 +25,10 @@ import {
 } from '../__fixtures__/rewards'
 
 let mockRewards: RewardsResponse
-jest.mock('@/services/rewards', () => ({ getRewards: () => Promise.resolve(mockRewards) }))
+let mockRewardsPending = false
+jest.mock('@/services/rewards', () => ({
+    getRewards: () => (mockRewardsPending ? new Promise(() => {}) : Promise.resolve(mockRewards)),
+}))
 
 let mockCountry = 'AR'
 let mockInvitedBy: string | null = null
@@ -85,6 +88,7 @@ jest.mock('@/components/Global/NavHeader', () => ({
     ),
 }))
 
+import { RewardsCircleScreen } from '../RewardsCircleScreen'
 import { RewardsFriendsScreen } from '../RewardsFriendsScreen'
 import { RewardsV3Screen } from '../RewardsV3Screen'
 
@@ -1312,5 +1316,22 @@ describe('empty', () => {
         const sheet = await screen.findByTestId('rewards-history-sheet')
         expect(within(sheet).getByText('October 12, 2026')).toBeInTheDocument()
         expect(within(sheet).getByText('October 10, 2026')).toBeInTheDocument()
+    })
+})
+
+// a cold open (push, link) loads under the real header, as Rewards does, not behind a full-screen mascot (UX audit l4-f6)
+describe('people invited and your circle while rewards load', () => {
+    afterEach(() => {
+        mockRewardsPending = false
+    })
+
+    it.each([
+        ['People invited', RewardsFriendsScreen],
+        ['Your circle', RewardsCircleScreen],
+    ])('%s keeps its header and draws skeleton rows', (title, Screen) => {
+        mockRewardsPending = true
+        renderWith(REWARDS_EXAMPLE, Screen)
+        expect(screen.getByText(title)).toBeInTheDocument()
+        expect(screen.getByRole('status')).toHaveTextContent('Loading')
     })
 })
