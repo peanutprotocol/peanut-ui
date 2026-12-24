@@ -77,15 +77,19 @@ it('follows the cursor until the year is covered, without showing a partial tota
     expect(result.current.facts).toMatchObject({ total: 2, qr: 2 })
 })
 
-it('reports a stalled cursor instead of a short total and retries from the start', () => {
-    const repeated = page([qr('2026-02-01T00:00:00Z'), qr('2025-12-01T00:00:00Z')])
-    setHistory([repeated, repeated], { hasNextPage: false })
-    const { result } = renderHook(() => useWrappedFacts())
-    expect(result.current).toMatchObject({ facts: null, loading: false, error: true })
-    expect(fetchNextPage).not.toHaveBeenCalled()
-    result.current.retry()
-    expect(refetch).toHaveBeenCalledTimes(1)
-})
+it.each(['opaque', '2025-12-01T00:00:00.000Z::bad', '2025-01-01', ''])(
+    'rejects a stalled cursor (%s) and retries from the start',
+    (cursor) => {
+        const repeated = page([qr('2026-02-01T00:00:00Z'), qr('2025-12-01T00:00:00Z')])
+        repeated.cursor = cursor
+        setHistory([repeated, repeated], { hasNextPage: false })
+        const { result } = renderHook(() => useWrappedFacts())
+        expect(result.current).toMatchObject({ facts: null, loading: false, error: true })
+        expect(fetchNextPage).not.toHaveBeenCalled()
+        result.current.retry()
+        expect(refetch).toHaveBeenCalledTimes(1)
+    }
+)
 
 it('does not request another page while one is in flight', () => {
     setHistory([page([qr('2026-12-01T00:00:00Z')])], { isFetching: true })

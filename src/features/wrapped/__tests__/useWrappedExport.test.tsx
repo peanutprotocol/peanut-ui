@@ -50,6 +50,12 @@ function setup(node: HTMLElement | null = posterNode()) {
     })
 }
 
+async function ready() {
+    const view = setup()
+    await waitFor(() => expect(view.result.current.status).toBe('ready'))
+    return view
+}
+
 let share: jest.Mock
 let canShare: jest.Mock
 
@@ -159,8 +165,7 @@ describe('useWrappedExport: render', () => {
 
 describe('useWrappedExport: web share', () => {
     it('shares only the image file, inside the tap', async () => {
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
+        const { result } = await ready()
         expect(result.current.canShare).toBe(true)
 
         act(() => result.current.share())
@@ -178,8 +183,7 @@ describe('useWrappedExport: web share', () => {
 
     it('keeps the state when the share sheet is dismissed', async () => {
         share.mockRejectedValueOnce(abortError())
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
+        const { result } = await ready()
 
         act(() => result.current.share())
         await waitFor(() => expect(result.current.busy).toBe(false))
@@ -188,8 +192,7 @@ describe('useWrappedExport: web share', () => {
 
     it('fails when the share fails, keeps the PNG, and can share again', async () => {
         share.mockRejectedValueOnce(new Error('NotAllowedError'))
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
+        const { result } = await ready()
 
         act(() => result.current.share())
         await waitFor(() => expect(result.current.status).toBe('error'))
@@ -203,8 +206,7 @@ describe('useWrappedExport: web share', () => {
     it('ignores a second tap while the sheet is open', async () => {
         const open = deferred<void>()
         share.mockReturnValueOnce(open.promise)
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
+        const { result } = await ready()
 
         act(() => result.current.share())
         expect(result.current.busy).toBe(true)
@@ -228,118 +230,61 @@ describe('useWrappedExport: web share', () => {
         expect(result.current.busy).toBe(false)
     })
 
-    it('hides Share where the browser cannot share files', async () => {
+    it.each([true, false])('keeps web save without file sharing (share API present: %s)', async (available) => {
         canShare.mockReturnValue(false)
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
-        expect(result.current.canShare).toBe(false)
-        expect(result.current.canSave).toBe(true)
-    })
-
-    it('hides Share where the browser has no share sheet', async () => {
-        Object.assign(navigator, { share: undefined, canShare: undefined })
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
-        expect(result.current.canShare).toBe(false)
+        if (!available) Object.assign(navigator, { share: undefined, canShare: undefined })
+        const { result } = await ready()
+        expect(result.current).toMatchObject({ canShare: false, canSave: true })
     })
 })
 
-describe('useWrappedExport: save', () => {
-    it('saves the PNG with the neutral file name', async () => {
-        mockDownload.mockResolvedValue('saved')
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
+const expectedFile = { blob: expect.any(File), fileName: 'peanut-wrapped-2026.png', byYear: false }
 
-        act(() => result.current.save())
-        expect(mockDownload).toHaveBeenCalledWith({
-            blob: expect.any(File),
-            fileName: 'peanut-wrapped-2026.png',
-            byYear: false,
-        })
-        await waitFor(() => expect(result.current.status).toBe('saved'))
-    })
-
-    it('keeps the state when the save sheet is dismissed', async () => {
-        mockDownload.mockResolvedValue('cancelled')
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
-
-        act(() => result.current.save())
-        await waitFor(() => expect(result.current.busy).toBe(false))
-        expect(result.current.status).toBe('ready')
-    })
-
-    it('fails when the save fails', async () => {
-        mockDownload.mockRejectedValue(new Error('disk full'))
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
-
-        act(() => result.current.save())
-        await waitFor(() => expect(result.current.status).toBe('error'))
-    })
-})
-
-describe('useWrappedExport: app', () => {
-    function nativePlugins(available: string[]) {
-        ;(window as { Capacitor?: unknown }).Capacitor = {
-            isPluginAvailable: (name: string) => available.includes(name),
-        }
+describe('save and native delivery', () => {
+    function native(android: boolean, plugins = ['Filesystem', 'Share']) {
+        mockIsCapacitor.mockReturnValue(true)
+        mockIsAndroid.mockReturnValue(android)
+        Object.assign(window, { Capacitor: { isPluginAvailable: (name: string) => plugins.includes(name) } })
     }
 
-    it('shares through the native share sheet', async () => {
-        mockIsCapacitor.mockReturnValue(true)
-        nativePlugins(['Filesystem', 'Share'])
-        mockSave.mockResolvedValue('saved')
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
-        expect(result.current.canShare).toBe(true)
-
-        act(() => result.current.share())
-        expect(mockSave).toHaveBeenCalledWith({
-            blob: expect.any(File),
-            fileName: 'peanut-wrapped-2026.png',
-            byYear: false,
-        })
-        expect(share).not.toHaveBeenCalled()
-        await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', busy: false }))
-    })
-
-    it('keeps the state when the native sheet is dismissed', async () => {
-        mockIsCapacitor.mockReturnValue(true)
-        nativePlugins(['Filesystem', 'Share'])
-        mockSave.mockResolvedValue('cancelled')
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
-
-        act(() => result.current.share())
-        await waitFor(() => expect(result.current.busy).toBe(false))
-        expect(result.current.status).toBe('ready')
-    })
-
-    it('offers Save on Android, which writes to Documents', async () => {
-        mockIsCapacitor.mockReturnValue(true)
-        mockIsAndroid.mockReturnValue(true)
-        nativePlugins(['Filesystem', 'Share'])
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
+    it.each([
+        ['web', 'saved', 'saved'],
+        ['web', 'cancelled', 'ready'],
+        ['android', 'documents', 'saved'],
+        ['android', 'saved', 'ready'],
+        ['android', 'cancelled', 'ready'],
+    ] as const)('on %s, download result %s leaves the poster %s', async (platform, outcome, status) => {
+        if (platform === 'android') native(true)
+        mockDownload.mockResolvedValue(outcome)
+        const { result } = await ready()
         expect(result.current.canSave).toBe(true)
+        await act(async () => result.current.save())
+        expect(mockDownload).toHaveBeenCalledWith(expectedFile)
+        expect(result.current.status).toBe(status)
     })
 
-    it('hides Save on iOS, where it would open the same sheet as Share', async () => {
-        mockIsCapacitor.mockReturnValue(true)
-        nativePlugins(['Filesystem', 'Share'])
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
-        expect(result.current.canSave).toBe(false)
-        expect(result.current.canShare).toBe(true)
+    it('surfaces a failed save', async () => {
+        mockDownload.mockRejectedValue(new Error('disk full'))
+        const { result } = await ready()
+        await act(async () => result.current.save())
+        expect(result.current.status).toBe('error')
     })
 
-    it('hides Share on an old binary without the plugins or a web share sheet', async () => {
-        mockIsCapacitor.mockReturnValue(true)
-        nativePlugins([])
+    it.each(['saved', 'cancelled'] as const)('uses the native share sheet on iOS (%s)', async (outcome) => {
+        native(false)
+        mockSave.mockResolvedValue(outcome)
+        const { result } = await ready()
+        expect(result.current).toMatchObject({ canSave: false, canShare: true })
+        await act(async () => result.current.share())
+        expect(mockSave).toHaveBeenCalledWith(expectedFile)
+        expect(share).not.toHaveBeenCalled()
+        expect(result.current).toMatchObject({ status: 'ready', busy: false })
+    })
+
+    it('hides unavailable actions on older binaries', async () => {
+        native(false, [])
         Object.assign(navigator, { share: undefined, canShare: undefined })
-        const { result } = setup()
-        await waitFor(() => expect(result.current.status).toBe('ready'))
-        expect(result.current.canShare).toBe(false)
+        const { result } = await ready()
+        expect(result.current).toMatchObject({ canShare: false, canSave: false })
     })
 })

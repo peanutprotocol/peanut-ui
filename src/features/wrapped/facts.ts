@@ -218,9 +218,3 @@ export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedPro
         joinedThisYear,
     }
 }
-
-// The cursor is based on creation time. A transfer created in December 2025 might have
-// completed in January 2026. Only the end of the feed proves coverage of completion dates.
-export function historyCoversYear(pages: { hasMore: boolean }[]): boolean {
-    return pages.at(-1)?.hasMore === false
-}

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { eligibleForWrapped } from './season'
 import { useAuth } from '@/context/authContext'
 import { useTransactionHistory } from '@/hooks/useTransactionHistory'
-import { computeWrappedFacts, historyCoversYear, type WrappedFacts } from '@/features/wrapped/facts'
+import { computeWrappedFacts, type WrappedFacts } from '@/features/wrapped/facts'
 
 /** Bounded work: 60 pages of 50 rows. A year that needs more reads as an error, never as a short total. */
 export const MAX_WRAPPED_PAGES = 60
@@ -26,8 +26,9 @@ export function useWrappedFacts(): { facts: WrappedFacts | null; loading: boolea
     const { data, hasNextPage, isFetching, isError, fetchNextPage, refetch } = history
     const pages = history.isFetchedAfterMount ? data?.pages : undefined
     const loaded = pages?.length ?? 0
-    // A stalled cursor and a genuine end of history both stop pagination. Only the latter proves coverage.
-    const covered = !!pages && historyCoversYear(pages)
+    // The cursor follows creation time, but a December 2025 transfer might settle in January 2026.
+    // Only the end of the feed proves coverage. A stalled cursor still has hasMore=true.
+    const covered = pages?.at(-1)?.hasMore === false
     const truncated = !covered && loaded > 0 && (!hasNextPage || loaded >= MAX_WRAPPED_PAGES)
 
     useEffect(() => {

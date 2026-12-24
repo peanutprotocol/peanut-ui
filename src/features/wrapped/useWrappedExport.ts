@@ -28,13 +28,7 @@ export interface WrappedExport {
 /** Stands in for the poster before it exists, so Share does not pop in once the PNG is ready. */
 const PROBE_FILE = () => new File([], POSTER_FILE_NAME, { type: 'image/png' })
 
-/**
- * Renders the poster at `ref` to a PNG when the preview mounts and again when
- * `key` changes, then shares or saves that PNG on a tap. The PNG is ready
- * before the tap, so the web share sheet opens inside the tap's user
- * activation. A result that belongs to an older `key` is dropped. A dismissed
- * share sheet changes nothing.
- */
+// Pre-render on every edit so the share sheet opens within the tap's user activation.
 export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string, title: string): WrappedExport {
     const [poster, setPoster] = useState<File | null>(null)
     const [status, setStatus] = useState<WrappedExportStatus>('idle')
@@ -105,7 +99,7 @@ export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string
                 if (!isCurrent()) return
                 // a dismissed sheet is the user's choice, not a failure
                 if (outcome === 'cancelled') setStatus((current) => (current === 'error' ? 'ready' : current))
-                else setStatus(step === 'save' ? 'saved' : 'ready')
+                else setStatus(outcome === 'saved' ? 'saved' : 'ready')
             })
             .catch((error: unknown) => {
                 console.error(`Wrapped poster ${step} failed`, error)

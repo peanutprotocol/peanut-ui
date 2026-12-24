@@ -8,7 +8,7 @@ export const POSTER_HEIGHT = 1920
 /** Neutral on purpose: the name says nothing about the user. */
 export const POSTER_FILE_NAME = 'peanut-wrapped-2026.png'
 
-export type DeliveryOutcome = 'done' | 'cancelled'
+export type DeliveryOutcome = 'saved' | 'shared' | 'cancelled'
 
 /** Waits for the web fonts and every poster image, so the capture does not miss them. */
 async function settleAssets(node: HTMLElement): Promise<void> {
@@ -20,11 +20,7 @@ async function settleAssets(node: HTMLElement): Promise<void> {
     ])
 }
 
-/**
- * Renders the poster node to a 1080 × 1920 PNG. The clone is scaled with a CSS
- * transform, not drawn small and stretched, so text and art stay sharp in
- * every browser (WebKit rasterizes a stretched SVG at its small size).
- */
+// Scale the clone itself so WebKit does not stretch a small raster.
 export async function renderPosterPng(node: HTMLElement): Promise<Blob> {
     await settleAssets(node)
     const width = node.offsetWidth
@@ -61,25 +57,17 @@ export function canSharePoster(file: File): boolean {
     return typeof navigator.share === 'function' && !!navigator.canShare?.({ files: [file] })
 }
 
-/**
- * Whether Save puts the file on the device without a share sheet: a download
- * on the web, the Documents folder on Android. The iOS app has no such folder
- * and its Save would open the same sheet as Share, so it shows Share only.
- */
+// iOS Save and Share open the same sheet. Only Android can also write to Documents.
 export function canSavePoster(): boolean {
     if (!isCapacitor()) return true
     return isAndroidNativeBridge() && hasNativePlugin('Filesystem')
 }
 
-/**
- * Opens the system share sheet with the image only: no text and no link, so
- * nothing but the poster leaves the app. On the web `navigator.share` runs
- * before any await, inside the tap's user activation.
- */
+// Share only the image. No await before navigator.share so the tap stays active.
 export async function sharePoster(file: File, title: string): Promise<DeliveryOutcome> {
     if (isCapacitor()) {
         const outcome = await saveStatement({ blob: file, fileName: file.name, byYear: false })
-        return outcome === 'cancelled' ? 'cancelled' : 'done'
+        return outcome === 'cancelled' ? 'cancelled' : 'shared'
     }
     try {
         await navigator.share({ files: [file], title })
@@ -87,11 +75,13 @@ export async function sharePoster(file: File, title: string): Promise<DeliveryOu
         if ((error as Error | undefined)?.name === 'AbortError') return 'cancelled'
         throw error
     }
-    return 'done'
+    return 'shared'
 }
 
 /** Saves the file to the device: a download on the web, the Documents folder on Android. */
 export async function savePoster(file: File): Promise<DeliveryOutcome> {
     const outcome = await downloadStatement({ blob: file, fileName: file.name, byYear: false })
-    return outcome === 'cancelled' ? 'cancelled' : 'done'
+    if (outcome === 'cancelled') return outcome
+    // Android falls back to the share sheet when writing to Documents fails.
+    return isCapacitor() && outcome !== 'documents' ? 'shared' : 'saved'
 }

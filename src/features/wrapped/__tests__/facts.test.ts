@@ -1,4 +1,4 @@
-import { computeWrappedFacts, historyCoversYear, YEAR_END, type WrappedProfile } from '../facts'
+import { computeWrappedFacts, YEAR_END, type WrappedProfile } from '../facts'
 import type { ChargeEntry, Payment } from '@/services/services.types'
 import type { HistoryEntry } from '@/utils/history.utils'
 
@@ -275,33 +275,15 @@ describe('computeWrappedFacts', () => {
     })
 
     it('reads invites and badges from the profile', () => {
-        const badges = [
-            {
-                code: 'BETA_TESTER',
-                name: 'Beta',
-                description: null,
-                iconUrl: null,
-                color: null,
-                earnedAt: '2026-01-02',
-            },
-            {
-                code: 'CARD_PIONEER',
-                name: 'Card',
-                description: null,
-                iconUrl: null,
-                color: null,
-                earnedAt: '2026-02-02',
-            },
-            {
-                code: 'HIDDEN',
-                name: 'H',
-                description: null,
-                iconUrl: null,
-                color: null,
-                earnedAt: '2026-02-02',
-                isVisible: false,
-            },
-        ]
+        const grant = {
+            code: 'CARD_PIONEER',
+            name: 'Card',
+            description: null,
+            iconUrl: null,
+            color: null,
+            earnedAt: '2026-02-02',
+        }
+        const badges = [grant, { ...grant, code: 'BETA_TESTER' }, { ...grant, code: 'HIDDEN', isVisible: false }]
         const invitesSent = [
             { inviteeId: 'a', inviteeUsername: 'ana' },
             { inviteeId: 'b', inviteeUsername: '' },
@@ -337,43 +319,5 @@ describe('computeWrappedFacts', () => {
         const inviter = profile({ invitesSent: [{ inviteeId: 'a', inviteeUsername: 'ana' }] }, '2026-02-01')
         expect(computeWrappedFacts([], inviter, YEAR_END - 1).joins).toBe(1)
         expect(computeWrappedFacts([], inviter, YEAR_END).joins).toBe(0)
-    })
-})
-
-describe('historyCoversYear', () => {
-    const uuid = '11111111-1111-4111-8111-111111111111'
-    const page = (entries: HistoryEntry[], hasMore = true, cursor?: string) => ({ entries, hasMore, cursor })
-
-    it('needs at least one page', () => {
-        expect(historyCoversYear([])).toBe(false)
-    })
-
-    it('is covered when the feed ends', () => {
-        expect(historyCoversYear([page([row('QR_PAY')], false)])).toBe(true)
-    })
-
-    it('continues past pre-2026 cursors because completion dates can be later', () => {
-        const old = row('PERK_REWARD', { timestamp: new Date('2025-12-30') })
-        const boundary = page([old], true, `2026-01-01T00:00:00.000Z::${uuid}`)
-        expect(historyCoversYear([boundary])).toBe(false)
-        expect(historyCoversYear([boundary, page([], true, `2025-12-31T23:59:59.999Z::${uuid}`)])).toBe(false)
-    })
-
-    it.each([undefined, 'opaque', '2025-01-01', '2025-12-01T00:00:00.000Z::invalid', `bad::${uuid}`])(
-        'cannot prove coverage with cursor %s',
-        (cursor) => {
-            const old = row('QR_PAY', { timestamp: new Date('2025-12-01') })
-            expect(historyCoversYear([page([old], true, cursor)])).toBe(false)
-        }
-    )
-
-    it('rejects a stalled cursor even if it looks old', () => {
-        const repeated = page([], true, `2025-12-31T23:59:59.999Z::${uuid}`)
-        expect(historyCoversYear([repeated, repeated])).toBe(false)
-    })
-
-    it('ignores open request links, which repeat on every page whatever their age', () => {
-        const oldLink = row('P2P_REQUEST_FULFILL', { isRequestLink: true, timestamp: new Date('2024-01-01') })
-        expect(historyCoversYear([page([row('QR_PAY'), oldLink])])).toBe(false)
     })
 })
