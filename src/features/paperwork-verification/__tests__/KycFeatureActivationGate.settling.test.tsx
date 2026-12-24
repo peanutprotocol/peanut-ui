@@ -1,7 +1,7 @@
 /**
  * TASK-25059: while the peso account is being opened, the gate shows a progress screen whose only exit is the
  * header back; the set-up screen ("Set up local transfers", "Our partner will review…") never shows.
- * Only after the wait does the "we'll let you know" screen with its button come back.
+ * What replaces it after 30 seconds is in KycFeatureActivationGate.arsWait.test.tsx.
  */
 import { fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
@@ -18,7 +18,6 @@ jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default
 
 const activation = messages.kyc.paperworkVerification.activation
 const progressTitle = activation.settingUpTitle.replace('{currency}', 'ARS')
-const laterTitle = activation.settingUpAccount.replace('{currency}', 'ARS')
 
 function state({
     result,
@@ -37,7 +36,7 @@ function state({
         reverification: null,
         isLoading,
         settling,
-        arsProvisioning: false,
+        waiting: settling,
         activate: jest.fn(),
     } as unknown as ReturnType<typeof useKycFeatureActivation>)
 }
@@ -49,7 +48,10 @@ const renderGate = () =>
         </KycFeatureActivationGate>
     )
 
-beforeEach(() => jest.clearAllMocks())
+beforeEach(() => {
+    jest.clearAllMocks()
+    localStorage.clear()
+})
 
 it('while the start request runs: progress, not the set-up screen', () => {
     state({ result: null, settling: true, isLoading: true })
@@ -74,14 +76,6 @@ it('the header back still leaves while the account opens, and starts nothing aga
     fireEvent.click(screen.getByTestId('nav-back'))
     expect(mockBack).toHaveBeenCalledTimes(1)
     expect(jest.mocked(useKycFeatureActivation).mock.results[0].value.activate).not.toHaveBeenCalled()
-})
-
-it('after the wait: the "we\'ll let you know" screen and its button', () => {
-    state({ result: { kind: 'report', report: { state: 'pending' } }, settling: false })
-    renderGate()
-    expect(screen.getByText(laterTitle)).toBeInTheDocument()
-    expect(screen.queryByText(activation.settingUpWait)).toBeNull()
-    expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
 })
 
 it('a failed start shows its retry, not the progress screen', () => {

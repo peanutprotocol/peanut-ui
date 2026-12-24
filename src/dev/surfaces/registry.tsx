@@ -8,6 +8,7 @@ import AmountInput from '@/components/Global/AmountInput'
 import { StandaloneErrorSurface } from './StandaloneErrorSurface'
 import { AddressLaunchModal } from '@/features/deposit-accounts/components/AddressLaunchModal'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
+import { ArsSetupWaitScreen } from '@/features/paperwork-verification/components/ArsSetupWaitScreen'
 import { CardResidenceAddressScreen } from '@/features/card/components/CardResidenceAddressScreen'
 import { useToast } from '@/components/0_Bruddle/Toast'
 
@@ -1791,6 +1792,22 @@ export const SURFACES: Record<string, Surface> = {
                     onContactSupport={noop}
                     onPrev={noop}
                 />
+            </AppPageSurface>
+        ),
+    },
+    'ars-setup-wait-add-money': {
+        ...SURFACE_META['ars-setup-wait-add-money'],
+        render: () => (
+            <AppPageSurface>
+                <ArsSetupWaitScreen takingLong addingMoney onBack={noop} />
+            </AppPageSurface>
+        ),
+    },
+    'ars-setup-wait-withdraw': {
+        ...SURFACE_META['ars-setup-wait-withdraw'],
+        render: () => (
+            <AppPageSurface>
+                <ArsSetupWaitScreen takingLong addingMoney={false} onBack={noop} />
             </AppPageSurface>
         ),
     },

@@ -498,17 +498,19 @@ export function useKycFeatureActivation(
     const isLoading = loadingScope === scope || planProbing
     return {
         allowed,
+        userId,
         userReady: !!userId,
         planProbing,
         result,
         reverification,
         clearReverification,
         selectedStatus,
-        arsProvisioning,
         isLoading,
         /** The account was just asked for and usually opens in seconds: the user waits on screen. */
         // startsNow covers the first frame, before the start's effect has set isLoading
         settling: settleWindow || (settles && (startsNow || (isLoading && !result))),
+        /** The provider is still opening the account, at any age of the wait. */
+        waiting,
         activate,
         /** Bridge's documents while the bank set-up owes their acceptance (`BankSetupDrawer`). */
         bridgeTerms,
