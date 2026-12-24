@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useProof } from './AlbumScreen'
 import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
-import { ArrowDown } from 'lucide-react'
+import { ReceiptScreen } from './ReceiptScreen'
 import { Decal, Portrait, Stamps } from './Artwork'
 import type { WrappedFacts } from './facts'
-import { countryOptions, dualWeeks, isMoment, stamp, type Moment, type Scene, type Keepsake } from './story'
+import { countryOptions, dualWeeks, isMoment, stamp, type Scene } from './story'
 import styles from './wrapped.module.css'
 
 export function Bananas({ count }: { count: number }) {
@@ -18,66 +18,6 @@ export function Bananas({ count }: { count: number }) {
             </div>
             <strong>{t('fruitCount', { count })}</strong>
         </div>
-    )
-}
-
-function useProof(facts: WrappedFacts) {
-    const t = useTranslations('wrapped')
-    return (moment: Moment) => {
-        switch (moment) {
-            case 'tap':
-                return t('cardCount', { count: facts.cards })
-            case 'qr':
-                return t('qrCount', { count: facts.qr })
-            case 'host':
-            case 'relay':
-                return t('joinCount', { count: facts.joins })
-            case 'dual':
-                return t('dualWeeks', { count: dualWeeks(facts) })
-            case 'regular':
-                return t('visits', { count: facts.repeatVisits ?? 0 })
-            case 'passport':
-                return t('countries', { count: facts.countries.length })
-            case 'crypto':
-                return t('cryptoCount', { count: facts.cryptoIn })
-            case 'collector':
-                return t('badgeCount', { count: facts.badges })
-            case 'banana':
-                return t('fruitCount', { count: Math.floor(facts.total / 18) })
-            default:
-                return t(`line.${moment}`)
-        }
-    }
-}
-
-export function Album({ items, facts }: { items: Keepsake[]; facts: WrappedFacts }) {
-    const t = useTranslations('wrapped')
-    const locale = useLocale()
-    const [selected, select] = useState(0)
-    const proof = useProof(facts)
-    const reason = (item: Keepsake) =>
-        'country' in item
-            ? t('countryReason', {
-                  country: new Intl.DisplayNames(locale, { type: 'region' }).of(item.country) ?? item.country,
-              })
-            : proof(item.moment)
-    return (
-        <>
-            <h2>{t('album')}</h2>
-            <div className={styles.album}>
-                {items.map((item, i) => (
-                    <button
-                        key={item.src}
-                        aria-pressed={i === selected}
-                        onClick={() => select(i)}
-                        aria-label={reason(item)}
-                    >
-                        <Decal src={item.src} />
-                    </button>
-                ))}
-            </div>
-            <p aria-live="polite">{reason(items[selected])}</p>
-        </>
     )
 }
 
@@ -178,66 +118,8 @@ export function HighlightsScreen({
                 </h2>
             </>
         )
-    if (scene === 'receipt')
-        return (
-            <>
-                <h2>{t('receipt')}</h2>
-                <button
-                    className={styles.receipt}
-                    onClick={() => advance()}
-                    onPointerDown={(e) => {
-                        e.currentTarget.setPointerCapture(e.pointerId)
-                        e.currentTarget.dataset.start = String(e.clientY)
-                    }}
-                    onPointerMove={(e) => {
-                        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-                        const drag = Math.max(0, Math.min(70, e.clientY - Number(e.currentTarget.dataset.start)))
-                        e.currentTarget.style.translate = '0 ' + drag + 'px'
-                    }}
-                    onLostPointerCapture={(e) => {
-                        e.currentTarget.style.translate = ''
-                    }}
-                >
-                    <b>{t('year')}</b>
-                    {!!facts.cards && <span>{t('cardCount', { count: facts.cards })}</span>}
-                    {!!facts.qr && <span>{t('qrCount', { count: facts.qr })}</span>}
-                    <span>
-                        {t('count')} · {facts.total}
-                    </span>
-                    <ArrowDown aria-hidden />
-                    {t('print')}
-                </button>
-                <p>{t('receiptLine')}</p>
-            </>
-        )
-    if (scene === 'printing')
-        return (
-            <>
-                <div className={styles.paper} aria-hidden>
-                    {Array.from({ length: 36 }, (_, i) => (
-                        <span key={i}>
-                            {(i % 18) + 1}
-                            {' ·'.repeat(14)}
-                        </span>
-                    ))}
-                </div>
-                <h2 className={styles.printing}>{t('printing')}</h2>
-            </>
-        )
-    if (scene === 'scale')
-        return (
-            <>
-                <h2>{t('scale')}</h2>
-                <div className={styles.measure}>
-                    <div>
-                        {Array.from({ length: 18 }, (_, i) => (
-                            <span key={i}>{i + 1}</span>
-                        ))}
-                    </div>
-                    <Decal src="/wrapped/banana.webp" />
-                </div>
-            </>
-        )
+    if (scene === 'receipt' || scene === 'printing' || scene === 'scale')
+        return <ReceiptScreen scene={scene} facts={facts} advance={advance} />
     if (scene === 'count')
         return (
             <>
