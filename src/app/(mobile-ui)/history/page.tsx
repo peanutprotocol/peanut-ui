@@ -311,16 +311,19 @@ const HistoryPage = () => {
             <NavHeader
                 title={t('title')}
                 rightElement={
-                    // statements export lived only under Profile, so users thought export did not exist
-                    <Button
-                        variant="ghost"
-                        href="/profile/statements"
-                        className={NAV_CIRCLE_BUTTON_CLASSES}
-                        aria-label={tStatements('title')}
-                        data-testid="history-export"
-                    >
-                        <Icon name="download" size={20} />
-                    </Button>
+                    // statements export lived only under Profile, so users thought export did not exist.
+                    // badge, ID check and verification rows are not payments, so alone they leave nothing to export
+                    allEntries.length > 0 ? (
+                        <Button
+                            variant="ghost"
+                            href="/profile/statements"
+                            className={NAV_CIRCLE_BUTTON_CLASSES}
+                            aria-label={tStatements('title')}
+                            data-testid="history-export"
+                        >
+                            <Icon name="download" size={20} />
+                        </Button>
+                    ) : undefined
                 }
             />
             <div className="h-full w-full">

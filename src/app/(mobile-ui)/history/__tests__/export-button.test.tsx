@@ -33,7 +33,10 @@ jest.mock('@/hooks/useTransactionDetailsDrawer', () => ({
     }),
 }))
 
-const mockEntries = [{ uuid: 'tx-1', timestamp: '2024-01-05T12:00:00Z', type: 'SEND' }]
+const mockPayment = { uuid: 'tx-1', timestamp: '2024-01-05T12:00:00Z', type: 'SEND' }
+const mockKycRow = { uuid: 'kyc-1', timestamp: '2024-01-01T12:00:00Z', isKyc: true }
+let mockEntries: unknown[] = []
+let mockKycEntry: unknown = null
 jest.mock('@/hooks/useTransactionHistory', () => ({
     useTransactionHistory: () => ({
         data: { pages: [{ entries: mockEntries }] },
@@ -46,12 +49,15 @@ jest.mock('@/hooks/useTransactionHistory', () => ({
     }),
 }))
 jest.mock('@/utils/general.utils', () => ({ getUserPreferences: () => undefined }))
-jest.mock('@/utils/kyc-grouping.utils', () => ({ buildKycHistoryEntry: () => null }))
+jest.mock('@/utils/kyc-grouping.utils', () => ({ buildKycHistoryEntry: () => mockKycEntry }))
 jest.mock('@/utils/history.utils', () => ({
     completeHistoryEntry: jest.fn(),
     dedupeHistoryEntriesByUuid: (entries: unknown[]) => entries,
 }))
-jest.mock('@/components/Kyc/KycStatusItem', () => ({ KycStatusItem: () => null, isKycStatusItem: () => false }))
+jest.mock('@/components/Kyc/KycStatusItem', () => ({
+    KycStatusItem: () => <div data-testid="kyc-row" />,
+    isKycStatusItem: (item: { isKyc?: boolean }) => item.isKyc === true,
+}))
 jest.mock('@/components/Badges/BadgeStatusItem', () => ({ BadgeStatusItem: () => null }))
 jest.mock('@/components/Badges/badge.types', () => ({ isBadgeHistoryItem: () => false }))
 // the header's trailing slot is what this file checks; the real header pulls in the banner shell
@@ -74,9 +80,23 @@ jest.mock('@/components/TransactionDetails/TransactionCard', () => () => null)
 import HistoryPage from '../page'
 
 describe('HistoryPage export button', () => {
-    it('links the header export button to the statements page', () => {
+    beforeEach(() => {
+        mockEntries = []
+        mockKycEntry = null
+    })
+
+    it('links the header export button to the statements page when the list has payments', () => {
+        mockEntries = [mockPayment]
+        mockKycEntry = mockKycRow
         render(<HistoryPage />)
         const link = screen.getByRole('link', { name: 'statements.title' })
         expect(link).toHaveAttribute('href', '/profile/statements')
+    })
+
+    it('hides the export button when the list holds only the ID check row', () => {
+        mockKycEntry = mockKycRow
+        render(<HistoryPage />)
+        expect(screen.getByTestId('kyc-row')).toBeInTheDocument()
+        expect(screen.queryByRole('link', { name: 'statements.title' })).not.toBeInTheDocument()
     })
 })
