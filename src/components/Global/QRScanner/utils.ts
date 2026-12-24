@@ -33,14 +33,40 @@ export function reportQrScanError(data: string): void {
     })
 }
 
+// A QR in a 12-48 MP phone photo is still hundreds of pixels wide at this
+// size. At full size the decode is slow, can hit qr-scanner's 10 s worker
+// timeout and can pass iOS's canvas size limit.
+export const MAX_DECODE_SIDE_PX = 1600
+
+/** The whole image, drawn no larger than MAX_DECODE_SIDE_PX on its long side. */
+export function downscaledScanRegion(width: number, height: number): QrScannerLib.ScanRegion {
+    const scale = Math.min(1, MAX_DECODE_SIDE_PX / Math.max(width, height))
+    return {
+        x: 0,
+        y: 0,
+        width,
+        height,
+        downScaledWidth: Math.round(width * scale),
+        downScaledHeight: Math.round(height * scale),
+    }
+}
+
 // scanImage rejects when the image holds no readable QR, and that is the only
 // failure a user can act on (pick another image), so every rejection reads as
 // "no QR found".
 export async function decodeQrImage(file: File): Promise<string | null> {
+    let bitmap: ImageBitmap | null = null
     try {
-        const { data } = await QrScannerLib.scanImage(file, { returnDetailedScanResult: true })
+        // decoded once here; scanImage draws the bitmap without decoding the file again
+        bitmap = await createImageBitmap(file)
+        const { data } = await QrScannerLib.scanImage(bitmap, {
+            scanRegion: downscaledScanRegion(bitmap.width, bitmap.height),
+            returnDetailedScanResult: true,
+        })
         return data.trim() || null
     } catch {
         return null
+    } finally {
+        bitmap?.close()
     }
 }

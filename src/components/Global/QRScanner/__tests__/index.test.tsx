@@ -445,6 +445,12 @@ it('Android: re-reads the label on native resume, and stops listening on close',
 })
 
 describe('upload image', () => {
+    const bitmap = { width: 400, height: 400, close: jest.fn() }
+    beforeEach(() => {
+        // jsdom has no image decoding; the size is all decodeQrImage reads from it
+        global.createImageBitmap = jest.fn().mockResolvedValue(bitmap)
+    })
+
     const pickImage = async () => {
         const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
         const file = new File(['png'], 'qr.png', { type: 'image/png' })
@@ -472,7 +478,8 @@ describe('upload image', () => {
         const onScan = renderScanner()
         const file = await pickImage()
 
-        expect(mockScanImage).toHaveBeenCalledWith(file, { returnDetailedScanResult: true })
+        expect(global.createImageBitmap).toHaveBeenCalledWith(file)
+        expect(mockScanImage).toHaveBeenCalledWith(bitmap, expect.objectContaining({ returnDetailedScanResult: true }))
         expect(onScan).toHaveBeenCalledWith(PIX_CODE)
         expect(mockToastError).not.toHaveBeenCalled()
     })
