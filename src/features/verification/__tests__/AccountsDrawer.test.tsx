@@ -217,6 +217,14 @@ describe('review, action and refusal states (Release 172)', () => {
         expect(onOtherWays).toHaveBeenCalledTimes(1)
     })
 
+    it('the reason sits under the bank accounts, before the transfers, which can work', () => {
+        const refused: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_approved' }
+        renderDrawer(model([refused], { arsPay: 'available', supportCase: refusedCase('USD') }), 'crypto')
+        const reason = screen.getByTestId('verification-accounts-reason')
+        const transfers = screen.getByText(messages.verification.drawers.transfersTitle)
+        expect(reason.compareDocumentPosition(transfers)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
     it('a closed account says so, with support', () => {
         const row: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'closed' }
         renderDrawer(

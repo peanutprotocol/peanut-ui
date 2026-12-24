@@ -234,6 +234,17 @@ export function AccountsDrawer({
                                 </p>
                             )
                         )}
+                    {/* right under the accounts it is about: the transfers below can work */}
+                    {supportLines.length > 0 && (
+                        <div
+                            className="flex flex-col gap-1 text-body-m text-foreground-primary"
+                            data-testid="verification-accounts-reason"
+                        >
+                            {supportLines.map((line) => (
+                                <p key={line.currencies[0]}>{supportLine(line)}</p>
+                            ))}
+                        </div>
+                    )}
                     {(model.transfers.length > 0 || model.arsPay || model.pixSend) &&
                         group(t('transfersTitle'), [
                             ...model.transfers.map((row) => (
@@ -259,16 +270,6 @@ export function AccountsDrawer({
                             ),
                         ])}
 
-                    {supportLines.length > 0 && (
-                        <div
-                            className="flex flex-col gap-1 text-body-m text-foreground-primary"
-                            data-testid="verification-accounts-reason"
-                        >
-                            {supportLines.map((line) => (
-                                <p key={line.currencies[0]}>{supportLine(line)}</p>
-                            ))}
-                        </div>
-                    )}
                     {model.lateWait && (
                         <p className="text-body-m text-foreground-primary">
                             {isUnderReview
