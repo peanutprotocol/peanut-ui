@@ -172,7 +172,7 @@ describe('useWrappedExport: web share', () => {
         expect(data.files).toHaveLength(1)
         expect(data.files[0]).toMatchObject({ name: 'peanut-wrapped-2026.png', type: 'image/png' })
 
-        await waitFor(() => expect(result.current.status).toBe('saved'))
+        await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', busy: false }))
         expect(result.current.busy).toBe(false)
     })
 
@@ -196,7 +196,7 @@ describe('useWrappedExport: web share', () => {
         expect(result.current.canShare).toBe(true)
 
         act(() => result.current.share())
-        await waitFor(() => expect(result.current.status).toBe('saved'))
+        await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', busy: false }))
         expect(share).toHaveBeenCalledTimes(2)
     })
 
@@ -212,7 +212,7 @@ describe('useWrappedExport: web share', () => {
         expect(share).toHaveBeenCalledTimes(1)
 
         await act(async () => open.resolve())
-        await waitFor(() => expect(result.current.status).toBe('saved'))
+        await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', busy: false }))
     })
 
     it('drops a share result that ends after the key changed', async () => {
@@ -301,7 +301,7 @@ describe('useWrappedExport: app', () => {
             byYear: false,
         })
         expect(share).not.toHaveBeenCalled()
-        await waitFor(() => expect(result.current.status).toBe('saved'))
+        await waitFor(() => expect(result.current).toMatchObject({ status: 'ready', busy: false }))
     })
 
     it('keeps the state when the native sheet is dismissed', async () => {

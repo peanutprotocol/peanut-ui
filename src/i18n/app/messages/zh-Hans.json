@@ -18,7 +18,7 @@
         "saved": "已保存",
         "retry": "重试",
         "error": "无法加载你的年度回顾。",
-        "exportError": "海报保存失败。",
+        "exportError": "海报暂不可用。",
         "preparing": "正在生成海报…",
         "count": "完成的交易",
         "days": "{count, plural, other {# 个活跃日}}",
@@ -33,7 +33,7 @@
         "final": "你的年度纪念册",
         "privacy": "只会分享这张图片。",
         "screenshot": "截屏保存这张图片。",
-        "later": "你的第一年才刚开始。",
+        "later": "你在 2026 年之后才加入。",
         "choice": "选择海报",
         "range": "{start} – {end} UTC",
         "bananas": "{count} × 18 笔交易",
@@ -61,7 +61,7 @@
             "mate": "马黛茶模式"
         },
         "line": {
-            "relay": "收到一个邀请，我又发出了一个。",
+            "relay": "收到邀请，再邀请别人。",
             "host": "朋友们都是我拉来的。",
             "passport": "我的付款跨越了国界。",
             "switch": "刷卡还是扫码？都要。",

@@ -18,7 +18,7 @@
         "saved": "Imagem salva",
         "retry": "Tentar novamente",
         "error": "Não foi possível carregar seu ano.",
-        "exportError": "Não foi possível salvar seu pôster.",
+        "exportError": "Pôster indisponível.",
         "preparing": "Criando seu pôster…",
         "count": "Movimentações concluídas",
         "days": "{count, plural, one {# dia ativo} other {# dias ativos}}",
@@ -33,7 +33,7 @@
         "final": "Seu anuário",
         "privacy": "Só esta imagem será compartilhada.",
         "screenshot": "Tire um print para guardar.",
-        "later": "Seu primeiro ano ainda está por vir.",
+        "later": "Você chegou depois de 2026.",
         "choice": "Escolha um pôster",
         "range": "{start} – {end} UTC",
         "bananas": "{count} × 18 movimentações",
@@ -61,7 +61,7 @@
             "mate": "Modo mate"
         },
         "line": {
-            "relay": "Recebi um convite. Depois mandei um.",
+            "relay": "Recebi um convite e convidei também.",
             "host": "Trouxe a galera.",
             "passport": "Meus pagamentos cruzaram fronteiras.",
             "switch": "Cartão ou QR? Os dois.",

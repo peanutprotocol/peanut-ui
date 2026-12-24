@@ -1,63 +1,10 @@
 import { useRef } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
-import Image from 'next/image'
-import { RESIDENCE_STICKERS, RESIDENCE_STICKER_DIR } from '@/components/Setup/components/residence-stickers.consts'
-import { WORDMARK } from '@/assets/brand'
 import { Button } from '@/components/0_Bruddle/Button'
 import { useWrappedExport } from './useWrappedExport'
-import { type Moment, sticker } from './story'
+import type { Moment } from './story'
+import { Mark, Portrait, Stamps } from './Artwork'
 import styles from './wrapped.module.css'
-
-export function Mark() {
-    const t = useTranslations('wrapped')
-    return (
-        <div className={styles.mark}>
-            <Image src={WORDMARK} alt="Peanut" width={86} height={26} unoptimized /> {t('entry')}
-        </div>
-    )
-}
-
-export function Decal({ src, className }: { src: string; className?: string }) {
-    return (
-        <Image
-            alt=""
-            width={450}
-            height={450}
-            src={src}
-            unoptimized
-            loading="eager"
-            draggable={false}
-            className={className}
-        />
-    )
-}
-
-export function Portrait({ moment, decals }: { moment: Moment; decals: string[] }) {
-    return (
-        <div className={styles.portrait}>
-            <Decal src={sticker(moment)} className={styles.hero} />
-            {decals.map((src, i) => (
-                <Decal key={src} src={src} className={styles[`corner${i}`]} />
-            ))}
-        </div>
-    )
-}
-
-export function Stamps({ countries }: { countries: string[] }) {
-    return (
-        <div className={styles.stamps} data-dense={countries.length > 6}>
-            {countries.map((country) => {
-                const file = RESIDENCE_STICKERS[country]?.[0]
-                return (
-                    <div key={country}>
-                        {file && <Decal src={`${RESIDENCE_STICKER_DIR}/${file}`} />}
-                        {country}
-                    </div>
-                )
-            })}
-        </div>
-    )
-}
 
 interface PreviewProps {
     countries: string[]
@@ -70,7 +17,7 @@ interface PreviewProps {
 }
 
 // Same allowlisted DOM for the preview and PNG. Keep the date range, personal totals, account and controls outside it.
-export function Poster({ moment, countries, decals, tone, changeColor, close, action }: PreviewProps) {
+export function PosterScreen({ moment, countries, decals, tone, changeColor, close, action }: PreviewProps) {
     const t = useTranslations('wrapped')
     const locale = useLocale()
     const ref = useRef<HTMLDivElement>(null)

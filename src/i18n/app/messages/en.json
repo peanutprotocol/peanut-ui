@@ -18,7 +18,7 @@
         "saved": "Saved",
         "retry": "Try again",
         "error": "Couldn’t load your year.",
-        "exportError": "Couldn’t save your poster.",
+        "exportError": "Poster unavailable.",
         "preparing": "Making your poster…",
         "count": "Completed moves",
         "days": "{count, plural, one {# active day} other {# active days}}",
@@ -33,7 +33,7 @@
         "final": "Your yearbook",
         "privacy": "Only this image is shared.",
         "screenshot": "Take a screenshot to keep it.",
-        "later": "Your first year is still ahead.",
+        "later": "You joined after 2026.",
         "choice": "Pick a poster",
         "range": "{start} – {end} UTC",
         "bananas": "{count} × 18 moves",
@@ -61,7 +61,7 @@
             "mate": "Mate mode"
         },
         "line": {
-            "relay": "I got an invite. Then I sent one.",
+            "relay": "Guest turned host.",
             "host": "I brought the crew.",
             "passport": "My payments crossed borders.",
             "switch": "Card or QR? Both.",

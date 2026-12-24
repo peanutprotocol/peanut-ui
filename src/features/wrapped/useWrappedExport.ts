@@ -105,7 +105,7 @@ export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string
                 if (!isCurrent()) return
                 // a dismissed sheet is the user's choice, not a failure
                 if (outcome === 'cancelled') setStatus((current) => (current === 'error' ? 'ready' : current))
-                else setStatus('saved')
+                else setStatus(step === 'save' ? 'saved' : 'ready')
             })
             .catch((error: unknown) => {
                 console.error(`Wrapped poster ${step} failed`, error)

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import posthog from 'posthog-js'
 import { useAuth } from '@/context/authContext'
@@ -15,12 +15,14 @@ import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { eligibleForWrapped } from './season'
 import { useWrappedFacts } from './useWrappedFacts'
 import { YEAR_START, YEAR_END, type WrappedFacts } from './facts'
-import { identity, isMoment, story, sticker, type Moment, type Scene } from './story'
-import { Decal, Mark, Portrait, Poster, Stamps } from './Poster'
+import { identity, isMoment, story, sticker, type Moment } from './story'
+import { Decal, Mark, Portrait } from './Artwork'
+import { Bananas, HighlightsScreen } from './HighlightsScreen'
+import { StickerFlickScreen } from './StickerFlickScreen'
+import { PosterScreen } from './PosterScreen'
 import styles from './wrapped.module.css'
 
 const tones = ['sky', 'mint', 'gold', 'pink', 'lilac']
-const basics = ['frog', 'planet', 'flower', 'heart', 'donut', 'ghost', 'sun', 'egg', 'moon', 'apple']
 
 // Interaction counts measure interest, never a successful post or details of the person's activity.
 function action(type: 'start' | 'preview' | 'share' | 'save' | 'finish') {
@@ -111,7 +113,7 @@ function Story({ initial, avatar, exit }: { initial: WrappedFacts; avatar: strin
     }, [playing, timed, index])
     if (preview)
         return (
-            <Poster
+            <PosterScreen
                 moment={preview}
                 countries={preview === 'stamps' ? facts.countries : []}
                 decals={decals}
@@ -173,7 +175,7 @@ function Story({ initial, avatar, exit }: { initial: WrappedFacts; avatar: strin
                         </button>
                     </>
                 ) : scene === 'flick' ? (
-                    <StickerFlick selected={decals} change={setDecals} avatar={avatar} moment={selected} />
+                    <StickerFlickScreen selected={decals} change={setDecals} avatar={avatar} moment={selected} />
                 ) : scene === 'final' ? (
                     <>
                         <h2>{t(`title.${selected}`)}</h2>
@@ -202,7 +204,7 @@ function Story({ initial, avatar, exit }: { initial: WrappedFacts; avatar: strin
                         </p>
                     </>
                 ) : (
-                    <Highlights scene={scene} facts={facts} />
+                    <HighlightsScreen scene={scene} facts={facts} />
                 )}
             </div>
             <div className={styles.actions}>
@@ -243,128 +245,5 @@ function Story({ initial, avatar, exit }: { initial: WrappedFacts; avatar: strin
                 </Button>
             </div>
         </section>
-    )
-}
-
-function Bananas({ total }: { total: number }) {
-    const t = useTranslations('wrapped')
-    const n = Math.floor(total / 18)
-    return (
-        <div>
-            <div className={styles.bananas}>
-                {Array.from({ length: Math.min(n, 12) }, (_, i) => (
-                    <Decal src="/wrapped/banana.webp" key={i} />
-                ))}
-            </div>
-            <strong>{t('bananas', { count: n })}</strong>
-        </div>
-    )
-}
-
-function Highlights({ scene, facts }: { scene: Scene; facts: WrappedFacts }) {
-    const t = useTranslations('wrapped')
-    const locale = useLocale()
-    if (scene === 'count')
-        return (
-            <>
-                <h2>{t('count')}</h2>
-                <strong className={styles.number}>{facts.total.toLocaleString(locale)}</strong>
-                <p>{t('days', { count: facts.activeDays })}</p>
-            </>
-        )
-    if (scene === 'months') {
-        const peak = Math.max(...facts.months)
-        const label = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }).format(
-            Date.UTC(2026, facts.months.indexOf(peak), 1)
-        )
-        return (
-            <>
-                <h2>{t('months')}</h2>
-                <div className={styles.bars} aria-hidden>
-                    {facts.months.map((v, i) => (
-                        <span key={i} style={{ height: `${Math.max(1, (100 * v) / peak)}%` }} data-peak={v === peak} />
-                    ))}
-                </div>
-                <p>
-                    {label} · {peak}
-                </p>
-            </>
-        )
-    }
-    return (
-        <>
-            <h2>{t('stamps')}</h2>
-            <Stamps countries={facts.countries} />
-            <p>{t('merchants')}</p>
-        </>
-    )
-}
-
-function StickerFlick({
-    avatar,
-    moment,
-    selected,
-    change,
-}: {
-    avatar: string | null
-    moment: Moment
-    selected: string[]
-    change: (selected: string[]) => void
-}) {
-    const t = useTranslations('wrapped')
-    const { triggerHaptic } = useAppHaptic()
-    const [offset, setOffset] = useState(0)
-    const start = useRef<number | null>(null)
-    const pool = basics.map((_, i) => `/avatars/basic/${basics[(offset + i) % basics.length]}.webp`)
-    const options = Array.from(new Set([...(avatar ? [avatar] : []), ...pool]))
-        .filter((src) => src !== sticker(moment))
-        .slice(0, 4)
-    function add(src: string) {
-        if (selected.includes(src) || selected.length === 3) return
-        triggerHaptic()
-        change([...selected, src])
-    }
-    return (
-        <>
-            <h2>{t('flick')}</h2>
-            <Portrait moment={moment} decals={selected} />
-            <p>{t('place')}</p>
-            <div className={styles.tray}>
-                {options.map((src, i) => (
-                    <button
-                        key={src}
-                        className="touch-none"
-                        aria-label={t('stickerNumber', { number: i + 1 })}
-                        aria-pressed={selected.includes(src)}
-                        disabled={selected.length === 3 || selected.includes(src)}
-                        onClick={() => add(src)}
-                        onPointerDown={(e) => {
-                            start.current = e.clientY
-                            e.currentTarget.setPointerCapture(e.pointerId)
-                        }}
-                        onPointerCancel={() => {
-                            start.current = null
-                        }}
-                        onPointerUp={(e) => {
-                            if (start.current !== null && start.current - e.clientY > 22) add(src)
-                            start.current = null
-                        }}
-                    >
-                        <Decal src={src} />
-                    </button>
-                ))}
-                <button onClick={() => setOffset((offset + 3) % basics.length)} aria-label={t('roll')}>
-                    <Icon name="dice" size={24} />
-                </button>
-            </div>
-            <Button
-                variant="ghost"
-                size="small"
-                disabled={!selected.length}
-                onClick={() => change(selected.slice(0, -1))}
-            >
-                {t('undo')}
-            </Button>
-        </>
     )
 }
