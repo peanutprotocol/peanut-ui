@@ -81,6 +81,8 @@
     height: auto;
 }
 .top button {
+    min-width: 44px;
+    min-height: 44px;
     flex: none;
     width: auto;
 }
