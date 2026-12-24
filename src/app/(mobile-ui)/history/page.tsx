@@ -7,6 +7,8 @@ import { PageStack } from '@/components/0_Bruddle/PageStack'
 import CenteredStatusCard from '@/components/Global/EmptyStates/CenteredStatusCard'
 import NoDataEmptyState from '@/components/Global/EmptyStates/NoDataEmptyState'
 import NavHeader from '@/components/Global/NavHeader'
+import { NAV_CIRCLE_BUTTON_CLASSES } from '@/components/Global/NavHeader/navHeader.consts'
+import { Icon } from '@/components/Global/Icons/Icon'
 import Loading from '@/components/Global/Loading'
 import { KycStatusItem } from '@/components/Kyc/KycStatusItem'
 import TransactionCard from '@/components/TransactionDetails/TransactionCard'
@@ -66,6 +68,7 @@ function getLoadedThroughMs(pages: HistoryResponse[] | undefined): number {
 const HistoryPage = () => {
     const t = useTranslations('history')
     const tCommon = useTranslations('common')
+    const tStatements = useTranslations('statements')
     const format = useFormatter()
     const { user } = useAuth()
     const queryClient = useQueryClient()
@@ -305,7 +308,24 @@ const HistoryPage = () => {
 
     return (
         <PageStack>
-            <NavHeader title={t('title')} />
+            <NavHeader
+                title={t('title')}
+                rightElement={
+                    // statements export lived only under Profile, so users thought export did not exist.
+                    // badge, ID check and verification rows are not payments, so alone they leave nothing to export
+                    allEntries.length > 0 ? (
+                        <Button
+                            variant="ghost"
+                            href="/profile/statements"
+                            className={NAV_CIRCLE_BUTTON_CLASSES}
+                            aria-label={tStatements('title')}
+                            data-testid="history-export"
+                        >
+                            <Icon name="download" size={20} />
+                        </Button>
+                    ) : undefined
+                }
+            />
             <div className="h-full w-full">
                 {combinedAndSortedEntries.map((item, index) => {
                     const itemDate = item.timestamp ? new Date(item.timestamp) : null
