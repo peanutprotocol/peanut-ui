@@ -70,4 +70,5 @@ export function firstTransfer({ currency, railId, instructions, matching, rules 
             }
             return { title: 'copTitle', first: 'copDetails', second: 'cop' } as const
     }
+    return undefined
 }
