@@ -120,7 +120,8 @@
     overflow-wrap: anywhere;
 }
 .scene .cover {
-    font-size: 15cqw;
+    margin-top: 3cqh;
+    font-size: min(15cqw, 8dvh);
     transform: rotate(-5deg);
 }
 .scene p,
@@ -155,18 +156,45 @@
     object-fit: contain;
     user-select: none;
 }
-.hero,
-.gift img {
+.hero {
     position: absolute;
     height: 92%;
     width: 81%;
     transform: rotate(-6deg);
 }
-.gift img {
+.gift {
+    container-type: size;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+.box {
+    position: relative;
+    width: min(81cqw, 88cqh);
+    aspect-ratio: 1;
+    pointer-events: none;
+}
+.box img {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
     transform-origin: 50% 80%;
 }
-.gift:active img {
-    scale: 0.91;
+/* The draft art is softer than the palette. Scope the adjustment to these
+   stickers, including their poster copies, never the entire year. */
+.art[src$='/wrapped/world.webp'] {
+    filter: saturate(1.55) contrast(1.04) brightness(1.04);
+}
+.art[src$='/wrapped/tap.webp'] {
+    filter: saturate(1.32) hue-rotate(-16deg) brightness(1.07);
+}
+.art[src$='/wrapped/gift.webp'] {
+    filter: brightness(1.12) saturate(1.1);
+}
+.art[src$='/wrapped/crew.webp'],
+.art[src$='/wrapped/new.webp'] {
+    filter: saturate(1.23) brightness(1.05);
 }
 .corner0,
 .corner1,
@@ -320,8 +348,20 @@
     .bananas img:nth-child(3n) {
         animation-delay: 0.29s;
     }
-    .gift img {
+    .gift[data-rest='true'] .box img:only-child {
         animation: hop 2.2s ease-in-out infinite;
+    }
+    .gift[data-rest='false'][data-open='false'] .box img {
+        scale: 1.07 0.94;
+    }
+    /* Follow the tilted seam below the bow on the square gift sticker. */
+    .gift[data-open='true'] img:first-child {
+        clip-path: polygon(0 43%, 59.5% 51%, 100% 34%, 100% 100%, 0 100%);
+        animation: drop 0.5s ease-in both;
+    }
+    .gift[data-open='true'] img:last-child {
+        clip-path: polygon(0 0, 100% 0, 100% 35%, 59.5% 52%, 0 44%);
+        animation: lid 0.5s cubic-bezier(0.13, 0.7, 0.3, 1) both;
     }
     .bars span {
         animation: grow 0.64s ease-out backwards;
@@ -360,6 +400,30 @@
     }
     34% {
         rotate: 3deg;
+    }
+}
+@keyframes lid {
+    from {
+        transform: scale(1.07, 0.94);
+    }
+    55% {
+        opacity: 1;
+    }
+    to {
+        transform: translate(10%, -70%) rotate(26deg) scale(0.72);
+        opacity: 0;
+    }
+}
+@keyframes drop {
+    from {
+        transform: scale(1.07, 0.94);
+    }
+    31% {
+        transform: translateY(6%) scale(1.1, 0.9);
+    }
+    to {
+        transform: translateY(44%) rotate(-11deg) scale(0.46);
+        opacity: 0;
     }
 }
 @keyframes grow {

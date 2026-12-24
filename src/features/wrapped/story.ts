@@ -26,14 +26,14 @@ export const artwork = {
     debut: 'new',
     routes: 'bank',
     move: 'bank',
-    guest: 'heart',
-    collector: 'gem',
+    guest: 'invite',
+    collector: 'star',
     class: 'new',
-    encore: 'sun',
+    encore: 'wave',
     mutual: 'crew',
     banana: 'banana',
-    crypto: 'planet',
-    thanks: 'heart',
+    crypto: 'rocket',
+    thanks: 'invite',
     mate: 'mate',
 } as const
 
@@ -41,16 +41,16 @@ export type Moment = keyof typeof artwork
 export function sticker(moment: Moment): string {
     const art = artwork[moment]
     if (art === 'mate') return '/residence-stickers/ar-mate.webp'
-    if (['heart', 'gem', 'sun', 'planet'].includes(art)) return `/avatars/basic/${art}.webp`
+    if (art === 'star') return '/avatars/basic/star.webp'
     return `/wrapped/${art}.webp`
 }
 
-export type Scene = 'cover' | 'gift' | 'count' | 'months' | 'stamps' | 'flick' | 'final' | Moment
+export type Scene = 'gift' | 'count' | 'months' | 'stamps' | 'flick' | 'final' | Moment
 export const isMoment = (scene: Scene): scene is Moment => Object.hasOwn(artwork, scene)
 
 export function story(f: WrappedFacts): Scene[] {
     const primary = identity(f)
-    const scenes: Scene[] = ['cover', 'gift', primary]
+    const scenes: Scene[] = ['gift', primary]
     if (f.invited && primary !== 'guest') scenes.push('thanks')
     if (f.mutual) scenes.push('mutual')
     if (f.total > 1) scenes.push('count')

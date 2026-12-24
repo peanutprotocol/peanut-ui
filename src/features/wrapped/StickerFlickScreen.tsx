@@ -10,11 +10,13 @@ import styles from './wrapped.module.css'
 const basics = ['frog', 'planet', 'flower', 'heart', 'donut', 'ghost', 'sun', 'egg', 'moon', 'apple']
 
 export function StickerFlickScreen({
+    highlights,
     avatar,
     moment,
     selected,
     change,
 }: {
+    highlights: Moment[]
     avatar: string | null
     moment: Moment
     selected: string[]
@@ -24,10 +26,14 @@ export function StickerFlickScreen({
     const { triggerHaptic } = useAppHaptic()
     const [offset, setOffset] = useState(0)
     const start = useRef<number | null>(null)
-    const pool = basics.map((_, i) => `/avatars/basic/${basics[(offset + i) % basics.length]}.webp`)
-    const options = Array.from(new Set([...(avatar ? [avatar] : []), ...pool]))
-        .filter((src) => src !== sticker(moment))
-        .slice(0, 4)
+    const pool = Array.from(
+        new Set([
+            ...(avatar ? [avatar] : []),
+            ...highlights.map(sticker),
+            ...basics.map((name) => `/avatars/basic/${name}.webp`),
+        ])
+    ).filter((src) => src !== sticker(moment))
+    const options = [...pool.slice(offset), ...pool.slice(0, offset)].slice(0, 4)
     function add(src: string) {
         if (selected.includes(src) || selected.length === 3) return
         triggerHaptic()
@@ -62,7 +68,7 @@ export function StickerFlickScreen({
                         <Decal src={src} />
                     </button>
                 ))}
-                <button onClick={() => setOffset((offset + 3) % basics.length)} aria-label={t('roll')}>
+                <button onClick={() => setOffset((offset + 4) % pool.length)} aria-label={t('roll')}>
                     <Icon name="dice" size={24} />
                 </button>
             </div>

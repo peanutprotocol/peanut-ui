@@ -24,7 +24,7 @@ export function Decal({ src, className }: { src: string; className?: string }) {
             unoptimized
             loading="eager"
             draggable={false}
-            className={className}
+            className={[styles.art, className].join(' ')}
         />
     )
 }

@@ -1,15 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import posthog from 'posthog-js'
 import { useAuth } from '@/context/authContext'
 import { useSafeBack } from '@/hooks/useSafeBack'
-import { useAppHaptic } from '@/hooks/useAppHaptic'
+import { Gift } from './Gift'
 import { acquireBottomNavHide } from '@/utils/bottom-nav-visibility'
 import { avatarSrc } from '@/components/Avatar/avatar.utils'
 import { Button } from '@/components/0_Bruddle/Button'
-import { Title } from '@/components/0_Bruddle/Title'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { eligibleForWrapped } from './season'
@@ -66,7 +65,6 @@ function dateRange(locale: string) {
 function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | null; exit: () => void }) {
     const t = useTranslations('wrapped')
     const locale = useLocale()
-    const { triggerHaptic } = useAppHaptic()
     const [range] = useState(() => dateRange(locale))
     const slides = story(facts)
     const primary = identity(facts)
@@ -79,11 +77,12 @@ function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | 
     const scene = slides[index]
     const tone = tones[(index + color) % tones.length]
     const final = scene === 'final'
+    const start = useCallback(() => {
+        action('start')
+        setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        setIndex(1)
+    }, [])
     const next = () => {
-        if (!index) {
-            action('start')
-            setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-        }
         if (index === slides.length - 2) action('finish')
         if (final) {
             setPlaying(false)
@@ -96,7 +95,7 @@ function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | 
         if (moment !== 'stamps') setSelected(moment)
         setPreview(moment)
     }
-    const timed = index > 0 && !final && scene !== 'flick' && scene !== 'gift'
+    const timed = !final && scene !== 'flick' && scene !== 'gift'
     useEffect(() => {
         if (!playing || !timed) return
         const stop = () => {
@@ -146,34 +145,16 @@ function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | 
                 <Button variant="ghost" shape="square" icon="cancel" aria-label={t('exit')} onClick={exit} />
             </div>
             <div key={scene} className={styles.scene} aria-live="polite">
-                {scene === 'cover' ? (
-                    <>
-                        <h1 className={styles.cover}>
-                            <Title text={t('cover')} />
-                        </h1>
-                        <div className={styles.portrait}>
-                            <Decal className={styles.hero} src={avatar ?? '/avatars/basic/sun.webp'} />
-                            <Decal className={styles.corner0} src="/wrapped/gift.webp" />
-                            <Decal className={styles.corner1} src="/avatars/basic/star.webp" />
-                        </div>
-                        <p>{t('range', range)}</p>
-                    </>
-                ) : scene === 'gift' ? (
-                    <>
-                        <h2>{t('gift')}</h2>
-                        <button
-                            className={styles.gift}
-                            aria-label={t('unwrap')}
-                            onClick={() => {
-                                triggerHaptic()
-                                next()
-                            }}
-                        >
-                            <Decal src="/wrapped/gift.webp" />
-                        </button>
-                    </>
+                {scene === 'gift' ? (
+                    <Gift onOpen={start} range={t('range', range)} />
                 ) : scene === 'flick' ? (
-                    <StickerFlickScreen selected={decals} change={setDecals} avatar={avatar} moment={selected} />
+                    <StickerFlickScreen
+                        highlights={slides.filter(isMoment)}
+                        selected={decals}
+                        change={setDecals}
+                        avatar={avatar}
+                        moment={selected}
+                    />
                 ) : scene === 'final' ? (
                     <>
                         <h2>{t(`title.${selected}`)}</h2>
@@ -205,8 +186,8 @@ function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | 
                     <HighlightsScreen scene={scene} facts={facts} />
                 )}
             </div>
-            <div className={styles.actions}>
-                {index > 0 && (
+            {scene !== 'gift' && (
+                <div className={styles.actions}>
                     <Button
                         variant="secondary"
                         onClick={() => {
@@ -218,30 +199,28 @@ function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | 
                     >
                         <Icon name="chevron-right" className="rotate-180" size={20} />
                     </Button>
-                )}
-                {share ? (
-                    <Button key={scene} className={styles.pop} icon="share" size="large" onClick={() => show(share)}>
-                        {t('share')}
-                    </Button>
-                ) : null}
-                <Button
-                    variant={share ? 'secondary' : 'primary'}
-                    onClick={next}
-                    aria-label={final ? t('again') : !index ? t('begin') : scene === 'gift' ? t('unwrap') : t('next')}
-                    size="large"
-                    shape={share ? 'square' : 'default'}
-                >
                     {share ? (
-                        <Icon name={final ? 'retry' : 'chevron-right'} size={20} />
-                    ) : !index ? (
-                        t('begin')
-                    ) : scene === 'gift' ? (
-                        t('unwrap')
-                    ) : (
-                        t('next')
-                    )}
-                </Button>
-            </div>
+                        <Button
+                            key={scene}
+                            className={styles.pop}
+                            icon="share"
+                            size="large"
+                            onClick={() => show(share)}
+                        >
+                            {t('share')}
+                        </Button>
+                    ) : null}
+                    <Button
+                        variant={share ? 'secondary' : 'primary'}
+                        onClick={next}
+                        aria-label={final ? t('again') : t('next')}
+                        size="large"
+                        shape={share ? 'square' : 'default'}
+                    >
+                        {share ? <Icon name={final ? 'retry' : 'chevron-right'} size={20} /> : t('next')}
+                    </Button>
+                </div>
+            )}
         </section>
     )
 }

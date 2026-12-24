@@ -37,12 +37,12 @@ it.each<[string, Partial<WrappedFacts>]>([
 ])('gives %s a shareable identity without a game score', (name, input) => {
     const facts = { ...quiet, ...input }
     expect(identity(facts)).toBe(name)
-    expect(story(facts).filter(isMoment)[0]).toBe(name)
+    expect(story(facts).slice(0, 2)).toEqual(['gift', name])
 })
 
 it('never invents friends, stamps or a first purchase', () => {
-    expect(story(quiet)).toEqual(['cover', 'gift', 'encore', 'flick', 'final'])
-    expect(story({ ...quiet, total: 1, peers: 1 })).toEqual(['cover', 'gift', 'move', 'flick', 'final'])
+    expect(story(quiet)).toEqual(['gift', 'encore', 'flick', 'final'])
+    expect(story({ ...quiet, total: 1, peers: 1 })).toEqual(['gift', 'move', 'flick', 'final'])
 })
 it('protects the export boundary when several interests overlap', () => {
     const rich = {
