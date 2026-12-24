@@ -5219,7 +5219,10 @@
         },
         "opened": {
             "heading": "{currency} 账户已就绪",
-            "body": "你的银行账户信息已准备好，可用于下一笔付款。",
+            "body": "查看转账说明以及可向此账户付款的对象。",
+            "sepa": "复制 IBAN，然后打开你的银行 App 尝试一笔 {amount} 的 SEPA 转账。",
+            "ach": "查看银行账户信息，然后尝试从你的银行 App 通过 ACH 转账 {amount}。",
+            "copyIban": "复制 IBAN",
             "cta": "查看银行账户信息"
         },
         "title": "银行账户信息",

@@ -178,6 +178,7 @@ export const ANALYTICS_EVENTS = {
     DEPOSIT_ACCOUNT_CLAIM_STARTED: 'deposit_account_claim_started',
     DEPOSIT_ACCOUNT_CLAIM_FAILED: 'deposit_account_claim_failed',
     DEPOSIT_ACCOUNT_DETAILS_VIEWED: 'deposit_account_details_viewed',
+    DEPOSIT_ACCOUNT_IBAN_COPIED: 'deposit_account_iban_copied',
     DEPOSIT_ACCOUNT_SHARED: 'deposit_account_shared',
     DEPOSIT_ACCOUNT_GATE_BLOCKED: 'deposit_account_gate_blocked',
     // The address step (TASK-24662): `corridor`, and `state` (required | rejected | in_review) on the

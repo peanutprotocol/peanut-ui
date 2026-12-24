@@ -6,7 +6,7 @@ import { withFixtureFeatureReport, withFixtureRoutes } from '../../src/dev/fixtu
 import type { IUserProfile } from '../../src/interfaces/interfaces'
 import openapi from '../../src/types/api.openapi.json'
 import { exampleFor } from './openapi-example'
-export const ADAPTER_VERSION = 'synthetic-api-v7'
+export const ADAPTER_VERSION = 'synthetic-api-v8'
 export function merge(base: unknown, patch: unknown): unknown {
     if (
         !base ||
@@ -54,12 +54,20 @@ async function synthetic(
     throw new Error(`Unmapped capture API: ${method} ${path.split('?')[0].replace(/\/+$/, '')}`)
 }
 
+// The preview consumes fixture sequences per tab. Capture intercepts requests
+// outside the app, so each page needs its own cursor, including on retries.
+export function answerForScreen(fixture: string) {
+    const turns = new Map<string, number>()
+    return (path: string, method: string, body?: string) => answer(fixture, path, method, body, openapi, turns)
+}
+
 export async function answer(
     fixture: string,
     path: string,
     method: string,
     body?: string,
-    spec: unknown = openapi
+    spec: unknown = openapi,
+    turns?: Map<string, number>
 ): Promise<Response> {
     const state = FIXTURES[fixture]
     if (!state) throw new Error(`Unknown fixture ${fixture}`)
@@ -68,6 +76,12 @@ export async function answer(
     if (state.fails?.includes(key)) return reply(method, 500, { error: 'Synthetic failure' })
     const rejection = state.rejects?.[key]
     if (rejection) return reply(method, rejection.status, rejection.body)
+    const sequence = state.sequences?.[key]
+    if (turns && sequence?.length) {
+        const turn = turns.get(key) ?? 0
+        turns.set(key, turn + 1)
+        return reply(method, 200, sequence[Math.min(turn, sequence.length - 1)])
+    }
     const override = state.responses?.[key]
     if (override !== undefined && (method === 'HEAD' || state.completeResponses?.includes(key)))
         return reply(method, 200, override)

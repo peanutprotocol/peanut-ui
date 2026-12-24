@@ -5299,7 +5299,10 @@
         },
         "opened": {
             "heading": "{currency} account ready",
-            "body": "Your own bank details, ready for your next payment.",
+            "body": "Check the transfer instructions and who can send money to this account.",
+            "sepa": "Copy the IBAN, then open your banking app and try a {amount} SEPA transfer.",
+            "ach": "Open the bank details, then try sending {amount} by ACH from your bank’s app.",
+            "copyIban": "Copy IBAN",
             "cta": "See bank details"
         },
         "title": "Bank details",
