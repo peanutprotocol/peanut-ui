@@ -34,14 +34,13 @@ export type WrappedProfile = Pick<IUserProfile, 'invitedBy' | 'invitesSent'> & {
 export const YEAR_START = Date.UTC(2026, 0, 1)
 export const YEAR_END = Date.UTC(2027, 0, 1)
 
-/** Statuses where the money moved for good. Pending, failed, cancelled, refunded and returned rows stay out. */
 const COMPLETED = new Set<string>(['COMPLETED', 'completed', 'CLAIMED', 'PAYMENT_PROCESSED', 'approved'])
 
 /** The requester sees the individual payments inside the request's rollup instead. */
 const PEER_KINDS = new Set(['DIRECT_TRANSFER', 'P2P_SEND', 'P2P_REQUEST_FULFILL', 'SEND_LINK', 'SEND_LINK_CLAIM'])
 const CARD_KINDS = new Set(['CARD_SPEND_AUTH', 'CARD_SPEND_CLEAR'])
 
-/** QR rails whose currency belongs to one country. EUR and USD do not, so they give no country. */
+// Only infer a country from an unambiguous QR currency.
 const QR_CURRENCY_COUNTRY: Record<string, string> = { ARS: 'AR', BRL: 'BR', COP: 'CO', MXN: 'MX', CLP: 'CL', PEN: 'PE' }
 
 const BETA_BADGE = 'BETA_TESTER'
@@ -57,7 +56,6 @@ export function inYear(value: Date | string | undefined): boolean {
 
 type Account = HistoryEntry['recipientAccount'] | undefined
 
-/** The strongest identity a history account carries: a Peanut user's id (a user account's identifier is the user id). */
 function peerId(account: Account): string | null {
     if (!account?.isUser) return null
     return account.userId || account.identifier || (account.username ? `@${account.username.toLowerCase()}` : null)
@@ -76,7 +74,6 @@ function purchaseCountry(entry: HistoryEntry, kind: string): string | null {
     return QR_CURRENCY_COUNTRY[entry.currency?.code?.toUpperCase() ?? ''] ?? null
 }
 
-/** A row's role in the recap, or null when it is no completed transaction of the viewer's own. */
 type Row =
     | { type: 'peer'; peer: string | null; outgoing: boolean }
     | { type: 'card' | 'qr'; country: string | null; key: string }
@@ -93,8 +90,7 @@ function classify(entry: HistoryEntry, viewerId: string): Row | null {
     const counterparty = outgoing ? entry.recipientAccount : entry.senderAccount
     if (isTestRow(counterparty)) return null
     const other = peerId(counterparty)
-    // a peer or crypto move whose other side is the viewer's own Peanut account (a reclaimed link) moved nothing.
-    // Bank ramps are left alone: their other side is the user's own bank account by design.
+    // Reclaimed links are self-transfers. A deposit from your own bank still counts.
     const self = other === viewerId
 
     // On the sender's row COMPLETED only confirms escrow. Match Activity's claim check.
@@ -104,7 +100,7 @@ function classify(entry: HistoryEntry, viewerId: string): Row | null {
         // Rain settles the original auth in place. Approval alone is still a hold.
         if (!outgoing || entry.status.toUpperCase() !== 'COMPLETED') return null
         if (x?.intentStatus && x.intentStatus !== 'COMPLETED') return null
-        // a settled spend can show its authorization and its clearing; both carry the same Rain transaction
+        // Both legs of a card spend share the same Rain id.
         const key = x?.parentRainTxId || x?.rainTransactionId || entry.uuid
         return { type: 'card', country: purchaseCountry(entry, kind), key: `card:${key}` }
     }
@@ -115,19 +111,15 @@ function classify(entry: HistoryEntry, viewerId: string): Row | null {
         if (entry.recipientAccount?.fullName) return { type: 'pixSend' }
         return { type: 'qr', country: purchaseCountry(entry, kind), key: entry.uuid }
     }
-    // a verification micro-deposit or a below-minimum deposit credits nothing of its own
+    // Exclude non-crediting micro-deposits.
     if (kind === 'ONRAMP') return !outgoing && !x?.depositKind ? { type: 'bankIn' } : null
     if (kind === 'OFFRAMP') return outgoing ? { type: 'bankOut' } : null
     if (kind === 'CRYPTO_DEPOSIT') return outgoing || self ? null : { type: 'cryptoIn' }
     if (kind === 'CRYPTO_WITHDRAW') return self ? null : { type: outgoing ? 'cryptoOut' : 'cryptoIn' }
-    // card funding, rewards, refunds, chargebacks, reversals and unknown kinds are no activity of the user
     return null
 }
 
-/**
- * The 2026 recap from the viewer's history rows and profile. The caller decides the rows cover the year.
- * Every count is of completed transactions in UTC 2026; a signal the data cannot prove stays 0 or false.
- */
+// Requires a complete feed. Count only completed activity in UTC 2026.
 export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedProfile, asOf = Date.now()): WrappedFacts {
     const viewerId = profile.user.userId
     const months = Array<number>(12).fill(0)
@@ -169,8 +161,7 @@ export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedPro
         }
     }
 
-    // A pot repeats under the same link uuid with different charges on each page. Read the union before
-    // deduplicating the feed itself. The link's status and date only describe the whole request.
+    // A pot can span pages. Deduplicate payments, not their parent link.
     const charges = entries.flatMap((entry) =>
         entry.userRole === EHistoryUserRole.RECIPIENT &&
         entry.extraData?.kind === 'P2P_REQUEST_FULFILL' &&

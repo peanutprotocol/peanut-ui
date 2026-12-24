@@ -1,4 +1,5 @@
 import { renderHook } from '@testing-library/react'
+import { profile, row } from '../testFixtures'
 import type { HistoryEntry } from '@/utils/history.utils'
 import { MAX_WRAPPED_PAGES, useWrappedFacts } from '../useWrappedFacts'
 
@@ -11,28 +12,8 @@ let mockHistory: Record<string, unknown>
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ ...mockAuth, fetchUser: mockFetchUser }) }))
 jest.mock('@/hooks/useTransactionHistory', () => ({ useTransactionHistory: () => mockHistory }))
 
-const profile = {
-    invitedBy: null,
-    invitesSent: [],
-    user: { userId: 'me', createdAt: '2024-01-01T00:00:00Z', badges: [] },
-}
-
-function qr(timestamp: string): HistoryEntry {
-    return {
-        uuid: timestamp,
-        type: 'TRANSACTION_INTENT',
-        timestamp: new Date(timestamp),
-        amount: '5',
-        chainId: '42161',
-        tokenSymbol: 'USDC',
-        tokenAddress: '0x0',
-        status: 'COMPLETED',
-        userRole: 'SENDER',
-        recipientAccount: { identifier: 'shop', type: 'merchant', isUser: false },
-        extraData: { kind: 'QR_PAY' },
-    }
-}
-
+const qr = (date: string) => row('QR_PAY', { uuid: date, timestamp: new Date(date) })
+const december = qr('2026-12-01')
 const page = (entries: HistoryEntry[], hasMore = true, boundary = '2026-01-01T00:00:00.000Z') => ({
     entries,
     hasMore,
@@ -54,23 +35,23 @@ function setHistory(pages: ReturnType<typeof page>[] | undefined, extra: Record<
 
 beforeEach(() => {
     jest.clearAllMocks()
-    mockAuth = { user: profile, isFetchingUser: false }
+    mockAuth = { user: profile(), isFetchingUser: false }
 })
 
 it('follows the cursor until the year is covered, without showing a partial total', () => {
-    const first = page([qr('2026-12-01T00:00:00Z'), qr('2025-12-01T00:00:00Z')])
+    const first = page([december, qr('2025-12-01')])
     setHistory([first])
-    const { result, rerender } = renderHook(() => useWrappedFacts())
+    const { result, rerender } = renderHook(useWrappedFacts)
     expect(result.current).toMatchObject({ facts: null, loading: true, error: false })
     expect(fetchNextPage).toHaveBeenCalledTimes(1)
 
-    const december = page([], true, '2025-12-31T23:59:59.999Z')
-    setHistory([first, december])
+    const earlier = page([], true, '2025-12-31T23:59:59.999Z')
+    setHistory([first, earlier])
     rerender()
     expect(result.current.facts).toBeNull()
     expect(fetchNextPage).toHaveBeenCalledTimes(2)
     const late = { ...qr('2026-01-02T00:00:00Z'), createdAt: new Date('2025-12-30') }
-    setHistory([first, december, page([late], false)])
+    setHistory([first, earlier, page([late], false)])
     rerender()
     expect(fetchNextPage).toHaveBeenCalledTimes(2)
     expect(result.current.loading).toBe(false)
@@ -80,10 +61,10 @@ it('follows the cursor until the year is covered, without showing a partial tota
 it.each(['opaque', '2025-12-01T00:00:00.000Z::bad', '2025-01-01', ''])(
     'rejects a stalled cursor (%s) and retries from the start',
     (cursor) => {
-        const repeated = page([qr('2026-02-01T00:00:00Z'), qr('2025-12-01T00:00:00Z')])
+        const repeated = page([qr('2026-02-01'), qr('2025-12-01')])
         repeated.cursor = cursor
         setHistory([repeated, repeated], { hasNextPage: false })
-        const { result } = renderHook(() => useWrappedFacts())
+        const { result } = renderHook(useWrappedFacts)
         expect(result.current).toMatchObject({ facts: null, loading: false, error: true })
         expect(fetchNextPage).not.toHaveBeenCalled()
         result.current.retry()
@@ -92,28 +73,28 @@ it.each(['opaque', '2025-12-01T00:00:00.000Z::bad', '2025-01-01', ''])(
 )
 
 it('does not request another page while one is in flight', () => {
-    setHistory([page([qr('2026-12-01T00:00:00Z')])], { isFetching: true })
-    renderHook(() => useWrappedFacts())
+    setHistory([page([december])], { isFetching: true })
+    renderHook(useWrappedFacts)
     expect(fetchNextPage).not.toHaveBeenCalled()
 })
 
 it('treats an ended feed as the whole year', () => {
-    setHistory([page([qr('2026-06-01T00:00:00Z')], false)])
-    const { result } = renderHook(() => useWrappedFacts())
+    setHistory([page([qr('2026-06-01')], false)])
+    const { result } = renderHook(useWrappedFacts)
     expect(result.current.facts?.total).toBe(1)
     expect(fetchNextPage).not.toHaveBeenCalled()
 })
 
 it('reports an error instead of a short total when the page ceiling stops the read', () => {
-    setHistory(Array.from({ length: MAX_WRAPPED_PAGES }, () => page([qr('2026-12-01T00:00:00Z')])))
-    const { result } = renderHook(() => useWrappedFacts())
+    setHistory(Array.from({ length: MAX_WRAPPED_PAGES }, () => page([december])))
+    const { result } = renderHook(useWrappedFacts)
     expect(result.current).toMatchObject({ facts: null, loading: false, error: true })
     expect(fetchNextPage).not.toHaveBeenCalled()
 })
 
 it('retries a failed next page from where it stopped', () => {
-    setHistory([page([qr('2026-12-01T00:00:00Z')])], { isError: true })
-    const { result } = renderHook(() => useWrappedFacts())
+    setHistory([page([december])], { isError: true })
+    const { result } = renderHook(useWrappedFacts)
     expect(result.current.error).toBe(true)
     expect(fetchNextPage).not.toHaveBeenCalled()
     result.current.retry()
@@ -122,15 +103,15 @@ it('retries a failed next page from where it stopped', () => {
 
 it('refetches when the first page failed', () => {
     setHistory(undefined, { isError: true })
-    const { result } = renderHook(() => useWrappedFacts())
+    const { result } = renderHook(useWrappedFacts)
     result.current.retry()
     expect(refetch).toHaveBeenCalledTimes(1)
 })
 
 it('ignores cached history while authentication is pending', () => {
     mockAuth = { user: null, isFetchingUser: true }
-    setHistory([page([qr('2026-03-01T00:00:00Z')], false)])
-    const { result } = renderHook(() => useWrappedFacts())
+    setHistory([page([qr('2026-03-01')], false)])
+    const { result } = renderHook(useWrappedFacts)
     expect(result.current).toMatchObject({ facts: null, loading: true, error: false })
     expect(fetchNextPage).not.toHaveBeenCalled()
 })
@@ -138,7 +119,7 @@ it('ignores cached history while authentication is pending', () => {
 it('waits for the profile, then fails and refetches it when there is no user', () => {
     mockAuth = { user: null, isFetchingUser: true }
     setHistory(undefined)
-    const { result, rerender } = renderHook(() => useWrappedFacts())
+    const { result, rerender } = renderHook(useWrappedFacts)
     expect(result.current).toMatchObject({ loading: true, error: false })
 
     mockAuth = { user: null, isFetchingUser: false }
@@ -151,7 +132,7 @@ it('waits for the profile, then fails and refetches it when there is no user', (
 it('waits for the opening refresh, then keeps that snapshot while playing', () => {
     const old = qr('2026-05-01')
     setHistory([page([old], false)], { isFetching: true, isFetchedAfterMount: false })
-    const { result, rerender } = renderHook(() => useWrappedFacts())
+    const { result, rerender } = renderHook(useWrappedFacts)
     expect(result.current.facts).toBeNull()
     setHistory([page([qr('2026-12-24'), old], false)])
     rerender()

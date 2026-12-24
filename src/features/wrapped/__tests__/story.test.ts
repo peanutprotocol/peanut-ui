@@ -1,24 +1,7 @@
 import type { WrappedFacts } from '../facts'
 import { identity, isMoment, story } from '../story'
 
-const quiet: WrappedFacts = {
-    total: 0,
-    months: Array(12).fill(0),
-    activeDays: 0,
-    purchaseDays: 0,
-    countries: [],
-    cards: 0,
-    qr: 0,
-    bankIn: 0,
-    bankOut: 0,
-    cryptoIn: 0,
-    peers: 0,
-    mutual: false,
-    joins: 0,
-    invited: false,
-    badges: 0,
-    joinedThisYear: false,
-}
+import { quiet } from '../testFixtures'
 
 it.each<[string, Partial<WrappedFacts>]>([
     ['relay', { joins: 1, invited: true, cards: 3 }],

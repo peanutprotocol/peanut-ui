@@ -5,12 +5,12 @@ import { useLocale, useTranslations } from 'next-intl'
 import posthog from 'posthog-js'
 import { useAuth } from '@/context/authContext'
 import { useSafeBack } from '@/hooks/useSafeBack'
-import { Gift } from './Gift'
 import { acquireBottomNavHide } from '@/utils/bottom-nav-visibility'
 import { avatarSrc } from '@/components/Avatar/avatar.utils'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import { Gift } from './Gift'
 import { eligibleForWrapped } from './season'
 import { useWrappedFacts } from './useWrappedFacts'
 import { YEAR_START, YEAR_END, type WrappedFacts } from './facts'
@@ -79,7 +79,7 @@ function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | 
     const final = scene === 'final'
     const start = useCallback(() => {
         action('start')
-        setPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+        setPlaying(!document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
         setIndex(1)
     }, [])
     const next = () => {

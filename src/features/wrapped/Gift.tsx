@@ -41,6 +41,12 @@ export function Gift({ onOpen, range }: { onOpen: () => void; range: string }) {
     const label = t('unwrap')
     const press = {
         ...buttonProps,
+        onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+            if (!e.isPrimary || e.button !== 0) return
+            // Blur the previous target before starting the new hold.
+            e.currentTarget.focus({ preventScroll: true })
+            buttonProps.onPointerDown()
+        },
         onBlur: cancelHold,
         onKeyDown: (e: React.KeyboardEvent) => {
             if (!e.repeat) buttonProps.onKeyDown(e)
@@ -70,11 +76,11 @@ export function Gift({ onOpen, range }: { onOpen: () => void; range: string }) {
                 </span>
             </button>
             <p>{range}</p>
-            <Button {...press} size="large" disableHaptics>
+            <Button {...press} size="large" disableHaptics className={press.className + ' px-2'}>
                 {label}
                 <span
                     aria-hidden
-                    className="absolute inset-0 grid place-items-center bg-black text-white"
+                    className="absolute inset-0 flex items-center justify-center bg-foreground-primary px-2 text-foreground-inverse"
                     style={{ clipPath: `inset(0 ${opened ? 0 : 100 - holdProgress}% 0 0)` }}
                 >
                     {label}

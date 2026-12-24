@@ -2,15 +2,12 @@ import { toBlob } from 'html-to-image'
 import { isAndroidNativeBridge, isCapacitor } from '@/utils/capacitor'
 import { downloadStatement, saveStatement } from '@/features/statements/statementDownload.utils'
 
-/** Story size: 9:16 portrait, the size Instagram and WhatsApp stories expect. */
 export const POSTER_WIDTH = 1080
 export const POSTER_HEIGHT = 1920
-/** Neutral on purpose: the name says nothing about the user. */
 export const POSTER_FILE_NAME = 'peanut-wrapped-2026.png'
 
 export type DeliveryOutcome = 'saved' | 'shared' | 'cancelled'
 
-/** Waits for the web fonts and every poster image, so the capture does not miss them. */
 async function settleAssets(node: HTMLElement): Promise<void> {
     await Promise.all([
         typeof document !== 'undefined' ? document.fonts?.ready : undefined,
@@ -38,8 +35,7 @@ export async function renderPosterPng(node: HTMLElement): Promise<Blob> {
             height: `${height}px`,
         },
     }
-    // WebKit can leave images out of the first capture of a node; the first
-    // pass warms its image cache and the second one is kept
+    // Warm WebKit’s image cache to avoid missing stickers.
     await toBlob(node, options)
     const blob = await toBlob(node, options)
     if (!blob) throw new Error('Wrapped poster capture returned no image')
@@ -50,7 +46,6 @@ function hasNativePlugin(name: string): boolean {
     return !!window.Capacitor?.isPluginAvailable?.(name)
 }
 
-/** Whether Share can hand this file to the system share sheet. */
 export function canSharePoster(file: File): boolean {
     if (typeof navigator === 'undefined') return false
     if (isCapacitor() && hasNativePlugin('Filesystem') && hasNativePlugin('Share')) return true
@@ -78,7 +73,6 @@ export async function sharePoster(file: File, title: string): Promise<DeliveryOu
     return 'shared'
 }
 
-/** Saves the file to the device: a download on the web, the Documents folder on Android. */
 export async function savePoster(file: File): Promise<DeliveryOutcome> {
     const outcome = await downloadStatement({ blob: file, fileName: file.name, byYear: false })
     if (outcome === 'cancelled') return outcome
