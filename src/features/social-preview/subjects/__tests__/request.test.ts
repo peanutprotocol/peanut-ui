@@ -35,6 +35,8 @@ const charge = (paid: boolean, overrides: Record<string, unknown> = {}) => ({
     uuid: CHARGE_ID,
     tokenAmount: '25',
     tokenSymbol: 'USDC',
+    intentKind: 'P2P_REQUEST_FULFILL',
+    status: paid ? 'COMPLETED' : 'PENDING',
     fulfillmentPayment: paid
         ? { status: 'SUCCESSFUL', verifiedAt: '2026-12-08T14:05:00.000Z', createdAt: '2026-12-08T14:04:00.000Z' }
         : null,
@@ -303,6 +305,33 @@ describe('loadRequestSubject', () => {
         it('gives an unpaid charge in a token the page no longer takes an unreadable subject', async () => {
             answer(200, charge(false, { tokenSymbol: 'ETH', tokenAmount: '0.1' }))
             expect(await loadRequestSubject({ chargeId: CHARGE_ID })).toEqual({ kind: 'unreadable' })
+        })
+
+        it.each([
+            ['a paid withdrawal', true, 'CRYPTO_WITHDRAW'],
+            ['an unpaid withdrawal', false, 'CRYPTO_WITHDRAW'],
+            ['a bank withdrawal', true, 'OFFRAMP'],
+            ['a QR payment', true, 'QR_PAY'],
+            ['a charge without a kind', true, undefined],
+        ])('gives %s an unreadable subject (the site default)', async (_case, paid, intentKind) => {
+            answer(200, charge(paid, { intentKind }))
+            expect(await loadRequestSubject({ chargeId: CHARGE_ID })).toEqual({ kind: 'unreadable' })
+        })
+
+        it.each(['CANCELLED', 'FAILED', 'REFUNDED'])(
+            'gives an unpaid %s charge an unreadable subject, because nobody can pay it',
+            async (status) => {
+                answer(200, charge(false, { status }))
+                expect(await loadRequestSubject({ chargeId: CHARGE_ID })).toEqual({ kind: 'unreadable' })
+            }
+        )
+
+        it('keeps the card of a direct send', async () => {
+            answer(200, charge(false, { intentKind: 'DIRECT_TRANSFER' }))
+            expect(await loadRequestSubject({ chargeId: CHARGE_ID })).toMatchObject({
+                kind: 'request',
+                note: 'Asado del sábado',
+            })
         })
 
         it('gives a charge without its request link an unreadable subject', async () => {

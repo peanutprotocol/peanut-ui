@@ -129,7 +129,14 @@ async function requestSubject(uuid: string): Promise<PreviewSubject> {
 // a positive decimal as the API and the URL write it: 25, 25.5, .5
 const decimal = (value: string): boolean => /^(\d+\.?\d*|\.\d+)$/.test(value) && Number(value) > 0
 
+// the charges that are a payment between two people; a withdrawal is a charge too, and gets the site default
+const PERSON_KINDS: ReadonlySet<string> = new Set(['P2P_REQUEST_FULFILL', 'DIRECT_TRANSFER', 'P2P_SEND'])
+// an unpaid charge in one of these states cannot be paid any more
+const ENDED: ReadonlySet<string> = new Set(['CANCELLED', 'FAILED', 'REFUNDED'])
+
 type ChargeRead = Pick<TRequestChargeResponse, 'tokenSymbol' | 'tokenAmount' | 'initiatorLocale'> & {
+    betweenPeople: boolean
+    ended: boolean
     settledAmount: string | null
     openAmount: boolean
     paid: boolean
@@ -158,6 +165,8 @@ function parseCharge(body: unknown): ChargeRead | null {
         tokenAmount: text(body.tokenAmount) ?? '',
         settledAmount: text(body.settledAmount),
         openAmount: body.openAmount === true,
+        betweenPeople: PERSON_KINDS.has(text(body.intentKind) ?? ''),
+        ended: ENDED.has(text(body.status) ?? ''),
         paid,
         paidOn: (fulfilment && (text(fulfilment.verifiedAt) ?? text(fulfilment.createdAt))) || undefined,
         payer: paid
@@ -174,11 +183,12 @@ function parseCharge(body: unknown): ChargeRead | null {
  * A charge link (?chargeId=): paid, it is a receipt (T2, payer to requester);
  * unpaid, it asks for the charge's amount (M1). A token that is no USD
  * stablecoin has no card amount: a paid one gets the site default, an unpaid
- * one cannot be paid any more (TASK-23850).
+ * one cannot be paid any more (TASK-23850). A withdrawal, and an unpaid charge
+ * that was cancelled or failed, get the site default.
  */
 async function chargeSubject(uuid: string): Promise<PreviewSubject> {
     const charge = await read('/request-charges/{uuid}', `/request-charges/${uuid}`, parseCharge)
-    if (!charge) return UNREADABLE
+    if (!charge?.betweenPeople) return UNREADABLE
     // A completed short payment settles less than was asked. Older responses omit this field.
     const paidAmount = charge.paid ? (charge.settledAmount ?? charge.tokenAmount) : charge.tokenAmount
     const amount: Money | undefined =
@@ -197,7 +207,7 @@ async function chargeSubject(uuid: string): Promise<PreviewSubject> {
         }
         return receipt
     }
-    if (!isRequestToken(charge.tokenSymbol)) return UNREADABLE
+    if (charge.ended || !isRequestToken(charge.tokenSymbol)) return UNREADABLE
     return {
         kind: 'request',
         status: 'open',
