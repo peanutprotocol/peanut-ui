@@ -20,6 +20,7 @@ export const ANALYTICS_EVENTS = {
     SIGNUP_RESIDENCE_NOTIFY_SUBMITTED: 'signup_residence_notify_submitted',
     RESIDENCE_CHANGED: 'residence_changed',
     HOME_VIEWED: 'home_viewed',
+    WRAPPED_ACTION: 'wrapped_action',
     HOME_CHECKLIST_VIEWED: 'home_checklist_viewed',
     HOME_CHECKLIST_ITEM_CLICKED: 'home_checklist_item_clicked',
     HOME_BLOCKED_CARD_HIDDEN: 'home_blocked_card_hidden',
