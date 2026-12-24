@@ -11,7 +11,7 @@ import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import NavHeader from '@/components/Global/NavHeader'
 import CopyToClipboard from '@/components/Global/CopyToClipboard'
-import { Icon } from '@/components/Global/Icons/Icon'
+import Badge from '@/components/Global/Badges/Badge'
 import { StepTimeline } from '@/features/paperwork-verification/components/StepTimeline'
 import { formatAmountNumber, formatBankAmount } from '@/utils/currency'
 import { formatFeePercent } from '@/utils/fee-percent'
@@ -52,26 +52,20 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
     }
     return (
         <PageStack gap="6" className={transfer ? '[@media(max-height:659px)]:gap-3' : undefined}>
-            <NavHeader
-                title={t('title')}
-                hideBackBtn
-                titleClassName={transfer ? 'col-span-full col-start-1' : undefined}
-            />
+            <NavHeader title={t('title')} hideBackBtn titleClassName="py-2 text-heading-xs md:py-1 md:text-heading-s" />
             <PageStack.Center className="items-center text-center [@media(max-height:659px)]:gap-4">
                 {transfer ? (
                     <div className="flex w-full flex-col items-center gap-3 [@media(max-height:659px)]:gap-2">
-                        <div className="relative h-24 w-52 [@media(max-height:659px)]:h-12 [@media(max-height:659px)]:w-32 [@media(min-height:701px)]:h-32">
+                        <div
+                            className={`relative h-24 w-52 [@media(max-height:659px)]:h-12 [@media(max-height:659px)]:w-32 [@media(min-height:701px)]:h-32 ${fee ? '[@media(max-height:599px)]:hidden' : ''}`}
+                        >
                             <PeanutMascot pose="pointing-down" alt="" className="size-full" />
                             <Image src={star} alt="" className="absolute top-1/2 left-0 w-7 -rotate-12" />
                             <Image src={star} alt="" className="absolute top-2 right-3 w-5 rotate-12" />
                             <Image src={sparkle} alt="" className="absolute top-1 left-5 w-6 -rotate-12" />
                         </div>
-                        <h1
-                            data-testid="account-opened"
-                            className="flex items-center gap-1 rounded-full bg-background-badge-success px-3 py-1 text-label-l"
-                        >
-                            <Icon name="check" size={16} />
-                            {heading}
+                        <h1 data-testid="account-opened" className="flex">
+                            <Badge status="completed" size="medium" customText={heading} />
                         </h1>
                         <h2 className="text-heading-m [@media(max-height:659px)]:text-heading-s">
                             {t(`opened.${transfer.title}`, amount)}
