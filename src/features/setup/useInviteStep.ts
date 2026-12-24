@@ -13,7 +13,14 @@ import { invitesApi } from '@/services/invites'
 import { toInviteCode } from '@/utils/invite-code.utils'
 import { toResidenceCountryCode } from '@/utils/residence-options'
 import { EInviteType } from '@/services/services.types'
-import { clearInvite, readInviteCode, readInviteIntent, readInviteSource, stashInvite } from '@/utils/invite-stash'
+import {
+    clearInvite,
+    readInviteCode,
+    readInviteIntent,
+    readInviteSource,
+    stashInvite,
+    subscribeInviteStash,
+} from '@/utils/invite-stash'
 import { isIOSNative } from '@/utils/capacitor'
 import { type ClipboardPasteResult, clipboardMayHoldHandoff, pasteClipboardHandoff } from '@/utils/deferred-link'
 
@@ -139,6 +146,16 @@ export function useInviteStep() {
             checkRef.current(invitedCode)
         } else setStatus('not-found')
     }, [invitedCode])
+
+    // a new link for the inviter already on show keeps the code the same, so the effect above does not see it
+    useEffect(
+        () =>
+            subscribeInviteStash(() => {
+                if (pastingRef.current || chosenHere()) return
+                if (toInviteCode(valueRef.current) === toInviteCode(readInviteCode())) setUnlocked(false)
+            }),
+        []
+    )
 
     // a link inviter the lookup cannot confirm unlocks the step, so the person is never stuck
     useEffect(() => {

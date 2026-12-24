@@ -1396,12 +1396,20 @@ describe('04 Invite: coming back to a typed inviter (TASK-25789)', () => {
         expectLocked(inviter)
     })
 
-    it('a link opened while the step is back on show locks it to the new inviter', async () => {
+    it.each(['nora', 'bobby'])('a link from "%s" opened while the step is back on show locks it', async (inviter) => {
         await chooseBobbyAndLeave(await missGhostLink())
         await comeBack()
         expectEditable('bobby')
-        await act(async () => stashInvite('nora', EInviteType.DIRECT, 'deep_link'))
+        await act(async () => stashInvite(inviter, EInviteType.DIRECT, 'deep_link'))
         await advance(0)
-        expectLocked('nora')
+        expectLocked(inviter)
+    })
+
+    it('the missed link opened again leaves the inviter being typed editable', async () => {
+        await missGhostLink()
+        await typeAndSettle('bobby')
+        await act(async () => stashInvite('ghost', EInviteType.PAYMENT_LINK, 'deep_link'))
+        await advance(0)
+        expectEditable('bobby')
     })
 })
