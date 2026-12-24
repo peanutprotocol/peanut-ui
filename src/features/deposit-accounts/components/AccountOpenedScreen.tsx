@@ -1,70 +1,40 @@
 'use client'
 
-import { useTranslations } from 'next-intl'
-import { useEffect, useRef } from 'react'
+import Image from 'next/image'
+import { useLocale, useTranslations } from 'next-intl'
+import { useEffect, useRef, useState } from 'react'
+import sparkle from '@/assets/illustrations/sparkle.svg'
+import star from '@/assets/illustrations/star.svg'
 import PeanutMascot from '@/components/Global/PeanutMascot'
 import { Button } from '@/components/0_Bruddle/Button'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import NavHeader from '@/components/Global/NavHeader'
 import CopyToClipboard from '@/components/Global/CopyToClipboard'
-import { parseFiniteNumber } from '@/lib/money'
-import { formatBankAmount } from '@/utils/currency'
+import { Icon } from '@/components/Global/Icons/Icon'
+import { StepTimeline } from '@/features/paperwork-verification/components/StepTimeline'
+import { formatAmountNumber, formatBankAmount } from '@/utils/currency'
 import { formatFeePercent } from '@/utils/fee-percent'
 import { shootDoubleStarConfetti } from '@/utils/confetti'
 import { trackIbanCopied } from '../analytics'
-import { corridorFromRailId } from '../rails'
+import { EXAMPLE_AMOUNT, firstTransfer } from '../firstTransfer'
 import type { DepositAccountView } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 
-const EXAMPLE_AMOUNT = 20
-
-// Leave the full instructions in charge when an example could skip a reference,
-// a limit or a beneficiary other than the account holder.
-function firstTransfer({ currency, railId, instructions, matching, rules }: DepositAccountView) {
-    if (!instructions || instructions.depositMessage || matching.nameOnAccount !== 'user') return
-    if (!rules?.ownAccount.allowed || rules.ownAccount.max || rules.max || rules.monthlyLimit) return
-    if (
-        rules.min &&
-        (rules.min.currency !== currency || (parseFiniteNumber(rules.min.amount) ?? Infinity) > EXAMPLE_AMOUNT)
-    )
-        return
-
-    if (rules.feePercent && (currency !== 'EUR' || parseFiniteNumber(rules.feePercent) === null)) return
-
-    const corridor = corridorFromRailId(railId)
-    const { paymentRails, accountNumber, routingNumber } = instructions
-    if (corridor === 'SEPA_EU' && currency === 'EUR' && paymentRails.includes('sepa')) {
-        const iban = instructions.iban?.replace(/\s/g, '')
-        if (iban) return { corridor, iban } as const
-    }
-    if (
-        corridor === 'ACH_US' &&
-        currency === 'USD' &&
-        paymentRails.includes('ach_push') &&
-        accountNumber?.trim() &&
-        routingNumber?.trim()
-    ) {
-        return { corridor } as const
-    }
-    return undefined
-}
-
 export function AccountOpenedScreen({ account, onContinue }: { account: DepositAccountView; onContinue: () => void }) {
     const { t } = useDepositAccountCopy()
+    const locale = useLocale()
+    const common = useTranslations('common')
     const addMoney = useTranslations('addMoney')
     const celebrated = useRef(false)
+    const [copied, setCopied] = useState(false)
     const { currency, rules } = account
     const transfer = firstTransfer(account)
+    const iban = transfer?.iban
     const fee =
         transfer && rules?.feePercent
             ? addMoney('eurDepositFee', { percent: formatFeePercent(rules.feePercent) })
             : undefined
-    const description = transfer
-        ? t(transfer.corridor === 'SEPA_EU' ? 'opened.sepa' : 'opened.ach', {
-              amount: formatBankAmount(EXAMPLE_AMOUNT, currency),
-          })
-        : t('opened.body')
 
     useEffect(() => {
         if (celebrated.current) return
@@ -72,38 +42,83 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
         shootDoubleStarConfetti({ origin: { x: 0.5, y: 0.4 } })
     }, [])
 
+    const heading = t('opened.heading', { currency })
+    // A bare dollar sign can mean pesos in the Spanish locales.
+    const amount = {
+        amount:
+            currency === 'USD' && locale !== 'en'
+                ? `USD ${formatAmountNumber(EXAMPLE_AMOUNT)}`
+                : formatBankAmount(EXAMPLE_AMOUNT, currency),
+    }
     return (
         <PageStack gap="6">
             <NavHeader title={t('title')} hideBackBtn />
-            <PageStack.Center className="items-center text-center">
-                <PeanutMascot
-                    pose="cheering"
-                    alt=""
-                    className={
-                        fee
-                            ? 'size-40 [@media(max-height:659px)]:size-20'
-                            : 'size-[200px] [@media(max-height:659px)]:size-28'
-                    }
-                />
-                <TitleBlock
-                    size="s"
-                    title={<h1 data-testid="account-opened">{t('opened.heading', { currency })}</h1>}
-                    description={description}
-                >
-                    {fee && <p className="text-body-s text-foreground-secondary">{fee}</p>}
-                </TitleBlock>
+            <PageStack.Center className="items-center text-center [@media(max-height:659px)]:gap-4">
+                {transfer ? (
+                    <div className="flex w-full flex-col items-center gap-3 [@media(max-height:659px)]:gap-2">
+                        <div className="relative h-32 w-52 [@media(max-height:659px)]:h-14 [@media(max-height:659px)]:w-32">
+                            <PeanutMascot pose="pointing-down" alt="" className="size-full" />
+                            <Image src={star} alt="" className="absolute top-1/2 left-0 w-7 -rotate-12" />
+                            <Image src={star} alt="" className="absolute top-2 right-3 w-5 rotate-12" />
+                            <Image src={sparkle} alt="" className="absolute top-1 left-5 w-6 -rotate-12" />
+                        </div>
+                        <h1
+                            data-testid="account-opened"
+                            className="flex items-center gap-1 rounded-full bg-background-badge-success px-3 py-1 text-label-l"
+                        >
+                            <Icon name="check" size={16} />
+                            {heading}
+                        </h1>
+                        <h2 className="text-heading-m [@media(max-height:659px)]:text-heading-s">
+                            {t(`opened.${transfer.title}`, amount)}
+                        </h2>
+                        <StepTimeline
+                            className="w-full px-2"
+                            doneLabel={common('done')}
+                            rows={[
+                                {
+                                    key: 'details',
+                                    label: copied ? t('opened.ibanCopied') : t(`opened.${transfer.first}`),
+                                    state: copied ? 'done' : 'current',
+                                },
+                                {
+                                    key: 'send',
+                                    label: t(`opened.${transfer.second}`, amount),
+                                    state: copied ? 'current' : 'next',
+                                },
+                            ]}
+                        />
+                        {fee && <p className="text-body-s text-foreground-secondary">{fee}</p>}
+                    </div>
+                ) : (
+                    <>
+                        <PeanutMascot
+                            pose="cheering"
+                            alt=""
+                            className="size-[200px] [@media(max-height:659px)]:size-28"
+                        />
+                        <TitleBlock
+                            size="s"
+                            title={<h1 data-testid="account-opened">{heading}</h1>}
+                            description={t('opened.body')}
+                        />
+                    </>
+                )}
                 <div className="flex w-full flex-col gap-3">
-                    {transfer?.iban && (
+                    {iban && (
                         <CopyToClipboard
                             type="button"
                             className="w-full"
                             buttonVariant="primary"
                             label={t('opened.copyIban')}
-                            textToCopy={transfer.iban}
-                            onCopy={() => trackIbanCopied(transfer.corridor)}
+                            textToCopy={iban}
+                            onCopy={() => {
+                                setCopied(true)
+                                trackIbanCopied('SEPA_EU')
+                            }}
                         />
                     )}
-                    <Button variant={transfer?.iban ? 'secondary' : 'primary'} className="w-full" onClick={onContinue}>
+                    <Button variant={iban ? 'secondary' : 'primary'} className="w-full" onClick={onContinue}>
                         {t('opened.cta')}
                     </Button>
                 </div>

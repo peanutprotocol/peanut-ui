@@ -72,10 +72,13 @@ it('celebrates once, hides back and keeps the full account details accessible', 
 it('copies just the IBAN on request, confirms in place and keeps bank details out of analytics', async () => {
     jest.mocked(copyTextToClipboard).mockResolvedValueOnce(true)
     const onContinue = show(eur)
-    expect(screen.getByText(/€20 SEPA/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Try a €20 transfer' })).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(opened.iban)
     fireEvent.click(screen.getByRole('button', { name: opened.copyIban }))
     expect(copyTextToClipboard).toHaveBeenCalledWith('DE89370400440532013000')
     expect(await screen.findByRole('button', { name: messages.global.copyField.copied })).toBeInTheDocument()
+    expect(screen.getByText(opened.ibanCopied)).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(/€20 by SEPA/)
     expect(onContinue).not.toHaveBeenCalled()
     expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_IBAN_COPIED, {
         corridor: 'SEPA_EU',
@@ -87,13 +90,18 @@ it('leaves the details available if clipboard access fails and records no copy',
     const onContinue = show(eur)
     fireEvent.click(screen.getByRole('button', { name: opened.copyIban }))
     expect(await screen.findByText(messages.global.copyToClipboard.copyFailed)).toBeInTheDocument()
+    expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(opened.iban)
     expect(posthog.capture).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: opened.cta }))
     expect(onContinue).toHaveBeenCalledTimes(1)
 })
 
 it('suggests an ACH transfer from the holder’s bank and leads to both numbers together', () => {
-    const onContinue = show(usd)
+    const onContinue = show({
+        ...usd,
+        instructions: { ...usd.instructions, paymentRails: ['wire', 'fednow', 'ach_push'] },
+    })
+    expect(screen.getByText(opened.numbers)).toBeInTheDocument()
     expect(screen.getByText(/\$20 by ACH/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: opened.copyIban })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: opened.cta }))
@@ -102,7 +110,7 @@ it('suggests an ACH transfer from the holder’s bank and leads to both numbers 
 
 it('shows the current deposit fee alongside the example when the account charges one', () => {
     show({ ...eur, rules: { ...eur.rules, feePercent: '0.3' } })
-    expect(screen.getByText(/€20 SEPA/)).toBeInTheDocument()
+    expect(screen.getByText(/€20 by SEPA/)).toBeInTheDocument()
     expect(screen.getByText(/Peanut fee: 0.3%/)).toBeInTheDocument()
 })
 
@@ -115,7 +123,10 @@ it.each<[string, DepositAccountView]>([
     ['a higher minimum', { ...eur, rules: { ...eur.rules, min: { amount: '21', currency: 'EUR' } } }],
     ['a monthly limit', { ...eur, rules: { ...eur.rules, monthlyLimit: { amount: '50', currency: 'EUR' } } }],
     ['an invalid fee', { ...eur, rules: { ...eur.rules, feePercent: 'unknown' } }],
-    ['wire only', { ...usd, instructions: { ...usd.instructions, paymentRails: ['wire'] } }],
+    ['unrecognized USD method', { ...usd, instructions: { ...usd.instructions, paymentRails: ['unknown'] } }],
+    ['fee on USD', { ...usd, rules: { ...usd.rules!, feePercent: '0.5' } }],
+    ['unknown holder', { ...eur, matching: { ...eur.matching, nameOnAccount: 'unknown' } }],
+    ['currency mismatch', { ...eur, currency: 'GBP' }],
     ['no routing number', { ...usd, instructions: { ...usd.instructions, routingNumber: undefined } }],
     ['another rail', { ...eur, railId: 'bridge.faster_payments_gb', currency: 'GBP' }],
 ])('directs the user to the instructions without a shortcut for %s', (_, account) => {
@@ -123,4 +134,70 @@ it.each<[string, DepositAccountView]>([
     expect(screen.getByText(opened.body)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: opened.copyIban })).toBeNull()
     expect(screen.getByRole('button', { name: opened.cta })).toBeInTheDocument()
+})
+
+it.each([
+    ['wire', opened.wireDetails, opened.wire],
+    ['fednow', opened.numbers, opened.instant],
+])('guides a %s-only account without suggesting ACH or a test amount', (method, first, second) => {
+    show({ ...usd, instructions: { ...usd.instructions, paymentRails: [method] } })
+    expect(screen.getByText(first)).toBeInTheDocument()
+    expect(screen.getByText(second)).toBeInTheDocument()
+    expect(screen.queryByText(/ACH|\$20/)).toBeNull()
+})
+
+const cop = {
+    ...eur,
+    currency: 'COP',
+    railId: 'bridge.bank_transfer_co',
+    rules: DEPOSIT_RAIL_POLICY.BANK_TRANSFER_CO.rules,
+    instructions: { accountHolderName: 'Demo User', breBKey: '@demo', paymentRails: ['bre_b'] },
+} satisfies DepositAccountView
+
+it.each<[string, DepositAccountView, string, string]>([
+    ['Bre-B key', cop, opened.copDetails, opened.cop],
+    [
+        'Bre-B with reference',
+        { ...cop, instructions: { ...cop.instructions, depositMessage: 'DEMO' } },
+        opened.copReferenceDetails,
+        opened.copReference,
+    ],
+    [
+        'SPEI',
+        {
+            ...eur,
+            currency: 'MXN',
+            railId: 'bridge.spei_mx',
+            rules: DEPOSIT_RAIL_POLICY.SPEI_MX.rules,
+            instructions: { accountHolderName: 'Demo User', clabe: '000000000000000000', paymentRails: ['spei'] },
+        },
+        opened.mxnDetails,
+        opened.mxn,
+    ],
+    [
+        'partner-held GBP',
+        {
+            ...eur,
+            currency: 'GBP',
+            railId: 'bridge.faster_payments_gb',
+            matching: { ...eur.matching, nameOnAccount: 'provider' },
+            rules: DEPOSIT_RAIL_POLICY.FASTER_PAYMENTS_GB.rules,
+            instructions: {
+                accountHolderName: 'Demo Partner',
+                sortCode: '00-00-00',
+                accountNumber: '00000001',
+                paymentRails: ['faster_payments'],
+            },
+        },
+        opened.gbpDetails,
+        opened.gbp,
+    ],
+])('guides %s through full details without a shortcut or suggested amount', (_, account, first, second) => {
+    const onContinue = show(account)
+    expect(screen.getByText(first)).toBeInTheDocument()
+    expect(screen.getByText(second)).toBeInTheDocument()
+    expect(screen.queryByText(/20|IBAN/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: opened.cta }))
+    expect(onContinue).toHaveBeenCalledTimes(1)
+    expect(copyTextToClipboard).not.toHaveBeenCalled()
 })
