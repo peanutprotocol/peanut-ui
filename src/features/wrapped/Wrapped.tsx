@@ -7,7 +7,6 @@ import { useSafeBack } from '@/hooks/useSafeBack'
 import { acquireBottomNavHide } from '@/utils/bottom-nav-visibility'
 import { avatarSrc } from '@/components/Avatar/avatar.utils'
 import { Button } from '@/components/0_Bruddle/Button'
-import { eligibleForWrapped } from './season'
 import { useWrappedFacts } from './useWrappedFacts'
 import { Decal } from './Artwork'
 import { Story } from './StoryScreen'
@@ -16,10 +15,10 @@ import styles from './wrapped.module.css'
 export function Wrapped() {
     const t = useTranslations('wrapped')
     const { user } = useAuth()
-    const { facts, error, retry } = useWrappedFacts()
+    const { facts, error, retry, ineligible } = useWrappedFacts()
     const exit = useSafeBack('/home')
     useEffect(() => acquireBottomNavHide(), [])
-    if (user && !eligibleForWrapped(user.user.createdAt))
+    if (ineligible)
         return (
             <div className={styles.feedback}>
                 <Decal src="/wrapped/gift.webp" />

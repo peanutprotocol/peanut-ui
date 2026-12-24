@@ -101,15 +101,11 @@ export function Toss({ stickers, onCatch, onHold, paused }: TossProps) {
                 console.error('Unable to animate Toss Peanut', error)
             }
         }
-        // The global pull-to-refresh gesture must not intercept a downward throw.
-        const preventRefresh = (event: TouchEvent) => event.stopPropagation()
-        node.addEventListener('touchstart', preventRefresh)
         motion.addEventListener('change', start)
         void start()
         return () => {
             disposed = true
             motion.removeEventListener('change', start)
-            node.removeEventListener('touchstart', preventRefresh)
             stop()
         }
     }, [stickers.length])

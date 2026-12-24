@@ -57,6 +57,16 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         tilted: false,
     }
     const preview = panel === 'preview'
+    const stage = useRef<HTMLElement>(null)
+    useEffect(() => {
+        // React delegates touch events at the document, alongside pull-to-refresh.
+        // Stop story gestures here before they get to either document listener.
+        const node = stage.current
+        if (!node) return
+        const keepGesture = (event: TouchEvent) => event.stopPropagation()
+        node.addEventListener('touchstart', keepGesture, { passive: true })
+        return () => node.removeEventListener('touchstart', keepGesture)
+    }, [preview])
     const shareButton = useRef<HTMLButtonElement>(null)
     const trophyButton = useRef<HTMLButtonElement>(null)
     const lastPreview = useRef<Card | undefined>(undefined)
@@ -231,8 +241,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
             data-sentry-mask
             data-tone={tone}
             aria-label={t('year')}
-            // Receipt pulls and sticker drags belong to the story, not the document's pull-to-refresh.
-            onTouchStart={(event) => event.stopPropagation()}
+            ref={stage}
             onPointerDownCapture={sound.unlock}
             onKeyDownCapture={sound.unlock}
         >
