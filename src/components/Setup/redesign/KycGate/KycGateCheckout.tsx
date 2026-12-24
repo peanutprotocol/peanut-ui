@@ -22,6 +22,7 @@ import { chargesApi } from '@/services/charges'
 import { rhinoApi } from '@/services/rhino'
 import type { RhinoChainType, TRequestChargeResponse } from '@/services/services.types'
 import { clearConfetti } from '@/utils/confetti'
+import { notifyHaptic } from '@/utils/haptics'
 import { resolveSettledTxHash } from '@/utils/settled-tx-hash.utils'
 
 const SETTLE_POLL_MS = 3_000
@@ -349,6 +350,8 @@ export function KycGateCheckout({
                 chargeId,
                 onBroadcast: pendingSend.onBroadcast,
             })
+            // this pay ends on no success screen, so it keeps the buzz sendMoney used to give every send
+            notifyHaptic('success')
             const { hash, source } = resolveSettledTxHash(txResult, 'kyc-gate-payment')
             posthog.capture(ANALYTICS_EVENTS.KYC_GATE_PAYMENT_SUBMITTED)
             persistHold({ source: 'balance', paidUsdAtSend: paidAtStart, txHash: hash })

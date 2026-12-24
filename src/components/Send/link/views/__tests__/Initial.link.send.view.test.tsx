@@ -349,20 +349,21 @@ describe('LinkSendInitialView validation errors keep the primary CTA', () => {
     })
 })
 
-// sendTransactions has no buzz of its own, so the view gives the success one
+// the link success view owns the success buzz; a buzz from the create view too would double it
 describe('LinkSendInitialView success haptic', () => {
     const vibrate = jest.fn()
     beforeEach(() => Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true }))
 
-    test('a created link buzzes the success pattern once', async () => {
+    test('a created link does not buzz from the create view', async () => {
         mockUseWallet.mockReturnValue(walletState(100))
         mockCreateLink.mockResolvedValue({ link: 'https://peanut.me/claim#x', amount: '20000000' })
 
         renderView('20')
         fireEvent.click(screen.getByText('Create link'))
 
-        await waitFor(() => expect(vibrate).toHaveBeenCalledWith([15, 60, 25]))
-        expect(vibrate).toHaveBeenCalledTimes(1)
+        // the success view takes over once the created link drops the amount from the URL
+        await waitFor(() => expect(urlUpdates.at(-1)?.searchParams.has('amount')).toBe(false))
+        expect(vibrate).not.toHaveBeenCalled()
     })
 
     test('a failed link does not buzz success', async () => {

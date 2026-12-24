@@ -22,6 +22,7 @@ import Card from '@/components/Global/Card'
 import CreateAccountButton from '@/components/Global/CreateAccountButton'
 import NavHeader from '@/components/Global/NavHeader'
 import { SoundPlayer } from '@/components/Global/SoundPlayer'
+import { SuccessHaptic } from '@/components/Global/SuccessHaptic'
 import { type IconStatusType } from '@/components/Global/Badges/Badge'
 import { TransactionDetailsDrawer } from '@/components/TransactionDetails/TransactionDetailsDrawer'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
@@ -46,7 +47,6 @@ import { type ReactNode, useEffect, useMemo, useRef } from 'react'
 import { usePointsConfetti } from '@/hooks/usePointsConfetti'
 import { useAppReviewNudge } from '@/hooks/useAppReviewNudge'
 import PeanutMascot from '@/components/Global/PeanutMascot'
-import { useAppHaptic } from '@/hooks/useAppHaptic'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import PointsCard from '@/components/Common/PointsCard'
@@ -162,7 +162,6 @@ const PaymentSuccessView = ({
     const { isTransactionSelected, openTransactionDetails, closeTransactionDetails } = useTransactionDetailsDrawer()
     const { user: authUser } = useAuth()
     const queryClient = useQueryClient()
-    const { triggerHaptic } = useAppHaptic()
 
     const { tokenIconUrl, chainIconUrl, resolvedChainName, resolvedTokenSymbol } = useTokenChainIcons({
         chainId: chargeDetails?.chainId,
@@ -361,17 +360,17 @@ const PaymentSuccessView = ({
         return undefined
     }
 
-    useEffect(() => {
-        // trigger haptic on mount
-        triggerHaptic()
-    }, [triggerHaptic])
-
     // type REQUEST is the "request created" screen — a link made, not money moved
     useAppReviewNudge(authUser?.user.userId, 'payment_completed', type !== 'REQUEST')
 
     return (
         <PageStack className={getShakeClass(isShaking, shakeIntensity)}>
-            {type !== 'REQUEST' && <SoundPlayer sound="success" />}
+            {type !== 'REQUEST' && (
+                <>
+                    <SoundPlayer sound="success" />
+                    <SuccessHaptic />
+                </>
+            )}
             {(type === 'SEND' || type === 'DEPOSIT') && (
                 <NavHeader icon="cancel" title={headerTitle} onPrev={handleDone} />
             )}

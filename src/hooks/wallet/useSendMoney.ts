@@ -8,7 +8,6 @@ import { useBalance } from './useBalance'
 import { useRainCardOverview, RAIN_CARD_OVERVIEW_QUERY_KEY } from '../useRainCardOverview'
 import { rainCentsToUsdcUnits } from '@/utils/balance.utils'
 import { useTranslations } from 'next-intl'
-import { notifyHaptic } from '@/utils/haptics'
 import { toError } from '@/utils/to-error'
 import type { RainCollateralKind } from '@/services/rain'
 import { useSpendBundle, type SpendBundleInput } from './useSpendBundle'
@@ -118,8 +117,7 @@ export const useSendMoney = ({ address }: UseSendMoneyOptions) => {
         },
 
         onSuccess: () => {
-            // Native success buzz — feels like a real payment confirmation.
-            notifyHaptic('success')
+            // no success buzz here: the success screen the flow ends on owns it, next to its sound
             // Refresh both buckets. For collateral-only the smart balance didn't
             // actually change, but invalidating is cheap and keeps the display honest.
             queryClient.invalidateQueries({ queryKey: ['balance', address] })
