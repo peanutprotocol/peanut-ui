@@ -135,17 +135,34 @@ export function cardNote(note?: string | null): string | undefined {
 /**
  * "USD 25", "USD 1,250.50" (ruling 13): ISO code, a space, the number; two
  * decimals only when the amount is not whole. Spanish and Portuguese group
- * with a period and use a decimal comma. The amount is a non-negative decimal
- * string; loaders turn anything else into an unreadable subject.
+ * with a period and use a decimal comma. From ten million up it is short
+ * ("USD 10.2M"), so a huge typed amount still fits the card. The amount is a
+ * non-negative decimal string; loaders turn anything else into an unreadable
+ * subject.
  */
 export function formatAmount(money: Money, locale: CardLocale): string {
     const cents = Math.round(Number(money.amount) * 100)
+    if (cents >= SHORT_FROM * 100) return `${money.currency.toUpperCase()} ${shortNumber(cents / 100, locale)}`
     const [group, decimal] = locale === 'en' ? [',', '.'] : ['.', ',']
     const whole = Math.floor(cents / 100)
         .toString()
         .replace(/\B(?=(\d{3})+(?!\d))/g, group)
     const fraction = cents % 100 === 0 ? '' : `${decimal}${String(cents % 100).padStart(2, '0')}`
     return `${money.currency.toUpperCase()} ${whole}${fraction}`
+}
+
+const SHORT_FROM = 10_000_000
+const SHORT_MAX = 999e12
+
+/** "10.2M", "293B"; past 999 trillion "999T+", because a typed link can hold any number of digits */
+function shortNumber(value: number, locale: CardLocale): string {
+    // es-AR for all Spanish: ICU writes es-419 with a decimal point, and the cards use a comma
+    const tag = locale.startsWith('es') ? 'es-AR' : locale
+    const short = new Intl.NumberFormat(tag, { notation: 'compact', maximumFractionDigits: 1 })
+        .format(Math.min(value, SHORT_MAX))
+        // ICU puts a no-break space before the unit, which the card fonts may lack
+        .replace(/\s/g, ' ')
+    return value > SHORT_MAX ? `${short}+` : short
 }
 
 /**

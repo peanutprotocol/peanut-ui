@@ -87,6 +87,16 @@ describe('amounts', () => {
         ['0.05', 'USD', 'en', 'USD 0.05'],
         ['999.999', 'USD', 'en', 'USD 1,000'],
         ['1234567', 'USD', 'pt-BR', 'USD 1.234.567'],
+        ['9999999.99', 'USD', 'en', 'USD 9,999,999.99'],
+        ['9999999.999', 'USD', 'en', 'USD 10M'],
+        ['10234567', 'USD', 'en', 'USD 10.2M'],
+        ['10234567', 'USD', 'es-419', 'USD 10,2 M'],
+        ['10234567', 'USD', 'es-AR', 'USD 10,2 M'],
+        ['10234567', 'USD', 'pt-BR', 'USD 10,2 mi'],
+        ['293000000000', 'USD', 'en', 'USD 293B'],
+        ['999000000000000', 'USD', 'en', 'USD 999T'],
+        ['9'.repeat(25), 'USD', 'en', 'USD 999T+'],
+        ['9'.repeat(400), 'USD', 'en', 'USD 999T+'],
     ] as const)('%s %s in %s is %s', (amount, currency, locale, expected) => {
         expect(formatAmount({ amount, currency }, locale)).toBe(expected)
     })
