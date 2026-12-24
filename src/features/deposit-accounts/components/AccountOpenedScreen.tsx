@@ -51,12 +51,16 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
                 : formatBankAmount(EXAMPLE_AMOUNT, currency),
     }
     return (
-        <PageStack gap="6">
-            <NavHeader title={t('title')} hideBackBtn />
+        <PageStack gap="6" className={transfer ? '[@media(max-height:659px)]:gap-3' : undefined}>
+            <NavHeader
+                title={t('title')}
+                hideBackBtn
+                titleClassName={transfer ? 'col-span-full col-start-1' : undefined}
+            />
             <PageStack.Center className="items-center text-center [@media(max-height:659px)]:gap-4">
                 {transfer ? (
                     <div className="flex w-full flex-col items-center gap-3 [@media(max-height:659px)]:gap-2">
-                        <div className="relative h-32 w-52 [@media(max-height:659px)]:h-14 [@media(max-height:659px)]:w-32">
+                        <div className="relative h-24 w-52 [@media(max-height:659px)]:h-12 [@media(max-height:659px)]:w-32 [@media(min-height:701px)]:h-32">
                             <PeanutMascot pose="pointing-down" alt="" className="size-full" />
                             <Image src={star} alt="" className="absolute top-1/2 left-0 w-7 -rotate-12" />
                             <Image src={star} alt="" className="absolute top-2 right-3 w-5 rotate-12" />
@@ -73,7 +77,7 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
                             {t(`opened.${transfer.title}`, amount)}
                         </h2>
                         <StepTimeline
-                            className="w-full px-2"
+                            className="w-full px-2 [&>li:first-child]:min-h-12 [&>li:first-child]:pb-4"
                             doneLabel={common('done')}
                             rows={[
                                 {
