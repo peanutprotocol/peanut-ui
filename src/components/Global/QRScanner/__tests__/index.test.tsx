@@ -11,7 +11,7 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
  * was copied on the button; the tap reads again and pays the fresh value.
  */
 import React from 'react'
-import { render as rtlRender, screen, fireEvent, act, waitFor } from '@testing-library/react'
+import { render as rtlRender, screen, fireEvent, act, waitFor, within } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { Clipboard } from '@capacitor/clipboard'
 import { isAndroidNative } from '@/utils/capacitor'
@@ -475,6 +475,31 @@ describe('upload image', () => {
         expect(mockScanImage).toHaveBeenCalledWith(file, { returnDetailedScanResult: true })
         expect(onScan).toHaveBeenCalledWith(PIX_CODE)
         expect(mockToastError).not.toHaveBeenCalled()
+    })
+
+    it('while an image decodes, Photos shows a spinner, Paste waits and a second pick is not offered', async () => {
+        mockIsAndroidNative.mockReturnValue(false)
+        let finishDecode: (value: { data: string; cornerPoints: [] }) => void = () => {}
+        mockScanImage.mockReturnValue(new Promise((resolve) => (finishDecode = resolve)))
+
+        const onScan = renderScanner()
+        const photos = await screen.findByRole('button', { name: 'Photos' })
+        const paste = screen.getByRole('button', { name: 'Paste' })
+        await pickImage()
+        const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+        const openPicker = jest.spyOn(input, 'click')
+
+        expect(within(photos).getByRole('status')).toBeInTheDocument()
+        expect(paste).toBeDisabled()
+        fireEvent.click(photos)
+        expect(openPicker).not.toHaveBeenCalled()
+
+        await act(async () => finishDecode({ data: PIX_CODE, cornerPoints: [] }))
+        expect(onScan).toHaveBeenCalledTimes(1)
+        expect(paste).toBeEnabled()
+        expect(within(photos).queryByRole('status')).toBeNull()
+        fireEvent.click(photos)
+        expect(openPicker).toHaveBeenCalledTimes(1)
     })
 
     it('an image with no QR says so and pays nothing', async () => {

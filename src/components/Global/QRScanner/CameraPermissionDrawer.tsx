@@ -85,6 +85,7 @@ interface CameraPermissionDrawerProps {
     onRetry: () => void
     onClose: () => void
     onUploadImage: () => void
+    isDecodingImage?: boolean
 }
 
 export default function CameraPermissionDrawer({
@@ -92,6 +93,7 @@ export default function CameraPermissionDrawer({
     onRetry,
     onClose,
     onUploadImage,
+    isDecodingImage,
 }: CameraPermissionDrawerProps) {
     const nativePlatform = useNativePlatform()
 
@@ -239,6 +241,7 @@ export default function CameraPermissionDrawer({
                             icon="image"
                             className="w-full justify-center"
                             onClick={onUploadImage}
+                            loading={isDecodingImage}
                         >
                             {t('qrScanner.photos')}
                         </Button>
