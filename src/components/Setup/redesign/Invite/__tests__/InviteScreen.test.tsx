@@ -1123,8 +1123,11 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
 describe('04 Invite: paste an invite link (iOS, TASK-25291)', () => {
     const pasteButton = () => screen.queryByRole('button', { name: k('invite.pasteAria') })
     const helper = () => screen.queryByText(loose(k('invite.pasteHelper')))
-    /** What the first launch leaves when it saw a probable url on the clipboard. */
-    const launchSawUrl = () => localStorage.setItem(CLIPBOARD_URL_SEEN_KEY, String(Date.now()))
+    /** What the first ios launch leaves when it saw a probable url on the clipboard. */
+    const launchSawUrl = () => {
+        mockCapacitorIOS = true
+        localStorage.setItem(CLIPBOARD_URL_SEEN_KEY, String(Date.now()))
+    }
 
     it('no url on the clipboard: the step looks as today, with no paste icon and no helper line', async () => {
         renderInvite()
@@ -1403,6 +1406,36 @@ describe('04 Invite: coming back to a typed inviter (TASK-25789)', () => {
         await act(async () => stashInvite(inviter, EInviteType.DIRECT, 'deep_link'))
         await advance(0)
         expectLocked(inviter)
+    })
+
+    it.each(['carol', ''])(
+        'with the field edited to "%s", a link from the typed inviter fills it back in and locks',
+        async (edit) => {
+            await chooseBobbyAndLeave(await missGhostLink())
+            await comeBack()
+            await typeAndSettle(edit)
+            await act(async () => stashInvite('bobby', EInviteType.DIRECT, 'deep_link'))
+            await advance(0)
+            expectLocked('bobby')
+        }
+    )
+
+    it('with a name nobody has in the field, a link from the typed inviter still locks', async () => {
+        await chooseBobbyAndLeave(await missGhostLink())
+        await comeBack()
+        await typeAndSettle('ghost')
+        expect(setupState()).toBe('not-found')
+        await act(async () => stashInvite('bobby', EInviteType.DIRECT, 'deep_link'))
+        await advance(0)
+        expectLocked('bobby')
+    })
+
+    it('a replaced passive inviter stays editable after Continue while the step is still on show', async () => {
+        await openPassively()
+        await typeAndSettle('bobby')
+        await tap(primary())
+        expect(readInviteCode()).toBe('bobby')
+        expectEditable('bobby')
     })
 
     it('the missed link opened again leaves the inviter being typed editable', async () => {

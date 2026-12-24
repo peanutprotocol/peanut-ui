@@ -82,9 +82,16 @@ export function useInviteStep() {
     const acquisitionCode = stashedCode && readInviteIntent() === 'acquisition' ? toInviteCode(stashedCode) : ''
     // set once a link inviter's lookup misses, or on a paste; the person then owns the field until a new link arrives
     const [unlocked, setUnlocked] = useState(false)
-    // a remount after Continue, or a restore, keeps a typed or pasted inviter editable
+    // kept current like the code: a link for the same inviter changes only this. a typed or pasted inviter stays
+    // editable after Continue, a remount or a restore
+    const [chosen, setChosen] = useState(false)
     useEffect(() => {
-        if (chosenHere()) setUnlocked(true)
+        const update = () => {
+            setChosen(chosenHere())
+            if (chosenHere()) setUnlocked(true)
+        }
+        update()
+        return subscribeInviteStash(update)
     }, [])
     const locked = !!invitedCode && !unlocked
     const lockedRef = useRef(locked)
@@ -135,8 +142,9 @@ export function useInviteStep() {
     // the stash is read after mount and can change (a second link), so the field follows it: attribution
     // accepts the stashed code, not the field. a value equal to the stash is already shown and checked
     useEffect(() => {
-        if (!invitedCode || valueRef.current === invitedCode || pastingRef.current) return
-        setUnlocked(chosenHere())
+        if (!invitedCode || pastingRef.current) return
+        setUnlocked(chosen)
+        if (valueRef.current === invitedCode) return
         valueRef.current = invitedCode
         requestRef.current++
         setDraft(invitedCode)
@@ -145,17 +153,7 @@ export function useInviteStep() {
             setStatus('typing')
             checkRef.current(invitedCode)
         } else setStatus('not-found')
-    }, [invitedCode])
-
-    // a new link for the inviter already on show keeps the code the same, so the effect above does not see it
-    useEffect(
-        () =>
-            subscribeInviteStash(() => {
-                if (pastingRef.current || chosenHere()) return
-                if (toInviteCode(valueRef.current) === toInviteCode(readInviteCode())) setUnlocked(false)
-            }),
-        []
-    )
+    }, [invitedCode, chosen])
 
     // a link inviter the lookup cannot confirm unlocks the step, so the person is never stuck
     useEffect(() => {
