@@ -55,7 +55,7 @@
     pointer-events: none;
 }
 
-.target:disabled {
+.target[data-caught='true'] {
     pointer-events: none;
     opacity: 0;
 }
@@ -81,7 +81,7 @@
     .game[data-paused='true'] .target img {
         animation-play-state: paused;
     }
-    .target:disabled {
+    .target[data-caught='true'] {
         animation: collect var(--transition-duration-moderate) ease-out;
     }
     .score[data-complete='true'] {

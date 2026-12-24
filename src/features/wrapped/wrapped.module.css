@@ -576,6 +576,9 @@
 .receipt svg {
     margin-top: 5cqw;
 }
+.scene[data-playing='false'] .paper {
+    animation-play-state: paused;
+}
 .receipt:active {
     translate: 0 4cqw;
 }
@@ -812,18 +815,18 @@
     .faces button img,
     .weeks img,
     .inlineArt {
-        animation: land var(--duration-slow) var(--ease-spring) backwards;
+        animation: land var(--transition-duration-slow) var(--ease-spring) backwards;
     }
     .paper {
         animation: print 1.8s linear infinite;
     }
     .printing {
-        animation: land var(--duration-slow) var(--ease-spring) 0.45s backwards;
+        animation: land var(--transition-duration-slow) var(--ease-spring) 0.45s backwards;
     }
     .scene .collage button {
         transition:
-            left var(--duration-moderate) var(--ease-spring),
-            top var(--duration-moderate) var(--ease-spring);
+            left var(--transition-duration-moderate) var(--ease-spring),
+            top var(--transition-duration-moderate) var(--ease-spring);
     }
     .scene .collage .face {
         animation: smile 2.8s ease-in-out infinite;

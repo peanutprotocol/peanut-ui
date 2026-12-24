@@ -49,10 +49,11 @@ export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string
                 setPoster(new File([blob], POSTER_FILE_NAME, { type: 'image/png' }))
                 setStatus('ready')
             })
-            .catch((error: unknown) => {
+            .catch(() => {
                 if (!isCurrent()) return
-                console.error('Wrapped poster render failed', error)
-                Sentry.captureException(error, { tags: { feature: 'wrapped', step: 'render' } })
+                Sentry.captureException(new Error('Wrapped poster render failed'), {
+                    tags: { feature: 'wrapped', step: 'render' },
+                })
                 setStatus('error')
             })
             .finally(() => {
@@ -85,9 +86,10 @@ export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string
                 if (outcome === 'cancelled') setStatus((current) => (current === 'error' ? 'ready' : current))
                 else setStatus(outcome === 'saved' ? 'saved' : 'ready')
             })
-            .catch((error: unknown) => {
-                console.error(`Wrapped poster ${step} failed`, error)
-                Sentry.captureException(error, { tags: { feature: 'wrapped', step } })
+            .catch(() => {
+                Sentry.captureException(new Error(`Wrapped poster ${step} failed`), {
+                    tags: { feature: 'wrapped', step },
+                })
                 if (isCurrent()) setStatus('error')
             })
             .finally(() => {

@@ -138,7 +138,7 @@ export function HighlightsScreen({
             <>
                 <h2>{t(`title.${scene}`)}</h2>
                 {scene === 'banana' ? <Bananas count={Math.floor(facts.total / 18)} /> : <Portrait moment={scene} />}
-                <p>{scene === 'banana' ? t('scale') : proof(scene)}</p>
+                <p>{scene === 'banana' ? t('scale') : scene === 'passport' ? t('line.passport') : proof(scene)}</p>
             </>
         )
     }
@@ -185,7 +185,18 @@ export function HighlightsScreen({
                 <button
                     className={styles.receipt}
                     onClick={() => advance()}
-                    onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+                    onPointerDown={(e) => {
+                        e.currentTarget.setPointerCapture(e.pointerId)
+                        e.currentTarget.dataset.start = String(e.clientY)
+                    }}
+                    onPointerMove={(e) => {
+                        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+                        const drag = Math.max(0, Math.min(70, e.clientY - Number(e.currentTarget.dataset.start)))
+                        e.currentTarget.style.translate = '0 ' + drag + 'px'
+                    }}
+                    onLostPointerCapture={(e) => {
+                        e.currentTarget.style.translate = ''
+                    }}
                 >
                     <b>{t('year')}</b>
                     {!!facts.cards && <span>{t('cardCount', { count: facts.cards })}</span>}
@@ -258,7 +269,10 @@ export function HighlightsScreen({
         <>
             <h2>{t('stamps')}</h2>
             <Stamps countries={facts.countries} />
-            <p>{guessed ? t('correct') : t('countries', { count: facts.countries.length })}</p>
+            <p>
+                {guessed && t('correct') + ' '}
+                {t('countries', { count: facts.countries.length })}
+            </p>
         </>
     )
 }

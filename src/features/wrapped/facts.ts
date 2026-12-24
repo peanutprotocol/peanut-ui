@@ -1,3 +1,4 @@
+import { validatePixKey } from '@/utils/withdraw.utils'
 import { addressCountryAlpha2 } from '@/components/AddWithdraw/bank-corridors'
 import type { IUserProfile } from '@/interfaces/interfaces'
 import {
@@ -72,7 +73,7 @@ function isTestRow(account: Account): boolean {
 function purchaseCountry(entry: HistoryEntry, kind: string): string | null {
     if (CARD_KINDS.has(kind)) {
         const code = addressCountryAlpha2(entry.extraData?.merchantCountry)
-        return code && /^[A-Z]{2}$/.test(code) ? code : null
+        return code && code !== 'XX' && code !== 'ZZ' && /^[A-Z]{2}$/.test(code) ? code : null
     }
     if (entry.extraData?.paymentMethod === 'PIX') return 'BR'
     return QR_CURRENCY_COUNTRY[entry.currency?.code?.toUpperCase() ?? ''] ?? null
@@ -132,14 +133,24 @@ function classify(entry: HistoryEntry, viewerId: string): Row | null {
     if (kind === 'QR_PAY') {
         // A PEANUT QR_PAY funds the provider's payment. Only the provider row counts.
         if (!outgoing || x?.provider === 'PEANUT') return null
-        // a looked-up Pix key names its owner: money sent to a person, not a purchase
-        if (entry.recipientAccount?.fullName) return { type: 'pixSend' }
+        // Without a lookup the recipient can instead be the key itself, truncated to 25 chars.
+        const payee = entry.recipientAccount
+        const name = payee?.identifier?.trim() ?? ''
+        if (
+            payee?.fullName ||
+            (x?.paymentMethod === 'PIX' && (validatePixKey(name).valid || /\S@|^\S{25}$/.test(name)))
+        )
+            return { type: 'pixSend' }
         return { type: 'qr', country: purchaseCountry(entry, kind), key: entry.uuid }
     }
     // Exclude non-crediting micro-deposits.
     if (kind === 'ONRAMP') return !outgoing && !x?.depositKind ? { type: 'bankIn' } : null
     if (kind === 'OFFRAMP') return outgoing ? { type: 'bankOut' } : null
-    if (kind === 'CRYPTO_DEPOSIT') return outgoing || self ? null : { type: 'cryptoIn' }
+    if (kind === 'CRYPTO_DEPOSIT') {
+        // Activity marks zero-value test deposits even when the sender has a regular name.
+        if (String(entry.amount) === '0' || x?.usdAmount === '0') return null
+        return outgoing || self ? null : { type: 'cryptoIn' }
+    }
     if (kind === 'CRYPTO_WITHDRAW') return self ? null : { type: outgoing ? 'cryptoOut' : 'cryptoIn' }
     return null
 }

@@ -190,6 +190,15 @@ it('dedupes repeated pages and both legs of one card spend', () => {
     expect(facts.countries).toEqual(['US'])
 })
 
+it('keeps unknown card country placeholders out of the passport', () => {
+    const rows = ['AR', 'BR', 'XX', 'ZZ'].map((merchantCountry) =>
+        row('CARD_SPEND_CLEAR', { extraData: { merchantCountry } })
+    )
+    const facts = forMember(...rows)
+    expect(facts.countries).toEqual(['AR', 'BR'])
+    expect(facts.weeks?.[0].countries).toEqual(['AR', 'BR'])
+})
+
 it('uses alpha-2 countries for purchases only', () => {
     const facts = forMember(
         row('CARD_SPEND_CLEAR', { extraData: { merchantCountry: 'de' } }),
@@ -290,4 +299,24 @@ it('cannot attribute undated joins to 2026 after the year ends', () => {
     const inviter = profile({ invitesSent: [{ inviteeId: 'a', inviteeUsername: 'ana' }] }, '2026-02-01')
     expect(computeWrappedFacts([], inviter, YEAR_END - 1).joins).toBe(1)
     expect(computeWrappedFacts([], inviter, YEAR_END).joins).toBe(0)
+})
+
+it('ignores test deposits even with normal senders', () => {
+    const facts = forMember(
+        row('CRYPTO_DEPOSIT', { userRole: 'RECIPIENT', amount: '0' }),
+        row('CRYPTO_DEPOSIT', { userRole: 'RECIPIENT', extraData: { usdAmount: '0' } })
+    )
+    expect(facts).toEqual(quiet)
+})
+
+it('does not award Brazilian purchase stickers for a Pix key without a lookup', () => {
+    const facts = forMember(
+        ...['recipient@example.test', '+5511999999999', 'f1b09681-86d4-45fa-872b-4'].map((identifier) =>
+            row('QR_PAY', {
+                extraData: { provider: 'MANTECA', paymentMethod: 'PIX' },
+                recipientAccount: { identifier, type: 'pix', isUser: false },
+            })
+        )
+    )
+    expect(facts).toMatchObject({ total: 3, qr: 0, countries: [] })
 })

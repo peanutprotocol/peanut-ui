@@ -79,3 +79,15 @@ it('rises from the actual resting angle, waves with the wrist attached and can b
     rig.flick(900, -900)
     expect(Math.hypot(...shell.velocity)).toBeLessThan(18)
 })
+
+it('cannot collect targets until playback resumes', () => {
+    const onCatch = jest.fn()
+    const game = (paused: boolean) => <Toss stickers={stickers} paused={paused} onHold={jest.fn()} onCatch={onCatch} />
+    const { rerender } = renderWithIntl(game(true))
+    const button = screen.getAllByRole('button')[0]
+    fireEvent.click(button)
+    expect(onCatch).not.toHaveBeenCalled()
+    rerender(game(false))
+    fireEvent.click(button)
+    expect(onCatch).toHaveBeenCalledWith(false)
+})

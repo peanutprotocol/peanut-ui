@@ -64,6 +64,7 @@ export function useSoundtrack(scene: Scene, playing: boolean) {
     useEffect(() => {
         if (scene === 'gift' || !ready) return
         if (scene === 'printing') {
+            if (!playing) return
             let count = 0
             const ticker = setInterval(() => {
                 play('print')
@@ -72,7 +73,7 @@ export function useSoundtrack(scene: Scene, playing: boolean) {
             return () => clearInterval(ticker)
         }
         return play(scene === 'stamps' ? 'stamp' : scene === 'final' ? 'chime' : 'flip')
-    }, [scene, ready, play])
+    }, [scene, ready, play, playing])
     useEffect(
         () => () => {
             void context.current?.close()

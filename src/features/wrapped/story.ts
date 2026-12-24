@@ -168,7 +168,6 @@ export function duration(scene: Scene) {
         case 'scale':
             return 5100
         case 'weeks':
-        case 'album':
         case 'stamps':
             return 9600
         default:

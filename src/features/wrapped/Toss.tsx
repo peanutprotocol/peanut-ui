@@ -39,7 +39,7 @@ export function Toss({ stickers, onCatch, onHold, paused }: TossProps) {
 
     function collect(index: number) {
         const hits = collected.current
-        if (hits.has(index)) return
+        if (paused || hits.has(index)) return
         hits.add(index)
         setCaught(Array.from(hits))
         onCatch(hits.size === stickers.length)
@@ -127,7 +127,8 @@ export function Toss({ stickers, onCatch, onHold, paused }: TossProps) {
                         className={styles.target}
                         style={{ left: `${100 * x}%`, top: `${100 * y}%` }}
                         aria-label={t('catchSticker', { number: i + 1 })}
-                        disabled={caught.includes(i)}
+                        data-caught={caught.includes(i)}
+                        disabled={paused || caught.includes(i)}
                         onClick={() => {
                             aimed.current = true
                             controls.current?.launch(x, y)

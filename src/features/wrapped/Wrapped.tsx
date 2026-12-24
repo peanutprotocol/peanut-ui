@@ -320,7 +320,13 @@ function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | 
                     </>
                 )}
             </div>
-            <div key={panel + scene} className={styles.scene} data-scene={manual ? panel : scene} aria-live="polite">
+            <div
+                key={panel + scene}
+                className={styles.scene}
+                data-playing={running}
+                data-scene={manual ? panel : scene}
+                aria-live="polite"
+            >
                 {main()}
             </div>
             {manual ? (
