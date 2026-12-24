@@ -18,10 +18,10 @@ import UploadImageButton from './UploadImageButton'
 import { Clipboard } from '@capacitor/clipboard'
 import { isAddress } from 'viem'
 import { readClipboard } from '@/utils/clipboard-extract.utils'
-import { isAndroidNative } from '@/utils/capacitor'
+import { isAndroidNative, isCapacitor } from '@/utils/capacitor'
 import { isPixEmvcoQr } from '@/utils/withdraw.utils'
 import { useOverlayVisibility } from '@/utils/overlay-visibility'
-import { decodeQrImage, reportQrScanError } from './utils'
+import { decodeQrImage, pickNativePhoto, reportQrScanError } from './utils'
 
 // ============================================================================
 // Configuration
@@ -344,6 +344,7 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
         // eslint-disable-next-line react-hooks/exhaustive-deps -- callback identity is the host's concern
     }, [isPermissionDenied])
     const t = useTranslations('global')
+    const tCommon = useTranslations('common')
     const toast = useToast()
     const [copiedKind, setCopiedKind] = useState<CopiedKind>(null)
     const isReading = useRef(false)
@@ -442,28 +443,38 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
         }
     }
 
-    // a second picker during a read would hand back an image that gets dropped
-    const openImagePicker = () => {
-        if (isReading.current) return
-        imageInputRef.current?.click()
-    }
-
     // The decoded text takes the paste path, so every QR type routes the same.
-    const handleImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0]
-        // cleared so picking the same image again still fires change
-        event.target.value = ''
-        if (!file || isReading.current) return
+    // The guard also covers the native picker, so a double tap opens it once.
+    const readImage = async (getImage: () => Promise<Blob | null>) => {
+        if (isReading.current) return
         isReading.current = true
-        setIsDecodingImage(true)
         try {
-            const text = await decodeQrImage(file)
+            const image = await getImage()
+            if (!image) return
+            setIsDecodingImage(true)
+            const text = await decodeQrImage(image)
             if (text) await scanValue(text)
             else toast.error(t('qrScanner.noQrInImage'))
+        } catch {
+            toast.error(tCommon('genericError'))
         } finally {
             isReading.current = false
             setIsDecodingImage(false)
         }
+    }
+
+    // a second picker during a read would hand back an image that gets dropped
+    const openImagePicker = () => {
+        if (isReading.current) return
+        if (isCapacitor()) void readImage(pickNativePhoto)
+        else imageInputRef.current?.click()
+    }
+
+    const handleImage = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0]
+        // cleared so picking the same image again still fires change
+        event.target.value = ''
+        if (file) void readImage(async () => file)
     }
 
     if (!isScanning) return null

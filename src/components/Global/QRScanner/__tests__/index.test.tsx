@@ -14,7 +14,8 @@ import React from 'react'
 import { render as rtlRender, screen, fireEvent, act, waitFor, within } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { Clipboard } from '@capacitor/clipboard'
-import { isAndroidNative } from '@/utils/capacitor'
+import { isAndroidNative, isCapacitor } from '@/utils/capacitor'
+import { Camera } from '@capacitor/camera'
 import { captureException } from '@sentry/nextjs'
 import { dispatchBackPress, resetBackHandlersForTests } from '@/utils/back-handler'
 
@@ -32,7 +33,13 @@ jest.mock('@capacitor/app', () => ({
     },
 }))
 // isCapacitor: the DS Button's haptic asks on every tap
-jest.mock('@/utils/capacitor', () => ({ isAndroidNative: jest.fn(), isCapacitor: () => false }))
+jest.mock('@/utils/capacitor', () => ({ isAndroidNative: jest.fn(), isCapacitor: jest.fn(() => false) }))
+// the native photo library: only reachable inside the app
+jest.mock('@capacitor/camera', () => ({
+    Camera: { getPhoto: jest.fn() },
+    CameraResultType: { Uri: 'uri' },
+    CameraSource: { Photos: 'PHOTOS' },
+}))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
 // jsdom has no canvas to decode with; the library boundary stands in
 jest.mock('qr-scanner', () => ({ __esModule: true, default: { scanImage: jest.fn() } }))
@@ -92,6 +99,8 @@ const render = (ui: React.ReactElement, options?: Omit<Parameters<typeof rtlRend
 
 const mockRead = Clipboard.read as jest.MockedFunction<typeof Clipboard.read>
 const mockIsAndroidNative = isAndroidNative as jest.MockedFunction<typeof isAndroidNative>
+const mockIsCapacitor = isCapacitor as jest.MockedFunction<typeof isCapacitor>
+const mockGetPhoto = Camera.getPhoto as jest.Mock
 const mockCaptureException = captureException as jest.MockedFunction<typeof captureException>
 const mockScanImage = QrScannerLib.scanImage as unknown as jest.Mock
 
@@ -449,6 +458,7 @@ describe('upload image', () => {
     beforeEach(() => {
         // jsdom has no image decoding; the size is all decodeQrImage reads from it
         global.createImageBitmap = jest.fn().mockResolvedValue(bitmap)
+        mockIsCapacitor.mockReturnValue(false)
     })
 
     const pickImage = async () => {
@@ -529,5 +539,54 @@ describe('upload image', () => {
 
         fireEvent.click(await screen.findByText('Photos'))
         expect(openPicker).toHaveBeenCalledTimes(1)
+    })
+
+    describe('in the app', () => {
+        const photoBlob = new Blob(['jpeg'], { type: 'image/jpeg' })
+        beforeEach(() => {
+            mockIsAndroidNative.mockReturnValue(false)
+            mockIsCapacitor.mockReturnValue(true)
+            global.fetch = jest.fn().mockResolvedValue({ blob: async () => photoBlob }) as jest.Mock
+        })
+
+        it('opens the photo library itself, not the file input with its second camera', async () => {
+            mockGetPhoto.mockResolvedValue({ webPath: 'capacitor://localhost/_capacitor_file_/photo.jpg' })
+            mockScanImage.mockResolvedValue({ data: PIX_CODE, cornerPoints: [] })
+            const onScan = renderScanner()
+            const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+            const openFileInput = jest.spyOn(input, 'click')
+
+            await act(async () => {
+                fireEvent.click(await screen.findByRole('button', { name: 'Photos' }))
+            })
+
+            expect(openFileInput).not.toHaveBeenCalled()
+            expect(mockGetPhoto).toHaveBeenCalledWith({ source: 'PHOTOS', resultType: 'uri', width: 1600 })
+            expect(global.createImageBitmap).toHaveBeenCalledWith(photoBlob)
+            expect(onScan).toHaveBeenCalledWith(PIX_CODE)
+        })
+
+        it('a cancelled pick says nothing and leaves Photos ready', async () => {
+            mockGetPhoto.mockRejectedValueOnce(new Error('User cancelled photos app'))
+            const onScan = renderScanner()
+            const photos = await screen.findByRole('button', { name: 'Photos' })
+
+            await act(async () => fireEvent.click(photos))
+            expect(onScan).not.toHaveBeenCalled()
+            expect(mockToastError).not.toHaveBeenCalled()
+
+            mockGetPhoto.mockResolvedValueOnce({ webPath: 'capacitor://localhost/_capacitor_file_/photo.jpg' })
+            mockScanImage.mockResolvedValue({ data: PIX_CODE, cornerPoints: [] })
+            await act(async () => fireEvent.click(photos))
+            expect(onScan).toHaveBeenCalledWith(PIX_CODE)
+        })
+
+        it('a picker failure shows the generic error and pays nothing', async () => {
+            mockGetPhoto.mockRejectedValueOnce(new Error('Unable to access photo library'))
+            const onScan = renderScanner()
+            await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Photos' })))
+            expect(onScan).not.toHaveBeenCalled()
+            expect(mockToastError).toHaveBeenCalledWith('Something went wrong. Please try again or contact support.')
+        })
     })
 })

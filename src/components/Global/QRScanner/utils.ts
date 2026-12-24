@@ -54,11 +54,11 @@ export function downscaledScanRegion(width: number, height: number): QrScannerLi
 // scanImage rejects when the image holds no readable QR, and that is the only
 // failure a user can act on (pick another image), so every rejection reads as
 // "no QR found".
-export async function decodeQrImage(file: File): Promise<string | null> {
+export async function decodeQrImage(image: Blob): Promise<string | null> {
     let bitmap: ImageBitmap | null = null
     try {
         // decoded once here; scanImage draws the bitmap without decoding the file again
-        bitmap = await createImageBitmap(file)
+        bitmap = await createImageBitmap(image)
         const { data } = await QrScannerLib.scanImage(bitmap, {
             scanRegion: downscaledScanRegion(bitmap.width, bitmap.height),
             returnDetailedScanResult: true,
@@ -68,5 +68,28 @@ export async function decodeQrImage(file: File): Promise<string | null> {
         return null
     } finally {
         bitmap?.close()
+    }
+}
+
+/*
+ * In the app the file input offers "Take Photo" beside the library: a second
+ * camera on a camera screen. The plugin opens the photo library alone, returns
+ * a JPEG (never HEIC) and already shrinks it. Null when the user cancels; any
+ * other failure is reported and thrown.
+ */
+export async function pickNativePhoto(): Promise<Blob | null> {
+    const { Camera, CameraResultType, CameraSource } = await import('@capacitor/camera')
+    try {
+        const photo = await Camera.getPhoto({
+            source: CameraSource.Photos,
+            resultType: CameraResultType.Uri,
+            width: MAX_DECODE_SIDE_PX,
+        })
+        if (!photo.webPath) throw new Error('photo library returned no webPath')
+        return await (await fetch(photo.webPath)).blob()
+    } catch (err) {
+        if (err instanceof Error && /cancel/i.test(err.message)) return null
+        captureException(err, { tags: { error_type: 'qr_photo_pick' } })
+        throw err
     }
 }
