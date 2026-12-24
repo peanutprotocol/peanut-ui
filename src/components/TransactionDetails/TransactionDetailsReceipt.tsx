@@ -220,8 +220,12 @@ export const TransactionDetailsReceipt = ({
         )
     }
 
-    // a failed, refunded or pending payment is no moment for a mascot
-    const showSeatedSanta = isPublic && christmasActive && transaction?.status === 'completed'
+    // a failed, refunded or pending payment is no moment for a mascot. the credit that brings the
+    // money back is itself completed, so its type is what says it is a refund
+    const showSeatedSanta =
+        christmasActive &&
+        transaction.status === 'completed' &&
+        transaction.extraDataForDrawer?.transactionCardType !== 'refund'
 
     return (
         // xl/24 between the receipt's main sections (approved layout); action
