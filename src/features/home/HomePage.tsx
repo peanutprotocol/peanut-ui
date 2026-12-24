@@ -24,6 +24,7 @@ import { useBankReadyReminder } from '@/features/add-money/verified/useBankReady
 export function HomePage() {
     const {
         isPageLoading,
+        isUserConfirmed,
         address,
         username,
         showWrapped,
@@ -72,7 +73,7 @@ export function HomePage() {
                     onToggleVisibility={toggleBalanceVisibility}
                 />
                 <div className="flex flex-col gap-2">
-                    <HomeAttention />
+                    <HomeAttention isUserConfirmed={isUserConfirmed} />
                     <HomeHistory
                         username={username ?? undefined}
                         hideTxnAmount={isBalanceHidden}

@@ -79,6 +79,8 @@ jest.mock('@tanstack/react-query', () => ({
     useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) =>
         queryKey[0] === 'validateInviteCode' ? mockQueryResult : { data: mockOtherQueryData[String(queryKey[0])] },
 }))
+// the app query client starts device persistence on import, which needs a real QueryClient
+jest.mock('@/config/queryPersistence', () => ({ setupQueryPersistence: () => {}, clearPersistedQueries: () => {} }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth }))
 const mockStashInvite = jest.fn()
 const mockStashAcquisitionInvite = jest.fn()

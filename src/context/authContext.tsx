@@ -65,6 +65,7 @@ import { flushPendingSignupAnswers } from '@/features/setup/saveSignupAnswers'
 import { discardSignupDraft } from '@/features/setup/signup-draft'
 import { settlePendingInviteAttribution } from '@/services/pending-invite-attribution'
 import { clearAccountQueries } from '@/utils/account-query-cache'
+import { clearPersistedQueries } from '@/config/queryPersistence'
 import { flushLedgerSync } from '@/features/attention/ledgerSync'
 
 interface AuthContextType {
@@ -97,6 +98,11 @@ interface AuthContextType {
         }
     }) => Promise<AccountSetupOutcome>
     isFetchingUser: boolean
+    /**
+     * `/users/me` has answered since the app opened. Until then `user` may be the
+     * profile saved on the device (queryPersistence), up to 24 h old.
+     */
+    isUserConfirmed: boolean
     userFetchError: Error | null
     logoutUser: (options?: { skipBackendCall?: boolean; allDevices?: boolean }) => Promise<void>
     isLoggingOut: boolean
@@ -126,6 +132,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const {
         data: user,
         isLoading: isFetchingUser,
+        isFetchedAfterMount: isUserConfirmed,
         refetch: fetchUser,
         error: userFetchError,
     } = useUserQuery(!appLocked)
@@ -414,6 +421,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         } catch (e) {
             console.warn('failed to clear queries on logout:', e)
         }
+        // outside the try: the saved profile must go even when the cancel fails
+        clearPersistedQueries()
 
         // clear auth tokens (localStorage in capacitor, cookie on web)
         removeFromCookie(WEB_AUTHN_COOKIE_KEY)
@@ -595,6 +604,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 hydrateLoginSession,
                 addAccount,
                 isFetchingUser,
+                isUserConfirmed,
                 userFetchError: userFetchError ?? null,
                 logoutUser,
                 isLoggingOut,
