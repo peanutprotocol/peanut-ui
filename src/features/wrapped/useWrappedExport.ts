@@ -15,7 +15,6 @@ import {
 export type WrappedExportStatus = 'idle' | 'ready' | 'saved' | 'error'
 
 export interface WrappedExport {
-    /** the PNG is rendering, or a share or save is open */
     busy: boolean
     status: WrappedExportStatus
     canShare: boolean
@@ -25,7 +24,7 @@ export interface WrappedExport {
     retry: () => void
 }
 
-/** Stands in for the poster before it exists, so Share does not pop in once the PNG is ready. */
+// Reserve the share action while rendering.
 const PROBE_FILE = () => new File([], POSTER_FILE_NAME, { type: 'image/png' })
 
 // Pre-render on every edit so the share sheet opens within the tap's user activation.

@@ -19,7 +19,6 @@ function row(kind: string, overrides: Overrides = {}): HistoryEntry {
         tokenAddress: '0x0',
         status: 'COMPLETED',
         userRole: 'SENDER',
-        // the viewer's side comes from userRole; both defaults are outside parties
         senderAccount: { identifier: 'outside', type: 'bank', isUser: false },
         recipientAccount: { identifier: 'merchant', type: 'merchant', isUser: false },
         ...overrides,
@@ -205,7 +204,6 @@ describe('computeWrappedFacts', () => {
                 row('QR_PAY', { currency: { amount: '1000', code: 'ARS' } }),
                 row('QR_PAY', { currency: { amount: '50', code: 'BRL' }, extraData: { paymentMethod: 'PIX' } }),
                 row('QR_PAY', { currency: { amount: '5', code: 'EUR' } }),
-                // a Pix key paid to a named person is a send, not a purchase
                 row('QR_PAY', {
                     currency: { amount: '5', code: 'MXN' },
                     recipientAccount: { identifier: '123', type: 'pix', isUser: false, fullName: 'Ana' },

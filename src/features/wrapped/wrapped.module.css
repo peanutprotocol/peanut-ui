@@ -80,6 +80,14 @@
     width: 24cqw;
     height: auto;
 }
+.top button {
+    flex: none;
+    width: auto;
+}
+.stage :global(.btn-square),
+.preview :global(.btn-square) {
+    flex: 0 0 44px;
+}
 .actions {
     gap: 10px;
 }
@@ -400,6 +408,19 @@
 }
 
 @container (max-width: 306px) {
+    .top .mark img {
+        width: 17cqw;
+    }
+    .top button {
+        padding-inline: 4px;
+    }
+    .stage .pop > div {
+        display: none;
+    }
+    .stage .pop {
+        padding-inline: 6px;
+    }
+    .stage .actions,
     .preview .actions {
         gap: 6px;
     }

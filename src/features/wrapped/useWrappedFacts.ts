@@ -9,10 +9,6 @@ import { computeWrappedFacts, type WrappedFacts } from '@/features/wrapped/facts
 /** Bounded work: 60 pages of 50 rows. A year that needs more reads as an error, never as a short total. */
 export const MAX_WRAPPED_PAGES = 60
 
-/**
- * The signed-in user's 2026 recap. Starts reading history when the screen mounts and follows the cursor
- * until the feed ends. Facts stay null until the year is fully read, so a partial read never shows as a total.
- */
 export function useWrappedFacts(): { facts: WrappedFacts | null; loading: boolean; error: boolean; retry: () => void } {
     const { user, isFetchingUser, fetchUser } = useAuth()
     const id = user?.user.userId
