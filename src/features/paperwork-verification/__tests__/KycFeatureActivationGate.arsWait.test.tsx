@@ -15,7 +15,10 @@ import { KYC_ACTIVATION_SETTLE_MS, KYC_ACTIVATION_SETTLE_POLL_MS } from '../useK
 
 const mockAuth = jest.fn()
 const mockBack = jest.fn()
-jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn() }) }))
+jest.mock('next/navigation', () => ({
+    useRouter: () => ({ push: jest.fn() }),
+    usePathname: () => '/add-money/argentina/manteca',
+}))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 jest.mock('@/app/actions/kyc-feature-activation', () => ({ activateKycFeature: jest.fn() }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth() }))
