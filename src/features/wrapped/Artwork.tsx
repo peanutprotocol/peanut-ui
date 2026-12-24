@@ -1,8 +1,7 @@
 import { useTranslations } from 'next-intl'
 import Image from 'next/image'
-import { RESIDENCE_STICKERS, RESIDENCE_STICKER_DIR } from '@/components/Setup/components/residence-stickers.consts'
 import { WORDMARK } from '@/assets/brand'
-import { type Moment, sticker } from './story'
+import { type Moment, sticker, stamp } from './story'
 import styles from './wrapped.module.css'
 
 export function Mark() {
@@ -30,13 +29,10 @@ export function Decal({ src, className }: { src: string; className?: string }) {
     )
 }
 
-export function Portrait({ moment, decals }: { moment: Moment; decals: string[] }) {
+export function Portrait({ moment }: { moment: Moment }) {
     return (
         <div className={styles.portrait}>
             <Decal src={sticker(moment)} className={styles.hero} />
-            {decals.map((src, i) => (
-                <Decal key={src} src={src} className={styles[`corner${i}`]} />
-            ))}
         </div>
     )
 }
@@ -45,10 +41,10 @@ export function Stamps({ countries }: { countries: string[] }) {
     return (
         <div className={styles.stamps} data-dense={countries.length > 6}>
             {countries.map((country) => {
-                const file = RESIDENCE_STICKERS[country]?.[0]
+                const file = stamp(country)
                 return (
                     <div key={country}>
-                        {file && <Decal src={`${RESIDENCE_STICKER_DIR}/${file}`} />}
+                        {file && <Decal src={file} />}
                         {country}
                     </div>
                 )

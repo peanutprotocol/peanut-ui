@@ -4,6 +4,7 @@
 // returns a cleanup() that tears down listeners + RAF, so the React wrapper
 // can mount/unmount cleanly without leaks.
 import * as p2 from 'p2-es'
+import { recovery } from './recovery'
 
 import shellSvg from './parts/shell.svg'
 import armSvg from './parts/arm.svg'
@@ -110,7 +111,15 @@ function loadImage(url: string): Promise<HTMLImageElement> {
     })
 }
 
-export function startRagdoll(canvas: HTMLCanvasElement): () => void {
+interface TossControls {
+    onMove: (x: number, y: number) => void
+    onHold: (held: boolean) => void
+    onReady: (launch: (x: number, y: number) => void, pause: (value: boolean) => void) => void
+    onError: () => void
+}
+
+export function startRagdoll(canvas: HTMLCanvasElement, toss?: TossControls): () => void {
+    let stand: ReturnType<typeof recovery> | undefined
     const ctxNullable = canvas.getContext('2d')
     if (!ctxNullable) throw new Error('PeanutRagdoll: 2d canvas context unavailable')
     // narrowing doesn't survive into nested closures, so alias to a const
@@ -256,7 +265,7 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
         const w = container.clientWidth
         const h = container.clientHeight
         if (w === 0 || h === 0) return
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+        const dpr = Math.min(window.devicePixelRatio || 1, toss ? 2.5 : 1.5)
         canvas.width = Math.round(w * dpr)
         canvas.height = Math.round(h * dpr)
         canvas.style.width = w + 'px'
@@ -276,7 +285,7 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
             currentDpr = dpr
             pixelsPerUnit = newPpu
         }
-        if (sleeping && parts) render()
+        if ((sleeping || paused) && parts) render()
     }
 
     function worldToScreen(x: number, y: number) {
@@ -357,7 +366,7 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
         const LEG_SPRITE_W = 30
         const LEG_SPRITE_H = LEG_L * 100
 
-        world = new (p2 as any).World({ gravity: [0, -10] })
+        world = new (p2 as any).World({ gravity: [0, toss ? -19 : -10] })
         world.solver.iterations = 10
 
         const shell = makeShellBody()
@@ -496,6 +505,7 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
         world.addBody(ceiling)
 
         parts = { shell, ground, leftWall, rightWall, ceiling }
+        if (toss && !reducedMotion) stand = recovery(shell, world.constraints.slice(), GROUND_Y)
         faceAngle = shell.angle
         faceAngularVel = 0
         bitmapCache.clear()
@@ -541,6 +551,7 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
 
     function chooseFace(): HTMLImageElement | undefined {
         if (dragging || mouseConstraint) return sprites.faceSurprised
+        if (stand) return sprites[stand.face] || sprites.face
         if (restPhase === 'cheers') return sprites.face
         if (restPhase === 'idle') {
             if (restTime < winkUntil) return sprites.faceWinking || sprites.face
@@ -618,9 +629,19 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
         rafId = 0
         const dt = Math.min((t - lastT) / 1000, 1 / 30)
         lastT = t
-        if (!paused) world.step(1 / 60, dt, 6)
+        if (paused || cancelled) return
+        if (!stand?.posing) world.step(1 / 60, dt, 6)
+        if (stand && toss) {
+            if (!dragging) stand.update(dt, halfWorldW)
+            if (!stand.posing && container.clientWidth && container.clientHeight) {
+                const [x, y] = parts.shell.position
+                const point = worldToScreen(x, y)
+                toss.onMove(point.x / container.clientWidth, point.y / container.clientHeight)
+            }
+        } else {
+            updateRest(dt)
+        }
         updateFaceBobble(dt)
-        updateRest(dt)
 
         const idleLongEnough = t - lastInteractionT > IDLE_SLEEP_MS
         if (idleLongEnough && restTime > 1.0 && !dragging && !document.hidden) {
@@ -643,6 +664,7 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
     function endDrag() {
         if (!dragging) return
         dragging = false
+        toss?.onHold(false)
         canvas.classList.remove('dragging')
         if (mouseConstraint) {
             world.removeConstraint(mouseConstraint)
@@ -654,8 +676,9 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
         activePointerId = null
     }
 
+    let sample: { x: number; y: number; time: number } | null = null
     const onPointerDown = (e: PointerEvent) => {
-        if (!world) return
+        if (!world || paused || (toss && (!e.isPrimary || e.button !== 0))) return
         // Reject secondary pointers while a drag is active. Without this, a
         // second touch leaks the previous mouseConstraint into world.constraints
         // and any subsequent pointerup tears down the drag for both pointers.
@@ -665,6 +688,11 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
         const w = pointerWorld(e)
         const hit = world.hitTest([w.x, w.y], world.bodies, 0.05).filter((b: any) => b.mass > 0)[0]
         if (!hit) return
+        if (stand) {
+            sample = { ...w, time: e.timeStamp }
+            stand.release()
+        }
+        toss?.onHold(true)
         if (!world.bodies.includes(mouseBody)) world.addBody(mouseBody)
         mouseBody.position[0] = w.x
         mouseBody.position[1] = w.y
@@ -673,7 +701,7 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
         mouseConstraint = new (p2 as any).RevoluteConstraint(mouseBody, hit, {
             localPivotA: [0, 0],
             localPivotB: localPoint,
-            maxForce: 1e5,
+            maxForce: toss ? 1700 : 1e5,
         })
         world.addConstraint(mouseConstraint)
         dragging = true
@@ -686,12 +714,38 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
     const onPointerMove = (e: PointerEvent) => {
         if (!dragging || e.pointerId !== activePointerId) return
         const w = pointerWorld(e)
-        mouseBody.position[0] = w.x
-        mouseBody.position[1] = w.y
+        if (sample && e.timeStamp - sample.time > 70) sample = { ...w, time: e.timeStamp }
+        mouseBody.position[0] = toss ? Math.max(-halfWorldW, Math.min(halfWorldW, w.x)) : w.x
+        mouseBody.position[1] = toss ? Math.max(GROUND_Y, Math.min(TOP_Y, w.y)) : w.y
         e.preventDefault()
     }
 
-    const onPointerEnd = () => endDrag()
+    const onPointerEnd = (e: PointerEvent) => {
+        if (e.pointerId !== activePointerId) return
+        if (sample && stand && e.type === 'pointerup') {
+            const w = pointerWorld(e)
+            const elapsed = Math.max(26, e.timeStamp - sample.time)
+            stand.flick(((w.x - sample.x) * 1000) / elapsed, ((w.y - sample.y) * 1000) / elapsed)
+        }
+        sample = null
+        endDrag()
+    }
+
+    function pause(value: boolean) {
+        paused = value
+        if (paused) {
+            endDrag()
+            if (rafId) cancelAnimationFrame(rafId)
+            rafId = 0
+            render()
+        } else if (!document.hidden && !rafId) wake()
+    }
+
+    function launch(x: number, y: number) {
+        if (!stand || paused || dragging || cancelled || document.hidden) return
+        const destination = screenToWorld(container.clientWidth * x, container.clientHeight * y)
+        stand.launch(destination.x, destination.y, -world.gravity[1])
+    }
 
     const onVisibilityChange = () => {
         if (document.hidden) {
@@ -701,7 +755,7 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
                 rafId = 0
             }
             sleeping = true
-        } else if (started && !rafId) {
+        } else if (started && !paused && !rafId) {
             // Tab became visible again — restart the loop so the ragdoll
             // resumes mid-pose. Without this the simulation stays frozen
             // until the user clicks the canvas (the only other wake path).
@@ -717,6 +771,7 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
         canvas.addEventListener('pointermove', onPointerMove)
         canvas.addEventListener('pointerup', onPointerEnd)
         canvas.addEventListener('pointercancel', onPointerEnd)
+        canvas.addEventListener('lostpointercapture', onPointerEnd)
         document.addEventListener('visibilitychange', onVisibilityChange)
     }
 
@@ -756,6 +811,7 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
             lastInteractionT = lastT
             rafId = requestAnimationFrame(loop)
             started = true
+            toss?.onReady(launch, pause)
 
             loadImage(faceThoughtfulSvg.src)
                 .then((img) => {
@@ -773,7 +829,10 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
                 })
                 .catch(() => {})
         } catch (err) {
-            if (!cancelled) console.error('PeanutRagdoll start failed', err)
+            if (!cancelled) {
+                console.error('PeanutRagdoll start failed', err)
+                toss?.onError()
+            }
         }
     })()
 
@@ -787,6 +846,7 @@ export function startRagdoll(canvas: HTMLCanvasElement): () => void {
         canvas.removeEventListener('pointermove', onPointerMove)
         canvas.removeEventListener('pointerup', onPointerEnd)
         canvas.removeEventListener('pointercancel', onPointerEnd)
+        canvas.removeEventListener('lostpointercapture', onPointerEnd)
         document.removeEventListener('visibilitychange', onVisibilityChange)
         ro.disconnect()
         if (activePointerId !== null && canvas.hasPointerCapture?.(activePointerId)) {

@@ -398,8 +398,7 @@ export const RESIDENCE_STICKER_ENTRIES: PublicArtEntry[] = Object.entries(RESIDE
     }))
 )
 
-export const RESIDENCE_STICKER_RULE =
-    'For sign-up. Wrapped proposes one sticker per purchase country and the Argentine mate.'
+export const RESIDENCE_STICKER_RULE = 'Sign-up and Wrapped 2026. Match each payment country to its first sticker.'
 
 export const WRAPPED_ENTRIES = [
     'gift',
@@ -413,6 +412,12 @@ export const WRAPPED_ENTRIES = [
     'invite',
     'wave',
     'rocket',
+    'coffee',
+    'alarm-clock',
+    'avatar-hat',
+    'foodie',
+    'shhhhh',
+    'splitter',
 ].map((label) => ({
     label,
     src: `/wrapped/${label}.webp`,

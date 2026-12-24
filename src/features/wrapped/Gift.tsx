@@ -9,10 +9,13 @@ import { getShakeClass } from '@/utils/perk.utils'
 import { Decal } from './Artwork'
 import styles from './wrapped.module.css'
 
-export function Gift({ onOpen, range }: { onOpen: () => void; range: string }) {
+export function Gift({ onOpen, range, onPop }: { onOpen: () => void; range: string; onPop: () => void }) {
     const t = useTranslations('wrapped')
     const [opened, setOpened] = useState(false)
-    const pop = useCallback(() => setOpened(true), [])
+    const pop = useCallback(() => {
+        onPop()
+        setOpened(true)
+    }, [onPop])
     const { holdProgress, isShaking, shakeIntensity, buttonProps, cancelHold } = useHoldToClaim({
         onComplete: pop,
         disabled: opened,
@@ -73,6 +76,7 @@ export function Gift({ onOpen, range }: { onOpen: () => void; range: string }) {
                 <span className={styles.box + ' ' + getShakeClass(!opened && isShaking, shakeIntensity)}>
                     <Decal src="/wrapped/gift.webp" />
                     {opened && <Decal src="/wrapped/gift.webp" />}
+                    {!opened && <span className={styles.fragile}>{t('fragile')}</span>}
                 </span>
             </button>
             <p>{range}</p>

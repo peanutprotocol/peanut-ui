@@ -1,0 +1,116 @@
+.game {
+    width: 93cqw;
+    max-width: 100%;
+    height: 80cqw;
+    min-height: 225px;
+    flex-shrink: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.arena {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    isolation: isolate;
+    touch-action: none;
+    user-select: none;
+}
+
+.arena canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+}
+
+.arena canvas:active {
+    cursor: grabbing;
+}
+
+.still {
+    position: absolute;
+    left: 36%;
+    bottom: 2.5%;
+    width: 28%;
+    height: 31%;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+.target {
+    position: absolute;
+    width: max(44px, 17%);
+    height: max(44px, 20%);
+    translate: -50% -50%;
+    cursor: pointer;
+}
+
+.target img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+.target:disabled {
+    pointer-events: none;
+    opacity: 0;
+}
+
+.score {
+    margin-top: -1.5cqw;
+    min-height: 8cqw;
+    padding-top: 1.5cqw;
+    border-top: 1px solid currentColor;
+    text-align: center;
+    font-size: min(5cqw, 22px);
+    font-weight: 850;
+    font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .target img {
+        animation: bob 1s ease-in-out infinite alternate;
+    }
+    .target:nth-child(even) img {
+        animation-delay: -0.65s;
+    }
+    .game[data-paused='true'] .target img {
+        animation-play-state: paused;
+    }
+    .target:disabled {
+        animation: collect var(--transition-duration-moderate) ease-out;
+    }
+    .score[data-complete='true'] {
+        animation: pop var(--transition-duration-slow) var(--ease-spring);
+    }
+}
+
+@keyframes bob {
+    to {
+        transform: translateY(-6%) rotate(5deg);
+    }
+}
+
+@keyframes collect {
+    from {
+        opacity: 1;
+    }
+    45% {
+        opacity: 1;
+        scale: 1.3;
+    }
+    to {
+        scale: 0.5;
+        translate: -50% -110%;
+    }
+}
+
+@keyframes pop {
+    50% {
+        transform: translateY(-8%);
+    }
+}

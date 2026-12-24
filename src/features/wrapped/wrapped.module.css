@@ -49,8 +49,7 @@
 .segments,
 .actions,
 .top,
-.mark,
-.tray {
+.mark {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -151,7 +150,6 @@
 .portrait img,
 .gift img,
 .bananas img,
-.tray img,
 .stamps img {
     object-fit: contain;
     user-select: none;
@@ -195,50 +193,6 @@
 .art[data-sticker='/wrapped/crew.webp'],
 .art[data-sticker='/wrapped/new.webp'] {
     filter: saturate(1.23) brightness(1.05);
-}
-.corner0,
-.corner1,
-.corner2 {
-    position: absolute;
-    width: 26%;
-    height: 28%;
-}
-.corner0 {
-    left: 2%;
-    top: 6%;
-    transform: rotate(-14deg);
-}
-.corner1 {
-    right: 1%;
-    bottom: 3%;
-    transform: rotate(15deg);
-}
-.corner2 {
-    left: 3%;
-    bottom: 0;
-    transform: rotate(8deg);
-}
-.tray {
-    gap: 6px;
-    flex-wrap: wrap;
-}
-.tray button {
-    display: grid;
-    place-items: center;
-    width: clamp(44px, 16cqw, 64px);
-    aspect-ratio: 1;
-    border: 1px solid var(--color-border-default);
-    border-radius: 100%;
-    background: var(--color-background-default);
-    padding: 3px;
-}
-.tray button[aria-pressed='true'] {
-    background: var(--color-background-brand);
-    box-shadow: 2px 2px var(--color-border-default);
-}
-.tray img {
-    width: 100%;
-    height: auto;
 }
 .bars,
 .stamps,
@@ -306,20 +260,20 @@
     aspect-ratio: 9/16;
     width: min(94%, calc((100dvh - 200px - var(--safe-top, 0px) - var(--safe-bottom, 0px)) * 0.5625), 376px);
     flex: none;
-    padding: 7% 5%;
+    padding: 5%;
     border: none;
     box-shadow: none;
     border-radius: 0;
 }
 .poster h2 {
-    font-size: 14cqw;
+    font-size: 11cqw;
     line-height: 1.02;
 }
 .poster p {
     font-size: 7cqw;
 }
 .poster .mark {
-    margin: 0 auto 13cqw;
+    margin: 0 auto 6cqw;
     font-size: 5.5cqw;
 }
 .poster .mark img {
@@ -333,9 +287,6 @@
         animation: enter 0.32s ease-out both;
     }
     .scene .hero,
-    .scene .corner0,
-    .scene .corner1,
-    .scene .corner2,
     .scene .stamps img,
     .bananas img {
         animation: land 0.49s cubic-bezier(0.15, 0.83, 0.31, 1.3) backwards;
@@ -348,7 +299,7 @@
     .bananas img:nth-child(3n) {
         animation-delay: 0.29s;
     }
-    .gift[data-rest='true'] .box img:only-child {
+    .gift[data-rest='true'] .box img:first-child {
         animation: hop 2.2s ease-in-out infinite;
     }
     .gift[data-rest='false'][data-open='false'] .box img {
@@ -359,7 +310,7 @@
         clip-path: polygon(0 43%, 59.5% 51%, 100% 34%, 100% 100%, 0 100%);
         animation: drop 0.5s ease-in both;
     }
-    .gift[data-open='true'] img:last-child {
+    .gift[data-open='true'] img:nth-child(2) {
         clip-path: polygon(0 0, 100% 0, 100% 35%, 59.5% 52%, 0 44%);
         animation: lid 0.5s cubic-bezier(0.13, 0.7, 0.3, 1) both;
     }
@@ -493,5 +444,426 @@
     }
     .preview .actions > button:last-child {
         padding-inline: 8px;
+    }
+}
+
+.fragile,
+.paper,
+.printing,
+.roles button,
+.album button,
+.faces button,
+.receipt,
+.pocket,
+.collage[data-print='true'],
+.measure div {
+    background: var(--color-background-default);
+    color: var(--color-foreground-primary);
+    border: 1px solid var(--color-border-default);
+    box-shadow: 3px 3px var(--color-border-default);
+    border-radius: 2px;
+}
+.fragile {
+    position: absolute;
+    right: 0;
+    bottom: 10%;
+    padding: 2cqw 4cqw;
+    font-weight: 900;
+    font-size: 5cqw;
+    rotate: -10deg;
+}
+.top {
+    justify-content: flex-end;
+}
+.top .pocket {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    min-width: 48px;
+    border-radius: 40px;
+    gap: 2px;
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: 2px 2px var(--color-border-default);
+}
+.pocket img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+}
+.scene {
+    position: relative;
+}
+.scene h2 {
+    font-size: clamp(25px, min(11.5cqw, 7.1dvh), 50px);
+}
+.scene .answer {
+    font-size: clamp(40px, 19cqw, 86px);
+    font-weight: 990;
+    rotate: -6deg;
+}
+.scene .inlineArt {
+    object-fit: contain;
+    height: min(46cqw, 34%);
+    width: 80%;
+    min-height: 0;
+}
+.tools,
+.roles button,
+.receipt,
+.weeks,
+.album,
+.faces {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+}
+.tools {
+    max-width: 100%;
+    flex: none;
+    padding-bottom: 4px;
+}
+.tools :global(.btn-square) {
+    padding: 0;
+}
+.tools[data-win='true'] button {
+    background: var(--color-background-accent-yellow);
+}
+.roles {
+    width: 91%;
+    display: grid;
+    gap: 3cqw;
+}
+.roles button {
+    padding: 2cqw 4cqw;
+    justify-content: start;
+    gap: 3cqw;
+    font-size: clamp(14px, 4.7cqw, 19px);
+    line-height: 1.13;
+    text-align: left;
+    rotate: -3deg;
+}
+.roles button:nth-child(2) {
+    rotate: 2deg;
+}
+.roles button b {
+    display: block;
+    font-weight: 950;
+    font-size: 1.3em;
+}
+.roles img {
+    width: 18cqw;
+    height: 18cqw;
+    object-fit: contain;
+}
+.receipt {
+    flex-direction: column;
+    touch-action: none;
+    padding: 5cqw;
+    width: 83%;
+    font-size: 5cqw;
+    font-weight: 750;
+    gap: 2cqw;
+    border-top: 7px solid;
+}
+.receipt b {
+    border-bottom: 1px dashed;
+    padding: 2cqw;
+    width: 100%;
+}
+.receipt svg {
+    margin-top: 5cqw;
+}
+.receipt:active {
+    translate: 0 4cqw;
+}
+.scene[data-scene='printing'] {
+    overflow: hidden;
+}
+.paper {
+    position: absolute;
+    top: 0;
+    width: 60%;
+    rotate: -5deg;
+    display: grid;
+    justify-items: start;
+    padding-inline: 5cqw;
+    line-height: 9cqw;
+    font-size: 4cqw;
+}
+.printing {
+    background: var(--color-background-accent-yellow);
+    padding: 4cqw;
+    rotate: 4deg;
+}
+.measure {
+    height: 65%;
+    width: 78%;
+    position: relative;
+    display: flex;
+    justify-content: start;
+}
+.measure div {
+    display: grid;
+    width: 44%;
+    padding: 2cqw;
+    rotate: -2deg;
+    font-size: clamp(10px, 3.8cqw, 16px);
+    line-height: 1;
+}
+.measure span {
+    display: flex;
+    align-items: center;
+    gap: 2cqw;
+}
+.measure span:after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px dashed;
+}
+.measure img {
+    position: absolute;
+    left: 28%;
+    top: 30%;
+    height: 40%;
+    width: 90%;
+    object-fit: contain;
+    rotate: 90deg;
+}
+.bananas img {
+    height: 13cqw;
+}
+.bananas img:only-child {
+    height: 25cqw;
+}
+.poster .bananas {
+    max-height: none;
+}
+.poster .bananas img {
+    height: 16cqw;
+}
+.poster strong {
+    font-weight: 950;
+    font-size: 7cqw;
+}
+.weeks {
+    flex-wrap: wrap;
+    gap: 3cqw 1cqw;
+    font-size: clamp(11px, 3.55cqw, 16px);
+    font-weight: 750;
+    line-height: 1.1;
+    max-height: 62%;
+    overflow-y: auto;
+    align-content: start;
+    padding: 1cqw 0;
+}
+.weeks > div {
+    width: 18.5%;
+    display: grid;
+    gap: 2px;
+}
+.weeks > div > span {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    min-height: 12cqw;
+}
+.weeks span span {
+    display: grid;
+    place-items: center;
+    max-width: 48%;
+}
+.weeks span span:only-child {
+    max-width: 100%;
+}
+.weeks img {
+    height: 12cqw;
+    width: 14cqw;
+    object-fit: contain;
+}
+.album,
+.faces {
+    flex-wrap: wrap;
+    gap: 2cqw;
+}
+.album button,
+.faces button {
+    display: grid;
+    place-items: center;
+    width: min(21cqw, 15dvh);
+    height: min(21cqw, 15dvh);
+    padding: 1cqw;
+    box-shadow: none;
+    min-width: 44px;
+    min-height: 44px;
+}
+.album button[aria-pressed='true'],
+.faces button[aria-pressed='true'] {
+    rotate: -5deg;
+    background: var(--color-background-brand);
+    box-shadow: 3px 3px var(--color-border-default);
+}
+.album img,
+.faces img {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: contain;
+}
+.faces {
+    width: min(90cqw, 54dvh);
+}
+.faces button {
+    border-radius: 100%;
+    width: min(25cqw, 15dvh);
+    height: min(25cqw, 15dvh);
+}
+.collage {
+    position: relative;
+    width: 97%;
+    max-height: 84cqw;
+    flex: 1;
+    min-height: 0;
+    margin: 3cqw 0;
+}
+.collage[data-print='true'] {
+    rotate: 4deg;
+    width: 92%;
+}
+.collage button,
+.collage span,
+.face {
+    position: absolute;
+    translate: -50% -50%;
+    width: 20%;
+    height: 22%;
+    touch-action: none;
+    user-select: none;
+}
+.collage button {
+    min-width: 44px;
+    min-height: 44px;
+    cursor: grab;
+}
+.collage img {
+    height: 100%;
+    width: 100%;
+    object-fit: contain;
+    pointer-events: none;
+}
+.collage .face {
+    width: 43%;
+    height: 44%;
+    top: 50%;
+    left: 50%;
+}
+.collage[data-sparse='true'] :is(button, span) {
+    width: 27%;
+    height: 27%;
+}
+.collage button:active {
+    z-index: 2;
+    cursor: grabbing;
+}
+.scene[data-scene='final'] p {
+    font-size: clamp(14px, 4.8cqw, 19px);
+}
+.scene .tap {
+    display: none;
+}
+.preview:has(.poster + button) .poster {
+    width: min(88%, calc((100dvh - 258px - var(--safe-top, 0px) - var(--safe-bottom, 0px)) * 0.5625), 376px);
+}
+@container (max-width:368px) {
+    .top .mark img {
+        width: 18cqw;
+    }
+    .top .mark {
+        font-size: 3.85cqw;
+        gap: 2px;
+        white-space: normal;
+        line-height: 1.05;
+    }
+    .top :global(.btn-square) {
+        padding: 0;
+    }
+    .top .pocket {
+        padding: 0 2px;
+        min-width: 44px;
+    }
+    .tools {
+        gap: 2.5cqw;
+    }
+    .roles button {
+        padding: 1.5cqw 3cqw;
+    }
+    .actions button {
+        padding-inline: 6px;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .pocket img,
+    .album img,
+    .scene .collage button img,
+    .scene .collage span img,
+    .faces button img,
+    .weeks img,
+    .inlineArt {
+        animation: land var(--duration-slow) var(--ease-spring) backwards;
+    }
+    .paper {
+        animation: print 1.8s linear infinite;
+    }
+    .printing {
+        animation: land var(--duration-slow) var(--ease-spring) 0.45s backwards;
+    }
+    .scene .collage button {
+        transition:
+            left var(--duration-moderate) var(--ease-spring),
+            top var(--duration-moderate) var(--ease-spring);
+    }
+    .scene .collage .face {
+        animation: smile 2.8s ease-in-out infinite;
+    }
+    .scene .roles button:nth-child(2) {
+        animation: land 0.4s var(--ease-spring) 0.12s backwards;
+    }
+    .scene .roles button:nth-child(3) {
+        animation: land 0.4s var(--ease-spring) 0.22s backwards;
+    }
+    .scene .bananas img {
+        animation-delay: calc(sibling-index() * 0.08s);
+    }
+    .poster .bananas img {
+        animation: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .scene .tap {
+        display: block;
+    }
+    .scene .aim {
+        display: none;
+    }
+}
+@keyframes smile {
+    0%,
+    55%,
+    100% {
+        rotate: 0deg;
+    }
+    65% {
+        rotate: -6deg;
+    }
+    80% {
+        rotate: 4deg;
+    }
+}
+@keyframes print {
+    to {
+        transform: translateY(-50%);
     }
 }
