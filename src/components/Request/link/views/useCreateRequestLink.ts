@@ -23,6 +23,7 @@ import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccoun
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { firstPayableCorridor } from '@/features/deposit-accounts/rails'
 import { canShare } from '@/features/deposit-accounts/resolveScreen'
+import { minorUnitDigits } from '@/features/deposit-accounts/payerAmount'
 import { type IAttachmentOptions } from '@/interfaces/attachment'
 import { wireErrorCode, apiErrorStatus } from '@/services/api-error'
 import { requestsApi } from '@/services/requests'
@@ -42,7 +43,14 @@ import {
     splitShareCents,
     splitStops,
 } from '@/components/TransactionDetails/splitBill.utils'
-import { requestAmountFromInput, toApiAmount, usdEquivalent, type AmountInputSides } from '../requestCurrency'
+import { clearSplitPayee, peekSplitPayee } from '@/components/TransactionDetails/splitBillPayee'
+import {
+    requestAmountFromInput,
+    toApiAmount,
+    toMinorUnitAmount,
+    usdEquivalent,
+    type AmountInputSides,
+} from '../requestCurrency'
 
 /**
  * State and behaviour for the create-request-link screen: amount/attachment
@@ -65,19 +73,30 @@ export const useCreateRequestLink = () => {
     // `bill` is the "Split this bill" deep link: the dollar bill the requester
     // paid (splitBill.utils). While it is there, `amount` follows the field, so
     // a reload keeps a split picked on the slider or an amount typed over it.
-    const [{ amount: paramsAmount, merchant, currency: paramsCurrency, bill }, setQuery] = useQueryStates({
+    // `payee` names the payee left in session storage for a split whose link
+    // must not name them (splitBillPayee).
+    const [{ amount: paramsAmount, merchant, currency: paramsCurrency, bill, payee }, setQuery] = useQueryStates({
         amount: parseAsString,
         merchant: parseAsString,
         currency: parseAsString,
         bill: parseAsAmount,
+        payee: parseAsString,
     })
     const currency = toSupportedExchangeCurrency(paramsCurrency) ?? 'USD'
     // Sanitize amount and limit to 2 decimal places
     const sanitizedAmount = useMemo(() => {
         if (!paramsAmount || isNaN(parseFloat(paramsAmount))) return ''
-        return formatTokenAmount(paramsAmount, 2) ?? ''
-    }, [paramsAmount])
-    const merchantComment = merchant ? t('billSplitFor', { merchant }) : null
+        // whole units (COP) round up before the cut to 2 decimals: after it, 1500.001 pesos opened as 1500
+        const amount = minorUnitDigits(currency) === 0 ? toMinorUnitAmount(paramsAmount, currency) : paramsAmount
+        // without the thousands commas: the amount field reads "1,500" as nothing
+        return formatTokenAmount(amount, 2)?.replace(/,/g, '') ?? ''
+    }, [paramsAmount, currency])
+    // read on the first render and used once: a reload or a later visit opens with an empty comment
+    const userId = user?.user.userId
+    const [splitPayee] = useState(() => peekSplitPayee(userId, payee))
+    useEffect(() => clearSplitPayee(userId), [userId])
+    const splitName = merchant ?? splitPayee
+    const merchantComment = splitName ? t('billSplitFor', { merchant: splitName }) : null
     // The bill is in dollars, so only a dollar request has a split: in another
     // currency the same number would ask for a different amount.
     const billCents = useMemo(() => (currency === 'USD' ? amountToCents(bill) : null), [bill, currency])
@@ -347,7 +366,8 @@ export const useCreateRequestLink = () => {
 
             try {
                 const requestData = {
-                    reference: attachmentOptions.message || undefined,
+                    // an empty comment is sent as one: leaving it out keeps the old comment on the request
+                    reference: attachmentOptions.message ?? '',
                     attachment: attachmentOptions.rawFile || undefined,
                     mimeType: attachmentOptions.rawFile?.type || undefined,
                     filename: attachmentOptions.rawFile?.name || undefined,
@@ -392,6 +412,12 @@ export const useCreateRequestLink = () => {
     // Handle debounced attachment changes
     const handleDebouncedChange = useCallback(async () => {
         if (isCreatingLink || isUpdatingRequest) return
+        // the field moved on: saving the older text would put back a comment the requester just deleted
+        if (
+            debouncedAttachmentOptions.message !== attachmentOptions.message ||
+            debouncedAttachmentOptions.rawFile !== attachmentOptions.rawFile
+        )
+            return
 
         if (requestId) {
             // Check for unsaved changes inline to avoid dependency issues
@@ -404,7 +430,15 @@ export const useCreateRequestLink = () => {
                 await updateRequestLink(debouncedAttachmentOptions)
             }
         }
-    }, [debouncedAttachmentOptions, requestId, isCreatingLink, isUpdatingRequest, updateRequestLink])
+    }, [
+        attachmentOptions.message,
+        attachmentOptions.rawFile,
+        debouncedAttachmentOptions,
+        requestId,
+        isCreatingLink,
+        isUpdatingRequest,
+        updateRequestLink,
+    ])
 
     useEffect(() => {
         handleDebouncedChange()
@@ -460,8 +494,9 @@ export const useCreateRequestLink = () => {
             setErrorState({ showError: false, errorMessage: '' })
             if (next === currency) return
             // The bill and every amount set against it are dollars, so they end
-            // with them.
-            if (bill) setRequestAmount('')
+            // with them. Any other amount keeps its number, cut to the decimals
+            // the new currency has.
+            setRequestAmount((amount) => (bill ? '' : toMinorUnitAmount(amount, next)))
             void setQuery({ currency: next === 'USD' ? null : next, ...(bill && { bill: null, amount: null }) })
         },
         [requestId, isCreatingLink, currency, bill, setQuery]

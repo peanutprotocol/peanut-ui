@@ -2,18 +2,11 @@
 
 import Image from 'next/image'
 import { SANTA_HAT } from '@/assets/mascot'
-import { BulletList } from '@/components/0_Bruddle/BulletList'
+import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
-import { DataRow } from '@/components/0_Bruddle/DataRow'
-import { Section } from '@/components/0_Bruddle/Section'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
-import {
-    REFERRAL_V3_FRIEND_REWARD_USD,
-    REFERRAL_V3_FRIEND_SPEND_USD,
-    REFERRAL_V3_REWARD_LIFE_MONTHS,
-    REFERRAL_V3_UNLOCK_WAIT_DAYS,
-} from '@/constants/referral-v3.consts'
+import { REFERRAL_V3_FRIEND_REWARD_USD, REFERRAL_V3_FRIEND_SPEND_USD } from '@/constants/referral-v3.consts'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
 import type { RewardsSeason } from '@/services/rewards'
 import { useRewardsFormat } from './useRewardsFormat'
@@ -22,17 +15,14 @@ interface RewardsSeasonSheetProps {
     season: RewardsSeason
     open: boolean
     onClose: () => void
+    onInvite?: () => void
 }
 
-/**
- * the running season: until when to invite, what each step pays the inviter (every step GET /rewards sends, the
- * first in full and each later one as "+"), and the friend's side. no terms link yet: the season terms do not
- * exist (TASK-25702), and the general terms still describe the old revenue share
- */
-export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheetProps) {
+export function RewardsSeasonSheet({ season, open, onClose, onInvite }: RewardsSeasonSheetProps) {
     const t = useReferralOfferTranslations('referralRewards')
-    const { money, compactMoney, calendarDay } = useRewardsFormat()
+    const { compactMoney } = useRewardsFormat()
     const title = t('seasonTitle', { name: season.name })
+    const b = (children: React.ReactNode) => <b>{children}</b>
 
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -40,41 +30,36 @@ export function RewardsSeasonSheet({ season, open, onClose }: RewardsSeasonSheet
                 <div className="flex flex-col gap-4" data-testid="rewards-season-sheet">
                     <div className="flex flex-col items-center gap-1">
                         <Image src={SANTA_HAT} alt="" className="size-12 object-contain" />
-                        <TitleBlock
-                            align="center"
-                            title={title}
-                            description={t('seasonSheetBody', { day: calendarDay(season.endDate) })}
-                        />
+                        <TitleBlock align="center" title={title} />
                     </div>
-                    <Section title={t('seasonStepsTitle')}>
-                        <Card className="w-full divide-y divide-dashed divide-border-default px-4 py-0">
-                            {season.steps.map((step, i) => (
-                                <DataRow
+                    <Card className="w-full divide-y divide-border-disabled overflow-hidden">
+                        <h3 className="bg-background-page px-3 py-2 text-label-m">{t('seasonStepsTitle')}</h3>
+                        {season.steps.map((step, index) => {
+                            const reward = compactMoney(step.inviterRewardUsd)
+                            return (
+                                <div
                                     key={step.spendUsd}
-                                    label={t('stepSpent', { spend: money(step.spendUsd) })}
-                                    value={
-                                        i === 0
-                                            ? money(step.inviterRewardUsd)
-                                            : t('stepRewardMore', { reward: money(step.inviterRewardUsd) })
-                                    }
-                                />
-                            ))}
-                        </Card>
-                    </Section>
-                    <BulletList
-                        items={[
-                            t('seasonFriendGets', {
-                                reward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
-                                spend: compactMoney(REFERRAL_V3_FRIEND_SPEND_USD),
-                            }),
-                            t('seasonSpendUntil', { day: calendarDay(season.spendEndDate) }),
-                            t('seasonRewardLife', {
-                                days: REFERRAL_V3_UNLOCK_WAIT_DAYS,
-                                months: REFERRAL_V3_REWARD_LIFE_MONTHS,
-                            }),
-                            t('seasonEarlierFriends'),
-                        ]}
-                    />
+                                    className="flex flex-wrap items-baseline gap-2 px-3 py-3 text-body-s min-[360px]:text-body-m"
+                                >
+                                    <b className="min-w-20 text-body-m-semibold">{compactMoney(step.spendUsd)}</b>
+                                    <span className="min-w-0 flex-[1_1_9rem] text-pretty [overflow-wrap:anywhere]">
+                                        {index === 0 && step.spendUsd === REFERRAL_V3_FRIEND_SPEND_USD
+                                            ? t.rich('seasonFirstStep', {
+                                                  friendReward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
+                                                  reward,
+                                                  b,
+                                              })
+                                            : t.rich(index === 0 ? 'seasonBase' : 'seasonMore', { reward, b })}
+                                    </span>
+                                </div>
+                            )
+                        })}
+                    </Card>
+                    {onInvite && (
+                        <Button variant="primary" className="w-full" onClick={onInvite}>
+                            {t('inviteFriends')}
+                        </Button>
+                    )}
                 </div>
             </DrawerContent>
         </Drawer>

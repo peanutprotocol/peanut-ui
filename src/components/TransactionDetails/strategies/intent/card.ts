@@ -61,6 +61,7 @@ export const cardRefund: TransactionStrategy = (entry: HistoryEntry): Transactio
     return {
         direction: 'receive',
         transactionCardType: 'refund',
+        refundOf: 'card',
         nameForDetails: cleaned ? `Refund from ${cleaned}` : 'Card refund',
         nameKey: cleaned ? TRANSACTION_NAME_KEYS.refundFrom : TRANSACTION_NAME_KEYS.cardRefund,
         nameParams: cleaned ? { name: cleaned } : undefined,

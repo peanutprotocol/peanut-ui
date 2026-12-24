@@ -1,37 +1,126 @@
 import { StrictMode } from 'react'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
+import posthog from 'posthog-js'
+import { ToastProvider } from '@/components/0_Bruddle/Toast'
+import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import messages from '@/i18n/app/messages/en.json'
+import { copyTextToClipboard } from '@/utils/clipboard.utils'
 import { shootDoubleStarConfetti } from '@/utils/confetti'
+import { DEPOSIT_RAIL_POLICY } from '../__fixtures__/railPolicy'
 import { AccountOpenedScreen } from '../components/AccountOpenedScreen'
+import type { DepositAccountView } from '../types'
 
 jest.mock('@/utils/confetti', () => ({ shootDoubleStarConfetti: jest.fn() }))
+jest.mock('@/utils/clipboard.utils', () => ({ copyTextToClipboard: jest.fn() }))
+jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
-it('celebrates once in Strict Mode and provides an accessible way to view the account', () => {
+const opened = messages.depositAccounts.opened
+const eur = {
+    id: 'acct-eur',
+    railId: 'bridge.sepa_eu',
+    country: 'EU',
+    currency: 'EUR',
+    status: 'active',
+    isPrimary: true,
+    matching: { nameOnAccount: 'user', sender: 'business-only' },
+    rules: DEPOSIT_RAIL_POLICY.SEPA_EU.rules!,
+    instructions: { accountHolderName: 'Demo User', iban: 'DE89 3704 0044 0532 0130 00', paymentRails: ['sepa'] },
+} satisfies DepositAccountView
+
+const usd = {
+    ...eur,
+    railId: 'bridge.ach_us',
+    country: 'US',
+    currency: 'USD',
+    matching: { nameOnAccount: 'user', sender: 'own-name-only' },
+    rules: DEPOSIT_RAIL_POLICY.ACH_US.rules,
+    instructions: {
+        accountHolderName: 'Demo User',
+        accountNumber: '000123',
+        routingNumber: '000123456',
+        paymentRails: ['ach_push'],
+    },
+} satisfies DepositAccountView
+
+function show(account: DepositAccountView) {
     const onContinue = jest.fn()
     render(
         <StrictMode>
             <NextIntlClientProvider locale="en" messages={messages}>
-                <AccountOpenedScreen currency="EUR" onContinue={onContinue} />
+                <ToastProvider>
+                    <AccountOpenedScreen account={account} onContinue={onContinue} />
+                </ToastProvider>
             </NextIntlClientProvider>
         </StrictMode>
     )
+    return onContinue
+}
 
+beforeEach(() => jest.clearAllMocks())
+
+it('celebrates once, hides back and keeps the full account details accessible', () => {
+    const onContinue = show(eur)
     expect(shootDoubleStarConfetti).toHaveBeenCalledTimes(1)
     expect(screen.getByRole('heading', { name: /EUR/ })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: messages.depositAccounts.opened.cta }))
+    expect(screen.queryByTestId('nav-back')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: opened.cta }))
+    expect(onContinue).toHaveBeenCalledTimes(1)
+    expect(copyTextToClipboard).not.toHaveBeenCalled()
+})
+
+it('copies just the IBAN on request, confirms in place and keeps bank details out of analytics', async () => {
+    jest.mocked(copyTextToClipboard).mockResolvedValueOnce(true)
+    const onContinue = show(eur)
+    expect(screen.getByText(/€20 SEPA/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: opened.copyIban }))
+    expect(copyTextToClipboard).toHaveBeenCalledWith('DE89370400440532013000')
+    expect(await screen.findByRole('button', { name: messages.global.copyField.copied })).toBeInTheDocument()
+    expect(onContinue).not.toHaveBeenCalled()
+    expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.DEPOSIT_ACCOUNT_IBAN_COPIED, {
+        corridor: 'SEPA_EU',
+    })
+})
+
+it('leaves the details available if clipboard access fails and records no copy', async () => {
+    jest.mocked(copyTextToClipboard).mockResolvedValueOnce(false)
+    const onContinue = show(eur)
+    fireEvent.click(screen.getByRole('button', { name: opened.copyIban }))
+    expect(await screen.findByText(messages.global.copyToClipboard.copyFailed)).toBeInTheDocument()
+    expect(posthog.capture).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: opened.cta }))
     expect(onContinue).toHaveBeenCalledTimes(1)
 })
 
-// This is a terminal success screen: Continue is the only forward move. The back
-// chevron used to reuse the Continue handler, so it stepped INTO the details
-// screen instead of leaving. It is now hidden so it cannot navigate at all.
-it('hides the back control — the screen is terminal', () => {
-    render(
-        <NextIntlClientProvider locale="en" messages={messages}>
-            <AccountOpenedScreen currency="EUR" onContinue={jest.fn()} />
-        </NextIntlClientProvider>
-    )
+it('suggests an ACH transfer from the holder’s bank and leads to both numbers together', () => {
+    const onContinue = show(usd)
+    expect(screen.getByText(/\$20 by ACH/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: opened.copyIban })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: opened.cta }))
+    expect(onContinue).toHaveBeenCalledTimes(1)
+})
 
-    expect(screen.queryByTestId('nav-back')).toBeNull()
+it('shows the current deposit fee alongside the example when the account charges one', () => {
+    show({ ...eur, rules: { ...eur.rules, feePercent: '0.3' } })
+    expect(screen.getByText(/€20 SEPA/)).toBeInTheDocument()
+    expect(screen.getByText(/Peanut fee: 0.3%/)).toBeInTheDocument()
+})
+
+it.each<[string, DepositAccountView]>([
+    ['a required reference', { ...eur, instructions: { ...eur.instructions, depositMessage: 'required' } }],
+    ['no usable IBAN', { ...eur, instructions: { ...eur.instructions, iban: ' ' } }],
+    ['unknown terms', { ...eur, rules: undefined }],
+    ['own payments disabled', { ...eur, rules: { ...eur.rules, ownAccount: { allowed: false } } }],
+    ['an account held by the provider', { ...eur, matching: { ...eur.matching, nameOnAccount: 'provider' } }],
+    ['a higher minimum', { ...eur, rules: { ...eur.rules, min: { amount: '21', currency: 'EUR' } } }],
+    ['a monthly limit', { ...eur, rules: { ...eur.rules, monthlyLimit: { amount: '50', currency: 'EUR' } } }],
+    ['an invalid fee', { ...eur, rules: { ...eur.rules, feePercent: 'unknown' } }],
+    ['wire only', { ...usd, instructions: { ...usd.instructions, paymentRails: ['wire'] } }],
+    ['no routing number', { ...usd, instructions: { ...usd.instructions, routingNumber: undefined } }],
+    ['another rail', { ...eur, railId: 'bridge.faster_payments_gb', currency: 'GBP' }],
+])('directs the user to the instructions without a shortcut for %s', (_, account) => {
+    show(account)
+    expect(screen.getByText(opened.body)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: opened.copyIban })).toBeNull()
+    expect(screen.getByRole('button', { name: opened.cta })).toBeInTheDocument()
 })

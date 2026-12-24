@@ -136,6 +136,7 @@ describe('help hub English fallback label', () => {
                         description: 'How to delete',
                         category: 'Conta',
                         lang: 'en',
+                        searchText: '',
                     },
                     {
                         slug: 'passkeys',
@@ -144,6 +145,7 @@ describe('help hub English fallback label', () => {
                         description: 'Ajuda',
                         category: 'Conta',
                         lang: 'pt-br',
+                        searchText: '',
                     },
                 ]}
                 categories={['Conta']}

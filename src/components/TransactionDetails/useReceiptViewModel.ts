@@ -21,6 +21,7 @@ import {
     hasResolvableReceiptDocument,
     isCardPaymentEntry,
     isCardSpend as isCardSpendTransaction,
+    isCryptoWithdrawal,
     isMantecaOnrampEntry,
     isOnrampEntry,
     isPixPayout,
@@ -67,6 +68,9 @@ export interface ReceiptViewModel {
     /** Per-row visibility config — drives rendering. Dividers between rows
      *  come from the details card's `divide-y`, so no last-row border logic. */
     rowVisibilityConfig: Record<TransactionDetailsRowKey, boolean>
+
+    /** The Transaction ID row takes the address row's place at the top of the card. */
+    leadsWithTxId: boolean
 
     /** The From, To, Bank and Pix transaction ID values of an Avenia Pix payout; null otherwise. */
     pixPayoutRows: PixPayoutRows | null
@@ -186,6 +190,18 @@ export function useReceiptViewModel(
     const owner = isPublic ? null : viewerProfile?.user
     const pixRows = useMemo(() => (transaction ? pixPayoutRows(transaction, owner) : null), [transaction, owner])
 
+    // The drawer of a completed crypto withdrawal opens with the explorer link, the proof of the payment;
+    // the title already names the recipient. Before that the hash can be the source leg of a cross-chain
+    // payout, which proves no delivery, so the address row stays.
+    const leadsWithTxId =
+        surface === 'drawer' &&
+        transaction?.status === 'completed' &&
+        !!transaction.txHash &&
+        !!transaction.explorerUrl &&
+        isCryptoWithdrawal(transaction) &&
+        // to a Peanut user who receives it, the same entry is a deposit
+        transaction.extraDataForDrawer?.originalUserRole === EHistoryUserRole.SENDER
+
     const rowVisibilityConfig = useMemo<Record<TransactionDetailsRowKey, boolean>>(() => {
         if (!transaction) return ALL_ROWS_HIDDEN
 
@@ -204,8 +220,13 @@ export function useReceiptViewModel(
 
         // Conversion: one row for one conversion. A settled one folds the
         // rate into the "Converted" row; a pending one keeps the estimate
-        // and the rate as two rows that say different things.
-        const showsConversion = !!receiptConvertedAmount(transaction) && transaction.status !== 'cancelled'
+        // and the rate as two rows that say different things. A small deposit
+        // added to the next one was converted inside that one, so its own USD
+        // amount is only today's estimate and is never stated (TASK-25496).
+        const showsConversion =
+            !!receiptConvertedAmount(transaction) &&
+            transaction.status !== 'cancelled' &&
+            transaction.extraDataForDrawer?.depositKind !== 'added_to_next_deposit'
         const foldsRateIntoConversion = showsConversion && isSettledConversion(transaction)
 
         // A failed, cancelled or refunded transfer delivered nothing, so it
@@ -257,8 +278,8 @@ export function useReceiptViewModel(
             ),
             // The on-chain hash belongs to the full receipt: receipt pages and
             // the PDF print it. The drawer leaves it out to keep the first
-            // view short (TASK-24141).
-            txId: surface === 'page' && !!transaction.txHash,
+            // view short (TASK-24141), except where it replaces the address.
+            txId: leadsWithTxId || (surface === 'page' && !!transaction.txHash),
             fee: transaction.fee !== undefined && transaction.status !== 'cancelled' && !feeRepeatsNetworkFee,
             // only while the payout can still arrive: a returned or failed wire paid the bank nothing
             bankReceives:
@@ -268,6 +289,7 @@ export function useReceiptViewModel(
             conversion: showsConversion,
             exchangeRate: !!receiptExchangeRate(transaction) && !foldsRateIntoConversion,
             bankAccountDetails: !!(
+                !leadsWithTxId &&
                 transaction.bankAccountDetails &&
                 transaction.bankAccountDetails.identifier &&
                 transaction.status !== 'cancelled'
@@ -287,6 +309,8 @@ export function useReceiptViewModel(
             // this same component tree, so the gate is repeated here rather
             // than resting on one side alone.
             paymentReference: !!(!isPublic && transaction.extraDataForDrawer?.paymentReference),
+            // The payer's bank finds the returned payment by it. Owner-only, as above.
+            returnReference: !!(!isPublic && transaction.extraDataForDrawer?.returnReference),
             depositInstructions: !!(
                 (isOnrampEntry(transaction) ||
                     (isPendingBankRequest &&
@@ -319,6 +343,7 @@ export function useReceiptViewModel(
         transaction,
         isPublic,
         surface,
+        leadsWithTxId,
         isPendingBankRequest,
         isPeanutWalletToken,
         isSendLinkSenderCancelled,
@@ -341,6 +366,8 @@ export function useReceiptViewModel(
             // a verification deposit only confirms an account elsewhere: no
             // PDF, no share and no public link (TASK-23245)
             transaction.extraDataForDrawer?.depositKind !== 'verification' &&
+            // the receipt of the later deposit already states this money
+            transaction.extraDataForDrawer?.depositKind !== 'added_to_next_deposit' &&
             // no document affordance where the document cannot be fetched
             hasResolvableReceiptDocument(transaction),
         [transaction, isPendingSentLink, isPendingRequester, isPendingRequestee]
@@ -375,6 +402,7 @@ export function useReceiptViewModel(
         country,
         providerId,
         rowVisibilityConfig,
+        leadsWithTxId,
         pixPayoutRows: pixRows,
         accountCopyable,
         shouldShowShareReceipt,

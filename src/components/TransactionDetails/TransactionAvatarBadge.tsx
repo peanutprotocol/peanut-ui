@@ -4,7 +4,7 @@ import { CONCEPT_ICONS, type Concept } from '@/components/0_Bruddle/conceptIcons
 import { type StatusType } from '@/components/Global/Badges/Badge'
 import AvatarWithBadge, { type AvatarSize } from '@/components/Profile/AvatarWithBadge'
 import { UserAvatar } from '@/components/Avatar/UserAvatar'
-import { type TransactionType } from '@/components/TransactionDetails/transaction-types'
+import { type RefundedPayment, type TransactionType } from '@/components/TransactionDetails/transaction-types'
 import type { Person } from '@/lib/person/person.types'
 import { AVATAR_TEXT_DARK, AVATAR_WALLET_BG, getColorForUsername } from '@/utils/color.utils'
 import { getFlagUrl } from '@/constants/countryCurrencyMapping'
@@ -37,6 +37,8 @@ interface TransactionAvatarBadgeProps {
     userName?: string
     isLinkTransaction?: boolean
     transactionType: TransactionType
+    /** Read on refunds only. Unset draws the plain money-in bubble. */
+    refundOf?: RefundedPayment
     /**
      * ISO-2 country code. When set + transactionType is a bank/cashout variant,
      * the badge renders the country flag instead of the generic bank icon.
@@ -60,8 +62,9 @@ interface TransactionAvatarBadgeProps {
      */
     isPeer?: boolean
     /**
-     * The row's transaction status. Read on link rows only, where it picks the
-     * bubble (LINK_STATE_BUBBLES). Omit and those rows keep their fixed icon.
+     * The row's transaction status. On link rows it picks the bubble
+     * (LINK_STATE_BUBBLES), and on a plain money-in refund the colour. Omit and
+     * those rows keep their fixed icon.
      */
     status?: StatusType
 }
@@ -76,6 +79,7 @@ const TransactionAvatarBadge: React.FC<TransactionAvatarBadgeProps> = ({
     isLinkTransaction = false,
     size = 's',
     transactionType,
+    refundOf,
     countryCode,
     person,
     isPeer,
@@ -139,12 +143,22 @@ const TransactionAvatarBadge: React.FC<TransactionAvatarBadgeProps> = ({
             break
         }
         case 'card_pay':
-        case 'refund':
-            // Rain card spend / card refund without a Rain-enriched merchant
-            // logo (TransactionDetailsHeaderCard prefers `avatarUrl` when set,
-            // so a real merchant brand mark wins over this fallback). A refund
-            // shares the card-spend treatment — same merchant, same card.
+            // Rain card spend without a Rain-enriched merchant logo
+            // (TransactionDetailsHeaderCard prefers `avatarUrl` when set, so a
+            // real merchant brand mark wins over this fallback).
             return conceptBubble('card')
+        case 'refund':
+            // a refund takes the look of the payment it gave back
+            if (refundOf === 'card') return conceptBubble('card')
+            if (refundOf === 'qr') return conceptBubble('qrPay')
+            // no concept to name, so the colour is the state: green only once it is not waiting
+            return (
+                <IconBubble
+                    icon="arrow-down-left"
+                    size={size}
+                    color={status === 'pending' || status === 'processing' ? 'yellow' : 'green'}
+                />
+            )
         case 'send':
         case 'request':
         case 'receive':

@@ -1,5 +1,6 @@
 'use client'
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { useTranslations } from 'next-intl'
@@ -40,6 +41,10 @@ const CardPinScreen: FC<Props> = ({ cardId, onPrev }) => {
             timeoutRef.current = null
         }
     }, [])
+
+    // mobile browsers open the keyboard only for a focus() made inside a tap.
+    // flushSync mounts the setup flow inside the tap, so the pin input's autoFocus runs there.
+    const openSetup = (next: 'set' | 'change') => flushSync(() => void setMode(next))
 
     const reveal = async () => {
         setLoading(true)
@@ -115,7 +120,7 @@ const CardPinScreen: FC<Props> = ({ cardId, onPrev }) => {
                 <NavHeader title={t('navTitle')} onPrev={onPrev} />
                 <PageStack.Center>
                     <CenteredStatusCard tone="neutral" title={t('noPinTitle')} description={t('noPinBody')}>
-                        <Button variant="primary" className="w-full" onClick={() => void setMode('set')}>
+                        <Button variant="primary" className="w-full" onClick={() => openSetup('set')}>
                             {t('setPin')}
                         </Button>
                     </CenteredStatusCard>
@@ -156,12 +161,12 @@ const CardPinScreen: FC<Props> = ({ cardId, onPrev }) => {
                         chevron
                         onClick={() => {
                             hide()
-                            void setMode('change')
+                            openSetup('change')
                         }}
                     />
                 </ListGroup>
                 {error && <Callout priority="error">{error}</Callout>}
-                <Callout priority="info">{t('hiddenNote')}</Callout>
+                {!pin && <Callout priority="info">{t('hiddenNote')}</Callout>}
             </div>
         </PageStack>
     )

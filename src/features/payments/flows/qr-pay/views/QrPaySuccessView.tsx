@@ -24,7 +24,7 @@ import { calculateSavingsInCents, hasCardMarkupComparison } from '@/utils/qr-pay
 import { formatCurrency } from '@/utils/general.utils'
 import { REFERRAL_SOURCES } from '@/constants/analytics.consts'
 import { trackReceiptAction } from '@/components/TransactionDetails/receipt-action-analytics'
-import { buildSplitBillRequestUrl } from '@/components/TransactionDetails/splitBill.utils'
+import { startBillSplit } from '@/components/TransactionDetails/startBillSplit'
 import { useQrPayFlow } from '../QrPayFlowContext'
 import { useQrReceipt } from '../useQrReceipt'
 import { usePerkHoldToClaim } from '../usePerkHoldToClaim'
@@ -151,7 +151,7 @@ export function QrPaySuccessView() {
                                         splitNavigatedRef.current = true
                                         trackReceiptAction('split', 'qr_success', 'QR_PAY')
                                         router.push(
-                                            buildSplitBillRequestUrl({
+                                            startBillSplit(user?.user.userId, {
                                                 kind: 'QR_PAY',
                                                 amount: usdAmount ?? '',
                                                 payeeName: paidTo,

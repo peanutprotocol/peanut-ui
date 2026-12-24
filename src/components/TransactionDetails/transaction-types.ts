@@ -27,6 +27,9 @@ export type TransactionDirection =
     | 'claim_external'
     | 'qr_payment'
 
+/** What a refund credit gave back, for the refunds where the data says. */
+export type RefundedPayment = 'card' | 'qr'
+
 export type TransactionType =
     | 'send'
     | 'withdraw'

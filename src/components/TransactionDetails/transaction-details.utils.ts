@@ -20,6 +20,7 @@ export type TransactionDetailsRowKey =
     | 'pixTransactionId'
     | 'senderReference'
     | 'paymentReference'
+    | 'returnReference'
     | 'depositInstructions'
     | 'networkFee'
     | 'recipientReceives'
@@ -55,6 +56,7 @@ export const transactionDetailsRowKeys: TransactionDetailsRowKey[] = [
     'txId',
     'cardPayment',
     'paymentReference',
+    'returnReference',
     'pixTransactionId',
     'senderReference',
     'points',
@@ -148,6 +150,7 @@ export const receiptStatusDate = (transaction: {
     claimedAt?: string | Date
     createdAt?: string | Date
     date: string | Date
+    extraDataForDrawer?: { returnedAt?: string }
 }): { kind: ReceiptStatusDateKind; date: Date } | undefined => {
     const { status } = transaction
     let kind: ReceiptStatusDateKind
@@ -160,7 +163,11 @@ export const receiptStatusDate = (transaction: {
         source = transaction.cancelledDate || transaction.date || transaction.createdAt
     } else if (status === 'refunded') {
         kind = 'refunded'
-        source = transaction.date || transaction.completedAt || transaction.createdAt
+        source =
+            transaction.extraDataForDrawer?.returnedAt ||
+            transaction.date ||
+            transaction.completedAt ||
+            transaction.createdAt
     } else if (status === 'completed') {
         // A claim completes a link, so a claimed receipt names the claim once
         // instead of printing both a Claimed and a Completed row.

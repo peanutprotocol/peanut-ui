@@ -50,7 +50,6 @@ const CSP_REPORT_PATH = '/api/csp-report'
  * so this list is a hand-kept mirror. Re-check it when any source gains a chain.
  */
 const chainRpcHosts = [
-    'https://*.core.chainstack.com',
     'https://*.publicnode.com',
     'https://*.arbitrum.io',
     'https://*.drpc.org',

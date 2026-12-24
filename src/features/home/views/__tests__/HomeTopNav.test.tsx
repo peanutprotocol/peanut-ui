@@ -3,7 +3,13 @@ import { renderWithIntl } from '@/test-utils/intl'
 import { HomeTopNav } from '../HomeTopNav'
 
 jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: jest.fn() }) }))
-jest.mock('@/components/Home/InvitesIcon', () => ({ __esModule: true, default: () => null }))
+jest.mock('@/components/Home/InvitesIcon', () => ({ __esModule: true, default: () => <span data-testid="star" /> }))
+let mockNavidad = false
+jest.mock('@/features/seasonal/useChristmasThemeActive', () => ({ useChristmasThemeActive: () => mockNavidad }))
+
+beforeEach(() => {
+    mockNavidad = false
+})
 
 describe('HomeTopNav', () => {
     it('opens the profile through ONE labelled control', () => {
@@ -38,5 +44,26 @@ describe('HomeTopNav', () => {
         rerender(<HomeTopNav showRewards />)
         expect(screen.getByText('Rewards').closest('a')).toHaveAttribute('href', '/rewards')
         expect(container.querySelector('a[href="/badges"]')).not.toBeInTheDocument()
+    })
+
+    it('wears the santa hat on the Rewards chip only during the Navidad window', () => {
+        const { rerender } = renderWithIntl(<HomeTopNav showRewards />)
+        expect(screen.getByTestId('star')).toBeInTheDocument()
+        expect(screen.queryByTestId('home-rewards-hat')).not.toBeInTheDocument()
+
+        mockNavidad = true
+        rerender(<HomeTopNav showRewards />)
+        const hat = screen.getByTestId('home-rewards-hat')
+        // decorative: the chip's name stays "Rewards"
+        expect(hat).toHaveAttribute('alt', '')
+        expect(hat.closest('a')).toHaveAttribute('href', '/rewards')
+        expect(screen.queryByTestId('star')).not.toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Rewards' })).toBeInTheDocument()
+    })
+
+    it('shows no hat when the Rewards chip is off, even during the Navidad window', () => {
+        mockNavidad = true
+        renderWithIntl(<HomeTopNav showRewards={false} />)
+        expect(screen.queryByTestId('home-rewards-hat')).not.toBeInTheDocument()
     })
 })

@@ -1,5 +1,5 @@
 'use client'
-import { type FC } from 'react'
+import { type FC, type Ref } from 'react'
 import { useTranslations } from 'next-intl'
 import { twMerge } from '@/utils/tw'
 
@@ -10,6 +10,7 @@ interface Props {
     autoFocus?: boolean
     disabled?: boolean
     className?: string
+    ref?: Ref<HTMLInputElement>
 }
 
 /**
@@ -17,7 +18,7 @@ interface Props {
  * numeric input that accepts only digits and auto-trims to `length`. Tapping
  * the dots focuses the input so mobile keyboards open.
  */
-const PinInput: FC<Props> = ({ value, onChange, length = 4, autoFocus = true, disabled = false, className }) => {
+const PinInput: FC<Props> = ({ value, onChange, length = 4, autoFocus = true, disabled = false, className, ref }) => {
     const t = useTranslations('card.pin')
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -48,6 +49,7 @@ const PinInput: FC<Props> = ({ value, onChange, length = 4, autoFocus = true, di
                 )
             })}
             <input
+                ref={ref}
                 type="tel"
                 inputMode="numeric"
                 autoFocus={autoFocus}

@@ -12,6 +12,7 @@ import React from 'react'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import { BankFlowManager } from '../BankFlowManager.view'
 import { getCountryFromPath } from '@/utils/bridge.utils'
+import { addBankAccount } from '@/app/actions/users'
 
 // --- stateful ClaimBankFlow context: re-renders triggered by the component's
 // own useState calls read the latest values back
@@ -110,9 +111,12 @@ jest.mock('@/components/Kyc/KycReverificationPendingModal', () => ({
 jest.mock('@/components/Kyc/BridgeTosStep', () => ({ BridgeTosStep: () => null }))
 jest.mock('@/components/Claim/Link/views/Confirm.bank-claim.view', () => ({
     ConfirmBankClaimView: (props: any) => (
-        <button data-testid="confirm-claim" onClick={props.onConfirm}>
-            Confirm
-        </button>
+        <>
+            <p data-testid="confirm-owner">{props.fullName}</p>
+            <button data-testid="confirm-claim" onClick={props.onConfirm}>
+                Confirm
+            </button>
+        </>
     ),
 }))
 
@@ -152,7 +156,14 @@ jest.mock('@/utils/bridge-accounts.utils', () => ({
 jest.mock('@/utils/peanut-link.utils', () => ({ generateKeysFromString: jest.fn(), getParamsFromLink: jest.fn() }))
 jest.mock('@/utils/peanut-claim.utils', () => ({ getContractAddress: () => '0x0' }))
 jest.mock('@/utils/withdraw.utils', () => ({ getCountryCodeForWithdraw: (id: string) => id }))
-jest.mock('@/components/AddWithdraw/DynamicBankAccountForm', () => ({ DynamicBankAccountForm: () => null }))
+jest.mock('@/components/AddWithdraw/DynamicBankAccountForm', () => ({
+    DynamicBankAccountForm: (props: any) => (
+        <button
+            data-testid="submit-form"
+            onClick={() => props.onSuccess({}, { firstName: 'Ana', lastName: 'Perez' })}
+        />
+    ),
+}))
 jest.mock('@/components/Common/CountryListRouter', () => ({ CountryListRouter: () => null }))
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Invites/badge-campaign-context', () => ({ badgeCampaignForLegacyWire: () => undefined }))
@@ -252,6 +263,36 @@ test('unlock CTA after a saved Mexico account sends the NA intent, not LATAM', a
 
     expect(mockGateFor).toHaveBeenCalledWith('withdraw', { railId: 'bridge.spei_mx' })
     expect(mockHandleInitiateKyc.mock.calls[0].slice(0, 3)).toEqual(['NA', undefined, true])
+})
+
+// TASK-24177: a saved account can belong to a company, and the money goes to its owner.
+test.each([
+    ['its saved owner', 'Acme GmbH', 'Acme GmbH'],
+    ['the user when it was saved without an owner', '', 'Ana Perez'],
+])('the confirm screen of a saved account names %s', async (_, accountOwnerName, shown) => {
+    mockSavedAccounts = [clabeAccount({ countryCode: 'MEX', countryName: 'mexico', accountOwnerName })]
+    renderView()
+
+    await act(async () => {
+        fireEvent.click(screen.getByTestId('account-acc-mx'))
+    })
+
+    expect(screen.getByTestId('confirm-owner')).toHaveTextContent(shown)
+})
+
+test('typing the number of a saved company account in a claim confirms the company, not the typed name', async () => {
+    resetCtx({ flowStep: 'bank-details-form', selectedCountry: getCountryFromPath('mexico') })
+    // the API answers a re-add with the account as it was saved
+    ;(addBankAccount as jest.Mock).mockResolvedValue({
+        data: clabeAccount({ countryCode: 'MEX', countryName: 'mexico', accountOwnerName: 'Acme GmbH' }),
+    })
+    renderView()
+
+    await act(async () => {
+        fireEvent.click(screen.getByTestId('submit-form'))
+    })
+
+    expect(screen.getByTestId('confirm-owner')).toHaveTextContent('Acme GmbH')
 })
 
 // A rail still provisioning has nothing for the user to do; the unlock modal

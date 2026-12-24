@@ -241,6 +241,8 @@ const SENSITIVE_KEYS = new Set([
     'maidenname',
     'customerfirstname',
     'customerlastname',
+    'accountownername',
+    'businessname',
     'nombre',
     'apellido',
     // PII — address. NOTE: `address` alone is NOT here — onchain addresses

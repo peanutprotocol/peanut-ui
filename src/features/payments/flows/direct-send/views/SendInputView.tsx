@@ -19,7 +19,7 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import CooldownErrorText from '@/components/Global/RainCooldown/CooldownErrorText'
 import AmountInput from '@/components/Global/AmountInput'
 import UserCard from '@/components/User/UserCard'
-import BaseInput from '@/components/0_Bruddle/BaseInput'
+import NoteInput from '@/components/Global/NoteInput'
 import SupportCTA from '@/components/Global/SupportCTA'
 import { useDirectSendFlow } from '../useDirectSendFlow'
 import { useSafeBack } from '@/hooks/useSafeBack'
@@ -114,13 +114,12 @@ export function SendInputView() {
                 </div>
 
                 {/* message input */}
-                <BaseInput
+                <NoteInput
                     placeholder={tCommon('comment')}
                     value={attachment.message}
-                    maxLength={140}
-                    onChange={(e) =>
+                    onChange={(message) =>
                         setAttachment({
-                            message: e.target.value,
+                            message,
                             file: attachment.file,
                             fileUrl: attachment.fileUrl,
                         })

@@ -14,10 +14,12 @@
 
 import { startAuthentication } from '@simplewebauthn/browser'
 import { customDecoder, decodeApiResponse, openApiDecoder } from '@/utils/api-decode'
+import { apiErrorFromResponse } from '@/services/api-error'
 import { apiFetch } from '@/utils/api-fetch'
 import { getNativeRpId, isCapacitor } from '@/utils/capacitor'
 import { guardPasskeyCeremony, isCeremonyGuardError } from '@/utils/passkeyCeremony.utils'
 import { classifyPasskeyError } from '@/utils/webauthn.utils'
+import { captureSessionFence } from '@/utils/session-fence'
 import { withCeremonyPurpose } from '@/utils/webauthn-ceremony-telemetry'
 import { beginCeremonyTiming, startCeremonyPhase, type CeremonyTiming } from '@/utils/webauthn-ceremony-telemetry'
 import { clearCachedStepUpToken, getCachedStepUpToken, setCachedStepUpToken } from './step-up-cache'
@@ -46,8 +48,12 @@ function currentRpId(): string {
     return isCapacitor() ? getNativeRpId() : window.location.hostname.replace(/^www\./, '')
 }
 
-/** Drops the cached proof. Call on logout, or after a 401 from a gated route. */
+/** The one passkey prompt in progress. Every caller that needs a proof meanwhile waits for it. */
+let inFlight: { proof: Promise<string>; isCurrent: () => boolean } | null = null
+
+/** Ends the proof with its session (logout): the cached one, and one still being obtained. */
 export function clearStepUpToken(): void {
+    inFlight = null
     clearCachedStepUpToken()
 }
 
@@ -59,10 +65,28 @@ export function primeStepUpToken(token: string, expiresIn: number): void {
     setCachedStepUpToken(token, expiresIn)
 }
 
+/**
+ * The cached proof, or a new one. Concurrent callers share one passkey prompt
+ * and its outcome: a second prompt would fail while the first is open.
+ */
 export async function getStepUpToken(): Promise<string> {
-    const primed = getCachedStepUpToken()
-    if (primed) return primed
+    const cached = getCachedStepUpToken()
+    if (cached) return cached
+    if (inFlight?.isCurrent()) return inFlight.proof
 
+    const session = captureSessionFence()
+    const attempt: { proof: Promise<string>; isCurrent: () => boolean } = {
+        proof: Promise.resolve(''),
+        isCurrent: () => inFlight === attempt && session.current(),
+    }
+    inFlight = attempt
+    attempt.proof = obtainProof(attempt.isCurrent).finally(() => {
+        if (inFlight === attempt) inFlight = null
+    })
+    return attempt.proof
+}
+
+async function obtainProof(isCurrent: () => boolean): Promise<string> {
     // Step-up's API requests sit outside its credential guard; preserve that timeout boundary.
     let timing: CeremonyTiming | undefined
     try {
@@ -142,6 +166,8 @@ export async function getStepUpToken(): Promise<string> {
         if (!decodedVerify.ok) {
             throw new StepUpError('Could not confirm it is you.')
         }
+        // The person logged out or switched account meanwhile: this proof is not for the next one.
+        if (!isCurrent()) throw new StepUpError('Could not confirm it is you.')
         const { token, expiresIn } = decodedVerify.data
         setCachedStepUpToken(token, expiresIn)
         return token
@@ -161,4 +187,29 @@ export async function getStepUpToken(): Promise<string> {
 /** Adds the proof header, acquiring one if needed. */
 export async function withStepUpHeader(headers: Record<string, string>): Promise<Record<string, string>> {
     return { ...headers, [STEP_UP_HEADER]: await getStepUpToken() }
+}
+
+async function rejectsStepUpProof(response: Response): Promise<boolean> {
+    if (response.status !== 401) return false
+    // A clone, so the caller can still read the answer.
+    return (await apiErrorFromResponse(response.clone(), '')).code === 'STEP_UP_REQUIRED'
+}
+
+/**
+ * Sends a request with a step-up proof. If the API answers that the proof is
+ * no longer good, asks for the passkey again and sends the request once more.
+ * That 401 comes before the route does any work, so sending again is safe. A
+ * second refusal is returned as it is, and a cancelled prompt throws. Nothing is
+ * sent again once the session that started the request has ended.
+ */
+export async function requestWithStepUp(send: (proof: string) => Promise<Response>): Promise<Response> {
+    const session = captureSessionFence()
+    const proof = await getStepUpToken()
+    const response = await send(proof)
+    if (!(await rejectsStepUpProof(response)) || !session.current()) return response
+    // Another request may have replaced the proof already: keep that newer one.
+    if (getCachedStepUpToken() === proof) clearCachedStepUpToken()
+    const replacement = await getStepUpToken()
+    if (!session.current()) throw new StepUpError('Could not confirm it is you.')
+    return send(replacement)
 }

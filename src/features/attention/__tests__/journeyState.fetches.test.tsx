@@ -78,6 +78,7 @@ jest.mock('@/features/kill-switches/useKillSwitches', () => ({
 jest.mock('@/hooks/useNotifications', () => ({
     useNotifications: () => ({
         oneSignalInitialized: true,
+        pushStatusRead: true,
         isPermissionGranted: true,
         isPermissionDenied: false,
         isPushOptedIn: true,

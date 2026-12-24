@@ -37,7 +37,8 @@ interface FriendSheetProps {
 /**
  * one friend: header row opening the friend's profile, one dashed card of step rows with the same label
  * in every state (badges once earned, progress bar and helper on the active step, total only when all
- * rewards are ready), or the pre-season ineligible callout. eligible <$100 friends get Share $10 offer
+ * rewards are ready), or the pre-season ineligible callout. eligible <$100 friends on the first target get one
+ * sentence with both rewards, a progress bar and a Remind {handle} share
  */
 export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, onClose }: FriendSheetProps) {
     const t = useReferralOfferTranslations('referralRewards')
@@ -50,7 +51,7 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
     const spendEndDay = calendarDay(season?.spendEndDate ?? REFERRAL_V3_SPEND_END_DATE)
     const maxSpendUsd = season?.steps[season.steps.length - 1]?.spendUsd ?? 250
 
-    // one label per step in every state; a later step carries the plus the season sheet uses
+    // one label per step in every state; a later step shows the incremental amount
     const stepLabel = (spendUsd: number, rewardUsd: number) => {
         const later = (season?.steps.findIndex((step) => step.spendUsd === spendUsd) ?? -1) > 0
         const reward = compactMoney(rewardUsd)
@@ -73,7 +74,6 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                         avatarKey: friend.avatarKey,
                                     })}
                                     progress={friendRingProgress(friend, showMoney, offerStopped)}
-                                    activeLabel={null}
                                 />
                             }
                             title={friend.handle}
@@ -138,23 +138,22 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                 {model.nextStep &&
                                     (model.showShareOffer ? (
                                         <div
-                                            className="flex flex-col gap-2 py-4"
+                                            className="flex flex-col gap-4 py-4"
                                             data-testid="rewards-friend-next-step"
                                         >
-                                            <p className="text-label-l text-foreground-primary">
-                                                {t('friendFirstTargetTitle', {
-                                                    reward: compactMoney(model.nextStep.inviterRewardUsd),
-                                                })}
-                                            </p>
-                                            <p className="text-body-xs text-foreground-secondary">
-                                                {t('friendFirstTargetBody', {
+                                            {/* one sentence carries the whole first target, amounts in bold */}
+                                            <p className="text-body-m text-pretty text-foreground-primary">
+                                                {t.rich('friendFirstTargetBody', {
                                                     handle: friend.handle,
-                                                    friendReward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
                                                     spend: compactMoney(model.nextStep.spendUsd),
+                                                    friendReward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
+                                                    reward: compactMoney(model.nextStep.inviterRewardUsd),
+                                                    b: (chunks) => (
+                                                        <span className="text-body-m-semibold">{chunks}</span>
+                                                    ),
                                                 })}
                                             </p>
                                             <div
-                                                className="mt-1"
                                                 role="progressbar"
                                                 aria-label={t('friendNextProgress', {
                                                     percent: Math.round(model.nextStep.progress * 100),
@@ -244,9 +243,7 @@ export function FriendSheet({ friend, rewards, season, showMoney, offerStopped, 
                                     })
                                 }
                             >
-                                {t('shareFriendOfferCta', {
-                                    reward: compactMoney(REFERRAL_V3_FRIEND_REWARD_USD),
-                                })}
+                                {t('shareFriendOfferCta', { handle: friend.handle })}
                             </ShareButton>
                         )}
                     </div>

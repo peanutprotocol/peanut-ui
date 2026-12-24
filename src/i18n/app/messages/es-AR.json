@@ -154,7 +154,7 @@
                 "description": "Agregá tu nombre para que tus amigos te reconozcan cuando les pagués."
             },
             "friendOffer": {
-                "title": "Gastá {target} para recibir {reward} de vuelta"
+                "title": "Gastá {target} para recibir {reward}"
             }
         },
         "pendingTasks": {
@@ -1050,6 +1050,7 @@
                 "alreadyClaimed": "Este enlace ya se reclamó a una cuenta bancaria.",
                 "notClaimable": "Este enlace ya no se puede reclamar.",
                 "unsupported": "Este enlace no se puede reclamar a una cuenta bancaria. Reclamalo a una billetera.",
+                "amountNotPayable": "El monto de este enlace no se puede enviar a una cuenta bancaria. Reclamalo a una billetera.",
                 "linkInvalid": "No pudimos verificar este enlace. Abrilo de nuevo e intentalo otra vez.",
                 "inProgress": "Este enlace se está reclamando ahora mismo. Esperá un momento e intentalo otra vez.",
                 "accountLimit": "Se agregaron demasiadas cuentas bancarias para este enlace. Contactá a soporte para reclamarlo."
@@ -1418,7 +1419,7 @@
             "doubleCheckSenderName": "Remitente: usá una cuenta bancaria a tu propio nombre (si el nombre no coincide, la transferencia rebota)",
             "doubleCheckRecipientName": "Destinatario: escribí el nombre exactamente como se muestra arriba",
             "etaAch": "Suele llegar en 1 día hábil, a veces hasta 3.",
-            "etaSepa": "Suele llegar en 1 día hábil.",
+            "etaSepa": "Suele llegar el mismo día hábil, máximo dos.",
             "etaSpei": "Suele llegar en minutos.",
             "etaFps": "Suele llegar en minutos."
         },
@@ -1469,6 +1470,9 @@
         "bankForm": {
             "heading": "Ingresá los datos bancarios",
             "accountOwnerNameFull": "Ingresá nombre y apellido",
+            "companyNameShort": "Usá al menos {min} caracteres, por ejemplo con Inc. o LLC.",
+            "companyNameLong": "Usá {max} caracteres o menos. Abreviá las palabras largas.",
+            "companySavedOtherName": "Esta cuenta está guardada como {name}. Usá ese nombre o contactá a soporte.",
             "state": "Seleccioná el estado",
             "countryPlaceholder": "Seleccioná el país",
             "accountNumberCo": "El número de cuenta debe tener entre 5 y 20 dígitos",
@@ -1524,7 +1528,7 @@
         "payResidence": "Los pagos con Pix aún no están disponibles donde vivís.",
         "unavailable": "Pix no está disponible en este momento. Intentá de nuevo pronto.",
         "setup": {
-            "notAvailable": "No se pudo configurar Pix. Contactá a soporte.",
+            "notAvailable": "No se pudo configurar Pix.",
             "slowDescription": "Nuestro socio de pagos todavía no respondió. Intentá de nuevo o escribile a soporte si sigue pasando."
         },
         "deposit": {
@@ -1534,7 +1538,7 @@
             "codeValidFor": "Código válido por {time}"
         },
         "withdraw": {
-            "stuck": "Este retiro no se completó. Contactá a soporte.",
+            "stuck": "Este retiro no se completó.",
             "notACode": "Ingresá una clave Pix, no un código Pix.",
             "lookupFailed": "No pudimos revisar esta clave. Intentá de nuevo.",
             "quoteMoved": "La cotización cambió. Revisá los nuevos montos y confirmá de nuevo.",
@@ -1556,8 +1560,8 @@
             "depositOrderExpired": "La orden de depósito venció"
         },
         "pendingLinkDeviceNote": "Usá el dispositivo donde lo creaste para cancelar o volver a compartir este enlace.",
-        "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar el siguiente y escribile a soporte si te vuelve a pasar.",
-        "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Enviala de nuevo con el nombre exacto de los datos bancarios.",
+        "returnedReasonTooManyRecent": "Llegaron demasiados depósitos en poco tiempo. Esperá antes de enviar más. Escribile a soporte si te vuelve a pasar.",
+        "returnedReasonNameMismatch": "El nombre de la transferencia no coincidía con esta cuenta. Usá el nombre exacto de los datos bancarios.",
         "awaitingTransferNote": "Enviá la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, tocá Más acciones y luego Cancelar depósito.",
         "actions": {
             "inviteFriends": "Invitá amigos y ganá más recompensas",
@@ -2145,7 +2149,7 @@
             "manteca_action_incomplete": "Tu cuenta bancaria todavía no está lista. Completá la breve verificación para depositar y retirar pesos por transferencia.",
             "manteca_action_expired": "La configuración de tu cuenta bancaria venció. Completá la breve verificación para habilitar depósitos y retiros locales.",
             "manteca_action_correction_required": "Corregí la información para verificar tu cuenta bancaria.",
-            "tax_id_unresolved": "No pudimos leer el número de identificación fiscal que necesitan los depósitos y retiros locales. Podés verificarte de nuevo para proporcionarlo. Los pagos con QR no se ven afectados.",
+            "tax_id_unresolved": "No pudimos leer el número de identificación fiscal que necesitan los depósitos y retiros locales. Podés verificarte de nuevo para proporcionarlo. Los pagos con QR pueden pausarse durante la revisión.",
             "uk_resident_blocked": "Por regulaciones del Reino Unido, las transferencias bancarias no están disponibles para residentes del Reino Unido. Tus fondos están seguros: podés retirarlos como cripto en cualquier momento.",
             "residence_bank_restricted": "Las transferencias bancarias no están disponibles para residentes de tu país. Tus fondos están seguros: podés retirarlos como cripto en cualquier momento.",
             "identity_region_restricted": "Nuestro proveedor de verificación no acepta documentos emitidos en tu país. Volver a subirlos no va a cambiar el resultado.",
@@ -2230,7 +2234,7 @@
             "shareSheetTitle": "Compartir enlace de invitación",
             "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
             "descriptionOffer": "Invitá a un amigo. Cuando gaste USD {spend}, ganás USD {inviterReward}.",
-            "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR."
+            "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} en tus primeros USD {spend} gastados con la Peanut Card o QR."
         },
         "confirmInviteModal": {
             "description": "Registrate para recibir el dinero en Peanut o seguí con el método que elegiste.",
@@ -2292,6 +2296,9 @@
         },
         "offlineScreen": {
             "description": "No se detectó conexión a internet. Revisá la configuración de tu red e intentalo de nuevo."
+        },
+        "backendErrorScreen": {
+            "slowDescription": "Revisá tu conexión a internet e intentalo de nuevo."
         },
         "peanutActionCard": {
             "requestTitle": "Pedí dinero",
@@ -2390,6 +2397,9 @@
         "providerRejected": "Nuestro socio de pagos no pudo aceptar esta operación para tu cuenta. No se movió plata. Contactá a soporte.",
         "mantecaFundOriginRequired": "Este monto requiere comprobante de origen de fondos. Probá con un monto menor o contactá a soporte para aumentar tu límite.",
         "bankAccountNotUsable": "Esta cuenta bancaria ya no se puede usar. Agregala de nuevo.",
+        "bankPayoutAmountRefused": "Los bancos no pueden recibir este monto. Probá con otro de dos decimales como máximo.",
+        "bankPayoutAccountRefused": "Estos datos bancarios fueron rechazados. Revisalos y agregá la cuenta de nuevo, o contactá a soporte.",
+        "bankPayoutRefused": "Esta transferencia bancaria fue rechazada. No se movió plata. Revisá los datos o contactá a soporte.",
         "belowMinBridgeAmount": "Este monto está por debajo del mínimo para esta red. Probá con un monto mayor o con otra red.",
         "cardRateLimited": "Demasiadas solicitudes con la tarjeta. Esperá un momento e intentalo de nuevo.",
         "linkTransactionHashFetch": "No pudimos cargar la transacción de este enlace. Actualizá la página e intentalo de nuevo.",
@@ -2473,7 +2483,9 @@
         },
         "opened": {
             "heading": "Cuenta en {currency} lista",
-            "body": "Tus propios datos bancarios, listos para tu próximo pago.",
+            "body": "Consultá cómo hacer la transferencia y quién puede enviar dinero a esta cuenta.",
+            "sepa": "Copiá el IBAN, abrí la app de tu banco y probá con una transferencia SEPA de {amount}.",
+            "ach": "Abrí los datos bancarios y probá enviar {amount} por ACH desde la app de tu banco.",
             "cta": "Ver datos bancarios"
         },
         "list": {
@@ -2645,21 +2657,21 @@
         "offerNoneHeading": "Invitá a tus amigos",
         "iosCopy": {
             "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora.",
-            "seasonFriendGets": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
-            "emptyOffer": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
-            "emptyInvitedOffer": "{inviter} te invitó. Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+            "howStep3Body": "Usá tu saldo en los {months, plural, one {# mes} other {# meses}} posteriores a su activación.",
+            "friendFirstTargetBody": "Mirá el progreso de {handle}.",
+            "seasonFirstStep": "Tu amigo y vos pueden usar Peanut juntos."
         },
-        "seasonRowBody": "Invitá hasta el {day}",
-        "seasonSheetBody": "Invitá amigos hasta el {day}.",
-        "emptyOffer": "Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
-        "emptyInvitedOffer": "{inviter} te invitó. Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
-        "chainYou": "vos",
+        "seasonSheetBody": "Invitá hasta el {day}.",
         "nextSeasonBody": "Próximamente",
-        "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}.",
-        "shareFriendOfferText": "¡Hola! No te olvides de que recibís {reward} de vuelta en tus primeros {spend} gastados con tu Peanut Card o QR hasta el {day}.",
-        "friendOfferInvitedBy": "Invitación de {inviter} · gastá con tarjeta o QR hasta el {day}",
-        "friendFirstTargetTitle": "Ganá {reward}",
-        "friendOfferTitle": "Gastá {target} para recibir {reward} de vuelta"
+        "howStep3Body": "Tenés {months, plural, one {# mes} other {# meses}} para usar las recompensas por invitaciones desde que están listas.",
+        "shareFriendOfferText": "¡Hola! Si cumplís los requisitos, gastá {spend} con tu Peanut Card o QR hasta el {day} para recibir {reward}.",
+        "seasonFirstStep": "Tu amigo recibe <b>{friendReward}</b> y vos recibís <b>{reward}</b>.",
+        "seasonMore": "Recibís <b>{reward}</b> más.",
+        "seasonBase": "Recibís <b>{reward}</b>.",
+        "youGet": "Recibís",
+        "friendFirstTargetBody": "Cuando {handle} gaste <b>{spend}</b>, recibe <b>{friendReward}</b> y vos recibís <b>{reward}</b>.",
+        "noInvitesBody": "Tus amigos aparecerán acá cuando se registren.",
+        "circleProgressHelp": "El aro rosa indica cuánto le falta a tu amigo para alcanzar su siguiente meta de gasto. Tocá su nombre para ver la meta y cuánto podés ganar."
     },
     "verification": {
         "drawers": {
