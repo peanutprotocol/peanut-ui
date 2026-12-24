@@ -74,6 +74,7 @@ import { PaymentInfoRow } from '@/components/Payment/PaymentInfoRow'
 import { useModalsContext } from '@/context/ModalsContext'
 import BaseSelect from '@/components/0_Bruddle/BaseSelect'
 import { SoundPlayer } from '@/components/Global/SoundPlayer'
+import { SuccessHaptic } from '@/components/Global/SuccessHaptic'
 import { useQueryClient } from '@tanstack/react-query'
 import { captureNetworkTriagedFailure, isNetworkLayerFailure } from '@/utils/network-triage'
 import { criticalFlowTags } from '@/utils/sentry-critical-flow'
@@ -1496,6 +1497,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         return (
             <div className="flex min-h-inherit flex-col gap-8">
                 <SoundPlayer sound="success" />
+                <SuccessHaptic />
                 <NavHeader title={tNav(isFromSendFlow ? 'send' : 'withdraw')} />
                 <div className="my-auto space-y-4 flex h-full flex-col justify-center">
                     <Card className="flex flex-row items-center gap-3 p-4">

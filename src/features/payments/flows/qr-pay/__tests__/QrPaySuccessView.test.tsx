@@ -132,3 +132,13 @@ test('See receipt opens the receipt built for this payment', () => {
     fireEvent.click(seeReceipt)
     expect(mockOpenTransactionDetails).toHaveBeenCalledWith(receipt)
 })
+
+// the success screen owns the success buzz for both QR rails, next to its sound
+test('the success screen buzzes the success pattern exactly once', () => {
+    const vibrate = jest.fn()
+    Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true })
+    const { rerender } = renderWithIntl(<QrPaySuccessView />)
+    rerender(<QrPaySuccessView />)
+    expect(vibrate).toHaveBeenCalledTimes(1)
+    expect(vibrate).toHaveBeenCalledWith([15, 60, 25])
+})

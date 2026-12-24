@@ -22,7 +22,7 @@ import * as _consts from '../../Claim.consts'
 import CreateAccountButton from '@/components/Global/CreateAccountButton'
 import PeanutMascot from '@/components/Global/PeanutMascot'
 import CenteredStatusCard from '@/components/Global/EmptyStates/CenteredStatusCard'
-import { useAppHaptic } from '@/hooks/useAppHaptic'
+import { notifyHaptic } from '@/utils/haptics'
 import { useAppReviewNudge } from '@/hooks/useAppReviewNudge'
 import { useTranslations } from 'next-intl'
 import { Callout } from '@/components/0_Bruddle/Callout'
@@ -58,7 +58,6 @@ export const SuccessClaimLinkView = ({
     const leaveToHome = useReturnTo('/home')
     const queryClient = useQueryClient()
     const { offrampDetails, claimType, bankDetails, regionalMethodType } = useClaimBankFlow()
-    const { triggerHaptic } = useAppHaptic()
     const params = useSearchParams()
     const campaignTag = badgeCampaignForLegacyWire(params)
     const senderDisplay = useRecipientDisplay({
@@ -219,8 +218,8 @@ export const SuccessClaimLinkView = ({
         // success feedback belongs to a confirmed claim, not to arriving here —
         // the optimistic path mounts this view before the broadcast is known
         if (!isClaimed) return
-        triggerHaptic()
-    }, [isClaimed, triggerHaptic])
+        notifyHaptic('success')
+    }, [isClaimed])
 
     // same gate as the haptic: a confirmed claim, never the optimistic mount
     useAppReviewNudge(authUser?.user.userId, 'money_received', isClaimed && !claimFailure)

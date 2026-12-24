@@ -62,7 +62,6 @@ jest.mock('@/hooks/useTokenChainIcons', () => ({
 
 jest.mock('@/hooks/usePointsConfetti', () => ({ usePointsConfetti: () => undefined }))
 jest.mock('@/hooks/useAppReviewNudge', () => ({ useAppReviewNudge: () => undefined }))
-jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: jest.fn() }) }))
 jest.mock('@/utils/demo', () => ({ isDemoMode: () => false }))
 jest.mock('@/utils/demo-transactions', () => ({ recordDemoTransaction: jest.fn() }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
