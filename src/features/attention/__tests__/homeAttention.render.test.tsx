@@ -129,7 +129,7 @@ const state = (patch: Partial<JourneyState> = {}): JourneyState => ({
 async function mount() {
     const view = renderWithIntl(
         <AttentionProvider>
-            <HomeAttention />
+            <HomeAttention isUserConfirmed />
         </AttentionProvider>
     )
     await act(async () => {})
@@ -206,6 +206,47 @@ describe('Phase 8: HomeAttention frame and summary', () => {
         await mount()
         expect(screen.getByTestId('zone-invite')).toBeInTheDocument()
         expect(screen.queryByTestId('todo-summary')).not.toBeInTheDocument()
+    })
+})
+
+describe('l5-f4: the zone waits for /users/me before showing a status', () => {
+    const shownZone = () =>
+        (posthog.capture as jest.Mock).mock.calls.filter(
+            ([event, props]) => event === ANALYTICS_EVENTS.ATTENTION_SHOWN && props?.surface === 'zone'
+        )
+
+    test('a skeleton of the same size covers the card from the saved profile, then the card shows', async () => {
+        ;(posthog.capture as jest.Mock).mockClear()
+        const view = renderWithIntl(
+            <AttentionProvider>
+                <HomeAttention isUserConfirmed={false} />
+            </AttentionProvider>
+        )
+        await act(async () => {})
+        const frame = screen.getByTestId('home-attention')
+        expect(frame.querySelector('[aria-busy="true"]')).not.toBeNull()
+        expect(within(frame).getByTestId('home-attention-skeleton')).toHaveClass('absolute', 'inset-0')
+        const covered = within(frame).getByTestId('home-attention-covered')
+        expect(covered).toHaveClass('invisible')
+        expect(covered).toHaveAttribute('inert')
+        // the card is laid out under the skeleton (that gives the size) but is not reachable
+        expect(within(covered).getByTestId('zone-checklist')).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: /Continue checklist/ })).not.toBeInTheDocument()
+        expect(shownZone()).toHaveLength(0)
+
+        const card = within(covered).getByTestId('zone-checklist')
+        view.rerender(
+            <AttentionProvider>
+                <HomeAttention isUserConfirmed />
+            </AttentionProvider>
+        )
+        await act(async () => {})
+        expect(screen.queryByTestId('home-attention-skeleton')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('home-attention-covered')).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: /Continue checklist/ })).toBeInTheDocument()
+        // same node: the card did not remount when the cover lifted
+        expect(screen.getByTestId('zone-checklist')).toBe(card)
+        expect(shownZone()).toEqual([[ANALYTICS_EVENTS.ATTENTION_SHOWN, expect.objectContaining({ ask: 'checklist' })]])
     })
 })
 

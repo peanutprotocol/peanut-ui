@@ -97,6 +97,11 @@ interface AuthContextType {
         }
     }) => Promise<AccountSetupOutcome>
     isFetchingUser: boolean
+    /**
+     * `/users/me` has answered since the app opened. Until then `user` may be the
+     * profile saved on the device (queryPersistence), up to 24 h old.
+     */
+    isUserConfirmed: boolean
     userFetchError: Error | null
     logoutUser: (options?: { skipBackendCall?: boolean; allDevices?: boolean }) => Promise<void>
     isLoggingOut: boolean
@@ -126,6 +131,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const {
         data: user,
         isLoading: isFetchingUser,
+        isFetchedAfterMount: isUserConfirmed,
         refetch: fetchUser,
         error: userFetchError,
     } = useUserQuery(!appLocked)
@@ -595,6 +601,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 hydrateLoginSession,
                 addAccount,
                 isFetchingUser,
+                isUserConfirmed,
                 userFetchError: userFetchError ?? null,
                 logoutUser,
                 isLoggingOut,

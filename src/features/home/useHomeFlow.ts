@@ -24,7 +24,7 @@ export function useHomeFlow() {
         isSpendableBalanceReady,
         retryBalance,
     } = useWallet()
-    const { user, isFetchingUser, fetchUser } = useAuth()
+    const { user, isFetchingUser, isUserConfirmed, fetchUser } = useAuth()
     const { isActivated, onboarding, isOnboardingComplete } = useActivationStatus()
     const { identityVerified: isIdentityVerified } = useVerification()
     const { resetFlow: resetClaimBankFlow } = useClaimBankFlow()
@@ -69,6 +69,7 @@ export function useHomeFlow() {
     return {
         address,
         isPageLoading,
+        isUserConfirmed,
         username,
         isActivated,
         onboarding,
