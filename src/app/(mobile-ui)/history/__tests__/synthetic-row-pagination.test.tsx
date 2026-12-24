@@ -10,6 +10,7 @@ type Page = { entries: Array<{ uuid: string; timestamp: string; type: string }>;
 let mockPages: Page[] = []
 let mockHasNextPage = false
 let mockIsFetchingNextPage = false
+let mockIsLoading = false
 let mockUser: unknown = null
 const mockLoaderRef = { current: null as HTMLDivElement | null }
 // stable data per pages array, like the query cache, so memo deps are exercised
@@ -43,7 +44,7 @@ jest.mock('@/hooks/useTransactionHistory', () => ({
         hasNextPage: mockHasNextPage,
         fetchNextPage: jest.fn(),
         isFetchingNextPage: mockIsFetchingNextPage,
-        isLoading: false,
+        isLoading: mockIsLoading,
         isError: false,
         error: null,
     }),
@@ -135,6 +136,7 @@ describe('HistoryPage badge and kyc rows during pagination', () => {
         mockPages = []
         mockHasNextPage = false
         mockIsFetchingNextPage = false
+        mockIsLoading = false
         mockVerificationRows = []
         setUser({
             badges: [
@@ -143,6 +145,16 @@ describe('HistoryPage badge and kyc rows during pagination', () => {
             ],
             kycAt: '2024-01-15T00:00:00.000Z',
         })
+    })
+
+    it('draws the first load as 3 date groups, each a label over its own list, as the loaded list does', () => {
+        mockIsLoading = true
+        render(<HistoryPage />)
+        const groups = screen.getAllByRole('status')
+        expect(groups).toHaveLength(3)
+        // each skeleton row is one ListItem: count them by their leading avatar placeholder
+        const rowsPerGroup = groups.map((g) => g.querySelectorAll('.size-8').length)
+        expect(rowsPerGroup).toEqual([2, 3, 3])
     })
 
     it('holds old rows back until the pages around them load, then places them between transactions', () => {

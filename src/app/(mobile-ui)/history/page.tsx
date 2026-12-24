@@ -42,6 +42,8 @@ import { isVerificationActivityEntry, mergeVerificationRows } from '@/features/h
 
 /** The date group of an entry without a time: it has no header, and it sits below every dated group. */
 const NO_TIME_GROUP = 'no-time'
+// rows per date group in the first-load skeleton
+const HISTORY_SKELETON_GROUPS = [2, 3, 3]
 
 /**
  * the oldest timestamp history is known to be loaded through while more pages
@@ -264,9 +266,14 @@ const HistoryPage = () => {
             <PageStack>
                 <NavHeader title={t('title')} />
                 <div className="w-full">
-                    {/* the first date group header, then its rows */}
-                    <Skeleton className="mb-2 h-4 w-20" />
-                    <SkeletonList count={8} body trailing />
+                    {/* date groups as the loaded list draws them: a label 8px above each group, 8px more
+                        above every later group. the real split varies; groups land closer than one block */}
+                    {HISTORY_SKELETON_GROUPS.map((count, index) => (
+                        <React.Fragment key={index}>
+                            <Skeleton className={twMerge('mb-2 h-4 w-20', index > 0 && 'mt-2')} />
+                            <SkeletonList count={count} body trailing />
+                        </React.Fragment>
+                    ))}
                 </div>
             </PageStack>
         )
