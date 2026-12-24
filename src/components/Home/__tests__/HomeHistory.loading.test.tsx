@@ -51,4 +51,9 @@ describe('Home Activity while history loads', () => {
         expect(link.parentElement).toHaveClass('space-y-3')
         expect(screen.getByRole('status').children).toHaveLength(1 + 5)
     })
+
+    it('draws nothing for a user whose empty activity is hidden', () => {
+        const { container } = renderHome({ hideEmptyState: true })
+        expect(container).toBeEmptyDOMElement()
+    })
 })

@@ -323,6 +323,8 @@ const HomeHistory = ({
 
     // show loading state
     if (isLoading) {
+        // a pre-activation user usually has no activity: 5 rows that then vanish would shrink the page
+        if (hideEmptyState && isViewingOwnHistory) return null
         // the loaded header and spacing, so the rows do not drop when data lands; the link works before it does
         return (
             <div
