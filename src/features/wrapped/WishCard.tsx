@@ -12,8 +12,8 @@ export function WishCard({ wish, face, souvenir }: WishDesign) {
         <>
             <h2 className="-rotate-6">{t('hello')}</h2>
             <div className={styles.portrait}>
-                <Image src={STAR} alt="" className={styles.spark} unoptimized />
-                <Image src={STAR} alt="" className={styles.spark} unoptimized />
+                <Image src={STAR} alt="" className={styles.spark} loading="eager" unoptimized />
+                <Image src={STAR} alt="" className={styles.spark} loading="eager" unoptimized />
                 <Decal src={wish ? wishArt[wish] : souvenir} className={styles.hero} />
                 <Decal src={face} className={styles.wishFace} />
                 {wish && souvenir !== wishArt[wish] && <Decal src={souvenir} className={styles.souvenir} />}

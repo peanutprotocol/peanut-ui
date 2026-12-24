@@ -48,6 +48,7 @@ test('a new member can catch a wish, see the share preview and replay without th
     await expect(preview.getByText('More tacos. Fewer meetings.')).toBeVisible()
     await expect(preview.locator('[data-sticker="/residence-stickers/mx-taco.webp"]')).toBeVisible()
     await expect(preview.locator('[data-sticker="/wrapped/new.webp"]')).toBeVisible()
+    await expect(button(page, 'Save image')).toBeEnabled({ timeout: 15_000 })
     await button(page, 'Back').click()
     await button(page, 'Replay').click()
     await unwrap(page)
