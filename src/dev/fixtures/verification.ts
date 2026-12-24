@@ -293,11 +293,12 @@ const screen = (about: string, state: State): Fixture => ({
 
 /** A standing account that worked and was closed: its details stay readable, and it reads Closed. */
 const closedUsdAccount = { ...usdAccount, status: 'revoked' } satisfies DepositAccount
+const closedEurAccount = { ...eurAccount, status: 'revoked' } satisfies DepositAccount
 
 export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
     'verification-accounts-closed': fixture(
         'accounts',
-        'A held USD account that was closed reads Closed, with Contact support; EUR is not set up.',
+        'A held USD account that was closed reads Closed: the line says so, then Contact support and Add money with crypto; EUR is not set up.',
         { residence: 'DE', bank: { USD: ON }, held: [closedUsdAccount] }
     ),
     'verification-accounts-pix-paused': fixture(
@@ -307,7 +308,7 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
     ),
     'verification-accounts-all-working': fixture(
         'accounts',
-        'Mock "Everything works": USD and EUR held (2 of 2), GBP, MXN and COP in the same list with Contact support, ARS and the Pix key send Available.',
+        'Mock "Everything works": USD and EUR held (2 of 2), GBP, MXN and COP in the same list, each row opening the limit drawer, ARS and the Pix key send Available.',
         {
             residence: 'AR',
             local: ON,
@@ -328,8 +329,33 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
     ),
     'verification-accounts-not-approved': fixture(
         'accounts',
-        'Mock "A provider said no": USD and EUR not approved, each with Contact support, and the other ways to add money.',
+        'Mock "A provider said no": USD and EUR not approved: one line says why, then Contact support and Add money with crypto.',
         { residence: 'DE', bank: { USD: REFUSED, EUR: REFUSED } }
+    ),
+    'verification-accounts-one-refused': fixture(
+        'accounts',
+        'USD works and EUR was not approved: Contact support is the only button.',
+        { residence: 'DE', bank: { USD: ON, EUR: REFUSED }, held: [usdAccount] }
+    ),
+    'verification-accounts-refused-and-step': fixture(
+        'accounts',
+        'USD not approved and EUR asks for a proof of address: the step leads, Contact support follows.',
+        { residence: 'DE', bank: { USD: REFUSED, EUR: ADDRESS } }
+    ),
+    'verification-accounts-refused-and-review': fixture(
+        'accounts',
+        'USD not approved while EUR is under review: the reason names USD, then the review line.',
+        { residence: 'DE', bank: { USD: REFUSED, EUR: IN_REVIEW } }
+    ),
+    'verification-accounts-refused-and-closed': fixture(
+        'accounts',
+        'USD closed and EUR not approved: one line each, by currency.',
+        { residence: 'DE', bank: { USD: ON, EUR: REFUSED }, held: [closedUsdAccount] }
+    ),
+    'verification-accounts-one-closed': fixture(
+        'accounts',
+        'USD works and EUR was closed: Contact support is the only button.',
+        { residence: 'DE', bank: { USD: ON, EUR: ON }, held: [usdAccount, closedEurAccount] }
     ),
     'verification-accounts-address-needed': fixture(
         'accounts',
@@ -430,7 +456,7 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
     ),
     'verification-account-refused': fixture(
         'account',
-        'Mock "A provider said no", the USD drawer: other ways to add money and Contact support.',
+        'Mock "A provider said no", the USD drawer: Contact support, then Add money with crypto.',
         { residence: 'DE', bank: { USD: REFUSED, EUR: REFUSED } },
         'USD'
     ),

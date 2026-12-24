@@ -26,13 +26,14 @@ let mockResidence: string[]
 let mockPixPaused: boolean
 let mockArsRefused: boolean
 let mockPixRefused: boolean
+let mockIsLoading: boolean
 jest.mock('../useAddMoneyReadiness', () => ({
     useAddMoneyReadiness: () => ({
         pickerMethods: mockPickerMethods,
         pixPaused: mockPixPaused,
         arsRefused: mockArsRefused,
         pixRefused: mockPixRefused,
-        isLoading: false,
+        isLoading: mockIsLoading,
         residenceIso2s: mockResidence,
         rows: mockRows,
     }),
@@ -67,6 +68,7 @@ beforeEach(() => {
     mockPixPaused = false
     mockArsRefused = false
     mockPixRefused = false
+    mockIsLoading = false
 })
 
 const render = (returnTo = '/add-money', bankReturnTo?: string | null) =>
@@ -370,4 +372,55 @@ it('keeps a failed Pix row visible before bank as Not approved (never Getting re
     expect(row('pix').textContent).not.toContain('Getting ready')
     fireEvent.click(row('pix'))
     await waitFor(() => expect(lastDrawer()).toEqual(['account', 'BRL']))
+})
+
+// TASK-26181: on the page after the ID check a route that works comes before a refused bank
+describe('refusedBankLast', () => {
+    const REFUSED: BankRowState = { kind: 'status', word: 'not_approved' }
+    const list = (refusedBankLast: boolean) => (
+        <NuqsTestingAdapter>
+            <AddMoneyMethodList returnTo="/verified" refusedBankLast={refusedBankLast} />
+        </NuqsTestingAdapter>
+    )
+    const order = () =>
+        screen.getAllByTestId(/^add-money-method-/).map((node) => node.dataset.testid!.replace('add-money-method-', ''))
+
+    it('puts a refused bank row last, with the same title and subtitle', () => {
+        mockPickerMethods = ['bank', 'pix', 'crypto']
+        mockRows = { ...mockRows, bank: REFUSED }
+        renderWithIntl(list(true))
+        expect(order()).toEqual(['pix', 'crypto', 'bank'])
+        expect(row('bank').textContent).toBe(`${BANK}Not approved`)
+    })
+
+    it('keeps the order everywhere else, and for a bank row that is not refused', () => {
+        mockRows = { ...mockRows, bank: REFUSED }
+        const other = renderWithIntl(list(false))
+        expect(order()).toEqual(['ars', 'bank', 'crypto'])
+        other.unmount()
+        mockRows = { ...mockRows, bank: { kind: 'status', word: 'under_review' } }
+        renderWithIntl(list(true))
+        expect(order()).toEqual(['ars', 'bank', 'crypto'])
+    })
+
+    it.each([
+        ['a refusal that arrives later', { kind: 'status', word: 'getting_ready' }, REFUSED, ['ars', 'bank', 'crypto']],
+        ['a refusal that is lifted', REFUSED, { kind: 'works' }, ['ars', 'crypto', 'bank']],
+    ] as [string, BankRowState, BankRowState, string[]][])('%s moves no row', (_case, first, then, expected) => {
+        mockRows = { ...mockRows, bank: first }
+        const view = renderWithIntl(list(true))
+        expect(order()).toEqual(expected)
+        mockRows = { ...mockRows, bank: then }
+        view.rerender(list(true))
+        expect(order()).toEqual(expected)
+    })
+
+    it('waits for the first loaded rows before it sets the order', () => {
+        mockIsLoading = true
+        const view = renderWithIntl(list(true))
+        mockIsLoading = false
+        mockRows = { ...mockRows, bank: REFUSED }
+        view.rerender(list(true))
+        expect(order()).toEqual(['ars', 'crypto', 'bank'])
+    })
 })

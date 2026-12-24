@@ -318,6 +318,7 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
                                 returnTo={rowsReturnTo}
                                 identityVerified
                                 testIdPrefix="verified-method"
+                                refusedBankLast
                                 onSelect={(method) => {
                                     control('add_money', method)
                                     trackAddMoney(ANALYTICS_EVENTS.VERIFIED_PAGE_METHOD_TAPPED, {

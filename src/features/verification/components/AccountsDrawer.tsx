@@ -16,14 +16,22 @@ import type { MantecaLimitIncreaseGeo } from '@/services/manteca-limit-increase'
 import type { ProviderId } from '@/types/provider.types'
 import { useTranslations } from 'next-intl'
 import { useState, type ReactNode } from 'react'
-import type { AccountLink, AccountRow, AccountsDrawerModel } from '../accountsDrawerModel'
+import {
+    accountsDrawerButtons,
+    type AccountLink,
+    type AccountRow,
+    type AccountsDrawerButton,
+    type AccountsDrawerModel,
+    type SupportLine,
+} from '../accountsDrawerModel'
 import { AccountLimitDrawer } from './AccountLimitDrawer'
 import { ProvidersLimitsDrawer } from './ProvidersLimitsDrawer'
 
 /**
  * The Accounts drawer (TASK-25133, spec 5.1): "My bank accounts" (every bank currency, held or not)
  * and the transfers. Each row is a name and one pill; a link beside it
- * names the one thing to do. Providers and limits sit behind one link. It opens straight on
+ * names the one thing to do. Support is never on a row: it is a button under the list, with the reason
+ * (TASK-26181). Providers and limits sit behind one link. It opens straight on
  * "My bank accounts": no title row, group pill or subtitle of its own (Aleks, 29 Nov 2026), so
  * its name is for screen readers only.
  */
@@ -36,6 +44,7 @@ export function AccountsDrawer({
     onOtherWays,
     workingRoute,
     onContactSupport,
+    onSupportCase,
     mantecaHelp,
     onRequestHigherLimit,
     onLateWait,
@@ -45,12 +54,15 @@ export function AccountsDrawer({
     onClose: () => void
     model: AccountsDrawerModel
     providers: { accounts: ProviderId; transfers: ProviderId[] }
-    /** a row's link: set up, the step, support, a held account's details, or a paused rail's drawer */
+    /** a row's link: set up, the step, a held account's details, or a paused rail's drawer */
     onLink: (link: Exclude<AccountLink, 'ask-support'>, row: AccountRow) => void
     onOtherWays: () => void
     /** the one add-money route that works for this user now (crypto deposit, or enabled local rail) */
     workingRoute?: { kind: WorkingRouteKind; onOpen: () => void }
+    /** the limit drawer's button: more accounts */
     onContactSupport: () => void
+    /** the drawer's own button: the refused and closed accounts (`model.supportCase`) */
+    onSupportCase: () => void
     /** added to Manteca's info drawer in "Providers and limits" */
     mantecaHelp?: { providerId: ProviderId | null; content: ReactNode; hasAction: boolean; onSheetChange?: () => void }
     onRequestHigherLimit?: (geo: MantecaLimitIncreaseGeo) => void
@@ -70,8 +82,11 @@ export function AccountsDrawer({
     // the bank wording and the deletion note are about a bank account in review, not a transfer (ARS, BRL)
     const bankUnderReview = model.mine.some((row) => row.word === 'under_review')
     const reviewLine = bankUnderReview ? t('bankReviewing') : t('reviewing')
-    const workingRouteLeads = model.otherWays && !model.hasWorkingBank && !!workingRoute
-    const showsSharedStepCta = !workingRouteLeads && !!model.sharedStep
+    const buttons = accountsDrawerButtons(model, !!workingRoute)
+    const showsRoute = buttons.primary === 'route' || buttons.secondary === 'route'
+    // the step on the button is not repeated on its rows
+    const stepOnButton = (row: AccountRow) =>
+        buttons.primary === 'step' && row.link === 'step' && (!model.otherSteps || row === model.sharedStep)
 
     const linkLabel = (row: AccountRow) => {
         switch (row.link) {
@@ -83,9 +98,6 @@ export function AccountsDrawer({
                 if (row.postalStep) return tRoot('depositAccounts.postalCorrection.title')
                 if (row.actionSummary) return tAction(row.actionSummary)
                 return t('stepCta')
-            case 'support':
-            case 'ask-support':
-                return tCommon('contactSupport')
             default:
                 return null
         }
@@ -99,30 +111,40 @@ export function AccountsDrawer({
             </span>
         </span>
     )
-    const pillAndLink = (row: AccountRow, hideStepLink = false) => (
-        <span className="flex flex-wrap items-center justify-end gap-2">
-            <StatusPill word={row.word} />
-            {row.link && row.link !== 'details' && row.link !== 'paused' && !(hideStepLink && row.link === 'step') && (
-                <LinkButton
-                    data-testid={`verification-account-link-${row.currency}`}
-                    onClick={() => (row.link === 'ask-support' ? setNested('limit') : onLink(row.link!, row))}
-                >
-                    {linkLabel(row)}
-                </LinkButton>
-            )}
-        </span>
-    )
+    const pillAndLink = (row: AccountRow) => {
+        const { link } = row
+        const showsLink = link === 'set-up' || link === 'hub' || (link === 'step' && !stepOnButton(row))
+        return (
+            <span className="flex flex-wrap items-center justify-end gap-2">
+                <StatusPill word={row.word} />
+                {showsLink && (
+                    <LinkButton
+                        data-testid={`verification-account-link-${row.currency}`}
+                        onClick={() => onLink(link, row)}
+                    >
+                        {linkLabel(row)}
+                    </LinkButton>
+                )}
+            </span>
+        )
+    }
     // a held account that takes money: the whole row opens its bank details, as a held account does on the
-    // limit drawer (ui#4358). A paused row opens the paused drawer the same way.
+    // limit drawer (ui#4358). A paused row opens the paused drawer the same way, and a row at the limit the "?".
     const accountRow = (row: AccountRow) => {
-        const rowLink = row.link === 'details' || row.link === 'paused' ? row.link : undefined
+        const { link } = row
+        const onRowTap =
+            link === 'details' || link === 'paused'
+                ? () => onLink(link, row)
+                : link === 'ask-support'
+                  ? () => setNested('limit')
+                  : undefined
         return (
             <DataRow
                 key={row.corridor}
                 label={name(row.corridor, t('accountName', { currency: row.currency }))}
-                value={pillAndLink(row, showsSharedStepCta)}
-                onClick={rowLink ? () => onLink(rowLink, row) : undefined}
-                trailing={rowLink ? <Icon name="chevron-right" size={20} /> : undefined}
+                value={pillAndLink(row)}
+                onClick={onRowTap}
+                trailing={onRowTap ? <Icon name="chevron-right" size={20} /> : undefined}
             />
         )
     }
@@ -135,8 +157,9 @@ export function AccountsDrawer({
         </Section>
     )
 
-    // with the working route as the button, "Nothing to do for now." would contradict it
-    const wait = (sentence: string) => (workingRouteLeads ? sentence : `${sentence} ${t('nothingToDo')}`)
+    // with the working route or support as the button, "Nothing to do for now." would contradict it
+    const wait = (sentence: string) =>
+        buttons.primary === 'route' || model.supportCase ? sentence : `${sentence} ${t('nothingToDo')}`
     // A review can take days, and people deleted their account to retry it (Dec 19 China wave)
     const reviewDeleteNote = tRoot('depositAccounts.gate.reviewDeleteNote')
     const waitMessage = model.lateWait
@@ -148,6 +171,41 @@ export function AccountsDrawer({
           : allRows.some((row) => row.word === 'getting_ready')
             ? wait(t('settingUp'))
             : null
+
+    const supportLines = model.supportCase?.lines ?? []
+    // "this account" is unclear next to another reason, or next to a line about an account that waits
+    const namesAccounts = supportLines.length > 1 || (supportLines.length > 0 && (!!waitMessage || model.lateWait))
+    const supportLine = ({ kind, reasonKey, currencies }: SupportLine) => {
+        const count = currencies.length
+        const line = reasonKey
+            ? tRoot(reasonKey as never)
+            : kind === 'closed'
+              ? t('closedBody', { count })
+              : t(count > 1 ? 'refusedManyBody' : 'refusedBody')
+        return namesAccounts ? `${currencies.join(', ')}: ${line}` : line
+    }
+
+    const button = (action: AccountsDrawerButton, variant: 'primary' | 'secondary') => {
+        const content = {
+            support: { label: tCommon('contactSupport'), onClick: onSupportCase, testId: 'verification-support-cta' },
+            step: {
+                label: model.sharedStep && linkLabel(model.sharedStep),
+                onClick: () => onLink('step', model.sharedStep!),
+                testId: 'verification-shared-step-cta',
+            },
+            route: {
+                label: workingRoute && tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind }),
+                onClick: workingRoute?.onOpen,
+                testId: 'verification-working-route-cta',
+            },
+            'got-it': { label: tCommon('gotIt'), onClick: onClose, testId: undefined },
+        }[action]
+        return (
+            <Button variant={variant} className="w-full" onClick={content.onClick} data-testid={content.testId}>
+                {content.label}
+            </Button>
+        )
+    }
 
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -201,6 +259,16 @@ export function AccountsDrawer({
                             ),
                         ])}
 
+                    {supportLines.length > 0 && (
+                        <div
+                            className="flex flex-col gap-1 text-body-m text-foreground-primary"
+                            data-testid="verification-accounts-reason"
+                        >
+                            {supportLines.map((line) => (
+                                <p key={line.currencies[0]}>{supportLine(line)}</p>
+                            ))}
+                        </div>
+                    )}
                     {model.lateWait && (
                         <p className="text-body-m text-foreground-primary">
                             {isUnderReview
@@ -222,10 +290,10 @@ export function AccountsDrawer({
                             {waitMessage}
                         </p>
                     )}
-                    {!workingRouteLeads &&
+                    {buttons.primary === 'step' &&
+                        !model.supportCase &&
                         !waitMessage &&
                         !model.lateWait &&
-                        model.sharedStep &&
                         model.sharedStepMultiple && (
                             <p
                                 className="text-body-m text-foreground-secondary"
@@ -235,45 +303,26 @@ export function AccountsDrawer({
                             </p>
                         )}
                     <div className="flex flex-col items-start gap-1">
-                        {model.lateWait && (
+                        {model.lateWait && !model.supportCase && (
                             <LinkButton onClick={onLateWait}>{tRoot('verification.late.messageUs')}</LinkButton>
                         )}
-                        {model.otherWays && (model.hasWorkingBank || !workingRoute) && (
+                        {model.otherWays && !showsRoute && (
                             <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>
                         )}
                         <LinkButton data-testid="verification-providers-link" onClick={() => setNested('providers')}>
                             {t('providersAndLimits')}
                         </LinkButton>
                     </div>
-                    {workingRouteLeads && workingRoute ? (
-                        <Button
-                            variant="primary"
-                            className="w-full"
-                            onClick={workingRoute.onOpen}
-                            data-testid="verification-working-route-cta"
-                        >
-                            {tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind })}
-                        </Button>
-                    ) : model.sharedStep ? (
-                        <>
-                            <Button
-                                variant="primary"
-                                className="w-full"
-                                onClick={() => onLink('step', model.sharedStep!)}
-                                data-testid="verification-shared-step-cta"
-                            >
-                                {linkLabel(model.sharedStep)}
-                            </Button>
-                            <div className="mt-2 flex justify-center">
-                                <LinkButton onClick={onClose} data-testid="verification-accounts-not-now">
-                                    {t('notNow')}
-                                </LinkButton>
-                            </div>
-                        </>
-                    ) : (
-                        <Button variant="primary" className="w-full" onClick={onClose}>
-                            {tCommon('gotIt')}
-                        </Button>
+                    <div className="flex flex-col gap-3">
+                        {button(buttons.primary, 'primary')}
+                        {buttons.secondary && button(buttons.secondary, 'secondary')}
+                    </div>
+                    {buttons.primary === 'step' && !buttons.secondary && (
+                        <div className="mt-2 flex justify-center">
+                            <LinkButton onClick={onClose} data-testid="verification-accounts-not-now">
+                                {t('notNow')}
+                            </LinkButton>
+                        </div>
                     )}
                 </div>
                 <AccountLimitDrawer

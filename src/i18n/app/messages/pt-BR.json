@@ -5864,6 +5864,8 @@
             "stepBody": "Precisamos de mais uma etapa para abrir esta conta.",
             "stepCta": "Continuar",
             "refusedBody": "Nosso provedor não aprovou esta conta.",
+            "refusedManyBody": "Nosso provedor não aprovou estas contas.",
+            "closedBody": "{count, plural, one {Esta conta foi encerrada.} other {Estas contas foram encerradas.}}",
             "qrBody": "Pague um QR do Mercado Pago na Argentina ou um QR Pix no Brasil.",
             "cardBody": "Pague em lojas e online com o cartão.",
             "cardReviewing": "O emissor do cartão está analisando a solicitação. Nada a fazer por enquanto.",

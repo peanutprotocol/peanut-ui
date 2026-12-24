@@ -5864,6 +5864,8 @@
             "stepBody": "还需要一步才能开通此账户。",
             "stepCta": "继续",
             "refusedBody": "我们的服务商未批准此账户。",
+            "refusedManyBody": "我们的服务商未批准这些账户。",
+            "closedBody": "{count, plural, other {此账户已关闭。}}",
             "qrBody": "在阿根廷支付 Mercado Pago 二维码，或在巴西支付 Pix 二维码。",
             "cardBody": "用卡在商店和线上支付。",
             "cardReviewing": "发卡机构正在审核请求。暂时无需操作。",
