@@ -258,7 +258,10 @@ function ScanRegionOverlay({
                                 />
                             ))}
                         </ul>
-                        <div className={`flex gap-2 ${isShortViewport ? 'mt-3' : 'mt-4'}`}>
+                        <div
+                            data-testid="qr-scanner-actions"
+                            className={`flex gap-2 whitespace-nowrap ${isShortViewport ? 'mt-3' : 'mt-4'}`}
+                        >
                             <PasteButton onPaste={onPaste} copiedKind={copiedKind} disabled={isDecodingImage} />
                             <UploadImageButton onClick={onUploadImage} loading={isDecodingImage} />
                         </div>
@@ -276,7 +279,7 @@ function ScanRegionOverlay({
                     className="pointer-events-none fixed inset-x-0 z-50 flex flex-col items-center"
                     style={{ bottom: QR_DRAWER_PEEK_PX + QR_DRAWER_PASTE_GAP_PX }}
                 >
-                    <div className="pointer-events-auto flex gap-2">
+                    <div data-testid="qr-scanner-actions" className="pointer-events-auto flex gap-2 whitespace-nowrap">
                         <PasteButton onPaste={onPaste} copiedKind={copiedKind} disabled={isDecodingImage} />
                         <UploadImageButton onClick={onUploadImage} loading={isDecodingImage} />
                     </div>
@@ -494,7 +497,7 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
                 />
             ) : error ? (
                 <ErrorView message={error} onClose={close} onRetry={retryCamera}>
-                    <div className="mt-4 flex justify-center gap-2">
+                    <div className="mt-4 flex justify-center gap-2 whitespace-nowrap">
                         <PasteButton onPaste={handlePaste} copiedKind={copiedKind} disabled={isDecodingImage} />
                         <UploadImageButton onClick={openImagePicker} loading={isDecodingImage} />
                     </div>
