@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import * as Sentry from '@/utils/sentry-lazy'
 import {
     POSTER_FILE_NAME,
@@ -18,11 +18,12 @@ const PROBE_FILE = () => new File([], POSTER_FILE_NAME, { type: 'image/png' })
 
 // Pre-render on every edit so the share sheet opens within the tap's user activation.
 export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string, title: string) {
-    const [poster, setPoster] = useState<File | null>(null)
+    const [attempt, setAttempt] = useState(0)
+    const [poster, setPoster] = useState<{ file: File; key: string; run: number; attempt: number } | null>(null)
+    const current = poster?.key === key && poster.attempt === attempt ? poster : null
     const [status, setStatus] = useState<WrappedExportStatus>('idle')
     const [rendering, setRendering] = useState(true)
     const [delivering, setDelivering] = useState(false)
-    const [attempt, setAttempt] = useState(0)
     const [support, setSupport] = useState({ canShare: false, canSave: false })
     const deliveringRef = useRef(false)
     // Ignore results from earlier edits.
@@ -35,7 +36,8 @@ export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string
         }
     }, [])
 
-    useEffect(() => {
+    // Invalidate the previous callback in the same commit, before the next tap.
+    useLayoutEffect(() => {
         const run = ++generation.current
         const isCurrent = () => mounted.current && generation.current === run
         setPoster(null)
@@ -46,7 +48,7 @@ export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string
         rendered
             .then((blob) => {
                 if (!isCurrent()) return
-                setPoster(new File([blob], POSTER_FILE_NAME, { type: 'image/png' }))
+                setPoster({ file: new File([blob], POSTER_FILE_NAME, { type: 'image/png' }), key, run, attempt })
                 setStatus('ready')
             })
             .catch(() => {
@@ -65,18 +67,18 @@ export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string
     }, [ref, key, attempt])
 
     useEffect(() => {
-        setSupport({ canShare: canSharePoster(poster ?? PROBE_FILE()), canSave: canSavePoster() })
-    }, [poster])
+        setSupport({ canShare: canSharePoster(current?.file ?? PROBE_FILE()), canSave: canSavePoster() })
+    }, [current])
 
     const deliver = (step: 'share' | 'save', send: (file: File) => Promise<DeliveryOutcome>) => {
-        if (!poster || deliveringRef.current) return
+        if (!current || current.run !== generation.current || deliveringRef.current) return
         deliveringRef.current = true
         setDelivering(true)
         const run = generation.current
         const isCurrent = () => mounted.current && generation.current === run
         let sending: Promise<DeliveryOutcome>
         try {
-            sending = send(poster)
+            sending = send(current.file)
         } catch (error) {
             sending = Promise.reject(error)
         }
@@ -104,8 +106,8 @@ export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string
     }, [])
 
     return {
-        busy: rendering || delivering,
-        status,
+        busy: rendering || delivering || (!!poster && !current),
+        status: poster && !current ? 'idle' : status,
         canShare: support.canShare,
         canSave: support.canSave,
         share: () => deliver('share', (file) => sharePoster(file, title)),

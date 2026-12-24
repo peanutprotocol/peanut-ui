@@ -47,6 +47,24 @@ it('groups activity by UTC Monday and stamps only purchases, once per country pe
     ])
 })
 
+it.each(['PAYMENT_PROCESSED', 'payment_processed'])(
+    'counts a settled Bridge deposit (%s) with an ARS purchase',
+    (state) => {
+        const deposit = row('ONRAMP', {
+            userRole: 'RECIPIENT',
+            status: state as HistoryEntry['status'],
+            extraData: { bridgeFlow: 'ONRAMP' },
+            currency: { code: 'USD', amount: '10' },
+        })
+        const pesos = row('QR_PAY', { currency: { code: 'ARS', amount: '1200' } })
+        expect(forMember(deposit, pesos)).toMatchObject({
+            total: 2,
+            bankIn: 1,
+            weeks: [{ countries: ['AR'], dual: true }],
+        })
+    }
+)
+
 it('requires explicit fiat amounts in the same week, excluding holds and USD display values', () => {
     const display = { code: 'USD', amount: '12' }
     const pesos = row('ONRAMP', { userRole: 'RECIPIENT', currency: { code: 'ARS', amount: '15000' } })
