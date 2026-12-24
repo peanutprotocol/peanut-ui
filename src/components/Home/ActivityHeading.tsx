@@ -1,18 +1,17 @@
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
-import Image from 'next/image'
+import type { ReactNode } from 'react'
 import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { Icon } from '@/components/Global/Icons/Icon'
 
-export function ActivityHeading({ showWrapped }: { showWrapped: boolean }) {
+export function ActivityHeading({ action }: { action?: ReactNode }) {
     const t = useTranslations('home.history')
-    const wrapped = useTranslations('wrapped')
     const { triggerHaptic } = useAppHaptic()
     return (
         <div className="relative flex items-center gap-1">
             <Link
                 href="/history"
-                className="flex min-h-11 items-center after:absolute after:inset-0"
+                className="flex min-h-11 items-center after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-[3px] focus-visible:after:outline-action-focus focus-visible:after:outline-solid"
                 onClick={() => triggerHaptic()}
             >
                 <h2 className="text-heading-card text-foreground-primary">{t('activity')}</h2>
@@ -20,24 +19,7 @@ export function ActivityHeading({ showWrapped }: { showWrapped: boolean }) {
                     <Icon name="chevron-right" size={20} className="text-foreground-primary" />
                 </span>
             </Link>
-            {showWrapped && (
-                <Link
-                    href="/home/wrapped"
-                    prefetch={false}
-                    aria-label={wrapped('entry')}
-                    onClick={() => triggerHaptic()}
-                    className="relative flex size-11 shrink-0 items-center justify-center"
-                >
-                    <Image
-                        src="/wrapped/gift.webp"
-                        alt=""
-                        width={32}
-                        height={32}
-                        unoptimized
-                        className="-rotate-6 motion-safe:animate-[perkShakeWeak_850ms_ease-in-out_600ms_1]"
-                    />
-                </Link>
-            )}
+            {action}
         </div>
     )
 }

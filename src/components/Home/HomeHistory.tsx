@@ -55,13 +55,13 @@ const HomeHistory = ({
     username,
     hideTxnAmount = false,
     hideEmptyState = false,
-    showWrapped = false,
+    activityAction,
 }: {
     username?: string
     hideTxnAmount?: boolean
     /** when true, hides the "No activity yet" empty state (pre-activation users) but still shows history if exists */
     hideEmptyState?: boolean
-    showWrapped?: boolean
+    activityAction?: React.ReactNode
 }) => {
     const t = useTranslations('home.history')
     const { user } = useAuth()
@@ -366,8 +366,8 @@ const HomeHistory = ({
     if (!isLoading && !combinedEntries.length && !hasSourceEntries) {
         return (
             <Section className="mx-auto mt-6 w-full gap-3 md:max-w-2xl">
-                {isViewingOwnHistory && showWrapped ? (
-                    <ActivityHeading showWrapped />
+                {isViewingOwnHistory && activityAction ? (
+                    <ActivityHeading action={activityAction} />
                 ) : (
                     <h2 className="text-heading-card text-foreground-primary">{t('activity')}</h2>
                 )}
@@ -435,7 +435,7 @@ const HomeHistory = ({
             {!isViewingOwnHistory ? (
                 <h2 className="text-heading-card text-foreground-primary">{t('latestTransactions')}</h2>
             ) : (
-                <ActivityHeading showWrapped={showWrapped} />
+                <ActivityHeading action={activityAction} />
             )}
             {/* container for the transaction cards */}
             <div className="h-full w-full">

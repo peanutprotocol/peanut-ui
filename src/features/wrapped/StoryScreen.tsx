@@ -7,7 +7,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { WishPicker } from './WishPicker'
-import { WishCard } from './WishCard'
+import { WishScreen } from './WishScreen'
 import { Gift } from './Gift'
 import { YEAR_START, YEAR_END, type WrappedFacts } from './facts'
 import { collect, duration, identity, isMoment, roles, story, wishArt, type Role, type Scene } from './story'
@@ -185,7 +185,8 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                 />
             )
         if (book) return <Album items={earned} facts={facts} />
-        if (scene === 'gift') return <Gift onOpen={start} onPop={pop} range={short ? undefined : t('range', range)} />
+        if (scene === 'gift')
+            return <Gift onOpen={start} onPop={pop} heading={t(short ? 'forYou' : 'cover')} range={t('range', range)} />
         if (scene === 'wish')
             return (
                 <WishPicker
@@ -195,7 +196,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                     }}
                 />
             )
-        if (scene === 'hello') return <WishCard {...wishDesign} />
+        if (scene === 'hello') return <WishScreen {...wishDesign} />
         if (scene === 'role')
             return (
                 <Roles

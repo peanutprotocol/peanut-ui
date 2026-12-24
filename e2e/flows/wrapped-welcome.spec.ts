@@ -61,7 +61,10 @@ test('a new member can catch a wish, see the share preview and replay without th
 })
 
 test('the first payment sticker stays on the poster even if the game is skipped', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'))
     await open(page, 'wrapped-first-payment')
+    await expect(page.getByRole('heading', { name: 'For you' })).toBeVisible({ timeout: 45_000 })
+    await expect(page.getByText('Jan 1 – Dec 24 UTC')).toBeVisible()
     await unwrap(page)
     await expect(page.getByText('Argentina · December')).toBeVisible()
     await button(page, 'Next').click()

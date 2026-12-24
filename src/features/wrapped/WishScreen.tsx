@@ -6,7 +6,7 @@ import { wishArt, type WishDesign } from './story'
 import styles from './wrapped.module.css'
 
 // The story and its shared PNG use exactly the same stickers and wish.
-export function WishCard({ wish, face, souvenir }: WishDesign) {
+export function WishScreen({ wish, face, souvenir }: WishDesign) {
     const t = useTranslations('wrapped')
     return (
         <>

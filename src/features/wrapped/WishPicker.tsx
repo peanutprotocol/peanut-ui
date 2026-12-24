@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl'
+import { Button } from '@/components/0_Bruddle/Button'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { Decal } from './Artwork'
 import { wishes, wishArt, type Wish } from './story'
@@ -11,11 +12,11 @@ export function WishPicker({ choose }: { choose: (wish: Wish) => void }) {
             <h2>{t('wish')}</h2>
             <div className={styles.wishes}>
                 {wishes.map((wish) => (
-                    <button key={wish} onClick={() => choose(wish)}>
+                    <Button variant="secondary" key={wish} onClick={() => choose(wish)}>
                         <Decal src={wishArt[wish]} />
                         <span>{t(wish)}</span>
                         <Icon name="chevron-right" size={20} />
-                    </button>
+                    </Button>
                 ))}
             </div>
             <p>{t('pickWish')}</p>

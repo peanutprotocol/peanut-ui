@@ -8,7 +8,17 @@ import { getShakeClass } from '@/utils/perk.utils'
 import { Decal } from './Artwork'
 import styles from './wrapped.module.css'
 
-export function Gift({ onOpen, range, onPop }: { onOpen: () => void; range?: string; onPop: () => void }) {
+export function Gift({
+    onOpen,
+    heading,
+    range,
+    onPop,
+}: {
+    onOpen: () => void
+    heading: string
+    range: string
+    onPop: () => void
+}) {
     const t = useTranslations('wrapped')
     const [opened, setOpened] = useState(false)
     const pop = useCallback(() => {
@@ -61,7 +71,7 @@ export function Gift({ onOpen, range, onPop }: { onOpen: () => void; range?: str
     }
     return (
         <>
-            <h1 className="-rotate-5 text-heading-xl">{t(range ? 'cover' : 'forYou')}</h1>
+            <h1 className="-rotate-5 text-heading-xl">{heading}</h1>
             <button
                 {...press}
                 className={styles.gift}
@@ -76,7 +86,7 @@ export function Gift({ onOpen, range, onPop }: { onOpen: () => void; range?: str
                     {!opened && <span className={styles.fragile}>{t('fragile')}</span>}
                 </span>
             </button>
-            {range && <p>{range}</p>}
+            <p>{range}</p>
             <Button {...press} size="large" disableHaptics className={press.className + ' px-2'}>
                 {label}
                 <span

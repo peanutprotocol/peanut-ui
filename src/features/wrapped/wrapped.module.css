@@ -874,23 +874,14 @@
     width: 100%;
 }
 .wishes button {
-    display: flex;
-    align-items: center;
+    height: auto;
+    min-height: 44px;
     gap: 4cqw;
     padding: 1cqw 5cqw 1cqw 3cqw;
-    min-height: 44px;
-    background: var(--color-background-default);
-    border: 1px solid var(--color-border-default);
-    border-radius: 999px;
-    box-shadow: 4px 4px var(--color-border-default);
     font-weight: 850;
     font-size: 6cqw;
     line-height: 1.08;
     text-align: left;
-}
-.wishes button:active {
-    translate: 4px 4px;
-    box-shadow: none;
 }
 .wishes span {
     flex: 1;
