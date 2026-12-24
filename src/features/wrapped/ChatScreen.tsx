@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Decal } from './Artwork'
@@ -30,10 +30,12 @@ export function Roles({ choose }: { choose: (role: Role) => void }) {
 }
 
 export function Awards({
+    trophyRef,
     question,
     setQuestion,
     show,
 }: {
+    trophyRef: Ref<HTMLButtonElement>
     question: Role
     setQuestion: (role: Role) => void
     show: (role: Role) => void
@@ -52,7 +54,7 @@ export function Awards({
                     aria-label={t('another')}
                     onClick={() => setQuestion(roles[(roles.indexOf(question) + 1) % roles.length])}
                 />
-                <Button variant="secondary" onClick={() => show(question)}>
+                <Button ref={trophyRef} variant="secondary" onClick={() => show(question)}>
                     {t('trophy')}
                 </Button>
             </div>

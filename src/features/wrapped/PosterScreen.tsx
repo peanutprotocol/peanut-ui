@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { useWrappedExport } from './useWrappedExport'
@@ -35,13 +35,24 @@ export function PosterScreen({
 }: PreviewProps) {
     const t = useTranslations('wrapped')
     const locale = useLocale()
+    const preview = useRef<HTMLElement>(null)
+    useEffect(() => {
+        preview.current?.focus({ preventScroll: true })
+    }, [])
     const ref = useRef<HTMLDivElement>(null)
     const [quiz, setQuiz] = useState(false)
     const key = JSON.stringify({ card, countries, design, question, bananas, tone, locale, quiz })
     const file = useWrappedExport(ref, key, t('year'))
     const ready = file.status === 'ready' || file.status === 'saved'
     return (
-        <section className={styles.preview + ' ph-no-capture'} data-private data-sentry-mask aria-label={t('preview')}>
+        <section
+            ref={preview}
+            tabIndex={-1}
+            className={styles.preview + ' ph-no-capture'}
+            data-private
+            data-sentry-mask
+            aria-label={t('preview')}
+        >
             <div className={styles.poster} ref={ref} data-tone={tone}>
                 <Mark />
                 {card === 'stamps' ? (

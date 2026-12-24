@@ -10,7 +10,7 @@ import styles from './wrapped.module.css'
 export function Bananas({ count }: { count: number }) {
     const t = useTranslations('wrapped')
     return (
-        <div>
+        <div className={styles.bunch}>
             <div className={styles.bananas}>
                 {Array.from({ length: Math.min(count, 12) }, (_, i) => (
                     <Decal src="/wrapped/banana.webp" key={i} />
@@ -99,7 +99,12 @@ export function HighlightsScreen({
                 <p>{t('quizLine')}</p>
                 <div className={styles.tools}>
                     {countryOptions(facts.countries.length).map((n) => (
-                        <Button key={n} variant="secondary" onClick={() => advance(n === facts.countries.length)}>
+                        <Button
+                            key={n}
+                            shape="square"
+                            variant="secondary"
+                            onClick={() => advance(n === facts.countries.length)}
+                        >
                             {n}
                         </Button>
                     ))}

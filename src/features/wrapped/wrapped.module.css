@@ -231,9 +231,23 @@
 .stamps div {
     width: 28%;
 }
-.bananas {
-    margin-bottom: 18px;
-    max-height: 32dvh;
+.bunch {
+    width: 100%;
+    display: grid;
+    gap: 4cqw;
+    justify-items: center;
+}
+.scene .bunch strong {
+    font-size: 8cqw;
+}
+.bunch .bananas {
+    max-height: none;
+    overflow: visible;
+}
+.bananas:has(img:nth-child(2):last-child) img,
+.bananas:has(img:nth-child(3):last-child) img {
+    width: 30%;
+    height: 19cqw;
 }
 .bananas img {
     width: 20%;
@@ -525,6 +539,10 @@
     flex: none;
     padding-bottom: 4px;
 }
+.tools :global(.lucide),
+.top :global(.lucide) {
+    fill: none;
+}
 .tools :global(.btn-square) {
     padding: 0;
 }
@@ -640,9 +658,6 @@
 }
 .bananas img:only-child {
     height: 25cqw;
-}
-.poster .bananas {
-    max-height: none;
 }
 .poster .bananas img {
     height: 16cqw;

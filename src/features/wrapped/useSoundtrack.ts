@@ -18,11 +18,12 @@ export function useSoundtrack(scene: Scene, playing: boolean) {
     const context = useRef<AudioContext | null>(null)
     const buffer = useRef<AudioBuffer | null>(null)
     const [ready, setReady] = useState(false)
-    const unlock = useCallback(() => {
+    const loading = useRef(false)
+    const load = useCallback(() => {
         if (!window.AudioContext) return
-        if (!context.current) {
-            const ctx = new AudioContext()
-            context.current = ctx
+        const ctx = (context.current ??= new AudioContext())
+        if (!buffer.current && !loading.current) {
+            loading.current = true
             void fetch('/wrapped/bounce.mp3')
                 .then((response) => response.arrayBuffer())
                 .then((bytes) => ctx.decodeAudioData(bytes))
@@ -34,9 +35,15 @@ export function useSoundtrack(scene: Scene, playing: boolean) {
                 .catch(() => {
                     if (context.current === ctx) setMuted(true)
                 })
+                .finally(() => {
+                    if (context.current === ctx) loading.current = false
+                })
         }
-        if (context.current.state === 'suspended') void context.current.resume().catch(() => setMuted(true))
+        if (ctx.state === 'suspended') void ctx.resume().catch(() => setMuted(true))
     }, [])
+    const unlock = () => {
+        if (!muted) load()
+    }
     const play = useCallback(
         (cue: keyof typeof cues) => {
             const ctx = context.current
@@ -62,23 +69,24 @@ export function useSoundtrack(scene: Scene, playing: boolean) {
         return play('bed')
     }, [ready, playing, play])
     useEffect(() => {
-        if (scene === 'gift' || !ready) return
-        if (scene === 'printing') {
-            if (!playing) return
-            let count = 0
-            const ticker = setInterval(() => {
-                play('print')
-                if (++count === 10) clearInterval(ticker)
-            }, 170)
-            return () => clearInterval(ticker)
-        }
+        if (scene !== 'printing' || !ready || !playing || muted) return
+        let count = 0
+        const ticker = setInterval(() => {
+            play('print')
+            if (++count === 10) clearInterval(ticker)
+        }, 170)
+        return () => clearInterval(ticker)
+    }, [scene, ready, play, playing, muted])
+    useEffect(() => {
+        if (scene === 'gift' || scene === 'printing' || !ready) return
         return play(scene === 'stamps' ? 'stamp' : scene === 'final' ? 'chime' : 'flip')
-    }, [scene, ready, play, playing])
+    }, [scene, ready, play])
     useEffect(
         () => () => {
             void context.current?.close()
             context.current = null
             buffer.current = null
+            loading.current = false
         },
         []
     )
@@ -87,7 +95,7 @@ export function useSoundtrack(scene: Scene, playing: boolean) {
         unlock,
         play,
         toggle: () => {
-            if (muted) unlock()
+            if (muted) load()
             setMuted(!muted)
         },
     }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useReducer, useState } from 'react'
+import { Fragment, useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import posthog from 'posthog-js'
 import { Button } from '@/components/0_Bruddle/Button'
@@ -57,6 +57,16 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         tilted: false,
     }
     const preview = panel === 'preview'
+    const shareButton = useRef<HTMLButtonElement>(null)
+    const trophyButton = useRef<HTMLButtonElement>(null)
+    const lastPreview = useRef<Card | undefined>(undefined)
+    useEffect(() => {
+        if (lastPreview.current && !state.card) {
+            const trigger = scene === 'awards' && lastPreview.current !== 'question' ? trophyButton : shareButton
+            trigger.current?.focus({ preventScroll: true })
+        }
+        lastPreview.current = state.card
+    }, [scene, state.card])
     const final = scene === 'final'
     const tone = tones[((final ? 3 : index) + color) % tones.length]
     const paint = () => setColor((c) => c + 1)
@@ -210,7 +220,8 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                     avatar={() => dispatch({ type: 'open', panel: 'avatar' })}
                 />
             )
-        if (scene === 'awards') return <Awards question={question} setQuestion={setQuestion} show={show} />
+        if (scene === 'awards')
+            return <Awards trophyRef={trophyButton} question={question} setQuestion={setQuestion} show={show} />
         return <HighlightsScreen scene={scene} facts={facts} advance={next} guessed={guessed} />
     }
     return (
@@ -220,6 +231,8 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
             data-sentry-mask
             data-tone={tone}
             aria-label={t('year')}
+            // Receipt pulls and sticker drags belong to the story, not the document's pull-to-refresh.
+            onTouchStart={(event) => event.stopPropagation()}
             onPointerDownCapture={sound.unlock}
             onKeyDownCapture={sound.unlock}
         >
@@ -268,14 +281,8 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                     </>
                 )}
             </div>
-            <div
-                key={panel + scene}
-                className={styles.scene}
-                data-playing={running}
-                data-scene={manual ? panel : scene}
-                aria-live="polite"
-            >
-                {main()}
+            <div className={styles.scene} data-playing={running} data-scene={manual ? panel : scene} aria-live="polite">
+                <Fragment key={panel + scene}>{main()}</Fragment>
             </div>
             {manual ? (
                 <Button onClick={close}>{t('back')}</Button>
@@ -292,7 +299,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                         </Button>
                         {scene === 'awards' ? (
                             <>
-                                <Button icon="share" onClick={() => show('question')}>
+                                <Button ref={shareButton} icon="share" onClick={() => show('question')}>
                                     {t('prompt')}
                                 </Button>
                                 <Button
@@ -303,29 +310,31 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                                     onClick={() => go('gift')}
                                 />
                             </>
-                        ) : share ? (
-                            <>
-                                <Button
-                                    key={scene}
-                                    className={styles.pop}
-                                    icon="share"
-                                    size="large"
-                                    onClick={() => show(share)}
-                                >
-                                    {t('share')}
-                                </Button>
-                                <Button
-                                    variant="secondary"
-                                    onClick={() => next()}
-                                    aria-label={t(final ? 'awards' : 'next')}
-                                    shape="square"
-                                    icon={final ? 'trophy' : 'chevron-right'}
-                                />
-                            </>
                         ) : (
-                            <Button disabled={state.holding} onClick={() => next()}>
-                                {t(stepLabel)}
-                            </Button>
+                            <>
+                                {share && (
+                                    <Button
+                                        ref={shareButton}
+                                        key={scene}
+                                        className={styles.pop}
+                                        icon="share"
+                                        size="large"
+                                        onClick={() => show(share)}
+                                    >
+                                        {t('share')}
+                                    </Button>
+                                )}
+                                <Button
+                                    disabled={state.holding}
+                                    variant={share ? 'secondary' : 'primary'}
+                                    onClick={() => next()}
+                                    aria-label={share ? t(final ? 'awards' : 'next') : undefined}
+                                    shape={share ? 'square' : 'default'}
+                                    icon={share ? (final ? 'trophy' : 'chevron-right') : undefined}
+                                >
+                                    {!share && t(stepLabel)}
+                                </Button>
+                            </>
                         )}
                     </div>
                 )

@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { ArrowDown } from 'lucide-react'
 import { Decal } from './Artwork'
@@ -14,14 +15,19 @@ export function ReceiptScreen({
     advance: () => void
 }) {
     const t = useTranslations('wrapped')
+    const pulled = useRef(false)
     if (scene === 'receipt')
         return (
             <>
                 <h2>{t('receipt')}</h2>
                 <button
                     className={styles.receipt}
-                    onClick={() => advance()}
+                    onClick={(e) => {
+                        if (!e.detail || !pulled.current) advance()
+                    }}
                     onPointerDown={(e) => {
+                        if (!e.isPrimary || e.button !== 0) return
+                        pulled.current = false
                         e.currentTarget.setPointerCapture(e.pointerId)
                         e.currentTarget.dataset.start = String(e.clientY)
                     }}
@@ -29,6 +35,12 @@ export function ReceiptScreen({
                         if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
                         const drag = Math.max(0, Math.min(70, e.clientY - Number(e.currentTarget.dataset.start)))
                         e.currentTarget.style.translate = '0 ' + drag + 'px'
+                    }}
+                    onPointerUp={(e) => {
+                        if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+                        if (e.clientY - Number(e.currentTarget.dataset.start) < 40) return
+                        pulled.current = true
+                        advance()
                     }}
                     onLostPointerCapture={(e) => {
                         e.currentTarget.style.translate = ''
