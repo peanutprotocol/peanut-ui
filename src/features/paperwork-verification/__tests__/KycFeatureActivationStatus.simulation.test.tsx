@@ -29,9 +29,6 @@ jest.mock('@/features/paperwork-verification/ReplacementDocumentAction', () => (
 }))
 jest.mock('@/features/paperwork-verification/components/StatusScreens', () => ({
     FeatureReadyScreen: ({ feature }: { feature: string }) => <div data-testid="feature-ready">{feature}</div>,
-    FeatureSettingUpScreen: ({ currency }: { currency: string }) => (
-        <div data-testid="feature-setting-up">{currency}</div>
-    ),
 }))
 
 describe('KycFeatureActivationStatus state simulation (no false ready screen)', () => {
