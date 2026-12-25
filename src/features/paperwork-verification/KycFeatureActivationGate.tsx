@@ -15,6 +15,7 @@ import { useArsSetupWait } from './useArsSetupWait'
 import { useLocalAccountWaitTracking } from './useLocalAccountWaitTracking'
 import { useBridgeTermsAcceptance } from './useBridgeTermsAcceptance'
 import { ArsSetupWaitScreen } from './components/ArsSetupWaitScreen'
+import { FeatureSettingUpScreen } from './components/StatusScreens'
 import { BankSetupDrawer } from './components/BankSetupDrawer'
 
 export function KycFeatureActivationGate({
@@ -74,7 +75,12 @@ export function KycFeatureActivationGate({
     }
     if (arsWait.waiting)
         return (
-            <ArsSetupWaitScreen takingLong={arsWait.takingLong} addingMoney={operation === 'deposit'} onBack={onBack} />
+            <ArsSetupWaitScreen
+                loader={<FeatureSettingUpScreen currency="ARS" onBack={onBack} />}
+                takingLong={arsWait.takingLong}
+                addingMoney={operation === 'deposit'}
+                onBack={onBack}
+            />
         )
     const report = activation.selectedStatus ?? (activation.result?.kind === 'report' ? activation.result.report : null)
     // A bank refusal reads the same with or without a currency picked: the reason, then support.

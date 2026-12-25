@@ -1799,7 +1799,7 @@ export const SURFACES: Record<string, Surface> = {
         ...SURFACE_META['ars-setup-wait-add-money'],
         render: () => (
             <AppPageSurface>
-                <ArsSetupWaitScreen takingLong addingMoney onBack={noop} />
+                <ArsSetupWaitScreen loader={null} takingLong addingMoney onBack={noop} />
             </AppPageSurface>
         ),
     },
@@ -1807,7 +1807,7 @@ export const SURFACES: Record<string, Surface> = {
         ...SURFACE_META['ars-setup-wait-withdraw'],
         render: () => (
             <AppPageSurface>
-                <ArsSetupWaitScreen takingLong addingMoney={false} onBack={noop} />
+                <ArsSetupWaitScreen loader={null} takingLong addingMoney={false} onBack={noop} />
             </AppPageSurface>
         ),
     },

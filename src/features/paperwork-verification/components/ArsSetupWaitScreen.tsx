@@ -1,18 +1,21 @@
 'use client'
 
+import type { ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { CRYPTO_ADD_MONEY_PATH } from '@/features/add-money/workingRoute'
 import { useKycControl } from '../analytics'
-import { FeatureSettingUpScreen } from './StatusScreens'
 import { VerifyFooter, VerifyHeroLayout } from './VerifyLayout'
 
 /** The wait for a peso account: the loader first, then a screen with a way on. The flow opens by itself either way. */
 export function ArsSetupWaitScreen({
+    loader,
     takingLong,
     addingMoney,
     onBack,
 }: {
+    /** The screen for the first part of the wait. */
+    loader: ReactNode
     takingLong: boolean
     /** Only a user who is adding money is offered crypto instead. */
     addingMoney: boolean
@@ -72,7 +75,7 @@ export function ArsSetupWaitScreen({
                     }
                 />
             ) : (
-                <FeatureSettingUpScreen currency="ARS" onBack={onBack} />
+                loader
             )}
         </>
     )
