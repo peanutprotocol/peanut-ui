@@ -7,7 +7,8 @@ import {
 } from '@/components/Invites/badge-campaign-context'
 import { consumePostAuthRedirect } from '@/services/post-auth-redirect'
 import { EInviteType } from '@/services/services.types'
-import { setRedirectUrl, toInviteCode } from '@/utils/general.utils'
+import { setRedirectUrl } from '@/utils/general.utils'
+import { handoffInviteCode } from '@/utils/invite-handoff'
 import {
     INVITE_TYPE_PARAM,
     readInviteCode,
@@ -35,7 +36,8 @@ function restoreAsSetupDoes(url: string) {
     const code = params.get('code')
     const type =
         params.get(INVITE_TYPE_PARAM) === EInviteType.PAYMENT_LINK ? EInviteType.PAYMENT_LINK : EInviteType.DIRECT
-    if (code && toInviteCode(code)) stashInvite(toInviteCode(code), type)
+    const invite = handoffInviteCode(code)
+    if (invite) stashInvite(invite, type, 'deep_link')
     stashAcquisitionInvite(params.get('acq_invite'))
     const campaigns = badgeCampaignsFromSearchParams(params)
     if (campaigns.length > 0) queuePendingBadgeCampaigns(campaigns, 30)
@@ -71,6 +73,39 @@ describe('keepWebSignupUrl (TASK-24498)', () => {
         stashInvite('bob', EInviteType.DIRECT)
 
         expect(keepWebSignupUrl()).toBe(`${HATCH}&code=bob`)
+    })
+
+    it.each([
+        ['bobby', 'bobby'],
+        ['john.doe', 'john.doe'],
+        ['alice invites you', 'aliceinvitesyou'],
+    ])('carries "%s", typed with no invite link, so the browser credits "%s"', (typed, credited) => {
+        const url = keepWebSignupUrl(typed)
+        expect([...new URL(url).searchParams]).toEqual([
+            ['keep-web', 'walnut-still-cracks'],
+            ['code', typed],
+        ])
+        freshBrowser()
+        restoreAsSetupDoes(url)
+        expect(readInviteCode()).toBe(credited)
+        expect(readInviteType()).toBe(EInviteType.DIRECT)
+        expect(readInviteIntent()).toBe('explicit')
+    })
+
+    it('carries no code after Skip or a cleared field', () => {
+        expect(keepWebSignupUrl('')).toBe(HATCH)
+    })
+
+    it.each([
+        [
+            'an invite link',
+            () => stashInvite('alice', EInviteType.PAYMENT_LINK),
+            '&code=alice&invite_type=PAYMENT_LINK',
+        ],
+        ['a passive link', () => stashAcquisitionInvite('creator'), '&acq_invite=creator'],
+    ])('keeps the inviter of %s, with its own type and intent, over the typed one', (_case, arrange, query) => {
+        arrange()
+        expect(keepWebSignupUrl('bobby')).toBe(`${HATCH}${query}`)
     })
 
     it('keeps a passive tracked-link inviter passive in the browser', () => {

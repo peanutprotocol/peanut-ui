@@ -13,7 +13,14 @@ import { invitesApi } from '@/services/invites'
 import { toInviteCode } from '@/utils/invite-code.utils'
 import { toResidenceCountryCode } from '@/utils/residence-options'
 import { EInviteType } from '@/services/services.types'
-import { clearInvite, readInviteCode, readInviteIntent, readInviteSource, stashInvite } from '@/utils/invite-stash'
+import {
+    clearInvite,
+    readInviteCode,
+    readInviteIntent,
+    readInviteSource,
+    stashInvite,
+    subscribeInviteStash,
+} from '@/utils/invite-stash'
 import { isIOSNative } from '@/utils/capacitor'
 import { type ClipboardPasteResult, clipboardMayHoldHandoff, pasteClipboardHandoff } from '@/utils/deferred-link'
 
@@ -31,9 +38,13 @@ export type InviteStatus = 'default' | 'typing' | 'checking' | 'found' | 'not-fo
 
 const MISS_STATUSES: readonly InviteStatus[] = ['not-found', 'self', 'check-failed']
 
-/** On ios only the paste tap stashes a clipboard inviter (launch never reads it); android launch reads write it too. */
-function stashedByPaste(): boolean {
-    return isIOSNative() && readInviteSource() === 'clipboard'
+/**
+ * Whether the person chose the stashed inviter on this step, by typing or by the paste tap. On ios only the paste
+ * tap stashes a clipboard inviter (launch never reads it); android launch reads write it too.
+ */
+function chosenHere(): boolean {
+    const source = readInviteSource()
+    return source === 'typed' || (isIOSNative() && source === 'clipboard')
 }
 
 /**
@@ -71,9 +82,16 @@ export function useInviteStep() {
     const acquisitionCode = stashedCode && readInviteIntent() === 'acquisition' ? toInviteCode(stashedCode) : ''
     // set once a link inviter's lookup misses, or on a paste; the person then owns the field until a new link arrives
     const [unlocked, setUnlocked] = useState(false)
-    // a remount after Continue, or a restore, keeps a pasted step editable
+    // kept current like the code: a link for the same inviter changes only this. a typed or pasted inviter stays
+    // editable after Continue, a remount or a restore
+    const [chosen, setChosen] = useState(false)
     useEffect(() => {
-        if (stashedByPaste()) setUnlocked(true)
+        const update = () => {
+            setChosen(chosenHere())
+            if (chosenHere()) setUnlocked(true)
+        }
+        update()
+        return subscribeInviteStash(update)
     }, [])
     const locked = !!invitedCode && !unlocked
     const lockedRef = useRef(locked)
@@ -124,8 +142,9 @@ export function useInviteStep() {
     // the stash is read after mount and can change (a second link), so the field follows it: attribution
     // accepts the stashed code, not the field. a value equal to the stash is already shown and checked
     useEffect(() => {
-        if (!invitedCode || valueRef.current === invitedCode || pastingRef.current) return
-        setUnlocked(stashedByPaste())
+        if (!invitedCode || pastingRef.current) return
+        setUnlocked(chosen)
+        if (valueRef.current === invitedCode && shouldCheckInviter(invitedCode)) return
         valueRef.current = invitedCode
         requestRef.current++
         setDraft(invitedCode)
@@ -134,7 +153,7 @@ export function useInviteStep() {
             setStatus('typing')
             checkRef.current(invitedCode)
         } else setStatus('not-found')
-    }, [invitedCode])
+    }, [invitedCode, chosen])
 
     // a link inviter the lookup cannot confirm unlocks the step, so the person is never stuck
     useEffect(() => {
@@ -210,7 +229,7 @@ export function useInviteStep() {
         // after a failed link lookup, or over a passive stash, the person chose another inviter; attribution
         // reads only the stash
         if ((unlocked && invitedCode && code !== invitedCode) || (acquisitionCode && code !== acquisitionCode))
-            stashInvite(code, EInviteType.DIRECT)
+            stashInvite(code, EInviteType.DIRECT, 'typed')
         setInviteSelection(code)
         await handleNext()
     }
@@ -231,8 +250,8 @@ export function useInviteStep() {
         locked,
         status,
         missConfirmed: status === 'not-found' && missConfirmed,
-        // the offer belongs to the inviter the stash will credit: a locked link inviter or the passive one
-        showsOffer: status === 'found' && offerEligible && (locked || (!!acquisitionCode && code === acquisitionCode)),
+        // the api's answer for the inviter on show, however the person got to them (Kush, 24 Dec)
+        showsOffer: status === 'found' && offerEligible,
         canContinue,
         busy: isLoading,
         offersPaste: pasteOffered && !draft && !locked,

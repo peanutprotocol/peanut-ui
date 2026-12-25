@@ -1,5 +1,6 @@
 import type { ScreenId } from '@/components/Setup/Setup.types'
 import type { SignupProgressAnswers } from './signup-progress'
+import { handoffInviteCode } from '@/utils/invite-handoff'
 import { bindInviteToUser, readInviteCode, stashInvite } from '@/utils/invite-stash'
 import { EInviteType } from '@/services/services.types'
 import { storeDeclaredResidence, storeSecondResidence } from '@/utils/declared-residence.storage'
@@ -75,7 +76,8 @@ export function readSignupDraft(): SignupDraft | null {
             }),
             answers: {
                 username: handle(answers.username),
-                inviteSelection: handle(answers.inviteSelection),
+                // an inviter may hold an older username or a legacy invite code, which the rule for new names refuses
+                inviteSelection: handoffInviteCode(answers.inviteSelection) ?? '',
                 residenceCountry: country(answers.residenceCountry),
                 nationalityCountry: country(answers.nationalityCountry),
                 fundingChannel: ['bank', 'brlBank', 'arsBank', 'crypto', 'peanut'].includes(answers.fundingChannel)
