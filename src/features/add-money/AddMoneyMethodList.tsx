@@ -8,6 +8,7 @@ import Badge from '@/components/Global/Badges/Badge'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { trackAddMoney } from './analytics'
 import { useAddMoneyReadiness } from './useAddMoneyReadiness'
+import type { WorkingRouteKind } from './workingRoute'
 import {
     addMoneyMethodHref,
     displayedAddMoneyMethods,
@@ -69,7 +70,7 @@ export function AddMoneyMethodList({
     onStep,
     onAcceptTerms,
     inDrawer = false,
-    refusedBankLast = false,
+    workingRoute,
 }: {
     /** where the deposit a row opens goes back to */
     returnTo: string
@@ -91,8 +92,9 @@ export function AddMoneyMethodList({
     onAcceptTerms?: (target: { currency?: string; actionKey?: string }) => void
     /** the list sits inside a drawer (Home's Add drawer): Bridge's terms open as a nested drawer */
     inDrawer?: boolean
-    /** a bank row that first reads "Not approved" goes last (the page after the ID check) */
-    refusedBankLast?: boolean
+    /** the way to add money that works now (the page after the ID check): when the bank row first reads
+     *  "Not approved", this row leads and the bank row goes last */
+    workingRoute?: WorkingRouteKind
 }) {
     const t = useTranslations('addMoney.methods')
     const methodRows: Record<AddMoneyPickerMethod, { title: string; body: string; icon: ReactNode }> = {
@@ -228,15 +230,11 @@ export function AddMoneyMethodList({
     }
 
     // Keep refused or paused local rows visible in their normal slot so a failure never looks like a missing row.
-    let methods = displayedAddMoneyMethods({
-        pickerMethods,
-        arsRefused,
-        pixRefused,
-        pixPaused,
-        bankLast: refusedBankLast && rows.bank.kind === 'status' && rows.bank.word === 'not_approved',
-    })
-    if (refusedBankLast) {
-        const first = (firstOrder.current ??= methods)
+    let methods = displayedAddMoneyMethods({ pickerMethods, arsRefused, pixRefused, pixPaused })
+    if (workingRoute) {
+        const bankRefused = rows.bank.kind === 'status' && rows.bank.word === 'not_approved'
+        const between = methods.filter((key) => key !== workingRoute && key !== 'bank')
+        const first = (firstOrder.current ??= bankRefused ? [workingRoute, ...between, 'bank'] : methods)
         methods = [...first.filter((key) => methods.includes(key)), ...methods.filter((key) => !first.includes(key))]
     }
     const { lastUsed: lead, others } = splitLastUsed(methods, lastUsed?.method)

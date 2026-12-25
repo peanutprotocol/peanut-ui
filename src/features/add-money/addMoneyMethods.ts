@@ -179,8 +179,6 @@ export function displayedAddMoneyMethods(input: {
     arsRefused?: boolean
     pixRefused?: boolean
     pixPaused?: boolean
-    /** the page after the ID check, with every bank account refused: a route that works comes first (TASK-26181) */
-    bankLast?: boolean
 }): AddMoneyPickerMethod[] {
     let methods: AddMoneyPickerMethod[] = [...input.pickerMethods]
     if (input.arsRefused && !methods.includes('ars')) {
@@ -191,10 +189,7 @@ export function displayedAddMoneyMethods(input: {
     } else if (input.pixPaused && !methods.includes('pix')) {
         methods = methods.flatMap((key) => (key === 'bank' ? (['bank', 'pix'] as const) : [key]))
     }
-    if (!input.bankLast) return methods
-    // a refused or paused local row is no way to add money either: it goes after the ones that work
-    const works = input.pickerMethods.filter((key) => key !== 'bank')
-    return [...works, ...methods.filter((key) => key !== 'bank' && !works.includes(key)), 'bank']
+    return methods
 }
 
 /**
