@@ -393,6 +393,30 @@ describe('refusedBankLast', () => {
         expect(row('bank').textContent).toBe(`${BANK}Not approved`)
     })
 
+    // Chip, ui#4818: a local row that is paused or refused is no way to add money either
+    it.each([
+        ['a paused Pix', () => (mockPixPaused = true), ['crypto', 'pix', 'bank']],
+        ['a refused Pix', () => (mockPixRefused = true), ['crypto', 'pix', 'bank']],
+        ['a refused ARS', () => (mockArsRefused = true), ['crypto', 'ars', 'bank']],
+    ])('%s does not come before a route that works', (_case, set, expected) => {
+        mockPickerMethods = ['bank', 'crypto']
+        mockRows = { ...mockRows, bank: REFUSED }
+        set()
+        renderWithIntl(list(true))
+        expect(order()).toEqual(expected)
+    })
+
+    it('a Pix pause that arrives later moves no row', () => {
+        mockPickerMethods = ['pix', 'bank', 'crypto']
+        mockRows = { ...mockRows, bank: REFUSED }
+        const view = renderWithIntl(list(true))
+        expect(order()).toEqual(['pix', 'crypto', 'bank'])
+        mockPickerMethods = ['bank', 'crypto']
+        mockPixPaused = true
+        view.rerender(list(true))
+        expect(order()).toEqual(['pix', 'crypto', 'bank'])
+    })
+
     it('keeps the order everywhere else, and for a bank row that is not refused', () => {
         mockRows = { ...mockRows, bank: REFUSED }
         const other = renderWithIntl(list(false))

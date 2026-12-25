@@ -177,15 +177,11 @@ function stepLink(
 }
 
 /** Refusals the provider itself decided: the drawers' own sentence says so, shorter than the catalog's. */
-const PROVIDER_REFUSALS: ReadonlySet<string> = new Set([
-    'bridge_terminal_rejection',
-    'terminal_rejection',
-    'verification_blocked',
-])
+const PROVIDER_REFUSALS: ReadonlySet<string> = new Set(['bridge_terminal_rejection', 'terminal_rejection'])
 
 /**
  * The line for a refusal that "Our provider did not approve this account." does not describe: a duplicate
- * account, a residence, the ID check. Undefined keeps that sentence.
+ * account, a residence, the ID check, a step out of retries. Undefined keeps that sentence.
  */
 export function refusalReasonKey(entry: FeatureReportEntry): string | undefined {
     if (entry.state !== 'refused' || PROVIDER_REFUSALS.has(entry.reason ?? '')) return undefined

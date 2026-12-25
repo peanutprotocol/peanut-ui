@@ -191,8 +191,10 @@ export function displayedAddMoneyMethods(input: {
     } else if (input.pixPaused && !methods.includes('pix')) {
         methods = methods.flatMap((key) => (key === 'bank' ? (['bank', 'pix'] as const) : [key]))
     }
-    if (input.bankLast) methods = [...methods.filter((key) => key !== 'bank'), 'bank']
-    return methods
+    if (!input.bankLast) return methods
+    // a refused or paused local row is no way to add money either: it goes after the ones that work
+    const works = input.pickerMethods.filter((key) => key !== 'bank')
+    return [...works, ...methods.filter((key) => key !== 'bank' && !works.includes(key)), 'bank']
 }
 
 /**

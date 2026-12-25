@@ -119,9 +119,7 @@ export function AddMoneyMethodList({
         identityVerified
     )
     // set once, with the first rows shown: a status that changes later must not move a row under a finger
-    const bankLast = useRef<boolean | null>(null)
-    if (!isLoading)
-        bankLast.current ??= refusedBankLast && rows.bank.kind === 'status' && rows.bank.word === 'not_approved'
+    const firstOrder = useRef<AddMoneyPickerMethod[] | null>(null)
     // Hold the rows until the methods resolve: ARS or Pix would otherwise appear above a row the user may
     // already be tapping (Aleks, 26 Nov, TASK-25444)
     if (isLoading) {
@@ -230,13 +228,17 @@ export function AddMoneyMethodList({
     }
 
     // Keep refused or paused local rows visible in their normal slot so a failure never looks like a missing row.
-    const methods = displayedAddMoneyMethods({
+    let methods = displayedAddMoneyMethods({
         pickerMethods,
         arsRefused,
         pixRefused,
         pixPaused,
-        bankLast: !!bankLast.current,
+        bankLast: refusedBankLast && rows.bank.kind === 'status' && rows.bank.word === 'not_approved',
     })
+    if (refusedBankLast) {
+        const first = (firstOrder.current ??= methods)
+        methods = [...first.filter((key) => methods.includes(key)), ...methods.filter((key) => !first.includes(key))]
+    }
     const { lastUsed: lead, others } = splitLastUsed(methods, lastUsed?.method)
     const ordered = lead ? [lead, ...others] : others
 

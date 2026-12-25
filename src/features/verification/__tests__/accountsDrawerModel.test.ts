@@ -611,6 +611,8 @@ describe('refusalReasonKey: "Our provider did not approve this account." only wh
         [{ reason: 'bridge_terminal_rejection' }, undefined],
         [{ reason: 'terminal_rejection' }, undefined],
         [{ reason: 'a_code_the_app_does_not_know' }, undefined],
+        // also a step that ran out of retries, which no provider refused (Chip, ui#4818)
+        [{ reason: 'verification_blocked' }, 'identity.reasons.verification_blocked'],
         [{ reason: 'duplicate_account' }, 'identity.reasons.duplicate_account'],
         [{ reason: 'duplicate_customer_detected' }, 'identity.reasons.duplicate_customer_detected'],
         [{ reason: 'residence_bank_restricted' }, 'identity.reasons.residence_bank_restricted'],
