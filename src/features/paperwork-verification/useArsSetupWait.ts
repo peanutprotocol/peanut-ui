@@ -3,25 +3,16 @@
 import { useLayoutEffect, useState } from 'react'
 import type { ReportScope } from '@/features/kyc-features/report'
 import type { KycActivationFeature } from '@/app/actions/kyc-feature-activation'
-import { getFromLocalStorage, saveToLocalStorage } from '@/utils/general.utils'
+import { readStoredValue, removeStoredValue, writeStoredValue } from '@/utils/safe-storage'
 import type { useKycFeatureActivation } from './useKycFeatureActivation'
 
 /** The peso account usually opens in seconds; after this the loader gives way to a screen with a way on (TASK-26181). */
 export const ARS_SETUP_LOADER_MS = 30_000
 
 // a start this old belongs to an earlier request: the next one gets its own loader
-const START_EXPIRY_SECONDS = 24 * 60 * 60
+const START_EXPIRY_MS = 24 * 60 * 60_000
 
 const startKey = (userId: string | undefined) => `${userId}:ars-setup-wait-started`
-
-function forgetStart(key: string) {
-    try {
-        localStorage.removeItem(key)
-        localStorage.removeItem(`${key}-expiry`)
-    } catch {
-        // storage blocked: nothing was kept either
-    }
-}
 
 /**
  * Whether the user waits for their peso account, and whether the wait passed `ARS_SETUP_LOADER_MS`. The start
@@ -56,14 +47,14 @@ export function useArsSetupWait(
     useLayoutEffect(() => {
         if (!waiting) {
             setTakingLong(false)
-            if (decided) forgetStart(key)
+            if (decided) removeStoredValue(key)
             return
         }
         const now = Date.now()
-        const kept = Number(getFromLocalStorage(key))
+        const kept = Number(readStoredValue(key))
         // a start in the future is a clock that moved back: count again from now
-        const startedAt = kept > 0 && kept <= now ? kept : now
-        if (startedAt !== kept) saveToLocalStorage(key, startedAt, START_EXPIRY_SECONDS)
+        const startedAt = kept <= now && now - kept < START_EXPIRY_MS ? kept : now
+        if (startedAt !== kept) writeStoredValue(key, String(startedAt))
         const left = startedAt + ARS_SETUP_LOADER_MS - now
         setTakingLong(left <= 0)
         if (left <= 0) return

@@ -237,6 +237,26 @@ it('a start older than a day is forgotten: a new request gets its own loader', a
     expect(loader()).toBeInTheDocument()
 })
 
+it('a browser that blocks storage still gets the buttons after 30 seconds', async () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')!
+    Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        get: () => {
+            throw new DOMException('denied', 'SecurityError')
+        },
+    })
+    try {
+        renderWithIntl(gate('deposit'))
+        await advance(ARS_SETUP_LOADER_MS - 1)
+        expect(loader()).toBeInTheDocument()
+        await advance(1)
+        expect(screen.getByTestId('ars-setup-wait-crypto')).toBeVisible()
+        expect(screen.getByTestId('ars-setup-wait-home')).toBeVisible()
+    } finally {
+        Object.defineProperty(globalThis, 'localStorage', original)
+    }
+})
+
 it('the end of the wait leaves nothing on the device', async () => {
     const { rerender } = renderWithIntl(gate('deposit'))
     await advance(1_000)
