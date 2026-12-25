@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query'
+import { isCancelledError, type QueryClient } from '@tanstack/react-query'
 import type { Address, TransactionReceipt } from 'viem'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
@@ -94,7 +94,15 @@ export function sameAddress(a: string | undefined, b: string | undefined): boole
  * on-chain ("ERC20: transfer amount exceeds balance" — incident #2230).
  */
 export async function fetchLiveSmartUsdcBalance(queryClient: QueryClient, address: Address): Promise<bigint> {
-    return queryClient.fetchQuery({ ...smartUsdcBalanceQueryOptions(address), staleTime: 0 })
+    const read = () => queryClient.fetchQuery({ ...smartUsdcBalanceQueryOptions(address), staleTime: 0 })
+    try {
+        return await read()
+    } catch (error) {
+        // `silent` marks a refresh of the same query (a history push) that replaced this read; `cancelQueries`
+        // (logout) does not set it and still ends the spend. Only this read repeats, never a signature.
+        if (isCancelledError(error) && error.silent) return read()
+        throw error
+    }
 }
 
 /**
