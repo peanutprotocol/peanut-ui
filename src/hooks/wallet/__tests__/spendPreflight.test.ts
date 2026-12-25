@@ -50,6 +50,7 @@ jest.mock('@/constants/rain.consts', () => ({
 }))
 
 import { isCancelledError, QueryClient, QueryObserver } from '@tanstack/react-query'
+import { clearAccountQueries } from '@/utils/account-query-cache'
 import {
     computeSpendStrategy,
     ensureCurrentControllerApproval,
@@ -356,6 +357,16 @@ describe('fetchLiveSmartUsdcBalance', () => {
 
             expect(isCancelledError(await balance)).toBe(true)
             expect(fetchQuery).toHaveBeenCalledTimes(1)
+        })
+
+        it('does not read the old account again when its queries are cleared right after a refresh', async () => {
+            mockReadContract.mockImplementationOnce(never).mockResolvedValue(7_000_000n)
+            const balance = fetchLiveSmartUsdcBalance(queryClient, sender).catch((error: unknown) => error)
+            refresh()
+            clearAccountQueries(queryClient)
+
+            expect(isCancelledError(await balance)).toBe(true)
+            expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
         })
     })
 

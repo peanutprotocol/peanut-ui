@@ -94,13 +94,15 @@ export function sameAddress(a: string | undefined, b: string | undefined): boole
  * on-chain ("ERC20: transfer amount exceeds balance" — incident #2230).
  */
 export async function fetchLiveSmartUsdcBalance(queryClient: QueryClient, address: Address): Promise<bigint> {
-    const read = () => queryClient.fetchQuery({ ...smartUsdcBalanceQueryOptions(address), staleTime: 0 })
+    const options = smartUsdcBalanceQueryOptions(address)
+    const read = () => queryClient.fetchQuery({ ...options, staleTime: 0 })
     try {
         return await read()
     } catch (error) {
-        // `silent` marks a refresh of the same query (a history push) that replaced this read; `cancelQueries`
-        // (logout) does not set it and still ends the spend. Only this read repeats, never a signature.
-        if (isCancelledError(error) && error.silent) return read()
+        // `silent` marks a refresh of the same query (a history push) that replaced this read. Join that refresh
+        // only while it runs: logout or an account switch cancels it too, and must still end the spend.
+        const replaced = isCancelledError(error) && error.silent
+        if (replaced && queryClient.getQueryState(options.queryKey)?.fetchStatus === 'fetching') return read()
         throw error
     }
 }
