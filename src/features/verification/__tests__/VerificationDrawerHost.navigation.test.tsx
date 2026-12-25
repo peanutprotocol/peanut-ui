@@ -11,6 +11,7 @@ import { VerificationDrawerHost } from '../components/VerificationDrawerHost'
 let resolveClose: () => void
 const mockClose = jest.fn(() => new Promise<void>((resolve) => (resolveClose = resolve)))
 const mockPush = jest.fn()
+const mockOpenSupport = jest.fn()
 let mockDrawer: string | null = 'crypto'
 let mockSubject = 'bank'
 const mockBankSetupMount = jest.fn()
@@ -59,7 +60,7 @@ jest.mock('../verificationDrawerParams', () => ({
     useVerificationDrawer: () => ({ drawer: mockDrawer, subject: mockSubject, open: jest.fn(), close: mockClose }),
 }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: null }) }))
-jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: jest.fn() }) }))
+jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ openSupportWithMessage: mockOpenSupport }) }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: mockPush }) }))
 // the closed-row drawer reads half the app and plays no part here
 jest.mock('@/features/deposit-accounts/components/ClosedRowDrawer', () => ({ ClosedRowDrawer: () => null }))
@@ -169,7 +170,8 @@ describe('the Accounts drawer', () => {
         mockDrawer = 'accounts'
         mockAccountsModel = {
             word: 'not_approved',
-            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'not_approved', link: 'support' }],
+            mine: [{ corridor: 'ACH_US', currency: 'USD', word: 'not_approved' }],
+            supportCase: { lines: [{ kind: 'refused', currencies: ['USD'] }], about: 'USD account not approved' },
             holders: { user: ['USD'], provider: [] },
             transfers: [],
             arsPay: null,
@@ -185,6 +187,34 @@ describe('the Accounts drawer', () => {
 
         await act(async () => resolveClose())
         expect(mockPush).toHaveBeenCalledWith('/add-money/crypto')
+    })
+
+    it('support opened from a refused Accounts drawer hears which account it is about', () => {
+        mockDrawer = 'accounts'
+        mockAccountsModel = {
+            word: 'not_approved',
+            mine: [
+                { corridor: 'ACH_US', currency: 'USD', word: 'not_approved' },
+                { corridor: 'SEPA_EU', currency: 'EUR', word: 'closed' },
+            ],
+            supportCase: {
+                lines: [
+                    { kind: 'refused', currencies: ['USD'] },
+                    { kind: 'closed', currencies: ['EUR'] },
+                ],
+                about: 'USD account not approved, EUR account closed',
+            },
+            holders: { user: ['USD', 'EUR'], provider: [] },
+            transfers: [],
+            arsPay: null,
+            pixSend: null,
+            otherWays: true,
+            hasWorkingBank: false,
+            lateWait: false,
+        }
+        renderWithIntl(<VerificationDrawerHost />)
+        fireEvent.click(screen.getByTestId('verification-support-cta'))
+        expect(mockOpenSupport).toHaveBeenCalledWith('Verification: USD account not approved, EUR account closed')
     })
 
     it('routes from an under_review Accounts drawer with no working account to the working route (crypto)', async () => {

@@ -50,6 +50,9 @@ let mockReadiness: {
     rows: typeof ROWS
 }
 jest.mock('../../useAddMoneyReadiness', () => ({ useAddMoneyReadiness: () => mockReadiness }))
+jest.mock('../../useWorkingAddMoneyRoute', () => ({
+    useWorkingAddMoneyRoute: () => ({ kind: 'pix', href: '/add-money/pix' }),
+}))
 // the shared Add money rows: here, what the page hands them
 const mockList = jest.fn()
 jest.mock('../../AddMoneyMethodList', () => ({
@@ -146,6 +149,11 @@ describe('VerifiedPage, after the ID check', () => {
         }
         renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
         expect(screen.getByTestId('name-chip')).toHaveAttribute('data-verified', 'false')
+    })
+
+    it('hands the rows the way to add money that works, to lead when the bank refused', () => {
+        renderWithIntl(<VerifiedPage variant="verified" returnTo={null} />)
+        expect(lastList()).toMatchObject({ workingRoute: 'pix' })
     })
 
     it('"Not now" goes Home', () => {

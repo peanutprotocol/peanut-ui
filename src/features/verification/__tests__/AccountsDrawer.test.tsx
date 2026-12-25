@@ -2,7 +2,10 @@
  * The Accounts drawer, rendered (Release 171 review round 2): a wait of over a week offers support (finding 5),
  * and an Available account opens its bank details (finding 6).
  */
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
+import { createTranslator } from 'next-intl'
+import { APP_LOCALES } from '@/i18n/app/config'
+import { loadMessages } from '@/i18n/app/messages'
 import { renderWithIntl } from '@/test-utils/intl'
 import messages from '@/i18n/app/messages/en.json'
 import type { WorkingRouteKind } from '@/features/add-money/workingRoute'
@@ -26,10 +29,15 @@ const model = (mine: AccountRow[], more: Partial<AccountsDrawerModel> = {}): Acc
     lateWait: false,
     ...more,
 })
+const refusedCase = (...currencies: string[]): AccountsDrawerModel['supportCase'] => ({
+    lines: [{ kind: 'refused', currencies }],
+    about: '',
+})
 const renderDrawer = (m: AccountsDrawerModel, workingRoute?: WorkingRouteKind) => {
     const handlers = {
         onLink: jest.fn(),
         onContactSupport: jest.fn(),
+        onSupportCase: jest.fn(),
         onLateWait: jest.fn(),
         onOtherWays: jest.fn(),
         onOpenWorkingRoute: jest.fn(),
@@ -43,6 +51,7 @@ const renderDrawer = (m: AccountsDrawerModel, workingRoute?: WorkingRouteKind) =
             workingRoute={workingRoute ? { kind: workingRoute, onOpen: handlers.onOpenWorkingRoute } : undefined}
             onLink={handlers.onLink}
             onContactSupport={handlers.onContactSupport}
+            onSupportCase={handlers.onSupportCase}
             onLateWait={handlers.onLateWait}
             onOtherWays={handlers.onOtherWays}
         />
@@ -168,24 +177,138 @@ describe('review, action and refusal states (Release 172)', () => {
         expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
     })
 
-    it('offers the enabled local rail (ARS) when all bank rows are refused', () => {
-        const refused: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_approved', link: 'support' }
-        const { onOpenWorkingRoute } = renderDrawer(model([refused], { otherWays: true }), 'ars')
-        const cta = screen.getByTestId('verification-working-route-cta')
-        expect(cta).toHaveTextContent('Add money with ARS')
-        fireEvent.click(cta)
+    it('all refused: the reason, support first, then the enabled local rail (ARS)', () => {
+        const refused: AccountRow[] = [
+            { corridor: 'ACH_US', currency: 'USD', word: 'not_approved' },
+            { corridor: 'SEPA_EU', currency: 'EUR', word: 'not_approved' },
+        ]
+        const { drawer, onOpenWorkingRoute, onSupportCase, onContactSupport } = renderDrawer(
+            model(refused, { otherWays: true, supportCase: refusedCase('USD', 'EUR') }),
+            'ars'
+        )
+        expect(screen.getByTestId('verification-accounts-reason').textContent).toBe(
+            messages.verification.drawers.refusedManyBody
+        )
+        // support is one button, not a link per row
+        expect(within(drawer).getAllByText(messages.common.contactSupport)).toHaveLength(1)
+        expect(screen.queryByRole('button', { name: /USD account/ })).toBeNull()
+        const support = screen.getByTestId('verification-support-cta')
+        const route = screen.getByTestId('verification-working-route-cta')
+        expect(route).toHaveTextContent('Add money with ARS')
+        expect(support.compareDocumentPosition(route)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        fireEvent.click(route)
         expect(onOpenWorkingRoute).toHaveBeenCalledTimes(1)
+        fireEvent.click(support)
+        expect(onSupportCase).toHaveBeenCalledTimes(1)
+        expect(onContactSupport).not.toHaveBeenCalled()
     })
 
-    it('keeps the standing "Other ways to add money" link when another bank account works', () => {
+    it('one refused beside an account that works: support is the only button, the other ways stay a link', () => {
         const working: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'available', link: 'details' }
-        const refused: AccountRow = { corridor: 'SEPA_EU', currency: 'EUR', word: 'not_approved', link: 'support' }
-        const { onOtherWays } = renderDrawer(model([working, refused], { otherWays: true }), 'crypto')
+        const refused: AccountRow = { corridor: 'SEPA_EU', currency: 'EUR', word: 'not_approved' }
+        const { onOtherWays } = renderDrawer(
+            model([working, refused], { otherWays: true, supportCase: refusedCase('EUR') }),
+            'crypto'
+        )
+        expect(screen.getByTestId('verification-accounts-reason').textContent).toBe(
+            messages.verification.drawers.refusedBody
+        )
+        expect(screen.getByTestId('verification-support-cta')).toBeInTheDocument()
         expect(screen.queryByTestId('verification-working-route-cta')).toBeNull()
-        const link = screen.getByRole('button', { name: messages.verification.drawers.otherWays })
-        fireEvent.click(link)
+        expect(screen.queryByRole('button', { name: messages.common.gotIt })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: messages.verification.drawers.otherWays }))
         expect(onOtherWays).toHaveBeenCalledTimes(1)
+    })
+
+    it('the reason sits under the bank accounts, before the transfers, which can work', () => {
+        const refused: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_approved' }
+        renderDrawer(model([refused], { arsPay: 'available', supportCase: refusedCase('USD') }), 'crypto')
+        const reason = screen.getByTestId('verification-accounts-reason')
+        const transfers = screen.getByText(messages.verification.drawers.transfersTitle)
+        expect(reason.compareDocumentPosition(transfers)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+
+    it('a closed account says so, with support', () => {
+        const row: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'closed' }
+        renderDrawer(
+            model([row], { supportCase: { lines: [{ kind: 'closed', currencies: ['USD'] }], about: '' } }),
+            'crypto'
+        )
+        expect(screen.getByTestId('verification-accounts-reason').textContent).toBe('This account was closed.')
+        expect(screen.getByTestId('verification-support-cta')).toBeInTheDocument()
+        expect(screen.getByTestId('verification-working-route-cta')).toHaveTextContent('Add money with crypto')
+    })
+
+    it.each(APP_LOCALES)('the closed line has its own words for one account and for several (%s)', async (locale) => {
+        const t = createTranslator({ locale, messages: await loadMessages(locale), namespace: 'verification.drawers' })
+        expect(t('closedBody', { count: 1 })).not.toBe(t('closedBody', { count: 2 }))
+    })
+
+    it('two reasons name their accounts, and a reason of its own replaces the provider sentence', () => {
+        const rows: AccountRow[] = [
+            { corridor: 'ACH_US', currency: 'USD', word: 'closed' },
+            { corridor: 'SEPA_EU', currency: 'EUR', word: 'not_approved' },
+        ]
+        renderDrawer(
+            model(rows, {
+                supportCase: {
+                    lines: [
+                        { kind: 'closed', currencies: ['USD'] },
+                        { kind: 'refused', reasonKey: 'identity.reasons.duplicate_account', currencies: ['EUR'] },
+                    ],
+                    about: '',
+                },
+            })
+        )
+        const reason = screen.getByTestId('verification-accounts-reason')
+        expect(reason).toHaveTextContent('USD: This account was closed.')
+        expect(reason).toHaveTextContent(`EUR: ${messages.identity.reasons.duplicate_account}`)
+        expect(reason).not.toHaveTextContent(messages.verification.drawers.refusedBody)
+    })
+
+    it('a refusal beside a review names the refused account, keeps the review line and drops "Nothing to do"', () => {
+        const rows: AccountRow[] = [
+            { corridor: 'ACH_US', currency: 'USD', word: 'not_approved' },
+            { corridor: 'SEPA_EU', currency: 'EUR', word: 'under_review' },
+        ]
+        const { drawer } = renderDrawer(model(rows, { otherWays: true, supportCase: refusedCase('USD') }), 'crypto')
+        expect(screen.getByTestId('verification-accounts-reason').textContent).toBe(
+            `USD: ${messages.verification.drawers.refusedBody}`
+        )
+        expect(screen.getByTestId('verification-accounts-wait')).toHaveTextContent(
+            messages.verification.drawers.bankReviewing
+        )
+        expect(drawer).not.toHaveTextContent(messages.verification.drawers.nothingToDo)
+    })
+
+    it('a late wait beside a refusal offers support once', () => {
+        const rows: AccountRow[] = [
+            { corridor: 'ACH_US', currency: 'USD', word: 'not_approved' },
+            { corridor: 'SEPA_EU', currency: 'EUR', word: 'under_review' },
+        ]
+        const { drawer } = renderDrawer(
+            model(rows, { otherWays: true, lateWait: true, supportCase: refusedCase('USD') }),
+            'crypto'
+        )
+        expect(drawer).toHaveTextContent(messages.verification.late.body)
+        expect(within(drawer).getAllByText(messages.common.contactSupport)).toHaveLength(1)
+    })
+
+    it('at the limit the whole row opens the limit drawer, with no link, and Got it stays', () => {
+        const row: AccountRow = {
+            corridor: 'FASTER_PAYMENTS_GB',
+            currency: 'GBP',
+            word: 'not_set_up',
+            link: 'ask-support',
+        }
+        const { drawer, onLink, onContactSupport } = renderDrawer(model([row]))
+        expect(within(drawer).queryByText(messages.common.contactSupport)).toBeNull()
         expect(screen.getByRole('button', { name: messages.common.gotIt })).toBeInTheDocument()
+        fireEvent.click(within(drawer).getByRole('button', { name: /GBP account/ }))
+        expect(onLink).not.toHaveBeenCalled()
+        const limit = screen.getByTestId('verification-limit-drawer')
+        fireEvent.click(within(limit).getByText(messages.common.contactSupport))
+        expect(onContactSupport).toHaveBeenCalledTimes(1)
     })
 
     it('keeps bank rows single-line with no second summary repeating or contradicting the step link', () => {
@@ -242,6 +365,7 @@ describe('review, action and refusal states (Release 172)', () => {
                 providers={{ accounts: 'bridge', transfers: [] }}
                 onLink={onLink}
                 onContactSupport={jest.fn()}
+                onSupportCase={jest.fn()}
                 onLateWait={jest.fn()}
                 onOtherWays={jest.fn()}
             />
@@ -266,8 +390,27 @@ describe('review, action and refusal states (Release 172)', () => {
         expect(onClose).toHaveBeenCalledTimes(1)
     })
 
-    it('keeps the inline step link visible when workingRouteLeads owns the bottom primary CTA', () => {
-        const refusedUsd: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_approved', link: 'support' }
+    it.each([
+        ['BANK_TRANSFER_AR', 'ARS'],
+        ['PIX_BR', 'BRL'],
+    ] as const)('a transfer keeps the link of its own step beside a shared bank step (%s)', (corridor, currency) => {
+        const usd: AccountRow = {
+            corridor: 'ACH_US',
+            currency: 'USD',
+            word: 'action_needed',
+            link: 'step',
+            addressStep: true,
+        }
+        const transfer = { corridor, currency, word: 'action_needed' as const, link: 'step' as const }
+        const { onLink } = renderDrawer(model([usd], { sharedStep: usd, transfers: [transfer] }))
+        expect(screen.getByTestId('verification-shared-step-cta')).toBeInTheDocument()
+        expect(screen.queryByTestId('verification-account-link-USD')).toBeNull()
+        fireEvent.click(screen.getByTestId(`verification-account-link-${currency}`))
+        expect(onLink).toHaveBeenCalledWith('step', transfer)
+    })
+
+    it('a step beside a refusal leads, support follows, and there is no third way out', () => {
+        const refusedUsd: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_approved' }
         const eurTerms: AccountRow = {
             corridor: 'SEPA_EU',
             currency: 'EUR',
@@ -275,10 +418,33 @@ describe('review, action and refusal states (Release 172)', () => {
             link: 'step',
             actionSummary: 'acceptTerms',
         }
-        renderDrawer(model([refusedUsd, eurTerms], { otherWays: true, sharedStep: eurTerms }), 'crypto')
-        expect(screen.getByTestId('verification-working-route-cta')).toBeInTheDocument()
-        expect(screen.getByTestId('verification-account-link-EUR')).toHaveTextContent(
-            messages.verification.actionSummary.acceptTerms
+        const gbpStep: AccountRow = {
+            corridor: 'FASTER_PAYMENTS_GB',
+            currency: 'GBP',
+            word: 'action_needed',
+            link: 'step',
+        }
+        const { onLink, onSupportCase } = renderDrawer(
+            model([refusedUsd, eurTerms, gbpStep], {
+                otherWays: true,
+                sharedStep: eurTerms,
+                otherSteps: true,
+                supportCase: refusedCase('USD'),
+            }),
+            'crypto'
         )
+        const step = screen.getByTestId('verification-shared-step-cta')
+        const support = screen.getByTestId('verification-support-cta')
+        expect(step).toHaveTextContent(messages.verification.actionSummary.acceptTerms)
+        expect(step.compareDocumentPosition(support)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(screen.queryByTestId('verification-working-route-cta')).toBeNull()
+        expect(screen.queryByTestId('verification-accounts-not-now')).toBeNull()
+        // the promoted step is not repeated on its row; the other step keeps its link
+        expect(screen.queryByTestId('verification-account-link-EUR')).toBeNull()
+        expect(screen.getByTestId('verification-account-link-GBP')).toBeInTheDocument()
+        fireEvent.click(step)
+        expect(onLink).toHaveBeenCalledWith('step', eurTerms)
+        fireEvent.click(support)
+        expect(onSupportCase).toHaveBeenCalledTimes(1)
     })
 })

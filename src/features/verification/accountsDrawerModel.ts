@@ -1,4 +1,5 @@
 import { accountHolder } from '@/features/deposit-accounts/accountHolder'
+import { reasonCodeKey } from '@/constants/capability-reason-labels.consts'
 import { RESIDENCE_ADDRESS_ACTION_KEY } from '@/constants/kyc.consts'
 import { actionSummaryKey, type ActionSummaryKey } from '@/features/kyc-features/actionSummary'
 import {
@@ -10,6 +11,7 @@ import {
 import {
     accountEntry,
     heldAccountWord,
+    IDENTITY_ACTION,
     isBankPostalCodeStep,
     offeredStatusWord,
     routeWord,
@@ -23,7 +25,7 @@ import type { CapabilityRoute, FeatureReport, FeatureReportEntry, NextAction } f
 import { isNonUnifiedBridgeAction } from '@/utils/capability-gate'
 import { waitIsLate } from './waitIsLate'
 
-/** What the link beside a row does. */
+/** What a row does: a link beside its pill, or a tap on the whole row (`ask-support`, `details`, `paused`). */
 export type AccountLink =
     /** today's claim screen (spec 9.3: no new consent path) */
     | 'set-up'
@@ -31,8 +33,7 @@ export type AccountLink =
     | 'hub'
     /** the step the entry names: the proof of address, or another step */
     | 'step'
-    | 'support'
-    /** at the limit: the limit drawer, which offers support */
+    /** at the limit: the row opens the limit drawer, which offers support */
     | 'ask-support'
     /**
      * a held account that takes money: the row opens its bank details. Settings and the retired
@@ -58,6 +59,14 @@ export interface AccountRow {
 export interface AccountHolders {
     user: string[]
     provider: string[]
+}
+
+/** Accounts that only support can move on, with one reason: refused, or closed. */
+export interface SupportLine {
+    kind: 'refused' | 'closed'
+    /** the reason's own catalog line, where "Our provider did not approve this account." would not be true */
+    reasonKey?: string
+    currencies: string[]
 }
 
 export interface AccountsDrawerModel {
@@ -92,12 +101,20 @@ export interface AccountsDrawerModel {
      */
     lateWait: boolean
     /**
+     * Refused and closed bank accounts: the drawer says why under the list, and support is a button, never a
+     * link on a row (TASK-26181). `about` names the accounts for the support agent, in English on purpose.
+     */
+    supportCase?: { lines: SupportLine[]; about: string }
+    /**
      * When no bank account works yet and every "Action needed" bank row points to the exact same step
      * (e.g. one Bridge proof-of-address or terms step), the drawer promotes that step to its primary CTA.
+     * Next to a refused or closed account the first step leads even when the rows ask for different ones.
      */
     sharedStep?: AccountRow
     /** True when two or more bank rows share `sharedStep`, so the drawer explains one step unlocks them. */
     sharedStepMultiple?: boolean
+    /** `sharedStep` is only its own row's step: the other rows ask for another one and keep their links */
+    otherSteps?: boolean
     /**
      * Accounts the user can still open, while a row offers Set up: the drawer states the limit before the tap,
      * because an opened account's currency cannot be changed. Counted as the backend's cap counts: a currency in
@@ -156,9 +173,40 @@ function stepLink(
             ...(actionSummary && { actionSummary }),
         }
     }
-    // a closed account, like a refused one, reopens only through support
-    if (word === 'not_approved' || word === 'closed') return { link: 'support' }
     return {}
+}
+
+/** Refusals the provider itself decided: the drawers' own sentence says so, shorter than the catalog's. */
+const PROVIDER_REFUSALS: ReadonlySet<string> = new Set(['bridge_terminal_rejection', 'terminal_rejection'])
+
+/**
+ * The line for a refusal that "Our provider did not approve this account." does not describe: a duplicate
+ * account, a residence, the ID check, a step out of retries. Undefined keeps that sentence.
+ */
+export function refusalReasonKey(entry: FeatureReportEntry): string | undefined {
+    if (entry.state !== 'refused' || PROVIDER_REFUSALS.has(entry.reason ?? '')) return undefined
+    const key = reasonCodeKey(entry.reason)
+    if (key) return `identity.${key}`
+    return entry.action === IDENTITY_ACTION ? 'verification.drawers.afterIdRefused' : undefined
+}
+
+export type AccountsDrawerButton = 'support' | 'step' | 'route' | 'got-it'
+
+/**
+ * The drawer's buttons, two at most. A refused or closed account puts support first, unless a step can still
+ * open another account; the working add-money route follows only while no bank account works.
+ */
+export function accountsDrawerButtons(
+    model: Pick<AccountsDrawerModel, 'supportCase' | 'sharedStep' | 'otherWays' | 'hasWorkingBank'>,
+    hasRoute: boolean
+): { primary: AccountsDrawerButton; secondary?: AccountsDrawerButton } {
+    const offersRoute = hasRoute && !model.hasWorkingBank
+    if (model.supportCase) {
+        if (model.sharedStep) return { primary: 'step', secondary: 'support' }
+        return offersRoute ? { primary: 'support', secondary: 'route' } : { primary: 'support' }
+    }
+    if (model.otherWays && offersRoute) return { primary: 'route' }
+    return { primary: model.sharedStep ? 'step' : 'got-it' }
 }
 
 function stepKeyOf(entry: FeatureReportEntry): string | null {
@@ -204,7 +252,7 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         if (!word) return null
         // an approved currency keeps its word until the user sets up its account (correction of 27 Nov)
         if ((word === 'not_set_up' || word === 'available') && !locked) {
-            // at the limit the row keeps its pill and asks support (ruling of 29 Nov)
+            // at the limit the row keeps its pill and opens the limit drawer (ruling of 29 Nov, TASK-26181)
             if (full) return { corridor, currency, word, link: 'ask-support' }
             // the accounts list can refuse a corridor the report still offers. The claim step would turn the user
             // away, so the row keeps its word and offers nothing (the bank hub's rule, `withheldStillOpens`)
@@ -251,8 +299,25 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         !locked && !hasWorkingBank && actionMine.length > 0 && actionMine.every((row) => row.link === 'step')
             ? new Set(actionMine.map((row) => stepKeyOf(entryOf(report, row.currency))))
             : null
-    const sharedStep =
-        sharedStepKeys && sharedStepKeys.size === 1 && !sharedStepKeys.has(null) ? actionMine[0] : undefined
+    const isShared = !!sharedStepKeys && sharedStepKeys.size === 1 && !sharedStepKeys.has(null)
+
+    const supportLines: SupportLine[] = []
+    for (const row of mine) {
+        if (row.word !== 'not_approved' && row.word !== 'closed') continue
+        const kind = row.word === 'closed' ? 'closed' : 'refused'
+        const reasonKey = kind === 'refused' ? refusalReasonKey(entryOf(report, row.currency)) : undefined
+        const line = supportLines.find((other) => other.kind === kind && other.reasonKey === reasonKey)
+        if (line) line.currencies.push(row.currency)
+        else supportLines.push({ kind, currencies: [row.currency], ...(reasonKey && { reasonKey }) })
+    }
+    const supportAbout = [...mine, ...transfers].flatMap((row) => {
+        if (row.word === 'closed') return [`${row.currency} account closed`]
+        if (row.word === 'not_approved') return [`${row.currency} account not approved`]
+        // the button replaces the late wait's own support link
+        return late(row) ? [`${row.currency} account waiting for over a week`] : []
+    })
+    // a step that can still open another account goes before support; a row that only offers Set up does not
+    const sharedStep = isShared || (sharedStepKeys && supportLines.length > 0) ? actionMine[0] : undefined
 
     return {
         word: accountsGroupWord(report, Object.fromEntries(heldRows.map((row) => [row.currency, row.word]))),
@@ -269,7 +334,12 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
             allWords.includes('not_approved') || (allWords.includes('under_review') && !words.includes('available')),
         hasWorkingBank,
         lateWait: [...mine, ...transfers].some(late),
-        ...(sharedStep ? { sharedStep, sharedStepMultiple: actionMine.length > 1 } : {}),
+        ...(supportLines.length > 0 && { supportCase: { lines: supportLines, about: supportAbout.join(', ') } }),
+        ...(sharedStep && {
+            sharedStep,
+            sharedStepMultiple: isShared && actionMine.length > 1,
+            ...(!isShared && { otherSteps: true }),
+        }),
         ...(!input.readFailed && !full && mine.some((row) => row.link === 'set-up')
             ? { slotsLeft: limit - slotsHeld }
             : {}),

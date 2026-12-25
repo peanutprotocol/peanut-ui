@@ -45,6 +45,7 @@ export function AccountDrawer({
     postalStep = false,
     actionSummary,
     reasonCode,
+    refusalKey,
     since,
     workingRoute,
     onStep,
@@ -66,6 +67,8 @@ export function AccountDrawer({
     actionSummary?: ActionSummaryKey | null
     /** the account's reason code: a step the provider names (a tax ID, a new ID) reads as its own line */
     reasonCode?: string
+    /** a refusal's own line (`refusalReasonKey`); without one the provider did not approve the account */
+    refusalKey?: string
     /** the report's `since`: when the wait last changed; a week without change offers support */
     since?: string
     /** the one add-money route that works for this user now (crypto deposit, or enabled local rail) */
@@ -106,7 +109,7 @@ export function AccountDrawer({
             .filter(Boolean)
             .join(' '),
         action_needed: stepBody,
-        not_approved: t('refusedBody'),
+        not_approved: refusalKey ? tRoot(refusalKey as never) : t('refusedBody'),
         // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget
         closed: null,
     }[word]
@@ -139,19 +142,19 @@ export function AccountDrawer({
                             </div>
                         </>
                     ) : word === 'not_approved' && workingRoute ? (
-                        <>
+                        <div className="flex flex-col gap-3">
+                            <Button variant="primary" className="w-full" onClick={onContactSupport}>
+                                {tCommon('contactSupport')}
+                            </Button>
                             <Button
-                                variant="primary"
+                                variant="secondary"
                                 className="w-full"
                                 onClick={workingRoute.onOpen}
                                 data-testid="account-drawer-working-route"
                             >
                                 {tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind })}
                             </Button>
-                            <div className="mt-2 flex justify-center">
-                                <LinkButton onClick={onContactSupport}>{tCommon('contactSupport')}</LinkButton>
-                            </div>
-                        </>
+                        </div>
                     ) : reviewOffersRoute && workingRoute ? (
                         <Button
                             variant="primary"
