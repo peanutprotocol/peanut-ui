@@ -144,7 +144,7 @@ export function useInviteStep() {
     useEffect(() => {
         if (!invitedCode || pastingRef.current) return
         setUnlocked(chosen)
-        if (valueRef.current === invitedCode) return
+        if (valueRef.current === invitedCode && shouldCheckInviter(invitedCode)) return
         valueRef.current = invitedCode
         requestRef.current++
         setDraft(invitedCode)
@@ -250,8 +250,8 @@ export function useInviteStep() {
         locked,
         status,
         missConfirmed: status === 'not-found' && missConfirmed,
-        // the offer belongs to the inviter the stash will credit: a locked link inviter or the passive one
-        showsOffer: status === 'found' && offerEligible && (locked || (!!acquisitionCode && code === acquisitionCode)),
+        // the api's answer for the inviter on show, however the person got to them (Kush, 24 Dec)
+        showsOffer: status === 'found' && offerEligible,
         canContinue,
         busy: isLoading,
         offersPaste: pasteOffered && !draft && !locked,

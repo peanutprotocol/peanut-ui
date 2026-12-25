@@ -31,9 +31,10 @@ import {
 
 // the money switch is on here; InvitesPage.test.tsx shows it off hiding a real surface, and
 // kill-switches-store.test.ts covers off, missing and failed answers
+let mockOfferLive = true
 jest.mock('@/features/kill-switches/useKillSwitches', () => ({
     ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
-    useReferralOfferLive: () => true,
+    useReferralOfferLive: () => mockOfferLive,
 }))
 
 const mockHandleNext = jest.fn(async () => {})
@@ -219,6 +220,7 @@ beforeEach(() => {
     mockIsLoading = false
     mockIOSNative = false
     mockCapacitorIOS = false
+    mockOfferLive = true
     mockOfferStopped = undefined
     mockIosShowsMoney = undefined
     for (const key of Object.keys(mockFlags)) delete mockFlags[key]
@@ -1084,8 +1086,7 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
             await advance(0)
             await typeAndSettle('bobby')
             expect(setupState()).toBe('found')
-            // the offer line belongs to the inviter the link named; the typed one gets the usual line
-            expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+            expect(screen.getByText(loose(offer()))).toBeInTheDocument()
             await tap(primary())
             expect(probe.context.inviteSelection).toBe('bobby')
             expect(readInviteCode()).toBe('bobby')
@@ -1106,7 +1107,7 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         })
     })
 
-    it('a sign-up without an invite keeps the usual title, line and Skip, with no offer', async () => {
+    it('a sign-up without an invite keeps the usual title, line and Skip; the offer waits for a found inviter', async () => {
         renderInvite({ residence: 'AR' })
         await advance(0)
         expect(field()).toHaveValue('')
@@ -1115,7 +1116,112 @@ describe('04 Invite: an invited sign-up (referral v3, TASK-25479)', () => {
         expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
         expect(skip()).toBeInTheDocument()
         await typeAndSettle('mike')
-        expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+        expect(title()).toHaveTextContent(loose(k('invite.title')))
+        expect(screen.getByText(loose(offer()))).toBeInTheDocument()
+    })
+
+    // the offer line follows the api's answer for the inviter on show, whoever chose them (Kush, 24 Dec)
+    describe('the offer line for an inviter the person chose here', () => {
+        const eligibleOnly = (name: string) =>
+            mockValidateInviter.mockImplementation(async (code: string) =>
+                code === 'ghost' ? NOT_FOUND : { ...FOUND, referralOfferEligible: code === name }
+            )
+        const expectOffer = () => expect(screen.getByText(loose(offer()))).toBeInTheDocument()
+        const expectNoOffer = () => {
+            expect(screen.queryByText(loose(offer()))).not.toBeInTheDocument()
+            expect(screen.getByText(loose(k('invite.desc')))).toBeInTheDocument()
+        }
+
+        it.each([
+            ['with no invite', ''],
+            ['after a link inviter not found', 'ghost'],
+        ])('typed %s: shows on the first visit and after Continue and Back', async (_case, link) => {
+            eligibleOnly('bobby')
+            if (link) stashInvite(link, EInviteType.DIRECT, 'deep_link')
+            const first = renderInvite({ residence: 'AR' })
+            await advance(0)
+            await typeAndSettle('bobby')
+            expectOffer()
+            await tap(primary())
+            first.unmount()
+            renderInvite({ selection: 'bobby', residence: 'AR' })
+            await advance(0)
+            expect(field()).not.toHaveAttribute('readonly')
+            expectOffer()
+        })
+
+        it('pasted: shows on the first visit and after Continue and Back', async () => {
+            eligibleOnly('mike')
+            mockCapacitorIOS = true
+            localStorage.setItem(CLIPBOARD_URL_SEEN_KEY, String(Date.now()))
+            mockClipboardRead.mockResolvedValue({ value: clipboardHandoffString('pnutdl=1&invite=mike') })
+            const first = renderInvite({ residence: 'AR' })
+            await advance(0)
+            await tap(screen.getByRole('button', { name: k('invite.pasteAria') }))
+            await advance(0)
+            expectOffer()
+            await tap(primary())
+            first.unmount()
+            renderInvite({ selection: 'mike', residence: 'AR' })
+            await advance(0)
+            expectOffer()
+        })
+
+        it('stays hidden when the api says the friend is not eligible', async () => {
+            eligibleOnly('nobody')
+            renderInvite({ residence: 'AR' })
+            await typeAndSettle('bobby')
+            expect(setupState()).toBe('found')
+            expectNoOffer()
+        })
+
+        it.each([
+            ['an inviter who is not eligible', 'carol', 'found'],
+            ['a name nobody has', 'ghost', 'not-found'],
+            ['the own name', 'newbie', 'self'],
+            ['an empty field', '', 'default'],
+        ])('hides at once on an edit to %s, and stays hidden', async (_case, value, state) => {
+            eligibleOnly('bobby')
+            renderInvite({ residence: 'AR' })
+            await typeAndSettle('bobby')
+            expectOffer()
+            type(value)
+            expectNoOffer()
+            await advance(750)
+            expect(setupState()).toBe(state)
+            expectNoOffer()
+        })
+
+        it('hides when the next lookup fails', async () => {
+            renderInvite({ residence: 'AR' })
+            await typeAndSettle('bobby')
+            expectOffer()
+            mockValidateInviter.mockResolvedValue(CHECK_FAILED)
+            await typeAndSettle('carol')
+            expect(setupState()).toBe('check-failed')
+            expectNoOffer()
+        })
+
+        it('a late eligible answer for an older name does not show it for the name on show', async () => {
+            const late = deferred<unknown>()
+            mockValidateInviter.mockImplementation((code: string) =>
+                code === 'bobby' ? late.promise : Promise.resolve({ ...FOUND, referralOfferEligible: false })
+            )
+            renderInvite({ residence: 'AR' })
+            await typeAndSettle('bobby')
+            await typeAndSettle('carol')
+            await act(async () => late.resolve({ ...FOUND, referralOfferEligible: true }))
+            expect(setupState()).toBe('found')
+            expectNoOffer()
+        })
+
+        it('stays hidden while the money switch is off', async () => {
+            mockOfferLive = false
+            renderInvite({ residence: 'AR' })
+            await typeAndSettle('bobby')
+            expect(setupState()).toBe('found')
+            expectNoOffer()
+        })
     })
 })
 
@@ -1428,6 +1534,15 @@ describe('04 Invite: coming back to a typed inviter (TASK-25789)', () => {
         await act(async () => stashInvite('bobby', EInviteType.DIRECT, 'deep_link'))
         await advance(0)
         expectLocked('bobby')
+    })
+
+    it('a link code too short to look up, the same as the value being typed, never strands the step', async () => {
+        await missGhostLink()
+        type('abc')
+        await act(async () => stashInvite('abc', EInviteType.DIRECT, 'deep_link'))
+        await advance(750)
+        expect(setupState()).toBe('not-found')
+        expectEditable('abc')
     })
 
     it('a replaced passive inviter stays editable after Continue while the step is still on show', async () => {
