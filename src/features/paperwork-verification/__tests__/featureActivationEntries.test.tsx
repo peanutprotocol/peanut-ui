@@ -42,7 +42,7 @@ jest.mock('../FeatureAction', () => ({ FeatureAction: ({ action }: { action: str
 jest.mock('../components/StatusScreens', () => ({
     FeatureReadyScreen: () => <div>existing setting up screen</div>,
     // the first 30 seconds of a peso account (TASK-26181)
-    FeatureSettingUpScreen: () => <div>existing setting up screen</div>,
+    FeatureSettingUpScreen: () => <div>peso account loader</div>,
 }))
 jest.mock('../components/VerifyLayout', () => ({
     VerifyHeroLayout: ({
@@ -126,7 +126,7 @@ const openStep = async (feature: string) => {
     } else start(feature)
 }
 
-describe.each(entries)('%s activation entry', (_name, feature, Entry) => {
+describe.each(entries)('%s activation entry', (name, feature, Entry) => {
     it('activates (bank on arrival, local on its tap) before mounting any provider flow', async () => {
         let resolve!: (reply: Awaited<ReturnType<typeof activateKycFeature>>) => void
         jest.mocked(activateKycFeature).mockReturnValue(
@@ -156,7 +156,11 @@ describe.each(entries)('%s activation entry', (_name, feature, Entry) => {
             jest.mocked(activateKycFeature).mockResolvedValue({ kind: 'report', report: { state } })
             render(<Entry />, { wrapper: NuqsTestingAdapter })
             start(feature)
-            expect(await screen.findByText('existing setting up screen')).toBeInTheDocument()
+            expect(
+                await screen.findByText(
+                    name === 'Manteca withdraw' ? 'peso account loader' : 'existing setting up screen'
+                )
+            ).toBeInTheDocument()
             expect(activateKycFeature).toHaveBeenCalledTimes(1)
             expect(mockProvider).not.toHaveBeenCalled()
         }

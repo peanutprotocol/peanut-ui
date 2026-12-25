@@ -46,7 +46,7 @@ export function KycFeatureActivationGate({
     })
     const terms = useBridgeTermsAcceptance()
     useLocalAccountWaitTracking(activation, selectedCurrency)
-    const arsWait = useArsSetupWait(activation, feature, selectedCurrency, scope)
+    const arsWait = useArsSetupWait(activation, feature, selectedCurrency, scope, degraded)
     const onBack = useSafeBack('/home')
     if (activation.allowed) return <>{children}</>
     if (degraded) return <VerificationOutage onBack={onBack} />

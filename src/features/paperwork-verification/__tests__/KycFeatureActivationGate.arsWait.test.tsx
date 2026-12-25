@@ -15,14 +15,15 @@ import { KYC_ACTIVATION_SETTLE_MS, KYC_ACTIVATION_SETTLE_POLL_MS } from '../useK
 
 const mockAuth = jest.fn()
 const mockBack = jest.fn()
+const mockDegraded = jest.fn()
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: jest.fn() }),
     usePathname: () => '/add-money/argentina/manteca',
 }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 jest.mock('@/app/actions/kyc-feature-activation', () => ({ activateKycFeature: jest.fn() }))
-jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth() }))
-jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
+jest.mock('@/context/authContext', () => ({ useAuth: () => mockAuth(), useOptionalAuth: () => mockAuth() }))
+jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => mockDegraded() }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => mockBack }))
 jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => null }))
 
@@ -81,6 +82,7 @@ beforeEach(() => {
     localStorage.clear()
     fetchUser.mockResolvedValue(undefined)
     jest.mocked(activateKycFeature).mockResolvedValue({ kind: 'report', report: { state: 'pending' } } as never)
+    mockDegraded.mockReturnValue(false)
     user({ ARS: PENDING })
 })
 afterEach(() => jest.useRealTimers())
@@ -188,6 +190,85 @@ it('the new screen does not change how the account is read: every 5 s to 2 minut
     expect(ended).toEqual([
         ['local_account_wait_ended', { currency: 'ARS', outcome: 'timed_out', wait_ms: KYC_ACTIVATION_SETTLE_MS }],
     ])
+})
+
+it('an outage does not start the 30 seconds: nothing was requested behind it', async () => {
+    user({})
+    mockDegraded.mockReturnValue(true)
+    const { rerender } = renderWithIntl(gate('deposit'))
+    await advance(ARS_SETUP_LOADER_MS * 2)
+    expect(activateKycFeature).not.toHaveBeenCalled()
+    mockDegraded.mockReturnValue(false)
+    rerender(gate('deposit'))
+    await advance(ARS_SETUP_LOADER_MS - 1)
+    expect(loader()).toBeInTheDocument()
+    await advance(1)
+    expect(loader()).toBeNull()
+})
+
+it('an outage does not erase a wait that already runs', async () => {
+    const { rerender } = renderWithIntl(gate('deposit'))
+    await advance(20_000)
+    mockDegraded.mockReturnValue(true)
+    rerender(gate('deposit'))
+    await advance(10_000)
+    mockDegraded.mockReturnValue(false)
+    rerender(gate('deposit'))
+    expect(loader()).toBeNull()
+    expect(screen.getByRole('heading', { name: TITLE })).toBeVisible()
+})
+
+it('keeps nothing on the device before the user is known', async () => {
+    mockAuth.mockReturnValue({ user: null, fetchUser })
+    renderWithIntl(gate('deposit'))
+    await advance(1_000)
+    expect(localStorage).toHaveLength(0)
+})
+
+it('a start older than a day is forgotten: a new request gets its own loader', async () => {
+    const day = 24 * 60 * 60_000
+    renderWithIntl(gate('deposit')).unmount()
+    await advance(day - 1_000)
+    const sameDay = renderWithIntl(gate('deposit'))
+    expect(loader()).toBeNull()
+    sameDay.unmount()
+    await advance(2_000)
+    renderWithIntl(gate('deposit'))
+    expect(loader()).toBeInTheDocument()
+})
+
+it('the end of the wait leaves nothing on the device', async () => {
+    const { rerender } = renderWithIntl(gate('deposit'))
+    await advance(1_000)
+    expect(localStorage.length).toBeGreaterThan(0)
+    user({ ARS: { state: 'on' } })
+    rerender(gate('deposit'))
+    expect(localStorage).toHaveLength(0)
+})
+
+it('a refusal that answers the request while the new screen shows replaces it', async () => {
+    user({})
+    let answer!: (reply: never) => void
+    jest.mocked(activateKycFeature).mockReturnValue(new Promise((resolve) => (answer = resolve as never)))
+    renderWithIntl(gate('deposit'))
+    await advance(ARS_SETUP_LOADER_MS)
+    expect(screen.getByRole('heading', { name: TITLE })).toBeVisible()
+    await act(async () =>
+        answer({ kind: 'report', report: { state: 'refused', reason: 'local_residence_unsupported' } } as never)
+    )
+    expect(screen.getByText('ARS accounts are not available for residents of your country.')).toBeInTheDocument()
+    expect(screen.queryByText(TITLE)).toBeNull()
+    expect(localStorage).toHaveLength(0)
+})
+
+it('a refusal read from the profile while the new screen shows opens the flow, which owns that refusal', async () => {
+    const { rerender } = renderWithIntl(gate('deposit'))
+    await advance(ARS_SETUP_LOADER_MS)
+    expect(screen.getByRole('heading', { name: TITLE })).toBeVisible()
+    user({ ARS: { state: 'refused', reason: 'local_residence_unsupported' } })
+    rerender(gate('deposit'))
+    expect(screen.getByText('amount screen')).toBeInTheDocument()
+    expect(screen.queryByText(TITLE)).toBeNull()
 })
 
 it('a failed start shows its retry, however long ago the wait began', async () => {

@@ -21,7 +21,12 @@ export function ArsSetupWaitScreen({
     const t = useTranslations()
     // the same screen id as the screen this one replaced, so its taps stay on one line in the reports
     const controls = useKycControl('feature-ready', 'kyc_status')
-    const description = `${t('verification.late.body')} ${t('kyc.paperworkVerification.addLater.doneDescription.local')}`
+    const description =
+        // Chinese puts no space after a full stop
+        `${t('verification.late.body')} ${t('kyc.paperworkVerification.addLater.doneDescription.local')}`.replace(
+            '。 ',
+            '。'
+        )
     return (
         <>
             {/* mounted with the loader and filled when the wait runs long, so a screen reader hears the change */}
