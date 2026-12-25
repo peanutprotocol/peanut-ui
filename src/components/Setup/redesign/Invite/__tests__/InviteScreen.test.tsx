@@ -1457,6 +1457,18 @@ describe('04 Invite: coming back to a typed inviter (TASK-25789)', () => {
         expectEditable('bobby')
     })
 
+    it.each(['john.doe', 'abcdinvitesyou'])(
+        'a saved inviter like "%s" comes back found and editable',
+        async (saved) => {
+            await comeBack(saved)
+            expect(mockValidateInviter.mock.calls).toEqual([[saved, undefined]])
+            expect(setupState()).toBe('found')
+            expectEditable(saved)
+            await tap(primary())
+            expect(probe.context.inviteSelection).toBe(saved)
+        }
+    )
+
     it('Continue without a change credits the typed inviter', async () => {
         await chooseBobbyAndLeave(await missGhostLink())
         await comeBack()
