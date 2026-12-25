@@ -49,6 +49,8 @@ jest.mock('@/constants/rain.consts', () => ({
     RAIN_WITHDRAW_EIP712_DOMAIN_VERSION: '2',
 }))
 
+import { isCancelledError, QueryClient, QueryObserver } from '@tanstack/react-query'
+import { clearAccountQueries } from '@/utils/account-query-cache'
 import {
     computeSpendStrategy,
     ensureCurrentControllerApproval,
@@ -300,6 +302,85 @@ describe('fetchLiveSmartUsdcBalance', () => {
         expect(await fetchLiveSmartUsdcBalance(makeQueryClient(), '0xabc0000000000000000000000000000000000001')).toBe(
             5_000_000n
         )
+    })
+
+    // PEANUT-UI-TD7: the history push of a payment that just opened refetches ['balance'] while the
+    // spend reads it. A real client, because the cancellation is TanStack's own.
+    describe('when the shared query is cancelled during the read', () => {
+        const sender = '0x959e088a09f61ab01cb83b0ebcc74b2cf6d62053'
+        const never = () => new Promise<bigint>(() => {})
+        let queryClient: QueryClient
+        let stopObserving: () => void
+
+        // a displayed balance: a refresh cancels only a query that is on screen and has data
+        beforeEach(() => {
+            queryClient = new QueryClient()
+            queryClient.setQueryData(['balance', sender], 1n)
+            stopObserving = new QueryObserver(queryClient, {
+                queryKey: ['balance', sender],
+                queryFn: () => mockReadContract(),
+                staleTime: Infinity,
+            }).subscribe(() => {})
+        })
+        afterEach(() => {
+            stopObserving()
+            queryClient.clear()
+        })
+
+        const refresh = () => void queryClient.invalidateQueries({ queryKey: ['balance'] })
+
+        it('reads once more after a refresh and returns the fresh balance', async () => {
+            mockReadContract.mockImplementationOnce(never).mockResolvedValue(7_000_000n)
+            const balance = fetchLiveSmartUsdcBalance(queryClient, sender)
+            refresh()
+
+            await expect(balance).resolves.toBe(7_000_000n)
+        })
+
+        it('rejects when a refresh cancels the second read too', async () => {
+            mockReadContract.mockImplementation(never)
+            const fetchQuery = jest.spyOn(queryClient, 'fetchQuery')
+            const balance = fetchLiveSmartUsdcBalance(queryClient, sender).catch((error: unknown) => error)
+            refresh()
+            await new Promise((resolve) => setTimeout(resolve, 0)) // the second read is out
+            refresh()
+
+            expect(isCancelledError(await balance)).toBe(true)
+            expect(fetchQuery).toHaveBeenCalledTimes(2)
+        })
+
+        it('does not read again after cancelQueries, which logout calls', async () => {
+            mockReadContract.mockImplementation(never)
+            const fetchQuery = jest.spyOn(queryClient, 'fetchQuery')
+            const balance = fetchLiveSmartUsdcBalance(queryClient, sender).catch((error: unknown) => error)
+            void queryClient.cancelQueries()
+
+            expect(isCancelledError(await balance)).toBe(true)
+            expect(fetchQuery).toHaveBeenCalledTimes(1)
+        })
+
+        it('does not read the old account again when its queries are cleared right after a refresh', async () => {
+            mockReadContract.mockImplementationOnce(never).mockResolvedValue(7_000_000n)
+            const balance = fetchLiveSmartUsdcBalance(queryClient, sender).catch((error: unknown) => error)
+            refresh()
+            clearAccountQueries(queryClient)
+
+            expect(isCancelledError(await balance)).toBe(true)
+            expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+        })
+    })
+
+    it('does not read again when the read itself fails', async () => {
+        const failure = new Error('rpc down')
+        const fetchQuery = jest.fn().mockRejectedValue(failure)
+
+        await expect(
+            fetchLiveSmartUsdcBalance(
+                { fetchQuery } as unknown as QueryClient,
+                '0xabc0000000000000000000000000000000000001'
+            )
+        ).rejects.toBe(failure)
+        expect(fetchQuery).toHaveBeenCalledTimes(1)
     })
 })
 
