@@ -1,36 +1,12 @@
 import PaymentLayoutWrapper from '@/app/[...recipient]/payment-layout-wrapper'
-import { generateMetadata as generateBaseMetadata } from '@/app/metadata'
+import { socialPreview } from '@/features/social-preview/social-preview'
+import { loadProfileSubject } from '@/features/social-preview/subjects/profile'
 import { type Metadata } from 'next'
 
+// the profile card (P) of the person this link sends money to, in their language
 export async function generateMetadata({ params }: { params: Promise<{ username: string[] }> }): Promise<Metadata> {
-    const { username: usernameArray } = await params
-    const username = usernameArray?.[0] ? decodeURIComponent(usernameArray[0]) : 'user'
-
-    const defaultTitle = `Send Money to ${username} | Peanut`
-    const defaultDescription = `Send digital dollars to ${username} using Peanut. Create and share P2P payment requests easily.`
-
-    const baseMetadata = generateBaseMetadata({
-        title: defaultTitle,
-        description: defaultDescription,
-        image: '/metadata-img.png',
-        keywords: 'crypto send, P2P send, digital dollar send',
-    })
-
-    return {
-        ...baseMetadata,
-        title: defaultTitle,
-        description: defaultDescription,
-        openGraph: {
-            ...baseMetadata.openGraph,
-            title: defaultTitle,
-            description: defaultDescription,
-        },
-        twitter: {
-            ...baseMetadata.twitter,
-            title: defaultTitle,
-            description: defaultDescription,
-        },
-    }
+    const { username } = await params
+    return socialPreview(await loadProfileSubject(username?.[0] ?? ''))
 }
 
 export default function DirectSendLayout({ children }: { children: React.ReactNode }) {

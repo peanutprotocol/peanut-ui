@@ -19,3 +19,8 @@ export function leafEntries(obj: Record<string, unknown>, prefix = ''): Array<[s
             : [[path, String(value)] as [string, string]]
     })
 }
+
+// link-preview card strings: the card fonts hold no chinese, so a card is never
+// drawn in zh-Hans (social-preview/language.ts) and its catalog leaves them out
+export const isTranslated = (path: string, locale: string): boolean =>
+    locale !== 'zh-Hans' || !path.startsWith('socialPreview.')

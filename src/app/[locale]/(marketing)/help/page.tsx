@@ -63,6 +63,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         locales: helpHubLocales(),
         title: metadata?.title ?? `${i18n.helpCenter} | Peanut`,
         description: metadata?.description ?? i18n.helpCenterDescription,
+        dynamicOg: true,
     })
 }
 

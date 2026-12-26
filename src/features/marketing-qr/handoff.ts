@@ -1,7 +1,9 @@
 import { loadMarketingMessages } from '@/i18n/app/messages.marketing'
 import { toAppLocale } from '@/i18n/localeBridge'
 import { randomUUID } from 'node:crypto'
+import { BASE_URL } from '@/constants/general.consts'
 import { STORE_NAME, STORE_URL } from '@/constants/migration.consts'
+import { CARD_HEIGHT, CARD_WIDTH, socialPreview } from '@/features/social-preview/social-preview'
 import { marketingQrAnalyticsAllowed } from './consent'
 import {
     marketingQrContinuation,
@@ -58,6 +60,31 @@ function escapeHtml(value: string): string {
     )
 }
 
+type PreviewImage = { url: string | URL }
+
+/**
+ * Link-preview tags for the bare handoff page: the site default card in the
+ * placement's language. The page has no metadataBase, so the image address is
+ * made absolute here.
+ */
+function previewTags(locale: string): string {
+    const { title, description, openGraph, twitter } = socialPreview({ kind: 'default', locale })
+    const [ogImage] = openGraph?.images as PreviewImage[]
+    const [twitterImage] = twitter?.images as PreviewImage[]
+    const tags: [string, string, unknown][] = [
+        ['property', 'og:title', title],
+        ['property', 'og:description', description],
+        ['property', 'og:image', new URL(ogImage.url, BASE_URL).href],
+        ['property', 'og:image:width', CARD_WIDTH],
+        ['property', 'og:image:height', CARD_HEIGHT],
+        ['name', 'twitter:card', 'summary_large_image'],
+        ['name', 'twitter:title', title],
+        ['name', 'twitter:description', description],
+        ['name', 'twitter:image', new URL(twitterImage.url, BASE_URL).href],
+    ]
+    return tags.map(([key, name, value]) => `<meta ${key}="${name}" content="${escapeHtml(String(value))}">`).join('')
+}
+
 export async function renderMarketingQrHandoff(
     registration: MarketingQrRegistration,
     attribution: MarketingQrAttribution,
@@ -89,7 +116,7 @@ export async function renderMarketingQrHandoff(
         })
         .join('')
     return {
-        html: `<!doctype html><html lang="${registration.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>${escapeHtml(messages.migration.qr.title)}</title></head><body><noscript><main><h1>${escapeHtml(messages.migration.qr.title)}</h1><p>${escapeHtml(messages.migration.smartLink.pickStore)}</p>${stores}</main></noscript><script nonce="${nonce}">${script}</script></body></html>`,
+        html: `<!doctype html><html lang="${registration.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer">${previewTags(registration.locale)}<title>${escapeHtml(messages.migration.qr.title)}</title></head><body><noscript><main><h1>${escapeHtml(messages.migration.qr.title)}</h1><p>${escapeHtml(messages.migration.smartLink.pickStore)}</p>${stores}</main></noscript><script nonce="${nonce}">${script}</script></body></html>`,
         csp: `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`,
     }
 }

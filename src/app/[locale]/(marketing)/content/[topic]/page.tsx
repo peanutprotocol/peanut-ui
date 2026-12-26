@@ -22,7 +22,16 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     const { locale, topic } = await params
     if (!isValidLocale(locale) || !isContentTopic(topic) || !listContentTopics(locale).includes(topic)) return {}
     const { title, description } = getContentTopicCopy(getTranslations(locale), topic)
-    return hubMetadata({ locale, route: 'content', segments: [topic], title: `${title} | Peanut`, description })
+    return hubMetadata({
+        locale,
+        route: 'content',
+        segments: [topic],
+        title: `${title} | Peanut`,
+        description,
+        dynamicOg: true,
+        ogSubtitle: description,
+        card: { entity: title },
+    })
 }
 
 export default async function ContentTopicPage({ params }: PageProps) {

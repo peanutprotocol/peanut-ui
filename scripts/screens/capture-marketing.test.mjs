@@ -23,6 +23,18 @@ const runGit = (args, input) =>
 const runtimeGated = new Map([
     // ClientProviders mounts the marketing catalogue only when isMarketingRoute() is true.
     ['src/app/ClientProviders.tsx', ['src/i18n/app/MarketingIntlProvider.tsx']],
+    // The root layout takes only its <head> title and description from the landing page.
+    ['src/app/layout.tsx', ['src/lib/seo/landing.ts']],
+    // Link-preview card strings reach only <head> metadata and the sealed card image; no capture draws either.
+    [
+        'src/features/social-preview/strings.ts',
+        [
+            'src/i18n/app/messages/en.marketing.json',
+            'src/i18n/app/messages/es-419.marketing.json',
+            'src/i18n/app/messages/es-AR.marketing.json',
+            'src/i18n/app/messages/pt-BR.marketing.json',
+        ],
+    ],
     // Builds the setup docs drawer's article content; no captured state opens that drawer.
     [
         'src/components/Setup/components/setupDocuments.server.tsx',
@@ -88,7 +100,6 @@ test('marketing and content-only changes skip capture; app changes beside them s
         'src/app/[locale]/(marketing)/help/page.tsx',
         'src/app/es-ar/page.tsx',
         'src/app/page.tsx',
-        'src/app/api/og/marketing/route.tsx',
         'src/components/Marketing/mdx/FAQ.tsx',
         'src/i18n/es-ar.json',
         'src/i18n/pt-br.json',

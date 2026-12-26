@@ -8,6 +8,8 @@ import { PEANUT_API_URL, BASE_URL } from '@/constants/general.consts'
 import { CHUNK_ERROR_RECOVERY_SCRIPT } from '@/utils/chunk-error-recovery'
 import { NATIVE_APP_READY_SCRIPT } from '@/utils/native-app-ready'
 import { isProductionDomain } from '@/constants/seo-route-policy'
+import { socialPreview } from '@/features/social-preview/social-preview'
+import { landingMetadata } from '@/lib/seo/landing'
 import { type Metadata } from 'next'
 
 const baseUrl = BASE_URL || 'https://peanut.me'
@@ -16,10 +18,16 @@ const baseUrl = BASE_URL || 'https://peanut.me'
 // unset preview environment indexable.
 const IS_PRODUCTION_DOMAIN = isProductionDomain(process.env.NEXT_PUBLIC_BASE_URL)
 
+// Pages without metadata of their own get the English home page's title and
+// description, and the site default card (D-A) in English.
+const landing = landingMetadata('en')
+const rootTitle = typeof landing.title === 'string' ? landing.title : 'Peanut'
+const rootDescription = landing.description ?? undefined
+const rootPreview = socialPreview({ kind: 'default', locale: 'en', title: rootTitle, description: rootDescription })
+
 export const metadata: Metadata = {
-    title: 'Peanut - Send, Spend & Cash Out Digital Dollars',
-    description:
-        'Peanut is a money app for people who cross borders — send and receive money globally, spend with the Peanut Card, cash in and out through local rails.',
+    title: rootTitle,
+    description: rootDescription,
     metadataBase: new URL(baseUrl),
     icons: { icon: '/favicon.ico' },
     keywords:
@@ -29,24 +37,8 @@ export const metadata: Metadata = {
     // also the production default, so emit robots metadata only as a staging /
     // preview belt-and-suspenders guard.
     ...(IS_PRODUCTION_DOMAIN ? {} : { robots: { index: false, follow: false } }),
-    openGraph: {
-        type: 'website',
-        title: 'Peanut - Send, Spend & Cash Out Digital Dollars',
-        description:
-            'Send and receive money instantly with Peanut - a fast, peer-to-peer payments app powered by digital dollars.',
-        url: baseUrl,
-        siteName: 'Peanut',
-        images: [{ url: '/metadata-img.png', width: 1200, height: 630, alt: 'Peanut' }],
-    },
-    twitter: {
-        card: 'summary_large_image',
-        title: 'Peanut - Send, Spend & Cash Out Digital Dollars',
-        description:
-            'Send and receive money instantly with Peanut - a fast, peer-to-peer payments app powered by digital dollars.',
-        images: ['/metadata-img.png'],
-        creator: '@joinpeanut',
-        site: '@joinpeanut',
-    },
+    openGraph: { ...rootPreview.openGraph, url: baseUrl },
+    twitter: rootPreview.twitter,
     applicationName: process.env.NODE_ENV === 'development' ? 'Peanut Dev' : 'Peanut',
 }
 

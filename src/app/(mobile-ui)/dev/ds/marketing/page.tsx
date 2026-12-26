@@ -9,7 +9,7 @@ export default function MarketingPage() {
                 <p className="mt-1 text-body-s text-foreground-secondary">
                     What to use on landing and content pages. Brand: the tokens and type. Knerd: display lettering and
                     hero animation. Assets: the art you may use. Landing and Content: the page recipes, rendered at 390
-                    and 1440. The long form is design.md § marketing.
+                    and 1440. Social previews: the link-preview cards. The long form is design.md § marketing.
                 </p>
             </div>
 

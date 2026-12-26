@@ -11,7 +11,8 @@ const inviteValidateDecoder = customDecoder<Record<string, unknown>>('POST /invi
 // country is the friend's own residence answer; without it the api decides the offer by the request's ip
 export async function validateInviteCode(
     inviteCode: string,
-    country?: string
+    country?: string,
+    signal?: AbortSignal
 ): Promise<{
     data?: {
         success: boolean
@@ -31,6 +32,7 @@ export async function validateInviteCode(
         const response = await serverFetch('/invites/validate', {
             method: 'POST',
             includeAuth: false,
+            ...(signal ? { signal } : {}),
             body: JSON.stringify({ inviteCode, ...(country ? { country } : {}) }),
         })
 

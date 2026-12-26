@@ -6,8 +6,13 @@ import { starLpMetadata } from '@/components/Marketing/StarLp/starLpMetadata'
 export const metadata = starLpMetadata({
     title: 'Your money, your key | Peanut',
     description: 'Your balance sits in your own account, and sending from it needs your passkey.',
-    ogTitle: 'Your money. Only you can send it.',
-    ogSubtitle: 'Your balance sits in your own account. Sending from it needs your passkey.',
+    card: {
+        chip: 'Self-custody',
+        pre: 'Your money.',
+        kicker: 'ONLY YOU',
+        line: 'can send it. Sending needs your passkey.',
+        art: 'self-custody-home',
+    },
     path: STAR_LP_ROUTES.selfCustody,
 })
 

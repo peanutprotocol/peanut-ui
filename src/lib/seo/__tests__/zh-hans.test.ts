@@ -1,6 +1,8 @@
 /** @jest-environment node */
 import fs from 'node:fs'
 import { join, relative } from 'node:path'
+import type { Metadata } from 'next'
+import { openCard } from '@/features/social-preview/seal'
 import { generateMetadata as contentMetadata } from '@/app/[locale]/(marketing)/content/page'
 import { generateMetadata as storiesMetadata } from '@/app/[locale]/(marketing)/stories/page'
 import { generateMetadata as helpArticleMetadata } from '@/app/[locale]/(marketing)/help/[slug]/page'
@@ -78,5 +80,29 @@ it('keeps untranslated directories out of search even when reached through the l
         expect(metadata.robots).toMatchObject({ index: false })
         expect(metadata.alternates?.canonical).toBe(`/en/${path}`)
         expect(metadata.alternates?.languages).not.toHaveProperty('zh-Hans')
+    }
+})
+
+const cardOf = (metadata: Metadata) => {
+    const [image] = metadata.openGraph?.images as { url: string }[]
+    return openCard(new URL(image.url, 'https://peanut.me').searchParams.get('t')!, 'page')
+}
+
+// the card fonts hold no Chinese: the text stays Chinese, the picture is the site default
+it('gives Chinese pages the default card, a Chinese title and a Chinese og:locale', async () => {
+    const params = Promise.resolve({ locale: 'zh-hans', slug: 'example' })
+    for (const metadata of [
+        await helpMetadata({ params }),
+        await helpArticleMetadata({ params }),
+        await pricingMetadata({ params }),
+        await contentMetadata({ params }),
+        await storiesMetadata({ params }),
+    ]) {
+        expect(metadata.openGraph).toMatchObject({ locale: 'zh_CN', title: expect.stringMatching(/\p{Script=Han}/u) })
+        expect(metadata.openGraph?.title).toBe(metadata.title)
+        const card = cardOf(metadata)
+        expect(card).toMatchObject({ t: 'default', locale: 'en' })
+        // the alt text is not drawn
+        expect(JSON.stringify({ ...card, alt: '' })).not.toMatch(/\p{Script=Han}/u)
     }
 })
