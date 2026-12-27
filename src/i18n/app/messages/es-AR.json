@@ -1058,6 +1058,7 @@
             "regionalAccountRequiredDescription": "Necesitás una cuenta de Peanut para reclamar con este método. Los fondos llegan primero a tu cuenta y desde ahí podés retirarlos a Mercado Pago o Pix."
         },
         "actions": {
+            "alreadyHaveApp": "¿Ya tenés la app? Volvé al mensaje y tocá el enlace de nuevo.",
             "invitedBy": "Invitación de {username}"
         },
         "minAmount": {

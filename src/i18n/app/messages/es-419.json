@@ -1980,6 +1980,7 @@
         "actions": {
             "claimOn": "Reclamar en",
             "createAccount": "Crear una cuenta de Peanut",
+            "alreadyHaveApp": "¿Ya tienes la app? Vuelve al mensaje y toca el enlace otra vez.",
             "continueWith": "Continuar con",
             "devconnectApp": "app de Devconnect",
             "devconnectLogoAlt": "Logo de Devconnect",
