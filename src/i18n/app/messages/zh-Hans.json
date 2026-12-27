@@ -1980,7 +1980,7 @@
         "actions": {
             "claimOn": "领取至",
             "createAccount": "创建 Peanut 账户",
-            "alreadyHaveApp": "已经安装应用？请返回消息，再次点按链接。",
+            "alreadyHaveApp": "已有应用？请再次点按链接。",
             "continueWith": "继续使用",
             "devconnectApp": "Devconnect 应用",
             "devconnectLogoAlt": "Devconnect 标志",
