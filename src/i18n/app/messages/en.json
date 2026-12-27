@@ -1980,6 +1980,7 @@
         "actions": {
             "claimOn": "Claim on",
             "createAccount": "Create Peanut account",
+            "alreadyHaveApp": "Have the app? Tap the link again.",
             "continueWith": "Continue with",
             "devconnectApp": "Devconnect app",
             "devconnectLogoAlt": "Devconnect Logo",
