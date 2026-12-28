@@ -11,9 +11,18 @@ export interface Journey {
     card?: Card
     completed: boolean
     holding: boolean
+    // The receipt page has finished printing.
+    printed: boolean
 }
 
-export const initial: Journey = { scene: 'gift', panel: 'story', playing: false, completed: false, holding: false }
+export const initial: Journey = {
+    scene: 'gift',
+    panel: 'story',
+    playing: false,
+    completed: false,
+    holding: false,
+    printed: false,
+}
 type Event =
     | { type: 'go'; scene: Scene; play?: boolean }
     | { type: 'role'; role: Role }
@@ -26,6 +35,7 @@ type Event =
     | { type: 'close' }
     | { type: 'caught' }
     | { type: 'hold'; value: boolean }
+    | { type: 'printed' }
 
 export function transition(state: Journey, event: Event): Journey {
     switch (event.type) {
@@ -35,6 +45,7 @@ export function transition(state: Journey, event: Event): Journey {
                 ...state,
                 scene: event.scene,
                 holding: false,
+                printed: false,
                 completed: event.scene === 'toss' ? false : state.completed,
                 playing: event.play ?? state.playing,
                 panel: 'story',
@@ -57,6 +68,8 @@ export function transition(state: Journey, event: Event): Journey {
             return { ...state, panel: 'story', card: undefined }
         case 'caught':
             return { ...state, completed: true }
+        case 'printed':
+            return { ...state, printed: true }
         case 'hold':
             return state.scene === 'toss' ? { ...state, holding: event.value } : state
     }

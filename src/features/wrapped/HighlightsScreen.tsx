@@ -1,7 +1,6 @@
 import { useProof } from './AlbumScreen'
 import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
-import { ReceiptScreen } from './ReceiptScreen'
 import { Decal, Portrait, Stamps } from './Artwork'
 import type { WrappedFacts } from './facts'
 import { countryArt, countryOptions, dualWeeks, isMoment, stamp, type Scene } from './story'
@@ -107,13 +106,13 @@ export function HighlightsScreen({
     if (isMoment(scene)) {
         const joke = t(`line.${scene}`)
         // A passport count here would answer the quiz.
-        const fact = scene === 'banana' ? t('scale') : scene === 'passport' ? joke : proof(scene)
+        const fact = scene === 'passport' ? joke : proof(scene)
         // The currencies page already told the dual joke.
         const punchline = fact !== joke && scene !== 'dual'
         return (
             <>
                 <h2>{t(`title.${scene}`)}</h2>
-                {scene === 'banana' ? <Bananas count={Math.floor(facts.total / 18)} /> : <Portrait moment={scene} />}
+                <Portrait moment={scene} />
                 <div className="flex flex-col gap-2">
                     <p>{fact}</p>
                     {punchline && <p>{joke}</p>}
@@ -162,8 +161,6 @@ export function HighlightsScreen({
                 </h2>
             </>
         )
-    if (scene === 'receipt' || scene === 'printing' || scene === 'scale')
-        return <ReceiptScreen scene={scene} facts={facts} advance={advance} />
     if (scene === 'count')
         return (
             <>

@@ -19,7 +19,6 @@ it.each<[Scene, Partial<WrappedFacts>, string, string]>([
     ['host', { joins: 1 }, '1 person joined', 'I brought the crew.'],
     ['crypto', { cryptoIn: 12 }, '12 crypto deposits', 'My wallet knows the way.'],
     ['collector', { badges: 4 }, '4 badges', 'I came for the stickers.'],
-    ['banana', { total: 46 }, '18 lines per banana', 'Even my receipt needs a receipt.'],
 ])('tells the %s joke under its number', (scene, facts, number, joke) => {
     show(scene, facts)
     const line = screen.getByText(number)

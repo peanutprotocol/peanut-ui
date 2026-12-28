@@ -96,9 +96,6 @@ export type Scene =
     | 'count'
     | 'months'
     | 'stamps'
-    | 'receipt'
-    | 'printing'
-    | 'scale'
     | 'transfers'
     | 'role'
     | 'album'
@@ -124,9 +121,10 @@ export function story(f: WrappedFacts, role?: Role): Scene[] {
     if ((f.repeatVisits ?? 0) >= 6 && primary !== 'regular') scenes.push('regular')
     if (f.qr >= 3 && primary !== 'qr') scenes.push('qr')
     if (f.cards >= 3 && primary !== 'tap' && primary !== 'switch') scenes.push('tap')
-    if (f.total > 1) scenes.push('count')
+    // The banana receipt counts the moves itself.
+    if (f.total > 1 && f.total < 18) scenes.push('count')
     if (f.months.filter(Boolean).length >= 2) scenes.push('months')
-    if (f.total >= 18) scenes.push('receipt', 'printing', 'scale', 'banana')
+    if (f.total >= 18) scenes.push('banana')
     if (f.invited && primary !== 'guest') scenes.push('thanks')
     if (f.joins && primary !== 'relay' && primary !== 'host') scenes.push(f.invited ? 'relay' : 'host')
     if (f.sent && f.received) scenes.push('transfers')
@@ -194,10 +192,10 @@ export function duration(scene: Scene) {
         case 'album':
             return 0
         case 'currencies':
-        case 'printing':
             return 3600
-        case 'scale':
-            return 5100
+        // Counted from the moment the receipt is printed.
+        case 'banana':
+            return 5000
         case 'weeks':
         case 'stamps':
             return 9600
