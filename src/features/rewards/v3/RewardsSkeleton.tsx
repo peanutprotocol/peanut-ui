@@ -25,9 +25,9 @@ export function RewardsSkeleton({ title, onPrev }: { title: string; onPrev: () =
                         </div>
                         <Skeleton className="h-11 w-full rounded-full" />
                     </Card>
-                    {/* Earned so far, then the season row: two separate rows, 16px apart */}
+                    {/* Earned so far, then the running season's one-line row: two separate rows, 16px apart */}
                     <SkeletonList count={1} trailing chevron />
-                    <SkeletonList count={1} body chevron />
+                    <SkeletonList count={1} chevron />
                 </div>
             </PageStack>
         </PageContainer>

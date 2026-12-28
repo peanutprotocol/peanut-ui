@@ -24,7 +24,9 @@ describe('RewardsSkeleton', () => {
         expect(cardOf()?.querySelectorAll('[data-testid="skeleton"]')).toHaveLength(3)
         expect(cardOf()).not.toHaveClass('pt-16')
         expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
-        // two separate rows, each its own list
-        expect(screen.getAllByRole('status')).toHaveLength(2)
+        // two separate rows, each its own list; the running season row has one line, as loaded
+        const [earned, season] = screen.getAllByRole('status')
+        expect(earned.querySelectorAll('[data-testid="skeleton"]')).toHaveLength(3)
+        expect(season.querySelectorAll('[data-testid="skeleton"]')).toHaveLength(2)
     })
 })

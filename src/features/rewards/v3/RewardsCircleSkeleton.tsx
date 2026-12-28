@@ -24,7 +24,7 @@ export function RewardsCircleSkeleton({ title, onPrev }: { title: string; onPrev
                         </div>
                     </Card>
                     {/* the friends row shows text only, no avatar */}
-                    <SkeletonList count={1} leading={false} trailing chevron />
+                    <SkeletonList count={1} leading={0} trailing chevron />
                 </div>
             </PageStack>
         </PageContainer>

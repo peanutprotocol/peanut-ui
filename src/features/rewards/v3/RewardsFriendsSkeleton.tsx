@@ -42,7 +42,8 @@ export function RewardsFriendsSkeleton({
                     {/* the All friends section: its title, then the rows */}
                     <div className="flex flex-col gap-2">
                         <Skeleton className="my-0.5 h-5 w-32" />
-                        <SkeletonList count={3} body chevron />
+                        {/* friend avatars carry a progress ring: 40px */}
+                        <SkeletonList count={3} leading={40} body chevron />
                     </div>
                 </div>
                 {/* the button needs no data, so it works while the rest loads */}

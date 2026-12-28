@@ -31,6 +31,8 @@ describe('RewardsFriendsSkeleton', () => {
         expect(document.querySelector('.p-6')).toBeInTheDocument()
         expect(document.querySelector('.h-64')).toBeInTheDocument()
         expect(screen.getByRole('status')).toHaveTextContent('Loading')
+        // each friend row keeps the 40px of the avatar and its progress ring
+        expect(screen.getByRole('status').querySelectorAll('.size-10')).toHaveLength(3)
         expect(screen.getByRole('link', { name: 'Invite friends' })).toHaveAttribute('href', '/rewards?invite=true')
     })
 
