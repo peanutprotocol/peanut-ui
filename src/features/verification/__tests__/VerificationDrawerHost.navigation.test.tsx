@@ -213,6 +213,7 @@ describe('the Accounts drawer', () => {
             otherWays: true,
             hasWorkingBank: false,
             lateWait: false,
+            limit: 2,
         }
         renderWithIntl(<VerificationDrawerHost />)
         fireEvent.click(screen.getByTestId('verification-support-cta'))
