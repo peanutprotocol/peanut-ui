@@ -1347,6 +1347,7 @@ describe('useBridgeOfframpFlow — USD speed: standard ACH, same-day ACH or wire
             expect(mockSetError).toHaveBeenCalledWith({ showError: true, errorMessage: 'withdraw.bank.feeChanged' })
         )
         expect(mockApplyFreshFee).toHaveBeenCalledWith('ach', staleFee)
+        expect(view.result.current.isFeeChange).toBe(true)
         expect(mockSendMoney).not.toHaveBeenCalled()
     })
 

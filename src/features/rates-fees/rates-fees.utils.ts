@@ -297,7 +297,10 @@ export function formatMoneyFee(amountStr: string, symbol: string, locale: string
 }
 
 /** The USD withdrawal fees by ACH and by wire ("$0", "0.5%", "$20 + 0.5%"), from the schedule the Fees tab shows. */
-export function usdPayoutFees(schedule: FxFeeSchedule, locale: string): { ach: string; wire: string } {
+export function usdPayoutFees(
+    schedule: FxFeeSchedule,
+    locale: string
+): { ach: string; wire: string; wireRail: string } {
     const fee = (id: string) => {
         const row = schedule.bankTransfers.find((entry) => entry.id === id)
         const flat = formatMoneyFee(row?.flatFee ?? '0', '$', locale)
@@ -305,5 +308,11 @@ export function usdPayoutFees(schedule: FxFeeSchedule, locale: string): { ach: s
         const percent = formatFeePercent(Number(row.withdrawPctFee) * 100)
         return Number(row.flatFee) > 0 ? `${flat} + ${percent}` : percent
     }
-    return { ach: fee('usd-ach-out'), wire: fee('usd-wire-out') }
+    const wireRow = schedule.bankTransfers.find((entry) => entry.id === 'usd-wire-out')
+    return {
+        ach: fee('usd-ach-out'),
+        wire: fee('usd-wire-out'),
+        // without Peanut's percentage, which the provider does not charge
+        wireRail: formatMoneyFee(wireRow?.flatFee ?? '0', '$', locale),
+    }
 }

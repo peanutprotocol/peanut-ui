@@ -107,7 +107,7 @@ describe('rates-fees.utils', () => {
                     : row
             ),
         }
-        expect(usdPayoutFees(schedule, 'en-US')).toEqual({ ach: '0.5%', wire: '$20 + 0.5%' })
+        expect(usdPayoutFees(schedule, 'en-US')).toEqual({ ach: '0.5%', wire: '$20 + 0.5%', wireRail: '$20' })
         expect(getMonthlyFreeUsd(schedule, 'USD', 'withdraw')).toBe(1000)
         expect(getMonthlyFreeUsd(schedule, 'USD', 'add')).toBe(0)
         expect(getMonthlyFreeUsd(schedule, 'EUR', 'withdraw')).toBe(0)
@@ -125,12 +125,12 @@ describe('rates-fees.utils', () => {
                       : row
             ),
         }
-        expect(usdPayoutFees(schedule, 'en-US')).toEqual({ ach: '$1 + 0.5%', wire: '$21 + 0.5%' })
+        expect(usdPayoutFees(schedule, 'en-US')).toEqual({ ach: '$1 + 0.5%', wire: '$21 + 0.5%', wireRail: '$21' })
         expect(getPctFee(schedule, 'USD', 'withdraw')).toBe(0.005)
         expect(getPctFee(schedule, 'USD', 'add')).toBeNull()
         expect(getPctFee(schedule, 'EUR', 'withdraw')).toBeNull()
 
-        expect(usdPayoutFees(FALLBACK_FEE_SCHEDULE, 'en-US')).toEqual({ ach: '$0', wire: '$20' })
+        expect(usdPayoutFees(FALLBACK_FEE_SCHEDULE, 'en-US')).toEqual({ ach: '$0', wire: '$20', wireRail: '$20' })
         expect(getPctFee(FALLBACK_FEE_SCHEDULE, 'USD', 'withdraw')).toBeNull()
     })
 })

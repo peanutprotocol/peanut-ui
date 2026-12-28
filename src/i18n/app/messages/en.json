@@ -1038,6 +1038,7 @@
             "amountAria": "Amount",
             "changeCurrencyAria": "Change currency, {currency}",
             "usdSubline": "ACH: {achFee} · Outgoing wire: {wireFee}",
+            "usdWireExtra": "Outgoing wire: {fee} more",
             "updatedAt": "Updated {time}",
             "providerFee": "Provider fee",
             "flatFee": "Flat fee",
@@ -1089,6 +1090,7 @@
                 "crypto": "Crypto withdrawals"
             },
             "rows": {
+                "usdAchOut": "USD · ACH (out)",
                 "usdWireOut": "USD · Wire (out)",
                 "brlPixBr": "BRL · Pix (Brazil residents)",
                 "cardIssuance": "Issuance, monthly fee and adding money",
@@ -2837,6 +2839,7 @@
             "speedWireBelowMinimum": "Wire needs at least {amount}.",
             "feeChanged": "The fee is now {fee}. Check the amount and confirm again.",
             "freeMonthly": "No {percent} fee on your first {free} a month. {left} left.",
+            "freeMonthlyUsed": "You have used this month's free {free}. The fee is {percent}.",
             "speedAccountCannotTake": "This account cannot receive a wire",
             "arrives": "Arrives",
             "bankReceives": "Bank receives",

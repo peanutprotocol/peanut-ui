@@ -151,6 +151,7 @@ export default function BridgeBankWithdrawView() {
                     isLoading={flow.isLoading}
                     isSubmitReady={flow.isSubmitReady}
                     error={flow.error}
+                    isFeeChange={flow.isFeeChange}
                     balanceErrorMessage={flow.balanceErrorMessage}
                     referenceSpec={flow.referenceSpec}
                     payoutNoteKey={flow.payoutNoteKey}

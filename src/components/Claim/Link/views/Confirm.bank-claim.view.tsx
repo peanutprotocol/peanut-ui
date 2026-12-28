@@ -108,7 +108,8 @@ export function ConfirmBankClaimView({
                             value={bankDetails.routingNumber.toUpperCase()}
                         />
                     )}
-                    <ExchangeRate accountType={accountType} />
+                    {/* a paid claim is dollars to dollars: its rate says nothing, and pushes the button down */}
+                    {!paidFee && <ExchangeRate accountType={accountType} />}
                     <PaymentInfoRow
                         hideBottomBorder={!paidFee}
                         label={t('fee')}

@@ -62,9 +62,7 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
     const byId = new Map(schedule.bankTransfers.map((row) => [row.id, row]))
     // a paused rail starts no transfer, so its row says Paused, not a fee
     const feeOrPaused = (id: string, fee: string) => (byId.get(id)?.paused ? tStatus('paused') : fee)
-    const { ach: usdAchFee, wire: usdWireFee } = usdPayoutFees(schedule, locale)
-    // without Peanut's percentage, which the provider does not charge
-    const usdWireProviderFee = formatMoneyFee(byId.get('usd-wire-out')?.flatFee ?? '0', '$', locale)
+    const { ach: usdAchFee, wire: usdWireFee, wireRail: usdWireProviderFee } = usdPayoutFees(schedule, locale)
     const usdPctFee = getPctFee(schedule, 'USD', 'withdraw')
     const usdFreeMonthly = getMonthlyFreeUsd(schedule, 'USD', 'withdraw')
     const eurSepaFee = formatMoneyFee(byId.get('eur-sepa')?.flatFee ?? '0', '€', locale)
@@ -91,7 +89,10 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
             <div className="flex flex-col gap-2">
                 <h2 className="px-0.5 text-label-l text-foreground-primary">{t('sections.bankTransfers')}</h2>
                 <Card className="divide-y divide-dashed divide-border-default px-4">
-                    <DataRow label="USD · ACH" value={feeOrPaused('usd-ach-out', usdAchFee)} />
+                    <DataRow
+                        label={usdPctFee !== null ? t('rows.usdAchOut') : 'USD · ACH'}
+                        value={feeOrPaused('usd-ach-out', usdAchFee)}
+                    />
                     <DataRow label={t('rows.usdWireOut')} value={feeOrPaused('usd-wire-out', usdWireFee)} />
                     {eurDepositPctFee && !byId.get('eur-sepa')?.paused ? (
                         <>

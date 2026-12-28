@@ -75,6 +75,7 @@ export function RateConverterCard({
     const activeFlatFee =
         monthlyFreeUsd > 0 && parsedAmount <= monthlyFreeUsd && flatFee?.railHint !== 'wire' ? null : flatFee
     const usdFees = usdPayoutFees(feeSchedule, locale)
+    const hasUsdPctFee = getPctFee(feeSchedule, 'USD', 'withdraw') !== null
     // Deduct mandatory local-rail flat fees (e.g. BR resident Avenia Pix R$ 0.75) on both
     // deposit and withdrawal estimates, but never deduct optional USD Wire ($20) from the default ACH estimate.
     const flatFeeLocal =
@@ -114,6 +115,12 @@ export function RateConverterCard({
             return `$${formatAmountNumber(activeFlatFee.amount, 0, 0, locale)} (${t('converter.achFee', { fee: usdFees.ach })})`
         }
         return `$${formatAmountNumber(activeFlatFee.amount, 2, 2, locale)}`
+    }
+
+    // Peanut's percentage has its own row below, and applies to withdrawals only
+    const usdSubline = () => {
+        if (!hasUsdPctFee) return t('converter.usdSubline', { achFee: usdFees.ach, wireFee: usdFees.wire })
+        return isAdd ? null : t('converter.usdWireExtra', { fee: usdFees.wireRail })
     }
 
     const updatedTime = rateEntry?.effectiveAt
@@ -204,7 +211,7 @@ export function RateConverterCard({
                 </span>
                 <span className="text-body-xs text-foreground-secondary">
                     {isUsd
-                        ? t('converter.usdSubline', { achFee: usdFees.ach, wireFee: usdFees.wire })
+                        ? usdSubline()
                         : oppositeRate
                           ? [
                                 isAdd
@@ -240,7 +247,7 @@ export function RateConverterCard({
             )}
 
             {/* Fee row renders ONLY when a non-zero flat/provider fee actually applies */}
-            {activeFlatFee && (
+            {activeFlatFee && !(hasUsdPctFee && activeFlatFee.railHint === 'wire') && (
                 <div className="border-t border-dashed border-border-default">
                     <DataRow
                         label={

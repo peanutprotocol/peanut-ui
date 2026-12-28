@@ -255,6 +255,7 @@ export function useBridgeOfframpFlow() {
     // Once a deposit may have left, or the API answered with an error, the
     // next confirm is a new withdrawal, also for the same amount.
     const submissionKey = useSubmissionKey()
+    const [isFeeChange, setIsFeeChange] = useState(false)
     const keysUsedUp = useRef(0)
     const pendingSend = usePendingChargeSend({
         intent: bankAccount?.bridgeAccountId ? `withdraw-bridge:${bankAccount.bridgeAccountId}` : null,
@@ -570,6 +571,7 @@ export function useBridgeOfframpFlow() {
         if (!pendingSend.claim()) return
         setIsLoading(true)
         setError({ showError: false, errorMessage: '' })
+        setIsFeeChange(false)
 
         posthog.capture(ANALYTICS_EVENTS.WITHDRAW_CONFIRMED, {
             amount_usd: amountUsd,
@@ -632,6 +634,7 @@ export function useBridgeOfframpFlow() {
                     setRefusedBankAccount(bankAccount)
                 }
                 if (staleFee && speed) applyFreshFee(speed, staleFee)
+                setIsFeeChange(!!staleFee)
                 // the API switched the account off: refetch so the saved list drops it
                 if (notUsable) void fetchUser()
                 const payoutError = bankPayoutCreateError({ error, code, status })
@@ -835,15 +838,19 @@ export function useBridgeOfframpFlow() {
         payoutNoteKey,
         payoutDefaultReferenceNoteKey,
         referenceProblem,
+        isFeeChange,
         // USD speed choice: null for any other currency
         usdSpeed: isUsdPayout
             ? {
                   options: speedOptions,
                   selected: speed ?? DEFAULT_USD_PAYOUT_SPEED,
                   onSelect: (next: (typeof USD_PAYOUT_SPEEDS)[number]) => void setAskedSpeed(next),
-                  feeUsd: speedFeeUsd,
+                  feeUsd: speedOption ? speedFeeUsd : null,
+                  isFeeLoading: !isSpeedReady,
                   monthlyAllowance,
-                  receivedUsd: speedOption?.bankReceivesUsd ?? usdAmountReceived(Number(amountToWithdraw), speedFeeUsd),
+                  receivedUsd: speedOption
+                      ? (speedOption.bankReceivesUsd ?? usdAmountReceived(Number(amountToWithdraw), speedFeeUsd))
+                      : null,
               }
             : null,
         pointsData,

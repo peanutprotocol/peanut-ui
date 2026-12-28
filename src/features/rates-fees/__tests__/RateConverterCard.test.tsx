@@ -135,6 +135,17 @@ describe('RateConverterCard with the USD payout fee on (TASK-26216)', () => {
 
         expect(screen.getByText(received)).toBeInTheDocument()
         expect(screen.getByText(fee)).toBeInTheDocument()
+        // one line for the wire, so the button stays above the bottom bar
+        expect(screen.getByText(/^Outgoing wire: \$\d+ more$/)).toBeInTheDocument()
+        expect(screen.queryByText('Wire fee')).toBeNull()
+    })
+
+    it('names no withdrawal fee when dollars are added', () => {
+        render(<Harness initial="USD" direction="add" onSelect={jest.fn()} feeSchedule={feeSchedule} amount="500" />, {
+            wrapper: IntlWrapper,
+        })
+        expect(screen.queryByText(/0\.5%/)).toBeNull()
+        expect(screen.queryByText(/Outgoing wire/)).toBeNull()
     })
 
     it.each([

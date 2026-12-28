@@ -1038,6 +1038,7 @@
             "amountAria": "Valor",
             "changeCurrencyAria": "Trocar moeda, {currency}",
             "usdSubline": "ACH: {achFee} · Wire de saída: {wireFee}",
+            "usdWireExtra": "Wire de saída: mais {fee}",
             "updatedAt": "Atualizado {time}",
             "providerFee": "Taxa do provedor",
             "flatFee": "Taxa fixa",
@@ -1089,6 +1090,7 @@
                 "crypto": "Saques cripto"
             },
             "rows": {
+                "usdAchOut": "USD · ACH (saída)",
                 "usdWireOut": "USD · Wire (saída)",
                 "brlPixBr": "BRL · Pix (residentes no Brasil)",
                 "cardIssuance": "Emissão, mensalidade e recarga",
@@ -2837,6 +2839,7 @@
             "speedWireBelowMinimum": "O mínimo para wire é {amount}.",
             "feeChanged": "A taxa agora é {fee}. Confira o valor e confirme de novo.",
             "freeMonthly": "Sem taxa de {percent} nos seus primeiros {free} por mês. Restam {left}.",
+            "freeMonthlyUsed": "Você já usou os {free} grátis deste mês. A taxa é de {percent}.",
             "speedAccountCannotTake": "Esta conta não pode receber wire",
             "arrives": "Chega",
             "bankReceives": "O banco recebe",
