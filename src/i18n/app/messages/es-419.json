@@ -5502,11 +5502,11 @@
             "qrPayCta": "Pagar un código QR",
             "residenceChangeCta": "Cambiar residencia",
             "closingTitle": "La cuenta en {currency} se cierra el {day}",
-            "closingBody": "Todavía no recibió dinero. Cualquier pago antes de ese día la mantiene abierta. Tu saldo de Peanut queda igual.",
+            "closingBody": "Todavía no recibió dinero. Cualquier pago que llegue antes de ese día la mantiene abierta. Tu saldo de Peanut queda igual.",
             "closingKeep": "Conservar la cuenta",
             "closingKeepError": "No pudimos conservar la cuenta. Intenta de nuevo.",
             "closingKeptTitle": "Cuenta en {currency} conservada hasta el {day}",
-            "closingKeptBody": "Se cierra ese día si no recibe dinero. Cualquier pago antes de ese día la mantiene abierta para siempre."
+            "closingKeptBody": "Se cierra ese día si no recibe dinero. Cualquier pago que llegue antes de ese día la mantiene abierta para siempre."
         },
         "share": {
             "copyCta": "Copiar todos los datos",

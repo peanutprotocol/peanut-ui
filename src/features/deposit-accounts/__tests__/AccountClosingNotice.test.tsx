@@ -40,7 +40,7 @@ describe('AccountClosingNotice', () => {
         mockKeep.mockResolvedValue('2027-02-27T00:00:00.000Z')
         const { refetch } = show(true)
         expect(screen.getByText('EUR account closes January 28, 2027')).toBeInTheDocument()
-        expect(screen.getByText(/Any payment before that day keeps it open\./)).toBeInTheDocument()
+        expect(screen.getByText(/Any payment that arrives before that day keeps it open\./)).toBeInTheDocument()
         fireEvent.click(keepButton()!)
         await waitFor(() => expect(refetch).toHaveBeenCalledWith({ queryKey: ['deposit-accounts'] }))
         expect(mockKeep).toHaveBeenCalledWith('acct-eur')
@@ -49,7 +49,9 @@ describe('AccountClosingNotice', () => {
     it('says until when it was kept, and what keeps it for good', () => {
         show(false)
         expect(screen.getByText('EUR account kept until January 28, 2027')).toBeInTheDocument()
-        expect(screen.getByText(/Any payment before that day keeps it open for good\./)).toBeInTheDocument()
+        expect(
+            screen.getByText(/Any payment that arrives before that day keeps it open for good\./)
+        ).toBeInTheDocument()
         expect(keepButton()).toBeNull()
     })
 
