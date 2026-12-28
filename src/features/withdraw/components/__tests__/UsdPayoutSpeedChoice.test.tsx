@@ -35,6 +35,11 @@ describe('UsdPayoutSpeedChoice — the ACH tab shows the fee of the ACH speed in
         expect(achTab()).toHaveTextContent('ACH ($0.25)')
     })
 
+    it('shows nothing, not an empty heading, when standard ACH is the only speed', () => {
+        renderWithIntl(<Harness options={[{ ...OPTIONS[0], feeUsd: null }]} />)
+        expect(screen.queryByRole('heading', { name: 'Send by' })).toBeNull()
+    })
+
     it('shows no price for a fee that is unknown', () => {
         renderWithIntl(<Harness options={[{ ...OPTIONS[1], feeUsd: null }, OPTIONS[2]]} />)
         expect(achTab()).toHaveTextContent('ACH (-)')

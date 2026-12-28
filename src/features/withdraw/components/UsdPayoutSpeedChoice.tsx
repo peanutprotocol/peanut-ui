@@ -59,6 +59,9 @@ export function UsdPayoutSpeedChoice({ options, selected, onSelect, disabled = f
         wire && { value: 'wire', label: t('speedWireTab', { fee: tabFee(wire) }), disabled: disabled || !!wire.block },
     ].filter((tab) => !!tab)
 
+    // standard ACH alone, after a failed fee read, is not a choice
+    if (tabs.length < 2 && !achSameDay) return null
+
     return (
         <Section title={t('sendByLabel')}>
             {tabs.length > 1 && (
