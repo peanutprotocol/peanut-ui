@@ -69,6 +69,7 @@ const WALLET = [{ type: 'peanut-wallet' }]
 const mockAuth = {
     user: undefined as MockAuthUser | undefined,
     isFetchingUser: false,
+    isUserConfirmed: true,
     userFetchError: null as Error | null,
     logoutUser: jest.fn(),
     isLoggingOut: false,
@@ -236,6 +237,7 @@ beforeEach(() => {
     mockStore.steps = [landing]
     mockFlow.step = landing
     mockAuth.isFetchingUser = false
+    mockAuth.isUserConfirmed = true
     mockAuth.userFetchError = null
     mockAuth.user = undefined
     mockAuth.fetchUser.mockResolvedValue(undefined)
@@ -523,6 +525,22 @@ it('suppresses timeout recovery when a completed session starts leaving for home
     expect(mockRouter.replace).toHaveBeenCalledWith('/home')
     expect(screen.getByRole('status')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+})
+
+// a profile saved on the device before signup was finished on another device
+it('runs the session check on the live profile, not the saved one', async () => {
+    mockAuth.isUserConfirmed = false
+    mockAuth.user = { user: { userId: 'u1', username: 'peanutter', hasAppAccess: true } }
+    const view = renderWithIntl(<SetupPage />)
+    await advance(0)
+    expect(mockRouter.replace).not.toHaveBeenCalled()
+
+    mockAuth.isUserConfirmed = true
+    mockAuth.user = { user: { userId: 'u1', username: 'peanutter', hasAppAccess: true }, accounts: WALLET }
+    await act(async () => {
+        view.rerender(<SetupPage />)
+    })
+    expect(mockRouter.replace).toHaveBeenCalledWith('/home')
 })
 
 it('treats a stale legacy no-access profile as an authenticated account', async () => {

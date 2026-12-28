@@ -1,4 +1,4 @@
-import { hydrate, type Query, type QueryClient } from '@tanstack/react-query'
+import { hashKey, hydrate, type Query, type QueryClient } from '@tanstack/react-query'
 import { persistQueryClientSubscribe, type PersistedClient } from '@tanstack/query-persist-client-core'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import Cookies from 'js-cookie'
@@ -8,6 +8,7 @@ import { isCapacitor } from '@/utils/capacitor'
 import { isDemoMode } from '@/utils/demo'
 import { isRecord } from '@/utils/is-record'
 import { resilientWebStorage } from '@/utils/safe-storage'
+import { tokenUserId } from '@/utils/token-user-id'
 
 /**
  * Saves the profile and the Home history page to the device so a cold start
@@ -21,25 +22,33 @@ export const PERSISTED_QUERY_MAX_AGE_MS = 24 * 60 * 60 * 1000
 // Restored data skips the response parsers, so a new build drops what an older build saved.
 const BUSTER = process.env.NEXT_PUBLIC_GIT_COMMIT_HASH ?? ''
 
+const isProfileKey = (key: readonly unknown[]) => key.length === 1 && key[0] === USER
+
 const isHomeHistoryKey = (key: readonly unknown[]) =>
     key[0] === TRANSACTIONS && key[1] === 'latest' && isRecord(key[2]) && key[2].targetUsername === undefined
 
 /** The allowlist. A key not matched here never reaches the device. */
 export function isPersistedQueryKey(key: readonly unknown[]): boolean {
-    return (key.length === 1 && key[0] === USER) || isHomeHistoryKey(key)
+    return isProfileKey(key) || isHomeHistoryKey(key)
 }
 
-// on web every tab shares the session cookie (set in auth-token.ts), so a tab
-// that missed a logout in another tab stops saving once the cookie is gone.
-// auth-token.ts is not imported: its imports lead back to this file.
-const hasSession = () => isCapacitor() || Cookies.get('jwt-token') !== undefined
-
 const shouldPersistQuery = (query: Query) =>
-    hasSession() &&
-    !isDemoMode() &&
-    query.state.status === 'success' &&
-    query.state.data != null &&
-    isPersistedQueryKey(query.queryKey)
+    query.state.status === 'success' && query.state.data != null && isPersistedQueryKey(query.queryKey) && !isDemoMode()
+
+// the saved history has no owner of its own: it is saved and restored only together with the profile
+const savedOwner = (client: PersistedClient): string | null => {
+    const data = client.clientState.queries.find((query) => isProfileKey(query.queryKey))?.state.data
+    return isRecord(data) && isRecord(data.user) && typeof data.user.userId === 'string' ? data.user.userId : null
+}
+
+// on web every tab shares this storage key and the session cookie (set in auth-token.ts),
+// so a tab that still holds another account's cache, or missed a logout, must neither
+// write nor be restored. native has one webview, and an account switch there clears the
+// saved data (clearAccountQueries). auth-token.ts is not imported: its imports lead back here.
+const isSessionOwner = (client: PersistedClient): boolean => {
+    const owner = savedOwner(client)
+    return owner !== null && (isCapacitor() || owner === tokenUserId(Cookies.get('jwt-token') ?? null))
+}
 
 type StoredHistory = Omit<HistoryResponse, 'entries'> & {
     entries: Array<Omit<HistoryResponse['entries'][number], 'timestamp'> & { timestamp: string | Date }>
@@ -81,7 +90,12 @@ const persister = createSyncStoragePersister({
     // guarded: restricted browsers throw on any localStorage access
     storage: isBrowser ? resilientWebStorage : undefined,
     key: STORAGE_KEY,
-    serialize: (client) => JSON.stringify(mapHistory(client, withoutClaimLinks)),
+    // runs at write time, after the throttle, so a write queued before a session change is checked too.
+    // throwing skips the write: the persister has no retry configured.
+    serialize: (client) => {
+        if (!isSessionOwner(client)) throw new Error('saved queries belong to another session')
+        return JSON.stringify(mapHistory(client, withoutClaimLinks))
+    },
     deserialize: (raw) => mapHistory(JSON.parse(raw) as PersistedClient, withDates),
 })
 
@@ -101,15 +115,23 @@ export function setupQueryPersistence(queryClient: QueryClient): void {
         const saved = persister.restoreClient() as PersistedClient | undefined
         if (saved) {
             const expired = !saved.timestamp || Date.now() - saved.timestamp > PERSISTED_QUERY_MAX_AGE_MS
-            if (expired || saved.buster !== BUSTER || isDemoMode() || !hasSession()) {
+            if (expired || saved.buster !== BUSTER || isDemoMode() || !isSessionOwner(saved)) {
                 clearPersistedQueries()
             } else {
                 // every save resets saved.timestamp, so the age also counts per query from its fetch
                 const queries = saved.clientState.queries
                     .filter((query) => isPersistedQueryKey(query.queryKey))
                     .filter((query) => Date.now() - query.state.dataUpdatedAt <= PERSISTED_QUERY_MAX_AGE_MS)
-                    .map((query) => ({ ...query, state: { ...query.state, isInvalidated: true } }))
-                hydrate(queryClient, { mutations: [], queries })
+                    // the cache files a query under its stored hash, so the hash comes from the checked key
+                    .map((query) => ({
+                        ...query,
+                        queryHash: hashKey(query.queryKey),
+                        state: { ...query.state, isInvalidated: true },
+                    }))
+                // without its profile the history has no owner, so it stays out too
+                if (queries.some((query) => isProfileKey(query.queryKey))) {
+                    hydrate(queryClient, { mutations: [], queries })
+                }
             }
         }
     } catch {

@@ -12,17 +12,20 @@ import { useHydrationSnapshot } from '@/utils/native-platform'
  */
 export const useAccountSetupRedirect = () => {
     const demoMode = useHydrationSnapshot(isDemoMode, () => false)
-    const { user, isFetchingUser } = useAuth()
+    const { user, isFetchingUser, isUserConfirmed, userFetchError } = useAuth()
     const router = useRouter()
     const pathName = usePathname()
 
     // synchronously check if user needs redirect (runs during render, not after)
     const target = useMemo(() => {
         if (!user || isFetchingUser || pathName === '/setup/finish') return null
+        // a profile saved on the device may predate a signup finished elsewhere:
+        // route only on a successful read in this session
+        if (!isUserConfirmed || userFetchError) return null
         // Demo mode: synthetic user is complete; never bounce to setup.
         if (demoMode) return null
         return unfinishedSignupRoute(user)
-    }, [user, isFetchingUser, pathName, demoMode])
+    }, [user, isFetchingUser, isUserConfirmed, userFetchError, pathName, demoMode])
 
     // perform redirect in effect
     useEffect(() => {

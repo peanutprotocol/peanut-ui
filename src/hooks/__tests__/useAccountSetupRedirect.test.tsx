@@ -4,7 +4,8 @@ import { useAccountSetupRedirect } from '../useAccountSetupRedirect'
 const mockPush = jest.fn()
 let mockPathname = '/home'
 let mockDemo = false
-let mockAuth: { user: unknown; isFetchingUser: boolean } = { user: null, isFetchingUser: false }
+type MockAuth = { user: unknown; isFetchingUser: boolean; isUserConfirmed?: boolean; userFetchError?: Error | null }
+let mockAuth: MockAuth = { user: null, isFetchingUser: false }
 
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: mockPush, replace: jest.fn() }),
@@ -27,7 +28,7 @@ beforeEach(() => {
     mockPush.mockClear()
     mockPathname = '/home'
     mockDemo = false
-    mockAuth = { user: null, isFetchingUser: false }
+    mockAuth = { user: null, isFetchingUser: false, isUserConfirmed: true, userFetchError: null }
 })
 afterEach(() => {
     jest.useRealTimers()
@@ -86,6 +87,34 @@ describe('useAccountSetupRedirect', () => {
         arrange()
         const { result } = renderHook(() => useAccountSetupRedirect())
         expect(result.current.needsRedirect).toBe(false)
+        expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    // a profile saved on the device before signup was finished on another device
+    it('waits for /users/me before routing a saved unfinished profile, then follows the live one', () => {
+        mockAuth = { user: account({ username: 'alice', email: '' }), isFetchingUser: false, isUserConfirmed: false }
+        const { result, rerender } = renderHook(() => useAccountSetupRedirect())
+        expect(result.current.needsRedirect).toBe(false)
+
+        mockAuth = {
+            user: account({ username: 'alice', email: 'alice@example.com' }, [{ type: 'peanut-wallet' }]),
+            isFetchingUser: false,
+            isUserConfirmed: true,
+            userFetchError: null,
+        }
+        rerender()
+        expect(result.current.needsRedirect).toBe(false)
+        expect(mockPush).not.toHaveBeenCalled()
+    })
+
+    it('does not route on a saved profile when /users/me failed', () => {
+        mockAuth = {
+            user: account({ username: 'alice', email: '' }),
+            isFetchingUser: false,
+            isUserConfirmed: true,
+            userFetchError: new Error('503'),
+        }
+        renderHook(() => useAccountSetupRedirect())
         expect(mockPush).not.toHaveBeenCalled()
     })
 })

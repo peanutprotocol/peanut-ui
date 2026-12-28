@@ -112,6 +112,7 @@ jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
         user: mockUseEnv().user,
         isFetchingUser: false,
+        isUserConfirmed: true,
         fetchUser: mockFetchUser,
         logoutUser: jest.fn(),
         isLoggingOut: false,

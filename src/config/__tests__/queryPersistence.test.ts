@@ -36,7 +36,9 @@ const saveFrom = (fill: (client: QueryClient) => unknown) => {
     return client
 }
 
-const setSessionCookie = () => (document.cookie = 'jwt-token=t; path=/')
+// a session token whose userId claim names the account
+const setSessionCookie = (userId = 'u1') =>
+    (document.cookie = `jwt-token=h.${btoa(JSON.stringify({ userId }))}.s; path=/`)
 const removeSessionCookie = () => (document.cookie = 'jwt-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT')
 
 beforeEach(() => {
@@ -80,16 +82,41 @@ describe('saving', () => {
     })
 
     it('keeps the claim link password out of storage', () => {
-        saveFrom((client) => client.setQueryData(HOME_HISTORY_KEY, history))
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(HOME_HISTORY_KEY, history)
+        })
+        expect(storedKeys()).toContain(TRANSACTIONS)
         expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain('secret')
     })
 
     it('stops saving once another tab logged out (session cookie gone)', () => {
         const client = saveFrom((c) => c.setQueryData([USER], profile))
+        // what the other tab's logout does
         removeSessionCookie()
+        clearPersistedQueries()
         client.setQueryData([USER], { ...profile, streak: 1 })
         jest.advanceTimersByTime(1500)
-        expect(storedKeys()).toEqual([])
+        expect(stored()).toBeNull()
+    })
+
+    it('a tab still holding another account does not overwrite the new account (shared storage)', () => {
+        const tabA = saveFrom((c) => c.setQueryData([USER], profile))
+        // tab B signs out of A and in as B
+        setSessionCookie('u2')
+        saveFrom((c) => c.setQueryData([USER], { user: { userId: 'u2', username: 'bob' } }))
+        tabA.setQueryData([USER], { ...profile, streak: 1 })
+        jest.advanceTimersByTime(1500)
+        expect(stored().clientState.queries[0].state.data.user.userId).toBe('u2')
+    })
+
+    it('a write queued before the account switch is skipped when it runs', () => {
+        const tabA = new QueryClient()
+        setupQueryPersistence(tabA)
+        tabA.setQueryData([USER], profile) // u1 owns the session: the write is queued
+        setSessionCookie('u2') // the switch lands inside the throttle window
+        jest.advanceTimersByTime(1500)
+        expect(stored()).toBeNull()
     })
 
     it('does not save a logged-out (null) profile', () => {
@@ -138,17 +165,51 @@ describe('restoring', () => {
 
     it('drops a query fetched longer ago than the max age, even if it was saved again since', () => {
         saveFrom((client) => client.setQueryData([USER], profile))
-        jest.setSystemTime(Date.now() + PERSISTED_QUERY_MAX_AGE_MS - 1000)
+        jest.setSystemTime(Date.now() + PERSISTED_QUERY_MAX_AGE_MS - 5000)
         // a save of the restored, never refreshed profile resets the client timestamp
         saveFrom((client) => client.setQueryData(['unrelated'], 1))
-        jest.setSystemTime(Date.now() + 2000)
-        expect(stored()).not.toBeNull()
+        jest.setSystemTime(Date.now() + 10_000)
+        // the snapshot itself is recent, only the profile inside it is too old
+        expect(Date.now() - stored().timestamp).toBeLessThan(PERSISTED_QUERY_MAX_AGE_MS)
         expect(restore().getQueryData([USER])).toBeUndefined()
     })
 
     it('does not restore without a session cookie (logged out in another tab)', () => {
         saveFrom((client) => client.setQueryData([USER], profile))
         removeSessionCookie()
+        expect(restore().getQueryData([USER])).toBeUndefined()
+        expect(stored()).toBeNull()
+    })
+
+    it('does not restore another account into this session', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(HOME_HISTORY_KEY, history)
+        })
+        setSessionCookie('u2')
+        const client = restore()
+        expect(client.getQueryData([USER])).toBeUndefined()
+        expect(client.getQueryData(HOME_HISTORY_KEY)).toBeUndefined()
+        expect(stored()).toBeNull()
+    })
+
+    it('files a restored query under the hash of its checked key, not the stored hash', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        const tampered = stored()
+        tampered.clientState.queries[0].queryHash = JSON.stringify(BALANCE_KEY)
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tampered))
+
+        const client = restore()
+        expect(client.getQueryData(BALANCE_KEY)).toBeUndefined()
+        expect(client.getQueryData([USER])).toEqual(profile)
+    })
+
+    it('drops a saved profile without a user id, without throwing', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        const tampered = stored()
+        tampered.clientState.queries[0].state.data = { user: null }
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tampered))
+
         expect(restore().getQueryData([USER])).toBeUndefined()
         expect(stored()).toBeNull()
     })
