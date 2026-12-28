@@ -413,6 +413,16 @@
     height: auto;
     max-height: 23cqw;
 }
+.stamps[data-rows] div {
+    width: 44%;
+    font-size: 6cqw;
+}
+.stamps[data-rows='1'] img {
+    max-height: 44cqw;
+}
+.stamps[data-rows='2'] img {
+    max-height: min(33cqw, 14dvh);
+}
 .stamps[data-dense='true'] div {
     width: 22%;
     font-size: 4cqw;

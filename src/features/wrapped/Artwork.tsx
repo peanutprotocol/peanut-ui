@@ -39,7 +39,11 @@ export function Portrait({ moment }: { moment: Moment }) {
 
 export function Stamps({ countries }: { countries: string[] }) {
     return (
-        <div className={styles.stamps} data-dense={countries.length > 6}>
+        <div
+            className={styles.stamps}
+            data-dense={countries.length > 6}
+            data-rows={countries.length <= 4 ? Math.ceil(countries.length / 2) : undefined}
+        >
             {countries.map((country) => {
                 const file = countryArt(country)
                 return (
