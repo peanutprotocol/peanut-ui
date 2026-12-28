@@ -1,18 +1,18 @@
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { use } from 'react'
 import PaymentPage from './client'
-import { buildPaymentMetadata } from './payment-metadata'
+import { requestLinkMetadata } from './request-link-metadata'
 import { notFound } from 'next/navigation'
 import { couldBeRecipient, isReservedRoute } from '@/constants/routes'
 
 type PageProps = {
     params: Promise<{ recipient?: string[] }>
-    searchParams: Promise<{ chargeId?: string }>
+    searchParams: Promise<{ id?: string | string[]; chargeId?: string | string[] }>
 }
 
 export async function generateMetadata({ params, searchParams }: PageProps) {
-    const [{ recipient }, { chargeId }] = await Promise.all([params, searchParams])
-    return buildPaymentMetadata(recipient, chargeId)
+    const [{ recipient }, { id, chargeId }] = await Promise.all([params, searchParams])
+    return requestLinkMetadata(recipient, { id, chargeId })
 }
 
 export default function Page(props: PageProps) {

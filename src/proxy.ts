@@ -118,9 +118,10 @@ export function proxy(request: NextRequest) {
     // visitor whose cookie says otherwise. The redirect response above does
     // carry Vary, since nothing rewrites it.
     //
-    // The exchange-rate route is exempt: it is intentionally cacheable and owns
-    // its own narrower CDN policy, including no-store on its error paths.
-    if (url.pathname.startsWith('/api/') && url.pathname !== '/api/exchange-rate') {
+    // The exchange-rate route and the sealed social preview cards are exempt:
+    // they are intentionally cacheable and own their own CDN policy, including
+    // no-store on their error paths and redirects.
+    if (url.pathname.startsWith('/api/') && !ROUTE_OWNED_CACHE_PATHS.has(url.pathname)) {
         response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
         response.headers.set('Pragma', 'no-cache')
         response.headers.set('Expires', '0')
@@ -129,6 +130,8 @@ export function proxy(request: NextRequest) {
 
     return response
 }
+
+const ROUTE_OWNED_CACHE_PATHS = new Set(['/api/exchange-rate', '/api/og/page', '/api/og/card'])
 
 const isPromoLink = (url: URL) => {
     const linkChainId = url.searchParams.get('promo')

@@ -5,7 +5,6 @@ import { InformationRequestFlow } from '@/features/information-requests/componen
 export const metadata = generateMetadata({
     title: 'More information | Peanut',
     description: 'Answer the questions our provider asks about your account',
-    image: '/metadata-img.png',
 })
 
 export default function InformationRequestPage() {

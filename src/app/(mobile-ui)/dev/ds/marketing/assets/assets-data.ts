@@ -213,7 +213,7 @@ export const DOODLE_ENTRIES: ArtEntry[] = [
         label: 'peanut-card-hand',
         asset: peanutCardHand,
         path: 'assets/cards/peanut-card-hand.svg',
-        usedIn: 'Card share asset (PixelatedCardFace)',
+        usedIn: 'Card share asset (PixelatedCardFace); Peanut Card and card-LP link previews; blog card-tag preview',
     },
     {
         label: 'exclamations',
@@ -238,8 +238,18 @@ export const DOODLE_ENTRIES: ArtEntry[] = [
 
 /** Landing illustrations. Multicolour, so not doodles by the fill rule; approved as they are. */
 export const LANDING_ILLUSTRATION_ENTRIES: ArtEntry[] = [
-    { label: 'flag-ar', asset: flagAr, path: 'assets/illustrations/flag-ar.svg', usedIn: 'no current call site' },
-    { label: 'flag-br', asset: flagBr, path: 'assets/illustrations/flag-br.svg', usedIn: 'no current call site' },
+    {
+        label: 'flag-ar',
+        asset: flagAr,
+        path: 'assets/illustrations/flag-ar.svg',
+        usedIn: 'Country and number link-preview cards',
+    },
+    {
+        label: 'flag-br',
+        asset: flagBr,
+        path: 'assets/illustrations/flag-br.svg',
+        usedIn: 'Country and number link-preview cards',
+    },
     {
         label: 'landing-countries',
         asset: landingCountries,
@@ -249,21 +259,21 @@ export const LANDING_ILLUSTRATION_ENTRIES: ArtEntry[] = [
 ]
 
 /**
- * Link-preview doodles: the scribble loop and the arrows on the Open Graph
- * cards. Served from public/ because next/og loads them by URL. Approved by
- * Konrad, 2026-11-19, for that use only.
+ * Link-preview doodles: the scribble loop on the profile card, and the arrows
+ * the old payment and invite cards drew. Approved by Konrad, 2026-11-19, for
+ * link-preview cards only.
  */
 export const OG_DOODLE_ENTRIES: PublicArtEntry[] = [
-    ['scribble', '/scribble.svg', 'Scribble loop around the username: payment, invite and profile cards'],
-    ['top-left-arrows', '/arrows/top-left-arrows.svg', 'Payment card and invite card'],
-    ['top-right-arrow', '/arrows/top-right-arrow.svg', 'Payment card'],
-    ['top-right-arrow-2', '/arrows/top-right-arrow-2.svg', 'Invite card'],
-    ['bottom-left-arrow', '/arrows/bottom-left-arrow.svg', 'Payment card'],
-    ['bottom-right-arrow', '/arrows/bottom-right-arrow.svg', 'Payment card'],
+    ['scribble', '/scribble.svg', 'Scribble loop around the username: profile card'],
+    ['top-left-arrows', '/arrows/top-left-arrows.svg', 'no current call site'],
+    ['top-right-arrow', '/arrows/top-right-arrow.svg', 'no current call site'],
+    ['top-right-arrow-2', '/arrows/top-right-arrow-2.svg', 'no current call site'],
+    ['bottom-left-arrow', '/arrows/bottom-left-arrow.svg', 'no current call site'],
+    ['bottom-right-arrow', '/arrows/bottom-right-arrow.svg', 'no current call site'],
 ].map(([label, src, usedIn]) => ({ label, src, usedIn }))
 
 export const OG_DOODLE_RULE =
-    'Link-preview cards only (src/components/og, served by /api/og). Do not use the scribble or the arrows on an app screen, a marketing page or in new art; use scribble-circle and the doodles above there. Approved by Konrad, 2026-11-19, with this limit.'
+    'Link-preview cards only (src/features/social-preview, served by /api/og/card). Do not use the scribble or the arrows on an app screen, a marketing page or in new art; use scribble-circle and the doodles above there. Approved by Konrad, 2026-11-19, with this limit.'
 
 /**
  * App icons that are pictures, not Lucide glyphs. Each has one job. Approved

@@ -34,6 +34,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         route: 'content',
         title: `${i18n.contentHubTitle} | Peanut`,
         description: i18n.contentHubSubtitle,
+        dynamicOg: true,
     })
 }
 
