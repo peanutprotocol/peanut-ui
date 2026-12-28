@@ -9,10 +9,10 @@ import { STAR_LP_TRUST_LINE } from '@/components/Marketing/StarLp/starLp.consts'
 import type { StarLpFaqItem } from '@/components/Marketing/StarLp/starLp.types'
 import { fetchUsdArsRate } from '@/components/Marketing/StarLp/starLpFx'
 import { QrArgentinaClose } from './QrArgentinaClose'
+import { QrArgentinaFreshRateFold } from './QrArgentinaFreshRateFold'
 import { QrArgentinaGroupChat } from './QrArgentinaGroupChat'
 import { QrArgentinaHeroArt } from './QrArgentinaHeroArt'
 import { QrArgentinaMotionStyle } from './QrArgentinaMotionStyle'
-import { QrArgentinaRateFold } from './QrArgentinaRateFold'
 import { QrArgentinaTheirScreen } from './QrArgentinaTheirScreen'
 import { QR_AR_THEIR_SCREEN_ID } from './qrArgentina.consts'
 
@@ -83,7 +83,7 @@ export async function QrArgentinaLanding() {
             <StarLpMarquee between={['pink', 'cream']} words={HERO_SEAM} />
 
             <Band ground="cream">
-                <QrArgentinaRateFold usdArs={usdArs} />
+                <QrArgentinaFreshRateFold usdArs={usdArs} />
             </Band>
 
             <StarLpMarquee between={['cream', 'sky']} ground="pink" words={REVIEW_SEAM} />
@@ -110,7 +110,7 @@ export async function QrArgentinaLanding() {
                 </div>
             </Band>
 
-            <StarLpFaq items={FAQ} />
+            <StarLpFaq items={FAQ} inLanguage="en" />
             <TrustBand text={STAR_LP_TRUST_LINE} />
             <StarLpMarquee between={['black', 'pink']} ground="sky" words={TRUST_SEAM} />
             <QrArgentinaClose />

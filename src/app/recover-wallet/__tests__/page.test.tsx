@@ -1,18 +1,25 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { ModalsProvider, useModalsContext } from '@/context/ModalsContext'
 import { encodeRecoveryKey } from '@/utils/walletRescue.utils'
+import { decodeFunctionData, erc20Abi, type Hex } from 'viem'
 import RecoverWalletPage from '../page'
 
 let mockKey: string | null
 const mockCreateKernelClient = jest.fn()
+const mockReadContract = jest.fn()
 jest.mock('next/navigation', () => ({ useSearchParams: () => ({ get: () => mockKey }) }))
 jest.mock('@/context/kernelClient.context', () => ({
     createKernelClientForChain: (...args: unknown[]) => mockCreateKernelClient(...args),
 }))
 jest.mock('@/app/actions/clients', () => ({
-    PUBLIC_CLIENTS_BY_CHAIN: new Proxy({}, { get: () => ({ client: {}, chain: {} }) }),
+    PUBLIC_CLIENTS_BY_CHAIN: new Proxy(
+        {},
+        { get: () => ({ client: { readContract: (...args: unknown[]) => mockReadContract(...args) }, chain: {} }) }
+    ),
 }))
+jest.mock('@/app/actions/ens', () => ({ resolveEns: jest.fn() }))
+jest.mock('@/hooks/usePrimaryNameServer', () => ({ usePrimaryNameServer: () => ({ primaryName: undefined }) }))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
 // jsdom has no canvas. Keep the real mascot container and exercise support
 // even when its animation cannot load.
@@ -24,7 +31,6 @@ jest.mock('lottie-web/build/player/lottie_light', () => ({
         },
     },
 }))
-jest.mock('@/components/Global/GeneralRecipientInput', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Global/SupportDrawer', () => ({
     __esModule: true,
     default: function MockSupportDrawer() {
@@ -48,7 +54,34 @@ function openRecoveryPage(key: string | null) {
     )
 }
 
-beforeEach(() => mockCreateKernelClient.mockReset())
+// Synthetic fixtures — not real wallets.
+const WALLET = '0x1111111111111111111111111111111111111111'
+const LINK_DESTINATION = '0x2222222222222222222222222222222222222222'
+const TYPED_DESTINATION = '0x3333333333333333333333333333333333333333'
+const BALANCE = 12_340_000n
+const RECOVERY_KEY = { pubX: '0x1', pubY: '0x2', credId: 'dGVzdA', address: WALLET } as const
+
+function linkWithDestination(to: string) {
+    return Buffer.from(JSON.stringify({ ...RECOVERY_KEY, to })).toString('base64url')
+}
+
+function mockFundedWallet() {
+    const sendUserOperation = jest.fn().mockResolvedValue('0xop')
+    mockReadContract.mockResolvedValue(BALANCE)
+    mockCreateKernelClient.mockResolvedValue({
+        account: { address: WALLET, encodeCalls: async (calls: unknown) => calls },
+        sendUserOperation,
+        waitForUserOperationReceipt: async () => ({
+            receipt: { status: 'success', logs: [], transactionHash: '0xtx' },
+        }),
+    })
+    return sendUserOperation
+}
+
+beforeEach(() => {
+    mockCreateKernelClient.mockReset()
+    mockReadContract.mockReset()
+})
 
 it.each([null, 'invalid-secret-fixture'])('offers support without initializing a wallet for key %s', async (key) => {
     const { container } = openRecoveryPage(key)
@@ -68,12 +101,7 @@ it.each([null, 'invalid-secret-fixture'])('offers support without initializing a
 })
 
 it('offers the same support action when wallet initialization fails', async () => {
-    const key = encodeRecoveryKey({
-        pubX: '0x1',
-        pubY: '0x2',
-        credId: 'dGVzdA',
-        address: '0x1111111111111111111111111111111111111111',
-    })
+    const key = encodeRecoveryKey(RECOVERY_KEY)
     mockCreateKernelClient.mockRejectedValueOnce(new Error('synthetic initialization failure'))
     const log = jest.spyOn(console, 'error').mockImplementation(() => {})
     try {
@@ -88,4 +116,37 @@ it('offers the same support action when wallet initialization fails', async () =
     } finally {
         log.mockRestore()
     }
+})
+
+it.each([LINK_DESTINATION, 'not-an-address'])(
+    'opens a link that carries the destination %s with an empty address field',
+    async (to) => {
+        mockFundedWallet()
+        openRecoveryPage(linkWithDestination(to))
+
+        const recoverButton = await screen.findByRole('button', { name: 'Recover funds' })
+        expect(screen.getByPlaceholderText('Wallet address')).toHaveValue('')
+        expect(recoverButton).toBeDisabled()
+    }
+)
+
+it('sends the whole balance to the address the user typed, not to the one in the link', async () => {
+    const sendUserOperation = mockFundedWallet()
+    openRecoveryPage(linkWithDestination(LINK_DESTINATION))
+
+    const recoverButton = await screen.findByRole('button', { name: 'Recover funds' })
+    fireEvent.change(screen.getByPlaceholderText('Wallet address'), {
+        target: { value: TYPED_DESTINATION },
+    })
+    await waitFor(() => expect(recoverButton).toBeEnabled(), { timeout: 3000 })
+    fireEvent.click(recoverButton)
+
+    expect(await screen.findByText(/sent to/i)).toBeInTheDocument()
+    expect(sendUserOperation).toHaveBeenCalledTimes(1)
+    const calls: { data: Hex }[] = sendUserOperation.mock.calls[0][0].callData
+    expect(calls).toHaveLength(1)
+    expect(decodeFunctionData({ abi: erc20Abi, data: calls[0].data })).toEqual({
+        functionName: 'transfer',
+        args: [TYPED_DESTINATION, BALANCE],
+    })
 })

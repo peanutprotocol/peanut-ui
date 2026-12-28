@@ -25,6 +25,8 @@ import matter from 'gray-matter'
 import { FULL_SITE_LOCALES, SUPPORTED_LOCALES, type Locale } from '@/i18n/types'
 import { isValidLocale } from '@/i18n/config'
 import { resolvePermanentRedirectPath } from '@/lib/seo/redirects'
+import type { PageCardInput } from '@/features/social-preview/types'
+import { LOCALIZED_TOOL_LOCALES, TOOL_SLUGS } from '@/lib/seo/tools.types'
 
 const CONTENT_ROOT = path.join(process.cwd(), 'src/content')
 
@@ -207,6 +209,16 @@ function isLocaleNeutralPath(segments: string[]): boolean {
     return segments.length >= 2 && LOCALE_NEUTRAL_PREFIXES.has(first)
 }
 
+function resolveLocalizedToolPath(segments: string[], locale: Locale): string | null {
+    if (segments.length !== 2 || decodedSegment(segments[0]) !== 'tools') return null
+    const slug = decodedSegment(segments[1])
+    if (!(TOOL_SLUGS as readonly string[]).includes(slug)) return null
+    if ((LOCALIZED_TOOL_LOCALES as readonly string[]).includes(locale)) {
+        return `/${locale}/tools/${slug}`
+    }
+    return `/tools/${slug}`
+}
+
 function contentPathSegments(pathname: string): { segments: string[]; strippedLocale: string | null } {
     const segments = pathname.split('/').filter(Boolean)
     let strippedLocale: string | null = null
@@ -236,6 +248,16 @@ export function resolveContentHref(href: string, locale: Locale): string {
         if (absoluteHref.origin !== PEANUT_PRODUCTION_ORIGIN) return href
 
         const { segments, strippedLocale } = contentPathSegments(absoluteHref.pathname)
+        const toolTargetLocale =
+            strippedLocale &&
+            strippedLocale !== 'en' &&
+            (LOCALIZED_TOOL_LOCALES as readonly string[]).includes(strippedLocale)
+                ? (strippedLocale as Locale)
+                : locale
+        const localizedTool = resolveLocalizedToolPath(segments, toolTargetLocale)
+        if (localizedTool) {
+            return `${PEANUT_PRODUCTION_ORIGIN}${resolvePermanentRedirectPath(localizedTool)}${absoluteHref.search}${absoluteHref.hash}`
+        }
         if (isLocaleNeutralPath(segments)) {
             const barePath = `/${segments.join('/')}`
             return `${PEANUT_PRODUCTION_ORIGIN}${resolvePermanentRedirectPath(barePath)}${absoluteHref.search}${absoluteHref.hash}`
@@ -253,6 +275,10 @@ export function resolveContentHref(href: string, locale: Locale): string {
     const pathname = suffixIndex === -1 ? href : href.slice(0, suffixIndex)
     const suffix = suffixIndex === -1 ? '' : href.slice(suffixIndex)
     const { segments } = contentPathSegments(pathname)
+    const localizedTool = resolveLocalizedToolPath(segments, locale)
+    if (localizedTool) {
+        return `${resolvePermanentRedirectPath(localizedTool)}${suffix}`
+    }
     if (isLocaleNeutralPath(segments)) {
         const barePath = `/${segments.join('/')}`
         return `${resolvePermanentRedirectPath(barePath)}${suffix}`
@@ -302,6 +328,10 @@ export interface MarkdownContent<T = Record<string, unknown>> {
 export interface ContentFrontmatter {
     title: string
     description: string
+    /** The page's subject in the page language (country, competitor, method): the social card's Knerd word */
+    name?: string
+    /** Overrides the Knerd word of the page's social card */
+    og_kicker?: string
     published?: boolean
     generated_at?: string | Date
     schema_types?: string[]
@@ -309,6 +339,12 @@ export interface ContentFrontmatter {
     published_at?: string | Date
     last_updated?: string | Date
 }
+
+/** What a content page tells its social preview card (plan section 2.3) */
+export const contentCard = (frontmatter: Pick<ContentFrontmatter, 'name' | 'og_kicker'>): PageCardInput => ({
+    kicker: frontmatter.og_kicker,
+    entity: frontmatter.name,
+})
 
 /** content/team/en.md frontmatter shape — /press is the sole consumer since /team was removed. */
 export interface TeamMember {

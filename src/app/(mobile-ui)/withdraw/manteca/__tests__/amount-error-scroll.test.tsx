@@ -65,6 +65,7 @@ jest.mock('@/hooks/useSumsubActionFlow', () => ({ useSumsubActionFlow: () => ({}
 jest.mock('@/hooks/useLimits', () => ({ useLimits: () => ({}) }))
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({ useLimitsValidation: () => ({ isBlocking: false }) }))
 jest.mock('@/features/limits/utils', () => ({
+    overLimitAction: jest.requireActual('@/features/limits/utils').overLimitAction,
     getLimitsWarningCardProps: () => null,
     isBrUserEligibleForLimitIncrease: () => false,
 }))

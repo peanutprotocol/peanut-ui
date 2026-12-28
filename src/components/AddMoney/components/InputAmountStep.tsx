@@ -10,7 +10,8 @@ import RateUnavailable from '@/components/Global/RateUnavailable'
 import { useCurrency } from '@/hooks/useCurrency'
 import Loading from '@/components/Global/Loading'
 import LimitsWarningCard from '@/features/limits/components/LimitsWarningCard'
-import { getLimitsWarningCardProps, type LimitCurrency } from '@/features/limits/utils'
+import OverLimitButton from '@/features/limits/components/OverLimitButton'
+import { getLimitsWarningCardProps, overLimitAction, type LimitCurrency } from '@/features/limits/utils'
 import type { LimitValidationResult } from '@/features/limits/hooks/useLimitsValidation'
 import { useTranslations } from 'next-intl'
 import { scrollClearOfBottomNav } from '@/utils/bottom-nav-clearance.utils'
@@ -116,6 +117,8 @@ const InputAmountStep = ({
               currency: limitsCurrency,
           })
         : null
+    // over the limit the primary button is the way on, so the card drops its own link
+    const overLimit = overLimitAction(limitsCardProps, !!onIncreaseLimits)
 
     return (
         <div className="flex min-h-inherit flex-col justify-start gap-8">
@@ -157,28 +160,38 @@ const InputAmountStep = ({
                 )}
 
                 {/* limits warning/error card */}
-                {limitsCardProps && <LimitsWarningCard {...limitsCardProps} onIncreaseLimits={onIncreaseLimits} />}
+                {limitsCardProps && (
+                    <LimitsWarningCard
+                        {...limitsCardProps}
+                        showSupportLink={!overLimit && limitsCardProps.showSupportLink}
+                        onIncreaseLimits={overLimit ? undefined : onIncreaseLimits}
+                    />
+                )}
 
                 {!rateUnavailable && details}
 
-                <Button
-                    variant="primary"
-                    shadowSize="4"
-                    data-testid="deposit-amount-continue"
-                    onClick={onSubmit}
-                    // a flow error (a failed request) leaves Continue enabled: tapping it again is the retry
-                    disabled={
-                        !!validationError ||
-                        isLoading ||
-                        !parseFloat(tokenAmount) ||
-                        limitsValidation?.isBlocking ||
-                        rateUnavailable
-                    }
-                    className="w-full"
-                    loading={isLoading}
-                >
-                    {submitLabel ?? tCommon('continue')}
-                </Button>
+                {overLimit ? (
+                    <OverLimitButton action={overLimit} onIncreaseLimits={onIncreaseLimits} />
+                ) : (
+                    <Button
+                        variant="primary"
+                        shadowSize="4"
+                        data-testid="deposit-amount-continue"
+                        onClick={onSubmit}
+                        // a flow error (a failed request) leaves Continue enabled: tapping it again is the retry
+                        disabled={
+                            !!validationError ||
+                            isLoading ||
+                            !parseFloat(tokenAmount) ||
+                            limitsValidation?.isBlocking ||
+                            rateUnavailable
+                        }
+                        className="w-full"
+                        loading={isLoading}
+                    >
+                        {submitLabel ?? tCommon('continue')}
+                    </Button>
+                )}
                 {/* fine print sits under the CTA, never between the amount and the button */}
                 {providerFinePrint}
                 {/* hidden while the limits card blocks (flowError); warnings can coexist */}

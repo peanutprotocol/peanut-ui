@@ -6,7 +6,6 @@ import packageJson from '../../../../../package.json'
 export const metadata = generateMetadata({
     title: 'About Peanut | Peanut',
     description: 'Policies and app version',
-    image: '/metadata-img.png',
 })
 
 export default function AboutPage() {

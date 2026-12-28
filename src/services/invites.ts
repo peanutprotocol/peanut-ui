@@ -45,6 +45,8 @@ export type ValidateInviteResult = {
     onboardingResolved: boolean
     username: string
     legacyAcquisition?: LegacyInviteAcquisition
+    /** The code belongs to the company account, not to a person: it credits as usual, but no screen names it. */
+    isSystemInvite?: boolean
     /** The api's answer for the friend's offer line; the api owns the market list. */
     referralOfferEligible: boolean
 }
@@ -110,6 +112,7 @@ export const invitesApi = {
                 onboardingResolved: res.data?.onboardingResolved === true,
                 username: res.data?.username || '',
                 legacyAcquisition: res.data?.legacyAcquisition,
+                ...(res.data?.isSystemInvite ? { isSystemInvite: true } : {}),
                 referralOfferEligible: res.data?.referralOfferEligible === true,
             }
         } catch (e) {

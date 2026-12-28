@@ -67,14 +67,18 @@ const mockSearchParams = new Map<string, string>()
 // these users are on today's flow: the unlock offer shows (the verify-once redirect has its own tests)
 // the add-money drawer has its own suites; these cover the page states
 const mockOpenAddMoney = jest.fn()
+const mockAddMoneyUrlState = jest.fn()
 jest.mock('@/features/add-money/drawer/useAddMoneyAction', () => ({
-    useAddMoneyAction: () => ({
-        gapUsd: undefined,
-        openAddMoney: mockOpenAddMoney,
-        isOpen: false,
-        bankSent: undefined,
-        drawer: null,
-    }),
+    useAddMoneyAction: ({ urlState }: { urlState: Record<string, string | undefined> }) => {
+        mockAddMoneyUrlState(urlState)
+        return {
+            gapUsd: undefined,
+            openAddMoney: mockOpenAddMoney,
+            isOpen: false,
+            bankSent: undefined,
+            drawer: null,
+        }
+    },
 }))
 jest.mock('@/features/paperwork-verification/usePaperworkVerificationRedirect', () => ({
     usePaperworkVerificationRedirect: () => false,
@@ -330,6 +334,7 @@ jest.mock('@/features/limits/components/LimitsWarningCard', () => ({
 }))
 
 jest.mock('@/features/limits/utils', () => ({
+    overLimitAction: jest.requireActual('@/features/limits/utils').overLimitAction,
     getLimitsWarningCardProps: jest.fn(() => null),
     isBrUserEligibleForLimitIncrease: jest.fn(() => false),
 }))
@@ -1123,6 +1128,22 @@ describe('GROUP 2: Payment Form States', () => {
         mockUsdScale = 0.05
         fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '0.05' } })
         await waitFor(() => expect(screen.getByText(/must be at least/i)).toBeInTheDocument())
+    })
+
+    // TASK-26213: `amount` is dollars on every other money screen; this field is in reais
+    test('the amount typed rides the way back from Add money under its own key', async () => {
+        setupMantecaPayment({ code: '' })
+        renderQrPay({ qrCode: 'pix://payment?id=123', type: 'PIX', t: '1', localAmount: '55' })
+        await screen.findByText('PIX Merchant')
+        expect(screen.getByTestId('amount-field')).toHaveValue('55')
+        expect(mockAddMoneyUrlState).toHaveBeenLastCalledWith({ localAmount: '55' })
+    })
+
+    test('a dollar amount in the URL is never read as reais', async () => {
+        setupMantecaPayment({ code: '' })
+        renderQrPay({ qrCode: 'pix://payment?id=123', type: 'PIX', t: '1', amount: '10.10' })
+        await screen.findByText('PIX Merchant')
+        expect(screen.getByTestId('amount-field')).toHaveValue('')
     })
 
     test('PIX-key transfer keeps the full recipient and uses transfer limit copy', async () => {
@@ -2790,7 +2811,7 @@ describe('GROUP 5: Error States', () => {
      * locks — behind the retry caption — for an answer attempt one already had.
      */
     test.each([
-        ['MANTECA_SOURCE_OVER_MONTHLY_CAP', /remaining monthly limit/i],
+        ['MANTECA_SOURCE_OVER_MONTHLY_CAP', /over your remaining limit/i],
         ['MANTECA_MERCHANT_VOLUME_NEAR_CAP', /can't complete QR payments to this merchant/i],
         ['MANTECA_MERCHANT_RECENT_REFUND', /can't complete QR payments to this merchant/i],
         ['MANTECA_USER_NOT_PROVISIONED', /verifying your identity/i],
@@ -2847,7 +2868,7 @@ describe('GROUP 5: Error States', () => {
 
         renderQrPay({ qrCode: 'mercadopago://pay?id=123', type: 'MERCADO_PAGO', t: '1' })
 
-        const message = await screen.findByText(/remaining monthly limit/i)
+        const message = await screen.findByText(/over your remaining limit/i)
         expect(message).toHaveTextContent(/deposits, withdrawals and QR/i)
         expect(message).not.toHaveTextContent(/monthly QR payment limit/i)
         /*
@@ -2919,7 +2940,7 @@ describe('GROUP 5: Error States', () => {
         })
 
         await waitFor(() => {
-            expect(screen.getByText(/remaining monthly limit/i)).toBeInTheDocument()
+            expect(screen.getByText(/over your remaining limit/i)).toBeInTheDocument()
         })
         expect(mockMantecaApi.initiateQrPayment).toHaveBeenCalledTimes(2)
         expect(screen.queryByText(/unexpected error/i)).not.toBeInTheDocument()
@@ -2937,7 +2958,7 @@ describe('GROUP 5: Error States', () => {
             fireEvent.change(screen.getByTestId('amount-field'), { target: { value: '2' } })
         })
 
-        expect(screen.queryByText(/remaining monthly limit/i)).not.toBeInTheDocument()
+        expect(screen.queryByText(/over your remaining limit/i)).not.toBeInTheDocument()
         const payAgain = screen.getByRole('button', { name: 'Pay' })
         expect(payAgain).not.toBeDisabled()
 

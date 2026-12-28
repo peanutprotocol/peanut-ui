@@ -40,6 +40,13 @@ export const CONTENT_DEMOS: ContentDemo[] = [
         heights: { phone: 400, desktop: 380 },
     },
     {
+        demo: 'content-walkthrough',
+        title: 'App walkthrough',
+        rule: 'Three real app screens of one flow, sample data, with the date of any exchange rate. One per page, next to the steps it shows. Never a drawn or edited screen.',
+        code: `<AppWalkthrough flow="qr-argentina" />`,
+        heights: { phone: 2500, desktop: 2700 },
+    },
+    {
         demo: 'prose-container',
         title: 'Gutter and measure',
         rule: '24px side inset at 390 (px-6), 640px prose column (PROSE_WIDTH), centred.',

@@ -107,6 +107,16 @@ describe('01 Landing — headline by source', () => {
         expect(document.body).not.toHaveTextContent(/squirrelinvitesyou/i)
     })
 
+    it('a company code: the default headline and trust line, because no person invited the visitor', async () => {
+        stashInvite('squirrelinvitesyou', EInviteType.DIRECT)
+        validate.mockResolvedValue({ ...found('squirrel'), isSystemInvite: true })
+        renderInShell('landing', <LandingScreen />)
+        await waitFor(() => expect(validate).toHaveBeenCalled())
+        await act(async () => {})
+        defaultHeadline()
+        expect(document.body).not.toHaveTextContent(/squirrel/i)
+    })
+
     it('a failed check: the default headline and trust line', async () => {
         stashInvite('maria', EInviteType.DIRECT)
         validate.mockRejectedValue(new Error('network'))

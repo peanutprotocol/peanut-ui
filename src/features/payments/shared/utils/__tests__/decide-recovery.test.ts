@@ -49,6 +49,13 @@ const rows: Row[] = [
         { action: 'Recover', outcome: 'completed', txHash: undefined },
     ],
 
+    // Recover: the order closed and its transfer came back
+    [
+        'returned order with a known transfer, past the wait window: Pay again',
+        { send: send({ txHash: SENT }), order: { state: 'returned' }, now: STARTED + DAY_MS + 1 },
+        { action: 'Recover', outcome: 'returned' },
+    ],
+
     // ReadUserOps: no hash known yet
     ['no hash, order unbooked', { send: send(), order: { state: 'unbooked' } }, { action: 'ReadUserOps' }],
     ['no hash, the order read failed', { send: send(), order: null }, { action: 'ReadUserOps' }],
@@ -70,14 +77,14 @@ const rows: Row[] = [
         { action: 'Wait', foundTxHash: HELD },
     ],
     [
-        'owner hash, order closed',
+        'owner hash, order closed: read the order with the hash first',
         { send: send(), order: { state: 'closed', txHash: HELD } },
-        { action: 'RecoverTimeout', outcome: 'sent', txHash: HELD, foundTxHash: HELD },
+        { action: 'ReadOrder', foundTxHash: HELD },
     ],
     [
-        'owner hash, order closed, past the wait window: support, never Pay',
+        'owner hash, order closed, past the wait window: read the order with the hash first',
         { send: send(), order: { state: 'closed', txHash: HELD }, now: STARTED + DAY_MS + 1 },
-        { action: 'RecoverTimeout', outcome: 'sent', txHash: HELD, foundTxHash: HELD },
+        { action: 'ReadOrder', foundTxHash: HELD },
     ],
 
     // the chain: an op executed
@@ -92,9 +99,19 @@ const rows: Row[] = [
         { action: 'Wait', foundTxHash: EXECUTED },
     ],
     [
-        'op executed, order closed',
+        'op executed, order closed: read the order with the hash first',
         { send: send(), order: { state: 'closed' }, outcomes: [{ executed: EXECUTED }] },
-        { action: 'RecoverTimeout', outcome: 'sent', txHash: EXECUTED, foundTxHash: EXECUTED },
+        { action: 'ReadOrder', foundTxHash: EXECUTED },
+    ],
+    [
+        'op executed, order settling, past the wait window: read the order with the hash first',
+        {
+            send: send(),
+            order: { state: 'settling' },
+            outcomes: [{ executed: EXECUTED }],
+            now: STARTED + DAY_MS + 1,
+        },
+        { action: 'ReadOrder', foundTxHash: EXECUTED },
     ],
     [
         'op executed, the order read failed',
@@ -326,7 +343,7 @@ const rows: Row[] = [
         { action: 'RecoverTimeout', outcome: 'sent', txHash: SENT },
     ],
     [
-        'op executed, order unbooked, record tried, past the wait window: support, never Pay',
+        'op executed, order unbooked, record tried, past the wait window: read the order with the hash first',
         {
             send: send(),
             order: { state: 'unbooked' },
@@ -334,7 +351,7 @@ const rows: Row[] = [
             recordTried: true,
             now: STARTED + DAY_MS + 1,
         },
-        { action: 'RecoverTimeout', outcome: 'sent', txHash: EXECUTED, foundTxHash: EXECUTED },
+        { action: 'ReadOrder', foundTxHash: EXECUTED },
     ],
     [
         'hash, charge settling',
@@ -409,9 +426,9 @@ const rows: Row[] = [
         { action: 'RecoverTimeout', outcome: 'in-flight' },
     ],
     [
-        'executed op, past the deadline',
+        'executed op, past the deadline: read the order with the hash first',
         { send: send(), order: { state: 'settling' }, outcomes: [{ executed: EXECUTED }], deadline: NOW },
-        { action: 'RecoverTimeout', outcome: 'sent', txHash: EXECUTED, foundTxHash: EXECUTED },
+        { action: 'ReadOrder', foundTxHash: EXECUTED },
     ],
 ]
 

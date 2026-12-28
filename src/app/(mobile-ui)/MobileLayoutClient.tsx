@@ -87,6 +87,8 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     const isReceipt = pathName === '/receipt' || pathName === '/receipt/'
     // The settings root is a full-screen menu. Subpages keep the bottom nav.
     const isSettingsMenu = isSameRoute(pathName, '/settings') || isSameRoute(pathName, '/profile')
+    const isWrapped = isSameRoute(pathName, '/home/wrapped')
+    const hasBottomNav = isUserLoggedIn && !isSettingsMenu && !isWrapped
     const isDev = pathName?.startsWith('/dev') ?? false
     const isDevSurface = isSameRoute(pathName, '/dev/surfaces')
     // Smart Paperwork Verification is a full-screen setup-style flow: no bottom nav, its own insets.
@@ -111,7 +113,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     }, [])
 
     // enable pull-to-refresh for both ios and android
-    usePullToRefresh({ shouldPullToRefresh: useShouldPullToRefresh() })
+    usePullToRefresh({ enabled: !isWrapped, shouldPullToRefresh: useShouldPullToRefresh() })
 
     // no OS long-press link preview on app-shell CTAs and menu rows
     useLongPressGuard()
@@ -182,7 +184,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
      * On native, `authReady()` can park before the user query ever fires (see
      * utils/auth-token.ts), so `isFetchingUser` stays true, the /setup bounce
      * above never arms, and the mascot runs forever. After 15s hand the person
-     * the backend error screen instead — it already offers a reload and a
+     * the error screen's `timeout` state instead — it offers a reload and a
      * logout that skips the backend call, which is exactly what a parked
      * token needs.
      *
@@ -218,7 +220,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     // a network blip) would replace the entire app with the error screen even though
     // valid user data was still in the cache
     if (userFetchError && !isFetchingUser && !isPublicPath && !user) {
-        return <BackendErrorScreen />
+        return <BackendErrorScreen reason="fetch_error" />
     }
 
     // For public paths, skip user loading and just show content when ready
@@ -233,7 +235,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
     } else {
         // for protected paths, wait for auth to settle before rendering
         if (!isReady || isFetchingUser || !user || isCheckingAccount || needsRedirect) {
-            if (authGateExpired) return <BackendErrorScreen />
+            if (authGateExpired) return <BackendErrorScreen reason="timeout" />
             return (
                 <div className="flex h-dvh w-full flex-col items-center justify-center">
                     <Loading variant="mascot" />
@@ -263,7 +265,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                 <AppShell
                     variant="app"
                     banner={!isDev && <ShellBannerFallback />}
-                    nav={!isDev && !isSettingsMenu && !isVerify && isUserLoggedIn && <BottomNav />}
+                    nav={!isDev && !isVerify && hasBottomNav && <BottomNav />}
                     // Verification and setup surface previews share the real setup status-bar paint.
                     pageClassName={
                         isVerify || isDevSurface
@@ -279,9 +281,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
                         isReceipt && 'p-0',
                         // the 6rem reservation exists to clear the bottom nav, so a
                         // screen without one takes the same inset as a logged-out one
-                        isUserLoggedIn && !isSettingsMenu
-                            ? 'pb-[calc(6rem_+_var(--safe-bottom))]'
-                            : 'pb-[calc(1rem_+_var(--safe-bottom))]',
+                        hasBottomNav ? 'pb-[calc(6rem_+_var(--safe-bottom))]' : 'pb-[calc(1rem_+_var(--safe-bottom))]',
                         isDev && 'p-0 pb-0',
                         // The setup bar already includes the safe inset in its top offset.
                         // Use the viewport as its containing block, like the onboarding shell.

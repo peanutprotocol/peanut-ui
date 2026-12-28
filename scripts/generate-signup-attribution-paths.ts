@@ -18,7 +18,12 @@ async function main() {
         ...new Set(
             sitemapPaths.flatMap((pathname) => {
                 const [, locale, ...rest] = pathname.split('/')
-                if (!SUPPORTED_LOCALES.some((supported) => supported === locale) || rest.length === 0) return [pathname]
+                if (
+                    !SUPPORTED_LOCALES.some((supported) => supported === locale) ||
+                    rest.length === 0 ||
+                    rest[0] === 'tools'
+                )
+                    return [pathname]
                 return SUPPORTED_LOCALES.map((supported) => `/${supported}/${rest.join('/')}`).filter(
                     (path) => !isGoneMarketingPath(path)
                 )

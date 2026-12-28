@@ -12,14 +12,24 @@ import { TRANSACTIONS } from '@/constants/query.consts'
 import { parseHistoryEntry } from '@/services/history-response'
 import { customDecoder, decodeApiResponse } from '@/utils/api-decode'
 import { apiFetch } from '@/utils/api-fetch'
-import { completeHistoryEntry, type HistoryEntry } from '@/utils/history.utils'
+import { completeHistoryEntry, withOwnSendLinkOnly, type HistoryEntry } from '@/utils/history.utils'
 import { useHydrationSnapshot } from '@/utils/native-platform'
 
 const ownerHistoryEntryDecoder = customDecoder<HistoryEntry>('HistoryEntry', parseHistoryEntry)
 
+/** Kinds whose receipt the server cannot finish for its owner (see OwnerReceiptView). */
+const OWNER_READ_KINDS: ReadonlySet<IntentKind> = new Set<IntentKind>(['CRYPTO_DEPOSIT', 'SEND_LINK'])
+
 /**
  * The receipt page, with one client-side read for the signed-in owner.
  *
+ * SEND_LINK: only the sender's device holds the link's password, in
+ * localStorage, so only a browser read can rebuild the link that Share and
+ * Cancel need. The unclaimed-link reminder opens this page (TASK-26228). Until
+ * that read lands, the receipt must not say that the link is on another device.
+ * Without it the sender has no way to cancel, so a failed read is tried once more.
+ *
+ * CRYPTO_DEPOSIT:
  * The page renders on the server, and the server render is always anonymous:
  * `serverFetch` reads the session through `getAuthToken()`, which reads
  * js-cookie, which no-ops in a server component. The API is fine with that —
@@ -36,9 +46,10 @@ const ownerHistoryEntryDecoder = customDecoder<HistoryEntry>('HistoryEntry', par
  * a public `s-maxage`, and an owner-only body in that cache is a stranger's
  * bank details served to whoever asks next.
  *
- * Bounded on purpose — one request, no polling, no retry, and only where the
- * answer can differ:
- *   - `CRYPTO_DEPOSIT` only. That is the one kind the owner alias applies to.
+ * Bounded on purpose — one request (SEND_LINK may retry it once, and reads
+ * again on each visit, because anyone may claim the link in between), no
+ * polling, and only where the answer can differ:
+ *   - `OWNER_READ_KINDS` only.
  *   - Only after the authenticated user is known. Anonymous viewers and non-owner
  *     holders of an old link keep the public view, which is the whole point of
  *     a shared receipt.
@@ -54,14 +65,14 @@ export function OwnerReceiptView({
     /** what the anonymous server render produced; shown until an owner read lands */
     serverDetails: TransactionDetails
 }) {
-    const { userId } = useAuth()
-    const ownerReadEnabled = !!userId && kind === 'CRYPTO_DEPOSIT'
+    const { userId, isFetchingUser, userFetchError } = useAuth()
+    const ownerReadEnabled = !!userId && OWNER_READ_KINDS.has(kind)
 
     const { data } = useQuery({
         queryKey: [TRANSACTIONS, 'entry', entryId, kind, 'owner', userId],
         enabled: ownerReadEnabled,
-        retry: false,
-        staleTime: Infinity,
+        retry: kind === 'SEND_LINK' ? 1 : false,
+        staleTime: kind === 'SEND_LINK' ? 0 : Infinity,
         refetchOnWindowFocus: false,
         queryFn: async (): Promise<TransactionDetails> => {
             const query = new URLSearchParams({ kind }).toString()
@@ -73,15 +84,30 @@ export function OwnerReceiptView({
                 fallbackMessage: `Failed to fetch history entry: ${response.status}`,
             })
             if (!decoded.ok) throw new Error(decoded.error)
-            const entry = await completeHistoryEntry(decoded.data)
+            const entry = withOwnSendLinkOnly(await completeHistoryEntry(decoded.data), userId)
             return mapTransactionDataForDrawer(entry).transactionDetails
         },
     })
 
+    // a cached link that was pending never hides that the server now has it as settled
+    const isOutdatedLink = kind === 'SEND_LINK' && data?.status === 'pending' && serverDetails.status !== 'pending'
     const details = useHydrationSnapshot(
-        () => (ownerReadEnabled ? (data ?? serverDetails) : serverDetails),
+        () => (ownerReadEnabled && !isOutdatedLink ? (data ?? serverDetails) : serverDetails),
         () => serverDetails
     )
 
-    return <TransactionDetailsReceipt className="w-full" transaction={details} isPublic />
+    // a failed session read is not an anonymous viewer: it may still be the sender
+    const isLinkLookupPending = useHydrationSnapshot(
+        () => kind === 'SEND_LINK' && !data && (ownerReadEnabled || isFetchingUser || !!userFetchError),
+        () => kind === 'SEND_LINK'
+    )
+
+    return (
+        <TransactionDetailsReceipt
+            className="w-full"
+            transaction={details}
+            isPublic
+            isLinkLookupPending={isLinkLookupPending}
+        />
+    )
 }

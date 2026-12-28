@@ -7,7 +7,6 @@ import { twMerge } from '@/utils/tw'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { RequestBankTransferCard } from '@/features/deposit-accounts/components/RequestBankTransferCard'
 import Card from '@/components/Global/Card'
-import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
 import { getBankAccountCountryCode } from '@/constants/countryCurrencyMapping'
@@ -52,6 +51,7 @@ export const TransactionDetailsReceipt = ({
     isPublic = false,
     showPublicIssuer = false,
     isActive = true,
+    isLinkLookupPending = false,
 }: {
     transaction: TransactionDetails | null
     onClose?: () => void
@@ -67,6 +67,8 @@ export const TransactionDetailsReceipt = ({
     showPublicIssuer?: boolean
     /** the drawer becomes inactive before its closing animation unmounts it. */
     isActive?: boolean
+    /** the page has not read yet whether this device holds a sent link's password. */
+    isLinkLookupPending?: boolean
 }) => {
     const t = useAppTranslations('transaction')
     const tRequest = useAppTranslations('request')
@@ -108,8 +110,8 @@ export const TransactionDetailsReceipt = ({
     // pot used to lead with its goal here and with its collected total there,
     // so a $100 pot that collected $40 printed two different headlines.
     const headline = receiptHeadlineAmount(transaction, safeAmount, getTransactionSign(transaction))
-    // a deposit that never reaches the balance leads with the exact amount the
-    // bank sent, unsigned (TASK-23245)
+    // a deposit with no credit of its own leads with the exact amount the bank
+    // sent, unsigned (TASK-23245)
     const depositKind = transaction.extraDataForDrawer?.depositKind
     const depositAmountDisplay = depositKind ? transaction.extraDataForDrawer?.depositAmountDisplay : undefined
     const amountDisplay =
@@ -156,15 +158,21 @@ export const TransactionDetailsReceipt = ({
         getCancelDepositKind(transaction, false) === 'bridge-onramp'
             ? t('awaitingTransferNote')
             : undefined
+    const returnedLine =
+        returnReasonLine && transaction.extraDataForDrawer?.returnReference
+            ? t('returnedTiming', { reason: returnReasonLine })
+            : returnReasonLine
     const statusNote =
         depositKind === 'verification'
             ? t('verificationDepositNote')
             : depositKind === 'below_minimum' && minimumAmountDisplay
               ? t('belowMinimumNote', { min: minimumAmountDisplay })
-              : (returnReasonLine ??
-                (requestedAmountDisplay
-                    ? t('requestedInCurrency', { amount: requestedAmountDisplay })
-                    : awaitingTransferNote))
+              : depositKind === 'added_to_next_deposit'
+                ? t('addedToNextDepositNote')
+                : (returnedLine ??
+                  (requestedAmountDisplay
+                      ? t('requestedInCurrency', { amount: requestedAmountDisplay })
+                      : awaitingTransferNote))
 
     // QR + Share + Cancel block: pending, has a link, and either the sender of
     // a send-link OR the recipient of a request. Both gates route through the
@@ -212,7 +220,12 @@ export const TransactionDetailsReceipt = ({
         )
     }
 
-    const showSeatedSanta = isPublic && christmasActive
+    // a failed, refunded or pending payment is no moment for a mascot. the credit that brings the
+    // money back is itself completed, so its type is what says it is a refund
+    const showSeatedSanta =
+        christmasActive &&
+        transaction.status === 'completed' &&
+        transaction.extraDataForDrawer?.transactionCardType !== 'refund'
 
     return (
         // xl/24 between the receipt's main sections (approved layout); action
@@ -235,6 +248,7 @@ export const TransactionDetailsReceipt = ({
                 isVerified={transaction.isVerified}
                 isLinkTransaction={transaction.extraDataForDrawer?.isLinkTransaction}
                 transactionType={transaction.extraDataForDrawer?.transactionCardType}
+                refundOf={transaction.extraDataForDrawer?.refundOf}
                 avatarUrl={avatarUrl ?? getAvatarUrl(transaction)}
                 merchantLogo={
                     isCardPaymentEntry(transaction) ? transaction.extraDataForDrawer?.cardPayment?.merchantLogo : null
@@ -292,8 +306,11 @@ export const TransactionDetailsReceipt = ({
                     shouldShowQrShare={shouldShowQrShare}
                     inDrawer={surface === 'drawer'}
                     isActive={isActive}
-                    // extra top padding keeps santa's dangling feet clear of the first row; print resets it
-                    className={showSeatedSanta ? 'pt-14 print:pt-0' : undefined}
+                    // extra top padding keeps santa's dangling feet clear of the first row; print resets it.
+                    // the short-screen santa is smaller, so its feet need less
+                    className={
+                        showSeatedSanta ? 'pt-14 print:pt-0 [@media_screen_and_(max-height:740px)]:pt-10' : undefined
+                    }
                 />
             </SeatedSantaEdge>
 
@@ -337,18 +354,15 @@ export const TransactionDetailsReceipt = ({
                 LocalRailNudge already fires. */}
             {!isPublic && <CardUsdAbroadNotice transaction={transaction} />}
 
-            {/* CTA zone (board): QR for shareable pending links/requests sits
-                with the CTAs, not above the head. */}
-            {shouldShowQrShare && transaction.extraDataForDrawer?.link && (
-                <QRCodeWrapper url={transaction.extraDataForDrawer.link} />
-            )}
-
+            {/* CTA zone (board): the QR of a shareable pending link or request
+                sits with the CTAs, not above the head, so ReceiptActions owns it. */}
             <ReceiptActions
                 transaction={transaction}
                 vm={vm}
                 isPublic={isPublic}
                 amountDisplay={amountDisplay}
                 shouldShowQrShare={shouldShowQrShare}
+                isLinkLookupPending={isLinkLookupPending}
                 isLoading={isLoading}
                 setIsLoading={setIsLoading}
                 onClose={onClose}

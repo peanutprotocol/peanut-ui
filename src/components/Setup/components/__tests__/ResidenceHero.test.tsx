@@ -119,7 +119,7 @@ describe('ResidenceHero', () => {
     })
 
     it('keeps waving, with no stickers, for a country that has no set', () => {
-        mockFlow.residenceCountry = 'KE'
+        mockFlow.residenceCountry = 'NZ'
         const { container } = render(<ResidenceHero alt="Peanut mascot" />)
         wave()
         expect(pose()).toBe('waving-hello')
@@ -135,7 +135,7 @@ describe('ResidenceHero', () => {
     })
 
     it('celebrates as soon as the picker has closed when a sticker country is picked after the wave', () => {
-        mockFlow.residenceCountry = 'KE'
+        mockFlow.residenceCountry = 'NZ'
         const { container, rerender } = render(<ResidenceHero alt="Peanut mascot" />)
         wave()
         mockFlow.residenceCountry = 'US'
@@ -156,7 +156,7 @@ describe('ResidenceHero', () => {
     })
 
     it('waits for the picker to close when a country is picked just before the wave ends', () => {
-        mockFlow.residenceCountry = 'KE'
+        mockFlow.residenceCountry = 'NZ'
         const { container, rerender } = render(<ResidenceHero alt="Peanut mascot" />)
         act(() => jest.advanceTimersByTime(RESIDENCE_WAVE_MS - 100))
         mockFlow.residenceCountry = 'US'
@@ -204,7 +204,7 @@ describe('ResidenceHero', () => {
         loadStickers()
         wave()
         expect(stickers(container)).toHaveLength(3)
-        mockFlow.residenceCountry = 'KE'
+        mockFlow.residenceCountry = 'NZ'
         rerender(<ResidenceHero alt="Peanut mascot" />)
         expect(pose()).toBe('waving-hello')
         expect(stickers(container)).toEqual([])
@@ -383,7 +383,7 @@ describe('ResidenceHero', () => {
     })
 
     it('celebrates at once when it remounts after the wave, as after the compare view or Back', () => {
-        mockFlow.residenceCountry = 'KE'
+        mockFlow.residenceCountry = 'NZ'
         const first = render(<ResidenceHero alt="Peanut mascot" />)
         wave()
         mockFlow.residenceCountry = 'AR'
@@ -399,19 +399,19 @@ describe('ResidenceHero', () => {
     })
 
     it('fetches the cheering pose only for a sticker country', () => {
-        mockFlow.residenceCountry = 'KE'
+        mockFlow.residenceCountry = 'NZ'
         const { rerender } = render(<ResidenceHero alt="Peanut mascot" />)
         wave()
         expect(mockLoadCheering).not.toHaveBeenCalled()
         expect(preloads).toEqual([])
 
-        mockFlow.residenceCountry = 'AR'
+        mockFlow.residenceCountry = 'KE'
         rerender(<ResidenceHero alt="Peanut mascot" />)
         expect(mockLoadCheering).toHaveBeenCalledTimes(1)
         expect(preloads.map((image) => image.src)).toEqual([
-            '/residence-stickers/ar-mate.webp',
-            '/residence-stickers/ar-sol.webp',
-            '/residence-stickers/ar-alfajor.webp',
+            '/residence-stickers/ke-kiondo-basket.webp',
+            '/residence-stickers/ke-lilac-breasted-roller.webp',
+            '/residence-stickers/ke-matatu.webp',
         ])
     })
 

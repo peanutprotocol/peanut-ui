@@ -1,6 +1,7 @@
 import {
     cardBalanceDueCents,
     computeAvailableSpendable,
+    inTransitCentsToShow,
     isAmountWithinBalance,
     isRainBalanceKnown,
     isValidSendAmount,
@@ -110,6 +111,30 @@ describe('balance utils', () => {
 
         it.each([[null], [undefined], [0]])('returns smart-only when spendingPower is %s', (cents) => {
             expect(computeAvailableSpendable(1_000_000n, cents)).toBe(1_000_000n)
+        })
+    })
+
+    // TASK-25750: a wallet balance from before the top-up landed still holds the money
+    describe('inTransitCentsToShow', () => {
+        // the wallet held $62.345678 and $50 of it moved to the card
+        const inTransit = { inTransitToCollateralCents: 5000, inTransitWalletCents: 1234 }
+
+        it.each([
+            ['after the top-up', 12_345_678n, 5000],
+            ['before the top-up', 62_345_678n, 0],
+            ['after the top-up and a $10 payment', 2_345_678n, 5000],
+            ['after the top-up and a $10 deposit', 22_345_678n, 4000],
+        ])('wallet %s', (_, walletBalance, expected) => {
+            expect(inTransitCentsToShow(inTransit, walletBalance)).toBe(expected)
+        })
+
+        it.each([
+            ['no card balance', null],
+            ['an API that does not send the figure', {}],
+            ['an amount without the wallet at landing', { inTransitToCollateralCents: 5000 }],
+            ['nothing in transit', { inTransitToCollateralCents: 0 }],
+        ])('adds nothing for %s', (_, cardBalance) => {
+            expect(inTransitCentsToShow(cardBalance, 0n)).toBe(0)
         })
     })
 

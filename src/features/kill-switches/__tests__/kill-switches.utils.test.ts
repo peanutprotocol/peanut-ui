@@ -138,6 +138,8 @@ describe('emergencyGate parsing and URL allowlist', () => {
         expect(isSafeEmergencyGateUrl('https://apps.apple.com/app/peanut/id6743250625')).toBe(true)
         expect(isSafeEmergencyGateUrl('https://play.google.com/store/apps/details?id=me.peanut.app')).toBe(true)
         expect(isSafeEmergencyGateUrl('mailto:support@peanut.me')).toBe(true)
+        expect(isSafeEmergencyGateUrl('mailto:help@peanut.me')).toBe(true)
+        expect(isSafeEmergencyGateUrl('mailto:help@evil.com')).toBe(false)
 
         expect(isSafeEmergencyGateUrl('http://peanut.me')).toBe(false)
         expect(isSafeEmergencyGateUrl('https://evil.com')).toBe(false)

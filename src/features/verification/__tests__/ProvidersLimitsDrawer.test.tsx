@@ -66,7 +66,7 @@ describe('Providers and limits', () => {
         expect(within(ars).getByText('Left this month')).toBeInTheDocument()
         expect(within(ars).getByText('ARS 184,000')).toBeInTheDocument()
         expect(within(ars).getByText('Left this year')).toBeInTheDocument()
-        expect(within(ars).getByText('ARS 2.5M')).toBeInTheDocument()
+        expect(within(ars).getByText('ARS 2,500,000')).toBeInTheDocument()
         const brl = within(drawer).getByText('BRL left this month').closest('.space-y-3') as HTMLElement
         expect(within(brl).getByText('Add money')).toBeInTheDocument()
         expect(within(brl).getByText('R$ 98,500')).toBeInTheDocument()

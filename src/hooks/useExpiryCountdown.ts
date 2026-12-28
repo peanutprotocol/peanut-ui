@@ -20,8 +20,18 @@ export function useExpiryCountdown(
 
     useEffect(() => {
         if (!running || isExpired || expiresAtMs === null) return
-        const interval = setInterval(() => setNowMs(Date.now()), 1000)
-        return () => clearInterval(interval)
+        const tick = () => setNowMs(Date.now())
+        const interval = setInterval(tick, 1000)
+        // Android / iOS WebViews suspend setInterval in the background; refresh immediately on resume
+        // so returning from Mercado Pago or homebanking never flashes a stale countdown.
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'visible') tick()
+        }
+        document.addEventListener('visibilitychange', onVisibilityChange)
+        return () => {
+            clearInterval(interval)
+            document.removeEventListener('visibilitychange', onVisibilityChange)
+        }
     }, [running, isExpired, expiresAtMs])
 
     return { timeLeft: remainingMs === null ? null : countdownLabel(remainingMs), isExpired }

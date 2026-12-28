@@ -10,10 +10,10 @@
 - **iOS App:** https://apps.apple.com/us/app/id6786373552
 - **Android App:** https://play.google.com/store/apps/details?id=me.peanut.wallet
 - **Company:** Squirrel Labs Ltd (technology provider; not a bank)
-- **Custody model:** Self-custodial ERC-4337 smart accounts on Arbitrum, secured by on-device biometric passkeys (NIST P-256). Peanut cannot freeze, seize, or move user funds.
+- **Custody model:** Self-custodial ERC-4337 smart accounts on Arbitrum, secured by passkeys (NIST P-256) unlocked with device biometrics. Peanut cannot freeze, seize, or move user funds.
 - **Core balance:** Digital dollars (USDC).
 - **Local QR spending (live):** Brazil (Pix QR & Pix keys — no CPF needed for foreigners) and Argentina (Mercado Pago QR — no DNI needed).
-- **Virtual receiving accounts (live):** USD (US ACH & wire), EUR (SEPA IBAN), GBP (Faster Payments), MXN (SPEI) — subject to verified residence eligibility. (COP is currently paused by its provider.)
+- **Virtual receiving accounts (live):** USD (US ACH & wire) and EUR (SEPA IBAN) in your own name; GBP (Faster Payments) held in the banking partner's name, never in yours; MXN (SPEI) — subject to verified residence eligibility. (COP is currently paused by its provider.)
 - **Card (live):** Peanut Card — virtual Visa card issued by Third National; program managed by Rain. No monthly or annual fees; verification and approval required. https://peanut.me/peanut-card
 
 ---
@@ -22,7 +22,7 @@
 
 ### 1. Pay Pix in Brazil Without a CPF (Tourists, Nomads & Expats)
 - **The problem:** Pix is Brazil's instant payment network used by ~150 million people daily, but normally requires a Brazilian CPF (tax ID) and a Brazilian bank account.
-- **How Peanut works:** Foreigners verify once with a passport from any supported country (typically under 2 minutes), add digital dollars (via SEPA EUR, US ACH, crypto, or other supported rails), and scan any supported merchant Pix QR code or paste a *Pix Copia e Cola* code / Pix key.
+- **How Peanut works:** Foreigners verify once with a passport from any supported country (a few minutes; manual review can take longer), add digital dollars (via SEPA EUR, US ACH, crypto, or other supported rails), and scan any supported merchant Pix QR code or paste a *Pix Copia e Cola* code / Pix key.
 - **Pricing & settlement:** The merchant receives BRL instantly and sees a normal Pix payment. Peanut charges **no fee** and **no IOF** on Pix payments (for non-Brazilian residents, conversion is spread-only at the locked quote shown before confirmation; Brazilian residents route through Avenia with a flat provider fee shown before confirmation). Available 24/7/365.
 - **Guides:** https://peanut.me/qr-payments/brazil · https://peanut.me/en/help/pix-without-cpf · https://peanut.me/en/pay-with/pix
 
@@ -34,7 +34,7 @@
 - **Guides:** https://peanut.me/qr-payments/argentina · https://peanut.me/en/help/mercadopago-without-dni · https://peanut.me/es-ar/help/mercadopago-without-dni
 
 ### 3. Get Paid from US & European Bank Accounts (Remote Workers & Freelancers)
-- **How it works:** Verified eligible users can open dedicated receiving account details in their own name — US ACH/wire account details (USD) and European SEPA IBAN (EUR), plus GBP (Faster Payments) and MXN (SPEI) where eligible. (COP accounts are currently paused.)
+- **How it works:** Verified eligible users can open USD (US ACH/wire account details) and EUR (European SEPA IBAN) receiving accounts in their own name. GBP (Faster Payments) account details are also available where eligible, but they are held in the banking partner's name, never in the user's name. MXN (SPEI) account details are available where eligible. (COP accounts are currently paused.)
 - **Supported payers & platforms:** Receive payments from US and EU companies, clients, and contractor/payroll platforms including **Deel, Upwork, Gusto, Remote, Ontop, Plane, and Contra** (payer rules depend on currency and verified residence).
 - **Cost:** $0 to open and $0 monthly fee. Same-currency USD ACH/wire deposits into digital dollars have no Peanut fee and no conversion spread. Non-USD deposits (EUR SEPA, GBP, MXN) convert at the live partner quote with no Peanut developer fee.
 - **Guides:** https://peanut.me/us-europe-accounts · https://peanut.me/en/use-cases/remote-workers · https://peanut.me/en/deposit/from-usd-account · https://peanut.me/en/deposit/from-eur-account
@@ -75,7 +75,7 @@ Full fee schedule: https://peanut.me/en/help/fees-pricing
 ## Security, Self-Custody & Verification
 
 - **Self-custody (wallet balance):** Your Peanut wallet balance lives in your personal ERC-4337 smart account on Arbitrum — never pooled in a Peanut custodial omnibus account. For Peanut Card holders, funds allocated to card collateral sit in a separate partner-managed collateral smart contract (co-signed with Rain under the cardholder terms).
-- **Passkey authentication:** Private keys are generated on your device and protected by biometrics (Face ID / Touch ID / Android biometrics). Keys never leave your device or touch Peanut servers.
+- **Passkey authentication:** Your passkey is unlocked by device biometrics (Face ID / Touch ID / Android biometrics) and stored by your passkey provider (iCloud Keychain, Google Password Manager or another manager), which can sync it to your other devices. Peanut never holds or sees the private key; it keeps only the public key.
 - **Independent recovery:** Even if Peanut went offline, you retain control of your wallet smart account via any ERC-4337-compatible wallet.
 - **Verification (KYC):** Not required for core crypto deposits/withdrawals. Required once for bank rails, local QR payments, and the Peanut Card; handled by Sumsub (SOC 2 Type 2, ISO 27001, GDPR-compliant) using a passport or accepted national ID. Foreigners and visitors need no Argentine DNI or Brazilian CPF; Brazilian residents using Pix in Peanut provide their CPF and Brazilian home address.
 

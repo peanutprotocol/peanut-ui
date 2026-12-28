@@ -214,7 +214,6 @@ const baseProps = {
     recipientType: 'iban',
     setRecipientType: jest.fn(),
     setOfframpForm: jest.fn(),
-    setUserType: jest.fn(),
     setInitialKYCStep: jest.fn(),
 } as unknown as IClaimScreenProps
 

@@ -18,6 +18,7 @@ import { useAuth } from '@/context/authContext'
 import { useSafeBack } from '@/hooks/useSafeBack'
 import { getBadgeCatalog, type BadgeUnlockRequirement } from '@/services/badges'
 import { pointsApi } from '@/services/points'
+import { formatAmountNumber } from '@/utils/currency'
 import { twMerge } from '@/utils/tw'
 import { BadgeDetailDrawer } from './BadgeDetailDrawer'
 import { BadgeImage } from './BadgeImage'
@@ -77,7 +78,10 @@ export const Badges = () => {
             case 'card_purchase':
                 return t('unlock.cardPurchase')
             case 'card_spend':
-                return t('unlock.cardSpend', { targetUsd: unlock.targetUsd })
+                return t('unlock.cardSpend', {
+                    // es-419 copy groups with a period (10.000); Intl's own es-419 uses a comma
+                    amount: formatAmountNumber(unlock.targetUsd, 2, 2, locale === 'es-419' ? 'es-AR' : locale),
+                })
             case 'ens_payment':
                 return t('unlock.ensPayment')
             case 'campaign':

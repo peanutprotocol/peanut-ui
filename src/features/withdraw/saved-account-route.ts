@@ -7,6 +7,8 @@ import type { PixKeySend } from '@/features/pix/pixRoute.utils'
 import { mantecaWithdrawUrl } from '@/features/withdraw/routes'
 import { SAVED_ACCOUNT_PARAM } from '@/features/withdraw/useSavedAccountParam'
 import type { WithdrawMethod } from '@/features/withdraw/types'
+import type { MantecaCountry } from '@/constants/manteca.consts'
+import { getOfframpConfigFromAccount } from '@/utils/bridge.utils'
 import { isUsableSavedAccount } from '@/utils/bridge-accounts.utils'
 
 /**
@@ -35,10 +37,31 @@ const BANK_ACCOUNT_TYPES: ReadonlySet<string> = new Set([
 ])
 
 /** A saved bank account this screen offers. Someone else's Pix key is paid from Send, never withdrawn to. */
-export function isOfferedSavedAccount(account: Account, ctx: SavedAccountContext): boolean {
+export function isOfferedSavedAccount(
+    account: Account,
+    // Only Send pays Pix keys, so a withdrawal has no `pixKeySend` to give.
+    ctx: { isBankFromSend: false } | Pick<SavedAccountContext, 'isBankFromSend' | 'pixKeySend'>
+): boolean {
     if (!BANK_ACCOUNT_TYPES.has(account.type) || !isUsableSavedAccount(account)) return false
     // Send lists a saved Pix destination only while it offers Pix to this user (sendOffersPix).
     return ctx.isBankFromSend ? sendOffersPix(ctx.pixKeySend.block) || !isPixAccount(account) : !account.isPixRecipient
+}
+
+const MANTECA_CURRENCIES: Record<MantecaCountry, string> = { argentina: 'ARS', brazil: 'BRL' }
+
+/** The currency a saved account is paid in: the Bridge transfer's, or the Manteca account's country's. */
+function savedAccountCurrency(account: Account): string | undefined {
+    if (account.type !== AccountType.MANTECA) return getOfframpConfigFromAccount(account).currency.toUpperCase()
+    const country = account.details?.countryName?.toLowerCase()
+    return MANTECA_CURRENCIES[country as MantecaCountry]
+}
+
+/** True when the withdraw screen offers a saved account that is paid in `currency`. */
+export function hasSavedWithdrawAccountIn(accounts: Account[], currency: string): boolean {
+    return accounts.some(
+        (account) =>
+            isOfferedSavedAccount(account, { isBankFromSend: false }) && savedAccountCurrency(account) === currency
+    )
 }
 
 /** The method the withdraw flow context holds, and the screen that comes next. */

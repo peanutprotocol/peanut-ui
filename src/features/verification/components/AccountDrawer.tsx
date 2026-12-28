@@ -39,11 +39,13 @@ export function AccountDrawer({
     onClose,
     title,
     word,
+    feature,
     providerId,
     addressStep,
     postalStep = false,
     actionSummary,
     reasonCode,
+    refusalKey,
     since,
     workingRoute,
     onStep,
@@ -54,6 +56,8 @@ export function AccountDrawer({
     onClose: () => void
     title: string
     word: AccountDrawerWord
+    /** a bank account, or a local transfer (ARS, BRL): the bank review wording is not true of a transfer */
+    feature: 'bank' | 'local'
     providerId: ProviderId
     /** the step is the proof of address */
     addressStep: boolean
@@ -63,6 +67,8 @@ export function AccountDrawer({
     actionSummary?: ActionSummaryKey | null
     /** the account's reason code: a step the provider names (a tax ID, a new ID) reads as its own line */
     reasonCode?: string
+    /** a refusal's own line (`refusalReasonKey`); without one the provider did not approve the account */
+    refusalKey?: string
     /** the report's `since`: when the wait last changed; a week without change offers support */
     since?: string
     /** the one add-money route that works for this user now (crypto deposit, or enabled local rail) */
@@ -94,9 +100,16 @@ export function AccountDrawer({
           : null
     const body = {
         getting_ready: `${t('settingUp')} ${wait}`,
-        under_review: reviewOffersRoute && !late ? t('reviewing') : `${t('reviewing')} ${wait}`,
+        under_review: [
+            feature === 'bank' ? t('bankReviewing') : t('reviewing'),
+            reviewOffersRoute && !late ? null : wait,
+            // a review can take days, and people deleted their account to retry it (Dec 19 China wave)
+            feature === 'bank' ? tRoot('depositAccounts.gate.reviewDeleteNote') : null,
+        ]
+            .filter(Boolean)
+            .join(' '),
         action_needed: stepBody,
-        not_approved: t('refusedBody'),
+        not_approved: refusalKey ? tRoot(refusalKey as never) : t('refusedBody'),
         // the Closed pill says it, and Contact support is the one way on; a sentence would break the word budget
         closed: null,
     }[word]
@@ -129,19 +142,19 @@ export function AccountDrawer({
                             </div>
                         </>
                     ) : word === 'not_approved' && workingRoute ? (
-                        <>
+                        <div className="flex flex-col gap-3">
+                            <Button variant="primary" className="w-full" onClick={onContactSupport}>
+                                {tCommon('contactSupport')}
+                            </Button>
                             <Button
-                                variant="primary"
+                                variant="secondary"
                                 className="w-full"
                                 onClick={workingRoute.onOpen}
                                 data-testid="account-drawer-working-route"
                             >
                                 {tRoot('addMoney.workingRoute.primary', { kind: workingRoute.kind })}
                             </Button>
-                            <div className="mt-2 flex justify-center">
-                                <LinkButton onClick={onContactSupport}>{tCommon('contactSupport')}</LinkButton>
-                            </div>
-                        </>
+                        </div>
                     ) : reviewOffersRoute && workingRoute ? (
                         <Button
                             variant="primary"

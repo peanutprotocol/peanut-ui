@@ -69,6 +69,26 @@ describe('validateInviteCode mixed-version resolution', () => {
         })
     })
 
+    it.each([
+        ['SYSTEM', true, false],
+        ['PERSONAL', undefined, true],
+        ['LEGACY_UNRESOLVED', undefined, true],
+    ])('reads attributionKind %s as isSystemInvite %s, friend offer %s', async (attributionKind, isSystem, offer) => {
+        mockServerFetch.mockResolvedValue(
+            response(200, {
+                username: 'someone',
+                attributionResolved: true,
+                onboardingResolved: true,
+                attributionKind,
+                referralOfferEligible: true,
+            })
+        )
+
+        const result = await validateInviteCode('someone')
+        expect(result.data?.isSystemInvite).toBe(isSystem)
+        expect(result.data?.referralOfferEligible).toBe(offer)
+    })
+
     it('lets an explicit false discriminator override the legacy username signal', async () => {
         mockServerFetch.mockResolvedValue(
             response(200, {

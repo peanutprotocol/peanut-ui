@@ -1,4 +1,4 @@
-import { API_ERROR_CODES, apiErrorStatus, wireErrorCode } from '@/services/api-error'
+import { API_ERROR_CODES, apiErrorFundOrigin, apiErrorStatus, wireErrorCode } from '@/services/api-error'
 
 /**
  * One table for every `/manteca/qr-payment/init` refusal the screen reacts to.
@@ -70,6 +70,7 @@ const MISSING_AUTH_MESSAGE = "required property 'authorization'"
  *  - MERCHANT_REFUND keys off refund age and count and never reads the amount.
  *  - KYC / NOT_PROVISIONED do not care what the user types.
  *  - PIX_MIN_AMOUNT fires when the payment is UNDER the rail floor.
+ *  - FUND_ORIGIN depends on the refusal, not the code: see `amountCanClear`.
  */
 const DETERMINISTIC: Partial<Record<QrInitCode, { amountRetryable: boolean }>> = {
     [QR_INIT_CODE.CAP]: { amountRetryable: true },
@@ -148,6 +149,17 @@ export function isNonRetryableQrInitError(error: unknown): boolean {
 /** Where the refusal was observed. The same code is not equally actionable in both. */
 export type QrInitCallSite = 'scan' | 'amount-entry'
 
+/**
+ * Whether a different amount can clear the refusal. The API sends one fund-origin code for two verdicts
+ * (peanut-api-ts `src/routes/manteca/qr-payment.errors.ts`): BLOCKED_UIF refuses this amount, and
+ * USER_NEEDS_EXTRA_DOC (`allOperationsBlocked`) refuses every operation. A refusal that does not say
+ * which is read as the second.
+ */
+function amountCanClear(code: QrInitCode, error: unknown): boolean {
+    if (code === QR_INIT_CODE.FUND_ORIGIN) return apiErrorFundOrigin(error)?.allOperationsBlocked === false
+    return !!DETERMINISTIC[code]?.amountRetryable
+}
+
 export type QrInitRejection = {
     code: QrInitCode
     /**
@@ -169,9 +181,8 @@ export type QrInitRejection = {
 export function classifyQrInitError(error: unknown, callSite: QrInitCallSite): QrInitRejection | null {
     const code = qrInitCode(error)
     if (!code) return null
-    const entry = DETERMINISTIC[code]
-    if (!entry) return null
-    return { code, amountRetryable: entry.amountRetryable && callSite === 'amount-entry' }
+    if (!DETERMINISTIC[code]) return null
+    return { code, amountRetryable: callSite === 'amount-entry' && amountCanClear(code, error) }
 }
 
 /**
@@ -205,6 +216,7 @@ export type QrScanFailure = QrInitCode | 'offline' | 'auth-missing' | 'provider-
 export const SUPPORT_ACTIONABLE_FAILURES: ReadonlySet<QrScanFailure> = new Set<QrScanFailure>([
     QR_INIT_CODE.SENDER_REJECTED,
     QR_INIT_CODE.PAYER_BLOCKED,
+    QR_INIT_CODE.FUND_ORIGIN,
     'rejected',
 ])
 

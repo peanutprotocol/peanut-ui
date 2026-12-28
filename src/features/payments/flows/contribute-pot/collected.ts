@@ -50,7 +50,9 @@ export function collectedTotal(
 export function remainingToPay(totalAmount: number, totalCollected: number) {
     if (!Number.isFinite(totalAmount) || totalAmount <= 0) return 0
     const collected = Number.isFinite(totalCollected) ? totalCollected : 0
-    return Math.max(totalAmount - collected, 0)
+    // to the token's six decimals: 28.8 - 21.6 is 7.199999999999999 in binary, which the amount field cuts to
+    // 7.19, so the last friend of a split bill was offered one cent less than their share
+    return Math.max(Math.round((totalAmount - collected) * 1e6) / 1e6, 0)
 }
 
 /**

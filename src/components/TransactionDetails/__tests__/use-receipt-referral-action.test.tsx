@@ -92,15 +92,19 @@ describe('useReceiptReferralAction', () => {
         expect(lastShareOptions?.url).toContain('kush')
     })
 
-    test('share text names the offer only when the sharer lives in a paid market (TASK-25478)', () => {
+    test('share text names the offer for non-uk sharers and hides it in the uk or without residence (TASK-25478, TASK-26210)', () => {
         jest.useFakeTimers({ now: new Date('2026-12-15T12:00:00Z'), doNotFake: ['nextTick', 'queueMicrotask'] })
         try {
             expect(run(tx()).action).not.toBeNull()
             expect(lastShareOptions?.text).toBeUndefined()
 
-            mockUser.residence = { verified: null, declared: { country: 'IN' } }
+            mockUser.residence = { verified: null, declared: { country: 'GB' } }
             run(tx())
             expect(lastShareOptions?.text).toBeUndefined()
+
+            mockUser.residence = { verified: null, declared: { country: 'IN' } }
+            run(tx())
+            expect(lastShareOptions?.text).toBe('inviteFriendsModal.shareTextOffer')
 
             mockUser.residence = { verified: null, declared: { country: 'AR' } }
             run(tx())

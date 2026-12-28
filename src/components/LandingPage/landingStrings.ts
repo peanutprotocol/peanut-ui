@@ -55,6 +55,16 @@ export interface LandingStrings {
     }
 }
 
+export type HeroStrings = Pick<
+    LandingStrings,
+    'heroHeadline' | 'heroSubline' | 'heroGetPaid' | 'heroGlobally' | 'heroSpend' | 'heroLocally'
+>
+
+export type NoFeesStrings = Pick<
+    LandingStrings,
+    'zeroFees' | 'zeroFeesSr' | 'reallyZero' | 'noHiddenFees' | 'seeMarkupOn' | 'sendMoney' | 'exchange'
+>
+
 /** A catalog's seam words arrive as one string, "\n" between the words. */
 const seamWords = (words: string): string[] => words.split('\n')
 

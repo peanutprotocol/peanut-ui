@@ -16,7 +16,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 
 let mockUserId: string | undefined
-jest.mock('@/context/authContext', () => ({ useAuth: () => ({ userId: mockUserId }) }))
+let mockIsFetchingUser = false
+let mockUserFetchError: Error | null = null
+jest.mock('@/context/authContext', () => ({
+    useAuth: () => ({ userId: mockUserId, isFetchingUser: mockIsFetchingUser, userFetchError: mockUserFetchError }),
+}))
 
 jest.mock('@/app/actions/history', () => ({ getHistoryEntry: jest.fn() }))
 jest.mock('@/utils/api-fetch', () => ({ apiFetch: jest.fn(), serverFetch: jest.fn() }))
@@ -28,8 +32,16 @@ jest.mock('@/components/TransactionDetails/transactionTransformer', () => ({
     mapTransactionDataForDrawer: jest.fn(),
 }))
 jest.mock('@/components/TransactionDetails/TransactionDetailsReceipt', () => ({
-    TransactionDetailsReceipt: ({ transaction }: { transaction: TransactionDetails }) => (
-        <div data-testid="receipt">{transaction.id}</div>
+    TransactionDetailsReceipt: ({
+        transaction,
+        isLinkLookupPending,
+    }: {
+        transaction: TransactionDetails
+        isLinkLookupPending?: boolean
+    }) => (
+        <div data-testid="receipt" data-link-lookup-pending={String(!!isLinkLookupPending)}>
+            {transaction.id}
+        </div>
     ),
 }))
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
@@ -77,6 +89,8 @@ const renderClient = (ui: React.ReactElement) =>
 beforeEach(() => {
     jest.clearAllMocks()
     mockUserId = undefined
+    mockIsFetchingUser = false
+    mockUserFetchError = null
     mockMap.mockImplementation(
         (entry: unknown) =>
             ({
@@ -143,6 +157,62 @@ describe('the owner read from the browser', () => {
 
         await waitFor(() => expect(mockApiFetch).toHaveBeenCalled())
         expect(screen.getByTestId('receipt')).toHaveTextContent(ENTRY_ID)
+    })
+})
+
+// Only the sender's browser holds a link's password, so the server cannot build
+// the link that Share and Cancel need (TASK-26228).
+describe('a sent link opened from the unclaimed-link reminder', () => {
+    const LINK_ENTRY = { ...OWNER_ENTRY, uuid: 'sent-link-owner', extraData: { kind: 'SEND_LINK' } }
+    const view = () => <OwnerReceiptView entryId={ENTRY_ID} kind="SEND_LINK" serverDetails={details(ENTRY_ID)} />
+    const lookupPending = () => screen.getByTestId('receipt').dataset.linkLookupPending
+
+    it('the browser reads the link, and the lookup is pending until it does', async () => {
+        mockUserId = 'sender'
+        mockApiFetch.mockResolvedValue({ ok: true, status: 200, json: async () => LINK_ENTRY } as Response)
+
+        renderClient(view())
+        expect(lookupPending()).toBe('true')
+
+        await waitFor(() => expect(screen.getByTestId('receipt')).toHaveTextContent('sent-link-owner'))
+        expect(lookupPending()).toBe('false')
+        expect(mockApiFetch).toHaveBeenCalledWith(`/history/${ENTRY_ID}?kind=SEND_LINK`)
+    })
+
+    it('a failed read never settles the lookup, so the receipt does not blame another device', async () => {
+        mockUserId = 'sender'
+        mockApiFetch.mockResolvedValue({ ok: false, status: 503 } as unknown as Response)
+
+        jest.useFakeTimers()
+        try {
+            renderClient(view())
+            // past the one retry, so the read has really failed
+            await act(async () => void (await jest.advanceTimersByTimeAsync(10_000)))
+        } finally {
+            jest.useRealTimers()
+        }
+
+        expect(mockApiFetch).toHaveBeenCalledTimes(2)
+        expect(screen.getByTestId('receipt')).toHaveTextContent(ENTRY_ID)
+        expect(lookupPending()).toBe('true')
+    })
+
+    it('a session that failed to load is not an anonymous viewer', () => {
+        mockUserFetchError = new Error('backend down')
+        renderClient(view())
+        expect(lookupPending()).toBe('true')
+    })
+
+    it('waits for the session, then settles without a read for an anonymous viewer', () => {
+        mockIsFetchingUser = true
+        const { unmount } = renderClient(view())
+        expect(lookupPending()).toBe('true')
+        unmount()
+
+        mockIsFetchingUser = false
+        renderClient(view())
+        expect(lookupPending()).toBe('false')
+        expect(mockApiFetch).not.toHaveBeenCalled()
     })
 })
 

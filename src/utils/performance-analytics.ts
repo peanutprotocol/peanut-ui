@@ -71,7 +71,6 @@ const API_STATIC_ROUTES = new Set([
     '/config/residence-restrictions',
     '/fx/card-markup',
     '/fx/rate',
-    '/get-user-id',
     '/invites/accept',
     '/invites/graph',
     '/invites/graph/external',

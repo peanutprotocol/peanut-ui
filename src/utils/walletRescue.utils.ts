@@ -16,8 +16,6 @@ export interface RecoveryKeyInput {
     credId: string
     /** Smart-wallet address this key is expected to derive to (asserted on build). */
     address: Hex
-    /** Optional pre-filled destination to sweep funds to. */
-    to?: Hex
     /** Optional user-facing label (e.g. a first name) for the rescue screen. */
     label?: string
 }
@@ -74,17 +72,15 @@ export function decodeRecoveryKey(blob: string): RecoveryKeyInput {
         throw new Error('Recovery link is malformed')
     }
     if (typeof parsed !== 'object' || parsed === null) throw new Error('Recovery link is malformed')
-    const { pubX, pubY, credId, address, to, label } = parsed as Record<string, unknown>
+    const { pubX, pubY, credId, address, label } = parsed as Record<string, unknown>
     if (!isHex(pubX) || !isHex(pubY)) throw new Error('Recovery link has an invalid public key')
     if (typeof credId !== 'string' || credId.length === 0) throw new Error('Recovery link is missing a credential id')
     if (!isAddress(address)) throw new Error('Recovery link has an invalid wallet address')
-    if (to !== undefined && !isAddress(to)) throw new Error('Recovery link has an invalid destination address')
     return {
         pubX,
         pubY,
         credId,
         address,
-        ...(to !== undefined ? { to } : {}),
         ...(typeof label === 'string' ? { label } : {}),
     }
 }

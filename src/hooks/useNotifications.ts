@@ -4,6 +4,8 @@ import { useEffect, useSyncExternalStore } from 'react'
 import { addBreadcrumb, captureException, captureMessage } from '@sentry/nextjs'
 import { getOneSignalAdapter, type NotificationPermissionState, type OneSignalAdapter } from '@/services/onesignal'
 import { initializeNotificationIdentity, syncNotificationIdentityFromHook } from '@/services/onesignal/identity'
+import { reportPushIdentityFailure } from '@/services/onesignal/identity-report'
+import { PushIdentityTimeoutError } from '@/services/onesignal/identity-sync'
 import { isPermanentOneSignalInitError } from '@/services/onesignal/errors'
 import { isChunkLoadError } from '@/utils/chunk-error-recovery'
 import { getUserPreferences, updateUserPreferences } from '@/utils/general.utils'
@@ -58,6 +60,8 @@ interface NotificationsState {
     isPushOptedIn: boolean
     sdkReady: boolean
     oneSignalInitialized: boolean
+    /** permission and opt-in were read at least once; until then they are guesses */
+    pushStatusRead: boolean
     showPermissionModal: boolean
     /** the moment that opened the pre-prompt; kept after it closes so the
      *  closing modal keeps its copy */
@@ -72,6 +76,7 @@ const INITIAL_STATE: NotificationsState = {
     isPushOptedIn: false,
     sdkReady: false,
     oneSignalInitialized: false,
+    pushStatusRead: false,
     showPermissionModal: false,
     promptTrigger: null,
     promptShownThisSession: false,
@@ -181,6 +186,12 @@ let initAttempts = 0
 let initRetryArmed = false
 
 function handleLoginError(err: unknown) {
+    // A slow or blocked OneSignal network is transient: it must not disable login, and the identity
+    // layer already reports it once per document, with its stage.
+    if (err instanceof PushIdentityTimeoutError) {
+        void reportPushIdentityFailure('Push identity login failed', 'push_identity_login', err)
+        return
+    }
     const msg = err instanceof Error ? err.message : String(err ?? '')
     // disable login on identity verification errors
     if (msg.toLowerCase().includes('identity') || msg.toLowerCase().includes('verify')) {
@@ -248,13 +259,19 @@ function isPushUnanswered({ permission, optedIn }: PushStatus): boolean {
     return permission === 'default' && !optedIn && state.permissionState !== 'denied'
 }
 
-// hide the pre-prompt once push is answered
+// store what the device already answered, and hide the pre-prompt once push is answered
 async function evaluateVisibility() {
     if (!state.sdkReady || !state.oneSignalInitialized) return
     const userId = currentExternalId
     const status = await readPushStatus()
     if (!status || currentExternalId !== userId) return
-    setState({ isPushOptedIn: status.optedIn })
+    // Native has no browser Notification API, so this read is how an earlier answer is learned. 'default' never
+    // replaces an answer: a grant the OS dialog just returned can reach the SDK late.
+    setState({
+        isPushOptedIn: status.optedIn,
+        pushStatusRead: true,
+        ...(status.permission !== 'default' && { permissionState: status.permission }),
+    })
     if (!isPushUnanswered(status) && (!heldContextualPromptUser || heldContextualPromptUser !== currentExternalId))
         setState({ showPermissionModal: false })
 }
@@ -524,7 +541,9 @@ async function refreshPermissionState() {
     if (typeof window === 'undefined') return
     try {
         const adapter = await getOneSignalAdapter()
-        setState({ permissionState: await adapter.getPermission() })
+        const permission = await adapter.getPermission()
+        // as in evaluateVisibility: a late 'default' never replaces the answer the OS dialog just returned
+        if (permission !== 'default') setState({ permissionState: permission })
         await evaluateVisibility()
     } catch {
         // adapter unavailable (e.g. SDK blocked) — leave state as-is
@@ -687,5 +706,6 @@ export function useNotifications() {
         isRequestingPermission: snapshot.isRequestingPermission,
         refreshPermissionState,
         oneSignalInitialized: snapshot.oneSignalInitialized,
+        pushStatusRead: snapshot.pushStatusRead,
     }
 }

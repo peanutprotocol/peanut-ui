@@ -23,6 +23,10 @@ export const API_ERROR_CODES = {
     WITHDRAWAL_COOLDOWN_ACTIVE: WireCode.WITHDRAWAL_COOLDOWN_ACTIVE,
     WITHDRAWAL_SIGNATURE_COOLDOWN: WireCode.WITHDRAWAL_SIGNATURE_COOLDOWN,
     WITHDRAWAL_SIGNATURE_EXPIRED: WireCode.WITHDRAWAL_SIGNATURE_EXPIRED,
+    /** The passkey signature over a card withdrawal does not verify against the
+     *  wallet. Refused before any order and before any send: no money moved, and
+     *  a retry signs a new withdrawal. */
+    WITHDRAWAL_SIGNATURE_REJECTED: WireCode.WITHDRAWAL_SIGNATURE_REJECTED,
     WITHDRAWAL_SUBMISSION_FAILED: WireCode.WITHDRAWAL_SUBMISSION_FAILED,
     /** A withdrawal for this user was sent and has not settled yet. Do not send
      *  it (or another one) again until it has. */
@@ -66,11 +70,19 @@ export const API_ERROR_CODES = {
     MERCHANT_BLOCKED: WireCode.MERCHANT_BLOCKED,
     PIX_RESIDENCE_NOT_SUPPORTED: WireCode.PIX_RESIDENCE_NOT_SUPPORTED,
     MANTECA_TEMPORARILY_UNAVAILABLE: WireCode.MANTECA_TEMPORARILY_UNAVAILABLE,
+    /** The amount is over what is left of the monthly or yearly Manteca limit. */
+    MANTECA_SOURCE_OVER_MONTHLY_CAP: WireCode.MANTECA_SOURCE_OVER_MONTHLY_CAP,
     /** Manteca refused the deposit because the amount requires proof of fund
      *  origin (`BLOCKED_UIF`). Sent with 422 before any money moved; optional
      *  `availableLimit` and `limitCurrency` carry the remaining cap when it
      *  explains the refusal. */
     MANTECA_FUND_ORIGIN_REQUIRED: WireCode.MANTECA_FUND_ORIGIN_REQUIRED,
+    /** Manteca refused a bank withdrawal after its USDC arrived: no order
+     *  exists and the refund is on record. Sent on the submit's 500; a 500
+     *  without one of these says nothing about the order. */
+    MANTECA_WITHDRAW_REFUSED_CURRENCY: WireCode.MANTECA_WITHDRAW_REFUSED_CURRENCY,
+    MANTECA_WITHDRAW_REFUSED_TAX_ID: WireCode.MANTECA_WITHDRAW_REFUSED_TAX_ID,
+    MANTECA_WITHDRAW_REFUSED: WireCode.MANTECA_WITHDRAW_REFUSED,
     /** The provider refused a Manteca deposit or withdrawal for a reason of the
      *  user's account (a document it still needs, a bank account it does not
      *  accept). Sent with 422 before any money moved. Deterministic: a retry
@@ -87,6 +99,9 @@ export const API_ERROR_CODES = {
      *  customer of the user. The API has switched the account off; the user
      *  adds it again. */
     BANK_ACCOUNT_NOT_USABLE: WireCode.BANK_ACCOUNT_NOT_USABLE,
+    BANK_PAYOUT_AMOUNT_REFUSED: WireCode.BANK_PAYOUT_AMOUNT_REFUSED,
+    BANK_PAYOUT_ACCOUNT_REFUSED: WireCode.BANK_PAYOUT_ACCOUNT_REFUSED,
+    BANK_PAYOUT_REFUSED: WireCode.BANK_PAYOUT_REFUSED,
     CHAIN_INFRA_UNAVAILABLE: WireCode.CHAIN_INFRA_UNAVAILABLE,
     LINK_ALREADY_CLAIMED: WireCode.LINK_ALREADY_CLAIMED,
     BELOW_MIN_BRIDGE_AMOUNT: WireCode.BELOW_MIN_BRIDGE_AMOUNT,

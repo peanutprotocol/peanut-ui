@@ -11,7 +11,8 @@ const inviteValidateDecoder = customDecoder<Record<string, unknown>>('POST /invi
 // country is the friend's own residence answer; without it the api decides the offer by the request's ip
 export async function validateInviteCode(
     inviteCode: string,
-    country?: string
+    country?: string,
+    signal?: AbortSignal
 ): Promise<{
     data?: {
         success: boolean
@@ -19,6 +20,8 @@ export async function validateInviteCode(
         onboardingResolved: boolean
         username: string
         legacyAcquisition?: LegacyInviteAcquisition
+        /** The code belongs to the company account (`SQUIRRELINVITESYOU`, merchant codes), not to a person. */
+        isSystemInvite?: boolean
         referralOfferEligible: boolean
     }
     error?: string
@@ -29,6 +32,7 @@ export async function validateInviteCode(
         const response = await serverFetch('/invites/validate', {
             method: 'POST',
             includeAuth: false,
+            ...(signal ? { signal } : {}),
             body: JSON.stringify({ inviteCode, ...(country ? { country } : {}) }),
         })
 
@@ -63,6 +67,7 @@ export async function validateInviteCode(
         const username = typeof body.username === 'string' ? body.username : ''
         const resolution = resolveInviteResolutionFlags(data, username.trim().length > 0)
         const legacyAcquisition = parseLegacyInviteAcquisition(body.legacyAcquisition)
+        const isSystemInvite = body.attributionKind === 'SYSTEM'
 
         return {
             data: {
@@ -70,7 +75,9 @@ export async function validateInviteCode(
                 ...resolution,
                 username,
                 legacyAcquisition,
-                referralOfferEligible: body.referralOfferEligible === true,
+                ...(isSystemInvite ? { isSystemInvite } : {}),
+                // the api answers for the visitor's market only; the reward sweep never pays on a company code
+                referralOfferEligible: body.referralOfferEligible === true && !isSystemInvite,
             },
         }
     } catch (error) {

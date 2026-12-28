@@ -14,7 +14,12 @@ jest.mock('next/navigation', () => ({
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Profile/AvatarWithBadge', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Provider/ProviderHelp', () => ({ ProviderHelp: () => null }))
-jest.mock('@/components/Global/ShareButton', () => ({ __esModule: true, default: () => null }))
+jest.mock('@/components/0_Bruddle/Toast', () => ({
+    useToast: () => ({ success: jest.fn(), error: jest.fn() }),
+}))
+jest.mock('@/components/Global/ShareButton/useShareAction', () => ({
+    useShareAction: () => jest.fn().mockResolvedValue(undefined),
+}))
 jest.mock('@/components/Global/CopyToClipboard', () => ({ __esModule: true, default: () => null }))
 
 // an order of 100.000 ARS at the locked 1.746,62, as Manteca returns it after "Continue"
@@ -100,6 +105,14 @@ describe('estimate versus locked price', () => {
         )
         fireEvent.change(screen.getByRole('textbox'), { target: { value: '100000' } })
         expect(screen.getByText(/≈ USD 57\.25/)).toBeInTheDocument()
+    })
+
+    it('shows the legal name alone, as a bank app does, and the bank details before the steps', () => {
+        renderIn('en')
+        const name = screen.getByText('SIXALIME S.A.U.')
+        expect(name.textContent).toBe('SIXALIME S.A.U.')
+        const steps = screen.getByText('Copy the Alias or CVU')
+        expect(name.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
 
     it('the transfer details, after the order locked its price, show the USD amount without "≈"', () => {

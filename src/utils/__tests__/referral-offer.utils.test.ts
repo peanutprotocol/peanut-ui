@@ -1,7 +1,12 @@
 import { createTranslator } from 'next-intl'
 import { APP_LOCALES, type AppLocale } from '@/i18n/app/config'
 import { loadMessages } from '@/i18n/app/messages'
-import { referralOfferOpen, referralOfferValues, sharerSeesReferralOffer } from '../referral-offer.utils'
+import {
+    referralOfferOpen,
+    referralOfferValues,
+    sharerCountryAllowsOffer,
+    sharerSeesReferralOffer,
+} from '../referral-offer.utils'
 
 const IN_SEASON = new Date('2026-12-15T12:00:00Z')
 
@@ -44,16 +49,22 @@ describe('sharerSeesReferralOffer', () => {
 
     it('decides by the verified residence first, then the declared one', () => {
         const verifiedAR = { country: 'AR', status: 'VERIFIED' as const, updatedAt: null }
-        expect(sharerSeesReferralOffer({ verified: verifiedAR, declared: declared('IN') }, true, IN_SEASON)).toBe(true)
-        expect(sharerSeesReferralOffer({ verified: null, declared: declared('BR') }, true, IN_SEASON)).toBe(true)
-        expect(sharerSeesReferralOffer({ verified: null, declared: declared('IN') }, true, IN_SEASON)).toBe(false)
+        const verifiedGB = { country: 'GB', status: 'VERIFIED' as const, updatedAt: null }
+        const verifiedBlank = { country: '   ', status: 'VERIFIED' as const, updatedAt: null }
+        expect(sharerSeesReferralOffer({ verified: verifiedAR, declared: declared('GB') }, true, IN_SEASON)).toBe(true)
+        expect(sharerSeesReferralOffer({ verified: verifiedGB, declared: declared('AR') }, true, IN_SEASON)).toBe(false)
+        expect(sharerSeesReferralOffer({ verified: verifiedBlank, declared: declared('GB') }, true, IN_SEASON)).toBe(
+            false
+        )
+        expect(sharerSeesReferralOffer({ verified: null, declared: declared('IN') }, true, IN_SEASON)).toBe(true)
+        expect(sharerSeesReferralOffer({ verified: null, declared: declared('GB') }, true, IN_SEASON)).toBe(false)
     })
 
-    it('shows the offer in every step market and never in the uk', () => {
-        for (const country of ['AR', 'US', 'DE', 'PL']) {
+    it('shows the offer globally for non-uk countries and fails closed on uk, sentinel, or malformed codes (TASK-26210)', () => {
+        for (const country of ['AR', 'US', 'DE', 'PL', 'IN', 'CN', 'NO', 'CH', 'CA', 'NG', 'JP', 'AU']) {
             expect(sharerSeesReferralOffer({ verified: null, declared: declared(country) }, true, IN_SEASON)).toBe(true)
         }
-        for (const country of ['GB', 'NO', 'CH']) {
+        for (const country of ['GB', 'gb', ' GB ', 'UK', 'uk', 'XX', 'ZZ', 'T1', 'GBR', '', '   ']) {
             expect(sharerSeesReferralOffer({ verified: null, declared: declared(country) }, true, IN_SEASON)).toBe(
                 false
             )
@@ -91,17 +102,17 @@ describe('referralOfferValues', () => {
         en: {
             offerLine: 'Get $10 back when you spend $100.',
             shareTextOffer:
-                'Join me on Peanut. In eligible countries, get $10 back on your first $100 spent with the Peanut Card or QR.',
+                'Join me on Peanut. In eligible countries, get $10 on your first $100 spent with the Peanut Card or QR.',
         },
         'es-419': {
             offerLine: 'Recibe USD 10 de vuelta cuando gastes USD 100.',
             shareTextOffer:
-                'Únete a mí en Peanut. En países elegibles, recibe USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR.',
+                'Únete a mí en Peanut. En países elegibles, recibe USD 10 en tus primeros USD 100 gastados con la Peanut Card o QR.',
         },
         'es-AR': {
             offerLine: 'Recibí USD 10 de vuelta cuando gastes USD 100.',
             shareTextOffer:
-                'Sumate a Peanut conmigo. En países elegibles, recibí USD 10 de vuelta en tus primeros USD 100 gastados con la Peanut Card o QR.',
+                'Sumate a Peanut conmigo. En países elegibles, recibí USD 10 en tus primeros USD 100 gastados con la Peanut Card o QR.',
         },
         'zh-Hans': {
             offerLine: '累计消费满 100 美元，可获得 10 美元奖励。',
@@ -111,7 +122,7 @@ describe('referralOfferValues', () => {
         'pt-BR': {
             offerLine: 'Receba USD 10 de volta quando gastar USD 100.',
             shareTextOffer:
-                'Vem pro Peanut comigo. Em países elegíveis, receba USD 10 de volta nos seus primeiros USD 100 gastos com o Peanut Card ou QR.',
+                'Vem pro Peanut comigo. Em países elegíveis, receba USD 10 nos seus primeiros USD 100 gastos com o Peanut Card ou QR.',
         },
     }
 
@@ -157,4 +168,11 @@ describe('referralOfferValues', () => {
             ELIGIBLE[locale].toLowerCase()
         )
     })
+})
+
+it('a reminder to a friend who already signed up depends on the sharer country alone', () => {
+    const from = (country: string) => ({ declared: { country } }) as never
+    expect(sharerCountryAllowsOffer(from('AR'))).toBe(true)
+    expect(sharerCountryAllowsOffer(from('GB'))).toBe(false)
+    expect(sharerCountryAllowsOffer(null)).toBe(false)
 })

@@ -103,6 +103,9 @@ it.each([
     '/.//evil.test',
     '/%2e//evil.test',
     '/verify?feature=bank',
+    '/_capacitor_internal_/page',
+    '/%5Fcapacitor_internal_/page',
+    '/withdraw/%zz',
     '/'.repeat(4097),
 ])('rejects an invalid or recursive return destination %j', (destination) =>
     expect(safeReverificationReturnTo(destination)).toBeNull()

@@ -34,7 +34,13 @@ const outcomeArb: fc.Arbitrary<UserOpOutcome> = fc.oneof(
     fc.constant({ executed: TX_HASH } as const)
 )
 
-const orderStateArb: fc.Arbitrary<SendOrderState> = fc.constantFrom('completed', 'unbooked', 'settling', 'closed')
+const orderStateArb: fc.Arbitrary<SendOrderState> = fc.constantFrom(
+    'completed',
+    'unbooked',
+    'settling',
+    'closed',
+    'returned'
+)
 
 describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulation', () => {
     it('decideRecovery never declares not-sent when any op executed, is unknown/not-found, or backend broadcast is still open', () => {
@@ -111,6 +117,17 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
                         if (decision.action === 'Recover') expect(decision.outcome).toBe('completed')
                     }
 
+                    // Only an order whose money came back says so, and it always ends the recovery.
+                    expect(decision.action === 'Recover' && decision.outcome === 'returned').toBe(
+                        order?.state === 'returned'
+                    )
+
+                    // The order is read again only with a hash the marker does not hold, so at most once per send.
+                    if (decision.action === 'ReadOrder') {
+                        expect(send.txHash).toBeUndefined()
+                        expect(decision.foundTxHash).toBe(TX_HASH)
+                    }
+
                     // Safety invariant 3: never Wait past the deadline.
                     if (decision.action === 'Wait') {
                         expect(now + RECOVERY_INTERVAL_MS).toBeLessThanOrEqual(deadline)
@@ -151,6 +168,7 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
                 provider: fc.constantFrom('MANTECA', 'BRIDGE', 'RAIN'),
                 kind: fc.constantFrom('OFFRAMP', 'ONRAMP', 'QR_PAYMENT'),
                 isRefund: fc.boolean(),
+                refundedTxHash: fc.constantFrom(undefined, TX_HASH, `0x${'99'.repeat(32)}`),
             }),
         })
 
@@ -160,9 +178,10 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
                     heldAccountId: fc.option(fc.constantFrom('acc-1', 'acc-deleted'), { nil: null }),
                     accountsLoaded: fc.boolean(),
                     entries: fc.array(historyRowArb, { minLength: 0, maxLength: 8 }),
+                    txHash: fc.constantFrom(undefined, TX_HASH),
                     jitterHops: fc.integer({ min: 0, max: 3 }),
                 }),
-                async ({ heldAccountId, accountsLoaded, entries, jitterHops }) => {
+                async ({ heldAccountId, accountsLoaded, entries, txHash, jitterHops }) => {
                     for (let i = 0; i < jitterHops; i++) await Promise.resolve()
 
                     const target = resolveMantecaReadDestination({
@@ -180,9 +199,26 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
                     if (target.kind !== 'resolved') return
 
                     let bookedCalled = false
-                    const read = classifyMantecaHistoryEntries(entries, target.destination, () => {
-                        bookedCalled = true
-                    })
+                    const read = classifyMantecaHistoryEntries(
+                        entries,
+                        target.destination,
+                        () => {
+                            bookedCalled = true
+                        },
+                        txHash
+                    )
+
+                    // The money is back only when a completed Manteca refund names this send's transfer.
+                    const refunded = entries.some(
+                        (r) =>
+                            r.extraData?.provider === 'MANTECA' &&
+                            r.extraData.isRefund &&
+                            r.status === TransactionIntentStatus.COMPLETED &&
+                            txHash !== undefined &&
+                            r.extraData.refundedTxHash === txHash
+                    )
+                    expect(read.state === 'returned').toBe(refunded)
+                    if (refunded) return
 
                     // Unsaved (`null`) or deleted account MUST stay `settling` even if another device completed a withdrawal.
                     if (target.destination === null) {
@@ -259,6 +295,15 @@ describe('UI payment recovery fuzzed latency/jitter & cold-reload chaos simulati
         expect(
             isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.MANTECA_TEMPORARILY_UNAVAILABLE, status: 503 })
         ).toBe(true)
+
+        // A refusal after funding is final only with the code that says its refund is on record
+        for (const code of [
+            API_ERROR_CODES.MANTECA_WITHDRAW_REFUSED_CURRENCY,
+            API_ERROR_CODES.MANTECA_WITHDRAW_REFUSED_TAX_ID,
+            API_ERROR_CODES.MANTECA_WITHDRAW_REFUSED,
+        ]) {
+            expect(isAmbiguousMantecaSubmitResult({ error: 'Manteca withdraw failed', code, status: 500 })).toBe(false)
+        }
 
         // Proven pre-broadcast / confirmed-reverted 5xx responses remain final
         expect(isAmbiguousMantecaSubmitResult({ code: API_ERROR_CODES.USER_OP_REVERTED, status: 500 })).toBe(false)

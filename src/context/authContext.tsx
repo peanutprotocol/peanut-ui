@@ -51,6 +51,8 @@ import { forgetAllInformationRequestDrafts } from '@/features/information-reques
 import { forgetAllMantecaLimitIncreaseDrafts } from '@/features/limits/mantecaLimitIncreaseDraft'
 import { forgetPixWithdrawDraft } from '@/features/pix/pixWithdrawDraft'
 import { forgetWithdrawAddMoneyReturn } from '@/features/withdraw/add-money-return'
+import { clearSplitPayee } from '@/components/TransactionDetails/splitBillPayee'
+import { forgetAllMantecaOpenDepositCaches } from '@/components/AddMoney/utils/mantecaOpenDepositCache'
 import { forgetLegacyMantecaWithdrawMarkers } from '@/features/payments/shared/utils/pending-charge-send'
 import { claimAndSettlePendingBadgeCampaigns, isConfirmedBadgeCampaignClaim } from '@/services/badge-campaigns'
 import { clearPendingBadgeCampaigns, getPendingBadgeCampaigns } from '@/components/Invites/badge-campaign-context'
@@ -445,8 +447,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         forgetAnswerDraft(user?.user.userId)
         forgetAllInformationRequestDrafts()
         forgetAllMantecaLimitIncreaseDrafts()
+        forgetAllMantecaOpenDepositCaches()
         // So does a Pix withdraw form not yet sent: it holds the Pix key.
         forgetPixWithdrawDraft(user?.user.userId)
+        // and the payee of a bill split that never opened
+        clearSplitPayee(user?.user.userId)
         // and a withdraw step kept for "Add $X": it holds an account or a destination address
         forgetWithdrawAddMoneyReturn()
         // A Manteca marker in an older key format names the CBU or Pix key, or a hash of it.

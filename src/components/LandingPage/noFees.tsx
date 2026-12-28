@@ -14,8 +14,8 @@ import { PROSE_WIDTH } from '@/components/Marketing/constants'
 import { ContextualLinks } from './ContextualLinks'
 import { AnimateOnView } from '@/components/Global/AnimateOnView'
 import { CloudsCss } from './CloudsCss'
-import type { LandingStrings } from './landingStrings'
-import type { LandingContentHrefs } from './landingContentHrefs'
+import type { NoFeesStrings } from './landingStrings'
+import type { NoFeesHrefs } from './landingContentHrefs'
 import { useAppModal } from '@/components/Migration/AppModalProvider'
 import { MIGRATION_SURFACES } from '@/constants/migration.consts'
 
@@ -25,8 +25,8 @@ export function NoFees({
     contentHrefs,
 }: {
     className?: string
-    strings: LandingStrings
-    contentHrefs: LandingContentHrefs
+    strings: NoFeesStrings
+    contentHrefs: NoFeesHrefs
 }) {
     const router = useRouter()
     const interceptAppCta = useAppModal()

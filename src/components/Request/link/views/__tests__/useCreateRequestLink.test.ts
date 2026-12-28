@@ -1,24 +1,31 @@
 /**
  * @jest-environment jsdom
  */
-import { act } from '@testing-library/react'
+import { act, waitFor } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { renderHook } from '@testing-library/react'
-import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
+import { type OnUrlUpdateFunction, withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { createElement, type ReactNode } from 'react'
 
 // nuqs needs its adapter above the hook; intl stays inside it
 const NuqsAdapter = withNuqsTestingAdapter({ searchParams: '' })
 const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(NuqsAdapter, null, createElement(IntlWrapper, null, children))
-// The split-bill CTA prefills `?amount=&merchant=` (buildSplitBillRequestUrl).
+// The split-bill CTA opens `?bill=&merchant=` (buildSplitBillRequestUrl).
 // A dedicated wrapper carries those into the hook via the same nuqs adapter.
 const splitBillWrapper = ({ children }: { children: ReactNode }) =>
     createElement(
-        withNuqsTestingAdapter({ searchParams: '?amount=25&merchant=Tigers%20%26%20Lions' }),
+        withNuqsTestingAdapter({ searchParams: '?bill=50&merchant=Tigers%20%26%20Lions' }),
         null,
         createElement(IntlWrapper, null, children)
     )
+// A split link at any state, with every url write recorded.
+const splitWrapper = (searchParams: string, onUrlUpdate?: OnUrlUpdateFunction) => {
+    const Adapter = withNuqsTestingAdapter({ searchParams, onUrlUpdate, hasMemory: true })
+    const SplitWrapper = ({ children }: { children: ReactNode }) =>
+        createElement(Adapter, null, createElement(IntlWrapper, null, children))
+    return SplitWrapper
+}
 // A request asked in another currency arrives the same way: `?currency=EUR`.
 const currencyWrapper = (searchParams: string) => {
     // built once: an adapter made per render is a new component type, and a
@@ -29,6 +36,7 @@ const currencyWrapper = (searchParams: string) => {
     return CurrencyWrapper
 }
 import { ApiError } from '@/services/api-error'
+import { startBillSplit } from '@/components/TransactionDetails/startBillSplit'
 import { useCreateRequestLink } from '../useCreateRequestLink'
 
 // units of the request currency per dollar
@@ -56,8 +64,9 @@ jest.mock('@/hooks/wallet/useWallet', () => ({
     }),
 }))
 
+let mockUserId = 'u1'
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({ user: { user: { username: 'kush' }, accounts: [] } }),
+    useAuth: () => ({ user: { user: { userId: mockUserId, username: 'kush' }, accounts: [] } }),
 }))
 
 // another screen left ETH on Base in the shared selector: a request must not pick it up
@@ -107,8 +116,17 @@ jest.mock('@/utils/clipboard.utils', () => ({
 }))
 
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
-// identity debounce keeps the autosave path synchronous in tests
-jest.mock('@/hooks/useDebounce', () => ({ useDebounce: (value: unknown) => value }))
+// identity debounce keeps the autosave path synchronous in tests; one test needs the real delay
+let mockRealDebounce = false
+jest.mock('@/hooks/useDebounce', () => {
+    const actual = jest.requireActual('@/hooks/useDebounce')
+    return {
+        useDebounce: (value: unknown, delay: number) => {
+            const debounced = actual.useDebounce(value, delay)
+            return mockRealDebounce ? debounced : value
+        },
+    }
+})
 jest.mock('@/constants/harness.consts', () => ({
     ...jest.requireActual('@/constants/harness.consts'),
     HARNESS_ENABLED: false,
@@ -249,6 +267,20 @@ describe('useCreateRequestLink', () => {
         expect(invalidateQueries).toHaveBeenCalled()
         expect(toastSuccess).toHaveBeenCalledTimes(1)
         expect(result.current.isCreatingLink).toBe(false)
+    })
+
+    it.each([
+        ['three people', '?bill=30&amount=20', 'https://peanut.me/request/pay?id=req-1&share=10'],
+        // one friend owes the whole request, so there is nothing to add
+        ['two people', '?bill=30&amount=15', 'https://peanut.me/request/pay?id=req-1'],
+        ['an amount that is no equal split', '?bill=30&amount=7', 'https://peanut.me/request/pay?id=req-1'],
+    ])('a split link for %s tells each payer one share, never the whole request', async (_name, search, expected) => {
+        const { result } = renderHook(() => useCreateRequestLink(), { wrapper: splitWrapper(search) })
+        let link: string | undefined
+        await act(async () => {
+            link = await result.current.generateLink()
+        })
+        expect(link).toBe(expected)
     })
 
     // TASK-23850: a request is always Peanut wallet USDC on Arbitrum, whatever
@@ -568,6 +600,36 @@ describe('useCreateRequestLink', () => {
             expect(result.current.requestAmount).toBe('42.49')
         })
 
+        // TASK-25632: COP has no minor unit, and the API refuses "12.34"
+        it('rounds a dollar amount up to whole pesos when the currency changes to COP', async () => {
+            mockExchangeRate = 4000
+            const { result } = renderHook(() => useCreateRequestLink(), { wrapper: splitWrapper('') })
+            act(() => result.current.handleRequestAmountChange('12.34'))
+            act(() => result.current.handleCurrencyChange('COP'))
+            expect(result.current.requestAmount).toBe('13')
+
+            await act(async () => {
+                await result.current.generateLink()
+            })
+            expect(apiCreate.mock.calls[0][0].requestedAmount).toEqual({ amount: '13', currency: 'COP' })
+        })
+
+        it.each([
+            ['?amount=12.34&currency=COP', '13'],
+            ['?amount=12&currency=COP', '12'],
+            ['?amount=12.34&currency=EUR', '12.34'],
+        ])('a link with %s opens at %s', (search, amount) => {
+            const { result } = renderHook(() => useCreateRequestLink(), { wrapper: currencyWrapper(search) })
+            expect(result.current.requestAmount).toBe(amount)
+        })
+
+        it('keeps the cents when the currency changes to one that has them', () => {
+            const { result } = renderHook(() => useCreateRequestLink(), { wrapper: splitWrapper('') })
+            act(() => result.current.handleRequestAmountChange('12.34'))
+            act(() => result.current.handleCurrencyChange('EUR'))
+            expect(result.current.requestAmount).toBe('12.34')
+        })
+
         it('sends no currency on an open-amount request', async () => {
             mockExchangeRate = 0.8
             const { result } = renderHook(() => useCreateRequestLink(), {
@@ -706,6 +768,217 @@ describe('useCreateRequestLink', () => {
             }
             const { result } = renderHook(() => useCreateRequestLink(), { wrapper })
             expect(result.current.accountCurrencies).toEqual(['EUR', 'USD'])
+        })
+    })
+
+    // TASK-25900: "Split this bill" opens at equal shares. The requester
+    // already paid, so the request is the shares of everyone else.
+    describe('the split-bill deep link', () => {
+        const open = (search: string, onUrlUpdate?: OnUrlUpdateFunction) =>
+            renderHook(() => useCreateRequestLink(), { wrapper: splitWrapper(search, onUrlUpdate) }).result
+        const lastUrl = (onUrlUpdate: jest.Mock) => onUrlUpdate.mock.lastCall?.[0].queryString
+
+        it('opens at half the bill, the 2 people stop', () => {
+            const result = open('?bill=30&merchant=Corner%20Cafe')
+            expect(result.current.requestAmount).toBe('15')
+            expect(result.current.split).toMatchObject({
+                people: 2,
+                billCents: 3000,
+                amountCents: 1500,
+                shareCents: 1500,
+            })
+            expect(result.current.split?.stops.map((stop) => stop.people)).toEqual([2, 3, 4, 5])
+            expect(result.current.attachmentOptions.message).toBe('Bill split for Corner Cafe')
+        })
+
+        // TASK-26213: the link of a QR payment names nobody, so the name comes from session storage
+        describe('the payee a QR payment leaves outside the link', () => {
+            const splitQr = (payeeName: string) =>
+                startBillSplit('u1', { kind: 'QR_PAY', amount: 30, payeeName }).replace('/request', '')
+            const comment = (search: string) => open(search).current.attachmentOptions.message
+
+            beforeEach(() => window.sessionStorage.clear())
+            afterEach(() => {
+                mockUserId = 'u1'
+            })
+
+            it('fills the comment once: a reload of the same link opens it empty', () => {
+                const link = splitQr('Jane Doe')
+                expect(link).not.toContain('Jane')
+                expect(comment(link)).toBe('Bill split for Jane Doe')
+                expect(window.sessionStorage).toHaveLength(0)
+                expect(comment(link)).toBe('')
+            })
+
+            it('belongs to its own split', () => {
+                splitQr('Jane Doe')
+                expect(comment('?bill=30')).toBe('')
+                splitQr('Jane Doe')
+                expect(comment('?bill=30&payee=other')).toBe('')
+            })
+
+            it('is not read by another account', () => {
+                const link = splitQr('Jane Doe')
+                mockUserId = 'u2'
+                expect(comment(link)).toBe('')
+            })
+        })
+
+        describe('a comment deleted from a split', () => {
+            const cleared = { message: '', fileUrl: '', rawFile: undefined }
+
+            beforeEach(() => {
+                window.sessionStorage.clear()
+                apiUpdate.mockResolvedValue({})
+            })
+            afterEach(() => {
+                mockRealDebounce = false
+                jest.useRealTimers()
+            })
+
+            it('does not come back when the request is created before the autosave delay ends', async () => {
+                jest.useFakeTimers()
+                mockRealDebounce = true
+                const result = open('?bill=30&merchant=Corner%20Cafe')
+                act(() => result.current.handleAttachmentOptionsChange(cleared))
+                await act(async () => {
+                    await result.current.generateLink()
+                })
+                expect(result.current.requestId).toBe('req-1')
+                await act(async () => {
+                    jest.advanceTimersByTime(2000)
+                })
+
+                expect(apiCreate.mock.lastCall?.[0].reference).toBeUndefined()
+                expect(apiUpdate).not.toHaveBeenCalled()
+            })
+
+            it('is deleted on the request too when it was created with it', async () => {
+                const result = open('?bill=30&merchant=Corner%20Cafe')
+                await act(async () => {
+                    await result.current.generateLink()
+                })
+                await act(async () => result.current.handleAttachmentOptionsChange(cleared))
+
+                expect(apiUpdate).toHaveBeenCalledWith('req-1', expect.objectContaining({ reference: '' }))
+            })
+        })
+
+        it('names the group whose share the amount is, and none between stops', async () => {
+            const onUrlUpdate = jest.fn()
+            const result = open('?bill=30', onUrlUpdate)
+            act(() => result.current.handleRequestAmountChange('20'))
+            expect(result.current.split).toMatchObject({ people: 3, shareCents: 1000 })
+            await waitFor(() => expect(lastUrl(onUrlUpdate)).toBe('?bill=30&amount=20'))
+
+            act(() => result.current.handleRequestAmountChange('12'))
+            expect(result.current.split).toMatchObject({ people: null, shareCents: null, amountCents: 1200 })
+            await waitFor(() => expect(lastUrl(onUrlUpdate)).toBe('?bill=30&amount=12'))
+        })
+
+        it('the field reporting its opening amount writes no url', async () => {
+            const onUrlUpdate = jest.fn()
+            const result = open('?bill=30', onUrlUpdate)
+            await act(async () => result.current.handleRequestAmountChange('15'))
+            expect(onUrlUpdate).not.toHaveBeenCalled()
+        })
+
+        it('a request that is no split keeps its amount out of the url', async () => {
+            const onUrlUpdate = jest.fn()
+            const result = open('', onUrlUpdate)
+            await act(async () => result.current.handleRequestAmountChange('15'))
+            expect(onUrlUpdate).not.toHaveBeenCalled()
+        })
+
+        it.each([
+            ['20', '20', 3],
+            ['12', '12', null],
+            ['12.5', '12.50', null],
+            ['1200', '1200', null],
+            ['0', '', null],
+            ['abc', '', null],
+        ])('a reload with amount=%s shows %s', (amount, shown, people) => {
+            const result = open(`?bill=30&amount=${amount}`)
+            expect(result.current.requestAmount).toBe(shown)
+            expect(result.current.split?.people).toBe(people)
+        })
+
+        it('rounds a share down to the cent', () => {
+            const result = open('?bill=10&amount=6.66')
+            expect(result.current.split).toMatchObject({ people: 3, shareCents: 333 })
+        })
+
+        // a refused paste empties the field without typing
+        it('names no group over an empty amount', () => {
+            const result = open('?bill=30')
+            act(() => result.current.handleRequestAmountChange(''))
+            expect(result.current.split).toMatchObject({ people: null, amountCents: 0 })
+        })
+
+        it.each(['0.01', '0', 'abc'])('offers no split for bill=%s', (bill) => {
+            const result = open(`?bill=${bill}`)
+            expect(result.current.split).toBeNull()
+            expect(result.current.requestAmount).toBe('')
+        })
+
+        // the bill is in dollars: the same number would ask for another amount
+        it.each(['?bill=30&currency=EUR', '?bill=30&amount=20&currency=EUR'])('leaves no dollars in %s', (search) => {
+            mockExchangeRate = 0.8
+            const result = open(search)
+            expect(result.current.split).toBeNull()
+            expect(result.current.requestAmount).toBe('')
+        })
+
+        it.each(['?bill=30', '?bill=30&amount=12'])('a currency switch ends the split of %s', async (search) => {
+            mockExchangeRate = 0.8
+            const onUrlUpdate = jest.fn()
+            const result = open(search, onUrlUpdate)
+            act(() => result.current.handleCurrencyChange('USD'))
+            expect(result.current.split).not.toBeNull()
+
+            act(() => result.current.handleCurrencyChange('EUR'))
+            expect(result.current.currency).toBe('EUR')
+            expect(result.current.split).toBeNull()
+            expect(result.current.requestAmount).toBe('')
+            await waitFor(() => expect(lastUrl(onUrlUpdate)).toBe('?currency=EUR'))
+        })
+
+        it('changes neither the amount nor the currency while the create is in flight', async () => {
+            let answer: (value: unknown) => void = () => {}
+            apiCreate.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+            const result = open('?bill=30')
+            let created: Promise<unknown> = Promise.resolve()
+            act(() => {
+                created = result.current.generateLink()
+            })
+            expect(result.current.isCreatingLink).toBe(true)
+            act(() => {
+                result.current.handleRequestAmountChange('20')
+                result.current.handleCurrencyChange('EUR')
+            })
+            expect(result.current.requestAmount).toBe('15')
+            expect(result.current.currency).toBe('USD')
+            await act(async () => {
+                answer({ uuid: 'req-1' })
+                await created
+            })
+        })
+
+        it('creates the request for the friends’ shares', async () => {
+            const result = open('?bill=30&amount=20')
+            await act(async () => {
+                await result.current.generateLink()
+            })
+            expect(apiCreate).toHaveBeenCalledWith(expect.objectContaining({ tokenAmount: '20' }))
+        })
+
+        it('creates an open request at the left end of the slider', async () => {
+            const result = open('?bill=30')
+            act(() => result.current.handleRequestAmountChange('0'))
+            await act(async () => {
+                await result.current.generateLink()
+            })
+            expect(apiCreate.mock.calls[0][0].tokenAmount).toBeUndefined()
         })
     })
 })

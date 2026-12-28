@@ -110,7 +110,15 @@ jest.mock('../ReceiptMoreActionsDrawer', () => ({
     ),
 }))
 
+// the real function, watched: both entry points must hand it the payment and add no rule of their own
+jest.mock('../startBillSplit', () => {
+    const actual = jest.requireActual('../startBillSplit')
+    return { startBillSplit: jest.fn(actual.startBillSplit) }
+})
+
 import { ReceiptActions } from '../ReceiptActions'
+import { startBillSplit } from '../startBillSplit'
+import { peekSplitPayee } from '../splitBillPayee'
 import { clearRepeatDraft, peekRepeatDraft } from '@/features/payments/shared/repeat-draft'
 
 const vm = (overrides: Partial<ReceiptViewModel> = {}) =>
@@ -214,7 +222,27 @@ describe('ReceiptActions hierarchy (TASK-22452, TASK-24141)', () => {
 
         expect(screen.getByTestId('more-actions-drawer')).toHaveAttribute('data-open', 'false')
         expect(mockPush).toHaveBeenCalledTimes(1)
-        expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/request\?/))
+        expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/request\?bill=10&payee=\w+$/))
+    })
+
+    test('Split this bill on a card payment names the merchant in the link', () => {
+        renderActions({ ...transaction('CARD_SPEND_CLEAR'), userName: 'Corner Cafe' }, vm())
+        fireEvent.click(screen.getByText('actions.splitBill'))
+        expect(mockPush).toHaveBeenCalledWith('/request?bill=10&merchant=Corner%20Cafe')
+    })
+
+    test.each([
+        ['a Pix key with its owner', { userName: 'Jane Doe', nameDetail: 'jane@example.com' }, 'Jane Doe'],
+        // the owner lookup missed: the provider's receipt names the payee and nothing marks the key
+        ['a Pix key without an owner', { userName: 'Jane Doe' }, 'Jane Doe'],
+        ['a bare key for a name', { userName: '+5511999999999' }, null],
+    ])('Split this bill on a payment to %s keeps the payee out of the link', (_, names, left) => {
+        renderActions({ ...transaction('QR_PAY'), ...names }, vm())
+        fireEvent.click(screen.getByText('actions.splitBill'))
+        expect(startBillSplit).toHaveBeenCalledWith('u1', { kind: 'QR_PAY', amount: 10, payeeName: names.userName })
+        const url: string = mockPush.mock.lastCall[0]
+        expect(url).toMatch(left ? /^\/request\?bill=10&payee=\w+$/ : /^\/request\?bill=10$/)
+        expect(peekSplitPayee('u1', new URLSearchParams(url.split('?')[1]).get('payee'))).toBe(left)
     })
 
     test('the More actions rows of a public receipt fire their actions', () => {
@@ -255,7 +283,7 @@ describe('ReceiptActions hierarchy (TASK-22452, TASK-24141)', () => {
         expect(menuRows()).toEqual(['more-action-share-pdf', 'more-action-download', 'more-action-support'])
 
         fireEvent.click(split)
-        expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/request\?/))
+        expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/request\?bill=10&payee=\w+$/))
     })
 
     test('a receipt waiting for a send or request decision never offers the link', () => {

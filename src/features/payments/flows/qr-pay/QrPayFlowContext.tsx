@@ -34,8 +34,9 @@ export function QrPayFlowProvider({
     const [paymentLock, setPaymentLock] = useState<ReceivedLock<QrPaymentLock> | null>(null)
     const [qrPayment, setQrPayment] = useState<QrPayment | null>(null)
     const [amount, setAmount] = useState<string | undefined>(undefined)
-    // a typed amount comes back in the URL from a bank page or /verify opened to add money (TASK-25467)
-    const [{ amount: returnedAmount }] = useQueryStates({ amount: parseAsAmount })
+    // a typed amount comes back in the URL from a bank page or /verify opened to add money (TASK-25467).
+    // Never `amount`: that key holds dollars on every other money screen, and this one is in the payee's currency
+    const [{ localAmount: returnedAmount }] = useQueryStates({ localAmount: parseAsAmount })
     const [currencyAmount, setCurrencyAmount] = useState<string | undefined>(returnedAmount ?? undefined)
     const [currency, setCurrency] = useState<QrPayCurrency | undefined>(undefined)
     const [showOrderNotReadyModal, setShowOrderNotReadyModal] = useState(false)

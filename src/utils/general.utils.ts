@@ -428,8 +428,9 @@ export function formatTokenAmount(amount?: number | string, maxFractionDigits?: 
     const amountNumber = parseFiniteNumber(amount)
     if (amountNumber === null) return undefined
 
-    // floor the amount
-    const flooredAmount = Math.floor(amountNumber * Math.pow(10, maxFractionDigits)) / Math.pow(10, maxFractionDigits)
+    // floor the amount, at the 15 digits a double holds: 8.2 * 100 is 819.9999999999999, which floored to 8.19
+    const scale = Math.pow(10, maxFractionDigits)
+    const flooredAmount = Math.floor(Number((amountNumber * scale).toPrecision(15))) / scale
 
     if (!Number.isFinite(flooredAmount)) {
         reportInvalidNumeric('format', 'overflow')

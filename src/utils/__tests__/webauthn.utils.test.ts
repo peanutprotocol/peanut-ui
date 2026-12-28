@@ -3,6 +3,7 @@ jest.mock('@/utils/native-platform', () => require('@/test-utils/native-platform
 import posthog from 'posthog-js'
 import {
     isPasskeyBusyError,
+    isCeremonyTimeoutError,
     isPasskeyCleanupPendingError,
     capturePasskeySignFailure,
     classifyPasskeyError,
@@ -392,6 +393,21 @@ describe('isPasskeyBusyError', () => {
     it('does not match other passkey failures', () => {
         expect(isPasskeyBusyError(new Error('The operation either timed out or was not allowed'))).toBe(false)
         expect(isPasskeyBusyError('already in progress')).toBe(false)
+    })
+})
+
+describe('isCeremonyTimeoutError', () => {
+    const timeout = Object.assign(new Error('Passkey flow has expired'), { name: 'CeremonyTimeoutError' })
+
+    it('matches by name, one level of cause, or the guard text when a wrapper drops the name', () => {
+        expect(isCeremonyTimeoutError(timeout)).toBe(true)
+        expect(isCeremonyTimeoutError(new Error('sign failed', { cause: timeout }))).toBe(true)
+        expect(isCeremonyTimeoutError(new Error('passkey ceremony did not settle within 180001ms'))).toBe(true)
+    })
+
+    it('does not match a dismissed prompt or a network timeout', () => {
+        expect(isCeremonyTimeoutError(Object.assign(new Error('x'), { name: 'NotAllowedError' }))).toBe(false)
+        expect(isCeremonyTimeoutError(new Error('Request timed out after 10000ms'))).toBe(false)
     })
 })
 

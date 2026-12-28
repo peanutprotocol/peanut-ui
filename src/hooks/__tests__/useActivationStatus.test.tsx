@@ -145,6 +145,7 @@ beforeEach(() => {
     mockCardInfo = { isEligible: false }
     mockCardInfoError = null
     mockIdentityStatus = 'not_started'
+    mockCardRestricted = false
     mockTerminalFailure = false
     mockCardPromotionDisabled = false
 })
@@ -283,6 +284,28 @@ describe('useActivationStatus', () => {
         })
         mockCountry = 'AR'
         expect(setup().result.current.onboarding).toMatchObject({ step: 'verify', firstPaymentRoute: 'qr' })
+    })
+
+    // api#2653 refuses a first ID check for these residents unless a QR scan asked for it
+    it('a visitor in Argentina whose residence opens no account or card is not sent to an ID check', () => {
+        mockCountry = 'AR'
+        mockBankingRestricted = true
+        mockCardRestricted = true
+        mockCardInfo = null
+        expect(setup().result.current).toMatchObject({ promoteQr: false, onboarding: { step: 'completed' } })
+
+        // the API does not refuse someone a partner already approved, or with a second residence
+        mockRails = [{ provider: 'bridge', status: 'enabled' }]
+        expect(setup().result.current.promoteQr).toBe(true)
+        mockRails = []
+        mockUseAuth.mockReturnValue({
+            user: { user: { userId: 'u1' }, residence: { declared: { country: 'CN', secondCountry: 'DE' } } },
+        })
+        expect(renderHook(() => useActivationStatus()).result.current.promoteQr).toBe(true)
+
+        // a check already started or passed keeps the QR step
+        mockIdentityStatus = 'verified'
+        expect(setup().result.current.promoteQr).toBe(true)
     })
 
     it('preserves a held card when the feature refuses new cards', () => {

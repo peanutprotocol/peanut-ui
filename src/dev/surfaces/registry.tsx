@@ -8,6 +8,7 @@ import AmountInput from '@/components/Global/AmountInput'
 import { StandaloneErrorSurface } from './StandaloneErrorSurface'
 import { AddressLaunchModal } from '@/features/deposit-accounts/components/AddressLaunchModal'
 import { ClosedRowDrawer } from '@/features/deposit-accounts/components/ClosedRowDrawer'
+import { ArsSetupWaitScreen } from '@/features/paperwork-verification/components/ArsSetupWaitScreen'
 import { CardResidenceAddressScreen } from '@/features/card/components/CardResidenceAddressScreen'
 import { useToast } from '@/components/0_Bruddle/Toast'
 
@@ -1323,7 +1324,11 @@ export const SURFACES: Record<string, Surface> = {
     },
     '61-d-backenderrorscreen': {
         ...SURFACE_META['61-d-backenderrorscreen'],
-        render: () => <BackendErrorScreen />,
+        render: () => <BackendErrorScreen reason="fetch_error" />,
+    },
+    '61-d-backenderrorscreen-slow': {
+        ...SURFACE_META['61-d-backenderrorscreen-slow'],
+        render: () => <BackendErrorScreen reason="timeout" />,
     },
     '62-d-unsupportedwebviewscreen': {
         ...SURFACE_META['62-d-unsupportedwebviewscreen'],
@@ -1790,6 +1795,22 @@ export const SURFACES: Record<string, Surface> = {
             </AppPageSurface>
         ),
     },
+    'ars-setup-wait-add-money': {
+        ...SURFACE_META['ars-setup-wait-add-money'],
+        render: () => (
+            <AppPageSurface>
+                <ArsSetupWaitScreen loader={null} takingLong addingMoney onBack={noop} />
+            </AppPageSurface>
+        ),
+    },
+    'ars-setup-wait-withdraw': {
+        ...SURFACE_META['ars-setup-wait-withdraw'],
+        render: () => (
+            <AppPageSurface>
+                <ArsSetupWaitScreen loader={null} takingLong addingMoney={false} onBack={noop} />
+            </AppPageSurface>
+        ),
+    },
     '70-d-activationctas-outbound': {
         // the first-payment chooser opens on the row tap — the shot spec (or a
         // human) clicks the row; needs a fixture granting card access
@@ -1874,6 +1895,22 @@ export const SURFACES: Record<string, Surface> = {
         render: () => (
             <SetupScreen screenId="passkey" username="luckyotter">
                 <PasskeyScreenView passkey={previewPasskey('no-provider')} />
+            </SetupScreen>
+        ),
+    },
+    'setup-redesign-passkey-failed-android': {
+        ...SETUP_REDESIGN_SURFACES['setup-redesign-passkey-failed-android'],
+        render: () => (
+            <SetupScreen screenId="passkey" username="luckyotter">
+                <PasskeyScreenView passkey={previewPasskey('android-setup')} />
+            </SetupScreen>
+        ),
+    },
+    'setup-redesign-passkey-cannot-create-other': {
+        ...SETUP_REDESIGN_SURFACES['setup-redesign-passkey-cannot-create-other'],
+        render: () => (
+            <SetupScreen screenId="passkey" username="luckyotter">
+                <PasskeyScreenView passkey={previewPasskey(null, { isProviderUnsupportedOpen: true })} />
             </SetupScreen>
         ),
     },

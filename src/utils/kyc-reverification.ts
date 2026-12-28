@@ -5,6 +5,7 @@ import type {
     FeatureReverificationStatus,
 } from '@/app/actions/types/kyc-reverification.types'
 import type { PaperworkVerificationFeature } from '@/app/actions/types/kyc-paperwork-verification.types'
+import { sanitizeRedirectURL } from '@/utils/cookie-url.utils'
 
 const FEATURES: ReadonlySet<unknown> = new Set<PaperworkVerificationFeature>(['card', 'bank', 'local'])
 const PROVIDERS: ReadonlySet<unknown> = new Set<FeatureReverificationEntry['targetProvider']>([
@@ -71,9 +72,10 @@ export function featureReverificationConflict(status: number, body: unknown): Fe
 export function safeReverificationReturnTo(value?: string | null): string | null {
     if (!value || value.length > 4096 || !value.startsWith('/') || /^\/[/\\]|[\\\u0000-\u001f\u007f]/.test(value))
         return null
-    const url = new URL(value, 'https://peanut.invalid')
-    if (url.origin !== 'https://peanut.invalid' || url.pathname.startsWith('//') || /^\/verify\/?$/i.test(url.pathname))
-        return null
+    const safe = sanitizeRedirectURL(value, 'https://peanut.invalid')
+    if (!safe) return null
+    const url = new URL(safe, 'https://peanut.invalid')
+    if (/^\/verify\/?$/i.test(url.pathname)) return null
     // The interrupted SDK replay has been consumed before entering re-verification.
     if (url.searchParams.has('kyc')) url.searchParams.delete('kyc')
     return `${url.pathname}${url.search}${url.hash}`

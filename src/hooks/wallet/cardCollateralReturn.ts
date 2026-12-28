@@ -263,6 +263,7 @@ function readFirstSubmitFailure(e: unknown): 'no-effect' | 'unknown' {
     if (e instanceof StaleCardApprovalError || code === API_ERROR_CODES.STALE_CARD_APPROVAL) return 'no-effect'
     if (status === 409 && code === API_ERROR_CODES.RAIN_CONTROLLER_CHANGED) return 'no-effect'
     if (status === 410 && code === API_ERROR_CODES.WITHDRAWAL_SIGNATURE_EXPIRED) return 'no-effect'
+    if (status === 400 && code === API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED) return 'no-effect'
     // Refused by the bundler, or reverted on chain: nothing moved.
     if (status === 502 && code === API_ERROR_CODES.WITHDRAWAL_SUBMISSION_FAILED) return 'no-effect'
     return 'unknown'
@@ -513,7 +514,7 @@ export async function returnCardCollateral(deps: CollateralReturnDeps): Promise<
             deps.pending.settle(deps.owner)
             // A stored grant can be unusable without a stale-approval response.
             // After a proven no-send or revert, let the next explicit retry use
-            // root instead. Expiry and controller changes keep the grant path.
+            // root instead. Expiry, a refused signature and controller changes keep the grant path.
             if (
                 e instanceof StaleCardApprovalError ||
                 wireErrorCode(e) === API_ERROR_CODES.STALE_CARD_APPROVAL ||

@@ -13,11 +13,14 @@ jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: (
 jest.mock('@/components/Global/CopyToClipboard', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Profile/AvatarWithBadge', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/Provider/ProviderHelp', () => ({ ProviderHelp: () => null }))
-jest.mock('@/components/Global/ShareButton', () => ({
-    __esModule: true,
-    default: ({ generateText }: { generateText: () => Promise<string> }) => (
-        <button onClick={async () => mockShare(await generateText())}>Share</button>
-    ),
+jest.mock('@/components/0_Bruddle/Toast', () => ({
+    useToast: () => ({ success: jest.fn(), error: jest.fn() }),
+}))
+jest.mock('@/components/Global/ShareButton/useShareAction', () => ({
+    useShareAction:
+        ({ generateText }: { generateText: () => Promise<string> }) =>
+        async () =>
+            mockShare(await generateText()),
 }))
 
 const deposit = {
@@ -34,7 +37,7 @@ it('the shared transfer details say to send only from an account in the user’s
     renderWithIntl(<MantecaDepositShareDetails depositDetails={deposit} onBack={jest.fn()} onDone={jest.fn()} />)
 
     expect(screen.getByText('Send only from an account in your name')).toBeTruthy()
-    fireEvent.click(screen.getByText('Share'))
+    fireEvent.click(screen.getByRole('button', { name: 'Share details' }))
     await waitFor(() => expect(mockShare).toHaveBeenCalled())
 
     const text = mockShare.mock.calls[0][0] as string
@@ -56,7 +59,7 @@ it('shows the expired order without sharing the old account details', () => {
         />
     )
     expect(screen.getByText('This deposit order expired. Already sent money? Contact support.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Share details' })).not.toBeInTheDocument()
     expect(onStartOver).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Start a new deposit' }))
     expect(onStartOver).toHaveBeenCalledTimes(1)
@@ -74,7 +77,7 @@ it('says the payment arrived and stops showing the transfer details', () => {
     )
     expect(screen.getByText('Payment received')).toBeInTheDocument()
     expect(screen.queryByText('Bank details')).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Share' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Share details' })).not.toBeInTheDocument()
 })
 
 it('shows the received deposit with Done as the way on', () => {

@@ -6,7 +6,7 @@ import Card from '@/components/Global/Card'
 import type { useCapNudge } from '../useCapNudge'
 
 /**
- * What the Manteca cap-nudge says: at the monthly limit, the description and "Verify income"; once the
+ * What the Manteca cap-nudge says: at the monthly limit, the description and "Increase limits"; once the
  * document is in, the review line with no control. Nothing without a nudge.
  */
 export default function CapNudgeNotice({

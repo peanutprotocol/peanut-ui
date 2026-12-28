@@ -8,6 +8,8 @@ import { PEANUT_API_URL, BASE_URL } from '@/constants/general.consts'
 import { CHUNK_ERROR_RECOVERY_SCRIPT } from '@/utils/chunk-error-recovery'
 import { NATIVE_APP_READY_SCRIPT } from '@/utils/native-app-ready'
 import { isProductionDomain } from '@/constants/seo-route-policy'
+import { socialPreview } from '@/features/social-preview/social-preview'
+import { landingMetadata } from '@/lib/seo/landing'
 import { type Metadata } from 'next'
 
 const baseUrl = BASE_URL || 'https://peanut.me'
@@ -16,10 +18,16 @@ const baseUrl = BASE_URL || 'https://peanut.me'
 // unset preview environment indexable.
 const IS_PRODUCTION_DOMAIN = isProductionDomain(process.env.NEXT_PUBLIC_BASE_URL)
 
+// Pages without metadata of their own get the English home page's title and
+// description, and the site default card (D-A) in English.
+const landing = landingMetadata('en')
+const rootTitle = typeof landing.title === 'string' ? landing.title : 'Peanut'
+const rootDescription = landing.description ?? undefined
+const rootPreview = socialPreview({ kind: 'default', locale: 'en', title: rootTitle, description: rootDescription })
+
 export const metadata: Metadata = {
-    title: 'Peanut - Send, Spend & Cash Out Digital Dollars',
-    description:
-        'Peanut is a money app for people who cross borders — send and receive money globally, spend with the Peanut Card, cash in and out through local rails.',
+    title: rootTitle,
+    description: rootDescription,
     metadataBase: new URL(baseUrl),
     icons: { icon: '/favicon.ico' },
     keywords:
@@ -29,24 +37,8 @@ export const metadata: Metadata = {
     // also the production default, so emit robots metadata only as a staging /
     // preview belt-and-suspenders guard.
     ...(IS_PRODUCTION_DOMAIN ? {} : { robots: { index: false, follow: false } }),
-    openGraph: {
-        type: 'website',
-        title: 'Peanut - Send, Spend & Cash Out Digital Dollars',
-        description:
-            'Send and receive money instantly with Peanut - a fast, peer-to-peer payments app powered by digital dollars.',
-        url: baseUrl,
-        siteName: 'Peanut',
-        images: [{ url: '/metadata-img.png', width: 1200, height: 630, alt: 'Peanut' }],
-    },
-    twitter: {
-        card: 'summary_large_image',
-        title: 'Peanut - Send, Spend & Cash Out Digital Dollars',
-        description:
-            'Send and receive money instantly with Peanut - a fast, peer-to-peer payments app powered by digital dollars.',
-        images: ['/metadata-img.png'],
-        creator: '@joinpeanut',
-        site: '@joinpeanut',
-    },
+    openGraph: { ...rootPreview.openGraph, url: baseUrl },
+    twitter: rootPreview.twitter,
     applicationName: process.env.NODE_ENV === 'development' ? 'Peanut Dev' : 'Peanut',
 }
 
@@ -77,6 +69,20 @@ const jsonLd = {
                 'https://apps.apple.com/us/app/id6786373552',
                 'https://play.google.com/store/apps/details?id=me.peanut.wallet',
             ],
+            knowsAbout: [
+                'USDC',
+                'Pix payments without CPF',
+                'Mercado Pago QR without DNI',
+                'ERC-4337 self-custodial wallets',
+                'US ACH and SEPA virtual accounts',
+                'Cross-border digital dollar payments',
+            ],
+            contactPoint: {
+                '@type': 'ContactPoint',
+                contactType: 'customer support',
+                url: `${baseUrl}/support`,
+                availableLanguage: ['en', 'es', 'pt', 'zh'],
+            },
         },
         {
             '@type': 'MobileApplication',
@@ -84,7 +90,7 @@ const jsonLd = {
             name: 'Peanut',
             url: baseUrl,
             applicationCategory: 'FinanceApplication',
-            operatingSystem: 'iOS, Android, Web',
+            operatingSystem: 'iOS 16.4+, Android 7.0+',
             downloadUrl: 'https://apps.apple.com/us/app/id6786373552',
             installUrl: 'https://play.google.com/store/apps/details?id=me.peanut.wallet',
             publisher: { '@id': `${baseUrl}/#organization` },
@@ -93,6 +99,13 @@ const jsonLd = {
                 price: '0',
                 priceCurrency: 'USD',
             },
+            featureList: [
+                'US ACH and EUR SEPA virtual bank accounts',
+                'Pix QR and key payments without a CPF',
+                'Mercado Pago QR payments without a DNI',
+                'ERC-4337 self-custodial passkey wallet',
+                'Peanut Card virtual Visa',
+            ],
             description:
                 'Personal digital-dollar money app to receive USD and EUR from US and European bank accounts, pay Pix in Brazil without a CPF and Mercado Pago in Argentina without a DNI, and spend with the Peanut Card.',
         },
@@ -192,10 +205,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <meta name="color-scheme" content="light" />
 
                 {/* JSON-LD structured data */}
-                <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+                <script
+                    type="application/ld+json"
+                    dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+                />
 
                 {/* AI-readable product description (llms.txt spec) */}
-                <link rel="author" type="text/markdown" href="/llms.txt" />
+                <link rel="alternate" type="text/markdown" title="LLMs.txt" href="/llms.txt" />
 
                 {/* DNS prefetch for API */}
                 <link rel="dns-prefetch" href={apiHostname} />

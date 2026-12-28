@@ -1,10 +1,14 @@
 'use client'
 
+import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
+import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
-import { type CardPosition } from '@/components/Global/Card/card.utils'
+import { UserAvatar } from '@/components/Avatar/UserAvatar'
 import Badge from '@/components/Global/Badges/Badge'
+import { type CardPosition } from '@/components/Global/Card/card.utils'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
-import { rewardBadge, rewardExplainer, type RewardHistoryRow } from './rewardsView'
+import { personFrom } from '@/lib/person/person'
+import { rewardExplainer, type RewardHistoryRow } from './rewardsView'
 import { useRewardsFormat } from './useRewardsFormat'
 
 interface RewardHistoryItemProps {
@@ -17,37 +21,63 @@ interface RewardHistoryItemProps {
 }
 
 /**
- * one reward: why on the first line, its one badge alone on the second, the amount earned trailing
- * (TransactionCard's shape), and under the amount the last day to spend what is left of it
+ * one reward in transaction history style: friend avatar (or rewards bubble), handle (or reason),
+ * status pill while waiting or refused (or "Invite reward" once approved), and compact signed amount
  */
 export function RewardHistoryItem({ row, onExplain, position, 'data-testid': testId }: RewardHistoryItemProps) {
     const t = useReferralOfferTranslations('referralRewards')
-    const { money, lastUsableDay } = useRewardsFormat()
-    const badge = rewardBadge(row.state, row.partlySpent)
+    const { compactMoney } = useRewardsFormat()
     const explainer = rewardExplainer(row.state)
-    const title =
-        row.reason.key === 'reasonInvite' ? t(row.reason.key, { handle: row.reason.handle }) : t(row.reason.key)
+    const isInvite = row.reason.key === 'reasonInvite' || row.reason.key === 'reasonInviteNoFriend'
+    const isWaiting = row.state === 'LOCKED' || row.state === 'IN_REVIEW'
+    const isRefused = row.state === 'FORFEITED'
+
+    const leading = row.friend ? (
+        <UserAvatar
+            person={personFrom({ username: row.friend.handle, avatarKey: row.friend.avatarKey })}
+            size="s"
+            decorative
+        />
+    ) : (
+        <IconBubble {...CONCEPT_ICONS.rewards} size="s" />
+    )
+
+    const title = row.friend
+        ? row.friend.handle
+        : row.reason.key === 'reasonInvite'
+          ? row.reason.handle
+          : t(row.reason.key)
+
+    let body: React.ReactNode
+    if (row.state === 'IN_REVIEW') {
+        body = <Badge status="processing" customText={t('statePending')} />
+    } else if (row.state === 'LOCKED') {
+        body = <Badge status="pending" customText={t('stateLocked')} />
+    } else if (isRefused) {
+        body = <Badge status="failed" customText={t('stateForfeited')} />
+    } else {
+        body = isInvite ? t('historyInviteReward') : t('historyReward')
+    }
+
+    const trailing = isRefused ? (
+        <span className="text-body-m-semibold text-foreground-secondary line-through">
+            {compactMoney(row.refusedUsd)}
+        </span>
+    ) : isWaiting ? (
+        <span className="text-body-m-semibold">{compactMoney(row.amountUsd)}</span>
+    ) : (
+        <span className="text-body-m-semibold">{`+${compactMoney(row.amountUsd)}`}</span>
+    )
 
     return (
         <ListItem
             data-testid={testId}
             position={position}
+            leading={leading}
             title={title}
-            body={<Badge status={badge.status} customText={t(badge.key)} />}
-            trailing={
-                <div className="flex flex-col items-end">
-                    <span className="text-body-m-semibold">{money(row.amountUsd)}</span>
-                    {row.expiresAt && (
-                        <span className="text-body-s text-foreground-secondary">
-                            {t('expires', {
-                                part: 'all',
-                                amount: money(row.amountUsd),
-                                day: lastUsableDay(row.expiresAt),
-                            })}
-                        </span>
-                    )}
-                </div>
-            }
+            truncate={!!row.friend}
+            body={body}
+            trailing={trailing}
             onClick={explainer ? () => onExplain(row, explainer) : undefined}
         />
     )

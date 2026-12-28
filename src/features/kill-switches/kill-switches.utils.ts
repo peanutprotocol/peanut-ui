@@ -1,3 +1,4 @@
+import { SUPPORT_EMAIL } from '@/constants/crisp'
 import { DEFAULT_KILL_SWITCHES, FULL_MAINTENANCE_ALLOWED_PATHS } from './kill-switches.consts'
 import type {
     AppUpdateCutoffs,
@@ -44,12 +45,13 @@ const EMERGENCY_GATE_PLATFORMS: readonly EmergencyGatePlatform[] = ['ios', 'andr
 /**
  * Defense-in-depth CTA URL allowlist matching the backend parser:
  * only https://peanut.me(/...), Apple App Store, Google Play Store, or mailto:support@peanut.me.
+ * The app's own support button also needs SUPPORT_EMAIL, which the backend does not send.
  */
 export function isSafeEmergencyGateUrl(raw: unknown): raw is string {
     if (typeof raw !== 'string') return false
     const trimmed = raw.trim()
     if (!trimmed || trimmed !== raw) return false
-    if (trimmed.toLowerCase() === 'mailto:support@peanut.me') return true
+    if (['mailto:support@peanut.me', `mailto:${SUPPORT_EMAIL}`].includes(trimmed.toLowerCase())) return true
     let parsed: URL
     try {
         parsed = new URL(trimmed)

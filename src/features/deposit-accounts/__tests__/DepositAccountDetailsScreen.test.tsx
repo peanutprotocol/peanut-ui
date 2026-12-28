@@ -362,10 +362,11 @@ describe('the details heading names the rails the account takes', () => {
         instructions: { accountHolderName: 'Ana Pérez', accountNumber: '9600', routingNumber: '0210', paymentRails },
     })
 
-    it('explains ACH pushes above the copyable USD details', () => {
+    it('keeps the push-only line inside Limits and fees on a USD account', () => {
         details(usd(['ach_push', 'wire']))
-        const notice = screen.getByText(messages.depositAccounts.details.achPushOnly)
-        expect(notice).toAppearBefore(screen.getByText('0210'))
+        expect(screen.queryByText(messages.depositAccounts.details.achPushOnly)).not.toBeInTheDocument()
+        fireEvent.click(screen.getByText(messages.depositAccounts.details.termsToggle))
+        expect(screen.getByText(messages.depositAccounts.details.achPushOnly)).toBeInTheDocument()
     })
 
     it.each(['SEPA_EU', 'FASTER_PAYMENTS_GB', 'SPEI_MX'] as const)('omits ACH guidance for %s', (corridor) => {

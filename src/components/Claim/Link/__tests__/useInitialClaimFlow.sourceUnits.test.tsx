@@ -173,7 +173,6 @@ const renderFlow = ({
         recipientType,
         setRecipientType: jest.fn(),
         setOfframpForm: jest.fn(),
-        setUserType: jest.fn(),
         setInitialKYCStep: jest.fn(),
     } as unknown as IClaimScreenProps
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

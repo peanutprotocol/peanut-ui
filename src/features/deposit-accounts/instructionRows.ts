@@ -1,11 +1,11 @@
 import type { DepositCorridor, DepositDetailRow, DepositInstructions, DepositRowKey, DepositRowLabels } from './types'
 
 /**
- * Corridors whose account is credited by key AND reference: the provider
- * returns a `depositMessage` the payer has to put on every transfer, and a
- * transfer without it is not matched to the account. Colombian Bre-B is the
- * one today. The claim step reads this, because no instructions exist yet
- * there — the details screen reads the instructions themselves.
+ * Corridors whose instructions can carry a `depositMessage`, which the payer
+ * then has to put on every transfer. Colombian Bre-B is the one today, and
+ * Bridge has issued no COP account with one so far. The claim step reads this,
+ * because no instructions exist yet there, so its sentence is conditional. The
+ * details screen reads the instructions themselves.
  */
 const REFERENCE_CORRIDORS: ReadonlySet<DepositCorridor> = new Set<DepositCorridor>(['BANK_TRANSFER_CO'])
 

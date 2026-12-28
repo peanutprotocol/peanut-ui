@@ -27,7 +27,11 @@ const USER_ID = 'user-under-test'
 let mockSmartBalance: bigint | undefined
 let mockRainOverview:
     | {
-          balance: { spendingPower: number } | null
+          balance: {
+              spendingPower: number
+              inTransitToCollateralCents?: number
+              inTransitWalletCents?: number
+          } | null
           balanceUnavailable?: boolean
       }
     | undefined
@@ -287,6 +291,89 @@ describe('useWallet spendable balance', () => {
         mockAnyFetching = false
         rerender()
         expect(result.current.isSpendableBalanceSettled).toBe(true)
+    })
+
+    // TASK-25750: for a few seconds a card top-up is in neither the wallet nor Rain's spending power
+    describe('totalBalance — a card top-up in transit', () => {
+        const beforeTopUp = () => {
+            mockSmartBalance = usd(50)
+            mockRainOverview = { balance: { spendingPower: 0, inTransitToCollateralCents: 0 } }
+        }
+        /** The whole $50 left the wallet; Rain has not counted it. */
+        const uncounted = () => {
+            mockRainOverview = {
+                balance: { spendingPower: 0, inTransitToCollateralCents: 5000, inTransitWalletCents: 0 },
+            }
+        }
+
+        it('keeps the total while the top-up lands and once Rain counts it, and never lets it be spent', async () => {
+            beforeTopUp()
+            const { result, rerender } = renderHook(() => useWallet())
+            await waitFor(() => expect(result.current.totalBalance).toBe(usd(50)))
+
+            mockSmartBalance = 0n
+            uncounted()
+            rerender()
+            expect(result.current.totalBalance).toBe(usd(50))
+            // every gate and fill amount leaves it out
+            expect(result.current.spendableBalance).toBe(0n)
+            expect(result.current.availableSpendableBalance).toBe(0n)
+            expect(result.current.spendableBalanceDecimal).toBe(0)
+            expect(result.current.hasSufficientSpendableBalance('1')).toBe(false)
+
+            mockRainOverview = { balance: { spendingPower: 5000, inTransitToCollateralCents: 0 } }
+            rerender()
+            expect(result.current.totalBalance).toBe(usd(50))
+            expect(result.current.spendableBalance).toBe(usd(50))
+        })
+
+        it('does not count the money twice when a node that is behind answers after the top-up landed', async () => {
+            beforeTopUp()
+            const { result, rerender } = renderHook(() => useWallet())
+            await waitFor(() => expect(result.current.totalBalance).toBe(usd(50)))
+
+            // both reads are new, and both have settled; the wallet one is still the old $50
+            mockSmartDataUpdatedAt = 21_000
+            mockRainDataUpdatedAt = 21_000
+            uncounted()
+            rerender()
+            expect(result.current.totalBalance).toBe(usd(50))
+
+            mockSmartBalance = 0n
+            rerender()
+            expect(result.current.totalBalance).toBe(usd(50))
+        })
+
+        // Withdraw and crypto screens show, fill and gate on `spendableBalance`, which falls back to the cache.
+        it('never reaches a payment screen through the cached balance after a relaunch', async () => {
+            mockSmartBalance = 0n
+            uncounted()
+            const first = renderHook(() => useWallet())
+            await waitFor(() => expect(first.result.current.totalBalance).toBe(usd(50)))
+            await waitFor(() => expect(readLastKnownSpendable(USER_ID)).toBe(0n))
+            first.unmount()
+
+            mockRainOverview = undefined // /rain/cards has not answered yet
+            const second = renderHook(() => useWallet())
+            await waitFor(() => expect(second.result.current.spendableBalance).toBe(0n))
+            expect(second.result.current.formattedSpendableBalance).toBe('0')
+        })
+
+        it('pays a card debt first, as Rain will', () => {
+            mockSmartBalance = 0n
+            uncounted()
+            mockRainOverview!.balance!.spendingPower = -500
+            const { result } = renderHook(() => useWallet())
+            expect(result.current.totalBalance).toBe(usd(45))
+        })
+
+        it('equals the spendable balance on an API that does not send the figure', () => {
+            mockSmartBalance = usd(10)
+            mockRainOverview = { balance: { spendingPower: 9000 } }
+            const { result } = renderHook(() => useWallet())
+            expect(result.current.totalBalance).toBe(usd(100))
+            expect(result.current.totalBalance).toBe(result.current.spendableBalance)
+        })
     })
 
     describe('isSpendableBalanceReady — the live terms, never the display cache', () => {

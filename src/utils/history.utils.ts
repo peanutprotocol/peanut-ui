@@ -256,18 +256,24 @@ export interface HistoryEntryExtraData {
     /** Why a standing-account deposit went back to the payer, once the API
      *  knows. Owner-only. `text` is the provider's wording, for support. */
     returnReason?: { code: DepositReturnReasonCode; text: string | null } | null
-    /** A Bridge deposit that never reaches the balance (TASK-23245):
+    /** The reference the payer's bank finds that returned deposit by, and when it was sent back.
+     *  Owner-only; absent until the provider gives them. */
+    returnReference?: string | null
+    returnedAt?: string | null
+    /** A Bridge deposit with no credit of its own (TASK-23245):
      *  `verification` is a bank's account-check micro-deposit the user reads
      *  and types into the other app; `below_minimum` is under the rail
-     *  minimum. Absent on every normal deposit. */
-    depositKind?: 'verification' | 'below_minimum'
+     *  minimum and waits for the next deposit; `added_to_next_deposit` was
+     *  under it and a later deposit's credit includes it. Absent on every
+     *  normal deposit. */
+    depositKind?: 'verification' | 'below_minimum' | 'added_to_next_deposit'
     /** The sender as the provider reported it, e.g. "CHARLES SCHWAB". */
     senderName?: string | null
     /** The exact amount and ISO currency the bank sent, shown instead of the
-     *  converted USD amount on the two deposit kinds above. */
+     *  converted USD amount on the deposit kinds above. */
     depositAmount?: string | null
     depositCurrency?: string | null
-    /** `below_minimum` only: the rail minimum, in `depositCurrency`. */
+    /** Both below-minimum kinds: the rail minimum, in `depositCurrency`. */
     minimumAmount?: string | null
     /** What the payer wrote on a bank transfer into a deposit account.
      *  Third-party text, so the API sends it to the account owner only. */
@@ -285,6 +291,8 @@ export interface HistoryEntryExtraData {
      *  `mapGenericIntent` projector; the FE also derives defensively from the
      *  wire amount so this works before the BE change ships. */
     isRefund?: boolean
+    /** On the refund of a Manteca withdrawal, owner only: the transfer whose money it gives back. */
+    refundedTxHash?: string
     rainTransactionId?: string | null
     cardAuthAmount?: string | null
     cardSettledAmount?: string | null
@@ -396,6 +404,9 @@ export type HistoryEntry = {
     isRequestLink?: boolean // true if the transaction is a request pot link
     charges?: ChargeEntry[]
     totalAmountCollected?: number
+    /** App language of the payer (BCP 47), for the receipt's link preview; GET /history/:entryId only.
+     *  Null when unknown; absent on an API before peanut-api-ts#2550. */
+    initiatorLocale?: string | null
 }
 
 export function isFinalState(transaction: Pick<HistoryEntry, 'status'>): boolean {
@@ -712,6 +723,21 @@ export async function completeHistoryEntry(entry: HistoryEntry): Promise<History
             usdAmount,
         },
     }
+}
+
+/**
+ * Drops the rebuilt claim link from a sent link that is not the viewer's own.
+ *
+ * A device keeps a link's password after its sender signs out, and the API
+ * gives every viewer who is not a participant the sender's side of the receipt
+ * (`userRole` SENDER). Without this, the next account on the device could
+ * cancel someone else's link, and a cancel pays whoever is signed in. Only the
+ * sender's own read carries their user id as the sender (TASK-26228).
+ */
+export function withOwnSendLinkOnly(entry: HistoryEntry, viewerUserId: string | undefined): HistoryEntry {
+    if (entry.extraData?.kind !== 'SEND_LINK' || !entry.extraData.link) return entry
+    if (viewerUserId && entry.senderAccount?.identifier === viewerUserId) return entry
+    return { ...entry, extraData: { ...entry.extraData, link: undefined } }
 }
 
 /**

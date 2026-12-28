@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/0_Bruddle/Button'
+import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
 import { Card } from '@/components/0_Bruddle/Card'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
@@ -18,11 +19,19 @@ import { useSelfPerson } from '@/lib/person/useSelfPerson'
 import type { InvitedFriend } from '@/services/rewards'
 import { useNativePlatform } from '@/utils/native-platform'
 import { CircleGraph } from './CircleGraph'
+import { CircleInfo } from './CircleLegend'
+import { REWARDS_NAV_TITLE_CLASSES } from './RewardsInfoButton'
 import { CircleNewest } from './CircleNewest'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
 import { RewardsLoadFailed } from './RewardsLoadFailed'
-import { earnedFromFriendsUsd, friendRewardTotals, rewardsOfferStopped, rewardsShowMoney } from './rewardsView'
+import {
+    earnedFromFriendsUsd,
+    friendFacts,
+    rewardsOfferStopped,
+    rewardsShowMoney,
+    sortInvitedFriends,
+} from './rewardsView'
 import { useRewards } from './useRewards'
 import { useRewardsFormat } from './useRewardsFormat'
 
@@ -31,8 +40,7 @@ const REWARDS_CIRCLE_PATH = '/rewards/friends/circle'
 
 /**
  * people invited, from the header of that name on rewards: what the user earned from friends, the circle (expand
- * opens Your circle), then every friend with the same rows and friend sheet as the rewards screen (Konrad's mock,
- * TASK-25297)
+ * opens Your circle), then every friend with smart sort and FriendSheet (Konrad's mock, TASK-25297)
  */
 export function RewardsFriendsScreen() {
     const t = useReferralOfferTranslations('referralRewards')
@@ -52,19 +60,32 @@ export function RewardsFriendsScreen() {
     // no next step on a friend until money is on for this user, like a stopped offer
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED) || !offerLive
     const hasFriends = data.friends.length > 0
+    const sortedFriends =
+        showMoney && !offerStopped ? sortInvitedFriends(data.friends, data.rewards, data.season?.id) : data.friends
 
     return (
         <PageContainer>
-            <PageStack>
-                <NavHeader title={t('peopleInvited')} onPrev={onBack} />
-                {hasFriends && (
+            <PageStack className="@container">
+                <NavHeader
+                    titleClassName={REWARDS_NAV_TITLE_CLASSES}
+                    title={t('peopleInvited')}
+                    onPrev={onBack}
+                    rightElement={
+                        <CircleInfo friends={data.friends} showsRing={friendFacts(showMoney, offerStopped).nextStep} />
+                    }
+                />
+                {!hasFriends ? (
+                    <Card className="items-center p-6 text-center">
+                        <TitleBlock align="center" title={t('noInvitesTitle')} description={t('noInvitesBody')} />
+                    </Card>
+                ) : (
                     <div className="flex flex-col gap-6">
                         {showMoney && (
                             <Card
-                                className="items-center gap-1 p-6 text-center"
+                                className="items-center gap-1 p-6 text-center @max-[15rem]:px-2"
                                 data-testid="rewards-earned-from-friends"
                             >
-                                <p className="text-heading-xl text-foreground-primary">
+                                <p className="text-heading-xl text-foreground-primary @max-[15rem]:text-heading-m">
                                     {money(earnedFromFriendsUsd(data.rewards))}
                                 </p>
                                 <p className="text-body-s text-foreground-secondary">{t('earnedFromFriends')}</p>
@@ -94,9 +115,11 @@ export function RewardsFriendsScreen() {
                             </Card>
                             <CircleNewest friends={data.friends} />
                         </div>
-                        <Section title={t('allFriends')}>
+                        <Section title={t('allFriends', { count: data.friends.length })}>
                             <InvitedFriendsList
-                                friends={data.friends}
+                                friends={sortedFriends}
+                                rewards={data.rewards}
+                                seasonId={data.season?.id}
                                 showMoney={showMoney}
                                 offerStopped={offerStopped}
                                 onSelect={setFriend}
@@ -104,10 +127,14 @@ export function RewardsFriendsScreen() {
                         </Section>
                     </div>
                 )}
+                <Button variant="primary" className="w-full" href="/rewards?invite=true">
+                    {t('inviteFriends')}
+                </Button>
             </PageStack>
             <FriendSheet
                 friend={friend}
-                totals={friend ? friendRewardTotals(friend.id, data.rewards) : null}
+                rewards={data.rewards}
+                season={data.season}
                 showMoney={showMoney}
                 offerStopped={offerStopped}
                 onClose={() => setFriend(null)}

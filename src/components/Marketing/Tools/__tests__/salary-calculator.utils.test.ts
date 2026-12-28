@@ -1,4 +1,34 @@
-import { calculateFreelancerSalaryComparison } from '../salary-calculator.utils'
+import { calculateFreelancerSalaryComparison, parseFreelancerAmountInput } from '../salary-calculator.utils'
+
+describe('parseFreelancerAmountInput', () => {
+    it('parses decimal-comma amounts without turning 3000,50 into 300050', () => {
+        expect(parseFreelancerAmountInput('3000,50', true)).toBe('3000.50')
+        expect(parseFreelancerAmountInput('3000,50', false)).toBe('3000.50')
+        expect(parseFreelancerAmountInput('3000,5', true)).toBe('3000.5')
+        expect(parseFreelancerAmountInput('3000,', true)).toBe('3000.')
+        expect(parseFreelancerAmountInput('3.000,50', true)).toBe('3000.50')
+        expect(parseFreelancerAmountInput('3.000,50', false)).toBe('3000.50')
+        expect(parseFreelancerAmountInput('3.000', true)).toBe('3000')
+    })
+
+    it('parses dot-decimal and US-grouped amounts accurately', () => {
+        expect(parseFreelancerAmountInput('3000.50', false)).toBe('3000.50')
+        expect(parseFreelancerAmountInput('3000.50', true)).toBe('3000.50')
+        expect(parseFreelancerAmountInput('3,000.50', false)).toBe('3000.50')
+        expect(parseFreelancerAmountInput('3,000.50', true)).toBe('3000.50')
+        expect(parseFreelancerAmountInput('3,000', false)).toBe('3000')
+        expect(parseFreelancerAmountInput('', true)).toBe('')
+    })
+
+    it('rejects ambiguous or malformed inputs instead of multiplying them by 100x', () => {
+        expect(parseFreelancerAmountInput('3,000', true)).toBeNull()
+        expect(parseFreelancerAmountInput('3.000', false)).toBeNull()
+        expect(parseFreelancerAmountInput('3000,500', true)).toBeNull()
+        expect(parseFreelancerAmountInput('3000,500', false)).toBeNull()
+        expect(parseFreelancerAmountInput('1234567890', false)).toBeNull()
+        expect(parseFreelancerAmountInput('abc', true)).toBeNull()
+    })
+})
 
 describe('calculateFreelancerSalaryComparison', () => {
     it('returns full USD and indicative local amount with default 0% / $0 comparison fees', () => {

@@ -8,6 +8,7 @@ import { HomeActionDrawers } from './components/HomeActionDrawers'
 import { HomeModals } from './components/HomeModals'
 import { useHomeFlow } from './useHomeFlow'
 import { BalanceSection } from './views/BalanceSection'
+import { WrappedGiftLink } from './views/WrappedGiftLink'
 import { HomeTopNav } from './views/HomeTopNav'
 import { useHomeViewAnalytics } from './useHomeViewAnalytics'
 import { useAddMoneyReadiness } from '@/features/add-money/useAddMoneyReadiness'
@@ -26,11 +27,12 @@ export function HomePage() {
         isPageLoading,
         address,
         username,
+        showWrapped,
         isActivated,
         isIdentityVerified,
         isOnboardingComplete,
         onboarding,
-        spendableBalance,
+        totalBalance,
         isFetchingSpendableBalance,
         isSpendableBalanceStale,
         isBalanceUnavailable,
@@ -44,9 +46,9 @@ export function HomePage() {
     useHomeViewAnalytics(isPageLoading)
     // "never added money" waits for the live balance: a cached or unread balance is not an empty one
     useBankReadyReminder(
-        !isSpendableBalanceReady || spendableBalance === undefined
+        !isSpendableBalanceReady || totalBalance === undefined
             ? undefined
-            : onboarding.addMoneyDone || spendableBalance > 0n,
+            : onboarding.addMoneyDone || totalBalance > 0n,
         addMoney.isLoading ? undefined : addMoney.pickerMethods
     )
 
@@ -61,7 +63,7 @@ export function HomePage() {
                 <BalanceSection
                     addMoneyEntry={addMoney.entry}
                     isVerified={isIdentityVerified}
-                    balance={spendableBalance}
+                    balance={totalBalance}
                     isFetching={isFetchingSpendableBalance}
                     isStale={isSpendableBalanceStale}
                     isUnavailable={isBalanceUnavailable}
@@ -73,6 +75,7 @@ export function HomePage() {
                 <div className="flex flex-col gap-2">
                     <HomeAttention />
                     <HomeHistory
+                        activityAction={showWrapped ? <WrappedGiftLink /> : undefined}
                         username={username ?? undefined}
                         hideTxnAmount={isBalanceHidden}
                         hideEmptyState={!isOnboardingComplete}

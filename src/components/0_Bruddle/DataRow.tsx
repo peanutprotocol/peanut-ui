@@ -1,6 +1,6 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import { twMerge } from '@/utils/tw'
-import CopyToClipboard from '@/components/Global/CopyToClipboard'
+import CopyToClipboard, { type CopyToClipboardRef } from '@/components/Global/CopyToClipboard'
 import { Icon } from '@/components/Global/Icons/Icon'
 import Loading from '@/components/Global/Loading'
 import { Tooltip } from '@/components/Tooltip'
@@ -19,6 +19,8 @@ interface DataRowProps {
     trailing?: React.ReactNode
     /** A long label (the Profile details rows) wraps instead of pushing the value out. */
     wrapLabel?: boolean
+    /** The whole row copies on tap, not only its icon. For a screen whose job is to copy these values. */
+    copyOnRowTap?: boolean
     /** A copyable value the reader must see whole (a Pix key, a Pix transaction ID) wraps; the
      *  receipt card otherwise cuts a copyable value to one line. */
     wrapValue?: boolean
@@ -45,6 +47,7 @@ export const DataRow = ({
     allowCopy,
     copyValue,
     onCopy,
+    copyOnRowTap = false,
     onClick,
     trailing,
     wrapLabel = false,
@@ -53,23 +56,29 @@ export const DataRow = ({
     valueClassName,
 }: DataRowProps) => {
     const tooltipId = useId()
+    const copyRef = useRef<CopyToClipboardRef>(null)
+    // never around another control on the row: a button inside a button is invalid
+    const rowCopyable = Boolean(
+        copyOnRowTap && allowCopy && typeof value === 'string' && !loading && !onClick && !moreInfoText && !trailing
+    )
+    const handleRowActivate = onClick ?? (rowCopyable ? () => copyRef.current?.copy() : undefined)
     return (
         <div
             className={twMerge(
                 'ds-data-row flex w-full items-center justify-between gap-3 py-3',
                 stacked && 'flex-col items-start gap-1',
-                onClick &&
+                handleRowActivate &&
                     'cursor-pointer transition-colors duration-instant focus-visible:outline-[3px] focus-visible:outline-action-focus active:bg-background-disabled'
             )}
-            onClick={onClick}
-            role={onClick ? 'button' : undefined}
-            tabIndex={onClick ? 0 : undefined}
+            onClick={handleRowActivate}
+            role={handleRowActivate ? 'button' : undefined}
+            tabIndex={handleRowActivate ? 0 : undefined}
             onKeyDown={
-                onClick
+                handleRowActivate
                     ? (event) => {
                           if (event.key === 'Enter' || event.key === ' ') {
                               event.preventDefault()
-                              onClick()
+                              handleRowActivate()
                           }
                       }
                     : undefined
@@ -118,8 +127,10 @@ export const DataRow = ({
                     </span>
                     {allowCopy && typeof value === 'string' && (
                         <CopyToClipboard
+                            ref={copyRef}
                             textToCopy={copyValue ?? value}
                             onCopy={onCopy}
+                            interactive={!rowCopyable}
                             fill="black"
                             iconSize="4"
                             className="shrink-0 print:hidden"

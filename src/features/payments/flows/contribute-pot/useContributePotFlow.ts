@@ -40,6 +40,7 @@ export function useContributePotFlow() {
         amount,
         setAmount,
         lastSuggestedAmount,
+        shareAmount,
         setLastSuggestedAmount,
         usdAmount,
         setUsdAmount,
@@ -202,6 +203,10 @@ export function useContributePotFlow() {
             return { percentage: (suggestedAmount / remainingAmount) * 100, suggestedAmount }
         }
 
+        // a split bill's link says what each friend owes; the whole remainder would ask one friend for everyone's share
+        const share = Number(shareAmount)
+        if (share > 0) return suggest(share)
+
         // no contributions yet - suggest the whole remainder
         if (contributors.length === 0) return suggest(remainingAmount)
 
@@ -226,7 +231,7 @@ export function useContributePotFlow() {
                 : sortedAmounts[midIndex]
 
         return suggest(median)
-    }, [totalAmount, totalCollected, contributors, remainingAmount])
+    }, [totalAmount, totalCollected, contributors, remainingAmount, shareAmount])
 
     // execute the contribution
     const executeContribution = useCallback(

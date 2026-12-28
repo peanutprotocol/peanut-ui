@@ -179,7 +179,7 @@ export function CorridorGateDrawer({
     const workingRouteLeads = !onTopUp && !!workingRoute && WORKING_ROUTE_ACTIONS.has(notice.action)
     const bodyKey = notice.action === 'residence-restricted' ? undefined : BODIES[notice.action]
     const reasonKey = reasonCodeKey(notice.reasonCode)
-    const body = idInReview
+    const reviewBody = idInReview
         ? tKyc('processingStatusValue')
         : residence
           ? notice.ukResidence
@@ -191,6 +191,9 @@ export function CorridorGateDrawer({
                   ? tIdentity(reasonKey)
                   : notice.message) ??
             (topUpLeads ? t('gate.limitBodyTopUp') : bodyKey ? t(bodyKey, { currency: rail.currency }) : undefined))
+    // A partner review can take days, and people deleted their account to retry it (Dec 19 China wave)
+    const body =
+        notice.action === 'pending-review' && reviewBody ? `${reviewBody} ${t('gate.reviewDeleteNote')}` : reviewBody
     // the app's ID-check words, not this namespace's
     const title =
         notice.action === 'id-in-review'

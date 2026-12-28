@@ -36,13 +36,17 @@ describe('decodeRecoveryKey', () => {
     })
 
     it('round-trips through encodeRecoveryKey', () => {
-        const withExtras: RecoveryKeyInput = {
-            ...FIXTURE,
-            to: '0xA63C78bAd9aF4bECb75D5AEA1Ba02DD1ab55839b',
-            label: 'Test',
-        }
-        expect(decodeRecoveryKey(encodeRecoveryKey(withExtras))).toEqual(withExtras)
+        const withLabel: RecoveryKeyInput = { ...FIXTURE, label: 'Test' }
+        expect(decodeRecoveryKey(encodeRecoveryKey(withLabel))).toEqual(withLabel)
     })
+
+    it.each(['0xA63C78bAd9aF4bECb75D5AEA1Ba02DD1ab55839b', 'not-an-address'])(
+        'ignores the destination %s in a link',
+        (to) => {
+            const blob = Buffer.from(JSON.stringify({ ...FIXTURE, to })).toString('base64url')
+            expect(decodeRecoveryKey(blob)).toEqual(FIXTURE)
+        }
+    )
 
     it('rejects a malformed blob', () => {
         expect(() => decodeRecoveryKey('not-valid-json')).toThrow('malformed')

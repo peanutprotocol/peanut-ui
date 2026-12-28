@@ -1,5 +1,10 @@
 import { localeHref } from '../LocaleSwitcher'
 
+// a client component: node:crypto (the card seal, reached through page metadata) breaks its bundle
+jest.mock('@/features/social-preview/seal', () => {
+    throw new Error('the card seal is server-only')
+})
+
 describe('localeHref', () => {
     it('swaps the locale segment and keeps the rest of the path', () => {
         expect(localeHref('/es-419/help', 'pt-br')).toBe('/pt-br/help')
@@ -49,5 +54,29 @@ describe('localeHref', () => {
     it('tolerates trailing slashes and double slashes', () => {
         expect(localeHref('/es-419/help/', 'en')).toBe('/en/help')
         expect(localeHref('//es-419//help', 'en')).toBe('/en/help')
+    })
+
+    it('switches calculator routes between /tools/{slug} and /{locale}/tools/{slug}, sending zh-hans to /zh-hans', () => {
+        expect(localeHref('/tools/argentina-tourist-payment-calculator', 'es-ar')).toBe(
+            '/es-ar/tools/argentina-tourist-payment-calculator'
+        )
+        expect(localeHref('/tools/argentina-tourist-payment-calculator', 'es-419')).toBe(
+            '/es-419/tools/argentina-tourist-payment-calculator'
+        )
+        expect(localeHref('/tools/argentina-tourist-payment-calculator', 'pt-br')).toBe(
+            '/pt-br/tools/argentina-tourist-payment-calculator'
+        )
+        expect(localeHref('/tools/argentina-tourist-payment-calculator', 'en')).toBe(
+            '/tools/argentina-tourist-payment-calculator'
+        )
+        expect(localeHref('/tools/argentina-tourist-payment-calculator', 'zh-hans')).toBe('/zh-hans')
+
+        expect(localeHref('/es-ar/tools/brazil-pix-tourist-calculator', 'en')).toBe(
+            '/tools/brazil-pix-tourist-calculator'
+        )
+        expect(localeHref('/es-ar/tools/brazil-pix-tourist-calculator', 'pt-br')).toBe(
+            '/pt-br/tools/brazil-pix-tourist-calculator'
+        )
+        expect(localeHref('/pt-br/tools/freelancer-usd-salary-calculator', 'zh-hans')).toBe('/zh-hans')
     })
 })

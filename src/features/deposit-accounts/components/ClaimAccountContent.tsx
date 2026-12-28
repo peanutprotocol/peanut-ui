@@ -211,10 +211,9 @@ export function ClaimAccountContent({
                             // a user who reached it by picking, say, France is not
                             // surprised by a non-French IBAN.
                             ...(rail.corridor === 'SEPA_EU' ? [t('claim.faqSepaShared')] : []),
-                            // "No reference to remember" was promised on every
-                            // corridor, and the Colombian account is credited
-                            // by key AND reference: a transfer without it is
-                            // not matched. Each corridor states its own rule.
+                            // Colombian details can carry a reference, and then
+                            // every transfer needs it. Nobody knows before the
+                            // account is open, so that sentence is conditional.
                             corridorNeedsReference(rail.corridor)
                                 ? t('claim.conditionReference')
                                 : t('claim.conditionNoReference'),
@@ -228,6 +227,7 @@ export function ClaimAccountContent({
                             className="w-full"
                             loading={isClaiming}
                             disabled={isClaiming}
+                            data-testid="claim-account"
                             onClick={onClaim}
                         >
                             {t('claim.cta', { currency: rail.currency })}

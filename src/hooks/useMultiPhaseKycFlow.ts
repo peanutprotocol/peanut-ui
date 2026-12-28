@@ -103,16 +103,15 @@ export function deriveCapabilityPhaseSignals(
  * The API confirmation and a fresh capability read must both settle before a
  * caller resumes the account action.
  *
- * A manual exit never comes here: the confirm endpoint reads Bridge's
- * customer-level flag, which a user who signed the base terms already has, so
- * it cannot tell whether they signed the terms this page asked for.
+ * A manual exit never comes here: the user backed out, so there is nothing to
+ * confirm.
  *
  * Four outcomes, because each one asks something different of the user
  * (TASK-24909):
  *   accepted     — Bridge has the signature and the account no longer asks for terms
  *   unconfirmed  — Bridge has the signature, but the account still asks for terms.
  *                  Another page cannot change that: one user accepted 30 times.
- *   not-accepted — Bridge has no signature
+ *   not-accepted — Bridge still asks the customer to accept its terms
  *   failed       — the confirm request failed, so nothing is known
  */
 export async function resolveBridgeTosClose(

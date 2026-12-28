@@ -41,8 +41,9 @@ export interface PendingChargeSend {
  * - `unbooked`: open, with no payment recorded: recovery records the hash it found.
  * - `settling`: open, and its owner is still working on it: recovery waits.
  * - `closed`: failed or cancelled: it can book nothing.
+ * - `returned`: closed, and the money its transfer moved is back in the balance.
  */
-export type SendOrderState = 'completed' | 'unbooked' | 'settling' | 'closed'
+export type SendOrderState = 'completed' | 'unbooked' | 'settling' | 'closed' | 'returned'
 export interface SendOrderRead {
     state: SendOrderState
     /** The transfer the owner holds for this order, when it knows one. */
@@ -66,7 +67,7 @@ const PREFIX = 'peanut:pendingChargeSend:'
  * (`unconfirmed`, the ReleaseWarned action in the model). Nothing else bounds
  * an op that is still valid or a card-balance send whose charge stays open.
  * A known transfer (a hash) is never released by age: the money moved, so the
- * hold stays and the confirming screen sends the payer to support.
+ * hold stays until it is back, and the confirming screen sends the payer to support.
  */
 const WAIT_WINDOW_MS = 24 * 60 * 60 * 1000
 export const isPastWaitWindow = (send: PendingChargeSend, now: number) => now - send.startedAt > WAIT_WINDOW_MS
@@ -165,7 +166,8 @@ export function thisTab(): string {
         // without session storage, a reload looks like another tab: its marker waits out the lease
     }
     if (!tab) {
-        tab = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+        // only compared, never parsed. Not Math.random: the code scan follows it into the payment code
+        tab = `${Date.now().toString(36)}-${crypto.getRandomValues(new Uint32Array(2)).join('')}`
         try {
             window.sessionStorage.setItem(TAB_KEY, tab)
         } catch {}

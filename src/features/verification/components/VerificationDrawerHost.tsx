@@ -43,7 +43,7 @@ import { providerIdFor } from '@/utils/provider.utils'
 import { useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { corridorOf } from '../accountsDrawerModel'
+import { corridorOf, refusalReasonKey } from '../accountsDrawerModel'
 import { useAccountsDrawerModel } from '../useAccountsDrawerModel'
 import { useIdCheckGate } from '../useIdCheckGate'
 import {
@@ -119,7 +119,7 @@ function VerificationDrawers() {
     const [closedRow, setClosedRow] = useState<ClosedRow | null>(null)
     const kycFlow = useMultiPhaseKycFlow({})
     const idCheck = useIdCheckGate(kycFlow, 'unlock_payments')
-    // At Manteca's monthly limit, Manteca's info drawer offers "Verify income" (it was on the old limits page).
+    // At Manteca's monthly limit, Manteca's info drawer offers "Increase limits" (it was on the old limits page).
     // The SDK opens here, after the drawers close: a modal under an open drawer can be neither seen nor tapped.
     const capNudge = useCapNudge()
     const capNudgeGeo = capNudge.nudge?.currency === 'BRL' ? 'BR' : capNudge.nudge ? 'AR' : undefined
@@ -364,11 +364,13 @@ function VerificationDrawers() {
                         onClose={close}
                         title={lockedTitle(subject)}
                         word={word}
+                        feature={feature}
                         providerId={entryProviderId(entry, { feature, currency: subject, residenceIso2 })}
                         addressStep={entry.action === RESIDENCE_ADDRESS_ACTION_KEY}
                         postalStep={isBankPostalCodeStep(entry)}
                         actionSummary={actionSummaryKey(entry, resolvedNextActions)}
                         reasonCode={entry.reason}
+                        refusalKey={refusalReasonKey(entry)}
                         since={entry.since}
                         workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
                         onStep={() => step(subject)}
@@ -426,15 +428,14 @@ function VerificationDrawers() {
                             else if (link === 'details') go(DETAILS_HREF(row.corridor))
                             else if (link === 'hub') go(BANK_HUB_PATH)
                             else if (link === 'step') step(row.currency)
-                            else if (link === 'paused') {
+                            else {
                                 close()
                                 setClosedRow({
                                     kind: 'paused',
                                     corridor: row.corridor,
                                     pauseReason: pauseReasonOf(deposit.unavailable?.[row.corridor]),
                                 })
-                            } else
-                                support(`${row.currency} account ${row.word === 'closed' ? 'closed' : 'not approved'}`)
+                            }
                         }}
                         nestedDrawer={
                             bankSetup && (
@@ -453,6 +454,7 @@ function VerificationDrawers() {
                         workingRoute={route ? { kind: route.kind, onOpen: () => go(route.href) } : undefined}
                         onOtherWays={() => go(ADD_MONEY_HREF)}
                         onContactSupport={() => support('more accounts')}
+                        onSupportCase={() => support(model.supportCase?.about ?? 'accounts')}
                         mantecaHelp={(() => {
                             const useInAppFeature = inAppLimitIncrease.featureEnabled
                             const useInAppNudge = useInAppFeature && inAppLimitIncrease.eligible
@@ -510,7 +512,7 @@ function VerificationDrawers() {
                                         }}
                                     />
                                 ),
-                                // "Verify income" is then the one primary; "Got it" the tertiary link
+                                // "Increase limits" is then the one primary; "Got it" the tertiary link
                                 hasAction: hasNudge && nudgeFlow.showsCta,
                                 // a failed start's message does not wait for the next visit
                                 onSheetChange: capNudge.clearError,

@@ -4,9 +4,10 @@ import { HomeFolds } from './HomeFolds'
 import Footer from './Footer'
 import { getLandingContent } from '@/lib/landingContent'
 import { getTranslations } from '@/i18n'
-import { landingStrings } from './landingStrings'
+import { landingStrings, type HeroStrings } from './landingStrings'
 import type { Locale } from '@/i18n/types'
 import { contentHrefsFor } from './landingContentHrefs.server'
+import type { LandingMarqueeHrefs } from './landingContentHrefs'
 
 // Shared body of the landing page, rendered by / (en) and by each per-locale
 // landing route. Reads the filesystem via getLandingContent, so this must stay
@@ -39,6 +40,26 @@ export function LandingPageContent({ locale }: { locale: Locale }) {
                   ...(learnMoreHrefs[question.id] ? { learnMoreHref: learnMoreHrefs[question.id] } : {}),
               }))
 
+    // Narrow RSC → client payloads so only the keys each client component reads
+    // are serialized into the / Flight payload instead of the full 146-line bag.
+    const heroStrings: HeroStrings = {
+        heroHeadline: strings.heroHeadline,
+        heroSubline: strings.heroSubline,
+        heroGetPaid: strings.heroGetPaid,
+        heroGlobally: strings.heroGlobally,
+        heroSpend: strings.heroSpend,
+        heroLocally: strings.heroLocally,
+    }
+    const marqueeHrefs: LandingMarqueeHrefs = {
+        pricing: contentHrefs.pricing,
+        whatAreDigitalDollars: contentHrefs.whatAreDigitalDollars,
+        sendEurosArgentina: contentHrefs.sendEurosArgentina,
+        stablecoinBalanceVisaMerchants: contentHrefs.stablecoinBalanceVisaMerchants,
+        supportedGeographies: contentHrefs.supportedGeographies,
+        securityCustody: contentHrefs.securityCustody,
+        help: contentHrefs.help,
+    }
+
     // The root layout is above the locale segment and can't read route params,
     // so it ships <html lang="en">. Scope the real language here instead — same
     // approach the marketing layout takes on its <main>.
@@ -48,8 +69,8 @@ export function LandingPageContent({ locale }: { locale: Locale }) {
                 <LandingPageClient
                     heroConfig={heroConfig}
                     marqueeMessages={marqueeMessages}
-                    strings={strings}
-                    contentHrefs={contentHrefs}
+                    strings={heroStrings}
+                    contentHrefs={marqueeHrefs}
                     foldsSlot={
                         <HomeFolds
                             locale={locale}

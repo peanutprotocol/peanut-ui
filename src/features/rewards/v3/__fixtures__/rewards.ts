@@ -627,3 +627,158 @@ export const REWARDS_CUTOVER_MOST_UNCLAIMED = cutoverPair(275.38, 265.97, 'LEGAC
 export const REWARDS_CUTOVER_MOST_CLAIMED = cutoverPair(816.75, 0.02, 'LEGACY_REFERRAL', REWARDS_EXAMPLE.friends)
 /** only the june airdrop, never claimed, and nobody invited */
 export const REWARDS_CUTOVER_AIRDROP_ONLY = cutoverPair(10, 10, 'LEGACY_AIRDROP', [])
+
+const ANA_ID = '00000000-0000-4000-8000-000000000211'
+const TOMAS_ID = '00000000-0000-4000-8000-000000000212'
+const DIEGO_ID = '00000000-0000-4000-8000-000000000213'
+const ELENA_ID = '00000000-0000-4000-8000-000000000214'
+const CAMILA_ID = '00000000-0000-4000-8000-000000000215'
+const MARIA_ID = '00000000-0000-4000-8000-000000000216'
+
+/**
+ * referrals v3 UX clarity fixture covering every finalized state: $0 available + $20 unlocking tomorrow,
+ * single-date season row, smart-sorted friends (unlocking, active progress, signed up, pre-sweep, all done,
+ * and pre-season passed)
+ */
+export const REWARDS_UX_CLARITY: RewardsResponse = {
+    balance: { availableUsd: 0, lockedUsd: 20, inReviewUsd: 0, nextExpiry: null },
+    rewards: [
+        reward(31, 'LOCKED', 20, ANA_ID, {
+            earnedAt: '2026-12-15T08:00:00.000Z',
+            unlocksAt: '2026-12-16T08:00:00.000Z',
+            expiresAt: null,
+            closedAt: null,
+        }),
+        reward(32, 'SPENT', 20, CAMILA_ID, {
+            earnedAt: '2026-12-03T10:00:00.000Z',
+            unlocksAt: '2026-12-04T10:00:00.000Z',
+            expiresAt: '2027-03-04T10:00:00.000Z',
+            closedAt: '2026-12-06T12:00:00.000Z',
+        }),
+        reward(33, 'SPENT', 10, CAMILA_ID, {
+            earnedAt: '2026-12-05T10:00:00.000Z',
+            unlocksAt: '2026-12-06T10:00:00.000Z',
+            expiresAt: '2027-03-06T10:00:00.000Z',
+            closedAt: '2026-12-08T12:00:00.000Z',
+        }),
+    ],
+    friends: [
+        {
+            id: MARIA_ID,
+            handle: 'maria_b',
+            avatarKey: null,
+            status: 'ACTIVE',
+            spendBand: 'FROM_100_TO_10K',
+            earnedUsd: 0,
+            nextStep: null,
+            allStepsDone: false,
+            inReview: false,
+            invitedCount: 0,
+            eligibility: 'PRE_SEASON_PASSED',
+        },
+        {
+            id: CAMILA_ID,
+            handle: 'camila_br',
+            avatarKey: null,
+            status: 'ACTIVE',
+            spendBand: 'FROM_100_TO_10K',
+            earnedUsd: 30,
+            nextStep: null,
+            allStepsDone: true,
+            inReview: false,
+            invitedCount: 1,
+            eligibility: 'ALL_STEPS_DONE',
+        },
+        {
+            id: DIEGO_ID,
+            handle: 'diego_mx',
+            avatarKey: null,
+            status: 'SIGNED_UP',
+            spendBand: 'UNDER_100',
+            earnedUsd: 0,
+            nextStep: { spendUsd: 100, inviterRewardUsd: 20, progress: 0 },
+            allStepsDone: false,
+            inReview: false,
+            invitedCount: 0,
+            eligibility: 'ELIGIBLE',
+        },
+        {
+            id: TOMAS_ID,
+            handle: 'tomas_ar',
+            avatarKey: null,
+            status: 'ACTIVE',
+            spendBand: 'UNDER_100',
+            earnedUsd: 0,
+            nextStep: { spendUsd: 100, inviterRewardUsd: 20, progress: 0.7 },
+            allStepsDone: false,
+            inReview: false,
+            invitedCount: 0,
+            eligibility: 'ELIGIBLE',
+        },
+        {
+            id: ANA_ID,
+            handle: 'ana_b',
+            avatarKey: null,
+            status: 'ACTIVE',
+            spendBand: 'FROM_100_TO_10K',
+            earnedUsd: 20,
+            nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0.4 },
+            allStepsDone: false,
+            inReview: false,
+            invitedCount: 2,
+            eligibility: 'ELIGIBLE',
+        },
+        {
+            id: ELENA_ID,
+            handle: 'elena_mx',
+            avatarKey: null,
+            status: 'ACTIVE',
+            spendBand: 'FROM_100_TO_10K',
+            earnedUsd: 0,
+            nextStep: { spendUsd: 250, inviterRewardUsd: 10, progress: 0 },
+            pendingSteps: [{ spendUsd: 100, inviterRewardUsd: 20 }],
+            allStepsDone: false,
+            inReview: false,
+            invitedCount: 0,
+            eligibility: 'ELIGIBLE',
+        },
+    ],
+    season: { ...REWARDS_EXAMPLE.season!, startDate: '2026-11-30' },
+    legacyEarnedUsd: 0,
+    earnedSoFarUsd: 50,
+    earnedBeforeUsd: 0,
+    earnedBeforeDate: NOW,
+    rewardsV3Screen: true,
+    offerStopped: false,
+    paybacks: [],
+}
+
+/** invited friend at $64 / $100 spend toward their $10 back reward */
+export const REWARDS_FRIEND_OFFER_PROGRESS: RewardsResponse = {
+    ...REWARDS_NEW_INVITER,
+    season: { ...REWARDS_EXAMPLE.season!, startDate: '2026-11-30' },
+    myFriendOffer: {
+        inviterHandle: 'kush',
+        spentUsd: 64,
+        targetUsd: 100,
+        rewardUsd: 10,
+        spendEndDate: '2027-02-06',
+        state: 'IN_PROGRESS',
+        unlocksAt: null,
+    },
+}
+
+/** invited friend who crossed $100 and whose $10 reward unlocks tomorrow */
+export const REWARDS_FRIEND_OFFER_LOCKED: RewardsResponse = {
+    ...REWARDS_NEW_INVITER,
+    season: { ...REWARDS_EXAMPLE.season!, startDate: '2026-11-30' },
+    myFriendOffer: {
+        inviterHandle: 'kush',
+        spentUsd: 100,
+        targetUsd: 100,
+        rewardUsd: 10,
+        spendEndDate: '2027-02-06',
+        state: 'LOCKED',
+        unlocksAt: '2026-12-16T09:00:00.000Z',
+    },
+}

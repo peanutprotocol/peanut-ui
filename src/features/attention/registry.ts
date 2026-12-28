@@ -106,6 +106,8 @@ export const postVerificationAction: AttentionAsk = defineAsk('post-verification
 
 // API sets routes: 'any' for wire compatibility; narrow card approval prompts to Home and /card/*.
 const onCardSetupRoute = (s: JourneyState) => s.route === 'home' || s.route === 'card'
+// A skip on the Card page closes the prompt there alone: a declined payment sends the user Home to finish the setup.
+const skippedHere = (s: JourneyState) => s.route === 'card' && !!s.card.skippedOnCardPage
 
 export const finishCardSetup: AttentionAsk = defineAsk('finish-card-setup', {
     presentation: 'modal',
@@ -113,6 +115,7 @@ export const finishCardSetup: AttentionAsk = defineAsk('finish-card-setup', {
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate
+        if (skippedHere(s)) return 'ineligible'
         if (!s.card.loaded) return 'unknown'
         if (!s.card.needsSetup) return 'ineligible'
         // the surface shows only on the existing permission; managed funding is finish-card-funding
@@ -128,6 +131,7 @@ export const finishCardFunding: AttentionAsk = defineAsk('finish-card-funding', 
     eligible: (s) => {
         const gate = loggedIn(s)
         if (gate !== 'ready') return gate
+        if (skippedHere(s)) return 'ineligible'
         if (!s.card.loaded || s.card.setupPath === 'unknown') return 'unknown'
         if (s.card.setupPath !== 'managed') return 'ineligible'
         if (s.card.needsFunding === undefined) return 'unknown'

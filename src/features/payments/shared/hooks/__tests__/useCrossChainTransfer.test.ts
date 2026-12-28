@@ -26,7 +26,7 @@ jest.mock('@/services/rhino-bridge', () => ({
     getBridgeQuote: (...args: unknown[]) => mockGetBridgeQuote(...args),
     commitBridgeQuote: (...args: unknown[]) => mockCommitBridgeQuote(...args),
     getBridgeStatus: jest.fn(),
-    isQuoteNearExpiry: () => false,
+    isQuoteNearExpiry: (expiresAt: string) => Date.now() + 15_000 >= new Date(expiresAt).getTime(),
     quoteAmounts: (q: { payAmount?: string; amountIn?: string; receiveAmount?: string; amountOut?: string }) => ({
         payAmount: q.payAmount ?? q.amountIn ?? '',
         receiveAmount: q.receiveAmount ?? q.amountOut ?? '',
@@ -430,6 +430,104 @@ describe('useCrossChainTransfer — bridge path names its charge', () => {
         expect(body).not.toHaveProperty('context')
         expect(body).not.toHaveProperty('contextId')
         expect(mockCommitBridgeQuote.mock.calls[0][3]).toBeUndefined()
+    })
+
+    // The API answers 409 to a second commitment on a charge until the first
+    // one's quote expires (peanut-api-ts reserveBridgeCommitment).
+    describe('one live commitment per charge (TASK-23300)', () => {
+        const START = new Date('2026-09-01T12:00:00Z')
+        const input = {
+            source: SOURCE,
+            destination: ETH_ON_BASE,
+            context: 'withdraw' as const,
+            contextId: 'charge-1',
+        }
+
+        beforeEach(() => {
+            jest.useFakeTimers({ now: START })
+            mockGetBridgeQuote.mockImplementation(async () => ({
+                quoteId: `quote-${mockGetBridgeQuote.mock.calls.length}`,
+                isSwap: false,
+                amountIn: '5',
+                amountOut: '0.002',
+                feeUsd: 0.5,
+                expiresAt: new Date(Date.now() + 60_000).toISOString(),
+            }))
+        })
+        afterEach(() => jest.useRealTimers())
+
+        const prepared = async () => {
+            const { result } = renderHook(() => useCrossChainTransfer())
+            await act(async () => result.current.calculate(input))
+            expect(mockCommitBridgeQuote).toHaveBeenCalledTimes(1)
+            return result
+        }
+
+        it('keeps the prepared transactions while their quote can still be signed', async () => {
+            const result = await prepared()
+            const { transactions } = result.current
+
+            await act(async () => result.current.calculate(input))
+
+            expect(mockGetBridgeQuote).toHaveBeenCalledTimes(1)
+            expect(mockCommitBridgeQuote).toHaveBeenCalledTimes(1)
+            expect(result.current.transactions).toBe(transactions)
+            expect(result.current.isCalculating).toBe(false)
+        })
+
+        it('near the expiry, waits for it and quotes once, also when asked twice', async () => {
+            const result = await prepared()
+            await act(async () => jest.advanceTimersByTimeAsync(50_000))
+
+            act(() => {
+                void result.current.calculate(input)
+                void result.current.calculate(input)
+            })
+            await act(async () => jest.advanceTimersByTimeAsync(10_000))
+            // the commitment has only just expired: nothing signable, nothing asked yet
+            expect(result.current.isCalculating).toBe(true)
+            expect(result.current.transactions).toBeNull()
+            expect(mockGetBridgeQuote).toHaveBeenCalledTimes(1)
+
+            await act(async () => jest.advanceTimersByTimeAsync(1_000))
+            expect(mockGetBridgeQuote).toHaveBeenCalledTimes(2)
+            expect(mockCommitBridgeQuote).toHaveBeenCalledTimes(2)
+            expect(result.current.isCalculating).toBe(false)
+            expect(result.current.transactions).toHaveLength(2)
+        })
+
+        it('an expired quote is quoted again at once', async () => {
+            const result = await prepared()
+            await act(async () => jest.advanceTimersByTimeAsync(120_000))
+
+            await act(async () => result.current.calculate(input))
+
+            expect(mockCommitBridgeQuote).toHaveBeenCalledTimes(2)
+        })
+
+        it('another charge is quoted at once', async () => {
+            const result = await prepared()
+
+            await act(async () => result.current.calculate({ ...input, contextId: 'charge-2' }))
+
+            expect(mockCommitBridgeQuote).toHaveBeenLastCalledWith('quote-2', false, false, {
+                context: 'withdraw',
+                contextId: 'charge-2',
+            })
+        })
+
+        it('reset ends the wait: nothing is quoted for a screen that was left', async () => {
+            const result = await prepared()
+            await act(async () => jest.advanceTimersByTimeAsync(50_000))
+            act(() => void result.current.calculate(input))
+
+            act(() => result.current.reset())
+            await act(async () => jest.advanceTimersByTimeAsync(60_000))
+
+            expect(mockGetBridgeQuote).toHaveBeenCalledTimes(1)
+            expect(result.current.isCalculating).toBe(false)
+            expect(result.current.transactions).toBeNull()
+        })
     })
 })
 

@@ -598,13 +598,16 @@ export function DrawerCryptoDepositView({
                             : tCrypto('sendAsk', { amount: usd(ask.askUsd) })}
                     </p>
                     {ask.raisedToMinimum && (
-                        <p className="text-body-s text-foreground-secondary">
-                            {t('raisedToMinimum', {
-                                network: familyLabel,
-                                minimum: usd(ask.askUsd),
-                                extra: usd(cents(ask.askUsd - gapUsd)),
-                            })}
-                        </p>
+                        <>
+                            <p className="text-body-s text-foreground-secondary">
+                                {t('raisedToMinimum', {
+                                    network: familyLabel,
+                                    minimum: usd(ask.askUsd),
+                                    extra: usd(cents(ask.askUsd - gapUsd)),
+                                })}
+                            </p>
+                            <Callout priority="attention">{tCrypto('belowMinimumLoss')}</Callout>
+                        </>
                     )}
                 </div>
             )}
@@ -619,11 +622,13 @@ export function DrawerCryptoDepositView({
             />
             <Callout priority="attention" title={t('networkOnlyTitle', { network: networkLabel })}>
                 <div className="flex flex-col gap-2">
-                    {!ask && data.minDepositLimitUsd > 0 && (
+                    {/* the address always comes with its minimum: here, unless the raised ask above names it */}
+                    {!ask?.raisedToMinimum && data.minDepositLimitUsd > 0 && (
                         <div>
                             {tCrypto('minDepositFor', { network: familyLabel })}{' '}
                             {usd(cryptoAskUsd(0, data.minDepositLimitUsd).askUsd)}
-                            <p>{tCrypto('sendExtraForFees')}</p>
+                            {!ask && <p>{tCrypto('sendExtraForFees')}</p>}
+                            <p>{tCrypto('belowMinimumLoss')}</p>
                         </div>
                     )}
                     <p>{tCrypto('warningDescription')}</p>

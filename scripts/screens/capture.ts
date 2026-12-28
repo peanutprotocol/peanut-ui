@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process'
 import sharp from 'sharp'
 import { SCREENS } from '../../src/dev/screens/catalogue'
 import { APP_LOCALES, type AppLocale } from '../../src/i18n/app/config'
-import { answer, ADAPTER_VERSION } from './adapter'
+import { answerForScreen, ADAPTER_VERSION } from './adapter'
 import { answerRpc, isChainRpc, isRhinoTokenConfigs, walletStorage } from './rpc'
 import { freezeDate } from './freeze-date.mjs'
 import { FLAG_READERS, FLAG_RECORDER_MARKER, installFlagRecorder } from './flag-recorder.mjs'
@@ -251,6 +251,7 @@ async function main() {
             }
             const context = await browser.newContext(contextOptions)
             const page = await context.newPage()
+            const answer = answerForScreen(screen.fixture)
             page.setDefaultTimeout(15000)
             const unknown = new Set<string>()
             const transportFailures = new Set<string>()
@@ -429,12 +430,7 @@ async function main() {
                             const art = badgeArtCaptureImage(request.method(), path)
                             if (art) return await route.fulfill({ status: 200, ...art })
                             try {
-                                const response = await answer(
-                                    screen.fixture,
-                                    path,
-                                    request.method(),
-                                    request.postData() ?? undefined
-                                )
+                                const response = await answer(path, request.method(), request.postData() ?? undefined)
                                 await route.fulfill({
                                     status: response.status,
                                     ...(response.body === null || request.method() === 'HEAD'

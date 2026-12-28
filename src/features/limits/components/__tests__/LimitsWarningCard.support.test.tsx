@@ -31,6 +31,7 @@ jest.mock('@/context/ModalsContext', () => ({
 }))
 
 jest.mock('@/features/limits/utils', () => ({
+    overLimitAction: jest.requireActual('@/features/limits/utils').overLimitAction,
     LIMITS_COPY: { SUPPORT_MESSAGE: 'Hi, I would like to increase my payment limits.' },
 }))
 

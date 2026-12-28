@@ -115,7 +115,7 @@ describe('app-entry gateway', () => {
     })
 
     it('applies a QR handoff and opens its destination without visiting /app', async () => {
-        launchUrl = 'https://peanut.me/home?app_entry=1&pnutdl=1&badgeCampaign=door&dest=%2Fcard'
+        launchUrl = 'https://peanut.me/home?app_entry=1&pnutdl=1&badge_campaign=door&dest=%2Fcard'
         const payload = { badgeCampaigns: ['door'], dest: '/card' }
         mockParseDeferredPayload.mockReturnValue(payload)
         mockApplyDeferredPayload.mockReturnValue({ dest: '/card', locale: null })
@@ -123,9 +123,18 @@ describe('app-entry gateway', () => {
         renderHook(() => useNativeAppLinks())
 
         await waitFor(() => expect(push).toHaveBeenCalledWith('/card'))
-        expect(mockParseDeferredPayload).toHaveBeenCalledWith('?app_entry=1&pnutdl=1&badgeCampaign=door&dest=%2Fcard')
+        expect(mockParseDeferredPayload).toHaveBeenCalledWith('?pnutdl=1&dest=%2Fcard&badge_campaign=door')
         expect(mockApplyDeferredPayload).toHaveBeenCalledWith(payload)
         expect(push).not.toHaveBeenCalledWith(expect.stringContaining('/app'))
+    })
+
+    it('reads only allowlisted, unrepeated hand-off fields from a QR link', async () => {
+        launchUrl = 'https://peanut.me/home?app_entry=1&pnutdl=1&invite=alice&invite=mallory&fbclid=FB1&dest=%2Fcard'
+
+        renderHook(() => useNativeAppLinks())
+
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/home'))
+        expect(mockParseDeferredPayload).toHaveBeenCalledWith('?pnutdl=1&dest=%2Fcard')
     })
 
     it('opens ordinary home when a generic QR has no deferred payload', async () => {
@@ -393,6 +402,16 @@ describe('launch-url replay guard', () => {
 
         await waitFor(() => expect(push).toHaveBeenCalledWith('/rewards'))
         expect(stashInvite).not.toHaveBeenCalled()
+    })
+
+    it('opens home when an invite link names a path that the native shell reserves', async () => {
+        setSessionVerified(true)
+        launchUrl = 'https://peanut.me/invite?code=alice&redirect_uri=%2F_capacitor_internal_%2Fpage'
+
+        renderHook(() => useNativeAppLinks())
+
+        await waitFor(() => expect(push).toHaveBeenCalledWith('/home'))
+        expect(push).toHaveBeenCalledTimes(1)
     })
 
     it('settles badge campaigns for a verified signed-in invite without stashing or forwarding code', async () => {

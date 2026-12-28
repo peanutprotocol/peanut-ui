@@ -4,6 +4,7 @@ import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
+import { usePasskeyReservationRefresh } from '@/components/Setup/redesign/Passkey/usePasskeyReservationRefresh'
 import { useSignupPasskey } from '../useSignupPasskey'
 import { onSignupScreen, signupControls } from '@/test-utils/signup-controls'
 
@@ -19,6 +20,7 @@ const mockSupport = jest.fn(
 const mockOpenPasskeySettings = jest.fn(async () => {})
 const mockFailureFields = jest.fn((_error: unknown) => ({}) as Record<string, unknown>)
 let mockAddress: string | undefined
+let mockInviteSelection = ''
 let mockIsRegistering = false
 const mockSetNoBackLock = jest.fn()
 const mockSetScreenId = jest.fn()
@@ -59,7 +61,7 @@ jest.mock('@/features/setup/SetupFlowContext', () => ({
         setRegistrationInProgress: mockSetRegistrationInProgress,
         setInviterAccepted: mockSetInviterAccepted,
         steps: [],
-        inviteSelection: '',
+        inviteSelection: mockInviteSelection,
         residenceCountry: 'BR',
         nationalityCountry: '',
         fundingChannel: 'bank',
@@ -213,6 +215,7 @@ describe('passkey error control contract', () => {
 beforeEach(() => {
     jest.clearAllMocks()
     mockAddress = undefined
+    mockInviteSelection = ''
     mockIsRegistering = false
     mockHandleNext = mockNext
     mockDeviceType = 'android'
@@ -1043,6 +1046,154 @@ describe('Android failures that are not cancels', () => {
         } finally {
             open.mockRestore()
         }
+    })
+
+    it('takes an inviter typed with no invite link along to the browser (TASK-25789)', async () => {
+        const open = jest.spyOn(window, 'open').mockReturnValue(window)
+        try {
+            mockInviteSelection = 'bobby'
+            mockAndroidNativeBridge = true
+            mockHandleRegister.mockRejectedValue(providerRefusal())
+            renderWithIntl(<Harness />)
+            claim()
+            fireEvent.click(await screen.findByRole('button', { name: 'Sign up in a browser' }))
+
+            await waitFor(() =>
+                expect(open).toHaveBeenCalledWith(
+                    expect.stringMatching(/\/setup\?keep-web=walnut-still-cracks&code=bobby$/),
+                    '_blank'
+                )
+            )
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        } finally {
+            open.mockRestore()
+        }
+    })
+
+    describe('the username hold when signup moves to the browser', () => {
+        const HOLD_KEY = 'peanut:username-hold:v1'
+        const HOLD = 'h'.repeat(43)
+        const holdCalls = () =>
+            mockApiFetch.mock.calls
+                .filter(([path]) => path === '/users/username/reservations')
+                .map(([, options]) => [options.method, options.headers['x-username-hold']])
+        /** 03 as PasskeyScreen wires it: the hook plus the hold it renews on arrival. */
+        function Screen() {
+            usePasskeyReservationRefresh('kimi', false)
+            return <Harness />
+        }
+        let open: jest.SpyInstance
+        // What the server answers to a reservation; the username lookup stays 404 (free).
+        let reservation: { status: number; code?: string }
+
+        beforeEach(() => {
+            open = jest.spyOn(window, 'open').mockReturnValue(window)
+            localStorage.setItem(HOLD_KEY, HOLD)
+            reservation = { status: 200 }
+            mockApiFetch.mockImplementation(async (path: string, options: { method: string }) => {
+                if (path !== '/users/username/reservations') return { status: 404 }
+                if (options.method === 'DELETE') return { ok: true, status: 204 }
+                const { status, code } = reservation
+                return {
+                    ok: status === 200,
+                    status,
+                    json: async () => ({ code }),
+                    text: async () => JSON.stringify({ code }),
+                }
+            })
+            mockAndroidNativeBridge = true
+            mockHandleRegister.mockRejectedValue(providerRefusal())
+        })
+        afterEach(() => {
+            open.mockRestore()
+            localStorage.removeItem(HOLD_KEY)
+        })
+
+        const signUpInBrowser = async () =>
+            fireEvent.click(await screen.findByRole('button', { name: 'Sign up in a browser' }))
+
+        it('is released with this device’s token, only once the browser is open', async () => {
+            open.mockImplementation(() => {
+                expect(holdCalls()).toEqual([])
+                return window
+            })
+            renderWithIntl(<Harness />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() => expect(holdCalls()).toEqual([['DELETE', HOLD]]))
+            await waitFor(() => expect(localStorage.getItem(HOLD_KEY)).toBeNull())
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        })
+
+        it('keeps the browser button after two failed releases, and a second tap releases the username', async () => {
+            const answer = mockApiFetch.getMockImplementation()
+            mockApiFetch.mockResolvedValue({ ok: false, status: 500 })
+            renderWithIntl(<Harness />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() => expect(holdCalls()).toHaveLength(2))
+            await act(async () => {})
+            expect(screen.getByRole('button', { name: 'Sign up in a browser' })).toBeInTheDocument()
+
+            mockApiFetch.mockImplementation(answer)
+            await signUpInBrowser()
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+            expect(holdCalls()).toEqual(Array(3).fill(['DELETE', HOLD]))
+            expect(localStorage.getItem(HOLD_KEY)).toBeNull()
+            expect(open).toHaveBeenCalledTimes(2)
+        })
+
+        it('is kept when the server does not confirm the release, so the app can still use the username', async () => {
+            mockApiFetch.mockResolvedValue({ ok: false, status: 500 })
+            renderWithIntl(<Harness />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() =>
+                expect(holdCalls()).toEqual([
+                    ['DELETE', HOLD],
+                    ['DELETE', HOLD],
+                ])
+            )
+            expect(localStorage.getItem(HOLD_KEY)).toBe(HOLD)
+        })
+
+        it('is kept when the browser does not open', async () => {
+            open.mockImplementation(() => {
+                throw new Error('No Activity found to handle Intent')
+            })
+            renderWithIntl(<Harness />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() => expect(Sentry.captureException).toHaveBeenCalled())
+            expect(holdCalls()).toEqual([])
+            expect(localStorage.getItem(HOLD_KEY)).toBe(HOLD)
+        })
+
+        it('is not taken back while the screen stays up behind the browser, and the app can still register', async () => {
+            const view = renderWithIntl(<Screen />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() => expect(holdCalls().map(([method]) => method)).toEqual(['POST', 'DELETE']))
+            view.rerender(<Screen />)
+            claim()
+            await waitFor(() => expect(mockHandleRegister).toHaveBeenCalledTimes(2))
+            expect(holdCalls().map(([method]) => method)).toEqual(['POST', 'DELETE'])
+            expect(mockSetScreenId).not.toHaveBeenCalled()
+        })
+
+        it('sends a reopened app back to 02 when the browser signup holds the username by then', async () => {
+            const view = renderWithIntl(<Screen />)
+            claim()
+            await signUpInBrowser()
+            await waitFor(() => expect(holdCalls().map(([method]) => method)).toEqual(['POST', 'DELETE']))
+            view.unmount()
+
+            reservation = { status: 409, code: 'USERNAME_RESERVED' }
+            renderWithIntl(<Screen />)
+            await waitFor(() => expect(mockSetScreenId).toHaveBeenCalledWith('signup'))
+            const [, , [, reopenedToken]] = holdCalls()
+            expect(reopenedToken).not.toBe(HOLD)
+        })
     })
 
     it('opens the Android help drawer on the first "no create options" failure', async () => {

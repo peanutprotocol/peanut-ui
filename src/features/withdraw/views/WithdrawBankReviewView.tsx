@@ -322,7 +322,6 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     shadowSize="4"
                     className="w-full"
                     icon="retry"
-                    iconSize={14}
                 >
                     {tCommon('retry')}
                 </Button>
@@ -338,7 +337,6 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     <Button
                         icon="arrow-up"
                         loading={isLoading}
-                        iconSize={12}
                         shadowSize="4"
                         onClick={onSubmit}
                         disabled={

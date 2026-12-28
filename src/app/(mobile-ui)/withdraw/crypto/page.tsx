@@ -241,9 +241,13 @@ export default function WithdrawCryptoPage() {
     useEffect(() => () => abandonDraft(), [abandonDraft])
     const previousStepRef = useRef(stepper.step)
     useEffect(() => {
-        if (previousStepRef.current === 'review' && stepper.step !== 'review') abandonDraft()
+        if (previousStepRef.current === 'review' && stepper.step !== 'review') {
+            abandonDraft()
+            // a quote still on its way, or waiting for the last one to expire, is for the review just left
+            if (isCalculating) resetRouteCalculation()
+        }
         previousStepRef.current = stepper.step
-    }, [stepper.step, abandonDraft])
+    }, [stepper.step, abandonDraft, isCalculating, resetRouteCalculation])
 
     const { triggerHaptic } = useAppHaptic()
 
@@ -538,6 +542,14 @@ export default function WithdrawCryptoPage() {
                 if (failedDraft && !failedDraft.signingStarted) cancelUnpaidDraft(failedDraft.id)
                 void captureNetworkTriagedFailure(err, {
                     tags: { ...criticalFlowTags('withdraw-crypto'), withdraw_step: 'setup-review' },
+                    analytics: {
+                        event: ANALYTICS_EVENTS.WITHDRAW_FAILED,
+                        props: {
+                            method_type: 'crypto',
+                            stage: 'setup',
+                            error_name: err instanceof Error ? err.name : 'unknown',
+                        },
+                    },
                 })
                 console.error('Error during setup review (charge creation):', err)
                 const errorMessage = err instanceof Error && err.message ? err.message : t('errors.prepareFailed')
@@ -604,8 +616,8 @@ export default function WithdrawCryptoPage() {
             // routeError. One recalculation at a time: a double-tap must not
             // provision twice (each provision binds the charge to its quote on
             // the API) or race the route state.
-            if (isCalculating) return
             clearErrors()
+            if (isCalculating) return
             void quoteRoute()
             return
         }

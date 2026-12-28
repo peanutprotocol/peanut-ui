@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useAuth } from '@/context/authContext'
 import { Button } from '@/components/0_Bruddle/Button'
@@ -11,16 +11,21 @@ import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 
 /**
- * full-page error screen shown when backend requests fail after retries
- * displays the sad peanut and options to retry or log out
+ * full-page error screen with the sad peanut and options to retry or log out.
+ * `fetch_error`: the profile request failed after retries.
+ * `timeout`: the auth gate stopped waiting. the cause is unknown (weak
+ * connection, stuck token, account check), so the copy blames no server.
  */
-export default function BackendErrorScreen() {
+export default function BackendErrorScreen({ reason: currentReason }: { reason: 'timeout' | 'fetch_error' }) {
+    // a request can still fail after the timeout text is up. keep the first
+    // explanation, so one load shows one text and sends one event.
+    const [reason] = useState(currentReason)
     const t = useTranslations('global')
     const { logoutUser, isLoggingOut } = useAuth()
 
     useEffect(() => {
-        posthog.capture(ANALYTICS_EVENTS.BACKEND_ERROR_SHOWN)
-    }, [])
+        posthog.capture(ANALYTICS_EVENTS.BACKEND_ERROR_SHOWN, { reason })
+    }, [reason])
 
     const handleRetry = () => {
         posthog.capture(ANALYTICS_EVENTS.BACKEND_ERROR_RETRY)
@@ -37,8 +42,14 @@ export default function BackendErrorScreen() {
         <div className="flex h-dvh w-full flex-col items-center justify-center gap-6 bg-background-page p-6">
             <PeanutMascot pose="sad" className={MASCOT_STATE_CLASS} />
             <div className="flex flex-col items-center gap-2 text-center">
-                <h1 className="text-heading-s">{t('backendErrorScreen.title')}</h1>
-                <p className="max-w-md text-body-s">{t('backendErrorScreen.description')}</p>
+                <h1 className="text-heading-s">
+                    {reason === 'timeout' ? t('backendErrorScreen.slowTitle') : t('backendErrorScreen.title')}
+                </h1>
+                <p className="max-w-md text-body-s">
+                    {reason === 'timeout'
+                        ? t('backendErrorScreen.slowDescription')
+                        : t('backendErrorScreen.description')}
+                </p>
             </div>
             <div className="flex flex-col items-center gap-4">
                 <Button shadowSize="4" icon="retry" size="medium" className="w-fit rounded-full" onClick={handleRetry}>

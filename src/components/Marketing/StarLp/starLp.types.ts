@@ -1,9 +1,11 @@
+import type { PageCardInput } from '@/features/social-preview/types'
 import type { MarketingQrContext } from '@/features/marketing-qr/contract'
 import type { ReactNode } from 'react'
 import type { StaticImageData } from 'next/image'
 import type { TitleMark } from '@/components/0_Bruddle/Title.types'
 import type { MarqueeItem } from '@/components/Global/MarqueeWrapper/marquee.types'
 import type { MigrationSurface } from '@/constants/migration.consts'
+import type { Locale } from '@/i18n/types'
 
 /** The marketing band grounds the six star LPs use (design.md § grounds). */
 export type BandGround = 'pink' | 'cream' | 'sky' | 'yellow' | 'black' | 'white'
@@ -235,6 +237,7 @@ export interface CloseFoldProps {
 
 export interface StarLpPageProps {
     marketingPage?: MarketingQrContext['page']
+    locale?: Locale
     children: ReactNode
     /** false drops the footer's site directory (its "Send to Argentina"-style
         links). The card page sets it: Rain §7/§11 bar country-named links there. */
@@ -249,13 +252,8 @@ export interface StarLpMetadataInput {
     description: string
     /** Route path, e.g. '/peanut-card'. */
     path: string
-    /**
-     * Headline on the generated OG card. Defaults to `title` without its
-     * ' | Peanut' suffix, since the card already shows the logo.
-     */
-    ogTitle?: string
-    /** Subtitle on the generated OG card. */
-    ogSubtitle?: string
+    /** The page's social card: chip, pre-label, Knerd kicker, line and art (plan section 2.3, feature pages) */
+    card?: PageCardInput
 }
 
 /* ── animation kit ── */

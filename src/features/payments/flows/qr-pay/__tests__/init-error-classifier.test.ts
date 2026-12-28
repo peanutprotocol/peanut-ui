@@ -14,6 +14,7 @@ import {
     isNonRetryableQrInitError,
     qrInitCode,
     QR_INIT_CODE,
+    SUPPORT_ACTIONABLE_FAILURES,
     type QrScanInput,
 } from '../init-error-classifier'
 
@@ -230,5 +231,21 @@ describe('classifyScanOutcome', () => {
             kind: 'failed',
             reason: QR_INIT_CODE.FUND_ORIGIN,
         })
+    })
+
+    it('lets a smaller amount clear a fund-origin refusal of the amount, never one of the account', () => {
+        const refusal = (allOperationsBlocked: boolean) =>
+            Object.assign(apiError('Proof of funds required', QR_INIT_CODE.FUND_ORIGIN), {
+                fundOrigin: { allOperationsBlocked, canRequestLimitIncrease: false },
+            })
+        expect(classifyQrInitError(refusal(false), 'amount-entry')?.amountRetryable).toBe(true)
+        expect(classifyQrInitError(refusal(true), 'amount-entry')?.amountRetryable).toBe(false)
+        // a scanned amount is the merchant's
+        expect(classifyQrInitError(refusal(false), 'scan')?.amountRetryable).toBe(false)
+        expect(isNonRetryableQrInitError(refusal(false))).toBe(true)
+    })
+
+    it('offers support on a fund-origin refusal, whose copy asks for it', () => {
+        expect(SUPPORT_ACTIONABLE_FAILURES.has(QR_INIT_CODE.FUND_ORIGIN)).toBe(true)
     })
 })

@@ -28,13 +28,15 @@ const SHARE_SURFACE = /<ShareButton\b|\buseShareAction\(/
 const SENDS_SHARE_EVENT = /\b(captureShareEvent|captureBadgeShare)\(/
 // these share bank deposit details as text: no peanut link, so no inviter to credit.
 // ReceiptShareLinkRow shares a receipt page link, which carries no invite code either,
-// like the receipt's primary Share receipt button (TASK-25833)
+// like the receipt's primary Share receipt button (TASK-25833).
+// FriendSheet shares a $10 welcome-offer reminder to an already-invited friend, with no invite link or code
 const NO_INVITER_LINK = new Set([
     'components/TransactionDetails/ReceiptShareLinkRow.tsx',
     'components/AddMoney/components/AddMoneyBankDetails.tsx',
     'components/AddMoney/components/MantecaDepositShareDetails.tsx',
     'features/deposit-accounts/components/DepositShareActions.tsx',
     'features/deposit-accounts/components/RequestShareActions.tsx',
+    'features/rewards/v3/FriendSheet.tsx',
 ])
 
 function directShareCaptures(source: string): string[] {

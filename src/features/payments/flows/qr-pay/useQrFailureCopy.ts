@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useTranslations } from 'next-intl'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { EQrType } from '@/components/Global/DirectSendQR/utils'
@@ -15,6 +15,7 @@ export function useQrFailureCopy(qrType: string | null, qrMethodName: string) {
     const t = useAppTranslations('qrPay')
     const tPix = useTranslations('pix')
     const tLimits = useTranslations('limits')
+    const tErrors = useTranslations('errors')
 
     // Shown wherever the backend rejects a Pix payment below the rail minimum
     // (typed 400 PIX_MIN_AMOUNT — fires at lock-init for merchant-encoded amounts
@@ -33,7 +34,8 @@ export function useQrFailureCopy(qrType: string | null, qrMethodName: string) {
     const scanFailureCopy: Record<QrScanFailure, string> = useMemo(
         () => ({
             [QR_INIT_CODE.CAP]: t('errors.monthlyCapReachedFixedAmount'),
-            [QR_INIT_CODE.FUND_ORIGIN]: tLimits('increaseDrawer.allOperationsBlockedError'),
+            // for a refusal that says nothing more; `fundOriginCopy` words one that does
+            [QR_INIT_CODE.FUND_ORIGIN]: tErrors('providerRejected'),
             [QR_INIT_CODE.MERCHANT_VOLUME]: t('errors.merchantNotAvailable'),
             [QR_INIT_CODE.MERCHANT_REFUND]: t('errors.merchantNotAvailable'),
             [QR_INIT_CODE.NOT_PROVISIONED]: t('errors.kycRequired'),
@@ -66,7 +68,7 @@ export function useQrFailureCopy(qrType: string | null, qrMethodName: string) {
             'provider-issues': t('errors.providerIssues', { method: qrMethodName }),
             rejected: t('errors.initiateUnexpected'),
         }),
-        [t, tPix, tLimits, pixMinAmountErrorMessage, pixRecurringErrorMessage, qrType, qrMethodName]
+        [t, tPix, tErrors, pixMinAmountErrorMessage, pixRecurringErrorMessage, qrType, qrMethodName]
     )
 
     /*
@@ -82,5 +84,19 @@ export function useQrFailureCopy(qrType: string | null, qrMethodName: string) {
         [t]
     )
 
-    return { scanFailureCopy, amountEntryFailureCopy, pixRecurringErrorMessage }
+    /**
+     * A fund-origin refusal, as the withdraw screen words it: a refused amount can be lowered; a refused
+     * account can upload a document only where the screen offers the upload, and otherwise needs support.
+     */
+    const fundOriginCopy = useCallback(
+        (refusal: { allOperationsBlocked: boolean; canRequestLimitIncrease: boolean }) => {
+            if (!refusal.allOperationsBlocked) return tErrors('mantecaFundOriginRequired')
+            return refusal.canRequestLimitIncrease
+                ? tLimits('increaseDrawer.allOperationsBlockedError')
+                : tErrors('providerRejected')
+        },
+        [tErrors, tLimits]
+    )
+
+    return { scanFailureCopy, amountEntryFailureCopy, fundOriginCopy, pixRecurringErrorMessage }
 }

@@ -35,11 +35,10 @@ jest.mock('@/context/tokenSelector.context', () => {
     const ReactActual = jest.requireActual('react')
     return { tokenSelectorContext: ReactActual.createContext(null) }
 })
+const signedInUser = { user: { userId: 'u1', email: 'a@b.c', fullName: 'A B' }, accounts: [] }
+let mockUser: typeof signedInUser | null = signedInUser
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => ({
-        user: { user: { userId: 'u1', email: 'a@b.c', fullName: 'A B' }, accounts: [] },
-        fetchUser: jest.fn(),
-    }),
+    useAuth: () => ({ user: mockUser, fetchUser: jest.fn() }),
 }))
 // an external-wallet / bank claimer, not a Peanut wallet user
 jest.mock('@/hooks/wallet/useWallet', () => ({
@@ -76,7 +75,8 @@ const mockPreviewSdaTransfer = jest.fn()
 jest.mock('@/services/rhino-sda', () => ({
     previewSdaTransfer: (...args: unknown[]) => mockPreviewSdaTransfer(...args),
 }))
-jest.mock('@/utils/api-fetch', () => ({ apiFetch: jest.fn() }))
+const mockApiFetch = jest.fn()
+jest.mock('@/utils/api-fetch', () => ({ apiFetch: (...args: unknown[]) => mockApiFetch(...args) }))
 
 import { tokenSelectorContext } from '@/context/tokenSelector.context'
 import { useInitialClaimFlow } from '../useInitialClaimFlow'
@@ -88,7 +88,7 @@ const ARB_USDC = {
     decimals: 6,
 }
 
-const renderFlow = (recipientAddress: string) => {
+const renderFlow = (recipientAddress: string, recipientType = 'address') => {
     const selector = {
         selectedChainID: ARB_USDC.chainId,
         selectedTokenAddress: ARB_USDC.address,
@@ -110,7 +110,7 @@ const renderFlow = (recipientAddress: string) => {
         onNext: jest.fn(),
         onCustom: jest.fn(),
         claimLinkData: {
-            amount: 5_000_000n,
+            amount: 20_000_000n,
             tokenDecimals: 6,
             tokenSymbol: 'USDC',
             chainId: ARB_USDC.chainId,
@@ -132,10 +132,9 @@ const renderFlow = (recipientAddress: string) => {
         setSelectedRoute: jest.fn(),
         hasFetchedRoute: false,
         setHasFetchedRoute: jest.fn(),
-        recipientType: 'address',
+        recipientType,
         setRecipientType: jest.fn(),
         setOfframpForm: jest.fn(),
-        setUserType: jest.fn(),
         setInitialKYCStep: jest.fn(),
     } as unknown as IClaimScreenProps
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -149,10 +148,13 @@ const renderFlow = (recipientAddress: string) => {
             </IntlWrapper>
         </NuqsAdapter>
     )
-    return renderHook(() => useInitialClaimFlow(props, undefined), { wrapper })
+    return { ...renderHook(() => useInitialClaimFlow(props, undefined), { wrapper }), props }
 }
 
-beforeEach(() => jest.clearAllMocks())
+beforeEach(() => {
+    jest.clearAllMocks()
+    mockUser = signedInUser
+})
 
 describe('external-wallet claim without a recipient address', () => {
     it('claims nothing and releases the loading state', async () => {
@@ -164,6 +166,28 @@ describe('external-wallet claim without a recipient address', () => {
 
         expect(mockClaimLink).not.toHaveBeenCalled()
         expect(mockSetLoadingState).toHaveBeenCalledWith('Loading')
+        expect(mockSetLoadingState).toHaveBeenLastCalledWith('Idle')
+    })
+})
+
+describe('bank claim without an account', () => {
+    it('goes to the next step and sends the bank account number nowhere', async () => {
+        mockUser = null
+        const { result, props } = renderFlow('DE89370400440532013000', 'iban')
+
+        await act(async () => {
+            result.current.handleClaimAction()
+        })
+
+        expect(mockApiFetch).not.toHaveBeenCalled()
+        expect(props.setOfframpForm).toHaveBeenCalledWith({
+            name: '',
+            email: '',
+            password: '',
+            recipient: 'DE89370400440532013000',
+        })
+        expect(props.setInitialKYCStep).toHaveBeenCalledWith(0)
+        expect(props.onNext).toHaveBeenCalledTimes(1)
         expect(mockSetLoadingState).toHaveBeenLastCalledWith('Idle')
     })
 })

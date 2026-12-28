@@ -7,12 +7,12 @@ import { useMemo, type ReactNode } from 'react'
 import { Hero } from '@/components/LandingPage/hero'
 import { Marquee } from '@/components/LandingPage/marquee'
 import { StickyMobileCTA } from '@/components/LandingPage/StickyMobileCTA'
-import type { LandingStrings } from './landingStrings'
+import type { HeroStrings } from './landingStrings'
 import { AppModalProvider } from '@/components/Migration/AppModalProvider'
 import { LandingDownloadCta } from './LandingDownloadCta'
 import { type CTAButton } from '@/components/LandingPage/landing.types'
 import { useLocale } from 'next-intl'
-import type { LandingContentHrefs } from './landingContentHrefs'
+import type { LandingMarqueeHrefs } from './landingContentHrefs'
 import type { MarqueeChip } from '@/lib/landingContent'
 
 type LandingPageClientProps = {
@@ -20,8 +20,8 @@ type LandingPageClientProps = {
         primaryCta: CTAButton
     }
     marqueeMessages: MarqueeChip[]
-    strings: LandingStrings
-    contentHrefs: LandingContentHrefs
+    strings: HeroStrings
+    contentHrefs: LandingMarqueeHrefs
     /** Every fold between the hero marquee and the footer, rendered on the server. */
     foldsSlot: ReactNode
     footerSlot: ReactNode

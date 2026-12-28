@@ -6,6 +6,7 @@ import type { Hex } from 'viem'
 import { useKernelClient } from '@/context/kernelClient.context'
 import { buildRainWithdrawTypedData } from '@/utils/rainWithdraw.utils'
 import { PEANUT_WALLET_CHAIN } from '@/constants/zerodev.consts'
+import { API_ERROR_CODES, wireErrorCode } from '@/services/api-error'
 import { rainApi, type RecoverFundsPreviewResponse } from '@/services/rain'
 import { isRecoverablePreview } from './utils'
 
@@ -17,6 +18,7 @@ export type CardRecoveryStep = 'preview' | 'confirm' | 'signing' | 'submitting' 
  */
 export function useCardRecoveryFlow() {
     const t = useTranslations('card.recovery')
+    const tErrors = useTranslations('errors')
     const { getClientForChain } = useKernelClient()
 
     const [step, setStep] = useState<CardRecoveryStep>('preview')
@@ -84,10 +86,14 @@ export function useCardRecoveryFlow() {
             setTxHash(hash as Hex)
             setStep('done')
         } catch (e) {
-            setError((e as Error).message || t('failed'))
+            setError(
+                wireErrorCode(e) === API_ERROR_CODES.WITHDRAWAL_SIGNATURE_REJECTED
+                    ? tErrors('cardAuthorizationFailed')
+                    : (e as Error).message || t('failed')
+            )
             setStep('preview')
         }
-    }, [getClientForChain, t])
+    }, [getClientForChain, t, tErrors])
 
     return {
         step,

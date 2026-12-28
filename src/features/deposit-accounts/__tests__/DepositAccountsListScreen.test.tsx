@@ -1100,6 +1100,14 @@ describe('a rejected identity', () => {
         expect(within(bankRow('brl')).queryByText(messages.verification.status.notSetUp)).not.toBeInTheDocument()
     })
 
+    // adversarial review, ui#4716: free slots are no promise where no row opens
+    it('never says how many accounts a finally rejected user can open', () => {
+        mockIdentity = { status: 'failed' }
+        list(false, { accountLimit: 2, gates: reportGates(mockIdentity) })
+        expect(screen.getByTestId('open-virtual-accounts')).toBeInTheDocument()
+        expect(screen.queryByTestId('account-limit-notice')).toBeNull()
+    })
+
     it('says the same on the bank rows: Not approved for the identity, Not available for the residence', () => {
         mockIdentity = { status: 'failed' }
         mockBankInput = { ...mockBankInput, residenceIso2: 'BR' }
@@ -1473,6 +1481,44 @@ describe('the account counter', () => {
         expect(open.getByTestId('account-counter')).toHaveTextContent(counter(0, 5))
         expect(open.getByTestId('deposit-account-FASTER_PAYMENTS_GB')).toHaveTextContent(LIST.partnerHeld)
         expect(open.queryByText(LIST.oneTimeTransfer)).toBeNull()
+    })
+
+    // the first pick cannot be undone, so the limit is stated before it (Dec 19 China wave)
+    it('states the limit and that a currency cannot be changed before the first pick', () => {
+        list(false, { accountLimit: 2 })
+        expect(
+            within(screen.getByTestId('open-virtual-accounts')).getByTestId('account-limit-notice')
+        ).toHaveTextContent('You can open 2 bank accounts, and you can’t change their currencies later.')
+    })
+
+    it('states the last slot above the folded rows once one account is held (Chip, ui#4716)', () => {
+        list(false, { accounts: holding })
+        const held = within(screen.getByTestId('virtual-accounts'))
+        expect(held.getByTestId('account-limit-notice')).toHaveTextContent(
+            'You can open 1 more bank account, and you can’t change its currency later.'
+        )
+    })
+
+    // adversarial review, ui#4716: free slots are no promise where no row opens
+    it('states no limit where the residence closes every account, and states it once one opens', () => {
+        const closed = corridorRecord((corridor) => withheld(corridor, 'not-offered', 'residence-restricted'))
+        const { unmount } = list(false, { accountLimit: 2, unavailable: closed })
+        expect(screen.getByTestId('open-virtual-accounts')).toBeInTheDocument()
+        expect(screen.queryByTestId('account-limit-notice')).toBeNull()
+        unmount()
+
+        list(false, { accountLimit: 2, unavailable: { ...closed, SEPA_EU: undefined } })
+        expect(screen.getByTestId('account-limit-notice')).toBeInTheDocument()
+    })
+
+    it('drops the notice while a search lists only accounts that cannot open (Chip, ui#4716)', () => {
+        list(false, { unavailable: { BANK_TRANSFER_CO: withheld('BANK_TRANSFER_CO', 'not-offered', 'paused') } })
+        expect(screen.getByTestId('account-limit-notice')).toBeInTheDocument()
+        search('cop')
+        expect(corridorsIn('open-virtual-accounts')).toEqual(['BANK_TRANSFER_CO'])
+        expect(screen.queryByTestId('account-limit-notice')).toBeNull()
+        search('')
+        expect(screen.getByTestId('account-limit-notice')).toBeInTheDocument()
     })
 
     it('keeps one count when search hides the held section', () => {

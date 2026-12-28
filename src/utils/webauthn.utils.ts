@@ -107,6 +107,18 @@ export function isPasskeyCleanupPendingError(error: unknown): boolean {
     return false
 }
 
+/**
+ * true when the passkey sheet never settled and our own guard ended the wait.
+ * Nothing was signed, so the next tap may try again. Signing wrappers can keep
+ * the guard's text and drop its name, and one level of `cause` is read too.
+ */
+export function isCeremonyTimeoutError(error: unknown): boolean {
+    for (let e: unknown = error, depth = 0; e instanceof Error && depth < 2; e = e.cause, depth++) {
+        if (e.name === 'CeremonyTimeoutError' || /passkey ceremony did not settle/i.test(e.message)) return true
+    }
+    return false
+}
+
 export type PasskeyErrorClassification = { code: PasskeyErrorCode; message: string }
 
 // Curated copy keyed by code. Never surface raw error.message / server bodies to

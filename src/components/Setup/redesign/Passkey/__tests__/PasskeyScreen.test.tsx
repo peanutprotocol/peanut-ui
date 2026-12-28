@@ -484,7 +484,7 @@ describe('03 Passkey — failure screens', () => {
         deviceType: 'ios',
     })
 
-    it('C-49 android setup: title, lead, three steps in order, Try again, support; passkey_help:open once per opening', async () => {
+    it('C-49 android setup: title, lead, three steps in order, Open settings before Try again, support; passkey_help:open once per opening', async () => {
         const view = show(androidSetup())
         await flush()
         expect(setupState()).toBe('failed-android')
@@ -492,17 +492,19 @@ describe('03 Passkey — failure screens', () => {
         expect(screen.getByText(loose(P('failedLead')), { normalizer: loose })).toBeInTheDocument()
         expect(screen.getByRole('list').tagName).toBe('OL')
         expect(listItems().map(loose)).toEqual([P('android1'), P('android2'), P('android3')].map(loose))
-        expect(button(msg('setupRedesign.common.retry'))).toBeEnabled()
+        const settings = button(P('openSettings'))
+        const retry = button(msg('setupRedesign.common.retry'))
+        expect(settings.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
         expect(bodyText().replace(/\u00a0/g, ' ')).toContain(loose(msg('setupRedesign.common.support')))
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
         view.rerenderInShell(<PasskeyScreen />)
-        expect(controls()).toEqual(['passkey_help:open'])
+        expect(controls()).toEqual(['passkey_help:open:failed-android'])
         Object.assign(mockPasskey, { isHelpOpen: false, helpReason: null, helpErrorName: null })
         view.rerenderInShell(<PasskeyScreen />)
         Object.assign(mockPasskey, androidSetup())
         view.rerenderInShell(<PasskeyScreen />)
-        expect(controls()).toEqual(['passkey_help:open', 'passkey_help:open'])
+        expect(controls()).toEqual(['passkey_help:open:failed-android', 'passkey_help:open:failed-android'])
     })
 
     it('C-50 iOS not saved: the three iOS steps, verbatim with their no-break spaces', async () => {
@@ -514,9 +516,12 @@ describe('03 Passkey — failure screens', () => {
         expect(P('ios3')).toMatch(/Face\u00a0ID/)
     })
 
-    it('C-51 on a failed screen: Try again retries, support links out, Back closes the screen and keeps the step', async () => {
+    it('C-51 on the Android setup screen: Open settings opens them, Try again retries, support links out, Back closes the screen and keeps the step', async () => {
         const view = show(androidSetup())
         await flush()
+        fireEvent.click(button(P('openSettings')))
+        expect(mockPasskey.openSettings).toHaveBeenCalledTimes(1)
+        expect(mockPasskey.retryFromHelp).not.toHaveBeenCalled()
         fireEvent.click(button(msg('setupRedesign.common.retry')))
         expect(mockPasskey.retryFromHelp).toHaveBeenCalledTimes(1)
         const support = screen.getByRole('link', {
@@ -526,7 +531,8 @@ describe('03 Passkey — failure screens', () => {
         fireEvent.click(support)
         await back()
         expect(controls()).toEqual([
-            'passkey_help:open',
+            'passkey_help:open:failed-android',
+            'passkey_settings:tap',
             'passkey_help_retry:tap',
             'passkey_help_support:tap',
             'back:tap',
@@ -558,7 +564,7 @@ describe('03 Passkey — failure screens', () => {
             fireEvent.keyDown(dialog, { key: 'Escape' })
             await waitFor(() => expect(controls()).toContain('passkey_help:dismiss'))
             expect(controls()).toEqual([
-                'passkey_help:open',
+                `passkey_help:open:${helpReason}`,
                 'passkey_help_retry:tap',
                 'passkey_help_support:tap',
                 'passkey_help:dismiss',
@@ -589,6 +595,7 @@ describe('03 Passkey — failure screens', () => {
         )
         await back()
         expect(controls()).toEqual([
+            'passkey_provider:open:cannot-create',
             'passkey_provider_retry:tap',
             'passkey_provider_web_signup:tap',
             'passkey_provider_support:tap',
@@ -601,17 +608,28 @@ describe('03 Passkey — failure screens', () => {
         expect(mockSetScreenId).not.toHaveBeenCalled()
     })
 
-    it('C-55 cannot-create-other: one lead, Try again, support; no browser button', async () => {
-        show({ isProviderUnsupportedOpen: true, providerUnsupportedPlatform: 'other', deviceType: 'ios' })
-        await flush()
-        expect(setupState()).toBe('cannot-create-other')
-        expect(screen.getByText(loose(P('cannotOther')), { normalizer: loose })).toBeInTheDocument()
-        expect(button(msg('setupRedesign.common.retry'))).toBeEnabled()
-        expect(
-            screen.getByRole('link', { name: exact(loose(tagText('setupRedesign.common.support', 'link'))) })
-        ).toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: exact(loose(P('browser'))) })).not.toBeInTheDocument()
-    })
+    it.each([
+        ['ios', ['cannotOther'], []],
+        ['web', ['cannotOther'], []],
+        ['android', [], ['cannot1', 'cannot2']],
+    ] as const)(
+        'C-55 cannot-create-other on %s: lead %j, steps %j, Try again, support; no browser button',
+        async (deviceType, lead, steps) => {
+            show({ isProviderUnsupportedOpen: true, providerUnsupportedPlatform: 'other', deviceType })
+            await flush()
+            expect(setupState()).toBe('cannot-create-other')
+            expect(controls()).toEqual(['passkey_provider:open:cannot-create-other'])
+            expect(screen.queryAllByText(loose(P('cannotOther')), { normalizer: loose })).toHaveLength(lead.length)
+            expect(screen.queryAllByRole('listitem').map((item) => loose(item.textContent ?? ''))).toEqual(
+                steps.map((key) => loose(P(key)))
+            )
+            expect(button(msg('setupRedesign.common.retry'))).toBeEnabled()
+            expect(
+                screen.getByRole('link', { name: exact(loose(tagText('setupRedesign.common.support', 'link'))) })
+            ).toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: exact(loose(P('browser'))) })).not.toBeInTheDocument()
+        }
+    )
 
     it.each([
         ['failed-android', androidSetup],
@@ -647,6 +665,7 @@ describe('03 Passkey — failure screens', () => {
             show({ helpReason, isHelpOpen: true, deviceType: 'android' })
             await flush()
             expect(setupState()).toBe(state)
+            expect(controls()).toEqual([`passkey_help:open:${state}`])
             expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(loose(P(title)))
             expect(screen.getByText(loose(P(lead)), { normalizer: loose })).toBeInTheDocument()
             expect(screen.queryAllByRole('listitem').map((item) => loose(item.textContent ?? ''))).toEqual(
@@ -668,7 +687,7 @@ describe('03 Passkey — failure screens', () => {
         ['screen-lock', 'check-screen-lock', 'screenLock'],
         ['no-provider', 'check-no-provider', 'noProvider'],
     ] as const)(
-        'TASK-25047 %s pre-check: Open settings first, three steps, Try again re-checks',
+        'TASK-25047 %s pre-check: Open settings first, three steps, Try again re-checks, support links out',
         async (helpReason, state, prefix) => {
             show({ helpReason, isHelpOpen: true, deviceType: 'android' })
             await flush()
@@ -682,7 +701,18 @@ describe('03 Passkey — failure screens', () => {
             expect(mockPasskey.openSettings).toHaveBeenCalledTimes(1)
             fireEvent.click(retry)
             expect(mockPasskey.retryFromHelp).toHaveBeenCalledTimes(1)
-            expect(controls()).toEqual(['passkey_help:open', 'passkey_settings:tap', 'passkey_help_retry:tap'])
+            const support = screen.getByRole('link', {
+                name: exact(loose(tagText('setupRedesign.common.support', 'link'))),
+            })
+            expect(retry.compareDocumentPosition(support) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+            expect(support).toHaveAttribute('href', 'https://peanut.me/support')
+            fireEvent.click(support)
+            expect(controls()).toEqual([
+                `passkey_help:open:${state}`,
+                'passkey_settings:tap',
+                'passkey_help_retry:tap',
+                'passkey_help_support:tap',
+            ])
         }
     )
 
@@ -690,6 +720,7 @@ describe('03 Passkey — failure screens', () => {
         show({ ...cannot(), usernameTaken: true })
         await flush()
         expect(setupState()).toBe('taken')
+        expect(controls()).toEqual([])
         expect(screen.queryByRole('button', { name: exact(loose(P('browser'))) })).not.toBeInTheDocument()
     })
 })

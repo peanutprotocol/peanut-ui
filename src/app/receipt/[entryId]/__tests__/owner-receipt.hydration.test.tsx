@@ -13,12 +13,25 @@ let mockUserId: string | undefined
 const mockReceiptIds: string[] = []
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ userId: mockUserId }) }))
 jest.mock('@/utils/api-fetch', () => ({ apiFetch: jest.fn() }))
-jest.mock('@/utils/history.utils', () => ({ completeHistoryEntry: jest.fn(async (entry: unknown) => entry) }))
+jest.mock('@/utils/history.utils', () => ({
+    ...jest.requireActual('@/utils/history.utils'),
+    completeHistoryEntry: jest.fn(async (entry: unknown) => entry),
+}))
 jest.mock('@/components/TransactionDetails/transactionTransformer', () => ({ mapTransactionDataForDrawer: jest.fn() }))
 jest.mock('@/components/TransactionDetails/TransactionDetailsReceipt', () => ({
-    TransactionDetailsReceipt: ({ transaction }: { transaction: TransactionDetails }) => {
+    TransactionDetailsReceipt: ({
+        transaction,
+        isLinkLookupPending,
+    }: {
+        transaction: TransactionDetails
+        isLinkLookupPending?: boolean
+    }) => {
         mockReceiptIds.push(transaction.id)
-        return <h1 data-testid="receipt-header">{transaction.id}</h1>
+        return (
+            <h1 data-testid="receipt-header" data-link-lookup-pending={String(!!isLinkLookupPending)}>
+                {transaction.id}
+            </h1>
+        )
     },
 }))
 
@@ -43,7 +56,13 @@ function newClient() {
     return client
 }
 
-function Tree({ client, kind = 'CRYPTO_DEPOSIT' }: { client: QueryClient; kind?: 'CRYPTO_DEPOSIT' | 'OFFRAMP' }) {
+function Tree({
+    client,
+    kind = 'CRYPTO_DEPOSIT',
+}: {
+    client: QueryClient
+    kind?: 'CRYPTO_DEPOSIT' | 'OFFRAMP' | 'SEND_LINK'
+}) {
     return (
         <QueryClientProvider client={client}>
             <OwnerReceiptView entryId={ENTRY_ID} kind={kind} serverDetails={SERVER_DETAILS} />
@@ -134,4 +153,18 @@ describe('owner receipt cached-query hydration', () => {
             expect(apiFetch).not.toHaveBeenCalled()
         }
     )
+
+    // the server cannot know whose device this is, so its HTML never names another one
+    it('a sent link is still being looked up in the server HTML, then settles for an anonymous viewer', async () => {
+        container.innerHTML = renderToString(<Tree client={newClient()} kind="SEND_LINK" />)
+        const header = container.querySelector<HTMLElement>('[data-testid="receipt-header"]')!
+        expect(header.dataset.linkLookupPending).toBe('true')
+
+        const onRecoverableError = jest.fn()
+        await act(async () => {
+            root = hydrateRoot(container, <Tree client={newClient()} kind="SEND_LINK" />, { onRecoverableError })
+        })
+        expect(onRecoverableError).not.toHaveBeenCalled()
+        expect(header.dataset.linkLookupPending).toBe('false')
+    })
 })

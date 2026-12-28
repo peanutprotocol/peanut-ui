@@ -73,9 +73,10 @@ describe('useReceiptActions.cancelSendLink', () => {
         const { result } = renderHook(() => useReceiptActions(tx))
 
         await expect(result.current.cancelSendLink()).resolves.toBe('failed')
+        // the claim may have landed with its response lost, so the receipt is read again
+        expect(mockInvalidateQueries).toHaveBeenCalledTimes(1)
 
         expect(mockToast.error).toHaveBeenCalledWith('toast.cancelLinkFailed')
-        expect(mockInvalidateQueries).not.toHaveBeenCalled()
     })
 
     test('a successful cancel reports cancelled', async () => {

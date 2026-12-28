@@ -112,6 +112,15 @@ describe('resolveCardViewState (exhaustive priority & safety invariants)', () =>
         ).toEqual({ kind: 'active' })
     })
 
+    it('never covers an active card with the $10 funding step', () => {
+        expect(
+            resolveCardViewState(baseInput({ state: 'active', hasActiveCard: true, fundingRequired: true }))
+        ).toEqual({ kind: 'active' })
+        expect(resolveCardViewState(baseInput({ state: 'add-card', fundingRequired: true }))).toEqual({
+            kind: 'funding-required',
+        })
+    })
+
     it('falls back to requires-support when state is active but no active card exists (and celebration is off)', () => {
         expect(resolveCardViewState(baseInput({ state: 'active', hasActiveCard: false }))).toEqual({
             kind: 'requires-support',

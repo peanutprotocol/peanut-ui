@@ -99,7 +99,12 @@ jest.mock('@/hooks/useCurrency', () => ({
     }),
 }))
 jest.mock('@/features/limits/hooks/useLimitsValidation', () => ({
-    useLimitsValidation: () => ({ isBlocking: false, isWarning: false, currency: 'USD' }),
+    useLimitsValidation: () => ({
+        isBlocking: false,
+        isWarning: false,
+        currency: 'USD',
+        validateAmount: () => ({ isBlocking: false }),
+    }),
 }))
 jest.mock('@/features/limits/utils', () => ({
     ...jest.requireActual('@/features/limits/utils'),

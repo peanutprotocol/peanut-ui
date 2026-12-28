@@ -29,6 +29,16 @@ import { type ChargeEntry, type Payment, type TStatus } from '@/services/service
 describe('General Utilities', () => {
     describe('Amount Formatting Utilities', () => {
         describe('formatTokenAmount', () => {
+            // 8.2 * 100 is 819.9999999999999 in binary: a $8.20 request read "$8.19"
+            it.each([
+                ['8.20', '8.2'],
+                ['0.29', '0.29'],
+                ['1.13', '1.13'],
+                ['8.199999', '8.19'],
+            ])('shows %s as %s, without losing a cent', (raw, shown) => {
+                expect(formatTokenAmount(raw, 2)).toBe(shown)
+            })
+
             describe('input mode (forInput: true) - locale-aware handling', () => {
                 // Note: These tests run with the test environment's locale
                 // The actual behavior adapts to user's browser locale at runtime

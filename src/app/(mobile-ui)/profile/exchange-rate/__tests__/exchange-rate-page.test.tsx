@@ -140,6 +140,62 @@ beforeEach(() => {
     mockGetRedirectRoute.mockReturnValue('/add-money')
 })
 
+describe('exchange-rate CTA with a saved bank account (TASK-22294)', () => {
+    const savedAccount = (type: string, extra: Record<string, unknown> = {}) => ({
+        id: `saved-${type}`,
+        type,
+        identifier: 'test-identifier',
+        details: { countryCode: '', countryName: '' },
+        ...extra,
+    })
+    const pressCta = ({ accounts, cur = 'EUR', dir = 'withdraw', funds = 50_000_000n }: any) => {
+        mockQuery.from = ''
+        mockQuery.to = ''
+        mockQuery.cur = cur
+        mockQuery.dir = dir
+        mockUseAuth.mockReturnValue({ user: { residence: { verified: { country: 'DE' } }, accounts } })
+        mockUseWallet.mockReturnValue({ spendableBalance: funds, isFetchingSpendableBalance: false })
+        mockGetRedirectRoute.mockReturnValue('/country-route')
+        renderPage()
+        fireEvent.click(screen.getByTestId('widget-cta'))
+        return mockRouterPush.mock.calls[0][0] as string
+    }
+    const SAVED_LIST = '/withdraw?returnTo=%2Fprofile%2Fexchange-rate'
+    const COUNTRY_ROUTE = '/country-route?returnTo=%2Fprofile%2Fexchange-rate'
+
+    it.each([
+        ['EUR', savedAccount('iban')],
+        ['GBP', savedAccount('gb')],
+        ['USD', savedAccount('us')],
+        ['ARS', savedAccount('manteca', { details: { countryName: 'argentina' } })],
+        ['BRL', savedAccount('manteca', { details: { countryName: 'Brazil' } })],
+    ])('opens the saved accounts when one receives %s', (cur, account) => {
+        expect(pressCta({ cur, accounts: [account] })).toBe(SAVED_LIST)
+        expect(screen.getByTestId('widget-cta')).toHaveTextContent('Withdraw now')
+    })
+
+    it.each([
+        ['there is none', []],
+        ['it receives another currency', [savedAccount('us')]],
+        ['the app switched it off', [savedAccount('iban', { deactivationReason: 'removed_by_support' })]],
+        [
+            "it is someone else's Pix key",
+            [savedAccount('manteca', { isPixRecipient: true, details: { countryName: 'brazil' } })],
+        ],
+        ['it names no country', [savedAccount('manteca')]],
+    ])('keeps the country route when %s', (_, accounts) => {
+        expect(pressCta({ cur: 'EUR', accounts })).toBe(COUNTRY_ROUTE)
+    })
+
+    it('leaves the add-money direction alone', () => {
+        expect(pressCta({ dir: 'add', accounts: [savedAccount('iban')] })).toBe(COUNTRY_ROUTE)
+    })
+
+    it('leaves a user with no balance on the add-money route', () => {
+        expect(pressCta({ funds: 0n, accounts: [savedAccount('iban')] })).toBe(COUNTRY_ROUTE)
+    })
+})
+
 describe('exchange-rate CTA & routing', () => {
     it('waits for spendable balance instead of treating unresolved funds as zero', () => {
         mockUseWallet.mockReturnValue({ balance: 0n, spendableBalance: undefined, isFetchingSpendableBalance: true })
