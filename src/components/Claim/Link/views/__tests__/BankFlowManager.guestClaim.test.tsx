@@ -367,6 +367,7 @@ test('a link that does not cover the fee is refused before anything is created',
     await reachConfirmAndClaim()
     expect(screen.getByTestId('claim-error')).toHaveTextContent('errors.minimumWithdrawal')
     expect(createOfframp).not.toHaveBeenCalled()
+    expect(screen.getByTestId('other-method')).toBeInTheDocument()
 })
 
 test('a signed-in claim signs the claim for its account with the link key', async () => {

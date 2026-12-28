@@ -302,6 +302,8 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
             }
 
             if (usdClaimFee.belowMinimumUsd) {
+                // a link's amount is fixed, so only another method helps
+                setIsAmountRefused(true)
                 setError(
                     tWithdraw('errors.minimumWithdrawal', {
                         amount: formatBankAmount(Number(usdClaimFee.belowMinimumUsd), 'USD'),
