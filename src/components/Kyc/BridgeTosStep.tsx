@@ -99,7 +99,9 @@ export const BridgeTosStep = ({ visible, country, actionKey, onAccepted, onCompl
                     onComplete()
                     return
                 }
-                // only a confirmed missing signature sends the next tap to a new terms page
+                // only a confirmed missing signature sends the next tap to a new terms page, also after the
+                // page reported one: Bridge can still ask for other terms
+                if (outcome === 'not-accepted') setSigned(false)
                 setFailedConfirm(outcome === 'failed' ? source : null)
                 setError(t(outcome === 'failed' ? 'bridgeTos.confirmError' : 'bridgeTos.notAcceptedYet'))
             } catch (error) {
