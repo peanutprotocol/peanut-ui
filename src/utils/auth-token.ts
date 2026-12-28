@@ -21,6 +21,7 @@
 import Cookies from 'js-cookie'
 import { isCapacitor } from './capacitor'
 import { tokenUserId } from './token-user-id'
+import { clearPersistedQueries } from '@/config/queryPersistence'
 import { PEANUT_API_URL } from '@/constants/general.consts'
 import { OPEN_GATED } from '@/constants/app-lock.consts'
 import { getLockState, setLockState } from './app-lock-state'
@@ -476,6 +477,8 @@ export function clearAuthToken(): Promise<void> {
     sessionGen++
     // A session can end without a sign-out (a 401 or 404 on /users/me): its unsaved KYC answers go with it.
     forgetAnswerDraft(tokenUserId(getAuthToken()))
+    // the profile and history saved on the device belong to the session that ends here
+    clearPersistedQueries()
     let nativeClear: Promise<void> = Promise.resolve()
     if (isCapacitor()) {
         nativeToken = null

@@ -308,6 +308,12 @@ describe('auth-token', () => {
                 })
             })
 
+            it('removes the profile saved on the device for a fast cold start', async () => {
+                localStorage.setItem('peanut-query-cache', '{"saved":true}')
+                await auth.clearAuthToken()
+                expect(localStorage.getItem('peanut-query-cache')).toBeNull()
+            })
+
             it('removes any localStorage remnant from older builds', async () => {
                 localStorage.setItem('jwt-token', 'to-clear')
                 await auth.clearAuthToken()
