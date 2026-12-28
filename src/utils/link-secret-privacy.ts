@@ -18,9 +18,11 @@ const ENCODED_SECRET_FRAGMENT = /%(?:25)*23p%(?:25)*3d[^\s"'<>&]*/gi
 const READ_PROOF_QUERY = /([?&]proof=)[^\s"'<>&#]*/gi
 // The same proof inside a percent-encoded URL, such as a `redirect_uri` value.
 const ENCODED_READ_PROOF_QUERY = /(%(?:25)*(?:3f|26)proof%(?:25)*3d)[^\s"'<>&%]+/gi
-// The card checkout page's address (KycGateCardCheckout) opens one person's order. The browser reports the frame's
-// load as a resource span with that address.
-const CLIENT_SECRET_QUERY = /((?:[?&]|%(?:25)*(?:3f|26))clientSecret(?:=|%(?:25)*3d))[^\s"'<>&#%]*/gi
+// The card checkout page's address (KycGateCardFrame) opens one person's order. The browser reports the frame's load
+// as a resource span with that address. The value can hold percent escapes, so it runs to the next raw separator.
+const CLIENT_SECRET_QUERY = /([?&]clientSecret=)[^\s"'<>&#]*/gi
+// Inside an encoded URL its end cannot be told from its own escapes, so the rest of that URL goes too.
+const ENCODED_CLIENT_SECRET_QUERY = /(%(?:25)*(?:3f|26)clientSecret%(?:25)*3d)[^\s"'<>&#]*/gi
 // Properties that hold a URL: `$current_url`, `$referrer`, `$initial_current_url`,
 // `$session_entry_url`, `href`, `navigationURL`, ... A fragment there is never
 // analytics data, and a fragment we do not know about may be a secret too.
@@ -38,6 +40,7 @@ export function stripLinkSecrets(value: string): string {
         .replace(READ_PROOF_QUERY, '$1redacted')
         .replace(ENCODED_READ_PROOF_QUERY, '$1redacted')
         .replace(CLIENT_SECRET_QUERY, '$1redacted')
+        .replace(ENCODED_CLIENT_SECRET_QUERY, '$1redacted')
 }
 
 /** A URL without its fragment and without any encoded send-link secret in its query. */

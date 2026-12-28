@@ -86,7 +86,7 @@ export function KycGateScreen({
             scene="asking"
             state={`${mode}-${partly ? 'partly' : 'start'}`}
             title={partly ? t('deposit.titleMore', { left }) : t(`${mode}.title`, { amount })}
-            body={t(`${mode}.body`)}
+            body={card ? t('card.body') : t(`${mode}.body`)}
             line={card ? t('card.line') : t(`${mode}.line`)}
             primary={card ? { label: t('card.cta'), onClick: payByCard, testId: 'kyc-gate-pay-by-card' } : byDefault}
             secondary={card ? { ...byDefault, label: t('card.useCrypto') } : undefined}

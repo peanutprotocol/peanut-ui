@@ -1599,10 +1599,9 @@
             },
             "card": {
                 "cta": "Pagar com cartão",
-                "line": "O provedor do cartão pede dados pessoais e o número de um documento, em geral sem foto.",
+                "line": "Se pagar com cartão, a empresa de pagamentos pede dados pessoais e o número de um documento, em geral sem foto.",
                 "useCrypto": "Adicionar cripto",
-                "title": "Adicionar {amount} com cartão",
-                "terms": "O cartão é cobrado em {amount} e {usdc} USDC entram no seu saldo. O dinheiro continua sendo seu. {provider} processa o pagamento e pede dados pessoais e o número de um documento, em geral sem foto.",
+                "terms": "Você paga {amount} e recebe {usdc} USDC. {provider} processa o pagamento.",
                 "opening": "Abrindo o pagamento com cartão",
                 "open": "Continuar para o pagamento",
                 "declined": "O cartão foi recusado. Tente outro cartão.",
@@ -1614,8 +1613,11 @@
                 "unavailable": "O pagamento com cartão não está disponível no momento.",
                 "loadFailed": "Não foi possível carregar o pagamento com cartão.",
                 "retry": "Tentar de novo",
-                "arrivingSlow": "Está demorando mais que o normal. Fale com o suporte se o dinheiro não estiver no saldo hoje.",
-                "unknown": "Ainda não conseguimos confirmar este pagamento. Fale com o suporte antes de pagar de novo."
+                "unknown": "Ainda não conseguimos confirmar este pagamento. Fale com o suporte antes de pagar de novo.",
+                "body": "O dinheiro continua sendo seu. Depois vem a verificação de identidade.",
+                "slow": "Está demorando mais que o normal. Fale com o suporte se o dinheiro não estiver no saldo hoje.",
+                "frameSlow": "A página de pagamento está demorando para carregar.",
+                "supportMessage": "Meu pagamento de {amount} com cartão não está no meu saldo."
             },
             "notNow": "Agora não"
         },

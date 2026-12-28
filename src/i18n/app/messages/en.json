@@ -1599,10 +1599,9 @@
             },
             "card": {
                 "cta": "Pay by card",
-                "line": "The card provider asks for personal details and an ID number, usually no ID photo.",
+                "line": "If you pay by card, the payment company asks for personal details and an ID number, usually no photo.",
                 "useCrypto": "Add crypto",
-                "title": "Add {amount} by card",
-                "terms": "The card is charged {amount} and {usdc} USDC goes into your balance. It stays yours. {provider} takes the payment and asks for personal details and an ID number, usually no ID photo.",
+                "terms": "You pay {amount} and get {usdc} USDC. {provider} takes the payment.",
                 "opening": "Opening card payment",
                 "open": "Continue to payment",
                 "declined": "The card was declined. Try another card.",
@@ -1614,8 +1613,11 @@
                 "unavailable": "Card payment isn’t available right now.",
                 "loadFailed": "Couldn’t load card payment.",
                 "retry": "Try again",
-                "arrivingSlow": "This is taking longer than usual. Contact support if the money isn’t in your balance today.",
-                "unknown": "We can’t confirm this payment yet. Contact support before paying again."
+                "unknown": "We can’t confirm this payment yet. Contact support before paying again.",
+                "body": "The money stays yours. The ID check comes next.",
+                "slow": "This is taking longer than usual. Contact support if the money isn’t in your balance today.",
+                "frameSlow": "The payment page is taking long to load.",
+                "supportMessage": "My card payment of {amount} isn’t in my balance."
             },
             "notNow": "Not now"
         },

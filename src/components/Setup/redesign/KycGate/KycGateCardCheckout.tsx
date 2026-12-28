@@ -8,12 +8,14 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import NavHeader from '@/components/Global/NavHeader'
 import ProcessingScreen from '@/components/Global/ProcessingScreen'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
+import { useModalsContext } from '@/context/ModalsContext'
 import type { KycGate } from '@/features/paperwork-verification/kycGate'
 import { isAndroidNativeBridge, openExternalUrl } from '@/utils/capacitor'
+import { KycGateCardFrame } from './KycGateCardFrame'
 import { useKycGateCardOrder } from './useKycGateCardOrder'
 
-/** After this long without the money in the account, the arriving screen offers a way on. */
-const ARRIVING_SLOW_MS = 60_000
+/** After this long in one wait, the screen offers support and Home. */
+const WAIT_SLOW_MS = 60_000
 
 /**
  * The gate's $10 by card: the provider's checkout page in a frame, and what became of the payment around it. Leaving
@@ -22,32 +24,38 @@ const ARRIVING_SLOW_MS = 60_000
  */
 export function KycGateCardCheckout({
     gate,
+    chosen,
     onBack,
     onUseCrypto,
     onArriving,
     onExit,
 }: {
     gate: KycGate
+    /** they tapped Pay by card; false on a direct link, which only resumes an order they already have */
+    chosen: boolean
+    /** back to the gate, also when a direct link finds no order */
     onBack: () => void
     /** back to the gate with the crypto drawer open */
     onUseCrypto: () => void
     /** refreshes /users/me, which opens "Account unlocked" once the money is booked */
-    onArriving: () => void
+    onArriving: () => Promise<unknown>
     /** Home, for a payment that needs time or support */
     onExit: () => void
 }) {
     const t = useTranslations('setupRedesign.kycGate.card')
     const tCommon = useTranslations('common')
-    const { view, retry } = useKycGateCardOrder(onArriving)
+    const { openSupportWithMessage } = useModalsContext()
+    const { view, retry } = useKycGateCardOrder({ chosen, onNoOrder: onBack, onArriving })
     const [inBrowser] = useState(isAndroidNativeBridge)
     const amount = `${gate.requiredUsd} USD`
     const [slow, setSlow] = useState(false)
-    const arriving = view.phase === 'arriving'
+    const waitingFor = view.phase === 'arriving' || view.phase === 'processing' ? view.phase : null
     useEffect(() => {
-        if (!arriving) return
-        const timer = setTimeout(() => setSlow(true), ARRIVING_SLOW_MS)
+        setSlow(false)
+        if (!waitingFor) return
+        const timer = setTimeout(() => setSlow(true), WAIT_SLOW_MS)
         return () => clearTimeout(timer)
-    }, [arriving])
+    }, [waitingFor])
 
     const leave = () => {
         if (view.phase === 'checkout') posthog.capture(ANALYTICS_EVENTS.KYC_GATE_CARD_STATE, { state: 'abandoned' })
@@ -60,34 +68,47 @@ export function KycGateCardCheckout({
         </Button>
     )
 
-    const goHome = (
-        <Button variant="primary" className="w-full" onClick={onExit} data-testid="kyc-gate-card-home">
-            {tCommon('goToHome')}
-        </Button>
+    // a person who may have paid: support first, then Home. Never crypto, which would be a second payment
+    const supportOrHome = (
+        <>
+            <Button
+                variant="primary"
+                className="w-full"
+                onClick={() => openSupportWithMessage(t('supportMessage', { amount }))}
+                data-testid="kyc-gate-card-support"
+            >
+                {tCommon('contactSupport')}
+            </Button>
+            <Button variant="secondary" className="w-full" onClick={onExit} data-testid="kyc-gate-card-home">
+                {tCommon('goToHome')}
+            </Button>
+        </>
     )
 
     return (
         <div
-            className="flex min-h-dvh flex-col gap-4 bg-background-page px-4 pt-4 pb-6"
+            className="flex min-h-dvh flex-col gap-3 bg-background-page px-4 pt-4 pb-4"
             data-testid="kyc-gate-card"
             data-state={view.phase}
         >
-            <NavHeader title={t('title', { amount })} onPrev={leave} />
+            <NavHeader title={t('cta')} onPrev={leave} />
             {view.phase === 'opening' && <ProcessingScreen title={t('opening')} />}
             {view.phase === 'processing' && (
                 <ProcessingScreen title={t('processingTitle')} description={t('processingBody')} />
             )}
-            {arriving && <ProcessingScreen title={t('arrivingTitle')} description={t('arrivingBody', { amount })} />}
-            {arriving && slow && (
+            {view.phase === 'arriving' && (
+                <ProcessingScreen title={t('arrivingTitle')} description={t('arrivingBody', { amount })} />
+            )}
+            {waitingFor && slow && (
                 <>
-                    <Callout priority="info">{t('arrivingSlow')}</Callout>
-                    {goHome}
+                    <Callout priority="info">{t('slow')}</Callout>
+                    {supportOrHome}
                 </>
             )}
             {view.phase === 'unknown' && (
                 <>
                     <Callout priority="attention">{t('unknown')}</Callout>
-                    {goHome}
+                    {supportOrHome}
                 </>
             )}
             {view.phase === 'loadFailed' && (
@@ -112,10 +133,13 @@ export function KycGateCardCheckout({
             )}
             {view.phase === 'checkout' && (
                 <>
-                    {view.declined && <Callout priority="error">{t('declined')}</Callout>}
-                    <p className="text-body-s text-foreground-secondary">
-                        {t('terms', { amount, usdc: gate.requiredUsd, provider: view.provider })}
-                    </p>
+                    {view.declined ? (
+                        <Callout priority="error">{t('declined')}</Callout>
+                    ) : (
+                        <p className="text-body-s text-foreground-secondary">
+                            {t('terms', { amount, usdc: gate.requiredUsd, provider: view.provider })}
+                        </p>
+                    )}
                     {inBrowser ? (
                         <Button
                             variant="primary"
@@ -126,17 +150,7 @@ export function KycGateCardCheckout({
                             {t('open')}
                         </Button>
                     ) : (
-                        <iframe
-                            key={view.checkoutUrl}
-                            src={view.checkoutUrl}
-                            title={t('title', { amount })}
-                            // camera: Crossmint can ask any buyer for an ID photo in this page, and its docs ask the host
-                            // to allow the camera; the browser still asks the person first
-                            allow="payment *; camera *"
-                            // no-capture: the address holds the link that pays this order, and replays record it
-                            className="ph-no-capture min-h-0 w-full flex-1 border-0"
-                            data-testid="kyc-gate-card-frame"
-                        />
+                        <KycGateCardFrame src={view.checkoutUrl} onUseCrypto={onUseCrypto} />
                     )}
                 </>
             )}

@@ -34,16 +34,28 @@ jest.mock('@/components/Global/NavHeader', () => ({
     ),
 }))
 
+const mockSupport = jest.fn()
+jest.mock('@/context/ModalsContext', () => ({
+    useModalsContext: () => ({ openSupportWithMessage: mockSupport }),
+    useModalsContextOptional: () => null,
+}))
+
 const URL_ = 'https://www.crossmint.com/sdk/checkout?orderId=order-1'
 const ORDER: CardOrder = { provider: 'Crossmint', progress: 'waiting', checkoutUrl: URL_ }
-const handlers = { onBack: jest.fn(), onUseCrypto: jest.fn(), onArriving: jest.fn(), onExit: jest.fn() }
+const handlers = {
+    onBack: jest.fn(),
+    onUseCrypto: jest.fn(),
+    onArriving: jest.fn<Promise<unknown>, []>(),
+    onExit: jest.fn(),
+}
 
-function show() {
+function show(chosen = true) {
     const client = new QueryClient()
     return render(
         <QueryClientProvider client={client}>
             <NextIntlClientProvider locale="en" messages={enMessages}>
                 <KycGateCardCheckout
+                    chosen={chosen}
                     gate={{ required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0, cardOffered: true }}
                     {...handlers}
                 />
@@ -60,6 +72,7 @@ beforeEach(() => {
     mockAndroid = false
     mockOpen.mockResolvedValue(ORDER)
     mockRead.mockResolvedValue('waiting')
+    handlers.onArriving.mockResolvedValue(null)
 })
 afterEach(() => jest.useRealTimers())
 
@@ -75,6 +88,11 @@ test.each<[string, Parameters<typeof cardOrderView>, string]>([
     ['the quote ran out', [ORDER, false, 'expired'], 'checkout'],
     ['paid', [ORDER, false, 'processing'], 'processing'],
     ['reopened while paid, then declined', [{ ...ORDER, progress: 'processing' }, false, 'declined'], 'checkout'],
+    [
+        'paid while it was renewed: no page, and an old read',
+        [{ provider: 'Crossmint', progress: 'delivered' }, false, 'expired'],
+        'arriving',
+    ],
     ['ended without a word', [ORDER, false, 'unknown'], 'unknown'],
     ['delivered', [ORDER, false, 'delivered'], 'arriving'],
     ['refunded', [ORDER, false, 'failed'], 'failed'],
@@ -89,7 +107,7 @@ test('shows the checkout and what is charged, then follows the payment until the
     expect(frame).toHaveAttribute('src', URL_)
     expect(frame).toHaveClass('ph-no-capture')
     const text = document.body.textContent ?? ''
-    expect(text).toContain('The card is charged 10 USD and 10 USDC goes into your balance. It stays yours.')
+    expect(text).toContain('You pay 10 USD and get 10 USDC. Crossmint takes the payment.')
     expect(text).not.toMatch(/\bfee|no verification|\$/i)
 
     mockRead.mockResolvedValue('processing')
@@ -123,7 +141,7 @@ test('a decline keeps the checkout open, and one failed read changes nothing', a
 test('leaving before paying goes back and is counted as abandoned', async () => {
     show()
     await screen.findByTestId('kyc-gate-card-frame')
-    fireEvent.click(screen.getByText('back: Add 10 USD by card'))
+    fireEvent.click(screen.getByText('back: Pay by card'))
     expect(handlers.onBack).toHaveBeenCalledTimes(1)
     expect(posthog.capture).toHaveBeenCalledWith('kyc_gate_card_state', { state: 'abandoned' })
 })
@@ -159,7 +177,6 @@ test('the same page stays through a bank question and an expired quote', async (
     const frame = await screen.findByTestId('kyc-gate-card-frame')
     mockRead.mockResolvedValue('expired')
     await tick()
-    // renewed once, however often the old answer comes back
     await tick()
     expect(mockOpen).toHaveBeenCalledTimes(2)
     mockRead.mockResolvedValue('paying')
@@ -176,23 +193,89 @@ test('an expired quote that cannot be renewed ends in crypto', async () => {
     await waitFor(() => expect(phase()).toBe('unavailable'))
 })
 
-test('money that takes long offers a way on, and says nothing of a refund', async () => {
-    mockRead.mockResolvedValue('delivered')
+test.each([
+    ['delivered', 'Payment complete'],
+    ['processing', 'Processing payment'],
+] as const)('%s for a minute: support first, then Home, never crypto', async (progress, title) => {
+    mockRead.mockResolvedValue(progress)
     show()
-    await screen.findByText('Payment complete')
+    await screen.findByText(title)
     expect(screen.queryByTestId('kyc-gate-card-home')).not.toBeInTheDocument()
     await tick(61_000)
+    fireEvent.click(screen.getByTestId('kyc-gate-card-support'))
+    expect(mockSupport).toHaveBeenCalledWith('My card payment of 10 USD isn’t in my balance.')
     fireEvent.click(screen.getByTestId('kyc-gate-card-home'))
     expect(handlers.onExit).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('kyc-gate-card-use-crypto')).not.toBeInTheDocument()
 })
 
 test('an unknown end asks for support, promises no refund and is still read', async () => {
     mockRead.mockResolvedValue('unknown')
     show()
     expect(await screen.findByText(/We can’t confirm this payment yet/)).toBeInTheDocument()
+    expect(screen.getByTestId('kyc-gate-card-support')).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/goes back to the card/)
     expect(screen.queryByTestId('kyc-gate-card-use-crypto')).not.toBeInTheDocument()
     mockRead.mockResolvedValue('delivered')
     await tick()
     await waitFor(() => expect(phase()).toBe('arriving'))
+})
+
+test('a renewal that failed is tried again while the quote stays expired', async () => {
+    show()
+    const frame = await screen.findByTestId('kyc-gate-card-frame')
+    mockOpen.mockRejectedValueOnce(new Error('503'))
+    mockRead.mockResolvedValue('expired')
+    await tick()
+    await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(2))
+    await tick(20_000)
+    await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(3))
+    expect(screen.getByTestId('kyc-gate-card-frame')).toBe(frame)
+})
+
+test('an account read slower than the poll is waited for, not started again', async () => {
+    let finish = (_value: unknown) => {}
+    handlers.onArriving.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)))
+    mockRead.mockResolvedValue('delivered')
+    show()
+    await screen.findByText('Payment complete')
+    await tick(20_000)
+    expect(handlers.onArriving).toHaveBeenCalledTimes(1)
+    await act(async () => finish(null))
+    await tick()
+    expect(handlers.onArriving).toHaveBeenCalledTimes(2)
+})
+
+describe('a direct link', () => {
+    test('opens no order for a person who has none', async () => {
+        mockRead.mockResolvedValue(null)
+        show(false)
+        await waitFor(() => expect(handlers.onBack).toHaveBeenCalledTimes(1))
+        expect(mockOpen).not.toHaveBeenCalled()
+    })
+    test('resumes the order a person has', async () => {
+        show(false)
+        expect(await screen.findByTestId('kyc-gate-card-frame')).toHaveAttribute('src', URL_)
+        expect(handlers.onBack).not.toHaveBeenCalled()
+    })
+    test('a lookup that fails can be tried again, and still opens nothing', async () => {
+        mockRead.mockRejectedValueOnce(new Error('503'))
+        show(false)
+        const retry = await screen.findByText('Try again')
+        expect(mockOpen).not.toHaveBeenCalled()
+        fireEvent.click(retry)
+        expect(await screen.findByTestId('kyc-gate-card-frame')).toBeInTheDocument()
+    })
+})
+
+test('the page loads under a loader, and one that never loads leaves two ways on', async () => {
+    show()
+    await screen.findByTestId('kyc-gate-card-frame')
+    await tick(21_000)
+    fireEvent.click(screen.getByText('Add crypto'))
+    expect(handlers.onUseCrypto).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByText('Try again'))
+    expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
+    fireEvent.load(screen.getByTestId('kyc-gate-card-frame'))
+    expect(screen.queryByTestId('kyc-gate-card-loading')).not.toBeInTheDocument()
 })

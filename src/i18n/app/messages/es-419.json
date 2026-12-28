@@ -1599,10 +1599,9 @@
             },
             "card": {
                 "cta": "Pagar con tarjeta",
-                "line": "El proveedor de la tarjeta pide datos personales y un número de documento, por lo general sin foto.",
+                "line": "Si pagas con tarjeta, la empresa de pagos pide datos personales y un número de documento, por lo general sin foto.",
                 "useCrypto": "Agregar cripto",
-                "title": "Agregar {amount} con tarjeta",
-                "terms": "Se cobran {amount} a la tarjeta y {usdc} USDC se suman a tu saldo. El dinero sigue siendo tuyo. {provider} procesa el pago y pide datos personales y un número de documento, por lo general sin foto.",
+                "terms": "Pagas {amount} y recibes {usdc} USDC. {provider} procesa el pago.",
                 "opening": "Abriendo el pago con tarjeta",
                 "open": "Continuar al pago",
                 "declined": "La tarjeta fue rechazada. Prueba con otra tarjeta.",
@@ -1614,8 +1613,11 @@
                 "unavailable": "El pago con tarjeta no está disponible en este momento.",
                 "loadFailed": "No se pudo cargar el pago con tarjeta.",
                 "retry": "Intentar de nuevo",
-                "arrivingSlow": "Está tardando más de lo normal. Contacta a soporte si el dinero no está hoy en tu saldo.",
-                "unknown": "Todavía no podemos confirmar este pago. Contacta a soporte antes de volver a pagar."
+                "unknown": "Todavía no podemos confirmar este pago. Contacta a soporte antes de volver a pagar.",
+                "body": "El dinero sigue siendo tuyo. Después viene la verificación de identidad.",
+                "slow": "Está tardando más de lo normal. Contacta a soporte si el dinero no está hoy en tu saldo.",
+                "frameSlow": "La página de pago tarda en cargar.",
+                "supportMessage": "Mi pago de {amount} con tarjeta no está en mi saldo."
             },
             "notNow": "Ahora no"
         },

@@ -264,12 +264,18 @@ describe('Sentry', () => {
     it('removes the card checkout secret from the resource span of the frame', () => {
         const checkout = (secret: string) =>
             `https://www.crossmint.com/sdk/2024-03-05/embedded-checkout?orderId=o-1&clientSecret=${secret}&apiKey=ck_1`
-        const url = checkout('_removeOnlyMe.0123')
+        // as URLSearchParams writes a secret with a slash, a plus and an equals sign
+        const url = checkout(encodeURIComponent('/first+removeOnlyMe='))
         const transaction = {
             type: 'transaction' as const,
             transaction: '/verify',
             request: { url: 'https://peanut.me/verify?gate=card' },
-            breadcrumbs: [{ category: 'navigation', data: { to: encodeURIComponent(url) } }],
+            breadcrumbs: [
+                {
+                    category: 'navigation',
+                    data: { to: encodeURIComponent(url), from: encodeURIComponent(encodeURIComponent(url)) },
+                },
+            ],
             spans: [{ op: 'resource.iframe', description: url, data: { 'http.url': url } }],
         }
         const result = beforeSendRouteAwareTransaction(transaction) as typeof transaction
