@@ -42,6 +42,7 @@ describe('HelpLanding owner links', () => {
                         description: 'Passkey help',
                         category: 'Security',
                         lang: 'es-419',
+                        searchText: '',
                     },
                     {
                         slug: 'mercadopago-qr',
@@ -50,6 +51,7 @@ describe('HelpLanding owner links', () => {
                         description: 'QR help',
                         category: 'Payments',
                         lang: 'es-ar',
+                        searchText: '',
                     },
                 ]}
                 categories={['Security', 'Payments']}

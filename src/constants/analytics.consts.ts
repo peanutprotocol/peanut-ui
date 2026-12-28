@@ -20,6 +20,7 @@ export const ANALYTICS_EVENTS = {
     SIGNUP_RESIDENCE_NOTIFY_SUBMITTED: 'signup_residence_notify_submitted',
     RESIDENCE_CHANGED: 'residence_changed',
     HOME_VIEWED: 'home_viewed',
+    WRAPPED_ACTION: 'wrapped_action',
     HOME_CHECKLIST_VIEWED: 'home_checklist_viewed',
     HOME_CHECKLIST_ITEM_CLICKED: 'home_checklist_item_clicked',
     HOME_BLOCKED_CARD_HIDDEN: 'home_blocked_card_hidden',
@@ -178,6 +179,7 @@ export const ANALYTICS_EVENTS = {
     DEPOSIT_ACCOUNT_CLAIM_STARTED: 'deposit_account_claim_started',
     DEPOSIT_ACCOUNT_CLAIM_FAILED: 'deposit_account_claim_failed',
     DEPOSIT_ACCOUNT_DETAILS_VIEWED: 'deposit_account_details_viewed',
+    DEPOSIT_ACCOUNT_IBAN_COPIED: 'deposit_account_iban_copied',
     DEPOSIT_ACCOUNT_SHARED: 'deposit_account_shared',
     DEPOSIT_ACCOUNT_GATE_BLOCKED: 'deposit_account_gate_blocked',
     // The address step (TASK-24662): `corridor`, and `state` (required | rejected | in_review) on the

@@ -51,6 +51,17 @@ export const Tooltip = ({
         setIsMounted(true)
     }, [])
 
+    // a tap elsewhere closes it: on touch a plain trigger is never focused, so no blur comes
+    useEffect(() => {
+        if (!visible) return
+        const closeOnPressOutside = (event: PointerEvent) => {
+            if (!triggerRef.current?.contains(event.target as Node)) setVisible(false)
+        }
+        // capture: a trigger that stops propagation must still close this one
+        document.addEventListener('pointerdown', closeOnPressOutside, true)
+        return () => document.removeEventListener('pointerdown', closeOnPressOutside, true)
+    }, [visible])
+
     useEffect(() => {
         if (visible) {
             setDynamicPosition(position)
