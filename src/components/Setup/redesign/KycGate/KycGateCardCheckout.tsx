@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl'
 import posthog from 'posthog-js'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import NavHeader from '@/components/Global/NavHeader'
 import ProcessingScreen from '@/components/Global/ProcessingScreen'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
@@ -79,9 +80,9 @@ export function KycGateCardCheckout({
             >
                 {tCommon('contactSupport')}
             </Button>
-            <Button variant="secondary" className="w-full" onClick={onExit} data-testid="kyc-gate-card-home">
+            <LinkButton onClick={onExit} className="self-center" data-testid="kyc-gate-card-home">
                 {tCommon('goToHome')}
-            </Button>
+            </LinkButton>
         </>
     )
 
@@ -150,7 +151,12 @@ export function KycGateCardCheckout({
                             {t('open')}
                         </Button>
                     ) : (
-                        <KycGateCardFrame src={view.checkoutUrl} onUseCrypto={onUseCrypto} />
+                        <KycGateCardFrame
+                            key={view.checkoutUrl}
+                            src={view.checkoutUrl}
+                            onUseCrypto={onUseCrypto}
+                            support={view.charging ? supportOrHome : null}
+                        />
                     )}
                 </>
             )}

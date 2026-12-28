@@ -58,7 +58,13 @@ const CASES: Record<string, { about: string; gate: KycGate; balance: string }> =
 const CARD_ORDER = '/users/kyc-gate/card-order'
 const cardGate: KycGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0, cardOffered: true }
 
-/** The $10 by card. The frame is empty: a fixture never loads the provider's page. */
+/**
+ * Stands in for the provider's page, which a fixture never loads. A page of our own, because about:blank reports its
+ * load while React inserts the frame and hears no events, and a data: page breaks scripts that read session storage.
+ */
+const EMPTY_PAGE = '/dev/empty-checkout.html'
+
+/** The $10 by card. */
 const cardFixture = (progress: CardOrderProgress, about: string): Fixture => ({
     ...BASE,
     route: '/verify?gate=card',
@@ -71,7 +77,7 @@ const cardFixture = (progress: CardOrderProgress, about: string): Fixture => ({
             ...(BASE.responses?.['GET /users/me'] as Record<string, unknown>),
             kycDepositGate: cardGate,
         },
-        [`POST ${CARD_ORDER}`]: { provider: 'Crossmint', progress, checkoutUrl: 'about:blank' },
+        [`POST ${CARD_ORDER}`]: { provider: 'Crossmint', progress, checkoutUrl: EMPTY_PAGE },
         [`GET ${CARD_ORDER}`]: { progress },
     },
 })

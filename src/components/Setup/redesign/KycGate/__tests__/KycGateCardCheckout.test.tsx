@@ -76,27 +76,34 @@ beforeEach(() => {
 })
 afterEach(() => jest.useRealTimers())
 
+const PAGE = { provider: 'Crossmint', checkoutUrl: URL_ }
+const NO_PAGE: CardOrder = { provider: 'Crossmint', progress: 'expired' }
 test.each<[string, Parameters<typeof cardOrderView>, string]>([
-    ['nothing yet', [undefined, false, undefined], 'opening'],
-    ['the open call failed', [undefined, true, undefined], 'loadFailed'],
-    ['the API refused', [null, false, undefined], 'unavailable'],
-    ['the order lost its offer', [ORDER, false, null], 'unavailable'],
-    ['an open order without its page', [{ ...ORDER, checkoutUrl: undefined }, false, undefined], 'unavailable'],
-    ['open', [ORDER, false, undefined], 'checkout'],
-    ['declined', [ORDER, false, 'declined'], 'checkout'],
-    ['the card is being charged: the bank may ask in the page', [ORDER, false, 'paying'], 'checkout'],
-    ['the quote ran out', [ORDER, false, 'expired'], 'checkout'],
-    ['paid', [ORDER, false, 'processing'], 'processing'],
-    ['reopened while paid, then declined', [{ ...ORDER, progress: 'processing' }, false, 'declined'], 'checkout'],
+    ['nothing yet', [undefined, false, undefined, null], 'opening'],
+    ['the first call failed', [undefined, true, undefined, null], 'loadFailed'],
+    ['the API refused', [null, false, undefined, null], 'unavailable'],
+    ['the order lost its offer', [ORDER, false, null, PAGE], 'unavailable'],
+    ['open', [ORDER, false, undefined, PAGE], 'checkout'],
+    ['declined', [ORDER, false, 'declined', PAGE], 'checkout'],
+    ['the quote ran out', [ORDER, false, 'expired', PAGE], 'checkout'],
+    ['another tab renews it, and this one has its page', [NO_PAGE, false, 'expired', PAGE], 'checkout'],
+    ['another tab renews it, and this one has no page', [NO_PAGE, false, 'expired', null], 'opening'],
+    ['renewed elsewhere, the page is still to come', [NO_PAGE, false, 'waiting', null], 'opening'],
+    ['the bank may ask in the page', [ORDER, false, 'paying', PAGE], 'checkout'],
+    ['the bank asks while a renewal is refused', [null, false, 'paying', PAGE], 'checkout'],
+    ['charging with no page to show', [null, false, 'paying', null], 'processing'],
+    ['charging and the page could not be fetched', [undefined, true, 'paying', null], 'processing'],
+    ['paid', [ORDER, false, 'processing', PAGE], 'processing'],
+    ['reopened while paid, then declined', [{ ...ORDER, progress: 'processing' }, false, 'declined', PAGE], 'checkout'],
+    ['paid, and the offer is gone', [null, false, 'processing', null], 'processing'],
+    ['delivered, and the offer is gone', [null, false, 'delivered', null], 'arriving'],
     [
-        'paid while it was renewed: no page, and an old read',
-        [{ provider: 'Crossmint', progress: 'delivered' }, false, 'expired'],
+        'delivered during a renewal, with an old read',
+        [{ ...NO_PAGE, progress: 'delivered' }, false, 'expired', PAGE],
         'arriving',
     ],
-    ['ended without a word', [ORDER, false, 'unknown'], 'unknown'],
-    ['delivered', [ORDER, false, 'delivered'], 'arriving'],
-    ['refunded', [ORDER, false, 'failed'], 'failed'],
-    ['the latest read wins over the opened order', [{ ...ORDER, progress: 'declined' }, false, 'waiting'], 'checkout'],
+    ['ended without a word', [ORDER, false, 'unknown', PAGE], 'unknown'],
+    ['refunded', [ORDER, false, 'failed', PAGE], 'failed'],
 ])('view: %s', (_name, args, expected) => {
     expect(cardOrderView(...args).phase).toBe(expected)
 })
@@ -247,6 +254,35 @@ test('an account read slower than the poll is waited for, not started again', as
 })
 
 describe('a direct link', () => {
+    test.each([
+        ['processing', 'processing'],
+        ['unknown', 'unknown'],
+        ['delivered', 'arriving'],
+        ['failed', 'failed'],
+    ] as const)('%s shows from the read alone, also when the card is no longer offered', async (progress, expected) => {
+        mockOpen.mockResolvedValue(null)
+        mockRead.mockResolvedValue(progress)
+        show(false)
+        await waitFor(() => expect(phase()).toBe(expected))
+        await tick()
+        expect(phase()).toBe(expected)
+        expect(mockOpen).not.toHaveBeenCalled()
+        // still moving: read again. Ended: not
+        const moving = progress === 'processing' || progress === 'unknown'
+        expect(mockRead.mock.calls.length > 1).toBe(moving)
+    })
+    test('a payment under way goes on without its page when the API gives none', async () => {
+        mockOpen.mockResolvedValue(null)
+        mockRead.mockResolvedValue('paying')
+        show(false)
+        await waitFor(() => expect(mockOpen).toHaveBeenCalled())
+        await tick()
+        expect(phase()).toBe('processing')
+        expect(screen.queryByTestId('kyc-gate-card-use-crypto')).not.toBeInTheDocument()
+        mockRead.mockResolvedValue('delivered')
+        await tick()
+        await waitFor(() => expect(phase()).toBe('arriving'))
+    })
     test('opens no order for a person who has none', async () => {
         mockRead.mockResolvedValue(null)
         show(false)
@@ -278,4 +314,17 @@ test('the page loads under a loader, and one that never loads leaves two ways on
     expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
     fireEvent.load(screen.getByTestId('kyc-gate-card-frame'))
     expect(screen.queryByTestId('kyc-gate-card-loading')).not.toBeInTheDocument()
+})
+
+test('while the card is charged, a page that does not load offers support, never crypto or a reload', async () => {
+    mockOpen.mockResolvedValue({ ...ORDER, progress: 'paying' })
+    mockRead.mockResolvedValue('paying')
+    show(false)
+    const frame = await screen.findByTestId('kyc-gate-card-frame')
+    await tick(21_000)
+    fireEvent.click(screen.getByTestId('kyc-gate-card-support'))
+    expect(mockSupport).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
+    expect(screen.queryByText('Try again')).not.toBeInTheDocument()
+    expect(screen.getByTestId('kyc-gate-card-frame')).toBe(frame)
 })

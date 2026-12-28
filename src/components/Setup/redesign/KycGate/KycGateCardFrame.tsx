@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
@@ -9,21 +9,36 @@ import ProcessingScreen from '@/components/Global/ProcessingScreen'
 /** After this long without the provider's page, the person gets a way on. */
 const FRAME_SLOW_MS = 20_000
 
-/** The provider's checkout page, under a loader until it has loaded. */
-export function KycGateCardFrame({ src, onUseCrypto }: { src: string; onUseCrypto: () => void }) {
+/**
+ * The provider's checkout page, under a loader until it has loaded. `support` replaces the ways on while the card is
+ * being charged: a reload would drop the bank's question, and crypto would be a second payment. One `src` per mount.
+ */
+export function KycGateCardFrame({
+    src,
+    onUseCrypto,
+    support,
+}: {
+    src: string
+    onUseCrypto: () => void
+    support: ReactNode | null
+}) {
     const t = useTranslations('setupRedesign.kycGate.card')
     const [attempt, setAttempt] = useState(0)
     const [state, setState] = useState<'loading' | 'slow' | 'loaded'>('loading')
     useEffect(() => {
-        setState('loading')
         const timer = setTimeout(() => setState((now) => (now === 'loading' ? 'slow' : now)), FRAME_SLOW_MS)
         return () => clearTimeout(timer)
-    }, [src, attempt])
+    }, [attempt])
+    // set here and not in the effect: a page can load before the effect runs, and would then stay under the loader
+    const reload = () => {
+        setState('loading')
+        setAttempt((n) => n + 1)
+    }
 
     return (
         <div className="relative flex min-h-0 flex-1 flex-col">
             <iframe
-                key={`${attempt}-${src}`}
+                key={attempt}
                 src={src}
                 title={t('cta')}
                 onLoad={() => setState('loaded')}
@@ -43,12 +58,16 @@ export function KycGateCardFrame({ src, onUseCrypto }: { src: string; onUseCrypt
                     {state === 'slow' && (
                         <>
                             <Callout priority="attention">{t('frameSlow')}</Callout>
-                            <Button variant="primary" className="w-full" onClick={() => setAttempt((n) => n + 1)}>
-                                {t('retry')}
-                            </Button>
-                            <Button variant="secondary" className="w-full" onClick={onUseCrypto}>
-                                {t('useCrypto')}
-                            </Button>
+                            {support ?? (
+                                <>
+                                    <Button variant="primary" className="w-full" onClick={reload}>
+                                        {t('retry')}
+                                    </Button>
+                                    <Button variant="secondary" className="w-full" onClick={onUseCrypto}>
+                                        {t('useCrypto')}
+                                    </Button>
+                                </>
+                            )}
                         </>
                     )}
                 </div>
