@@ -330,8 +330,17 @@ function ErrorView({
 // ============================================================================
 
 export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen = true, hidePix }: QRScannerProps) {
-    const { error, isPermissionDenied, isScanning, isCameraReady, videoRef, close, toggleCamera, retryCamera } =
-        useQRScanner(onScan, onClose, isOpen)
+    const {
+        error,
+        isPermissionDenied,
+        isScanning,
+        isCameraReady,
+        videoRef,
+        close,
+        toggleCamera,
+        retryCamera,
+        scanLockRef: isReading,
+    } = useQRScanner(onScan, onClose, isOpen)
     useOverlayVisibility(isScanning)
     // The scanner is an overlay, not a route: unhandled, Android back falls through to minimizeApp on Home.
     useBackHandler(() => {
@@ -347,7 +356,17 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
     const tCommon = useTranslations('common')
     const toast = useToast()
     const [copiedKind, setCopiedKind] = useState<CopiedKind>(null)
-    const isReading = useRef(false)
+    // a photo decode that outlives its scanner session must not route or toast,
+    // and must not hold the scan lock into the next session
+    const scanSession = useRef({ live: true })
+    useEffect(() => {
+        const session = { live: true }
+        scanSession.current = session
+        return () => {
+            session.live = false
+            isReading.current = false
+        }
+    }, [isScanning, isReading])
     // isReading guards; this state only exists so the buttons can show the read
     const [isDecodingImage, setIsDecodingImage] = useState(false)
     const imageInputRef = useRef<HTMLInputElement>(null)
@@ -448,19 +467,23 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
     const readImage = async (getImage: () => Promise<Blob | null>) => {
         if (isReading.current) return
         isReading.current = true
+        const session = scanSession.current
+        const isStale = () => !session.live
         try {
             const image = await getImage()
-            if (!image) return
+            if (!image || isStale()) return
             setIsDecodingImage(true)
             const text = await decodeQrImage(image)
+            if (isStale()) return
             if (text) await scanValue(text)
             else toast.error(t('qrScanner.noQrInImage'))
         } catch (err) {
+            if (isStale()) return
             toast.error(
                 err instanceof PhotosAccessDeniedError ? t('qrScanner.photosAccessDenied') : tCommon('genericError')
             )
         } finally {
-            isReading.current = false
+            if (!isStale()) isReading.current = false
             setIsDecodingImage(false)
         }
     }

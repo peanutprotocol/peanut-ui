@@ -83,6 +83,8 @@ jest.mock('../CameraPermissionDrawer', () => ({
 }))
 const cameraState = { error: null as string | null, isPermissionDenied: false }
 const mockClose = jest.fn()
+// stable like the hook's own ref: a new object each render would end the session every render
+const mockScanLock = { current: false }
 jest.mock('../useQRScanner', () => ({
     useQRScanner: () => ({
         ...cameraState,
@@ -92,6 +94,7 @@ jest.mock('../useQRScanner', () => ({
         close: mockClose,
         toggleCamera: jest.fn(),
         retryCamera: jest.fn(),
+        scanLockRef: mockScanLock,
     }),
 }))
 
@@ -126,6 +129,7 @@ beforeEach(() => {
     resetBackHandlersForTests()
     cameraState.error = null
     cameraState.isPermissionDenied = false
+    mockScanLock.current = false
 })
 
 // The camera-unavailable ERROR view keeps a paste path (pasting a Pix code
@@ -523,6 +527,38 @@ describe('upload image', () => {
         expect(within(photos).queryByRole('status')).toBeNull()
         fireEvent.click(photos)
         expect(openPicker).toHaveBeenCalledTimes(1)
+    })
+
+    it('while the camera routes a code, Photos and Paste do nothing', async () => {
+        mockIsAndroidNative.mockReturnValue(false)
+        mockScanLock.current = true
+        const onScan = renderScanner()
+        const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+        const openPicker = jest.spyOn(input, 'click')
+
+        fireEvent.click(await screen.findByRole('button', { name: 'Photos' }))
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Paste' })))
+        expect(openPicker).not.toHaveBeenCalled()
+        expect(Clipboard.read).not.toHaveBeenCalled()
+        expect(onScan).not.toHaveBeenCalled()
+    })
+
+    it('a decode that finishes after the scanner closed pays nothing and says nothing', async () => {
+        mockIsAndroidNative.mockReturnValue(false)
+        let finishDecode: (value: { data: string; cornerPoints: [] }) => void = () => {}
+        mockScanImage.mockReturnValue(new Promise((resolve) => (finishDecode = resolve)))
+        const onScan = jest.fn().mockResolvedValue({ success: true })
+        const { unmount } = render(<QRScanner onScan={onScan} />)
+        await screen.findByRole('button', { name: 'Photos' })
+
+        await pickImage()
+        expect(mockScanLock.current).toBe(true)
+        unmount()
+        expect(mockScanLock.current).toBe(false)
+
+        await act(async () => finishDecode({ data: PIX_CODE, cornerPoints: [] }))
+        expect(onScan).not.toHaveBeenCalled()
+        expect(mockToastError).not.toHaveBeenCalled()
     })
 
     it('an image with no QR says so and pays nothing', async () => {
