@@ -190,7 +190,7 @@ export default function ContactsView({ onPrev }: { onPrev: () => void }) {
                 {isFetchingContacts ? (
                     <div className="space-y-2">
                         <h2 className="text-body-m-semibold">{t('contacts.yourContacts')}</h2>
-                        <SkeletonList count={5} chevron />
+                        <SkeletonList count={5} body chevron />
                     </div>
                 ) : (
                     <>

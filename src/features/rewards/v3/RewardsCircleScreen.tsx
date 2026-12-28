@@ -5,7 +5,6 @@ import { Card } from '@/components/0_Bruddle/Card'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
-import { SkeletonList } from '@/components/0_Bruddle/SkeletonList'
 import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import NavHeader from '@/components/Global/NavHeader'
 import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
@@ -21,6 +20,7 @@ import { REWARDS_NAV_TITLE_CLASSES } from './RewardsInfoButton'
 import { CircleNewest } from './CircleNewest'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
+import { RewardsCircleSkeleton } from './RewardsCircleSkeleton'
 import { RewardsLoadFailed } from './RewardsLoadFailed'
 import { earnedFromFriendsUsd, friendFacts, rewardsOfferStopped, rewardsShowMoney } from './rewardsView'
 import { useRewards } from './useRewards'
@@ -46,15 +46,7 @@ export function RewardsCircleScreen() {
     const { data, isPending, isError } = query
 
     if (isError || noUser) return <RewardsLoadFailed title={t('yourCircle')} onPrev={onBack} onRetry={retry} />
-    if (isPending)
-        return (
-            <PageContainer>
-                <PageStack>
-                    <NavHeader title={t('yourCircle')} onPrev={onBack} />
-                    <SkeletonList count={5} chevron />
-                </PageStack>
-            </PageContainer>
-        )
+    if (isPending) return <RewardsCircleSkeleton title={t('yourCircle')} onPrev={onBack} />
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
     // no next step on a friend until money is on for this user, like a stopped offer
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED) || !offerLive
