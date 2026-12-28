@@ -58,5 +58,8 @@ export function useGuestStoreHandoff({
     // still opens signup inside the native app.
     const handoffActive = !nativePlatform.isCapacitor
 
-    return { interceptGuestCta, storeHandoffModal, handoffActive }
+    // On a phone browser the same click leaves for the store, also when the app is already installed.
+    const opensStore = handoffActive && !!storeForDevice(deviceType)
+
+    return { interceptGuestCta, storeHandoffModal, handoffActive, opensStore }
 }

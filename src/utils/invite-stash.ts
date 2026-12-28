@@ -56,7 +56,7 @@ interface InviteStash {
     expiresAt: number
     /** Passive acquisition may first bind only at registration. Older records stay explicit. */
     intent?: 'acquisition'
-    /** Which install hand-off wrote the code, so a weaker one never replaces it (invite-handoff.ts). */
+    /** What wrote the code: an install hand-off, so a weaker one never replaces it, or the invite step (invite-handoff.ts). */
     source?: WrittenInviteSource
 }
 
@@ -124,7 +124,7 @@ export function readInviteCode(): string {
     return readStash()?.code ?? ''
 }
 
-/** The install hand-off that wrote the current code; a code any other screen wrote reads as `stored`. */
+/** The install hand-off, or the invite step (`typed`), that wrote the current code; any other writer reads as `stored`. */
 export function readInviteSource(): InviteHandoffSource | null {
     const stash = readStash()
     return stash ? (stash.source ?? 'stored') : null

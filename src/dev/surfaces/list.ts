@@ -607,6 +607,18 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         captureState: ['variant=requires-info', 'rainHosted=proofOfAddress', 'isSettling=true'],
         expectSelector: '[data-testid="hosted-settling"]',
     },
+    'ars-setup-wait-add-money': {
+        name: 'ARS account set-up — longer than 30 seconds, adding money',
+        path: 'features/paperwork-verification/components/ArsSetupWaitScreen.tsx',
+        captureState: ['takingLong=true', 'addingMoney=true'],
+        expectSelector: '[data-testid="ars-setup-wait-crypto"]',
+    },
+    'ars-setup-wait-withdraw': {
+        name: 'ARS account set-up — longer than 30 seconds, not adding money',
+        path: 'features/paperwork-verification/components/ArsSetupWaitScreen.tsx',
+        captureState: ['takingLong=true', 'addingMoney=false'],
+        expectSelector: '[data-testid="ars-setup-wait-home"]',
+    },
     '92-f-withdraw-amount-error': {
         name: 'Bank withdrawal — amount below minimum',
         path: 'features/withdraw/views/WithdrawAmountView.tsx',

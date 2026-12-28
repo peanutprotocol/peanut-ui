@@ -1,4 +1,28 @@
 {
+    "wrapped": {
+        "forYou": "Para vos",
+        "welcome": "¡Ya estás acá!",
+        "pickWish": "Elegí un deseo",
+        "catchWish": "Atrapá tu deseo",
+        "helloLine": "¡Qué bueno que estés acá!",
+        "unwrap": "Mantené para agitar",
+        "place": "Tocá o lanzá un sticker",
+        "choice": "Elegí un póster",
+        "toss": "Lanzá a Peanut",
+        "aim": "Lanzá a Peanut hacia los stickers",
+        "tapTargets": "Tocá los stickers",
+        "makePoster": "Armar póster",
+        "swap": "Deslizá para cambiar de lugar",
+        "avatar": "Elegí un avatar",
+        "challenge": "¿Cuántos creés?",
+        "receipt": "Tu ticket",
+        "print": "Tirá hacia abajo",
+        "role": "Elegí tu rol",
+        "line": {
+            "mutual": "Vos me pagaste y yo te pagué.",
+            "mate": "Argentina en mi ticket."
+        }
+    },
     "rateGate": {
         "title": "Tipo de cambio no disponible"
     },
@@ -154,7 +178,7 @@
                 "description": "Agregá tu nombre para que tus amigos te reconozcan cuando les pagués."
             },
             "friendOffer": {
-                "title": "Gastá {target} para recibir {reward} de vuelta"
+                "title": "Gastá {target} para recibir {reward}"
             }
         },
         "pendingTasks": {
@@ -1034,6 +1058,7 @@
             "regionalAccountRequiredDescription": "Necesitás una cuenta de Peanut para reclamar con este método. Los fondos llegan primero a tu cuenta y desde ahí podés retirarlos a Mercado Pago o Pix."
         },
         "actions": {
+            "alreadyHaveApp": "¿Tenés la app? Tocá el enlace de nuevo.",
             "invitedBy": "Invitación de {username}"
         },
         "minAmount": {
@@ -2234,7 +2259,7 @@
             "shareSheetTitle": "Compartir enlace de invitación",
             "descriptionNoRewards": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
             "descriptionOffer": "Invitá a un amigo. Cuando gaste USD {spend}, ganás USD {inviterReward}.",
-            "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} de vuelta en tus primeros USD {spend} gastados con la Peanut Card o QR."
+            "shareTextOffer": "Sumate a Peanut conmigo. En países elegibles, recibí USD {reward} en tus primeros USD {spend} gastados con la Peanut Card o QR."
         },
         "confirmInviteModal": {
             "description": "Registrate para recibir el dinero en Peanut o seguí con el método que elegiste.",
@@ -2483,7 +2508,28 @@
         },
         "opened": {
             "heading": "Cuenta en {currency} lista",
-            "body": "Tus propios datos bancarios, listos para tu próximo pago.",
+            "body": "Consultá cómo hacer la transferencia y quién puede enviar dinero a esta cuenta.",
+            "trial": "Probá con {amount}",
+            "iban": "Copiá el IBAN.",
+            "sepa": "En la app de tu banco, pegá el IBAN y enviá {amount} por SEPA.",
+            "numbers": "Consultá el número de ruta y el de cuenta.",
+            "ach": "En la app de tu banco, ingresá ambos números y enviá {amount} por ACH.",
+            "wireTitle": "Enviá por wire",
+            "wireDetails": "Revisá el destinatario y los datos para wire.",
+            "wire": "Ingresá los datos en la app de tu banco y revisá si hay comisión antes de enviar.",
+            "instantTitle": "Enviá por FedNow o RTP",
+            "instant": "Ingresá ambos números en la app de tu banco. Elegí envío instantáneo si está disponible.",
+            "gbpTitle": "Enviá libras",
+            "gbpDetails": "Revisá el titular, el código de banco y el número de cuenta.",
+            "gbp": "Usá esos datos para enviar por Faster Payments desde tu banco.",
+            "mxnTitle": "Enviá pesos por SPEI",
+            "mxnDetails": "Revisá la CLABE y los límites.",
+            "mxn": "Pegá la CLABE en la app de tu banco y enviá pesos por SPEI.",
+            "copTitle": "Enviá pesos por Bre-B",
+            "copDetails": "Consultá la llave Bre-B y los límites.",
+            "cop": "En la app de tu banco, elegí Bre-B y enviá pesos a esa llave.",
+            "copReferenceDetails": "Consultá la llave Bre-B y la referencia.",
+            "copReference": "En la app de tu banco, usá la llave e incluí siempre la referencia.",
             "cta": "Ver datos bancarios"
         },
         "list": {
@@ -2655,21 +2701,21 @@
         "offerNoneHeading": "Invitá a tus amigos",
         "iosCopy": {
             "underReviewBody": "Peanut está revisando esto. No tenés que hacer nada por ahora.",
-            "seasonFriendGets": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
-            "emptyOffer": "Compartí tu enlace para que tus amigos se unan a vos en Peanut.",
-            "emptyInvitedOffer": "{inviter} te invitó. Compartí tu enlace para que tus amigos se unan a vos en Peanut."
+            "howStep3Body": "Usá tu saldo en los {months, plural, one {# mes} other {# meses}} posteriores a su activación.",
+            "friendFirstTargetBody": "Mirá el progreso de {handle}.",
+            "seasonFirstStep": "Tu amigo y vos pueden usar Peanut juntos."
         },
-        "seasonRowBody": "Invitá hasta el {day}",
-        "seasonSheetBody": "Invitá amigos hasta el {day}.",
-        "emptyOffer": "Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
-        "emptyInvitedOffer": "{inviter} te invitó. Regalá {reward} de vuelta, ganá {inviterReward} esta {season}.",
-        "chainYou": "vos",
+        "seasonSheetBody": "Invitá hasta el {day}.",
         "nextSeasonBody": "Próximamente",
-        "howStep3Body": "Gastala con tarjeta o QR dentro de {months, plural, one {# mes} other {# meses}}.",
-        "shareFriendOfferText": "¡Hola! No te olvides de que recibís {reward} de vuelta en tus primeros {spend} gastados con tu Peanut Card o QR hasta el {day}.",
-        "friendOfferInvitedBy": "Invitación de {inviter} · gastá con tarjeta o QR hasta el {day}",
-        "friendFirstTargetTitle": "Ganá {reward}",
-        "friendOfferTitle": "Gastá {target} para recibir {reward} de vuelta"
+        "howStep3Body": "Tenés {months, plural, one {# mes} other {# meses}} para usar las recompensas por invitaciones desde que están listas.",
+        "shareFriendOfferText": "¡Hola! Si cumplís los requisitos, gastá {spend} con tu Peanut Card o QR hasta el {day} para recibir {reward}.",
+        "seasonFirstStep": "Tu amigo recibe <b>{friendReward}</b> y vos recibís <b>{reward}</b>.",
+        "seasonMore": "Recibís <b>{reward}</b> más.",
+        "seasonBase": "Recibís <b>{reward}</b>.",
+        "youGet": "Recibís",
+        "friendFirstTargetBody": "Cuando {handle} gaste <b>{spend}</b>, recibe <b>{friendReward}</b> y vos recibís <b>{reward}</b>.",
+        "noInvitesBody": "Tus amigos aparecerán acá cuando se registren.",
+        "circleProgressHelp": "El aro rosa indica cuánto le falta a tu amigo para alcanzar su siguiente meta de gasto. Tocá su nombre para ver la meta y cuánto podés ganar."
     },
     "verification": {
         "drawers": {
@@ -2706,6 +2752,63 @@
         "body": {
             "ios": "Peanut necesita una versión más reciente de iOS. Actualizá tu dispositivo en Configuración y volvé a abrir la app.",
             "android": "Peanut necesita una versión más reciente de Android System WebView. Actualizalo desde Google Play y volvé a abrir la app."
+        }
+    },
+    "socialPreview": {
+        "common": {
+            "footer": "Cobrá del exterior. Pagá donde vivís."
+        },
+        "default": {
+            "pair1": {
+                "label": "Cobrá del"
+            },
+            "pair2": {
+                "label": "Pagá donde",
+                "word": "VIVÍS"
+            }
+        },
+        "page": {
+            "hub": {
+                "content": {
+                    "kicker": "EXPLORÁ"
+                }
+            }
+        },
+        "blog": {
+            "tags": {
+                "earn": {
+                    "kicker": "GANÁ"
+                }
+            }
+        },
+        "profile": {
+            "lead": "Enviá o pedí dinero",
+            "description": "Enviale o pedile dinero a {name} con un toque."
+        },
+        "invite": {
+            "cta": "Tocá para sumarte"
+        },
+        "badge": {
+            "cta": "Conseguí la tuya",
+            "description": "Sumate a Peanut y conseguí la tuya."
+        },
+        "claim": {
+            "kicker": "PARA VOS",
+            "intro": "{name} te mandó",
+            "cta": "Tocá para recibirla",
+            "title": "{name} te mandó {amount}"
+        },
+        "claimClosed": {
+            "sentOn": "{name} lo mandó el {day}",
+            "sentBy": "Lo mandó {name}"
+        },
+        "request": {
+            "cta": "Tocá para pagar",
+            "description": "Tocá para pagar. Sin comisión de Peanut."
+        },
+        "pot": {
+            "cta": "Tocá para poner tu parte",
+            "description": "{payers}. Tocá para poner tu parte."
         }
     }
 }

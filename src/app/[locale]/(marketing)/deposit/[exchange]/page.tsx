@@ -8,6 +8,7 @@ import type { Locale } from '@/i18n/types'
 import { getTranslations, t } from '@/i18n'
 import { ContentPage } from '@/components/Marketing/ContentPage'
 import {
+    contentCard,
     contentArticleMetadata,
     availableContentLocales,
     contentLocaleFor,
@@ -66,6 +67,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
                 description: mdxContent.frontmatter.description,
                 canonical: `/${contentLocale}/deposit/${rawSlug}`,
                 dynamicOg: true,
+                card: contentCard(mdxContent.frontmatter),
             }),
             alternates: {
                 canonical: `/${contentLocale}/deposit/${rawSlug}`,

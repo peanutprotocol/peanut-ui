@@ -8,6 +8,7 @@ import { HomeActionDrawers } from './components/HomeActionDrawers'
 import { HomeModals } from './components/HomeModals'
 import { useHomeFlow } from './useHomeFlow'
 import { BalanceSection } from './views/BalanceSection'
+import { WrappedGiftLink } from './views/WrappedGiftLink'
 import { HomeTopNav } from './views/HomeTopNav'
 import { useHomeViewAnalytics } from './useHomeViewAnalytics'
 import { useAddMoneyReadiness } from '@/features/add-money/useAddMoneyReadiness'
@@ -27,6 +28,7 @@ export function HomePage() {
         isUserConfirmed,
         address,
         username,
+        showWrapped,
         isActivated,
         isIdentityVerified,
         isOnboardingComplete,
@@ -74,6 +76,7 @@ export function HomePage() {
                 <div className="flex flex-col gap-2">
                     <HomeAttention isUserConfirmed={isUserConfirmed} />
                     <HomeHistory
+                        activityAction={showWrapped ? <WrappedGiftLink /> : undefined}
                         username={username ?? undefined}
                         hideTxnAmount={isBalanceHidden}
                         hideEmptyState={!isOnboardingComplete}

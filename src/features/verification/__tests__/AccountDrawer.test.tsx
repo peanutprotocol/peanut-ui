@@ -247,7 +247,7 @@ describe('working route and accept-terms CTA (Release 172)', () => {
         expect(onContactSupport).toHaveBeenCalledTimes(1)
     })
 
-    it('leads with a working route on a refused account and keeps Contact support tertiary', () => {
+    const renderRefused = (refusalKey?: string) => {
         const onOpenWorking = jest.fn()
         const onContactSupport = jest.fn()
         renderWithIntl(
@@ -259,17 +259,34 @@ describe('working route and accept-terms CTA (Release 172)', () => {
                 feature="bank"
                 providerId="bridge"
                 addressStep={false}
+                refusalKey={refusalKey}
                 workingRoute={{ kind: 'pix', onOpen: onOpenWorking }}
                 onStep={jest.fn()}
                 onOtherWays={jest.fn()}
                 onContactSupport={onContactSupport}
             />
         )
-        fireEvent.click(screen.getByTestId('account-drawer-working-route'))
+        return { drawer: screen.getByTestId('verification-account-drawer'), onOpenWorking, onContactSupport }
+    }
+
+    // TASK-26181: the same order as the Accounts drawer
+    it('leads with Contact support on a refused account, and the working route follows', () => {
+        const { drawer, onOpenWorking, onContactSupport } = renderRefused()
+        expect(drawer).toHaveTextContent(messages.verification.drawers.refusedBody)
+        const support = screen.getByRole('button', { name: messages.common.contactSupport })
+        const route = screen.getByTestId('account-drawer-working-route')
+        expect(route).toHaveTextContent('Add money with Pix')
+        expect(support.compareDocumentPosition(route)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        fireEvent.click(route)
         expect(onOpenWorking).toHaveBeenCalledTimes(1)
-        expect(screen.getByTestId('account-drawer-working-route')).toHaveTextContent('Add money with Pix')
-        fireEvent.click(screen.getByRole('button', { name: messages.common.contactSupport }))
+        fireEvent.click(support)
         expect(onContactSupport).toHaveBeenCalledTimes(1)
+    })
+
+    it('a refusal the provider did not make reads its own reason', () => {
+        const { drawer } = renderRefused('identity.reasons.duplicate_account')
+        expect(drawer).toHaveTextContent(messages.identity.reasons.duplicate_account)
+        expect(drawer).not.toHaveTextContent(messages.verification.drawers.refusedBody)
     })
 
     it('shows the review-terms summary and keeps Continue on the pre-iframe action button', () => {

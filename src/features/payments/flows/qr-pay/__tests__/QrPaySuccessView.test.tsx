@@ -14,7 +14,9 @@ jest.mock('next/navigation', () => ({
     usePathname: () => '/qr-pay',
 }))
 jest.mock('@/hooks/useSafeBack', () => ({ useReturnTo: () => jest.fn() }))
-jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { username: 'tester' } } }) }))
+jest.mock('@/context/authContext', () => ({
+    useAuth: () => ({ user: { user: { userId: 'u1', username: 'tester' } } }),
+}))
 jest.mock('@/hooks/useCardMarkupRate', () => ({ useCardMarkupRate: () => ({ data: undefined }) }))
 const mockOpenTransactionDetails = jest.fn()
 jest.mock('@/hooks/useTransactionDetailsDrawer', () => ({
@@ -66,12 +68,13 @@ jest.mock('../QrPayFlowContext', () => ({
 }))
 
 // the real function, watched: both entry points must hand it the payment and add no rule of their own
-jest.mock('@/components/TransactionDetails/splitBill.utils', () => {
-    const actual = jest.requireActual('@/components/TransactionDetails/splitBill.utils')
-    return { ...actual, buildSplitBillRequestUrl: jest.fn(actual.buildSplitBillRequestUrl) }
+jest.mock('@/components/TransactionDetails/startBillSplit', () => {
+    const actual = jest.requireActual('@/components/TransactionDetails/startBillSplit')
+    return { startBillSplit: jest.fn(actual.startBillSplit) }
 })
 
-import { buildSplitBillRequestUrl } from '@/components/TransactionDetails/splitBill.utils'
+import { startBillSplit } from '@/components/TransactionDetails/startBillSplit'
+import { peekSplitPayee } from '@/components/TransactionDetails/splitBillPayee'
 import { QrPaySuccessView } from '../views/QrPaySuccessView'
 
 beforeEach(() => {
@@ -87,7 +90,7 @@ test('a double tap on Split this bill navigates once', () => {
     fireEvent.click(split)
     fireEvent.click(split)
     expect(mockPush).toHaveBeenCalledTimes(1)
-    expect(mockPush).toHaveBeenCalledWith('/request?bill=1')
+    expect(mockPush).toHaveBeenCalledWith(expect.stringMatching(/^\/request\?bill=1&payee=\w+$/))
 })
 
 // a QR payee can be a person, and nothing the screen knows says otherwise
@@ -101,8 +104,12 @@ test.each([
     mockPaidTo = paidTo
     renderWithIntl(<QrPaySuccessView />)
     fireEvent.click(screen.getByRole('button', { name: /split this bill/i }))
-    expect(buildSplitBillRequestUrl).toHaveBeenCalledWith({ kind: 'QR_PAY', amount: '1', payeeName: paidTo })
-    expect(mockPush).toHaveBeenCalledWith('/request?bill=1')
+    expect(startBillSplit).toHaveBeenCalledWith('u1', { kind: 'QR_PAY', amount: '1', payeeName: paidTo })
+    const url: string = mockPush.mock.lastCall[0]
+    expect(url).toMatch(/^\/request\?bill=1&payee=\w+$/)
+    expect(peekSplitPayee('u1', new URLSearchParams(url.split('?')[1]).get('payee'))).toBe(paidTo)
+    // the name reaches no analytics event either
+    expect(JSON.stringify(mockCapture.mock.calls)).not.toContain(paidTo)
 })
 
 test('Split this bill records one receipt action tap from the success screen (TASK-24141)', () => {

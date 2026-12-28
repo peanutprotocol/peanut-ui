@@ -11,7 +11,6 @@ import * as Sentry from '@sentry/nextjs'
 import { useAuth } from '@/context/authContext'
 import { useQueryClient } from '@tanstack/react-query'
 import { TRANSACTIONS } from '@/constants/query.consts'
-import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { twMerge } from '@/utils/tw'
@@ -27,9 +26,8 @@ import { useUserInteractions } from '@/hooks/useUserInteractions'
 import { completeHistoryEntry } from '@/utils/history.utils'
 import { RECENT_ACTIVITY_FETCH_LIMIT, RECENT_ACTIVITY_LIMIT, upsertEntryByUuid } from './homeHistory.utils'
 import { formatUnits } from 'viem'
-import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
-import { Icon } from '../Global/Icons/Icon'
+import { ActivityHeading } from './ActivityHeading'
 import { displayableBadges } from '@/constants/badges.consts'
 import { VerificationActivityRow } from '@/features/home/components/VerificationActivityRow'
 import { useVerificationActivityRows } from '@/features/home/useVerificationActivityRows'
@@ -57,11 +55,13 @@ const HomeHistory = ({
     username,
     hideTxnAmount = false,
     hideEmptyState = false,
+    activityAction,
 }: {
     username?: string
     hideTxnAmount?: boolean
     /** when true, hides the "No activity yet" empty state (pre-activation users) but still shows history if exists */
     hideEmptyState?: boolean
+    activityAction?: React.ReactNode
 }) => {
     const t = useTranslations('home.history')
     const { user } = useAuth()
@@ -86,7 +86,6 @@ const HomeHistory = ({
     // check if the username is the same as the current user
     const { fetchBalance } = useWallet()
     const queryClient = useQueryClient()
-    const { triggerHaptic } = useAppHaptic()
     const { fetchUser } = useAuth()
     const isViewingOwnHistory = useMemo(
         () => (isLoggedIn && !username) || (isLoggedIn && username === user?.user.username),
@@ -366,7 +365,12 @@ const HomeHistory = ({
     // show empty state UI if no processed entries yet (but source data may still be processing)
     if (!isLoading && !combinedEntries.length && !hasSourceEntries) {
         return (
-            <Section title={t('activity')} className="mx-auto mt-6 w-full gap-3 md:max-w-2xl">
+            <Section className="mx-auto mt-6 w-full gap-3 md:max-w-2xl">
+                {isViewingOwnHistory && activityAction ? (
+                    <ActivityHeading action={activityAction} />
+                ) : (
+                    <h2 className="text-heading-card text-foreground-primary">{t('activity')}</h2>
+                )}
                 {isViewingOwnHistory &&
                     user &&
                     (() => {
@@ -431,12 +435,7 @@ const HomeHistory = ({
             {!isViewingOwnHistory ? (
                 <h2 className="text-heading-card text-foreground-primary">{t('latestTransactions')}</h2>
             ) : (
-                <Link href="/history" className="flex items-center justify-between" onClick={() => triggerHaptic()}>
-                    <h2 className="text-heading-card text-foreground-primary">{t('activity')}</h2>
-                    <span className="flex size-10 items-center justify-center">
-                        <Icon name="chevron-right" size={20} className="text-foreground-primary" />
-                    </span>
-                </Link>
+                <ActivityHeading action={activityAction} />
             )}
             {/* container for the transaction cards */}
             <div className="h-full w-full">

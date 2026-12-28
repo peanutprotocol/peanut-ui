@@ -44,9 +44,9 @@ export async function createOfframp(
             // The first withdraw on a rail grants the endorsement inside this
             // request, and that grant polls the provider before the transfer
             // is even created. The default client budget is 20s, so the
-            // browser could abort mid-grant; an abort that lands after the
-            // transfer exists leaves an orphan, and the retry creates a second
-            // one. Same budget confirm already takes, for the same reason.
+            // browser could abort mid-grant, after the transfer exists. A retry
+            // with the same `idempotencyKey` gets that transfer back. Same
+            // budget confirm already takes, for the same reason.
             timeoutMs: 60_000,
         })
 

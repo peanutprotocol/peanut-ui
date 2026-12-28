@@ -5,6 +5,7 @@ import { SUPPORTED_LOCALES, getBareAlternatesFor, isValidLocale } from '@/i18n/c
 import { getTranslations } from '@/i18n'
 import { ContentPage } from '@/components/Marketing/ContentPage'
 import {
+    contentCard,
     contentArticleMetadata,
     availableSingletonLocales,
     readSingletonContentLocalized,
@@ -39,6 +40,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
             description: mdxContent.frontmatter.description,
             canonical: `/${contentLocale}/supported-networks`,
             dynamicOg: true,
+            card: contentCard(mdxContent.frontmatter),
         }),
         alternates: {
             canonical: `/${contentLocale}/supported-networks`,

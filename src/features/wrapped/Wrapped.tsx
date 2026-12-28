@@ -1,0 +1,31 @@
+'use client'
+
+import { useTranslations } from 'next-intl'
+import { useAuth } from '@/context/authContext'
+import { useSafeBack } from '@/hooks/useSafeBack'
+import { avatarSrc } from '@/components/Avatar/avatar.utils'
+import { Button } from '@/components/0_Bruddle/Button'
+import { useWrappedFacts } from './useWrappedFacts'
+import { Decal } from './Artwork'
+import { Story } from './StoryScreen'
+import styles from './wrapped.module.css'
+
+export function Wrapped() {
+    const t = useTranslations('wrapped')
+    const { user } = useAuth()
+    const { facts, error, retry, ineligible } = useWrappedFacts()
+    const exit = useSafeBack('/home')
+    if (ineligible || !facts || !user)
+        return (
+            <div className={styles.feedback}>
+                <Decal src="/wrapped/gift.webp" />
+                <p role="status">{t(ineligible ? 'later' : error ? 'error' : 'loading')}</p>
+                {error && <Button onClick={retry}>{t('retry')}</Button>}
+                <Button variant={ineligible ? 'primary' : 'secondary'} onClick={exit}>
+                    {t('back')}
+                </Button>
+            </div>
+        )
+    const avatar = avatarSrc(user.user.avatarKey)
+    return <Story key={user.user.userId} facts={facts} avatar={avatar} exit={exit} />
+}

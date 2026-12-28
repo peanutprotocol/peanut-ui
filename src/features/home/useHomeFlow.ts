@@ -1,5 +1,6 @@
 'use client'
 
+import { showWrappedEntry } from '@/features/wrapped/season'
 import { useAuth } from '@/context/authContext'
 import { useClaimBankFlow } from '@/context/ClaimBankFlowContext'
 import { useActivationStatus } from '@/hooks/useActivationStatus'
@@ -71,6 +72,7 @@ export function useHomeFlow() {
         isPageLoading,
         isUserConfirmed,
         username,
+        showWrapped: showWrappedEntry(user?.user.createdAt),
         isActivated,
         onboarding,
         isIdentityVerified,
