@@ -1,4 +1,6 @@
 import { RESIDENCE_STICKERS, RESIDENCE_STICKER_DIR } from '@/components/Setup/components/residence-stickers.consts'
+import { addressCountryAlpha3 } from '@/components/AddWithdraw/bank-corridors'
+import { getFlagUrl } from '@/constants/countryCurrencyMapping'
 import type { WrappedFacts } from './facts'
 
 export const roles = ['late', 'planner', 'podcast', 'snacks', 'ghost', 'optimist'] as const
@@ -70,6 +72,11 @@ export function stamp(country: string) {
     const file = RESIDENCE_STICKERS[country]?.[0]
     return file ? RESIDENCE_STICKER_DIR + '/' + file : null
 }
+// For the country grids only: a flag is not a sticker to collect. Card payments can
+// carry a private code with no flag file, and a missing image breaks the saved poster.
+export function countryArt(country: string) {
+    return stamp(country) ?? (addressCountryAlpha3(country) ? getFlagUrl(country) : null)
+}
 export const wishes = ['trips', 'tacos', 'coffee'] as const
 export type Wish = (typeof wishes)[number]
 export type WishDesign = { wish?: Wish; face: string; souvenir: string }
@@ -105,12 +112,14 @@ export function story(f: WrappedFacts, role?: Role): Scene[] {
     const primary = identity(f)
     const scenes: Scene[] = ['gift']
     if (f.joinedThisYear && !f.total && primary !== 'class') scenes.push('class')
-    if (primary === 'dual') scenes.push('currencies', 'weeks')
-    scenes.push(primary)
-    if (f.countries.length > 1) scenes.push('quiz')
     // In a one-payment story the payment card itself shows the country sticker.
     const short = f.total <= 1
-    if (f.countries.length && (!short || primary !== 'debut')) scenes.push('stamps')
+    const quiz = f.countries.length > 1
+    const countryScenes: Scene[] = quiz ? ['quiz'] : []
+    if (f.countries.length && (!short || primary !== 'debut')) countryScenes.push('stamps')
+    const opening: Scene[] = primary === 'dual' ? ['currencies', 'weeks', primary] : [primary]
+    // The dual weeks show the countries, so the quiz and its answer come first.
+    scenes.push(...(quiz && primary === 'dual' ? [...countryScenes, ...opening] : [...opening, ...countryScenes]))
     if (primary !== 'dual' && f.weeks?.some((w) => w.countries.length) && f.weeks.length >= 2) scenes.push('weeks')
     if (!short && f.countries.includes('AR')) scenes.push('mate')
     if (onchain(f) && primary !== 'crypto') scenes.push('crypto')

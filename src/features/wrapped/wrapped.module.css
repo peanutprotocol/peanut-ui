@@ -681,8 +681,24 @@
 }
 .weeks img {
     height: 12cqw;
+    max-height: 12cqw;
     width: 14cqw;
     object-fit: contain;
+}
+/* A flag gets the stickers' size, black line and white edge. Safari clips a
+   shadow in the saved image, so the edge is a border. */
+.art[data-sticker^='/flags/'] {
+    width: auto;
+    height: auto;
+    padding: 0.6cqw;
+    background: var(--color-border-default);
+    border: 0.8cqw solid var(--color-background-default);
+    border-radius: 50%;
+    scale: 0.88;
+}
+.weeks .art[data-sticker^='/flags/'] {
+    padding: 0.35cqw;
+    border-width: 0.45cqw;
 }
 .album,
 .faces {

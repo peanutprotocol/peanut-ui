@@ -4,7 +4,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { ReceiptScreen } from './ReceiptScreen'
 import { Decal, Portrait, Stamps } from './Artwork'
 import type { WrappedFacts } from './facts'
-import { countryOptions, dualWeeks, isMoment, stamp, type Scene } from './story'
+import { countryArt, countryOptions, dualWeeks, isMoment, stamp, type Scene } from './story'
 import styles from './wrapped.module.css'
 
 export function Bananas({ count }: { count: number }) {
@@ -39,7 +39,7 @@ function Weeks({ facts }: { facts: WrappedFacts }) {
                             <span>
                                 {w.countries.length
                                     ? w.countries.map((country) => {
-                                          const path = stamp(country)
+                                          const path = countryArt(country)
                                           return path ? (
                                               <span key={country} role="img" aria-label={country}>
                                                   <Decal src={path} />
@@ -105,11 +105,19 @@ export function HighlightsScreen({
         )
     }
     if (isMoment(scene)) {
+        const joke = t(`line.${scene}`)
+        // A passport count here would answer the quiz.
+        const fact = scene === 'banana' ? t('scale') : scene === 'passport' ? joke : proof(scene)
+        // The currencies page already told the dual joke.
+        const punchline = fact !== joke && scene !== 'dual'
         return (
             <>
                 <h2>{t(`title.${scene}`)}</h2>
                 {scene === 'banana' ? <Bananas count={Math.floor(facts.total / 18)} /> : <Portrait moment={scene} />}
-                <p>{scene === 'banana' ? t('scale') : scene === 'passport' ? t('line.passport') : proof(scene)}</p>
+                <div className="flex flex-col gap-2">
+                    <p>{fact}</p>
+                    {punchline && <p>{joke}</p>}
+                </div>
             </>
         )
     }
