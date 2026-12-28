@@ -31,6 +31,7 @@ import { trackAddMoney } from '../analytics'
 import { displayedAddMoneyMethods } from '../addMoneyMethods'
 import { AddMoneyMethodList, type StepSubject } from '../AddMoneyMethodList'
 import { useAddMoneyReadiness } from '../useAddMoneyReadiness'
+import { useWorkingAddMoneyRoute } from '../useWorkingAddMoneyRoute'
 import { markBankReadyShown, readyAccountIds, rowAccountIds, shownBankReady, takeReshowing } from './bankReadyReminder'
 import { VerifiedArt } from './VerifiedArt'
 import {
@@ -77,6 +78,7 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
     const userId = user?.user.userId
     const acceptedTosKeys = useAcceptedBridgeTosKeys(userId)
     const readiness = useAddMoneyReadiness(true, true, undefined, true)
+    const workingRoute = useWorkingAddMoneyRoute()
     const accountStep = useAccountStep(true)
     const backToTask = useReturnTo(returnTo ?? '/home')
 
@@ -318,6 +320,7 @@ export function VerifiedPage({ variant, returnTo }: { variant: VerifiedPageVaria
                                 returnTo={rowsReturnTo}
                                 identityVerified
                                 testIdPrefix="verified-method"
+                                workingRoute={workingRoute?.kind}
                                 onSelect={(method) => {
                                     control('add_money', method)
                                     trackAddMoney(ANALYTICS_EVENTS.VERIFIED_PAGE_METHOD_TAPPED, {

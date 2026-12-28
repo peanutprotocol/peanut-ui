@@ -487,11 +487,12 @@ export const PAPERWORK_VERIFICATION_FIXTURES: Record<string, Fixture> = {
         },
     },
     'paperwork-verification-ars-setting-up': {
-        capture: { expectSelector: '[data-testid="verify-feature-done"]' },
+        capture: { expectSelector: '[data-testid="feature-setting-up"]' },
         route: '/add-money/argentina/manteca',
         geoCountry: 'AR',
-        about: 'A verified Argentine user waits while their ARS account is being set up.',
+        about: 'A verified Argentine user waits while their ARS account is being set up: the loader, then a way on after 30 seconds.',
         isLoadingState: true,
+        waitFor: '[data-testid="feature-setting-up"]',
         responses: {
             'GET /users/me': {
                 identityVerification: { oneShot: true, status: 'verified' },

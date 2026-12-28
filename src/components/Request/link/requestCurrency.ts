@@ -33,6 +33,18 @@ export function toApiAmount(amount: string): string {
     return trimmed.startsWith('.') ? `0${trimmed}` : trimmed
 }
 
+/**
+ * `amount` with no more decimals than `currency` has. An amount set in dollars or
+ * read from a link can be finer (12.34 in COP), and the API refuses it. Rounded
+ * up, so the requester never asks for less than the figure they had.
+ */
+export function toMinorUnitAmount(amount: string, currency: string): string {
+    const decimals = minorUnitDigits(currency)
+    if ((amount.split('.')[1]?.length ?? 0) <= decimals) return amount
+    const rounded = convertDecimalAmount(amount, 1, 1, decimals, true)
+    return rounded === null ? '' : fixedDecimal(rounded, decimals)
+}
+
 /** What the amount field reports: both sides, and the one on screen. */
 export interface AmountInputSides {
     /** the amount in the request currency */

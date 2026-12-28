@@ -27,6 +27,18 @@ const renderScreen = () =>
         </NuqsTestingAdapter>
     )
 
+// what holds focus while the click is still dispatching: a phone opens the keyboard only then
+const clickAndReadFocus = (name: string) => {
+    let focused: Element | null = null
+    const read = () => {
+        focused = document.activeElement
+    }
+    document.addEventListener('click', read)
+    fireEvent.click(screen.getByRole('button', { name }))
+    document.removeEventListener('click', read)
+    return focused
+}
+
 describe('CardPinScreen', () => {
     beforeEach(() => jest.clearAllMocks())
 
@@ -37,13 +49,16 @@ describe('CardPinScreen', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Show pin' }))
         expect(await screen.findByText('4321')).toBeInTheDocument()
         expect(mockGetPin).toHaveBeenCalledWith('card-1')
+        expect(screen.queryByText(/hidden for security/)).not.toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'Hide pin' }))
         expect(screen.getByText('****')).toBeInTheDocument()
+        expect(screen.getByText(/hidden for security/)).toBeInTheDocument()
     })
 
     it('shows Change pin when editing an existing pin', async () => {
         renderScreen()
-        fireEvent.click(screen.getByRole('button', { name: 'Change pin' }))
+        const focused = clickAndReadFocus('Change pin')
+        expect(focused).toBe(screen.getByLabelText('PIN input'))
         expect(await screen.findByText('Change pin')).toBeInTheDocument()
         expect(screen.queryByText('Set pin')).not.toBeInTheDocument()
     })
@@ -53,7 +68,8 @@ describe('CardPinScreen', () => {
         renderScreen()
         fireEvent.click(screen.getByRole('button', { name: 'Show pin' }))
         expect(await screen.findByText('No pin set yet')).toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: 'Set pin' }))
+        const focused = clickAndReadFocus('Set pin')
+        expect(focused).toBe(screen.getByLabelText('PIN input'))
         expect(await screen.findByText('Set pin')).toBeInTheDocument()
         expect(screen.queryByText('Change pin')).not.toBeInTheDocument()
     })

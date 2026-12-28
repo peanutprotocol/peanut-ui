@@ -30,7 +30,7 @@ function edit(value: string) {
     return onClose
 }
 
-test.each(['', '0', '-1', '0.001', '21474836.48'])(
+test.each(['', '0', '-1', '0.001', '1.0000000009', '21474836.48'])(
     'rejects invalid dollar amount %s before provider update',
     async (value) => {
         edit(value)
@@ -38,6 +38,13 @@ test.each(['', '0', '-1', '0.001', '21474836.48'])(
         expect(mockUpdate).not.toHaveBeenCalled()
     }
 )
+
+test('the error leaves as soon as the amount is corrected', () => {
+    edit('0')
+    expect(screen.getByText(/Enter an amount from/)).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('Per transaction'), { target: { value: '5' } })
+    expect(screen.queryByText(/Enter an amount from/)).not.toBeInTheDocument()
+})
 
 test.each([
     ['0.01', 1],

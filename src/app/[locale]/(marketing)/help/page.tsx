@@ -20,6 +20,7 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { getCardPosition } from '@/components/Global/Card/card.utils'
 import HelpLanding from '@/components/Marketing/HelpLanding'
+import { toSearchText } from '@/components/Marketing/helpSearch'
 
 interface PageProps {
     params: Promise<{ locale: string }>
@@ -62,6 +63,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         locales: helpHubLocales(),
         title: metadata?.title ?? `${i18n.helpCenter} | Peanut`,
         description: metadata?.description ?? i18n.helpCenterDescription,
+        dynamicOg: true,
     })
 }
 
@@ -122,6 +124,7 @@ export default async function HelpPage({ params }: PageProps) {
                 description: content.frontmatter.description,
                 category: content.frontmatter.category ?? 'General',
                 lang,
+                searchText: toSearchText(content.body),
             }
         })
         .filter(Boolean) as Array<{
@@ -131,6 +134,7 @@ export default async function HelpPage({ params }: PageProps) {
         description: string
         category: string
         lang: string
+        searchText: string
     }>
 
     // Translate category names

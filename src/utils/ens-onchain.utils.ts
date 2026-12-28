@@ -1,4 +1,4 @@
-import { createPublicClient, http, type Address } from 'viem'
+import { createPublicClient, fallback, http, type Address } from 'viem'
 import { mainnet } from 'viem/chains'
 import { rpcUrls } from '@/constants/general.consts'
 
@@ -6,7 +6,10 @@ let ensClient: ReturnType<typeof createPublicClient> | undefined
 
 function getEnsClient() {
     if (!ensClient) {
-        ensClient = createPublicClient({ chain: mainnet, transport: http(rpcUrls[mainnet.id]?.[0]) })
+        ensClient = createPublicClient({
+            chain: mainnet,
+            transport: fallback(rpcUrls[mainnet.id].map((url) => http(url))),
+        })
     }
     return ensClient
 }

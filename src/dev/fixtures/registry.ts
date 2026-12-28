@@ -23,7 +23,7 @@ import {
     CLAIMABLE_USD_PREVIEW,
     DEPOSIT_RAIL_POLICY,
 } from '@/features/deposit-accounts/__fixtures__/railPolicy'
-import type { DepositAccount } from '@/features/deposit-accounts/types'
+import type { ClaimableCorridor, DepositAccount } from '@/features/deposit-accounts/types'
 import { AVATAR_PICKER_PATH } from '@/components/Avatar/avatar.consts'
 import { PAPERWORK_VERIFICATION_FIXTURES } from './paperwork-verification'
 import { VERIFICATION_DRAWER_FIXTURES, VERIFICATION_HUB_FIXTURES, VERIFICATION_SCREEN_FIXTURES } from './verification'
@@ -125,9 +125,9 @@ const KYC_FEATURE_ACTIVATION_FIXTURES: Record<string, Fixture> = Object.fromEntr
                 `feature-activation-${feature}-${state.replaceAll('_', '-')}`,
                 {
                     route,
-                    // ARS Add money starts the peso account on arrival (TASK-25059): only bank waits for the tap
+                    // Bank and ARS open the account on arrival (TASK-25059, TASK-25694): only missing answers wait for a tap
                     capture:
-                        feature === 'bank' && !['ready', 'on'].includes(state)
+                        feature !== 'card' && state === 'questions_missing'
                             ? { actions: [{ clickSelector: '[data-testid="kyc-activation-continue"]' }] }
                             : undefined,
                     // ARS waits on its progress screen, so the shot is of the loader (TASK-25059)
@@ -1251,7 +1251,8 @@ const OPEN_CANCEL_DEPOSIT_CONFIRM = {
         { clickSelector: '[data-testid="more-actions-trigger"]' },
         { clickSelector: '[data-testid="more-action-cancel"]' },
     ],
-    expectSelector: '[data-testid="cancel-deposit-confirm"]',
+    // the menu that opened it slides out behind the confirm: frozen there, it darkens the picture
+    expectSelector: 'body:not(:has([data-vaul-drawer][data-state="closed"])) [data-testid="cancel-deposit-confirm"]',
 }
 
 // A PIX-key payment the payer looked up first (TASK-23198): the API sends the
@@ -1397,6 +1398,24 @@ const WIRE_WITHDRAWAL_ENTRY = {
     recipientAccount: { identifier: '938636999398030', type: 'US', isUser: false },
     currency: { amount: '80.00', code: 'USD' },
     extraData: { kind: 'OFFRAMP', provider: 'BRIDGE', usdAmount: '100', payoutFeeUsd: 20, payoutRail: 'wire' },
+}
+
+const CRYPTO_WITHDRAWAL_ENTRY = {
+    uuid: 'fixture-crypto-withdrawal',
+    type: 'TRANSACTION_INTENT',
+    timestamp: new Date('2026-12-18T14:20:00.000Z'),
+    createdAt: new Date('2026-12-18T14:18:00.000Z'),
+    completedAt: new Date('2026-12-18T14:20:00.000Z'),
+    amount: '64.5',
+    chainId: '42161',
+    tokenSymbol: 'USDC',
+    tokenAddress: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831',
+    txHash: `0x${'4be1c07d'.repeat(8)}`,
+    status: 'COMPLETED',
+    userRole: 'SENDER',
+    senderAccount: { identifier: 'demo', type: 'PEANUT_WALLET', isUser: true, username: 'demo' },
+    recipientAccount: { identifier: '0x9e5b1f0c4a7d3286be1f05c9a2d4783e6b0faec9', type: 'address', isUser: false },
+    extraData: { kind: 'CRYPTO_WITHDRAW', usdAmount: '64.5' },
 }
 
 const RECEIPT_ATTACHMENT_ENTRY = {
@@ -2371,6 +2390,35 @@ const VA_READY_RESPONSE = {
     'GET /users/me': { capabilities: VA_READY_CAPABILITIES, depositAccounts: { enabled: true } },
 }
 
+const EUR_WITH_FEE = { ...CLAIMABLE_EUR.rules!, feePercent: '0.3' }
+
+// The celebration only appears for a claim in this session. The first read
+// offers the account and the refetch after the claim returns its details.
+function accountOpened(offer: ClaimableCorridor, account: DepositAccount, about: string): Fixture {
+    return {
+        route: `/add-money?method=bank&step=claim&corridor=${offer.method}`,
+        about,
+        responses: {
+            'GET /users/me': {
+                ...VA_READY_RESPONSE['GET /users/me'],
+                capabilities: offer.method === 'BANK_TRANSFER_CO' ? BRIDGE_CO_CAPABILITIES : VA_READY_CAPABILITIES,
+            },
+            'POST /users/deposit-accounts': { outcome: 'opened', depositAccount: account },
+        },
+        completeResponses: ['POST /users/deposit-accounts'],
+        sequences: {
+            'GET /users/deposit-accounts': [
+                { depositAccounts: [], claimable: [offer] },
+                { depositAccounts: [account], claimable: [] },
+            ],
+        },
+        capture: {
+            actions: [{ clickSelector: '[data-testid="claim-account"]' }],
+            expectSelector: '[data-testid="account-opened"]',
+        },
+    }
+}
+
 // HANDOFF rule 7: a Bridge one-time transfer that lands while its bank details are
 // up ends on the success screen. Each poll answers in turn (Fixture.sequences): open, then done.
 const EUR_ONRAMP = {
@@ -2990,7 +3038,6 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
         'final-finish',
         '11 Final confirm on /setup/finish, with Log out.',
         {
-            responses: { 'GET /users/me': { accounts: [] } },
             capture: { expectSelector: '[data-testid="setup-redesign-below"]' },
         }
     ),
@@ -3001,6 +3048,8 @@ const SETUP_REDESIGN_FIXTURES: Record<string, Fixture> = {
         { capture: { expectSelector: '[data-testid="setup-redesign-celebration"]' } }
     ),
     'setup-redesign-celebration-claim-link': setupRedesign('celebration-claim', '12 Celebration after a claim link.', {
+        // it says "taking you back" over a spinner
+        isLoadingState: true,
         capture: { expectSelector: '[data-testid="setup-redesign-celebration"][data-setup-state="claim-link"]' },
     }),
 }
@@ -3246,6 +3295,8 @@ const SEND_ADD_MONEY_ROUTE = '/send?recipient=alice&amount=10'
 // Send a link, the same $10 short by $6.80
 const SEND_LINK_ADD_MONEY_ROUTE = '/send?view=link&amount=10'
 const OPEN_DRAWER = '[role="dialog"][data-state="open"]'
+// A closing drawer stays on the page until its animation ends, over a step that already counts as in view.
+const DRAWER_GONE = 'body:not(:has([data-vaul-drawer]))'
 const sendAddMoney = (
     about: string,
     user: Record<string, unknown>,
@@ -3327,7 +3378,7 @@ const SEND_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     flow: 'Send',
                     route: SEND_ADD_MONEY_ROUTE,
                     clickTestIds: ['send-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    expectSelector: '[data-testid="send-add-money-bank-sent"]',
+                    expectSelector: `${DRAWER_GONE} [data-testid="send-add-money-bank-sent"]`,
                 },
             ],
         }
@@ -3386,10 +3437,15 @@ const SEND_LINK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     flow: 'Send',
                     route: SEND_LINK_ADD_MONEY_ROUTE,
                     clickTestIds: ['send-link-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    expectSelector: '[data-testid="send-link-add-money-bank-sent"]',
+                    expectSelector: `${DRAWER_GONE} [data-testid="send-link-add-money-bank-sent"]`,
                 },
             ],
         }
+    ),
+    'send-link-add-money-ars': sendLinkAddMoney(
+        'Send a $10 link with $3.20 spendable: tap Add $6.80, pick the ARS account, go back. The link is still $10.',
+        ARS_TOP_UP_RESIDENT,
+        {}
     ),
     'send-link-add-money-funded': sendLinkAddMoney(
         'Send a $10 link with $3.20 spendable: tap Add $6.80, Crypto, EVM; a $10 deposit lands, the drawer closes and Create link turns on, not created (wait ~15 s).',
@@ -3406,7 +3462,24 @@ const SEND_LINK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
  */
 const QR_ADD_MONEY_USER = {
     ...CARD_US_USER,
-    capabilities: { ...CARD_US_USER.capabilities, routes: [PIX_PAY_READY_ROUTE] },
+    capabilities: {
+        ...CARD_US_USER.capabilities,
+        rails: [
+            ...US_ACH_RAILS,
+            // the rail that pays the code: without it the ID check covers the payment
+            {
+                id: 'manteca.pix_br',
+                provider: 'manteca',
+                method: 'PIX_BR',
+                channel: 'qr-only',
+                country: 'BR',
+                currency: 'BRL',
+                status: 'enabled',
+                operations: { pay: 'enabled' },
+            },
+        ],
+        routes: [PIX_PAY_READY_ROUTE],
+    },
 }
 const QR_ADD_MONEY_LOCK = {
     'POST /manteca/qr-payment/init': {
@@ -3419,6 +3492,13 @@ const QR_ADD_MONEY_LOCK = {
         paymentAgainstAmount: '10',
         paymentPrice: '5.5',
     },
+}
+/** An Argentine user who may pay by Pix: the drawer's bank way is the peso top-up page. */
+const PESO_ADD_MONEY_USER = {
+    ...ARS_TOP_UP_RESIDENT,
+    identityVerification: { status: 'verified' },
+    depositAccounts: { enabled: true },
+    capabilities: { ...MANTECA_AR_CAPABILITIES, routes: [PIX_PAY_READY_ROUTE] },
 }
 const qrAddMoney = (
     about: string,
@@ -3465,7 +3545,7 @@ const QR_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     'qr-pay-add-money-bank-sent-view',
                     'QR pay: the bank transfer on its way, back on the payment',
                     ['qr-pay-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    '[data-testid="qr-pay-add-money-bank-sent"]'
+                    `${DRAWER_GONE} [data-testid="qr-pay-add-money-bank-sent"]`
                 ),
             ],
         }
@@ -3496,6 +3576,23 @@ const QR_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     '[data-testid="qr-pay-repeat-confirm"]'
                 ),
             ],
+        }
+    ),
+    // TASK-26213: the ARS row leaves for the peso top-up page, whose own ?amount= is the gap in dollars
+    'qr-pay-add-money-ars': qrAddMoney(
+        'Pay an open-amount Pix code with $3.20 spendable: type an amount, tap Add, pick the ARS account, go back. The payment never shows the top-up amount.',
+        {},
+        {
+            responses: {
+                'GET /users/me': PESO_ADD_MONEY_USER,
+                'GET /manteca/prices': { effectiveBuy: '5.5', effectiveSell: '5.5' },
+                'POST /manteca/qr-payment/init': {
+                    ...QR_ADD_MONEY_LOCK['POST /manteca/qr-payment/init'],
+                    code: '',
+                    paymentAssetAmount: '',
+                    paymentAgainstAmount: '',
+                },
+            },
         }
     ),
     'qr-pay-add-money-funded': qrAddMoney(
@@ -3586,7 +3683,7 @@ const REQUEST_PAY_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     flow: 'Pay a request',
                     route: REQUEST_PAY_ADD_MONEY_ROUTE,
                     clickTestIds: ['request-pay-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    expectSelector: '[data-testid="request-pay-add-money-bank-sent"]',
+                    expectSelector: `${DRAWER_GONE} [data-testid="request-pay-add-money-bank-sent"]`,
                 },
             ],
         }
@@ -3671,7 +3768,7 @@ const POT_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     'pot-add-money-bank-sent-view',
                     'Pot: the bank transfer on its way, back on the pot',
                     ['pot-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    '[data-testid="pot-add-money-bank-sent"]'
+                    `${DRAWER_GONE} [data-testid="pot-add-money-bank-sent"]`
                 ),
             ],
         }
@@ -3764,7 +3861,7 @@ const WITHDRAW_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     flow: 'Withdraw',
                     route: WITHDRAW_ADD_MONEY_ROUTE,
                     clickTestIds: ['withdraw-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    expectSelector: '[data-testid="withdraw-add-money-bank-sent"]',
+                    expectSelector: `${DRAWER_GONE} [data-testid="withdraw-add-money-bank-sent"]`,
                 },
             ],
         },
@@ -3806,8 +3903,8 @@ const WITHDRAW_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
  * spendable: "Add $6.80" leads and "Withdraw $3.20" follows. The account rides by id (`?account=`), as on
  * the way back from a bank page.
  */
-const WITHDRAW_BANK_ADD_MONEY_ROUTE = '/withdraw/us/bank?step=review&amount=10&account=fixture-us-1'
-const WITHDRAW_BANK_USER = { ...CARD_US_USER, accounts: [BANK_ACCOUNTS[1]] }
+const WITHDRAW_BANK_ADD_MONEY_ROUTE = '/withdraw/usa/bank?step=review&amount=10&account=fixture-us-1'
+const WITHDRAW_BANK_USER = { ...CARD_US_USER, accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] }
 const withdrawBankAddMoney = (
     about: string,
     depositAccounts: Record<string, unknown>,
@@ -3849,7 +3946,7 @@ const WITHDRAW_BANK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
                     flow: 'Withdraw',
                     route: WITHDRAW_BANK_ADD_MONEY_ROUTE,
                     clickTestIds: ['withdraw-bank-add-money', 'card-add-money-rail-ach_us', 'add-money-bank-sent'],
-                    expectSelector: '[data-testid="withdraw-bank-add-money-bank-sent"]',
+                    expectSelector: `${DRAWER_GONE} [data-testid="withdraw-bank-add-money-bank-sent"]`,
                 },
             ],
         }
@@ -4325,11 +4422,37 @@ export const FIXTURES: Record<string, Fixture> = {
     // referral v3: names starting rewards-v3- open the new Rewards screen whatever GET /rewards says
     'rewards-v3-example': {
         route: '/rewards',
-        about: 'Referral v3 Rewards: a $30 balance (its history behind a link), the Navidad season row, the first 3 of four friends with their next step under the People invited header, one reward pending.',
-        responses: { 'GET /rewards': REWARDS_SCREEN_DEFAULT },
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Referral v3 Rewards with a balance, Earned so far, the season and the first three friends.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_SCREEN_DEFAULT,
+            'GET /users/me': {
+                residence: {
+                    verified: null,
+                    declared: { country: 'AR', status: 'UNVERIFIED', updatedAt: null, secondCountry: null },
+                },
+            },
+        },
         completeResponses: ['GET /rewards'],
         fullPage: true,
         views: [
+            {
+                id: 'rewards-v3-info',
+                name: 'Rewards: how rewards work',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-how-it-works-link'],
+                expectSelector: '[data-testid="rewards-how-it-works"]',
+            },
+            {
+                id: 'rewards-v3-invite',
+                name: 'Rewards: both sides of an invite',
+                flow: 'Rewards',
+                route: '/rewards',
+                clickTestIds: ['rewards-invite'],
+                expectSelector: '[data-testid="rewards-share-invite"]',
+            },
             {
                 id: 'rewards-v3-friend-sheet',
                 name: 'Rewards: the sheet of one friend',
@@ -4384,7 +4507,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-invited-friend': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 Rewards for an invited friend with nothing earned yet: the offer card names the inviter and draws the chain to the next friend.',
+        about: 'Referral v3 Rewards for an invited friend with nothing earned yet: the invite offer shows the two payouts and keeps personal progress on Home.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_NEW_INVITER,
@@ -4518,6 +4641,8 @@ export const FIXTURES: Record<string, Fixture> = {
                 name: 'Rewards: People invited, every friend',
                 flow: 'Rewards',
                 route: '/rewards/friends',
+                // the list sits under the circle
+                actions: [{ reveal: '[data-testid="rewards-friend-friend220"]' }],
                 expectSelector: '[data-testid="rewards-friend-friend220"]',
             },
         ],
@@ -4573,7 +4698,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-ux-clarity': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 UX clarity: plain Earned so far, single-date Navidad season row, smart-sorted friends with one clean status line, pre-sweep and pre-season FriendSheet Option C states.',
+        about: 'Referral v3 UX clarity: plain Earned so far, Navidad season row with dates in the info sheet, smart-sorted friends with one clean status line, pre-sweep and pre-season FriendSheet Option C states.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_UX_CLARITY,
@@ -4631,7 +4756,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-friend-offer': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /rewards with bar-only $10 back progress card below the offer card.',
+        about: 'Referral v3 invited friend on /rewards with progress shown only on Home.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
@@ -4648,7 +4773,7 @@ export const FIXTURES: Record<string, Fixture> = {
     'rewards-v3-friend-offer-locked': {
         route: '/rewards',
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /rewards after crossing $100 ($10 on the way with tooltip, ready tomorrow).',
+        about: 'Referral v3 invited friend on /rewards after crossing $100, with timing shown on Home.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,
@@ -4666,7 +4791,7 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/home',
         balance: INVITE_PROMPT_BALANCE,
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /home with bar-only $10 back on first $100 CarouselCTA.',
+        about: 'Referral v3 invited friend on /home with progress towards the first $100 and a details sheet.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
@@ -4678,7 +4803,7 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/home',
         balance: INVITE_PROMPT_BALANCE,
         now: INVITE_OFFER_WINDOW_NOW,
-        about: 'Referral v3 invited friend on /home with $10 reward On the way badge + DS tooltip CarouselCTA.',
+        about: 'Referral v3 invited friend on /home with $10 reward On the way badge and timing details.',
         responses: {
             'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
             'GET /rewards': REWARDS_FRIEND_OFFER_LOCKED,
@@ -4786,6 +4911,99 @@ export const FIXTURES: Record<string, Fixture> = {
         capture: {
             actions: [{ clickSelector: '[data-testid="points-how-it-works"]' }],
             expectSelector: '[data-testid="points-explainer"]',
+        },
+    },
+    'wrapped-passport': {
+        route: '/home/wrapped',
+        about: 'Wrapped 2026. Open the gift, compare the payment stamps and export the private preview.',
+        responses: {
+            'GET /users/me': {
+                invitesSent: [],
+                invitedBy: null,
+                user: { createdAt: '2026-03-01T00:00:00Z', avatarKey: 'basic.frog' },
+            },
+            'GET /users/history': {
+                entries: Array.from({ length: 36 }, (_, index) => ({
+                    ...CARD_SPEND_ENTRY,
+                    uuid: `wrapped-${index}`,
+                    timestamp: new Date(Date.UTC(2026, 9, 28 - 7 * Math.floor(index / 3) - (index % 3))),
+                    extraData: {
+                        ...CARD_SPEND_ENTRY.extraData,
+                        merchantCountry: ['AR', 'BR', 'JP', 'IS'][Math.floor(index / 9)],
+                        merchantName: `Shop ${index}`,
+                    },
+                })),
+                hasMore: false,
+            },
+        },
+    },
+    'wrapped-pesos': {
+        route: '/home/wrapped',
+        about: 'Wrapped 2026. A regular with 22 weeks of QR payments in pesos and card payments in dollars.',
+        responses: {
+            'GET /users/me': {
+                invitesSent: ['ana', 'dani', 'luz'].map((name) => ({ inviteeId: name, inviteeUsername: name })),
+                invitedBy: 'marce',
+                user: { createdAt: '2026-03-01T00:00:00Z', avatarKey: 'basic.frog', badges: [] },
+            },
+            'GET /users/history': {
+                entries: [
+                    ...Array.from({ length: 22 }, (_, i) => [
+                        {
+                            ...PUBLIC_RECEIPT_QR_PAY_ENTRY,
+                            uuid: `wrapped-qr-${i}`,
+                            timestamp: new Date(Date.UTC(2026, 9, 28 - 7 * i)),
+                        },
+                        {
+                            ...CARD_SPEND_ENTRY,
+                            uuid: `wrapped-card-${i}`,
+                            timestamp: new Date(Date.UTC(2026, 9, 27 - 7 * i)),
+                            extraData: {
+                                ...CARD_SPEND_ENTRY.extraData,
+                                merchantCountry: 'US',
+                                cardLocalCurrency: 'usd',
+                                cardLocalAmount: '450',
+                            },
+                        },
+                    ]).flat(),
+                    PEER_HISTORY_ENTRY('wrapped-sent', '5', 'Lunch', AVATAR_PEERS[0], false),
+                    PEER_HISTORY_ENTRY('wrapped-received', '8', 'Coffee', AVATAR_PEERS[0], true),
+                ],
+                hasMore: false,
+            },
+        },
+    },
+    'wrapped-first-payment': {
+        route: '/home/wrapped',
+        about: 'Wrapped for a new member who paid once in Argentina.',
+        responses: {
+            'GET /users/me': {
+                invitesSent: [],
+                invitedBy: null,
+                user: { createdAt: '2026-12-01T00:00:00Z', badges: [] },
+            },
+            'GET /users/history': {
+                entries: [
+                    {
+                        ...CARD_SPEND_ENTRY,
+                        timestamp: new Date('2026-12-03T11:00:00Z'),
+                        extraData: { ...CARD_SPEND_ENTRY.extraData, merchantCountry: 'AR' },
+                    },
+                ],
+                hasMore: false,
+            },
+        },
+    },
+    'wrapped-quiet': {
+        route: '/home/wrapped',
+        about: 'Wrapped for a new account without purchases, invitations or badges.',
+        responses: {
+            'GET /users/me': {
+                invitesSent: [],
+                invitedBy: null,
+                user: { createdAt: '2026-09-10T00:00:00Z', badges: [] },
+            },
+            'GET /users/history': { entries: [], hasMore: false },
         },
     },
     history: { route: '/history', about: 'Activity list, four entries, both directions.' },
@@ -4955,6 +5173,8 @@ export const FIXTURES: Record<string, Fixture> = {
             {
                 capture: { actions: [{ clickSelector: '[data-testid="deposit-amount-continue"]' }] },
                 route: '/add-money/argentina/manteca?step=inputAmount&amount=10000&currency=ARS',
+                // the wait for the credit is a loader
+                ...(state === 'received' ? { isLoadingState: true as const } : {}),
                 geoCountry: 'AR',
                 about: `ARS deposit ${state}: continue to ${shows}.`,
                 responses: {
@@ -5305,6 +5525,14 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    'crypto-withdrawal-receipt': {
+        route: `/history?tx=${CRYPTO_WITHDRAWAL_ENTRY.uuid}`,
+        about: 'The receipt drawer of a crypto withdrawal: the Transaction ID leads as an explorer link, with no address row.',
+        responses: {
+            'GET /users/history': { entries: [CRYPTO_WITHDRAWAL_ENTRY], hasMore: false },
+            [`GET /history/${CRYPTO_WITHDRAWAL_ENTRY.uuid}`]: CRYPTO_WITHDRAWAL_ENTRY,
+        },
+    },
     'pix-receipt-send': {
         route: `/history?tx=${AVENIA_SEND_ID}`,
         about: "The receipt of a Pix send to another person's key: the holder by name, the Pix key row punctuated, the raw key copied.",
@@ -5507,7 +5735,11 @@ export const FIXTURES: Record<string, Fixture> = {
         sessionStorage: PIX_WITHDRAW_REVIEW_FORM,
         balance: '40.50',
         about: 'Pix withdrawal of R$503 ($92.50) with $40.50 spendable: the error stays, "Add $52.93" leads and "Withdraw $40.50" follows.',
-        capture: { expectSelector: '[data-testid="withdraw-pix-add-money"]' },
+        // the buttons sit under the form's rows: scroll them in
+        capture: {
+            actions: [{ reveal: '[data-testid="withdraw-pix-add-money"]' }],
+            expectSelector: '[data-testid="withdraw-pix-add-money"]',
+        },
         views: [
             {
                 id: 'pix-withdraw-add-money-methods',
@@ -5968,6 +6200,26 @@ export const FIXTURES: Record<string, Fixture> = {
     'withdraw-bank-form': {
         route: '/withdraw/spain?step=form',
         about: 'Bridge bank-account form for Spain — Field label/error chrome.',
+        views: [
+            {
+                id: 'withdraw-bank-form-company',
+                name: 'Bank form: the account belongs to a company',
+                flow: 'Withdraw',
+                route: '/withdraw/spain?step=form',
+                actions: [{ clickSelector: '[role="tab"][id$="-trigger-company"]' }],
+                expectSelector: '[role="tab"][id$="-trigger-company"][data-state="active"]',
+            },
+        ],
+        responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] } },
+    },
+    // TASK-24177: the one bank corridor that pays people only.
+    'withdraw-bank-form-colombia': {
+        route: '/withdraw/colombia?step=form',
+        about: 'Bank form for Colombia: no Person or Company choice, and the name field says why.',
+        capture: {
+            actions: [{ reveal: '#bank-accountOwnerName' }],
+            expectSelector: '#bank-accountOwnerName',
+        },
         responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] } },
     },
     // TASK-23054: the bank currency list, titled by currency code alone.
@@ -5981,6 +6233,27 @@ export const FIXTURES: Record<string, Fixture> = {
     'withdraw-bank-form-us-abroad': {
         route: '/withdraw/usa?step=form',
         about: 'US bank form for a Portuguese resident: country Portugal, address filled in, no state.',
+        views: [
+            {
+                id: 'withdraw-bank-form-us-company-name-long',
+                name: 'US bank form: a company name over 35 characters',
+                flow: 'Withdraw',
+                route: '/withdraw/usa?step=form',
+                actions: [
+                    { clickSelector: '[role="tab"][id$="-trigger-company"]' },
+                    {
+                        fill: {
+                            selector: '#bank-accountOwnerName',
+                            value: 'Acme International Holdings and Trading',
+                        },
+                    },
+                    // the field shows its error once the user leaves it
+                    { clickSelector: '#bank-street' },
+                    { reveal: '#bank-accountOwnerName' },
+                ],
+                expectSelector: '#bank-accountOwnerName',
+            },
+        ],
         responses: {
             'GET /users/me': {
                 accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS],
@@ -7363,13 +7636,58 @@ export const FIXTURES: Record<string, Fixture> = {
                 ...EXPIRED_ARS_DEPOSIT_ENTRY,
                 uuid: id,
                 status: 'REFUNDED',
-                extraData: { kind: 'ONRAMP', provider: 'BRIDGE', usdAmount: '10', returnReason: { code: reason } },
+                extraData: {
+                    kind: 'ONRAMP',
+                    provider: 'BRIDGE',
+                    usdAmount: '10',
+                    returnReason: { code: reason },
+                    returnReference: 'FIXTURE-RETURN-000123',
+                    returnedAt: '2026-09-02T15:04:00.000Z',
+                },
             }
             return [
                 `history-returned-deposit-${reason.replaceAll('_', '-')}`,
                 {
                     route: `/history?tx=${id}`,
                     about: `Returned deposit receipt: ${reason.replaceAll('_', ' ')} reason.`,
+                    responses: {
+                        'GET /users/history': { entries: [entry], hasMore: false },
+                        [`GET /history/${id}`]: entry,
+                    },
+                },
+            ]
+        })
+    ),
+    ...Object.fromEntries(
+        (
+            [
+                ['below_minimum', 'FUNDS_RECEIVED', 'still held, with the next deposit it waits for'],
+                ['added_to_next_deposit', 'CANCELED', 'Completed, added with the next deposit'],
+            ] as const
+        ).map(([depositKind, status, about]) => {
+            const id = `fixture-small-deposit-${depositKind.replaceAll('_', '-')}`
+            const entry = {
+                ...PENDING_EUR_DEPOSIT_ENTRY,
+                uuid: id,
+                status,
+                amount: '0.40',
+                ...(status === 'CANCELED' && { cancelledAt: new Date('2026-09-04T09:30:00.000Z') }),
+                currency: { amount: '0.40', code: 'EUR' },
+                extraData: {
+                    kind: 'ONRAMP',
+                    provider: 'BRIDGE',
+                    usdAmount: '0.40',
+                    depositKind,
+                    depositAmount: '0.40',
+                    depositCurrency: 'EUR',
+                    minimumAmount: '1',
+                },
+            }
+            return [
+                `history-small-deposit-${depositKind.replaceAll('_', '-')}`,
+                {
+                    route: `/history?tx=${id}`,
+                    about: `Receipt of a EUR deposit under the minimum: ${about}.`,
                     responses: {
                         'GET /users/history': { entries: [entry], hasMore: false },
                         [`GET /history/${id}`]: entry,
@@ -8067,6 +8385,63 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/deposit-accounts': { depositAccounts: [], claimable: [CLAIMABLE_COP] },
         },
     },
+    'get-paid-opened-eur': accountOpened(
+        CLAIMABLE_EUR,
+        DEPOSIT_ACCOUNT_EUR,
+        'New EUR account with a SEPA example and a copy IBAN button.'
+    ),
+    'get-paid-opened-eur-fee': accountOpened(
+        { ...CLAIMABLE_EUR, rules: EUR_WITH_FEE },
+        { ...DEPOSIT_ACCOUNT_EUR, rules: EUR_WITH_FEE },
+        'New EUR account showing the current fee alongside the SEPA example.'
+    ),
+    'get-paid-opened-usd': accountOpened(
+        CLAIMABLE_USD_PREVIEW,
+        DEPOSIT_ACCOUNT_USD,
+        'New USD account with an ACH example and a link to the routing and account numbers.'
+    ),
+    'get-paid-opened-wire': accountOpened(
+        CLAIMABLE_USD_PREVIEW,
+        { ...DEPOSIT_ACCOUNT_USD, instructions: { ...DEPOSIT_ACCOUNT_USD.instructions, paymentRails: ['wire'] } },
+        'USD account that only accepts wires. Check the fee before sending.'
+    ),
+    'get-paid-opened-instant': accountOpened(
+        CLAIMABLE_USD_PREVIEW,
+        { ...DEPOSIT_ACCOUNT_USD, instructions: { ...DEPOSIT_ACCOUNT_USD.instructions, paymentRails: ['fednow'] } },
+        'USD account with instant transfers only. The sending bank chooses FedNow or RTP.'
+    ),
+    'get-paid-opened-gbp': accountOpened(
+        {
+            ...DEPOSIT_ACCOUNT_GBP,
+            method: 'FASTER_PAYMENTS_GB',
+            matching: { sender: DEPOSIT_ACCOUNT_GBP.matching.sender },
+        },
+        {
+            ...DEPOSIT_ACCOUNT_GBP,
+            matching: { ...DEPOSIT_ACCOUNT_GBP.matching, nameOnAccount: 'provider' },
+            instructions: { ...DEPOSIT_ACCOUNT_GBP.instructions, accountHolderName: 'Northwind Payments Ltd' },
+        },
+        'New GBP account held by a partner. Check the payee, sort code and account number.'
+    ),
+    'get-paid-opened-mxn': accountOpened(
+        { ...DEPOSIT_ACCOUNT_MXN, method: 'SPEI_MX', matching: { sender: DEPOSIT_ACCOUNT_MXN.matching.sender } },
+        DEPOSIT_ACCOUNT_MXN,
+        'New MXN account with a CLABE and SPEI limits.'
+    ),
+    'get-paid-opened-cop-key': accountOpened(
+        CLAIMABLE_COP,
+        { ...DEPOSIT_ACCOUNT_COP, rules: CLAIMABLE_COP.rules },
+        'New COP account that only requires the Bre-B key.'
+    ),
+    'get-paid-opened-cop': accountOpened(
+        CLAIMABLE_COP,
+        {
+            ...DEPOSIT_ACCOUNT_COP,
+            rules: CLAIMABLE_COP.rules,
+            instructions: { ...DEPOSIT_ACCOUNT_COP.instructions, depositMessage: 'DEMO1234' },
+        },
+        'New COP account that needs a payment reference. The full instructions come first.'
+    ),
     'get-paid-details-eur': {
         route: '/add-money?method=bank&step=details&corridor=SEPA_EU',
         about: 'Euro details: businesses only until an individual volume is agreed, with a 1 EUR floor.',

@@ -14,7 +14,8 @@ const Attachment = ({ message, fileUrl }: AttachmentProps) => {
     if (!fileUrl && !message) return null
 
     return (
-        <div className="text-body-s text-foreground-secondary">
+        // a note with no spaces (a pasted link or code) must break, not run out of its card
+        <div className="text-body-s wrap-anywhere text-foreground-secondary">
             {fileUrl ? (
                 // ph-sensitive: the payment note is free text from a user
                 <Link href={fileUrl} target="_blank" rel="noreferrer" className="ph-sensitive flex items-center gap-2">

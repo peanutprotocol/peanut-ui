@@ -532,7 +532,7 @@ export function DepositAccountsFlow({
         ) {
             return (
                 <AccountOpenedScreen
-                    currency={rail.currency}
+                    account={account}
                     onContinue={() => {
                         setOpeningCorridor(undefined)
                         setParams({ step: 'details' })

@@ -157,6 +157,12 @@ describe('useGuestStoreHandoff surface', () => {
         expect(result.current.handoffActive).toBe(true)
     })
 
+    it('says the click leaves for the store only on a phone browser', () => {
+        expect(renderHookWithIntl(() => useGuestStoreHandoff()).result.current.opensStore).toBe(false)
+        mockDeviceType = DeviceType.IOS
+        expect(renderHookWithIntl(() => useGuestStoreHandoff()).result.current.opensStore).toBe(true)
+    })
+
     it('reports no hand-off inside the native app', () => {
         jest.mocked(isCapacitor).mockReturnValue(true)
         const { result } = renderHookWithIntl(() => useGuestStoreHandoff())

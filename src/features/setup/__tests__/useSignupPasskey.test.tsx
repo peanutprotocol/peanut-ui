@@ -20,6 +20,7 @@ const mockSupport = jest.fn(
 const mockOpenPasskeySettings = jest.fn(async () => {})
 const mockFailureFields = jest.fn((_error: unknown) => ({}) as Record<string, unknown>)
 let mockAddress: string | undefined
+let mockInviteSelection = ''
 let mockIsRegistering = false
 const mockSetNoBackLock = jest.fn()
 const mockSetScreenId = jest.fn()
@@ -60,7 +61,7 @@ jest.mock('@/features/setup/SetupFlowContext', () => ({
         setRegistrationInProgress: mockSetRegistrationInProgress,
         setInviterAccepted: mockSetInviterAccepted,
         steps: [],
-        inviteSelection: '',
+        inviteSelection: mockInviteSelection,
         residenceCountry: 'BR',
         nationalityCountry: '',
         fundingChannel: 'bank',
@@ -214,6 +215,7 @@ describe('passkey error control contract', () => {
 beforeEach(() => {
     jest.clearAllMocks()
     mockAddress = undefined
+    mockInviteSelection = ''
     mockIsRegistering = false
     mockHandleNext = mockNext
     mockDeviceType = 'android'
@@ -1041,6 +1043,28 @@ describe('Android failures that are not cancels', () => {
             )
             await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
             expect(mockHandleRegister).toHaveBeenCalledTimes(1)
+        } finally {
+            open.mockRestore()
+        }
+    })
+
+    it('takes an inviter typed with no invite link along to the browser (TASK-25789)', async () => {
+        const open = jest.spyOn(window, 'open').mockReturnValue(window)
+        try {
+            mockInviteSelection = 'bobby'
+            mockAndroidNativeBridge = true
+            mockHandleRegister.mockRejectedValue(providerRefusal())
+            renderWithIntl(<Harness />)
+            claim()
+            fireEvent.click(await screen.findByRole('button', { name: 'Sign up in a browser' }))
+
+            await waitFor(() =>
+                expect(open).toHaveBeenCalledWith(
+                    expect.stringMatching(/\/setup\?keep-web=walnut-still-cracks&code=bobby$/),
+                    '_blank'
+                )
+            )
+            await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
         } finally {
             open.mockRestore()
         }
