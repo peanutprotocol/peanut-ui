@@ -910,8 +910,9 @@
                 "processingBody": "Confirmando tu pago."
             },
             "card": {
-                "line": "Con tarjeta: pagás {amount} y recibís {usdc} USDC. Este paso no pide foto de tu documento.",
-                "declined": "La tarjeta fue rechazada. Probá con otra tarjeta."
+                "declined": "La tarjeta fue rechazada. Probá con otra tarjeta.",
+                "arrivingSlow": "Está tardando más de lo normal. Contactá a soporte si el dinero no está hoy en tu saldo.",
+                "unknown": "Todavía no podemos confirmar este pago. Contactá a soporte antes de volver a pagar."
             }
         },
         "iosCopy": {

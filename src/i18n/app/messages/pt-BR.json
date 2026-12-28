@@ -1599,10 +1599,10 @@
             },
             "card": {
                 "cta": "Pagar com cartão",
-                "line": "Com cartão: pague {amount} e receba {usdc} USDC. Esta etapa não pede foto do documento.",
+                "line": "O provedor do cartão pede dados pessoais e o número de um documento, em geral sem foto.",
                 "useCrypto": "Adicionar cripto",
                 "title": "Adicionar {amount} com cartão",
-                "terms": "O cartão é cobrado em {amount} e {usdc} USDC entram no seu saldo. O dinheiro continua sendo seu. {provider} processa o pagamento e pede dados pessoais.",
+                "terms": "O cartão é cobrado em {amount} e {usdc} USDC entram no seu saldo. O dinheiro continua sendo seu. {provider} processa o pagamento e pede dados pessoais e o número de um documento, em geral sem foto.",
                 "opening": "Abrindo o pagamento com cartão",
                 "open": "Continuar para o pagamento",
                 "declined": "O cartão foi recusado. Tente outro cartão.",
@@ -1613,7 +1613,9 @@
                 "failed": "O pagamento com cartão não foi concluído. Se houve cobrança, o dinheiro volta para o cartão.",
                 "unavailable": "O pagamento com cartão não está disponível no momento.",
                 "loadFailed": "Não foi possível carregar o pagamento com cartão.",
-                "retry": "Tentar de novo"
+                "retry": "Tentar de novo",
+                "arrivingSlow": "Está demorando mais que o normal. Fale com o suporte se o dinheiro não estiver no saldo hoje.",
+                "unknown": "Ainda não conseguimos confirmar este pagamento. Fale com o suporte antes de pagar de novo."
             },
             "notNow": "Agora não"
         },

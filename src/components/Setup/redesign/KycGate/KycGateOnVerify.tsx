@@ -120,6 +120,7 @@ export function KycGateOnVerify({
                     addMoney.openAddMoney()
                 }}
                 onArriving={reread}
+                onExit={onExit}
             />
         )
     return (

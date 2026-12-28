@@ -286,7 +286,10 @@ describe('KycGateScreen', () => {
             />,
             true
         )
-        expect(screen.getByText('By card: pay $10, get 10 USDC. No ID photo needed for this step.')).toBeInTheDocument()
+        expect(
+            screen.getByText('The card provider asks for personal details and an ID number, usually no ID photo.')
+        ).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Add 10 USD to unlock' })).toBeInTheDocument()
         fireEvent.click(screen.getByTestId('kyc-gate-pay-by-card'))
         expect(onPayByCard).toHaveBeenCalledTimes(1)
         expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_CTA_TAPPED, {

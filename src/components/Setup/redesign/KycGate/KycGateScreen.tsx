@@ -6,7 +6,7 @@ import posthog from 'posthog-js'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import {
-    formatGateUsd,
+    formatGateAmount,
     gatePaymentLeft,
     gateUsdLeft,
     kycGateMode,
@@ -42,10 +42,11 @@ export function KycGateScreen({
 }: KycGateScreenProps) {
     const t = useTranslations('setupRedesign.kycGate')
     const mode = kycGateMode(gate)
-    const amount = formatGateUsd(
+    const amount = formatGateAmount(
+        gate,
         mode === 'payment' && (gate.paidUsd ?? 0) > 0 ? gatePaymentLeft(gate) : gate.requiredUsd
     )
-    const left = formatGateUsd(gateUsdLeft(gate))
+    const left = formatGateAmount(gate, gateUsdLeft(gate))
     const partly = mode === 'deposit' && gate.depositedUsd > 0
     const card = gate.cardOffered && onPayByCard ? onPayByCard : undefined
     const trackedShown = useRef(false)
@@ -86,7 +87,7 @@ export function KycGateScreen({
             state={`${mode}-${partly ? 'partly' : 'start'}`}
             title={partly ? t('deposit.titleMore', { left }) : t(`${mode}.title`, { amount })}
             body={t(`${mode}.body`)}
-            line={card ? t('card.line', { amount, usdc: gate.requiredUsd }) : t(`${mode}.line`)}
+            line={card ? t('card.line') : t(`${mode}.line`)}
             primary={card ? { label: t('card.cta'), onClick: payByCard, testId: 'kyc-gate-pay-by-card' } : byDefault}
             secondary={card ? { ...byDefault, label: t('card.useCrypto') } : undefined}
             link={

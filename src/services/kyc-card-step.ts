@@ -1,7 +1,20 @@
 import { serverFetch } from '@/utils/api-fetch'
 import { customDecoder, decodeApiResponseOrThrow } from '@/utils/api-decode'
 
-const PROGRESS = ['waiting', 'declined', 'processing', 'delivered', 'failed'] as const
+const PROGRESS = [
+    'waiting',
+    'declined',
+    /** the quote ran out before a payment: opening the order again renews it */
+    'expired',
+    /** the card is being charged; the bank may still ask its own question in the checkout page */
+    'paying',
+    /** charged, the money is being sent */
+    'processing',
+    'delivered',
+    'failed',
+    /** the provider ended the order without saying how */
+    'unknown',
+] as const
 /** Where the person's card order stands, as the card provider reports it. The gate opens only when the money arrives. */
 export type CardOrderProgress = (typeof PROGRESS)[number]
 
@@ -9,7 +22,7 @@ export type CardOrder = {
     /** who takes the card, as shown to the person */
     provider: string
     progress: CardOrderProgress
-    /** the provider's checkout page, while the order can still be paid */
+    /** the provider's checkout page, while the order can still be paid or its payment can still fail */
     checkoutUrl?: string
 }
 

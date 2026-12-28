@@ -1599,10 +1599,10 @@
             },
             "card": {
                 "cta": "Pay by card",
-                "line": "By card: pay {amount}, get {usdc} USDC. No ID photo needed for this step.",
+                "line": "The card provider asks for personal details and an ID number, usually no ID photo.",
                 "useCrypto": "Add crypto",
                 "title": "Add {amount} by card",
-                "terms": "The card is charged {amount} and {usdc} USDC goes into your balance. It stays yours. {provider} takes the payment and asks for personal details.",
+                "terms": "The card is charged {amount} and {usdc} USDC goes into your balance. It stays yours. {provider} takes the payment and asks for personal details and an ID number, usually no ID photo.",
                 "opening": "Opening card payment",
                 "open": "Continue to payment",
                 "declined": "The card was declined. Try another card.",
@@ -1613,7 +1613,9 @@
                 "failed": "The card payment didn’t go through. Any money taken goes back to the card.",
                 "unavailable": "Card payment isn’t available right now.",
                 "loadFailed": "Couldn’t load card payment.",
-                "retry": "Try again"
+                "retry": "Try again",
+                "arrivingSlow": "This is taking longer than usual. Contact support if the money isn’t in your balance today.",
+                "unknown": "We can’t confirm this payment yet. Contact support before paying again."
             },
             "notNow": "Not now"
         },

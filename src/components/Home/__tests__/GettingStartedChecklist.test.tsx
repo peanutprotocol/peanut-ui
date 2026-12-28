@@ -672,6 +672,7 @@ describe('GettingStartedChecklist — welcome card and one done row', () => {
         it('deposit-arm gated user who may pay by card goes to the gate, which offers both ways', () => {
             mockKycGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0, cardOffered: true }
             render({ verify: 'todo', addMoneyDone: false, step: 'verify' })
+            expect(screen.getByText('10 USD unlocks the account')).toBeInTheDocument()
             fireEvent.click(screen.getByText('Add money'))
             expect(mockPush).toHaveBeenCalledWith('/verify')
             expect(screen.queryByTestId('kyc-gate-deposit-drawer')).not.toBeInTheDocument()

@@ -92,6 +92,7 @@ const CARD_FIXTURES: Record<string, Fixture> = {
         ...cardFixture('delivered', 'delivered: the balance and the gate have not caught up yet.'),
         isLoadingState: true,
     },
+    'kyc-gate-card-unknown': cardFixture('unknown', 'ended without a word from the provider: support, not a refund.'),
     'kyc-gate-card-failed': cardFixture('failed', 'failed or refunded: crypto is the way on.'),
     'kyc-gate-card-unavailable': {
         ...cardFixture('waiting', 'not available: the daily cap, the switch or an unsponsored fee.'),

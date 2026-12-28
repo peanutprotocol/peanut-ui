@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import posthog from 'posthog-js'
 import { Button } from '@/components/0_Bruddle/Button'
@@ -8,9 +8,12 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import NavHeader from '@/components/Global/NavHeader'
 import ProcessingScreen from '@/components/Global/ProcessingScreen'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
-import { formatGateUsd, type KycGate } from '@/features/paperwork-verification/kycGate'
+import type { KycGate } from '@/features/paperwork-verification/kycGate'
 import { isAndroidNativeBridge, openExternalUrl } from '@/utils/capacitor'
 import { useKycGateCardOrder } from './useKycGateCardOrder'
+
+/** After this long without the money in the account, the arriving screen offers a way on. */
+const ARRIVING_SLOW_MS = 60_000
 
 /**
  * The gate's $10 by card: the provider's checkout page in a frame, and what became of the payment around it. Leaving
@@ -22,6 +25,7 @@ export function KycGateCardCheckout({
     onBack,
     onUseCrypto,
     onArriving,
+    onExit,
 }: {
     gate: KycGate
     onBack: () => void
@@ -29,11 +33,21 @@ export function KycGateCardCheckout({
     onUseCrypto: () => void
     /** refreshes /users/me, which opens "Account unlocked" once the money is booked */
     onArriving: () => void
+    /** Home, for a payment that needs time or support */
+    onExit: () => void
 }) {
     const t = useTranslations('setupRedesign.kycGate.card')
+    const tCommon = useTranslations('common')
     const { view, retry } = useKycGateCardOrder(onArriving)
     const [inBrowser] = useState(isAndroidNativeBridge)
-    const amount = formatGateUsd(gate.requiredUsd)
+    const amount = `${gate.requiredUsd} USD`
+    const [slow, setSlow] = useState(false)
+    const arriving = view.phase === 'arriving'
+    useEffect(() => {
+        if (!arriving) return
+        const timer = setTimeout(() => setSlow(true), ARRIVING_SLOW_MS)
+        return () => clearTimeout(timer)
+    }, [arriving])
 
     const leave = () => {
         if (view.phase === 'checkout') posthog.capture(ANALYTICS_EVENTS.KYC_GATE_CARD_STATE, { state: 'abandoned' })
@@ -43,6 +57,12 @@ export function KycGateCardCheckout({
     const cryptoInstead = (
         <Button variant="primary" className="w-full" onClick={onUseCrypto} data-testid="kyc-gate-card-use-crypto">
             {t('useCrypto')}
+        </Button>
+    )
+
+    const goHome = (
+        <Button variant="primary" className="w-full" onClick={onExit} data-testid="kyc-gate-card-home">
+            {tCommon('goToHome')}
         </Button>
     )
 
@@ -57,8 +77,18 @@ export function KycGateCardCheckout({
             {view.phase === 'processing' && (
                 <ProcessingScreen title={t('processingTitle')} description={t('processingBody')} />
             )}
-            {view.phase === 'arriving' && (
-                <ProcessingScreen title={t('arrivingTitle')} description={t('arrivingBody', { amount })} />
+            {arriving && <ProcessingScreen title={t('arrivingTitle')} description={t('arrivingBody', { amount })} />}
+            {arriving && slow && (
+                <>
+                    <Callout priority="info">{t('arrivingSlow')}</Callout>
+                    {goHome}
+                </>
+            )}
+            {view.phase === 'unknown' && (
+                <>
+                    <Callout priority="attention">{t('unknown')}</Callout>
+                    {goHome}
+                </>
             )}
             {view.phase === 'loadFailed' && (
                 <>
@@ -100,7 +130,8 @@ export function KycGateCardCheckout({
                             key={view.checkoutUrl}
                             src={view.checkoutUrl}
                             title={t('title', { amount })}
-                            // the provider asks for these itself when its card or ID step needs them
+                            // camera: Crossmint can ask any buyer for an ID photo in this page, and its docs ask the host
+                            // to allow the camera; the browser still asks the person first
                             allow="payment *; camera *"
                             // no-capture: the address holds the link that pays this order, and replays record it
                             className="ph-no-capture min-h-0 w-full flex-1 border-0"
