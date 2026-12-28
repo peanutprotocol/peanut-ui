@@ -54,17 +54,26 @@ function renderReceipt(props: {
     )
 }
 
-describe('TransactionDetailsReceipt — christmas seated santa', () => {
+const CHRISTMAS = Date.parse('2026-12-25T12:00:00Z')
+
+// the drawer passes setIsModalOpen; the native /receipt page and the claim page pass neither prop
+const surfaces = [
+    ['public receipt', { isPublic: true }],
+    ['in-app drawer', { setIsModalOpen: jest.fn() }],
+    ['in-app receipt page', {}],
+] as const
+
+describe.each(surfaces)('TransactionDetailsReceipt — christmas seated santa on the %s', (_name, props) => {
     afterEach(() => {
         jest.restoreAllMocks()
     })
 
-    it('seats santa on the public receipt details card during the christmas window', () => {
-        jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-25T12:00:00Z'))
-        renderReceipt({ isPublic: true })
+    it('seats santa on the details card of a completed payment, and never in print', () => {
+        jest.spyOn(Date, 'now').mockReturnValue(CHRISTMAS)
+        renderReceipt(props)
 
         const santa = screen.getByTestId('seated-santa-edge')
-        expect(santa).toBeInTheDocument()
+        expect(santa).toHaveClass('print:hidden')
         // the card pads for santa's feet: less on a short screen, none in print
         expect(santa.previousElementSibling).toHaveClass(
             'pt-14',
@@ -73,23 +82,33 @@ describe('TransactionDetailsReceipt — christmas seated santa', () => {
         )
     })
 
-    it('omits santa on the public receipt outside the christmas window', () => {
+    it('omits santa outside the christmas window', () => {
         jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2027-01-10T12:00:00Z'))
-        renderReceipt({ isPublic: true })
+        renderReceipt(props)
 
         expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
     })
 
-    it.each(['failed', 'refunded', 'pending'] as const)('omits santa on a %s payment', (status) => {
-        jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-25T12:00:00Z'))
-        renderReceipt({ isPublic: true, transaction: { ...sampleTransaction, status } })
+    it.each(['failed', 'refunded', 'pending', 'processing', 'cancelled'] as const)(
+        'omits santa on a %s payment',
+        (status) => {
+            jest.spyOn(Date, 'now').mockReturnValue(CHRISTMAS)
+            renderReceipt({ ...props, transaction: { ...sampleTransaction, status } })
 
-        expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
-    })
+            expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
+        }
+    )
 
-    it('omits santa inside the in-app receipt drawer even during the christmas window', () => {
-        jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-25T12:00:00Z'))
-        renderReceipt({ isPublic: false, setIsModalOpen: jest.fn() })
+    it('omits santa on a refund credit, which is completed money coming back', () => {
+        jest.spyOn(Date, 'now').mockReturnValue(CHRISTMAS)
+        renderReceipt({
+            ...props,
+            transaction: {
+                ...sampleTransaction,
+                direction: 'receive',
+                extraDataForDrawer: { ...sampleTransaction.extraDataForDrawer!, transactionCardType: 'refund' },
+            },
+        })
 
         expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
     })
