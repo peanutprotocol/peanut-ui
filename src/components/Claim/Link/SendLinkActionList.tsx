@@ -98,7 +98,9 @@ export default function SendLinkActionList({
     const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null)
     const [showInviteModal, setShowInviteModal] = useState(false)
     const knownDevice = useKnownPeanutDevice()
-    const { interceptGuestCta, storeHandoffModal } = useGuestStoreHandoff({ trackImpressionWhenGuest: !isLoggedIn })
+    const { interceptGuestCta, storeHandoffModal, opensStore } = useGuestStoreHandoff({
+        trackImpressionWhenGuest: !isLoggedIn,
+    })
     const {
         setSelectedTokenAddress,
         setSelectedChainID,
@@ -259,6 +261,10 @@ export default function SendLinkActionList({
                         <Image src={WORDMARK} alt={tNav('peanutLogoAlt')} className="h-3 w-auto" />
                     </div>
                 </Button>
+            )}
+
+            {!isLoggedIn && opensStore && (
+                <p className="text-center text-body-s text-foreground-secondary">{t('actions.alreadyHaveApp')}</p>
             )}
 
             {SHOW_INVITE_MODAL_FOR_DEVCONNECT && isInviteLink && !isLoggedIn && username && (

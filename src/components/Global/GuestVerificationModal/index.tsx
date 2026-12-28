@@ -1,11 +1,14 @@
 'use client'
 
-import { saveRedirectUrl } from '@/utils/general.utils'
+import { inviteFlowUrl, saveRedirectUrl, toInviteCode } from '@/utils/general.utils'
 import ActionModal from '../ActionModal'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { generateInviteCodeLink } from '@/utils/general.utils'
 import { BANK_ACCOUNT_HREF } from '@/utils/unlock-payments.utils'
+import { isCapacitor } from '@/utils/capacitor'
+import { stashInvite } from '@/utils/invite-stash'
+import { EInviteType } from '@/services/services.types'
 
 interface GuestVerificationModalProps {
     description: string
@@ -41,7 +44,14 @@ export const GuestVerificationModal = ({
                     className: 'md:py-2',
                     onClick: () => {
                         saveRedirectUrl()
-                        if (inviterUsername) {
+                        if (inviterUsername && isCapacitor()) {
+                            // The web invite link is another origin for the app: the phone opens it in a
+                            // browser, whose main button is the store. Sign up here and come back to the claim.
+                            const inviteCode = toInviteCode(inviterUsername)
+                            stashInvite(inviteCode, EInviteType.PAYMENT_LINK)
+                            const { pathname, search, hash } = window.location
+                            router.push(inviteFlowUrl(inviteCode, encodeURIComponent(pathname + search + hash)))
+                        } else if (inviterUsername) {
                             const { inviteLink } = generateInviteCodeLink(inviterUsername)
                             router.push(inviteLink)
                         } else if (redirectToVerification) {

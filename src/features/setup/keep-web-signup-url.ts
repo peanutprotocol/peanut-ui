@@ -17,10 +17,12 @@ import { getStoredRedirect, getValidRedirectUrl } from '@/utils/general.utils'
  * travels as `acq_invite`, so the browser does not treat it as a chosen invite),
  * the queued badge campaigns
  * (`badge_campaign`) and the return path (`redirect_uri`).
+ *
+ * An inviter typed with no invite link is not in the stash yet, so the caller passes the name (TASK-25789).
  */
-export function keepWebSignupUrl(): string {
+export function keepWebSignupUrl(typedInviter = ''): string {
     const params = new URLSearchParams({ [KEEP_WEB_COOKIE]: KEEP_WEB_TOKEN })
-    const inviteCode = readInviteCode()
+    const inviteCode = readInviteCode() || typedInviter
     if (inviteCode && readInviteIntent() === 'acquisition') {
         params.set('acq_invite', inviteCode)
     } else if (inviteCode) {

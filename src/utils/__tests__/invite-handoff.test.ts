@@ -41,6 +41,7 @@ describe('handoffOutranks', () => {
         expect(handoffOutranks('deep_link', 'install_referrer')).toBe(true)
         expect(handoffOutranks('install_referrer', 'clipboard')).toBe(true)
         expect(handoffOutranks('clipboard', 'stored')).toBe(true)
+        expect(handoffOutranks('clipboard', 'typed')).toBe(true)
         expect(handoffOutranks('install_referrer', 'deep_link')).toBe(false)
         expect(handoffOutranks('clipboard', 'install_referrer')).toBe(false)
     })

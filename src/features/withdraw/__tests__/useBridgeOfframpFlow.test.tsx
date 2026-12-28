@@ -590,6 +590,113 @@ describe('useBridgeOfframpFlow — card re-approval cancelled before the money l
     })
 })
 
+describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-25983)', () => {
+    const OP = { userOpHash: `0x${'cd'.repeat(32)}`, nonce: '1' }
+    const keys = () => mockCreateOfframp.mock.calls.map(([body]) => body.idempotencyKey)
+    const confirm = (view: ReturnType<typeof renderFlow>) =>
+        act(async () => {
+            view.result.current.handleCreateAndInitiateOfframp()
+        })
+
+    it.each([
+        ['a dismissed passkey', new Error('NotAllowedError')],
+        ['a dismissed card re-approval', new SpendRecoveryAbortedError(new Error('grant dismissed'))],
+    ])('%s: the next confirm sends the same key', async (_name, failure) => {
+        armHappyOfframp()
+        mockSendMoney.mockRejectedValueOnce(failure)
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        await confirm(view)
+
+        expect(keys()).toEqual([expect.any(String), keys()[0]])
+        expect(mockConfirmOfframp).toHaveBeenCalledTimes(1)
+    })
+
+    it('a create whose answer was lost is confirmed again with the same key', async () => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({ error: 'Load failed' })
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        await confirm(view)
+
+        expect(keys()).toEqual([expect.any(String), keys()[0]])
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+    })
+
+    it('once a deposit may have left, the next confirm of the same amount is a new withdrawal', async () => {
+        armHappyOfframp()
+        mockReadUserOpOutcome.mockResolvedValue('not-executed')
+        mockSendMoney.mockImplementationOnce(
+            async (_to: string, _amount: string, opts: { onBroadcast: (b: unknown) => void }) => {
+                opts.onBroadcast({ via: 'wallet', userOp: OP })
+                throw new Error('rejected by the bundler')
+            }
+        )
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        await confirm(view)
+
+        expect(keys()).toHaveLength(2)
+        expect(keys()[1]).not.toBe(keys()[0])
+    })
+
+    it('a request the API still works on is confirmed again with the same key', async () => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({ error: 'wait', code: 'IDEMPOTENCY_KEY_IN_PROGRESS', status: 409 })
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        await confirm(view)
+
+        expect(keys()).toEqual([expect.any(String), keys()[0]])
+    })
+
+    it.each([
+        ['a refusal', { error: 'Invalid amount.', status: 400 }],
+        ['a used-up key', { error: 'used', code: 'IDEMPOTENCY_KEY_REUSED', status: 409 }],
+    ])('%s from the API ends the key', async (_name, answer) => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce(answer)
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        await confirm(view)
+
+        expect(keys()).toHaveLength(2)
+        expect(keys()[1]).not.toBe(keys()[0])
+        expect(mockConfirmOfframp).toHaveBeenCalledTimes(1)
+    })
+
+    it('a changed request or a new quoted payout gets a new key', async () => {
+        armHappyOfframp()
+        mockSendMoney.mockRejectedValue(new Error('NotAllowedError'))
+        mockOfframpConfig = { currency: 'eur', paymentRail: 'sepa' }
+        mockQuote = { rate: '0.90' }
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+        mockQuote = { rate: '0.91' }
+        view.rerender()
+        await confirm(view)
+        act(() => view.result.current.setReference('Invoice 7'))
+        await confirm(view)
+
+        expect(new Set(keys()).size).toBe(3)
+    })
+
+    it('a changed wire fee gets a new key, because the transfer keeps the fee it was made with', async () => {
+        armHappyOfframp()
+        mockSendMoney.mockRejectedValue(new Error('NotAllowedError'))
+        const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = [{ speed: 'wire', feeUsd: '25.00', minimumUsd: '26.00', block: null }]
+        view.rerender()
+        await confirm(view)
+
+        expect(keys()).toHaveLength(2)
+        expect(keys()[1]).not.toBe(keys()[0])
+        // the fee is the backend's to set: it is part of the key only
+        expect(JSON.stringify(mockCreateOfframp.mock.calls[1][0])).not.toContain('25.00')
+    })
+})
+
 describe('useBridgeOfframpFlow — saved account the provider refused (TASK-23054)', () => {
     it('shows the mapped copy, refetches the saved accounts and offers to add the account again instead of Retry', async () => {
         mockCreateOfframp.mockResolvedValue({

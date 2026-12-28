@@ -1,12 +1,15 @@
 /**
- * the referral v3 rewards screen after Konrad's review (TASK-25297): the balance card (balance, the first expiry,
- * invite, a link to the history), the season row and its sheet, the people invited with each one's next step,
- * and the sheets behind a waiting, a refused and a held reward. a new user where the offer runs gets the offer card.
+ * the referral v3 rewards screen after Konrad's review (TASK-25297) and the rewards clarity pass (TASK-26117):
+ * the balance card (balance, the first expiry, invite), How rewards work behind the header's info icon, the
+ * season row and its sheet, the people invited with each one's next step, and the sheets behind a waiting, a
+ * refused and a held reward. a new user where the offer runs, and Invite friends on the balance card, get the offer.
  */
 import type { ReactNode } from 'react'
-import { fireEvent, screen, within } from '@testing-library/react'
+import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ToastProvider } from '@/components/0_Bruddle/Toast'
+import { REFERRAL_V3_REWARD_LIFE_MONTHS, REFERRAL_V3_UNLOCK_WAIT_DAYS } from '@/constants/referral-v3.consts'
 import { renderWithIntl } from '@/test-utils/intl'
 import type { RewardsResponse } from '@/services/rewards'
 import {
@@ -46,9 +49,20 @@ jest.mock('@/utils/native-platform', () => ({
     ...jest.requireActual('@/utils/native-platform'),
     useNativePlatform: () => ({ isIOSNative: mockIOS }),
 }))
-jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn() }))
+const mockBack = jest.fn()
+jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => mockBack }))
 jest.mock('next/navigation', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn() }) }))
-jest.mock('next/dynamic', () => () => () => null)
+jest.mock(
+    'next/dynamic',
+    () => () =>
+        function InviteModal({ inviteOffer, onClose }: { inviteOffer: unknown; onClose: () => void }) {
+            return (
+                <button type="button" onClick={onClose}>
+                    {inviteOffer ? 'Paid invitation' : 'Plain invitation'}
+                </button>
+            )
+        }
+)
 jest.mock('@/components/Global/Icons/Icon', () => ({
     Icon: ({ name }: { name: string }) => <span data-testid={`icon-${name}`} />,
 }))
@@ -59,29 +73,47 @@ jest.mock('@/components/Global/Drawer', () => ({
     Drawer: ({ open, children }: { open: boolean; children: ReactNode }) => (open ? <div>{children}</div> : null),
     DrawerContent: ({ children }: { children: ReactNode }) => <div role="dialog">{children}</div>,
 }))
+// the header's own chrome is covered by its tests; here it is the title, back and the trailing slot
+jest.mock('@/components/Global/NavHeader', () => ({
+    __esModule: true,
+    default: ({ title, onPrev, rightElement }: { title?: string; onPrev?: () => void; rightElement?: ReactNode }) => (
+        <div data-testid="nav-header">
+            <button type="button" aria-label="Back" data-testid="nav-back" onClick={onPrev} />
+            <p data-testid="nav-title">{title}</p>
+            <div data-testid="nav-right">{rightElement}</div>
+        </div>
+    ),
+}))
 
 import { RewardsFriendsScreen } from '../RewardsFriendsScreen'
 import { RewardsV3Screen } from '../RewardsV3Screen'
 
 // the money switch is on unless a test turns it off; kill-switches-store.test.ts covers off, missing and failed answers
 let mockOfferLive = true
+let mockSwitchesAnswered = true
 jest.mock('@/features/kill-switches/useKillSwitches', () => ({
     ...jest.requireActual('@/features/kill-switches/useKillSwitches'),
     useReferralOfferLive: () => mockOfferLive,
+    useKillSwitchesAnswered: () => mockSwitchesAnswered,
 }))
 
 const id = (n: number) => `00000000-0000-4000-8000-0000000001${String(n).padStart(2, '0')}`
 
-function renderWith(data: RewardsResponse, Screen: () => ReactNode) {
+function renderWith(data: RewardsResponse, Screen: () => ReactNode, searchParams = '') {
     mockRewards = data
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    renderWithIntl(
+    const onUrlUpdate = jest.fn()
+    const tree = () => (
         <ToastProvider>
             <QueryClientProvider client={client}>
-                <Screen />
+                <NuqsTestingAdapter hasMemory searchParams={searchParams} onUrlUpdate={onUrlUpdate}>
+                    <Screen />
+                </NuqsTestingAdapter>
             </QueryClientProvider>
         </ToastProvider>
     )
+    const { rerender } = renderWithIntl(tree())
+    return { refresh: () => rerender(tree()), onUrlUpdate }
 }
 
 async function renderScreen(data: RewardsResponse) {
@@ -93,6 +125,33 @@ async function renderScreen(data: RewardsResponse) {
 async function renderFriends(data: RewardsResponse) {
     renderWith(data, RewardsFriendsScreen)
     return screen.findByTestId('rewards-friends')
+}
+
+const navTitle = () => screen.getByTestId('nav-title')
+const navRight = () => screen.getByTestId('nav-right')
+/** the info icon in the header; its accessible name says which sheet it opens */
+const headerInfo = (name: 'How rewards work' | 'How invites work') => within(navRight()).getByRole('button', { name })
+
+// the wait and the life come from the config, not from a copy in the test
+const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`
+const WAIT_TEXT = new RegExp(`\\b${plural(REFERRAL_V3_UNLOCK_WAIT_DAYS, 'day')}\\b`)
+const LIFE_TEXT = new RegExp(`\\b${plural(REFERRAL_V3_REWARD_LIFE_MONTHS, 'month')}\\b`)
+
+// a compact amount: "$20", never "$20.00" or "$200"
+const compact = (amount: string) => `\\${amount}(?![.\\d])`
+const OFFER_TITLE = (spend: string) => new RegExp(`When your friend\\s*spends ${compact(spend)}`)
+const YOU_GET = (amount: string) => new RegExp(`You get\\s*${compact(amount)}`)
+const FRIEND_GETS = (amount: string) => new RegExp(`Your friend gets\\s*${compact(amount)}`)
+
+/** what the friend-side card would print, if it were on /rewards */
+const MY_FRIEND_OFFER: NonNullable<RewardsResponse['myFriendOffer']> = {
+    inviterHandle: 'kush',
+    spentUsd: 64,
+    targetUsd: 100,
+    rewardUsd: 10,
+    spendEndDate: '2027-02-06',
+    state: 'IN_PROGRESS',
+    unlocksAt: null,
 }
 
 const TEST_NOW = new Date(2026, 11, 15, 12, 0, 0)
@@ -126,16 +185,18 @@ beforeEach(() => {
     mockInvitedBy = null
     mockIOS = false
     mockOfferLive = true
+    mockSwitchesAnswered = true
     mockOpenSupport.mockClear()
 })
 
 describe('the balance card', () => {
-    it('reads the amount first, then the text, the first expiry on its own line and invite; the history is under the card', async () => {
+    it('reads the amount first, then Rewards available, the first expiry on its own line and invite; the history is under the card', async () => {
         const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
         const amount = within(card).getByText('$30.00')
-        const text = within(card).getByText('To spend on card or QR')
+        const text = within(card).getByText('Rewards available')
         // konrad's review, 8 dec: the amount leads the card
         expect(amount.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+        expect(within(card).queryByText('To spend on card or QR')).not.toBeInTheDocument()
         // part of the balance expires first, so the line names the amount
         expect(within(card).getByTestId('rewards-expiry')).toHaveTextContent(/^\$20.00 expires 4 Mar$/)
         expect(within(card).getByRole('button', { name: 'Invite friends' })).toBeInTheDocument()
@@ -143,15 +204,142 @@ describe('the balance card', () => {
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$113\.18$/)
     })
 
-    it('opens How rewards work from the link under Invite friends', async () => {
-        const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
-        const link = within(card).getByTestId('rewards-how-it-works-link')
-        const invite = within(card).getByRole('button', { name: 'Invite friends' })
-        expect(invite.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-        // 24px under the primary button: mt-2 on top of the card's 16px gap
-        expect(link).toHaveClass('mt-2')
-        fireEvent.click(link)
-        expect(screen.getByTestId('rewards-how-it-works')).toBeInTheDocument()
+    it('opens How rewards work from the info icon in the header, with the season dates and the config', async () => {
+        await renderScreen(REWARDS_SCREEN_DEFAULT)
+        expect(navTitle()).toHaveTextContent(/^Rewards$/)
+        expect(within(navRight()).queryByRole('button', { name: 'How invites work' })).not.toBeInTheDocument()
+        fireEvent.click(headerInfo('How rewards work'))
+        const sheet = screen.getByTestId('rewards-how-it-works')
+        // the season's dates live here only: the last invite day and the friend's spend cutoff, from GET /rewards
+        expect(sheet).toHaveTextContent('Invite by 7 Jan.')
+        expect(sheet).toHaveTextContent('Their spend counts until 6 Feb.')
+        expect(sheet).toHaveTextContent(WAIT_TEXT)
+        expect(sheet).toHaveTextContent(LIFE_TEXT)
+        expect(sheet).toHaveTextContent('“Pending” takes longer.')
+    })
+
+    it('takes the dates on How rewards work from the season GET /rewards sends', async () => {
+        await renderScreen({
+            ...REWARDS_SCREEN_DEFAULT,
+            season: { ...REWARDS_SCREEN_DEFAULT.season!, endDate: '2027-01-20', spendEndDate: '2027-03-01' },
+        })
+        fireEvent.click(headerInfo('How rewards work'))
+        const sheet = screen.getByTestId('rewards-how-it-works')
+        expect(sheet).toHaveTextContent('Invite by 20 Jan.')
+        expect(sheet).toHaveTextContent('Their spend counts until 1 Mar.')
+        expect(sheet).not.toHaveTextContent(/7 Jan|6 Feb/)
+    })
+
+    describe('Invite friends on the balance card', () => {
+        it('opens the offer view: Invite friends title, How invites work, the offer from the season and Share invite', async () => {
+            const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
+            fireEvent.click(within(card).getByRole('button', { name: 'Invite friends' }))
+            expect(navTitle()).toHaveTextContent(/^Invite friends$/)
+            expect(within(navRight()).queryByRole('button', { name: 'How rewards work' })).not.toBeInTheDocument()
+            // the balance gives way to the offer
+            expect(screen.queryByText('$30.00')).not.toBeInTheDocument()
+            expect(screen.queryByText('Rewards available')).not.toBeInTheDocument()
+            expect(document.body).toHaveTextContent(OFFER_TITLE('$100'))
+            expect(document.body).toHaveTextContent(YOU_GET('$20'))
+            expect(document.body).toHaveTextContent(FRIEND_GETS('$10'))
+            expect(screen.getByRole('button', { name: 'Share invite' })).toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: 'Invite friends' })).not.toBeInTheDocument()
+            fireEvent.click(headerInfo('How invites work'))
+            const sheet = screen.getByTestId('rewards-how-it-works')
+            expect(sheet).toHaveTextContent('Your friend gets $10 and you get $20.')
+            expect(sheet).toHaveTextContent(LIFE_TEXT)
+            expect(sheet).toHaveTextContent(WAIT_TEXT)
+            fireEvent.click(screen.getByRole('button', { name: 'See all targets' }))
+            expect(screen.queryByTestId('rewards-how-it-works')).not.toBeInTheDocument()
+            expect(screen.getByTestId('rewards-season-sheet')).toHaveTextContent('Your friend’s total spend')
+        })
+
+        it('uses the previous route for back from the invite screen', async () => {
+            const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
+            fireEvent.click(within(card).getByRole('button', { name: 'Invite friends' }))
+            fireEvent.click(screen.getByTestId('nav-back'))
+            expect(mockBack).toHaveBeenCalled()
+        })
+
+        it('names no inviter and draws no chain for an invited user', async () => {
+            mockInvitedBy = 'marce'
+            const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
+            fireEvent.click(within(card).getByRole('button', { name: 'Invite friends' }))
+            expect(screen.queryByTestId('rewards-invite-chain')).not.toBeInTheDocument()
+            expect(screen.queryByText(/marce/)).not.toBeInTheDocument()
+        })
+
+        it('does not open a plain invitation or advertise next season while the switch is loading', async () => {
+            mockOfferLive = false
+            mockSwitchesAnswered = false
+            renderWith(REWARDS_SCREEN_DEFAULT, RewardsV3Screen, '?invite=true')
+            const card = await screen.findByTestId('rewards-balance')
+            expect(screen.queryByRole('button', { name: 'Plain invitation' })).not.toBeInTheDocument()
+            expect(screen.queryByTestId('rewards-next-season')).not.toBeInTheDocument()
+            // Even if the request fails, sharing is possible. Dismissal leaves the link so a late answer cannot reopen it.
+            mockBack.mockClear()
+            fireEvent.click(within(card).getByRole('button', { name: 'Invite friends' }))
+            fireEvent.click(await screen.findByRole('button', { name: 'Plain invitation' }))
+            expect(mockBack).toHaveBeenCalledTimes(1)
+        })
+
+        it.each([false, true])('keeps history on top when a pending invite resolves to %s', async (live) => {
+            mockOfferLive = false
+            mockSwitchesAnswered = false
+            const { refresh, onUrlUpdate } = renderWith(REWARDS_SCREEN_DEFAULT, RewardsV3Screen, '?invite=true')
+            fireEvent.click(await screen.findByTestId('rewards-earned'))
+            expect(screen.getByTestId('rewards-history-sheet')).toBeInTheDocument()
+
+            await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled())
+            expect(onUrlUpdate.mock.calls[0][0].searchParams.has('invite')).toBe(false)
+            mockSwitchesAnswered = true
+            mockOfferLive = live
+            refresh()
+            expect(screen.getByTestId('rewards-history-sheet')).toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: 'Plain invitation' })).not.toBeInTheDocument()
+            expect(screen.queryByTestId('rewards-offer')).not.toBeInTheDocument()
+            expect(screen.getByTestId('rewards-earned')).toBeInTheDocument()
+        })
+
+        it('does not open a plain invitation behind the explainer when a live offer is withdrawn', async () => {
+            const { refresh } = renderWith(REWARDS_SCREEN_DEFAULT, RewardsV3Screen, '?invite=true')
+            await screen.findByTestId('rewards-offer')
+            fireEvent.click(headerInfo('How invites work'))
+            mockOfferLive = false
+            refresh()
+            expect(screen.queryByTestId('rewards-offer')).not.toBeInTheDocument()
+            expect(screen.getByTestId('rewards-how-it-works')).toBeInTheDocument()
+            expect(screen.queryByRole('button', { name: 'Plain invitation' })).not.toBeInTheDocument()
+            fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
+            expect(screen.queryByRole('button', { name: 'Plain invitation' })).not.toBeInTheDocument()
+            fireEvent.click(screen.getByTestId('rewards-invite'))
+            expect(await screen.findByRole('button', { name: 'Plain invitation' })).toBeInTheDocument()
+        })
+
+        it('opens the plain invitation once the switch has answered off', async () => {
+            mockOfferLive = false
+            renderWith(REWARDS_SCREEN_DEFAULT, RewardsV3Screen, '?invite=true')
+            expect(await screen.findByRole('button', { name: 'Plain invitation' })).toBeInTheDocument()
+            expect(screen.queryByTestId('rewards-offer')).not.toBeInTheDocument()
+        })
+
+        it('opens the neutral invitation directly from People invited when the campaign has stopped', async () => {
+            mockBack.mockClear()
+            renderWith({ ...REWARDS_SCREEN_DEFAULT, offerStopped: true }, RewardsV3Screen, '?invite=true')
+            fireEvent.click(await screen.findByRole('button', { name: 'Plain invitation' }))
+            expect(mockBack).toHaveBeenCalledTimes(1)
+            expect(screen.queryByTestId('rewards-offer')).not.toBeInTheDocument()
+        })
+
+        it('names no money in an excluded country (uk)', async () => {
+            mockCountry = 'GB'
+            const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
+            fireEvent.click(within(card).getByRole('button', { name: 'Invite friends' }))
+            expect(navTitle()).toHaveTextContent(/^Rewards$/)
+            expect(document.body).not.toHaveTextContent(/When your friend|You get|Your friend gets/)
+            expect(screen.queryByTestId('rewards-season')).not.toBeInTheDocument()
+            expect(screen.queryByTestId('rewards-next-season')).not.toBeInTheDocument()
+        })
     })
 
     // R046: a reward dies at 03:00 in argentina on its expiry day, so the card names the day before, as the pushes do
@@ -187,42 +375,35 @@ describe('the balance card', () => {
         expect(screen.getByTestId('rewards-expiry')).toHaveTextContent(/^\$12\.40 expires 30 Dec$/)
     })
 
-    it('seats santa on the active balance card during the christmas window and adds top padding', async () => {
+    it('seats no santa on the balance card, even in the christmas window, and pads it like any card', async () => {
         const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
-        expect(screen.getByTestId('seated-santa-edge')).toBeInTheDocument()
-        // the short-screen santa is smaller, so the card pads less for its feet there
-        expect(card).toHaveClass('pt-16', '[@media_screen_and_(max-height:740px)]:pt-10')
-    })
-
-    it('omits seated santa and extra top padding when FriendOfferProgressCard sits above the balance card', async () => {
-        const card = await renderScreen({
-            ...REWARDS_SCREEN_DEFAULT,
-            myFriendOffer: {
-                inviterHandle: 'kush',
-                spentUsd: 64,
-                targetUsd: 100,
-                rewardUsd: 10,
-                spendEndDate: '2027-02-06',
-                state: 'IN_PROGRESS',
-                unlocksAt: null,
-            },
-        })
-        expect(screen.getByTestId('rewards-friend-offer')).toBeInTheDocument()
         expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
         expect(card).not.toHaveClass('pt-16')
         expect(card).not.toHaveClass('[@media_screen_and_(max-height:740px)]:pt-10')
     })
+})
 
-    it('omits seated santa on the active balance card outside the christmas window', async () => {
-        jest.setSystemTime(new Date('2027-01-10T12:00:00.000Z'))
-        try {
-            const card = await renderScreen(REWARDS_SCREEN_DEFAULT)
-            expect(screen.queryByTestId('seated-santa-edge')).not.toBeInTheDocument()
-            expect(card).not.toHaveClass('pt-16')
-        } finally {
-            jest.setSystemTime(new Date('2026-12-15T12:00:00.000Z'))
+// the friend-side card lives on the home now; /rewards shows none of it, whatever its state
+describe('no friend-side offer card on /rewards', () => {
+    const states: [string, NonNullable<RewardsResponse['myFriendOffer']>][] = [
+        ['IN_PROGRESS', MY_FRIEND_OFFER],
+        ['LOCKED', { ...MY_FRIEND_OFFER, spentUsd: 100, state: 'LOCKED', unlocksAt: TEST_TOMORROW_ISO }],
+        ['IN_REVIEW', { ...MY_FRIEND_OFFER, spentUsd: 100, state: 'IN_REVIEW' }],
+    ]
+    const screens: [string, RewardsResponse][] = [
+        ['with a balance', REWARDS_SCREEN_DEFAULT],
+        ['on the empty offer', REWARDS_NEW_INVITER],
+    ]
+    it.each(states.flatMap(([state, offer]) => screens.map(([where, data]) => [state, where, offer, data] as const)))(
+        '%s: not %s',
+        async (_state, _where, myFriendOffer, data) => {
+            mockInvitedBy = 'kush'
+            await renderScreen({ ...data, myFriendOffer })
+            expect(screen.queryByTestId('rewards-friend-offer')).not.toBeInTheDocument()
+            expect(screen.queryByTestId('friend-offer-unlocking-tooltip')).not.toBeInTheDocument()
+            expect(document.body).not.toHaveTextContent(/kush|Spend \$100 to get \$10 back/)
         }
-    })
+    )
 })
 
 // decisions D2, D15, D7: the headline is what is left to spend, "Earned so far" opens a history that adds up to it
@@ -244,7 +425,7 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
     it('before the cutover the money not claimed yet is the headline, with cents and no expiry', async () => {
         const card = await renderScreen(REWARDS_CUTOVER_MOST_UNCLAIMED.before)
         expect(within(card).getByText('$265.97')).toBeInTheDocument()
-        expect(within(card).getByText('To spend on card or QR')).toBeInTheDocument()
+        expect(within(card).getByText('Rewards available')).toBeInTheDocument()
         expect(within(card).queryByTestId('rewards-expiry')).not.toBeInTheDocument()
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$275\.38$/)
     })
@@ -341,7 +522,7 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
         const card = await renderScreen(REWARDS_CUTOVER_AIRDROP_ONLY.before)
         expect(within(card).getByText('$10.00')).toBeInTheDocument()
         expect(within(card).queryByTestId('rewards-offer')).not.toBeInTheDocument()
-        expect(screen.queryByText('Better with friends')).not.toBeInTheDocument()
+        expect(document.body).not.toHaveTextContent(/When your friend|Better with friends/)
         expect(screen.getByTestId('rewards-earned')).toHaveTextContent(/^Earned so far\$10.00$/)
     })
 
@@ -365,41 +546,49 @@ describe('left to spend and earned so far, on each side of the cutover', () => {
 })
 
 describe('the season', () => {
-    it('is a single-date row under the balance card that opens the season sheet', async () => {
+    it('is a row with no date under the balance card that opens the season sheet', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         const row = screen.getByTestId('rewards-season')
-        expect(row).toHaveTextContent(/^Navidad seasonInvite until 7 Jan$/)
+        // the dates moved to How rewards work
+        expect(row).toHaveTextContent(/^Navidad season$/)
         fireEvent.click(row)
         const sheet = screen.getByTestId('rewards-season-sheet')
-        expect(sheet).toHaveTextContent('Invite friends until 7 Jan.')
-        // every step GET /rewards sends, the first in full and each later one as "+"
-        expect(
-            within(sheet)
-                .getAllByText(/ spent$/)
-                .map((label) => label.closest('.ds-data-row')?.textContent)
-        ).toEqual(['$100.00 spent$20.00', '$250.00 spent+$10.00'])
-        expect(sheet).toHaveTextContent('Your friend gets $10 back on their first $100 spent on card or QR.')
-        expect(sheet).toHaveTextContent('Their spend counts until 6 Feb.')
-        expect(sheet).toHaveTextContent('Rewards unlock after 1 day and expire 3 months later.')
-        expect(sheet).toHaveTextContent('Friends you invited before this season also count for rewards.')
+        expect(sheet).toHaveTextContent('Your friend’s total spend')
+        // every step GET /rewards sends, in order, in compact amounts: the first names both sides, each later one "another"
+        expect(sheet).toHaveTextContent(/\$100(?![.\d])\s*Your friend gets \$10 and you get \$20\./)
+        expect(sheet).toHaveTextContent(/\$250(?![.\d])\s*You get another \$10\./)
+        expect(sheet.textContent!.indexOf('$100')).toBeLessThan(sheet.textContent!.indexOf('$250'))
+        expect(sheet).not.toHaveTextContent(/\$\d+\.\d\d/)
+        expect(sheet).not.toHaveTextContent(/7 Jan|6 Feb/)
         expect(sheet).not.toHaveTextContent('10 friends')
+        expect(within(sheet).getByRole('button', { name: 'Invite friends' })).toBeInTheDocument()
     })
 
-    it('lists the steps and the spend cutoff GET /rewards sends, not a copy in the app', async () => {
+    it('lists the steps GET /rewards sends, not a copy in the app', async () => {
         const season = {
             ...REWARDS_EXAMPLE.season!,
-            spendEndDate: '2027-03-01',
             steps: [...REWARDS_EXAMPLE.season!.steps, { spendUsd: 500, inviterRewardUsd: 15 }],
         }
         await renderScreen({ ...REWARDS_EXAMPLE, season })
         fireEvent.click(screen.getByTestId('rewards-season'))
         const sheet = screen.getByTestId('rewards-season-sheet')
-        expect(
-            within(sheet)
-                .getAllByText(/ spent$/)
-                .map((label) => label.closest('.ds-data-row')?.textContent)
-        ).toEqual(['$100.00 spent$20.00', '$250.00 spent+$10.00', '$500.00 spent+$15.00'])
-        expect(sheet).toHaveTextContent('Their spend counts until 1 Mar.')
+        expect(sheet).toHaveTextContent(/\$100(?![.\d])\s*Your friend gets \$10 and you get \$20\./)
+        expect(sheet).toHaveTextContent(/\$250(?![.\d])\s*You get another \$10\./)
+        expect(sheet).toHaveTextContent(/\$500(?![.\d])\s*You get another \$15\./)
+        expect(sheet.textContent!.indexOf('$250')).toBeLessThan(sheet.textContent!.indexOf('$500'))
+    })
+
+    it('takes the first step from the season too', async () => {
+        const season = {
+            ...REWARDS_EXAMPLE.season!,
+            steps: [{ spendUsd: 50, inviterRewardUsd: 15 }, ...REWARDS_EXAMPLE.season!.steps.slice(1)],
+        }
+        await renderScreen({ ...REWARDS_EXAMPLE, season })
+        fireEvent.click(screen.getByTestId('rewards-season'))
+        const sheet = screen.getByTestId('rewards-season-sheet')
+        expect(sheet).toHaveTextContent(/\$50(?![.\d])\s*You get \$15\./)
+        expect(sheet).not.toHaveTextContent('Your friend gets')
+        expect(sheet).not.toHaveTextContent(/you get \$20/)
     })
 
     it('becomes a "Next season" row, with no tap and no date, once the offer is stopped', async () => {
@@ -641,17 +830,15 @@ describe('the history', () => {
         }
     })
 
-    it('opens How rewards work from an On the way row, with the wait from the config and the Pending callout', async () => {
+    it('opens How rewards work from an On the way row, with the wait from the config and the Pending timing', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         fireEvent.click(screen.getByTestId('rewards-earned'))
         fireEvent.click(screen.getByTestId(`rewards-history-sheet-row-${id(3)}`))
         expect(screen.queryByTestId('rewards-history-sheet')).not.toBeInTheDocument()
         const sheet = screen.getByTestId('rewards-how-it-works')
-        expect(within(sheet).getAllByRole('listitem')).toHaveLength(4)
-        expect(sheet).toHaveTextContent('On the way. Peanut checks each reward. About 1 day.')
-        expect(sheet).toHaveTextContent('Spend it on card or QR within 3 months.')
-        expect(within(sheet).getByText('Pending')).toBeInTheDocument()
-        expect(sheet).toHaveTextContent('Some rewards need a closer look. No set time, nothing to do.')
+        expect(sheet).toHaveTextContent(WAIT_TEXT)
+        expect(sheet).toHaveTextContent(LIFE_TEXT)
+        expect(sheet).toHaveTextContent('“Pending” takes longer.')
     })
 
     it('opens the refusal sheet from a Not approved row, explains any kept amount, and its button opens support', async () => {
@@ -680,9 +867,9 @@ describe('people invited', () => {
         expect(within(friends).queryByTestId('rewards-friend-ben')).not.toBeInTheDocument()
         const header = screen.getByTestId('rewards-friends-header')
         expect(header).toHaveAttribute('href', '/rewards/friends')
-        // the home activity header: the title, then a chevron, and no "See all"
-        expect(header).toHaveTextContent(/^People invited$/)
-        expect(within(header).getByRole('heading', { name: 'People invited' })).toHaveClass('text-heading-card')
+        // the home activity header: the title with the count past the 3 shown, then a chevron, and no "See all"
+        expect(header).toHaveTextContent(/^People invited \(4\)$/)
+        expect(within(header).getByRole('heading', { name: 'People invited (4)' })).toHaveClass('text-heading-card')
         expect(header.lastElementChild).toHaveClass('size-10')
         // the 40px line takes taps on 44px: 2px more above and below, with no change to how it looks
         expect(header).toHaveClass('relative', 'after:absolute', 'after:inset-x-0', 'after:-inset-y-0.5')
@@ -729,7 +916,12 @@ describe('people invited', () => {
 
     it('links the header to People invited for a single friend too', async () => {
         await renderScreen({ ...REWARDS_EXAMPLE, friends: [REWARDS_EXAMPLE.friends[0]] })
-        expect(screen.getByTestId('rewards-friends-header')).toBeInTheDocument()
+        expect(screen.getByTestId('rewards-friends-header')).toHaveTextContent(/^People invited$/)
+    })
+
+    it('names no count while every friend fits in the 3 shown', async () => {
+        await renderScreen({ ...REWARDS_EXAMPLE, friends: REWARDS_EXAMPLE.friends.slice(0, 3) })
+        expect(screen.getByTestId('rewards-friends-header')).toHaveTextContent(/^People invited$/)
     })
 
     // R058: the api marks a friend who finished every step; an ineligible friend reads "Not eligible this season"
@@ -743,10 +935,10 @@ describe('people invited', () => {
         expect(screen.getByTestId('rewards-friends').textContent).not.toMatch(/All steps done/)
     })
 
-    it('leads completed friends with "$X earned" on People invited and omits Invite friends CTA', async () => {
+    it('leads completed friends with "$X earned" on People invited with a link to the offer', async () => {
         await renderFriends(REWARDS_EXAMPLE)
         expect(screen.getByTestId('rewards-friend-ben')).toHaveTextContent(/^ben\$1,050 earned$/)
-        expect(screen.queryByRole('button', { name: 'Invite friends' })).not.toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'Invite friends' })).toHaveAttribute('href', '/rewards?invite=true')
     })
 
     it('draws the progress ring toward the next step and never draws a green active dot on list avatars', async () => {
@@ -866,20 +1058,48 @@ describe('people invited', () => {
         )
     })
 
-    it('leads with "Earn $20", explains friend offer below, hides $250 step, and shows Share $10 offer CTA for a $0 signed-up friend', async () => {
+    it('says both sides of the first target in one sentence, hides the $250 step, and shows Remind for a $0 signed-up friend', async () => {
         await renderScreen(REWARDS_EXAMPLE)
         fireEvent.click(screen.getByTestId('rewards-friend-tom'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
         expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^tomSigned up$/)
-        expect(sheet).toHaveTextContent('Earn $20')
-        expect(sheet).toHaveTextContent('tom gets $10 back on the first $100 spent by card or QR.')
+        expect(sheet).toHaveTextContent('When tom spends $100, they get $10 and you get $20.')
+        expect(sheet).not.toHaveTextContent(/Earn \$20|\$10 back/)
         expect(sheet).not.toHaveTextContent('+$10 for $250 spent')
         expect(sheet).not.toHaveTextContent(/Next:|Then:/)
         expect(within(sheet).getByRole('progressbar')).toBeInTheDocument()
-        expect(within(sheet).getByRole('button', { name: 'Share $10 offer' })).toBeInTheDocument()
+        expect(within(sheet).getByRole('button', { name: 'Remind tom' })).toBeInTheDocument()
+        expect(within(sheet).queryByRole('button', { name: /offer/ })).not.toBeInTheDocument()
     })
 
-    it('keeps the first-target card and Share $10 offer CTA when a friend under $100 has progress above 0', async () => {
+    it('does not offer a friend reward or a reminder at a different inviter threshold', async () => {
+        const [, , tom] = REWARDS_EXAMPLE.friends
+        const season = {
+            ...REWARDS_EXAMPLE.season!,
+            steps: [{ spendUsd: 50, inviterRewardUsd: 15 }, ...REWARDS_EXAMPLE.season!.steps.slice(1)],
+        }
+        await renderScreen({
+            ...REWARDS_EXAMPLE,
+            season,
+            friends: [{ ...tom, nextStep: { spendUsd: 50, inviterRewardUsd: 15, progress: 0 } }],
+            rewards: [],
+        })
+        fireEvent.click(screen.getByTestId('rewards-friend-tom'))
+        const sheet = screen.getByTestId('rewards-friend-sheet')
+        expect(sheet).toHaveTextContent('$15 for $50 spent')
+        expect(sheet).not.toHaveTextContent(/they get|Remind|\$10/)
+    })
+
+    it('keeps the sentence and the money out of the sheet in an excluded country (uk)', async () => {
+        mockCountry = 'GB'
+        await renderScreen(REWARDS_EXAMPLE)
+        fireEvent.click(screen.getByTestId('rewards-friend-tom'))
+        const sheet = screen.getByTestId('rewards-friend-sheet')
+        expect(sheet).not.toHaveTextContent(/they get|you get/)
+        expect(within(sheet).queryByRole('button', { name: 'Remind tom' })).not.toBeInTheDocument()
+    })
+
+    it('keeps the first-target sentence and Remind when a friend under $100 has progress above 0', async () => {
         const [, , tom] = REWARDS_EXAMPLE.friends
         const maya = {
             ...tom,
@@ -894,11 +1114,10 @@ describe('people invited', () => {
         fireEvent.click(screen.getByTestId('rewards-friend-maya'))
         const sheet = screen.getByTestId('rewards-friend-sheet')
         expect(within(sheet).getByTestId('rewards-friend-profile')).toHaveTextContent(/^mayaSpent under \$100$/)
-        expect(sheet).toHaveTextContent('Earn $20')
-        expect(sheet).toHaveTextContent('maya gets $10 back on the first $100 spent by card or QR.')
+        expect(sheet).toHaveTextContent('When maya spends $100, they get $10 and you get $20.')
         expect(sheet).not.toHaveTextContent('+$10 for $250 spent')
         expect(within(sheet).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '60')
-        expect(within(sheet).getByRole('button', { name: 'Share $10 offer' })).toBeInTheDocument()
+        expect(within(sheet).getByRole('button', { name: 'Remind maya' })).toBeInTheDocument()
     })
 
     it('shows highest target reached in list and API-backed pre-sweep On the way rows in sheet before daily sweep', async () => {
@@ -927,22 +1146,22 @@ describe('people invited', () => {
         expect(within(sheet).queryByTestId('rewards-friend-ineligible')).not.toBeInTheDocument()
     })
 
-    it('uses REFERRAL_V3_SPEND_END_DATE (6 Feb) for Share $10 offer when season is null', async () => {
+    it('uses REFERRAL_V3_SPEND_END_DATE (6 Feb) for Remind when season is null, and the text says no "back"', async () => {
         const [, , tom] = REWARDS_EXAMPLE.friends
         const shareSpy = jest.fn().mockResolvedValue(undefined)
         Object.defineProperty(navigator, 'share', { value: shareSpy, configurable: true })
 
         await renderScreen({ ...REWARDS_EXAMPLE, season: null, friends: [tom], rewards: [] })
         fireEvent.click(screen.getByTestId('rewards-friend-tom'))
-        fireEvent.click(
-            within(screen.getByTestId('rewards-friend-sheet')).getByRole('button', { name: 'Share $10 offer' })
-        )
+        fireEvent.click(within(screen.getByTestId('rewards-friend-sheet')).getByRole('button', { name: 'Remind tom' }))
         await Promise.resolve()
-        expect(shareSpy).toHaveBeenCalledWith(
-            expect.objectContaining({
-                text: "Hey! Don't forget you get $10 back on your first $100 spent with your Peanut Card or QR by 6 Feb.",
-            })
-        )
+        expect(shareSpy).toHaveBeenCalledTimes(1)
+        const { text } = shareSpy.mock.calls[0][0] as { text: string }
+        // the friend's reward, their target and their last spend day, all from the config here
+        expect(text).toMatch(/\$10(?!\d|\.\d)/)
+        expect(text).toMatch(/\$100(?![.\d])/)
+        expect(text).toContain('6 Feb')
+        expect(text).not.toMatch(/\bback\b/i)
     })
 
     it('renders Callout in FriendSheet only for PRE_SEASON_PASSED and omits unreviewed ineligible reasons', async () => {
@@ -968,6 +1187,9 @@ describe('people invited', () => {
         expect(screen.getByTestId('rewards-friend-ineligible')).toHaveTextContent(
             'Does not qualify for this season. Already reached $250 before the season started.'
         )
+        // an ineligible friend is promised nothing and gets no reminder
+        expect(screen.getByTestId('rewards-friend-sheet')).not.toHaveTextContent(/they get|you get/)
+        expect(screen.queryByRole('button', { name: /^Remind / })).not.toBeInTheDocument()
 
         fireEvent.click(screen.getByTestId('rewards-friend-liam_uk'))
         expect(screen.queryByTestId('rewards-friend-ineligible')).not.toBeInTheDocument()
@@ -995,107 +1217,57 @@ describe('your circle', () => {
     })
 })
 
-describe('friend-side $10 back card on /rewards', () => {
-    it.each([
-        [
-            'IN_PROGRESS (bar only, 64%)',
-            {
-                inviterHandle: 'kush',
-                spentUsd: 64,
-                targetUsd: 100,
-                rewardUsd: 10,
-                spendEndDate: '2027-02-06',
-                state: 'IN_PROGRESS' as const,
-                unlocksAt: null,
-            },
-            ['Spend $100 to get $10 back', 'Invited by kush · spend on card or QR by 6 Feb'],
-            '$64 / $100',
-        ],
-        [
-            'IN_PROGRESS (bar only, 0%)',
-            {
-                inviterHandle: 'kush',
-                spentUsd: 0,
-                targetUsd: 100,
-                rewardUsd: 10,
-                spendEndDate: '2027-02-06',
-                state: 'IN_PROGRESS' as const,
-                unlocksAt: null,
-            },
-            ['Spend $100 to get $10 back', 'Invited by kush · spend on card or QR by 6 Feb'],
-            '$0 / $100',
-        ],
-        [
-            'LOCKED (tomorrow)',
-            {
-                inviterHandle: 'kush',
-                spentUsd: 100,
-                targetUsd: 100,
-                rewardUsd: 10,
-                spendEndDate: '2027-02-06',
-                state: 'LOCKED' as const,
-                unlocksAt: TEST_TOMORROW_ISO,
-            },
-            ['$10 for $100 spent', 'On the way', 'Ready tomorrow.'],
-            null,
-        ],
-        [
-            'IN_REVIEW',
-            {
-                inviterHandle: 'kush',
-                spentUsd: 100,
-                targetUsd: 100,
-                rewardUsd: 10,
-                spendEndDate: '2027-02-06',
-                state: 'IN_REVIEW' as const,
-                unlocksAt: null,
-            },
-            [
-                '$10 for $100 spent',
-                'Pending',
-                'We are reviewing this reward. No action needed, and we will notify you once it is ready.',
-            ],
-            null,
-        ],
-    ])('renders %s below the offer card', async (_label, myFriendOffer, expectedParts, forbiddenText) => {
-        await renderScreen({ ...REWARDS_NEW_INVITER, myFriendOffer })
-        const offerCard = screen.getByTestId('rewards-friend-offer')
-        for (const text of expectedParts) expect(offerCard).toHaveTextContent(text)
-        if (forbiddenText) expect(offerCard).not.toHaveTextContent(forbiddenText)
-        if (myFriendOffer.state === 'LOCKED') {
-            fireEvent.click(screen.getByTestId('friend-offer-unlocking-tooltip'))
-            expect(screen.getByRole('tooltip')).toHaveTextContent('Rewards take about 1 day before you can spend them.')
-        }
-    })
-})
-
 describe('empty', () => {
-    it('is the offer card where the offer runs: "Better with friends", the season row and How rewards work', async () => {
+    it('lands on the offer where the offer runs: both sides in compact amounts, Invite friends and the season row', async () => {
         const card = await renderScreen(REWARDS_NEW_INVITER)
-        expect(within(card).getByText('Better with friends')).toBeInTheDocument()
-        expect(within(card).getByText('Give $10.00 back, get $20.00 this Navidad.')).toBeInTheDocument()
-        expect(within(card).queryByTestId('rewards-invite-chain')).not.toBeInTheDocument()
+        expect(navTitle()).toHaveTextContent(/^Rewards$/)
+        expect(card).toHaveTextContent(OFFER_TITLE('$100'))
+        expect(card).toHaveTextContent(YOU_GET('$20'))
+        expect(card).toHaveTextContent(FRIEND_GETS('$10'))
         expect(within(card).getAllByRole('button')).toHaveLength(1)
-        expect(screen.queryByText('To spend on card or QR')).not.toBeInTheDocument()
-        expect(screen.queryByText('People invited')).not.toBeInTheDocument()
-        expect(screen.getByTestId('rewards-season')).toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: 'How rewards work' }))
-        expect(screen.getByTestId('rewards-how-it-works')).toBeInTheDocument()
+        expect(within(card).getByRole('button', { name: 'Invite friends' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Share invite' })).not.toBeInTheDocument()
+        expect(card).not.toHaveTextContent(/Better with friends|\$\d+\.\d\d/)
+        expect(screen.queryByText('Rewards available')).not.toBeInTheDocument()
+        expect(screen.queryByText(/^People invited/)).not.toBeInTheDocument()
+        expect(screen.getByTestId('rewards-season')).toHaveTextContent(/^Navidad season$/)
+        fireEvent.click(headerInfo('How rewards work'))
+        expect(screen.getByTestId('rewards-how-it-works')).toHaveTextContent('Invite by 7 Jan.')
     })
 
-    it('names the inviter and draws the chain to the next friend for an invited user', async () => {
+    it('does not promise a joint offer when the season uses a different first target', async () => {
+        const card = await renderScreen({
+            ...REWARDS_NEW_INVITER,
+            season: {
+                ...REWARDS_NEW_INVITER.season!,
+                steps: [{ spendUsd: 50, inviterRewardUsd: 15 }, ...REWARDS_NEW_INVITER.season!.steps.slice(1)],
+            },
+        })
+        expect(card).not.toHaveTextContent(/When your friend|You get|Your friend gets|\$/)
+    })
+
+    it('uses the inviter reward from the API when both rewards have the same target', async () => {
+        const card = await renderScreen({
+            ...REWARDS_NEW_INVITER,
+            season: { ...REWARDS_NEW_INVITER.season!, steps: [{ spendUsd: 100, inviterRewardUsd: 15 }] },
+        })
+        expect(card).toHaveTextContent(YOU_GET('$15'))
+        expect(card).toHaveTextContent(FRIEND_GETS('$10'))
+    })
+
+    it('names no inviter and draws no chain for an invited user', async () => {
         mockInvitedBy = 'marce'
         const card = await renderScreen(REWARDS_NEW_INVITER)
-        expect(
-            within(card).getByText('marce invited you. Give $10.00 back, get $20.00 this Navidad.')
-        ).toBeInTheDocument()
-        expect(within(card).getByTestId('rewards-invite-chain')).toHaveTextContent(/^marceyouyour friend$/)
+        expect(card).toHaveTextContent(OFFER_TITLE('$100'))
+        expect(screen.queryByTestId('rewards-invite-chain')).not.toBeInTheDocument()
+        expect(screen.queryByText(/marce/)).not.toBeInTheDocument()
     })
 
     it('shows the offer for non-uk rest-of-world sharers (e.g. india)', async () => {
         mockCountry = 'IN'
         const card = await renderScreen(REWARDS_NEW_INVITER)
-        expect(within(card).getByText('Give $10.00 back, get $20.00 this Navidad.')).toBeInTheDocument()
+        expect(card).toHaveTextContent(OFFER_TITLE('$100'))
+        expect(card).toHaveTextContent(YOU_GET('$20'))
         expect(screen.getByTestId('rewards-season')).toBeInTheDocument()
     })
 

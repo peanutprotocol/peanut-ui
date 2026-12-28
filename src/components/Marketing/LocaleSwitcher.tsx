@@ -8,7 +8,7 @@ import { LOCALE_META } from '@/i18n/localeMeta'
 import { toAppLocale } from '@/i18n/localeBridge'
 import { persistLocale } from '@/i18n/app/locale-store'
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type Locale } from '@/i18n/types'
-import { isToolLocale, isToolSlug, toolPath } from '@/lib/seo/tools'
+import { isToolLocale, isToolSlug, toolPath } from '@/lib/seo/tool-paths'
 import { CARD_SURFACE } from '@/components/0_Bruddle/Card'
 import { Icon } from '@/components/Global/Icons/Icon'
 

@@ -1,0 +1,30 @@
+diff --git a/dist/impl.app-42AlylyJ.js b/dist/impl.app-42AlylyJ.js
+index a221b295eb3a62cc6826171e15db808aee420ca8..7d5708cb1797aa72a916011684207970c1a0a972 100644
+--- a/dist/impl.app-42AlylyJ.js
++++ b/dist/impl.app-42AlylyJ.js
+@@ -1,8 +1,9 @@
+ import { c as debug, o as renderQueryString } from "./context-DRdo5A2P.js";
++import { n as globalThrottleQueue } from "./debounce-BI0MC054.js";
+ import { t as resetQueues } from "./reset-BLwijoF2.js";
+ import { i as shouldPatchHistory, n as markHistoryAsPatched } from "./patch-history-CyBvoT8J.js";
+-import { startTransition, useCallback, useEffect, useOptimistic } from "react";
+-import { useRouter, useSearchParams } from "next/navigation.js";
++import { startTransition, useCallback, useEffect, useOptimistic, useRef } from "react";
++import { usePathname, useRouter, useSearchParams } from "next/navigation.js";
+ 
+ //#region src/adapters/next/impl.app.ts
+ const NUM_HISTORY_CALLS_PER_UPDATE = 3;
+@@ -33,6 +34,13 @@ function patchHistory() {
+ 	markHistoryAsPatched("next/app");
+ }
+ function NavigationSpy() {
++	// Backport from nuqs 2.10: a screen's first render must not read the last write of the page before it.
++	const pathname = usePathname();
++	const prevPathname = useRef(pathname);
++	if (prevPathname.current !== pathname) {
++		prevPathname.current = pathname;
++		globalThrottleQueue.reset();
++	}
+ 	useEffect(() => {
+ 		patchHistory();
+ 		window.addEventListener("popstate", onPopState);

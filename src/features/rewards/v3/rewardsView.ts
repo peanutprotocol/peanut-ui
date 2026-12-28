@@ -1,5 +1,6 @@
 import { RewardDisplayState } from '@/constants/api-enums.generated'
 import type { InvitedFriendStatus, RewardReason, SpendBand } from '@/constants/api-enums.generated'
+import { REFERRAL_V3_FRIEND_SPEND_USD } from '@/constants/referral-v3.consts'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
 import type {
     FriendEligibility,
@@ -745,7 +746,8 @@ export function friendSheetModel(
         totals.inReviewUsd === 0 &&
         !friend.allStepsDone &&
         (!firstStep || nextStep.spendUsd === firstStep.spendUsd)
-    const showShareOffer = maySharePromo && onFirstTarget
+    // The reminder describes both payouts. A different inviter target cannot promise the friend's reward.
+    const showShareOffer = maySharePromo && onFirstTarget && nextStep.spendUsd === REFERRAL_V3_FRIEND_SPEND_USD
 
     // introduce later steps only once the first target is reached
     const thenStep =
