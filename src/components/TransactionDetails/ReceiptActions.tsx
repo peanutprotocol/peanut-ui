@@ -18,6 +18,7 @@ import { ANALYTICS_EVENTS, REFERRAL_SOURCES } from '@/constants/analytics.consts
 import { captureShareEvent } from '@/utils/share-events.utils'
 import QRCodeWrapper from '@/components/Global/QRCodeWrapper'
 import { PasskeyDocsLink } from '@/components/Setup/components/PasskeyDocsLink'
+import { useAuth } from '@/context/authContext'
 import { useModalsContext } from '@/context/ModalsContext'
 import { CancelDepositActions } from './provider-actions/CancelDepositActions'
 import { getCancelDepositKind } from './provider-actions/cancel-deposit.utils'
@@ -39,7 +40,7 @@ import {
     isSendLinkEntry,
     isSplittable,
 } from './transaction-predicates'
-import { buildSplitBillRequestUrl } from './splitBill.utils'
+import { startBillSplit } from './startBillSplit'
 import { EHistoryUserRole } from '@/hooks/useTransactionHistory'
 import { openExternalUrl } from '@/utils/capacitor'
 import { importWithChunkRetry } from '@/utils/chunk-error-recovery'
@@ -109,6 +110,7 @@ export function ReceiptActions({
     const t = useAppTranslations('transaction')
     const locale = useLocale()
     const router = useRouter()
+    const { user } = useAuth()
     const { closeRequest, rejectRequest, cancelSendLink } = useReceiptActions(transaction)
     const { setIsSupportModalOpen } = useModalsContext()
     const { isPendingBankRequest, isPendingRequestee, isPendingRequester, isPendingSentLink } = vm
@@ -266,7 +268,9 @@ export function ReceiptActions({
 
     const handleSplitBill = (placement: ReceiptActionPlacement) => {
         trackReceiptAction('split', placement, kind)
-        router.push(buildSplitBillRequestUrl({ kind, amount: transaction.amount, payeeName: transaction.userName }))
+        router.push(
+            startBillSplit(user?.user.userId, { kind, amount: transaction.amount, payeeName: transaction.userName })
+        )
     }
     const handleSharePdf = (placement: ReceiptActionPlacement) => {
         trackReceiptAction('share_pdf', placement, kind)

@@ -29,6 +29,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
         route: 'stories',
         title: `${getTranslations(locale).storiesTitle} | Peanut`,
         description: getTranslations(locale).storiesSubtitle,
+        dynamicOg: true,
     })
 }
 

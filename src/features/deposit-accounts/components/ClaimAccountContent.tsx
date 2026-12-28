@@ -227,6 +227,7 @@ export function ClaimAccountContent({
                             className="w-full"
                             loading={isClaiming}
                             disabled={isClaiming}
+                            data-testid="claim-account"
                             onClick={onClaim}
                         >
                             {t('claim.cta', { currency: rail.currency })}

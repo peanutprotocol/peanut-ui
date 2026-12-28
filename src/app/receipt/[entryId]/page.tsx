@@ -9,15 +9,13 @@ import {
 } from '@/components/TransactionDetails/transactionTransformer'
 import { resolveReceiptKind } from '@/components/TransactionDetails/strategies/registry'
 import { OwnerReceiptView } from './OwnerReceiptView'
-import { generateMetadata as generateBaseMetadata } from '@/app/metadata'
 import { type Metadata } from 'next'
-import { BASE_URL } from '@/constants/general.consts'
-import { buildOgImageUrl } from '@/utils/og.utils'
-import getOrigin from '@/lib/hosting/get-origin'
-import { generateReceiptTitle, generateReceiptDescription, receiptOgImageParams } from './receipt-metadata.utils'
+import { socialPreview } from '@/features/social-preview/social-preview'
+import { loadReceiptSubject } from '@/features/social-preview/subjects/receipt'
 import { getReceiptAuthorization } from './receipt-auth'
 import { PublicReceiptPage } from './PublicReceiptPage'
 
+// the payment's card (T2 once it is done), in the payer's language; never the viewer's cookie
 export async function generateMetadata({
     params,
     searchParams,
@@ -25,47 +23,11 @@ export async function generateMetadata({
     params: Promise<{ entryId: string }>
     searchParams: Promise<Record<string, string | string[] | undefined>>
 }): Promise<Metadata> {
-    const basicMetadata = generateBaseMetadata({
-        title: `Receipt`,
-        description: `View the receipt for the transaction`,
-    })
-
     const { entryId } = await params
     const resolvedParams = await searchParams
     const kind = resolveReceiptKind(resolvedParams.kind, resolvedParams.t)
-    if (!entryId || !kind) {
-        return basicMetadata
-    }
-
-    let transactionDetails: TransactionDetails
-    try {
-        // Crypto deposit links keep a public baseline across client account changes.
-        const authorization = kind === 'CRYPTO_DEPOSIT' ? undefined : await getReceiptAuthorization()
-        const entry = await getHistoryEntry(entryId, kind, authorization)
-        if (!entry) {
-            return basicMetadata
-        }
-        // Transform the entry data to get readable transaction details
-        transactionDetails = mapTransactionDataForDrawer(entry).transactionDetails
-    } catch {
-        // the page body reports the failure; metadata just degrades
-        return basicMetadata
-    }
-
-    // Generate dynamic title and description
-    const title = generateReceiptTitle(transactionDetails)
-    const description = generateReceiptDescription(transactionDetails.status || 'pending')
-
-    // Generate dynamic OG image URL
-    const origin = (await getOrigin()) || BASE_URL
-    const ogImageUrl = buildOgImageUrl(receiptOgImageParams(transactionDetails), origin)
-
-    return generateBaseMetadata({
-        title,
-        description,
-        image: ogImageUrl,
-        keywords: 'crypto receipt, transaction receipt, payment receipt, Peanut Protocol',
-    })
+    if (!entryId || !kind) return socialPreview({ kind: 'unreadable' })
+    return socialPreview(await loadReceiptSubject({ entryId, kind }))
 }
 
 export default async function ReceiptPage({

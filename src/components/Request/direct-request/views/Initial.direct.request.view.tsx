@@ -6,7 +6,7 @@ import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import EmptyState from '@/components/Global/EmptyStates/EmptyState'
 import CenteredStatusCard from '@/components/Global/EmptyStates/CenteredStatusCard'
-import BaseInput from '@/components/0_Bruddle/BaseInput'
+import NoteInput from '@/components/Global/NoteInput'
 import NavHeader from '@/components/Global/NavHeader'
 import Loading from '@/components/Global/Loading'
 import AmountInput from '@/components/Global/AmountInput'
@@ -408,11 +408,10 @@ const DirectRequestInitialView = ({ username }: DirectRequestInitialViewProps) =
                         hideCurrencyToggle
                     />
 
-                    <BaseInput
+                    <NoteInput
                         placeholder={tCommon('comment')}
                         value={attachmentOptions.message}
-                        maxLength={140}
-                        onChange={(e) => setAttachmentOptions({ ...attachmentOptions, message: e.target.value })}
+                        onChange={(message) => setAttachmentOptions({ ...attachmentOptions, message })}
                     />
                     {errorState.showError ? (
                         <Button

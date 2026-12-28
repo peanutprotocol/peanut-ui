@@ -43,6 +43,7 @@ import {
     RESIDENCE_STICKER_ENTRIES,
     RESIDENCE_STICKER_RULE,
     TIER_BADGE_ENTRIES,
+    WRAPPED_ENTRIES,
     type ArtEntry,
     type PublicArtEntry,
 } from './assets-data'
@@ -271,6 +272,10 @@ export default function MarketingAssetsPage() {
             >
                 <DesignNote type="info">{RESIDENCE_STICKER_RULE}</DesignNote>
                 <PublicArtGrid entries={RESIDENCE_STICKER_ENTRIES} tile="h-16" />
+            </DocSection>
+
+            <DocSection title="Wrapped ’26" description="For review in the story and share preview at /home/wrapped.">
+                <PublicArtGrid entries={WRAPPED_ENTRIES} tile="h-16" />
             </DocSection>
 
             <DocSection

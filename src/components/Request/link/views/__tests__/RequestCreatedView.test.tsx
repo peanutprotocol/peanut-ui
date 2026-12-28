@@ -60,6 +60,26 @@ it('makes successful creation persistent and celebrates once', () => {
     expect(shootDoubleStarConfetti).toHaveBeenCalledTimes(1)
 })
 
+it.each([
+    ['.99', 'Share $0.99 request'],
+    ['100.', 'Share $100 request'],
+    ['1500.5', 'Share $1,500.50 request'],
+])('writes the typed amount %s as money in the share button', (requestAmount, label) => {
+    renderView({ requestAmount, currency: 'USD' })
+
+    expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
+})
+
+// "15,000" reads as fifteen pesos in Argentina
+it.each([
+    ['ARS', '15000', 'Share 15.000 ARS request'],
+    ['BRL', '1500.5', 'Share 1.500,50 BRL request'],
+])('writes a %s amount with the separators of its field', (currency, requestAmount, label) => {
+    renderView({ requestAmount, currency })
+
+    expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
+})
+
 it('shows two buttons, primary Done first, then share', () => {
     renderView({ requestAmount: '', bankPayable: false })
 

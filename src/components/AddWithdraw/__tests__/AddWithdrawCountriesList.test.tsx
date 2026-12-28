@@ -646,14 +646,16 @@ describe('AddWithdrawCountriesList — new-account submit hand-off (Chip round 1
         accountOwnerName: { firstName: 'Ada', lastName: 'Lovelace' },
     }
 
-    const submitForm = async () => {
+    const companyPayload = { ...payload, accountOwnerType: 'business', accountOwnerName: { businessName: 'Acme' } }
+
+    const submitForm = async (submitted: unknown = payload) => {
         const props = mockBankFormProps.mock.calls.at(-1)?.[0] as {
             onSuccess: (payload: unknown, rawData: unknown) => Promise<{ error?: string }>
         }
         expect(typeof props.onSuccess).toBe('function')
         let result: { error?: string } | undefined
         await act(async () => {
-            result = await props.onSuccess(payload, {})
+            result = await props.onSuccess(submitted, {})
         })
         return result
     }
@@ -725,6 +727,35 @@ describe('AddWithdrawCountriesList — new-account submit hand-off (Chip round 1
         expect(mockSetSelectedBankAccount).toHaveBeenCalledWith(
             expect.objectContaining({ id: savedAccount.id, bridgeAccountId: 'ext-new' })
         )
+    })
+
+    it('a company account the refetch does not show yet carries its saved name to the review', async () => {
+        // saved in capitals earlier, typed as "Acme" now: the payout goes out under the saved name
+        ;(addBankAccount as jest.Mock).mockResolvedValue({
+            data: { ...newAccount, details: { accountOwnerName: 'ACME' } },
+        })
+        mockFetchUser.mockResolvedValue(fetchedProfile([]))
+        render(<AddWithdrawCountriesList flow="withdraw" />)
+
+        expect(await submitForm(companyPayload)).toEqual({})
+        expect(mockSetSelectedBankAccount).toHaveBeenCalledWith(
+            expect.objectContaining({ details: expect.objectContaining({ accountOwnerName: 'ACME' }) })
+        )
+    })
+
+    it.each([
+        ['under another name', 'Acme Acme', /saved as Acme Acme/],
+        ['without a name', '', /try again or contact support/],
+    ])('a number already saved %s: says so, and never pays under a name nobody typed', async (_, name, message) => {
+        // the provider keeps one account per number, so the API answers with the saved one
+        const saved = { ...newAccount, details: { accountOwnerName: name } }
+        ;(addBankAccount as jest.Mock).mockResolvedValue({ data: saved })
+        mockFetchUser.mockResolvedValue(fetchedProfile([saved]))
+        render(<AddWithdrawCountriesList flow="withdraw" />)
+
+        expect((await submitForm(companyPayload))?.error).toMatch(message)
+        expect(mockSetSelectedBankAccount).not.toHaveBeenCalled()
+        expect(mockPush).not.toHaveBeenCalled()
     })
 
     it('entered from the send flow, the method marker rides along with the amount', async () => {

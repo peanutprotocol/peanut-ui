@@ -101,6 +101,38 @@ describe('Tooltip trigger', () => {
         expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
     })
 
+    // two tooltips stayed open together on a phone (add crypto, profile badges)
+    it('a tap elsewhere closes it, so only one stays open', async () => {
+        render(
+            <>
+                <Tooltip content="First badge.">
+                    <span>First</span>
+                </Tooltip>
+                <Tooltip content="Second badge.">
+                    <span>Second</span>
+                </Tooltip>
+            </>
+        )
+        const tap = async (target: Element) => {
+            await act(async () => {
+                fireEvent.pointerDown(target, { pointerType: 'touch' })
+            })
+            await act(async () => {
+                fireEvent.click(target)
+            })
+        }
+
+        await tap(screen.getByText('First'))
+        await tap(screen.getByText('Second'))
+        expect(screen.getAllByRole('tooltip')).toHaveLength(1)
+        expect(screen.getByRole('tooltip')).toHaveTextContent('Second badge.')
+
+        await act(async () => {
+            fireEvent.pointerDown(document.body, { pointerType: 'touch' })
+        })
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+    })
+
     it('a mouse still opens it on hover and closes it on leave', async () => {
         renderTooltip()
         const trigger = screen.getByText('Deposit address')

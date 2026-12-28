@@ -24,8 +24,14 @@ export function isUsdPeggedRequest(tokenSymbol: string | null | undefined): bool
     return STABLE_COINS.includes(tokenSymbol.toUpperCase())
 }
 
-/** how many decimals the currency is paid in; two where we cannot tell */
+/**
+ * how many decimals the currency is paid in; two where we cannot tell
+ *
+ * COP is stated here: the API takes whole pesos, but a browser with older
+ * currency data than the API's Node answers 2 (Chromium 145, WebKit 26).
+ */
 export function minorUnitDigits(currency: string): number {
+    if (currency.toUpperCase() === 'COP') return 0
     try {
         return (
             new Intl.NumberFormat('en-US', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2
