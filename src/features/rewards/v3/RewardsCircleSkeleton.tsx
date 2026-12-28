@@ -20,10 +20,11 @@ export function RewardsCircleSkeleton({ title, onPrev }: { title: string; onPrev
                 <div className="flex flex-col gap-6">
                     <Card className="gap-4 p-4">
                         <div className="py-6">
-                            <Skeleton className="mx-auto aspect-square w-3/4 rounded-full" />
+                            <Skeleton className="mx-auto aspect-square w-5/6 rounded-full" />
                         </div>
                     </Card>
-                    <SkeletonList count={1} trailing chevron />
+                    {/* the friends row shows text only, no avatar */}
+                    <SkeletonList count={1} leading={false} trailing chevron />
                 </div>
             </PageStack>
         </PageContainer>

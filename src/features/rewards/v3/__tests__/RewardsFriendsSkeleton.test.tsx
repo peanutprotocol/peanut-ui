@@ -46,6 +46,7 @@ describe('RewardsCircleSkeleton', () => {
         renderWithIntl(<RewardsCircleSkeleton title="Your circle" onPrev={jest.fn()} />)
         expect(screen.getByText('Your circle')).toBeInTheDocument()
         expect(document.querySelector('.aspect-square')).toBeInTheDocument()
-        expect(screen.getByRole('status').querySelectorAll('[data-testid="skeleton"]').length).toBe(3)
+        // title and count, no avatar: the loaded row shows text only
+        expect(screen.getByRole('status').querySelectorAll('[data-testid="skeleton"]').length).toBe(2)
     })
 })
