@@ -5,8 +5,11 @@ import {
     decide,
     type FrameState,
     hear,
+    GET_EVERY_MS,
     type Heard,
+    nextQuestion,
     NOTHING_HEARD,
+    POST_EVERY_MS,
 } from '../cardOrderDecision'
 
 const PROGRESS: readonly CardOrderProgress[] = [
@@ -27,14 +30,14 @@ const BOOLEANS = [false, true]
 
 /**
  * Every input. A progress was asked for 10th or 20th, so either endpoint can hold the newer one; a refusal came never,
- * before both, between them or after both.
+ * before both, between them or after both; a question stayed unanswered never, between them or last of all.
  */
 function* everyInput(): Generator<CardFacts> {
     const heard = function* (progressAsked: number): Generator<Heard> {
         for (const progress of [null, ...PROGRESS])
             for (const refusedAsked of [0, 5, 15, 30])
-                for (const failed of BOOLEANS)
-                    yield { progress, progressAsked: progress ? progressAsked : 0, refusedAsked, failed }
+                for (const unansweredAsked of [0, 12, 40])
+                    yield { progress, progressAsked: progress ? progressAsked : 0, refusedAsked, unansweredAsked }
     }
     for (const [getAsked, postAsked] of [
         [10, 20],
@@ -72,7 +75,7 @@ function broken(rule: (facts: CardFacts, decision: CardDecision) => boolean) {
 test('the table covers every combination', () => {
     let count = 0
     for (const _ of everyInput()) count++
-    expect(count).toBe(2 * (9 * 4 * 2) ** 2 * 2 * 2 * 4 * 2)
+    expect(count).toBe(2 * (9 * 4 * 3) ** 2 * 2 * 2 * 4 * 2)
 })
 
 describe('for every input', () => {
@@ -138,11 +141,31 @@ describe('for every input', () => {
                 if (!offerCrypto) return true
                 const { progress, asked } = known(facts)
                 if (progress === 'delivered') return false
-                if (progress === null) return facts.get.refusedAsked > 0 && facts.post.refusedAsked > 0
+                if (progress === null)
+                    return facts.post.refusedAsked > 0 && facts.get.refusedAsked > facts.post.refusedAsked
                 return (
                     progress === 'failed' ||
                     refusedSince(facts, asked) ||
                     (screen === 'checkout' && facts.frame === 'slow')
+                )
+            })
+        ).toEqual([])
+    })
+
+    test('a question without an answer never brings crypto or a reload by itself, and takes nothing back', () => {
+        expect(
+            broken((facts, decision) => {
+                const answered = {
+                    ...facts,
+                    get: { ...facts.get, unansweredAsked: 0 },
+                    post: { ...facts.post, unansweredAsked: 0 },
+                }
+                const without = decide(answered)
+                return (
+                    (!decision.offerCrypto || without.offerCrypto) &&
+                    (!decision.offerReload || without.offerReload) &&
+                    (!without.poll || decision.poll) &&
+                    (!without.post || decision.post)
                 )
             })
         ).toEqual([])
@@ -166,7 +189,7 @@ describe('the screens, by what is known', () => {
         progressAsked: progress ? asked : 0,
     })
     const refused = (asked = 1): Heard => ({ ...NOTHING_HEARD, refusedAsked: asked })
-    const failed: Heard = { ...NOTHING_HEARD, failed: true }
+    const failed: Heard = { ...NOTHING_HEARD, unansweredAsked: 9 }
     const none = NOTHING_HEARD
     /** screen, then what runs and what is offered */
     const summary = (facts: Partial<CardFacts>) => {
@@ -181,6 +204,7 @@ describe('the screens, by what is known', () => {
         ['tapped and refused, not read yet', { post: refused() }, 'opening poll'],
         ['tapped and refused, the read fails', { post: refused(), get: failed }, 'loadFailed poll offerRetry'],
         ['tapped and refused, no order', { post: refused(), get: refused(2) }, 'unavailable offerCrypto'],
+        ['tapped and refused, only an older read', { post: refused(2), get: refused() }, 'opening poll'],
         ['link, nothing heard', { chosen: false }, 'opening poll'],
         ['link, the read fails', { chosen: false, get: failed }, 'loadFailed poll offerRetry'],
         ['link, no order', { chosen: false, get: refused() }, 'noOrder'],
@@ -191,6 +215,11 @@ describe('the screens, by what is known', () => {
         ['declined', { post: at('declined'), page: PAGE, frame: 'loaded' }, 'checkout declined poll'],
         ['expired', { post: at('expired'), page: PAGE, frame: 'loaded' }, 'checkout poll post'],
         ['the page hangs', { post: at('waiting'), page: PAGE, frame: 'slow' }, 'checkout poll offerCrypto offerReload'],
+        [
+            'the page hangs, and a question got no answer',
+            { post: { ...at('expired'), unansweredAsked: 2 }, page: PAGE, frame: 'slow' },
+            'checkout poll post offerRetry',
+        ],
         ['refused since', { post: at('waiting'), get: refused(2), page: PAGE }, 'unavailable offerCrypto'],
         ['paying in the page', { post: at('paying'), page: PAGE, frame: 'loaded' }, 'checkout poll'],
         ['paying, the page hangs', { post: at('paying'), page: PAGE, frame: 'slow' }, 'checkout poll offerSupport'],
@@ -218,20 +247,33 @@ describe('the screens, by what is known', () => {
 
 describe('hear', () => {
     const waiting = hear(NOTHING_HEARD, 3, 'waiting')
-    test('an answer to an older question that arrives late is dropped, unless the order ended', () => {
-        expect(hear(waiting, 2, 'expired')).toMatchObject({ progress: 'waiting', progressAsked: 3 })
-        expect(hear(waiting, 2, 'delivered')).toMatchObject({ progress: 'delivered' })
-    })
     test('an order that ended keeps its end', () => {
         expect(hear(hear(waiting, 4, 'delivered'), 5, 'waiting')).toMatchObject({ progress: 'delivered' })
         expect(hear(hear(waiting, 4, 'delivered'), 5, 'failed')).toMatchObject({ progress: 'delivered' })
         expect(hear(hear(waiting, 4, 'failed'), 5, 'paying')).toMatchObject({ progress: 'failed' })
         expect(hear(hear(waiting, 4, 'failed'), 5, 'delivered')).toMatchObject({ progress: 'delivered' })
     })
-    test('a failure and a refusal keep the last progress, and the next answer clears the failure', () => {
-        const failed = hear(waiting, 4, 'no-answer')
-        expect(failed).toEqual({ ...waiting, failed: true })
-        expect(hear(failed, 5, null)).toEqual({ ...waiting, refusedAsked: 5 })
-        expect(hear(failed, 5, 'paying')).toMatchObject({ progress: 'paying', failed: false })
+    test('a refusal and a missing answer keep the last progress', () => {
+        const unanswered = hear(waiting, 4, 'no-answer')
+        expect(unanswered).toEqual({ ...waiting, unansweredAsked: 4 })
+        expect(hear(unanswered, 5, null)).toEqual({ ...waiting, unansweredAsked: 4, refusedAsked: 5 })
+        expect(hear(unanswered, 5, 'paying')).toMatchObject({ progress: 'paying', progressAsked: 5 })
+    })
+})
+
+describe('nextQuestion', () => {
+    const never = { gotAt: -Infinity, postedAt: -Infinity }
+    test('nothing to ask', () => expect(nextQuestion({ poll: false, post: false }, never)).toBeNull())
+    test('each at its own pace', () => {
+        const times = { gotAt: 100, postedAt: 200 }
+        expect(nextQuestion({ poll: true, post: false }, times)).toEqual({ ask: 'get', at: 100 + GET_EVERY_MS })
+        expect(nextQuestion({ poll: false, post: true }, times)).toEqual({ ask: 'post', at: 200 + POST_EVERY_MS })
+    })
+    test('of two, the one that is due first; the page first when both are', () => {
+        const both = { poll: true, post: true }
+        expect(nextQuestion(both, never)?.ask).toBe('post')
+        // a POST was stopped after 12 seconds: the read comes before the next try
+        expect(nextQuestion(both, { gotAt: 0, postedAt: 0 })?.ask).toBe('get')
+        expect(nextQuestion(both, { gotAt: 20_000, postedAt: 0 })?.ask).toBe('post')
     })
 })

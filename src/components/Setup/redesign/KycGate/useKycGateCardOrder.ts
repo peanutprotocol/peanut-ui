@@ -11,69 +11,58 @@ import {
     type FrameState,
     hear,
     type Heard,
+    nextQuestion,
     NOTHING_HEARD,
 } from './cardOrderDecision'
 
-// the provider answers 360 reads a minute for all of Peanut together
-const POLL_MS = 5_000
-/** The API allows 10 a minute. */
-const POST_MS = 15_000
+/** A question without an answer by then counts as unanswered, and the next one is asked. */
+const ANSWER_MS = 12_000
+const ACCOUNT_EVERY_MS = 5_000
 /** After this long on one screen, `decide` may offer support. */
 const LONG_MS = 60_000
 
-type HeardFrom = { get: Heard; post: Heard; page: CheckoutPage | null }
-type Answer = {
-    from: 'get' | 'post'
-    asked: number
-    progress: CardOrderProgress | null | 'no-answer'
-    page?: CheckoutPage
+type HeardSoFar = { get: Heard; post: Heard; page: CheckoutPage | null }
+type Answer = { progress: CardOrderProgress | null | 'no-answer'; page?: CheckoutPage }
+
+const QUESTIONS: Record<'get' | 'post', (stop: AbortSignal) => Promise<Answer>> = {
+    get: async (stop) => ({ progress: await readCardOrderProgress(stop) }),
+    post: async (stop) => {
+        const order = await openCardOrder(stop)
+        if (!order) return { progress: null }
+        const { provider, progress, checkoutUrl } = order
+        return { progress, page: checkoutUrl ? { provider, checkoutUrl } : undefined }
+    },
 }
 
-const listen = (before: HeardFrom, answer: Answer | 'retry'): HeardFrom => {
-    if (answer === 'retry')
-        return { ...before, get: { ...before.get, failed: false }, post: { ...before.post, failed: false } }
-    const { from, asked, progress, page } = answer
-    return { ...before, [from]: hear(before[from], asked, progress), page: page ?? before.page }
-}
-
+let questionsAsked = 0
+let lastQuestion: Promise<unknown> = Promise.resolve()
 /**
- * While `active`, runs `ask` now and then `everyMs` after the last answer: never two at once, because a new account
- * read cancels a slow one. Hidden pages wait. The returned function asks without waiting for the turn.
+ * The one place that asks about the card order: each question waits for the end of the one before it. Here and not in
+ * the hook, so it also holds when the screen is left and opened again while a question runs. Null when it is no
+ * longer `wanted` at its turn.
+ *
+ * After ANSWER_MS the request is stopped, which also stops the fetch layer's own second attempt at a read, and counts
+ * as unanswered. The API may still have done what it was asked; the next read finds that.
  */
-function useRepeated(active: boolean, everyMs: number, ask: () => Promise<unknown>): () => void {
-    const latest = useRef(ask)
-    useEffect(() => {
-        latest.current = ask
+function askInTurn(question: 'get' | 'post', wanted: () => boolean): Promise<({ asked: number } & Answer) | null> {
+    const answer = lastQuestion.then(async () => {
+        if (!wanted()) return null
+        const asked = ++questionsAsked
+        const request = new AbortController()
+        let limit: ReturnType<typeof setTimeout> | undefined
+        const tooLate = new Promise<Answer>((resolve) => {
+            limit = setTimeout(() => {
+                request.abort()
+                resolve({ progress: 'no-answer' })
+            }, ANSWER_MS)
+        })
+        const answered = QUESTIONS[question](request.signal).catch((): Answer => ({ progress: 'no-answer' }))
+        const first = await Promise.race([answered, tooLate])
+        clearTimeout(limit)
+        return { asked, ...first }
     })
-    const askedAt = useRef(-Infinity)
-    const asking = useRef(false)
-    const [turn, askNow] = useReducer((n: number) => n + 1, 0)
-    useEffect(() => {
-        if (!active) return
-        let timer: ReturnType<typeof setTimeout> | undefined
-        let live = true
-        const run = async () => {
-            if (!asking.current && !document.hidden) {
-                asking.current = true
-                askedAt.current = Date.now()
-                await latest.current().catch(() => null)
-                asking.current = false
-            }
-            if (live) timer = setTimeout(run, everyMs)
-        }
-        // switched off and on again within its time: the rest of that time is waited out
-        const wait = Math.max(0, askedAt.current + everyMs - Date.now())
-        if (wait) timer = setTimeout(run, wait)
-        else void run()
-        return () => {
-            live = false
-            clearTimeout(timer)
-        }
-    }, [active, everyMs, turn])
-    return useCallback(() => {
-        askedAt.current = -Infinity
-        askNow()
-    }, [])
+    lastQuestion = answer
+    return answer
 }
 
 /**
@@ -91,7 +80,13 @@ export function useKycGateCardOrder({
     /** refreshes /users/me: only that opens the gate */
     onArriving: () => Promise<unknown>
 }): { decision: CardDecision; page: CheckoutPage | null; retry: () => void; setFrame: (state: FrameState) => void } {
-    const [{ get, post, page }, tell] = useReducer(listen, { get: NOTHING_HEARD, post: NOTHING_HEARD, page: null })
+    // Also in a ref: the next question is picked right after an answer, before React renders it.
+    const heard = useRef<HeardSoFar>({ get: NOTHING_HEARD, post: NOTHING_HEARD, page: null })
+    const [{ get, post, page }, showHeard] = useState(heard.current)
+    const tell = useCallback((now: HeardSoFar) => {
+        heard.current = now
+        showHeard(now)
+    }, [])
     const [frame, setFrame] = useState<FrameState>('none')
     const [longScreen, setLongScreen] = useState<string | null>(null)
 
@@ -99,20 +94,75 @@ export function useKycGateCardOrder({
     const { screen } = decide({ ...facts, long: false })
     const decision = decide({ ...facts, long: longScreen === screen })
 
-    const questions = useRef(0)
-    const retryGet = useRepeated(decision.poll, POLL_MS, async () => {
-        const asked = ++questions.current
-        const progress = await readCardOrderProgress().catch(() => 'no-answer' as const)
-        tell({ from: 'get', asked, progress })
+    const times = useRef({ gotAt: -Infinity, postedAt: -Infinity })
+    const [retries, askNow] = useReducer((n: number) => n + 1, 0)
+    const asks = decision.poll || decision.post
+    useEffect(() => {
+        if (!asks) return
+        let live = true
+        let timer: ReturnType<typeof setTimeout> | undefined
+        const next = () => nextQuestion(decide({ chosen, ...heard.current, frame: 'none', long: false }), times.current)
+        const turn = async () => {
+            const question = next()
+            const wait = question ? question.at - Date.now() : Infinity
+            if (!question || wait > 0 || document.hidden) {
+                // looked at again within a second, for a page that comes back into view
+                timer = setTimeout(turn, Math.min(Math.max(wait, 1), 1_000))
+                return
+            }
+            const { ask } = question
+            const answer = await askInTurn(ask, () => {
+                if (!live || next()?.ask !== ask) return false
+                if (ask === 'post') times.current.postedAt = Date.now()
+                return true
+            })
+            if (answer) {
+                if (ask === 'get') times.current.gotAt = Date.now()
+                tell({
+                    ...heard.current,
+                    [ask]: hear(heard.current[ask], answer.asked, answer.progress),
+                    page: answer.page ?? heard.current.page,
+                })
+            }
+            if (live) void turn()
+        }
+        void turn()
+        return () => {
+            live = false
+            clearTimeout(timer)
+        }
+    }, [asks, chosen, retries, tell])
+
+    const retry = () => {
+        times.current = { gotAt: -Infinity, postedAt: -Infinity }
+        const { get, post, page } = heard.current
+        // back to the loader; but with a page on screen the doubt stays until an answer, because it holds back crypto
+        if (!page) tell({ get: { ...get, unansweredAsked: 0 }, post: { ...post, unansweredAsked: 0 }, page })
+        askNow()
+    }
+
+    const callbacks = useRef({ onNoOrder, onArriving })
+    useEffect(() => {
+        callbacks.current = { onNoOrder, onArriving }
     })
-    const retryPost = useRepeated(decision.post, POST_MS, async () => {
-        const asked = ++questions.current
-        const order = await openCardOrder().catch(() => 'no-answer' as const)
-        if (order === null || order === 'no-answer') return tell({ from: 'post', asked, progress: order })
-        const { provider, progress, checkoutUrl } = order
-        tell({ from: 'post', asked, progress, page: checkoutUrl ? { provider, checkoutUrl } : undefined })
-    })
-    useRepeated(decision.refreshAccount, POLL_MS, onArriving)
+    useEffect(() => {
+        if (screen === 'noOrder') callbacks.current.onNoOrder()
+    }, [screen])
+    useEffect(() => {
+        if (!decision.refreshAccount) return
+        let live = true
+        let timer: ReturnType<typeof setTimeout> | undefined
+        // each read waits for the one before it, because a new read cancels a slow one
+        const refresh = async () => {
+            if (!document.hidden) await callbacks.current.onArriving().catch(() => null)
+            if (live) timer = setTimeout(refresh, ACCOUNT_EVERY_MS)
+        }
+        void refresh()
+        return () => {
+            live = false
+            clearTimeout(timer)
+        }
+    }, [decision.refreshAccount])
 
     useEffect(() => {
         const timer = setTimeout(() => setLongScreen(screen), LONG_MS)
@@ -122,23 +172,10 @@ export function useKycGateCardOrder({
         }
     }, [screen])
 
-    const noOrder = useRef(onNoOrder)
-    useEffect(() => {
-        noOrder.current = onNoOrder
-    })
-    useEffect(() => {
-        if (screen === 'noOrder') noOrder.current()
-    }, [screen])
-
     const state = decision.declined ? 'declined' : screen
     useEffect(() => {
         if (state !== 'opening' && state !== 'noOrder') posthog.capture(ANALYTICS_EVENTS.KYC_GATE_CARD_STATE, { state })
     }, [state])
 
-    const retry = () => {
-        tell('retry')
-        retryGet()
-        retryPost()
-    }
     return { decision, page, retry, setFrame }
 }

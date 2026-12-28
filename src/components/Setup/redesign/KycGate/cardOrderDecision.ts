@@ -1,12 +1,12 @@
 import type { CardOrderProgress } from '@/services/kyc-card-step'
 
 /**
- * What the card screen does, decided in one place from what the API said. Pure: the hook (useKycGateCardOrder) asks,
- * tells `hear` and `decide`, and acts. The rules:
+ * What the card screen does, decided in one place from what the API said. Pure: the hook (useKycGateCardOrder) asks
+ * what `nextQuestion` says, tells `hear`, and shows what `decide` makes of it. The rules:
  *
  * 1. An order that ended (`delivered`, `failed`) stays ended, whatever else is heard. `delivered` beats `failed`: the
  *    wrong one of the two would ask for a second payment.
- * 2. Otherwise the answer that was asked for last wins. An answer can arrive after a newer one.
+ * 2. Otherwise the answer that was asked for last wins. One question is asked at a time, so no two answers overlap.
  * 3. While the last known progress may still take money (`paying`, `processing`, `unknown`), reading never stops and
  *    crypto is never offered: it would be a second payment. A refusal or an error does not change that.
  * 4. Every state before the end has a way forward: something that runs by itself, or something to tap.
@@ -20,19 +20,21 @@ export type Heard = {
     progressAsked: number
     /** 409: no order, or one that may not be paid */
     refusedAsked: number
-    /** the last question got no answer */
-    failed: boolean
+    /** no answer in time, or an error: what it did is not known, so it changes nothing that was known */
+    unansweredAsked: number
 }
-export const NOTHING_HEARD: Heard = { progress: null, progressAsked: 0, refusedAsked: 0, failed: false }
+export const NOTHING_HEARD: Heard = { progress: null, progressAsked: 0, refusedAsked: 0, unansweredAsked: 0 }
 
-/** Folds one answer in. Null = refused. A failure keeps what was known, and an answer to an older question is dropped. */
+const lastAnswer = ({ progressAsked, refusedAsked }: Heard) => Math.max(progressAsked, refusedAsked)
+/** The last question to this endpoint has no answer. */
+const isUnanswered = (heard: Heard) => heard.unansweredAsked > lastAnswer(heard)
+
+/** Folds one answer in. Null = refused. */
 export function hear(before: Heard, asked: number, answer: CardOrderProgress | null | 'no-answer'): Heard {
-    if (answer === 'no-answer') return { ...before, failed: true }
-    if (answer === null) return { ...before, refusedAsked: Math.max(before.refusedAsked, asked), failed: false }
-    if (asked < before.progressAsked && !isFinal(answer)) return { ...before, failed: false }
-    if (before.progress === 'delivered' || (before.progress === 'failed' && answer !== 'delivered'))
-        return { ...before, failed: false }
-    return { ...before, progress: answer, progressAsked: asked, failed: false }
+    if (answer === 'no-answer') return { ...before, unansweredAsked: asked }
+    if (answer === null) return { ...before, refusedAsked: asked }
+    if (before.progress === 'delivered' || (before.progress === 'failed' && answer !== 'delivered')) return before
+    return { ...before, progress: answer, progressAsked: asked }
 }
 
 /** The frame with the provider's page. `none` = not on screen, also where the page opens in a browser instead. */
@@ -83,8 +85,6 @@ export type CardDecision = {
     offerSupport: boolean
 }
 
-const isFinal = (progress: CardOrderProgress) => progress === 'delivered' || progress === 'failed'
-
 /** The last known progress of the order, by rules 1 and 2. */
 function lastKnown(get: Heard, post: Heard): { progress: CardOrderProgress | null; asked: number } {
     const ended = (['delivered', 'failed'] as const).flatMap((end) => [get, post].filter((h) => h.progress === end))
@@ -128,25 +128,53 @@ export function decide({ chosen, get, post, page, frame, long }: CardFacts): Car
         if (refused) return show('unavailable', { offerCrypto: true })
         if (page) {
             const stuck = frame === 'slow'
+            // a question without an answer may have met a payment that just began, so it is asked again first
+            const unsure =
+                Math.max(get.unansweredAsked, post.unansweredAsked) > Math.max(lastAnswer(get), lastAnswer(post))
             return show('checkout', {
                 declined: progress === 'declined',
                 poll: true,
                 post: progress === 'expired',
-                offerReload: stuck,
-                offerCrypto: stuck,
+                offerReload: stuck && !unsure,
+                offerCrypto: stuck && !unsure,
+                offerRetry: stuck && unsure,
             })
         }
-        return show(post.failed ? 'loadFailed' : 'opening', { poll: true, post: true, offerRetry: post.failed })
+        return show(isUnanswered(post) ? 'loadFailed' : 'opening', {
+            poll: true,
+            post: true,
+            offerRetry: isUnanswered(post),
+        })
     }
 
     if (!chosen) {
         if (refused) return show('noOrder')
-        return show(get.failed ? 'loadFailed' : 'opening', { poll: true, offerRetry: get.failed })
+        return show(isUnanswered(get) ? 'loadFailed' : 'opening', { poll: true, offerRetry: isUnanswered(get) })
     }
-    // crypto only once the read has confirmed that no payment runs, in another tab for example
+    // crypto only once a read after the refusal has confirmed that no payment runs, in another tab for example
     if (post.refusedAsked) {
-        if (get.refusedAsked) return show('unavailable', { offerCrypto: true })
-        return show(get.failed ? 'loadFailed' : 'opening', { poll: true, offerRetry: get.failed })
+        if (get.refusedAsked > post.refusedAsked) return show('unavailable', { offerCrypto: true })
+        return show(isUnanswered(get) ? 'loadFailed' : 'opening', { poll: true, offerRetry: isUnanswered(get) })
     }
-    return show(post.failed ? 'loadFailed' : 'opening', { poll: post.failed, post: true, offerRetry: post.failed })
+    return show(isUnanswered(post) ? 'loadFailed' : 'opening', {
+        poll: isUnanswered(post),
+        post: true,
+        offerRetry: isUnanswered(post),
+    })
+}
+
+/** How often each question may be asked. The provider answers 360 reads a minute for all of Peanut together, and our API
+ *  takes 10 POSTs a minute from one person. */
+export const GET_EVERY_MS = 5_000
+export const POST_EVERY_MS = 15_000
+
+/** The one question to ask next and when, or null. `gotAt` = the end of the last GET, `postedAt` = the start of the last POST. */
+export function nextQuestion(
+    { poll, post }: Pick<CardDecision, 'poll' | 'post'>,
+    { gotAt, postedAt }: { gotAt: number; postedAt: number }
+): { ask: 'get' | 'post'; at: number } | null {
+    const get = poll ? { ask: 'get' as const, at: gotAt + GET_EVERY_MS } : null
+    const renew = post ? { ask: 'post' as const, at: postedAt + POST_EVERY_MS } : null
+    if (!get || !renew) return get ?? renew
+    return renew.at <= get.at ? renew : get
 }

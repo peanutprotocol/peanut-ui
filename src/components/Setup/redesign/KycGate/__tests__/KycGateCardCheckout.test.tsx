@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 import React from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import posthog from 'posthog-js'
 import enMessages from '@/i18n/app/messages/en.json'
@@ -9,11 +9,11 @@ import { KycGateCardCheckout } from '../KycGateCardCheckout'
 
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
-const mockOpen = jest.fn<Promise<CardOrder | null>, []>()
-const mockRead = jest.fn<Promise<CardOrderProgress | null>, []>()
+const mockOpen = jest.fn<Promise<CardOrder | null>, [AbortSignal]>()
+const mockRead = jest.fn<Promise<CardOrderProgress | null>, [AbortSignal]>()
 jest.mock('@/services/kyc-card-step', () => ({
-    openCardOrder: () => mockOpen(),
-    readCardOrderProgress: () => mockRead(),
+    openCardOrder: (signal: AbortSignal) => mockOpen(signal),
+    readCardOrderProgress: (signal: AbortSignal) => mockRead(signal),
 }))
 
 let mockAndroid = false
@@ -69,7 +69,12 @@ beforeEach(() => {
     mockRead.mockResolvedValue('waiting')
     handlers.onArriving.mockResolvedValue(null)
 })
-afterEach(() => jest.useRealTimers())
+afterEach(async () => {
+    // the next test's first question waits for the last one of this test, which ends within its time limit
+    cleanup()
+    await jest.advanceTimersByTimeAsync(15_000)
+    jest.useRealTimers()
+})
 
 test('shows the checkout and what is charged, then follows the payment until the gate can open', async () => {
     show()
@@ -330,4 +335,168 @@ test('a refused tap asks whether a payment runs before it offers crypto', async 
     show()
     await waitFor(() => expect(phase()).toBe('processing'))
     expect(screen.queryByTestId('kyc-gate-card-use-crypto')).not.toBeInTheDocument()
+})
+
+/** A request that never answers, as the fetch layer ends it: only when it is stopped. */
+const hangs = (signal: AbortSignal) =>
+    new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(new Error('stopped'))))
+
+test('a payment that starts in another tab while the page is fetched never ends in crypto', async () => {
+    // read 1: waiting. The POST hangs for 8 seconds, longer than the read interval, and comes back with `paying`
+    mockRead.mockResolvedValueOnce('waiting').mockRejectedValue(new Error('offline'))
+    mockOpen.mockImplementation(
+        () => new Promise((resolve) => setTimeout(() => resolve({ ...ORDER, progress: 'paying' }), 8_000))
+    )
+    show(false)
+    await tick(7_000)
+    // no read went out beside it
+    expect(mockRead).toHaveBeenCalledTimes(1)
+    await tick(2_000)
+    await screen.findByTestId('kyc-gate-card-frame')
+    // the page hangs, and every later read fails
+    for (let i = 0; i < 8; i++) {
+        await tick()
+        expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
+        expect(screen.queryByText('Try again')).not.toBeInTheDocument()
+    }
+    expect(screen.getByTestId('kyc-gate-card-support')).toBeInTheDocument()
+})
+
+test('a POST that never answers does not stop the reads, and a delivery reaches the balance refresh', async () => {
+    mockOpen.mockImplementation(hangs)
+    // the API opened the order all the same: at first the read finds nothing, then the order, then its end
+    mockRead.mockResolvedValueOnce(null).mockResolvedValueOnce('waiting').mockResolvedValue('delivered')
+    show()
+    await tick(11_000)
+    expect(mockRead).not.toHaveBeenCalled()
+    await tick(2_000)
+    expect(mockRead).toHaveBeenCalledTimes(1)
+    expect(screen.queryByTestId('kyc-gate-card-use-crypto')).not.toBeInTheDocument()
+    await tick(40_000)
+    expect(phase()).toBe('arriving')
+    expect(handlers.onArriving).toHaveBeenCalled()
+})
+
+test('a read from before the refused tap does not count as the check for a running payment', async () => {
+    // the first POST gets no answer, the read finds nothing, a payment starts in another tab, the next POST is refused
+    mockOpen.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(null)
+    mockRead.mockResolvedValueOnce(null).mockResolvedValue('paying')
+    show()
+    for (let i = 0; i < 30; i++) {
+        await tick(1_000)
+        expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
+    }
+    expect(phase()).toBe('processing')
+})
+
+test('a renewal without an answer holds back crypto and a reload while the page hangs', async () => {
+    show()
+    await screen.findByTestId('kyc-gate-card-frame')
+    mockOpen.mockImplementation(hangs)
+    mockRead.mockResolvedValueOnce('expired').mockRejectedValue(new Error('offline'))
+    await tick(60_000)
+    expect(phase()).toBe('checkout')
+    expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
+    // asking again is not an answer
+    mockRead.mockImplementation(hangs)
+    fireEvent.click(screen.getByText('Try again'))
+    await tick(100)
+    expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
+    mockRead.mockResolvedValue('waiting')
+    await tick(30_000)
+    expect(screen.getByText('Add crypto')).toBeInTheDocument()
+})
+
+test('a screen opened again waits for the question of the one before it', async () => {
+    let answer = (_order: CardOrder) => {}
+    mockOpen.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    const first = show()
+    await tick(100)
+    first.unmount()
+    show()
+    await tick(3_000)
+    expect(mockOpen).toHaveBeenCalledTimes(1)
+    await act(async () => answer(ORDER))
+    await tick(100)
+    expect(mockOpen).toHaveBeenCalledTimes(2)
+    expect(screen.getByTestId('kyc-gate-card-frame')).toBeInTheDocument()
+})
+
+describe('any order of ticks, taps, reopenings and slow answers', () => {
+    /** mulberry32: the same seed gives the same run */
+    const random = (seed: number) => () => {
+        seed = (seed + 0x6d2b79f5) | 0
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+    }
+    const ANSWERS = ['waiting', 'declined', 'expired', 'paying', 'processing', 'unknown'] as const
+
+    test.each(Array.from({ length: 60 }, (_, seed) => seed))('seed %i', async (seed) => {
+        const next = random(seed)
+        const pick = <T,>(from: readonly T[]) => from[Math.floor(next() * from.length)]!
+        let running = 0
+        let most = 0
+        let opened = 0
+        /** the last progress that the screen now open has heard */
+        let known: CardOrderProgress | null = null
+        let ending = false
+        const respond =
+            <T,>(make: (progress: CardOrderProgress) => T) =>
+            (signal: AbortSignal) =>
+                new Promise<T | null>((resolve, reject) => {
+                    running++
+                    const askedBy = opened
+                    most = Math.max(most, running)
+                    const end = (finish: () => void) => {
+                        clearTimeout(timer)
+                        running--
+                        finish()
+                    }
+                    const kind = ending ? 0 : next()
+                    const progress: CardOrderProgress = ending ? 'delivered' : pick(ANSWERS)
+                    const timer = setTimeout(
+                        () =>
+                            end(() => {
+                                if (kind > 0.85) return reject(new Error('503'))
+                                if (kind > 0.75) return resolve(null)
+                                if (askedBy === opened) known = progress
+                                resolve(make(progress))
+                            }),
+                        ending ? 50 : next() < 0.2 ? 60_000 : next() * 9_000
+                    )
+                    signal.addEventListener('abort', () => end(() => reject(new Error('stopped'))), { once: true })
+                })
+        mockRead.mockImplementation(respond((progress) => progress))
+        mockOpen.mockImplementation(
+            respond((progress) => ({ ...ORDER, progress, ...(next() < 0.2 ? { checkoutUrl: undefined } : {}) }))
+        )
+
+        let view = show(next() < 0.5)
+        for (let step = 0; step < 40; step++) {
+            const action = next()
+            if (action < 0.12) {
+                view.unmount()
+                opened++
+                known = null
+                view = show(next() < 0.5)
+            } else if (action < 0.3 && screen.queryByText('Try again')) {
+                fireEvent.click(screen.getByText('Try again'))
+            } else await tick(next() * 8_000)
+            expect(most).toBeLessThanOrEqual(1)
+            if (known && ['paying', 'processing', 'unknown'].includes(known)) {
+                await act(async () => {})
+                expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
+            }
+        }
+        expect(most).toBe(1)
+
+        // and it never gets stuck: once the API says delivered, a screen that still asks gets there
+        ending = true
+        view.unmount()
+        show(false)
+        await tick(30_000)
+        expect(phase()).toBe('arriving')
+        expect(most).toBe(1)
+    })
 })

@@ -44,10 +44,11 @@ const PROGRESS_DECODER = customDecoder(`GET ${PATH}`, progressOf)
  * Opens the person's one card order for the gate's $10, or returns the one they have. The API reads the wallet and the
  * amount itself. Null = the card is not available now.
  */
-export async function openCardOrder(): Promise<CardOrder | null> {
+export async function openCardOrder(signal: AbortSignal): Promise<CardOrder | null> {
     const response = await serverFetch(PATH, {
         method: 'POST',
-        idempotent: true,
+        // not `idempotent`: that sends a second POST after a failed one, and the caller asks again itself
+        signal,
         // the answer holds the link that pays this order
         redactTelemetry: true,
     })
@@ -60,8 +61,8 @@ export async function openCardOrder(): Promise<CardOrder | null> {
 }
 
 /** Null = the order can no longer be paid by card. */
-export async function readCardOrderProgress(): Promise<CardOrderProgress | null> {
-    const response = await serverFetch(PATH, { method: 'GET' })
+export async function readCardOrderProgress(signal: AbortSignal): Promise<CardOrderProgress | null> {
+    const response = await serverFetch(PATH, { method: 'GET', signal })
     if (response.status === 409) return null
     return decodeApiResponseOrThrow(response, PROGRESS_DECODER, {
         route: PATH,
