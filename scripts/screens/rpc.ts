@@ -52,6 +52,18 @@ function walletBalance(fixture: string): bigint {
     return balance === undefined ? DEMO_BALANCE_UNITS : parseUnits(balance, PEANUT_WALLET_TOKEN_DECIMALS)
 }
 
+/**
+ * The same balance for the wallet on screen, which reads the demo balance kept on the device
+ * (src/utils/demo-balance.ts). The app's own fixture player sets it, but a capture answers API calls
+ * outside the page. The date is far ahead, so the frozen capture day never counts it as stale.
+ */
+export function walletStorage(fixture: string): Record<string, string> {
+    return {
+        peanut_demo_balance_units: walletBalance(fixture).toString(),
+        peanut_demo_balance_ts: '4102444800000',
+    }
+}
+
 function tokenBalance(chainId: number, token: string, fixture: string): bigint {
     return chainId === WALLET_CHAIN_ID && token.toLowerCase() === PEANUT_WALLET_TOKEN.toLowerCase()
         ? walletBalance(fixture)

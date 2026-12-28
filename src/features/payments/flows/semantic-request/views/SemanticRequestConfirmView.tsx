@@ -213,7 +213,6 @@ export function SemanticRequestConfirmView() {
                             shadowSize="4"
                             className="w-full"
                             icon="retry"
-                            iconSize={14}
                         >
                             {tCommon('retry')}
                         </Button>
@@ -225,7 +224,6 @@ export function SemanticRequestConfirmView() {
                             shadowSize="4"
                             className="w-full"
                             icon="arrow-up-right"
-                            iconSize={14}
                         >
                             {t('actions.send')}
                         </Button>

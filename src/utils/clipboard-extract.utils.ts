@@ -1,7 +1,7 @@
 import { Clipboard } from '@capacitor/clipboard'
 import { isAddress } from 'viem'
 import { isIBAN } from 'validator'
-import { isValidRoutingNumber, isValidSortCode, isValidUKAccountNumber } from '@/utils/bridge-accounts.utils'
+import { isValidRoutingNumber } from '@/utils/bridge-accounts.utils'
 import {
     isPixEmvcoQr,
     normalizePixInput,
@@ -32,6 +32,48 @@ const firstMatch = (text: string, regex: RegExp, accept: (candidate: string) => 
 }
 
 const digitGroups = (text: string): string[] => text.match(/\d+/g) ?? []
+
+const countDigits = (text: string): number => text.replace(/\D/g, '').length
+
+/** An unbroken 8-digit account number stands on its own, also next to other digits. */
+const splitOffAccountNumbers = (text: string): string => text.replace(/\b\d{8}\b/g, '\n$&\n')
+
+/**
+ * Numbers of six or more digits. Digits on one line stay together whatever separates them
+ * (dots, any dash, no-break spaces), so a code never falls apart and leaves the reference
+ * beside it as the only number.
+ */
+const longNumbers = (text: string): string[] =>
+    (splitOffAccountNumbers(text).match(/\d+(?:[^\p{L}\d\r\n]+\d+)*/gu) ?? []).filter((n) => countDigits(n) >= 6)
+
+/** Six digits right after the words "sort code", with no more digits behind them on the line. */
+const LABELLED_SORT_CODE =
+    /\bsort(?:\s*code)?[^\p{L}\d]*\d{2}[^\p{L}\d]?\d{2}[^\p{L}\d]?\d{2}(?!\d|[^\p{L}\d\r\n]+\d)/giu
+/** Six digits written in pairs, the way banks print a sort code: 12-34-56. */
+const IN_PAIRS = /^\d{2}\D+\d{2}\D+\d{2}$/
+
+/** Stars, dots or x-es in front of the last digits: the bank hides the account number. */
+const MASKED_NUMBER = /[*•●]{2}|x{2}\d/i
+
+/**
+ * What says that a number is the UK account number: the account label or a sort code right before it, or a
+ * paste of only that number. Anything else can be a reference, a date or a phone number, which also fits the field.
+ */
+function isNamedUkAccount(text: string, number: string): boolean {
+    const gap = '[^\\p{L}\\d]'
+    // a slash or a colon makes a date or a time
+    const dash = '[-\\s\\u2010-\\u2015]'
+    const inPairs = `(?:^|\\D)\\d{2}${dash}\\d{2}${dash}\\d{2}`
+    // without dashes it can be an order or phone number, so it starts a line or has its label. Two short codes
+    // under each other can be two sort codes, so a short number needs one written in pairs.
+    const undashed = '(?:^|[\\r\\n]|sort(?:\\s*code)?)[^\\p{L}\\d\\r\\n]*\\d{6}'
+    const sortCode = number.length === 8 ? `${inPairs}|${undashed}` : inPairs
+    return [
+        `(?:^|[^\\p{L}])(?:acc|acct|account|a/c|cuenta|conta)(?:[\\s.]*(?:number|no|nr))?(?:\\s+is)?${gap}*${number}(?!\\d)`,
+        `(?:${sortCode})${gap}+${number}(?!\\d)`,
+        `^${gap}*${number}${gap}*$`,
+    ].some((pattern) => new RegExp(pattern, 'iu').test(text))
+}
 
 /**
  * Finds the relevant payment token inside arbitrary pasted text and returns it cleaned,
@@ -74,14 +116,26 @@ export function extractPaymentValue(text: string, kind: PasteFieldKind): string 
         case 'usAccount':
             return digitGroups(text).find((g) => validateUSBankAccount(g).isValid) ?? null
 
-        case 'ukSortCode':
-            return firstMatch(text, /\d{2}[- ]?\d{2}[- ]?\d{2}/g, (c) => {
-                const cleaned = c.replace(/[- ]/g, '')
-                return isValidSortCode(cleaned) ? cleaned : null
-            })
+        case 'ukSortCode': {
+            // Any six digits pass as a sort code, so a wrong pick sends the money somewhere
+            // else. Take it only when it is the one long number beside 8-digit account numbers.
+            const numbers = longNumbers(text).filter((n) => !/^\d{8}$/.test(n))
+            if (numbers.length !== 1 || !/^\d{2}[- ]?\d{2}[- ]?\d{2}$/.test(numbers[0])) return null
+            return numbers[0].replace(/\D/g, '')
+        }
 
-        case 'ukAccount':
-            return digitGroups(text).find((g) => isValidUKAccountNumber(g)) ?? null
+        case 'ukAccount': {
+            // Old account numbers have six digits, like a sort code, so the sort code goes first.
+            // Longer than 8 digits is an IBAN. A short number counts only when it is the one number left.
+            const withoutSortCode = splitOffAccountNumbers(text).replace(LABELLED_SORT_CODE, '\n')
+            const candidates = longNumbers(withoutSortCode).filter((n) => countDigits(n) <= 8 && !IN_PAIRS.test(n))
+            // a pasted list of transactions: each number costs a few searches through the whole text
+            if (candidates.length > 20) return null
+            const named = [...new Set(candidates)].filter(
+                (n) => (n.length === 8 || candidates.length === 1) && /^\d+$/.test(n) && isNamedUkAccount(text, n)
+            )
+            return named.length === 1 && !MASKED_NUMBER.test(text) ? named[0] : null
+        }
 
         case 'clabe':
             return digitGroups(text).find((g) => g.length === 18 && validateMXCLabeAccount(g).isValid) ?? null

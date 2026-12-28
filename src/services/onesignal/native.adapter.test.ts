@@ -294,3 +294,12 @@ describe('nativeOneSignalAdapter notification_subscription_snapshot dedup (TASK-
         expect(session.mockCapture).toHaveBeenCalledTimes(1)
     })
 })
+
+describe('nativeOneSignalAdapter opt-in read', () => {
+    // TASK-22258: a failed read is not "opted out", or Home asks for push without knowing the subscription
+    it('rejects when the SDK cannot answer, and answers on the next read', async () => {
+        ;(OneSignal.User.pushSubscription.getOptedInAsync as jest.Mock).mockRejectedValueOnce(new Error('bridge'))
+        await expect(nativeOneSignalAdapter.isOptedIn()).rejects.toThrow('bridge')
+        await expect(nativeOneSignalAdapter.isOptedIn()).resolves.toBe(true)
+    })
+})

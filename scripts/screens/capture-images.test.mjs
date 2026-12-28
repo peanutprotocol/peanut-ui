@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { remoteOptimizedCaptureImage, REMOTE_IMAGE_PLACEHOLDER } from './capture-images.mjs'
+import { badgeArtCaptureImage, remoteOptimizedCaptureImage, REMOTE_IMAGE_PLACEHOLDER } from './capture-images.mjs'
 
 const appOrigin = 'https://staging.peanut.me'
 
@@ -47,4 +47,18 @@ test('leaves local optimized images and unrelated routes untouched', () => {
 test('ships a self-contained placeholder with no remote references', () => {
     assert.match(REMOTE_IMAGE_PLACEHOLDER, /^<svg[\s\S]*<\/svg>$/)
     assert.doesNotMatch(REMOTE_IMAGE_PLACEHOLDER, /(?:href|src)=["']https?:\/\//)
+})
+
+test('badge and avatar art gets a picture; any other API request goes on to the synthetic answers', () => {
+    const picture = { contentType: 'image/svg+xml', body: REMOTE_IMAGE_PLACEHOLDER }
+    for (const file of ['og_v1.83d7265fb5b5.svg', 'avatar-basic-frog.0123456789ab.webp'])
+        assert.deepEqual(badgeArtCaptureImage('GET', `/badges/art/${file}`), picture)
+    for (const [method, path] of [
+        ['POST', '/badges/art/og_v1.83d7265fb5b5.svg'],
+        ['GET', '/badges/art/'],
+        ['GET', '/badges/art/list.json'],
+        ['GET', '/badges/art/../og_v1.svg'],
+        ['GET', '/users/me'],
+    ])
+        assert.equal(badgeArtCaptureImage(method, path), null)
 })

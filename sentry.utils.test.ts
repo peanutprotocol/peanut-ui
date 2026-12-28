@@ -1,6 +1,8 @@
 import type { ErrorEvent } from '@sentry/nextjs'
 import {
     beforeSendHandler,
+    beforeSendRouteAwareHandler,
+    beforeSendRouteAwareTransaction,
     cleanSensitiveHeaders,
     crossOriginScriptErrorContext,
     getEventSearchTexts,
@@ -574,6 +576,26 @@ describe('crossOriginScriptErrorContext', () => {
     })
 })
 
+describe('request cookies never reach Sentry (TASK-26214)', () => {
+    // The shape requestDataIntegration builds in Sentry 8.55: the cookies parsed, and the raw header.
+    const request = () => ({
+        url: 'https://peanut.me/home',
+        cookies: { 'jwt-token': 'SESSION', peanut_ad_click: 'CLICK' },
+        headers: { cookie: 'jwt-token=SESSION; peanut_ad_click=CLICK', accept: 'text/html' },
+    })
+
+    it.each([
+        ['error', (event: unknown) => beforeSendRouteAwareHandler(event as ErrorEvent)],
+        ['transaction', (event: unknown) => beforeSendRouteAwareTransaction(event as ErrorEvent)],
+    ])('drops them from an %s', (_kind, send) => {
+        const sent = send({ message: 'boom', request: request() })
+        expect(sent?.request).toEqual({
+            url: 'https://peanut.me/home',
+            headers: { cookie: '[REDACTED]', accept: 'text/html' },
+        })
+    })
+})
+
 describe('cleanSensitiveHeaders — step-up proofs and Sumsub tokens (TASK-24812, TASK-24529)', () => {
     it('redacts the step-up header in request headers and in a header map under contexts', () => {
         const event = {
@@ -583,6 +605,16 @@ describe('cleanSensitiveHeaders — step-up proofs and Sumsub tokens (TASK-24812
         cleanSensitiveHeaders(event)
         expect(event.request?.headers).toEqual({ 'x-step-up-token': '[REDACTED]', accept: 'application/json' })
         expect(event.contexts).toEqual({ requestHeaders: { 'x-step-up-token': '[REDACTED]' } })
+    })
+
+    it('redacts the owner of a bank account, a company as much as a person (TASK-24177)', () => {
+        const event = {
+            extra: { payload: { accountOwnerName: { businessName: 'Acme' } }, details: { accountOwnerName: 'Acme' } },
+            contexts: { account: { business_name: 'Acme', type: 'us' } },
+        } as unknown as ErrorEvent
+        cleanSensitiveHeaders(event)
+        expect(JSON.stringify(event)).not.toContain('Acme')
+        expect(event.contexts?.account).toEqual({ business_name: '[REDACTED]', type: 'us' })
     })
 
     it('drops every crumb that carries a Sumsub token, in the Sentry 8.55 console crumb shape', () => {

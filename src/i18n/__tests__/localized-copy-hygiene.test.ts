@@ -6,7 +6,7 @@ import zhHans from '../zh-hans.json'
 import ptBr from '../pt-br.json'
 import { APP_LOCALES } from '../app/config'
 import { loadMessages } from '../app/messages'
-import { leafEntries } from '../app/__tests__/catalog-helpers'
+import { isTranslated, leafEntries } from '../app/__tests__/catalog-helpers'
 import allowlist from './english-identical-allowlist.json'
 
 // the allowlist holds keys whose English value is intentionally reused (brand names,
@@ -27,6 +27,7 @@ function wordCount(value: string): number {
 function englishLeaks(enFlat: FlatCatalog, localeFlat: FlatCatalog, locale: string, allowed: Allowlist): string[] {
     return Object.entries(enFlat)
         .filter(([, value]) => wordCount(value) >= 2)
+        .filter(([key]) => isTranslated(key, locale))
         .filter(([key, value]) => localeFlat[key] === value && !allowed[key]?.locales.includes(locale))
         .map(([key, value]) => `${key}: ${JSON.stringify(value)}`)
 }

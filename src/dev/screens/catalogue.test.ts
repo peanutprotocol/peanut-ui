@@ -92,6 +92,13 @@ describe('screen catalogue', () => {
         }
     })
 
+    it('opens every view of a fixture with the session values the fixture sets', () => {
+        const byId = new Map(SCREENS.map((screen) => [screen.id, screen]))
+        for (const fixture of Object.values(FIXTURES))
+            for (const view of fixture.views ?? [])
+                expect(byId.get(view.id)?.sessionStorage).toEqual(fixture.sessionStorage)
+    })
+
     it('uses app-owned controls and checkpoints without locale-specific copy', () => {
         for (const screen of SCREENS) {
             expect(screen.clicks).toEqual([])

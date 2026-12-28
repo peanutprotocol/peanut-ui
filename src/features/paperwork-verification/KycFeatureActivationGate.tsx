@@ -11,8 +11,11 @@ import type { RailOperation } from '@/types/capabilities'
 import { CurrencyRefusalScreen } from '@/features/add-money/CurrencyRefusalScreen'
 import { KycFeatureActivationStatus } from './KycFeatureActivationStatus'
 import { useKycFeatureActivation } from './useKycFeatureActivation'
+import { useArsSetupWait } from './useArsSetupWait'
 import { useLocalAccountWaitTracking } from './useLocalAccountWaitTracking'
 import { useBridgeTermsAcceptance } from './useBridgeTermsAcceptance'
+import { ArsSetupWaitScreen } from './components/ArsSetupWaitScreen'
+import { FeatureSettingUpScreen } from './components/StatusScreens'
 import { BankSetupDrawer } from './components/BankSetupDrawer'
 
 export function KycFeatureActivationGate({
@@ -44,6 +47,7 @@ export function KycFeatureActivationGate({
     })
     const terms = useBridgeTermsAcceptance()
     useLocalAccountWaitTracking(activation, selectedCurrency)
+    const arsWait = useArsSetupWait(activation, feature, selectedCurrency, scope, degraded)
     const onBack = useSafeBack('/home')
     if (activation.allowed) return <>{children}</>
     if (degraded) return <VerificationOutage onBack={onBack} />
@@ -69,6 +73,15 @@ export function KycFeatureActivationGate({
         // no terms owed: the activation started on arrival; its answer replaces this
         return <Loading variant="mascot" />
     }
+    if (arsWait.waiting)
+        return (
+            <ArsSetupWaitScreen
+                loader={<FeatureSettingUpScreen currency="ARS" onBack={onBack} />}
+                takingLong={arsWait.takingLong}
+                addingMoney={operation === 'deposit'}
+                onBack={onBack}
+            />
+        )
     const report = activation.selectedStatus ?? (activation.result?.kind === 'report' ? activation.result.report : null)
     // A bank refusal reads the same with or without a currency picked: the reason, then support.
     if ((selectedCurrency || (feature === 'bank' && activation.selectedStatus)) && report?.state === 'refused')
@@ -87,10 +100,9 @@ export function KycFeatureActivationGate({
             result={activation.result}
             reverification={activation.reverification}
             onReverificationResolved={activation.clearReverification}
-            accountCurrency={selectedCurrency ?? (activation.arsProvisioning ? 'ARS' : undefined)}
+            accountCurrency={selectedCurrency}
             accountStatus={activation.selectedStatus}
             isLoading={activation.isLoading}
-            settling={activation.settling}
             onRetry={() => void activation.activate()}
             onBack={onBack}
         />

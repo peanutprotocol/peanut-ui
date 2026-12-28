@@ -476,6 +476,10 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
     },
     '60-d-offlinescreen': { name: 'OfflineScreen', path: 'Global/OfflineScreen/index.tsx' },
     '61-d-backenderrorscreen': { name: 'BackendErrorScreen', path: 'Global/BackendErrorScreen/index.tsx' },
+    '61-d-backenderrorscreen-slow': {
+        name: 'BackendErrorScreen, slow loading',
+        path: 'Global/BackendErrorScreen/index.tsx',
+    },
     '62-d-unsupportedwebviewscreen': {
         name: 'UnsupportedWebViewScreen',
         path: 'Global/UnsupportedWebViewScreen/index.tsx',
@@ -602,6 +606,18 @@ export const SURFACE_META: Record<string, SurfaceMeta> = {
         path: 'Card/ApplicationStatusScreen.tsx',
         captureState: ['variant=requires-info', 'rainHosted=proofOfAddress', 'isSettling=true'],
         expectSelector: '[data-testid="hosted-settling"]',
+    },
+    'ars-setup-wait-add-money': {
+        name: 'ARS account set-up — longer than 30 seconds, adding money',
+        path: 'features/paperwork-verification/components/ArsSetupWaitScreen.tsx',
+        captureState: ['takingLong=true', 'addingMoney=true'],
+        expectSelector: '[data-testid="ars-setup-wait-crypto"]',
+    },
+    'ars-setup-wait-withdraw': {
+        name: 'ARS account set-up — longer than 30 seconds, not adding money',
+        path: 'features/paperwork-verification/components/ArsSetupWaitScreen.tsx',
+        captureState: ['takingLong=true', 'addingMoney=false'],
+        expectSelector: '[data-testid="ars-setup-wait-home"]',
     },
     '92-f-withdraw-amount-error': {
         name: 'Bank withdrawal — amount below minimum',

@@ -1,5 +1,5 @@
 'use client'
-import { type FC, useState } from 'react'
+import { type FC, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
@@ -35,6 +35,9 @@ const CardPinSetupFlow: FC<Props> = ({ cardId, onDone }) => {
     // save/api failure — not attributable to the pin input, rendered as a
     // notification banner instead of a field error (design.md error display)
     const [flowError, setFlowError] = useState<string | null>(null)
+    // mobile browsers open the keyboard only for a focus() made inside a tap, and
+    // the choose and confirm steps share one input, so autoFocus runs only once.
+    const pinInputRef = useRef<HTMLInputElement>(null)
 
     const onContinueFromChoose = () => {
         const v = validatePin(first)
@@ -47,11 +50,13 @@ const CardPinSetupFlow: FC<Props> = ({ cardId, onDone }) => {
             return
         }
         setFieldError(null)
+        pinInputRef.current?.focus()
         setStep('confirm')
     }
 
     const onConfirm = async () => {
         if (second !== first) {
+            pinInputRef.current?.focus()
             setFieldError(t('pin.mismatch'))
             setFlowError(null)
             posthog.capture(ANALYTICS_EVENTS.CARD_PIN_SET_REJECTED, { reason: 'mismatch', stage: 'confirm' })
@@ -104,7 +109,7 @@ const CardPinSetupFlow: FC<Props> = ({ cardId, onDone }) => {
                 />
                 {/* pin input + its field error form one column, 4px apart (form-field board 17788:19179) */}
                 <div className="flex flex-col items-center gap-1">
-                    <PinInput value={second} onChange={setSecond} disabled={step === 'saving'} />
+                    <PinInput ref={pinInputRef} value={second} onChange={setSecond} disabled={step === 'saving'} />
                     {fieldError && <FieldError>{fieldError}</FieldError>}
                 </div>
                 {flowError && <Callout priority="error">{flowError}</Callout>}
@@ -137,7 +142,7 @@ const CardPinSetupFlow: FC<Props> = ({ cardId, onDone }) => {
             />
             {/* pin input + its field error form one column, 4px apart (form-field board 17788:19179) */}
             <div className="flex flex-col items-center gap-1">
-                <PinInput value={first} onChange={setFirst} />
+                <PinInput ref={pinInputRef} value={first} onChange={setFirst} />
                 {choosePinValidation && !choosePinValidation.valid && choosePinValidation.reason && (
                     <FieldError>{t(REJECTION_KEYS[choosePinValidation.reason])}</FieldError>
                 )}

@@ -103,7 +103,7 @@ export function VerifyHeroLayout({
     statusTone,
 }: {
     pose: MascotPose
-    statusTone?: 'error' | 'warning' | 'success'
+    statusTone?: 'error' | 'warning' | 'success' | 'pending'
     /** the analytics id of the screen, for its Back */
     screenId?: string
     onBack?: () => void

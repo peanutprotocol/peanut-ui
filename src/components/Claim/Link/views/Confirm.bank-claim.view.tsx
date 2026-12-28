@@ -22,6 +22,8 @@ import type { UsdPayoutFeeQuote } from '@/services/usd-payout-rail-fees'
 interface ConfirmBankClaimViewProps {
     onConfirm: () => void
     onBack: () => void
+    /** Set when a retry cannot help: the button under the error leads here instead of Retry. */
+    onOtherMethod?: () => void
     isProcessing?: boolean
     error?: string | null
     bankDetails: IBankAccountDetails
@@ -34,6 +36,7 @@ interface ConfirmBankClaimViewProps {
 export function ConfirmBankClaimView({
     onConfirm,
     onBack,
+    onOtherMethod,
     isProcessing,
     error,
     bankDetails,
@@ -121,7 +124,11 @@ export function ConfirmBankClaimView({
                 </Card>
 
                 <div className="space-y-4">
-                    {error ? (
+                    {error && onOtherMethod ? (
+                        <Button variant="primary" shadowSize="4" onClick={onOtherMethod} className="w-full">
+                            {t('guestVerification.otherMethod')}
+                        </Button>
+                    ) : error ? (
                         <Button
                             variant="primary"
                             shadowSize="4"

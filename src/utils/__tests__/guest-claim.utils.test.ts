@@ -48,6 +48,7 @@ describe('guestClaimErrorKind', () => {
         [GUEST_CLAIM_ERROR_CODES.invalidSignature, 403, 'linkInvalid'],
         [GUEST_CLAIM_ERROR_CODES.amountMismatch, 400, 'linkInvalid'],
         [GUEST_CLAIM_ERROR_CODES.accountMismatch, 400, 'linkInvalid'],
+        ['BANK_PAYOUT_AMOUNT_REFUSED', 422, 'amountNotPayable'],
         [GUEST_CLAIM_ERROR_CODES.claimInProgress, 409, 'inProgress'],
         [GUEST_CLAIM_ERROR_CODES.accountLimit, 409, 'accountLimit'],
     ])('maps %s to %s copy', (code, status, kind) => {

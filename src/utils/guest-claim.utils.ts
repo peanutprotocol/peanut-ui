@@ -6,6 +6,7 @@
  * must match peanut-api-ts `src/bridge/guest-claim.ts` byte for byte.
  */
 import { privateKeyToAccount } from 'viem/accounts'
+import { API_ERROR_CODES } from '@/services/api-error'
 import { generateKeysFromString, getParamsFromLink } from './peanut-link.utils'
 
 /** Stable error codes from the guest claim routes. Mirrors peanut-api-ts. */
@@ -59,6 +60,7 @@ export type GuestClaimErrorKind =
     | 'alreadyClaimed'
     | 'notClaimable'
     | 'unsupported'
+    | 'amountNotPayable'
     | 'linkInvalid'
     | 'inProgress'
     | 'accountLimit'
@@ -78,6 +80,9 @@ export function guestClaimErrorKind(code: string | undefined, status: number | u
             return 'notClaimable'
         case GUEST_CLAIM_ERROR_CODES.senderNotEligible:
             return 'unsupported'
+        // the provider takes two decimals; a link can hold more, and its amount is fixed
+        case API_ERROR_CODES.BANK_PAYOUT_AMOUNT_REFUSED:
+            return 'amountNotPayable'
         case GUEST_CLAIM_ERROR_CODES.claimInProgress:
             return 'inProgress'
         case GUEST_CLAIM_ERROR_CODES.accountLimit:
