@@ -8,13 +8,17 @@ import SupportDrawer from '@/components/Global/SupportDrawer'
 import { NavHeaderPresenceProvider } from '@/components/Global/Banner/navHeaderPresence'
 import { ShellBannerFallback } from '@/components/Global/Banner/ShellBannerFallback'
 import { useAuth } from '@/context/authContext'
+import { useHydrated } from '@/hooks/useHydrated'
 import { VerificationDrawerHost } from '@/features/verification/components/VerificationDrawerHost'
 import { twMerge } from '@/utils/tw'
 import { Suspense } from 'react'
 
 export default function PaymentLayoutWrapper({ children }: { children: React.ReactNode }) {
     const { user } = useAuth()
-    const isUserLoggedIn = !!user?.user.userId || false
+    // the server renders logged out, but the client can start from the profile saved
+    // on the device (queryPersistence): read it only after hydration so both match
+    const hydrated = useHydrated()
+    const isUserLoggedIn = hydrated && !!user?.user.userId
 
     return (
         <NavHeaderPresenceProvider>

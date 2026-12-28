@@ -36,11 +36,18 @@ const saveFrom = (fill: (client: QueryClient) => unknown) => {
     return client
 }
 
+const setSessionCookie = () => (document.cookie = 'jwt-token=t; path=/')
+const removeSessionCookie = () => (document.cookie = 'jwt-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT')
+
 beforeEach(() => {
     jest.useFakeTimers()
     window.localStorage.clear()
+    setSessionCookie()
 })
-afterEach(() => jest.useRealTimers())
+afterEach(() => {
+    jest.useRealTimers()
+    removeSessionCookie()
+})
 
 describe('isPersistedQueryKey', () => {
     it('allows only the profile and the Home history page', () => {
@@ -75,6 +82,14 @@ describe('saving', () => {
     it('keeps the claim link password out of storage', () => {
         saveFrom((client) => client.setQueryData(HOME_HISTORY_KEY, history))
         expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain('secret')
+    })
+
+    it('stops saving once another tab logged out (session cookie gone)', () => {
+        const client = saveFrom((c) => c.setQueryData([USER], profile))
+        removeSessionCookie()
+        client.setQueryData([USER], { ...profile, streak: 1 })
+        jest.advanceTimersByTime(1500)
+        expect(storedKeys()).toEqual([])
     })
 
     it('does not save a logged-out (null) profile', () => {
@@ -117,6 +132,23 @@ describe('restoring', () => {
     it('drops saved data older than the max age', () => {
         saveFrom((client) => client.setQueryData([USER], profile))
         jest.setSystemTime(Date.now() + PERSISTED_QUERY_MAX_AGE_MS + 1)
+        expect(restore().getQueryData([USER])).toBeUndefined()
+        expect(stored()).toBeNull()
+    })
+
+    it('drops a query fetched longer ago than the max age, even if it was saved again since', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        jest.setSystemTime(Date.now() + PERSISTED_QUERY_MAX_AGE_MS - 1000)
+        // a save of the restored, never refreshed profile resets the client timestamp
+        saveFrom((client) => client.setQueryData(['unrelated'], 1))
+        jest.setSystemTime(Date.now() + 2000)
+        expect(stored()).not.toBeNull()
+        expect(restore().getQueryData([USER])).toBeUndefined()
+    })
+
+    it('does not restore without a session cookie (logged out in another tab)', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        removeSessionCookie()
         expect(restore().getQueryData([USER])).toBeUndefined()
         expect(stored()).toBeNull()
     })

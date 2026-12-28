@@ -1,8 +1,10 @@
 import { hydrate, type Query, type QueryClient } from '@tanstack/react-query'
 import { persistQueryClientSubscribe, type PersistedClient } from '@tanstack/query-persist-client-core'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
+import Cookies from 'js-cookie'
 import { TRANSACTIONS, USER } from '@/constants/query.consts'
 import type { HistoryResponse } from '@/hooks/useTransactionHistory'
+import { isCapacitor } from '@/utils/capacitor'
 import { isDemoMode } from '@/utils/demo'
 import { isRecord } from '@/utils/is-record'
 import { resilientWebStorage } from '@/utils/safe-storage'
@@ -27,8 +29,17 @@ export function isPersistedQueryKey(key: readonly unknown[]): boolean {
     return (key.length === 1 && key[0] === USER) || isHomeHistoryKey(key)
 }
 
+// on web every tab shares the session cookie (set in auth-token.ts), so a tab
+// that missed a logout in another tab stops saving once the cookie is gone.
+// auth-token.ts is not imported: its imports lead back to this file.
+const hasSession = () => isCapacitor() || Cookies.get('jwt-token') !== undefined
+
 const shouldPersistQuery = (query: Query) =>
-    !isDemoMode() && query.state.status === 'success' && query.state.data != null && isPersistedQueryKey(query.queryKey)
+    hasSession() &&
+    !isDemoMode() &&
+    query.state.status === 'success' &&
+    query.state.data != null &&
+    isPersistedQueryKey(query.queryKey)
 
 type StoredHistory = Omit<HistoryResponse, 'entries'> & {
     entries: Array<Omit<HistoryResponse['entries'][number], 'timestamp'> & { timestamp: string | Date }>
@@ -90,11 +101,13 @@ export function setupQueryPersistence(queryClient: QueryClient): void {
         const saved = persister.restoreClient() as PersistedClient | undefined
         if (saved) {
             const expired = !saved.timestamp || Date.now() - saved.timestamp > PERSISTED_QUERY_MAX_AGE_MS
-            if (expired || saved.buster !== BUSTER || isDemoMode()) {
+            if (expired || saved.buster !== BUSTER || isDemoMode() || !hasSession()) {
                 clearPersistedQueries()
             } else {
+                // every save resets saved.timestamp, so the age also counts per query from its fetch
                 const queries = saved.clientState.queries
                     .filter((query) => isPersistedQueryKey(query.queryKey))
+                    .filter((query) => Date.now() - query.state.dataUpdatedAt <= PERSISTED_QUERY_MAX_AGE_MS)
                     .map((query) => ({ ...query, state: { ...query.state, isInvalidated: true } }))
                 hydrate(queryClient, { mutations: [], queries })
             }
