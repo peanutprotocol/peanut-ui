@@ -22,7 +22,7 @@ import * as _consts from '../../Claim.consts'
 import CreateAccountButton from '@/components/Global/CreateAccountButton'
 import PeanutMascot from '@/components/Global/PeanutMascot'
 import CenteredStatusCard from '@/components/Global/EmptyStates/CenteredStatusCard'
-import { notifyHaptic } from '@/utils/haptics'
+import { SuccessHaptic } from '@/components/Global/SuccessHaptic'
 import { useAppReviewNudge } from '@/hooks/useAppReviewNudge'
 import { useTranslations } from 'next-intl'
 import { Callout } from '@/components/0_Bruddle/Callout'
@@ -214,14 +214,7 @@ export const SuccessClaimLinkView = ({
         return <CreateAccountButton onClick={() => router.push('/setup')} />
     }
 
-    useEffect(() => {
-        // success feedback belongs to a confirmed claim, not to arriving here —
-        // the optimistic path mounts this view before the broadcast is known
-        if (!isClaimed) return
-        notifyHaptic('success')
-    }, [isClaimed])
-
-    // same gate as the haptic: a confirmed claim, never the optimistic mount
+    // same gate as the success screen: a confirmed claim, never the optimistic mount
     useAppReviewNudge(authUser?.user.userId, 'money_received', isClaimed && !claimFailure)
 
     // The optimistic 202 lands here with no outcome yet. Hold the processing
@@ -285,6 +278,7 @@ export const SuccessClaimLinkView = ({
     return (
         <PageStack>
             <SoundPlayer sound="success" />
+            <SuccessHaptic />
             <NavHeader
                 icon="cancel"
                 title={navHeaderTitle}
