@@ -52,8 +52,10 @@ export function UsdPayoutSpeedChoice({ options, selected, onSelect, disabled = f
               ? t('speedAccountCannotTake')
               : null
 
+    // the ACH speed that the tab stands for: after a lost answer the two can show different fees
+    const activeAch = (isWire ? sameDay : selected === 'ach_same_day') ? (achSameDay ?? ach) : ach
     const tabs = [
-        ach && { value: 'ach', label: t('speedAchTab', { fee: tabFee(ach) }), disabled },
+        activeAch && { value: 'ach', label: t('speedAchTab', { fee: tabFee(activeAch) }), disabled },
         wire && { value: 'wire', label: t('speedWireTab', { fee: tabFee(wire) }), disabled: disabled || !!wire.block },
     ].filter((tab) => !!tab)
 
