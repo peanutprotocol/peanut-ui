@@ -177,7 +177,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         ])
     })
 
-    it('at the limit, an account never opened shows no Available pill; an open one and every other word keep theirs', () => {
+    it('at the limit, an account never opened shows no pill; an open one and every row with its own reason keep theirs', () => {
         const inReview = e('setting_up', { inReview: true })
         const pills = (over: Partial<AccountsDrawerInput>) =>
             Object.fromEntries(model(over).mine.map((row) => [row.currency, rowPill(row)]))
@@ -187,7 +187,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             EUR: 'available',
             GBP: null,
             MXN: null,
-            COP: 'not_set_up',
+            COP: null,
         })
         expect(pills({ ...atLimit, report: report({ GBP: inReview, MXN: e('refused') }) })).toMatchObject({
             GBP: 'under_review',
@@ -200,7 +200,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         }
         expect(pills(closed)).toMatchObject({ EUR: 'closed' })
         // below the limit the same account can be opened, so its pill is true
-        expect(pills(holding('ACH_US'))).toMatchObject({ GBP: 'available', MXN: 'available' })
+        expect(pills(holding('ACH_US'))).toMatchObject({ GBP: 'available', MXN: 'available', COP: 'not_set_up' })
     })
 
     it('reads a limit the API does not send as two', () => {

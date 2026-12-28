@@ -177,11 +177,11 @@ function stepLink(
 }
 
 /**
- * The row's pill. At the limit an approved account the user never opened gets none: "Available" there looks
- * like an open account, and the tap only explains the limit (TASK-26313).
+ * The row's pill. At the limit an account the user never opened gets none: it cannot be opened, whatever its
+ * word, and "Available" there looks like an open account. The tap explains the limit (TASK-26313).
  */
 export function rowPill({ word, link }: Pick<AccountRow, 'word' | 'link'>): StatusWord | null {
-    return link === 'ask-support' && word === 'available' ? null : word
+    return link === 'ask-support' ? null : word
 }
 
 /** Refusals the provider itself decided: the drawers' own sentence says so, shorter than the catalog's. */
