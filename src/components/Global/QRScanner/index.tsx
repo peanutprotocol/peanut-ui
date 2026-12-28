@@ -18,10 +18,10 @@ import UploadImageButton from './UploadImageButton'
 import { Clipboard } from '@capacitor/clipboard'
 import { isAddress } from 'viem'
 import { readClipboard } from '@/utils/clipboard-extract.utils'
-import { isAndroidNative, isCapacitor } from '@/utils/capacitor'
+import { isAndroidNative, isIOSNativeBridge } from '@/utils/capacitor'
 import { isPixEmvcoQr } from '@/utils/withdraw.utils'
 import { useOverlayVisibility } from '@/utils/overlay-visibility'
-import { decodeQrImage, pickNativePhoto, reportQrScanError } from './utils'
+import { decodeQrImage, PhotosAccessDeniedError, pickNativePhoto, reportQrScanError } from './utils'
 
 // ============================================================================
 // Configuration
@@ -455,18 +455,21 @@ export default function QRScanner({ onScan, onClose, onPermissionDenied, isOpen 
             const text = await decodeQrImage(image)
             if (text) await scanValue(text)
             else toast.error(t('qrScanner.noQrInImage'))
-        } catch {
-            toast.error(tCommon('genericError'))
+        } catch (err) {
+            toast.error(
+                err instanceof PhotosAccessDeniedError ? t('qrScanner.photosAccessDenied') : tCommon('genericError')
+            )
         } finally {
             isReading.current = false
             setIsDecodingImage(false)
         }
     }
 
-    // a second picker during a read would hand back an image that gets dropped
+    // a second picker during a read would hand back an image that gets dropped.
+    // android keeps the file input: its old shell crashes inside the camera plugin (PEANUT-UI-T30)
     const openImagePicker = () => {
         if (isReading.current) return
-        if (isCapacitor()) void readImage(pickNativePhoto)
+        if (isIOSNativeBridge()) void readImage(pickNativePhoto)
         else imageInputRef.current?.click()
     }
 

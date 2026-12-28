@@ -4691,6 +4691,7 @@
             "pasteAddress": "Colar endereço",
             "photos": "Fotos",
             "noQrInImage": "Nenhum código QR encontrado nesta imagem",
+            "photosAccessDenied": "Permita o acesso às Fotos para o Peanut nas Configurações para escolher uma imagem",
             "supportedQrCodes": "Códigos QR aceitos",
             "clipboardEmpty": "A área de transferência está vazia",
             "clipboardUnavailable": "Não foi possível acessar a área de transferência",

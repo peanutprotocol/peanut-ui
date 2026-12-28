@@ -14,7 +14,7 @@ import React from 'react'
 import { render as rtlRender, screen, fireEvent, act, waitFor, within } from '@testing-library/react'
 import { IntlWrapper } from '@/test-utils/intl'
 import { Clipboard } from '@capacitor/clipboard'
-import { isAndroidNative, isCapacitor } from '@/utils/capacitor'
+import { isAndroidNative, isCapacitor, isIOSNativeBridge } from '@/utils/capacitor'
 import { Camera } from '@capacitor/camera'
 import { captureException } from '@sentry/nextjs'
 import { dispatchBackPress, resetBackHandlersForTests } from '@/utils/back-handler'
@@ -33,7 +33,11 @@ jest.mock('@capacitor/app', () => ({
     },
 }))
 // isCapacitor: the DS Button's haptic asks on every tap
-jest.mock('@/utils/capacitor', () => ({ isAndroidNative: jest.fn(), isCapacitor: jest.fn(() => false) }))
+jest.mock('@/utils/capacitor', () => ({
+    isAndroidNative: jest.fn(),
+    isCapacitor: jest.fn(() => false),
+    isIOSNativeBridge: jest.fn(() => false),
+}))
 // the native photo library: only reachable inside the app
 jest.mock('@capacitor/camera', () => ({
     Camera: { getPhoto: jest.fn() },
@@ -100,6 +104,7 @@ const render = (ui: React.ReactElement, options?: Omit<Parameters<typeof rtlRend
 const mockRead = Clipboard.read as jest.MockedFunction<typeof Clipboard.read>
 const mockIsAndroidNative = isAndroidNative as jest.MockedFunction<typeof isAndroidNative>
 const mockIsCapacitor = isCapacitor as jest.MockedFunction<typeof isCapacitor>
+const mockIsIOSNativeBridge = isIOSNativeBridge as jest.MockedFunction<typeof isIOSNativeBridge>
 const mockGetPhoto = Camera.getPhoto as jest.Mock
 const mockCaptureException = captureException as jest.MockedFunction<typeof captureException>
 const mockScanImage = QrScannerLib.scanImage as unknown as jest.Mock
@@ -459,6 +464,7 @@ describe('upload image', () => {
         // jsdom has no image decoding; the size is all decodeQrImage reads from it
         global.createImageBitmap = jest.fn().mockResolvedValue(bitmap)
         mockIsCapacitor.mockReturnValue(false)
+        mockIsIOSNativeBridge.mockReturnValue(false)
     })
 
     const pickImage = async () => {
@@ -541,11 +547,24 @@ describe('upload image', () => {
         expect(openPicker).toHaveBeenCalledTimes(1)
     })
 
-    describe('in the app', () => {
+    it('the Android app keeps the file input: its old shell crashes inside the camera plugin', async () => {
+        mockIsAndroidNative.mockReturnValue(true)
+        mockIsCapacitor.mockReturnValue(true)
+        renderScanner()
+        const input = document.querySelector<HTMLInputElement>('[data-testid="qr-image-input"]')!
+        const openPicker = jest.spyOn(input, 'click')
+
+        fireEvent.click(await screen.findByRole('button', { name: /Photos/ }))
+        expect(openPicker).toHaveBeenCalledTimes(1)
+        expect(mockGetPhoto).not.toHaveBeenCalled()
+    })
+
+    describe('in the iOS app', () => {
         const photoBlob = new Blob(['jpeg'], { type: 'image/jpeg' })
         beforeEach(() => {
             mockIsAndroidNative.mockReturnValue(false)
             mockIsCapacitor.mockReturnValue(true)
+            mockIsIOSNativeBridge.mockReturnValue(true)
             global.fetch = jest.fn().mockResolvedValue({ blob: async () => photoBlob }) as jest.Mock
         })
 
@@ -587,6 +606,16 @@ describe('upload image', () => {
             await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Photos' })))
             expect(onScan).not.toHaveBeenCalled()
             expect(mockToastError).toHaveBeenCalledWith('Something went wrong. Please try again or contact support.')
+        })
+
+        it('a denied photo grant points to Settings and is not reported as a bug', async () => {
+            mockGetPhoto.mockRejectedValueOnce(new Error('User denied access to photos'))
+            mockCaptureException.mockClear()
+            const onScan = renderScanner()
+            await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Photos' })))
+            expect(onScan).not.toHaveBeenCalled()
+            expect(mockToastError).toHaveBeenCalledWith('Allow Photos access for Peanut in Settings to pick an image')
+            expect(mockCaptureException).not.toHaveBeenCalled()
         })
     })
 })

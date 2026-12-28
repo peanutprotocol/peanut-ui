@@ -71,11 +71,15 @@ export async function decodeQrImage(image: Blob): Promise<string | null> {
     }
 }
 
+// ios asks for photo access before its picker; a denial is the user's choice, not a bug
+export class PhotosAccessDeniedError extends Error {}
+
 /*
- * In the app the file input offers "Take Photo" beside the library: a second
+ * On iOS the file input offers "Take Photo" beside the library: a second
  * camera on a camera screen. The plugin opens the photo library alone, returns
- * a JPEG (never HEIC) and already shrinks it. Null when the user cancels; any
- * other failure is reported and thrown.
+ * a JPEG (never HEIC) and already shrinks it. Null when the user cancels; a
+ * denied photo grant throws PhotosAccessDeniedError; any other failure is
+ * reported and thrown.
  */
 export async function pickNativePhoto(): Promise<Blob | null> {
     const { Camera, CameraResultType, CameraSource } = await import('@capacitor/camera')
@@ -89,6 +93,7 @@ export async function pickNativePhoto(): Promise<Blob | null> {
         return await (await fetch(photo.webPath)).blob()
     } catch (err) {
         if (err instanceof Error && /cancel/i.test(err.message)) return null
+        if (err instanceof Error && /denied access to photos/i.test(err.message)) throw new PhotosAccessDeniedError()
         captureException(err, { tags: { error_type: 'qr_photo_pick' } })
         throw err
     }
