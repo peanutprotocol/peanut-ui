@@ -39,7 +39,11 @@ export function UsdPayoutSpeedChoice({ options, selected, onSelect, disabled = f
     const wire = options.find((option) => option.speed === 'wire')
 
     const tabFee = (option: UsdPayoutSpeedOption) =>
-        Number(option.feeUsd) > 0 ? formatBankAmount(Number(option.feeUsd), 'USD') : t('speedTabFree')
+        option.feeUsd === null
+            ? '-'
+            : Number(option.feeUsd) > 0
+              ? formatBankAmount(Number(option.feeUsd), 'USD')
+              : t('speedTabFree')
 
     const wireHelper =
         wire?.block === 'belowMinimum'

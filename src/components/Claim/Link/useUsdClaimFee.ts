@@ -33,7 +33,7 @@ export function useUsdClaimFee({
     const [refused, setRefused] = useState<{ accountId: string; fee: UsdPayoutFeeQuote } | null>(null)
     const option = options.find(({ speed }) => speed === 'ach')
     const priced: UsdPayoutFeeQuote | null =
-        option?.bankReceivesUsd !== undefined
+        option?.bankReceivesUsd !== undefined && option.feeUsd !== null
             ? { feeUsd: option.feeUsd, bankReceivesUsd: option.bankReceivesUsd }
             : null
     // the backend's answer to the last attempt is newer than the table

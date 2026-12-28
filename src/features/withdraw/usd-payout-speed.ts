@@ -17,8 +17,8 @@ export type UsdPayoutSpeedBlock = 'belowMinimum' | 'accountCannotTake'
 
 export interface UsdPayoutSpeedOption {
     speed: UsdPayoutSpeed
-    /** Total fee in USD for this amount, two decimals. */
-    feeUsd: string
+    /** Total fee in USD for this amount, two decimals; null when the fee table does not say. */
+    feeUsd: string | null
     /** What reaches the bank, when the backend priced this amount. Only then is `feeUsd` a quote to send back. */
     bankReceivesUsd?: string
     /** The least this speed can send: the fee plus the provider's minimum. */
@@ -71,8 +71,8 @@ function minimumCents(
 
 /**
  * The speeds to offer, in order, each with its fee and whether it can be
- * picked. A speed the fee table does not list is not offered: an older
- * backend, or a failed read, leaves same-day ACH alone at no fee.
+ * picked. A speed the fee table does not list is not offered, except standard
+ * ACH: after a failed read it stays, at an unknown fee.
  *
  * `supportedRails` is the provider's own answer for this account
  * (`payment_rails.supported`); undefined means it did not say, and the
@@ -91,13 +91,14 @@ export function usdPayoutSpeedOptions({
     return USD_PAYOUT_SPEEDS.flatMap((speed): UsdPayoutSpeedOption[] => {
         const listed = fees?.rails.find((rail) => rail.rail === speed)
         if (!listed && speed !== DEFAULT_USD_PAYOUT_SPEED) return []
-        const feeUsd = listed?.feeUsd ?? '0.00'
-        const lowest = minimumCents(feeUsd, amountUsd, minimumAfterFee, fees?.schedule)
+        const feeUsd = listed?.feeUsd ?? null
+        const knownFeeUsd = feeUsd ?? '0.00'
+        const lowest = minimumCents(knownFeeUsd, amountUsd, minimumAfterFee, fees?.schedule)
         // a fixed part that starts above the free month can leave too little on an amount past `lowest`
         const short = listed?.bankReceivesUsd !== undefined && Number(listed.bankReceivesUsd) < minimumAfterFee
         const minimum =
             (short && cents(amountUsd) >= lowest
-                ? minimumCents(feeUsd, amountUsd, minimumAfterFee, fees?.schedule, cents(amountUsd))
+                ? minimumCents(knownFeeUsd, amountUsd, minimumAfterFee, fees?.schedule, cents(amountUsd))
                 : lowest) / 100
         // Only a wire can be refused by the account. Same-day ACH goes out next-day
         // where the bank cannot take same-day (apidocs, processing windows). Any
@@ -105,7 +106,7 @@ export function usdPayoutSpeedOptions({
         const block: UsdPayoutSpeedBlock | null =
             speed === 'wire' && supportedRails && !supportedRails.includes(speed)
                 ? 'accountCannotTake'
-                : Number(feeUsd) > 0 && !(amountUsd >= minimum)
+                : Number(knownFeeUsd) > 0 && !(amountUsd >= minimum)
                   ? 'belowMinimum'
                   : null
         return [{ speed, feeUsd, bankReceivesUsd: listed?.bankReceivesUsd, minimumUsd: minimum.toFixed(2), block }]

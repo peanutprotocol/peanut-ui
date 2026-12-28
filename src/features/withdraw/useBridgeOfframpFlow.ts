@@ -75,6 +75,7 @@ import {
     USD_PAYOUT_SPEEDS,
     effectiveUsdPayoutSpeed,
     usdAmountReceived,
+    type UsdPayoutSpeedOption,
 } from './usd-payout-speed'
 import { useUsdPayoutSpeeds } from './useUsdPayoutSpeeds'
 import {
@@ -196,7 +197,7 @@ export function useBridgeOfframpFlow() {
     // Until the fees and the account's rails are read, the speeds on screen are
     // not final, so the withdrawal waits rather than go out on the wrong one.
     const {
-        options: speedOptions,
+        options: readSpeedOptions,
         isReady: isSpeedReady,
         applyFreshFee,
         monthlyAllowance,
@@ -207,9 +208,24 @@ export function useBridgeOfframpFlow() {
         externalAccountId: bankAccount?.bridgeAccountId,
         amountUsd: Number(urlAmount),
     })
+    // A create with no answer may have made its transfer, at the fee on screen then. A reconnect or
+    // a focus reads the fee again; a changed one would make a second transfer (a new body, a new
+    // key). So that fee stands, for the same account, amount and speed, until the API answers.
+    const [unansweredCreate, setUnansweredCreate] = useState<{
+        accountId: string
+        amount: string
+        option: UsdPayoutSpeedOption
+    } | null>(null)
+    const heldOption =
+        unansweredCreate && unansweredCreate.accountId === bankAccount?.id && unansweredCreate.amount === urlAmount
+            ? unansweredCreate.option
+            : null
+    const speedOptions = heldOption
+        ? readSpeedOptions.map((option) => (option.speed === heldOption.speed ? heldOption : option))
+        : readSpeedOptions
     const speed = isUsdPayout ? effectiveUsdPayoutSpeed(speedOptions, askedSpeed) : null
     const speedOption = speedOptions.find((option) => option.speed === speed)
-    const speedFeeUsd = speedOption?.feeUsd ?? '0.00'
+    const speedFeeUsd = speedOption?.feeUsd ?? null
     // the rail the transfer is created on: the chosen speed for USD, else the account's own
     const payoutRail = speed ?? accountRail?.paymentRail
 
@@ -599,7 +615,8 @@ export function useBridgeOfframpFlow() {
                 // reference: https://apidocs.bridge.xyz/docs/transaction-costs
                 // the fee is the backend's to set; this is the one the review shows, for it to check
                 amount: amountUsd,
-                ...(speedOption?.bankReceivesUsd !== undefined && { quotedFeeUsd: speedOption.feeUsd }),
+                ...(speedOption?.bankReceivesUsd !== undefined &&
+                    speedOption.feeUsd !== null && { quotedFeeUsd: speedOption.feeUsd }),
                 onBehalfOf: user.user.bridgeCustomerId,
                 source: {
                     currency: PEANUT_WALLET_TOKEN_SYMBOL.toLowerCase(),
@@ -623,9 +640,14 @@ export function useBridgeOfframpFlow() {
                 }),
             })
 
+            // no status: the answer was lost, so the API may hold the transfer
+            createMayStillRun = !!error && (status === undefined || code === IDEMPOTENCY_KEY_IN_PROGRESS)
+            setUnansweredCreate(
+                createMayStillRun && speedOption
+                    ? { accountId: bankAccount.id, amount: urlAmount, option: speedOption }
+                    : null
+            )
             if (error) {
-                // no status: the answer was lost, so the API may hold the transfer
-                createMayStillRun = status === undefined || code === IDEMPOTENCY_KEY_IN_PROGRESS
                 if (!createMayStillRun) keysUsedUp.current += 1
                 const notUsable = code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE
                 const detailsRefused = code === API_ERROR_CODES.BANK_PAYOUT_ACCOUNT_REFUSED
@@ -844,13 +866,22 @@ export function useBridgeOfframpFlow() {
             ? {
                   options: speedOptions,
                   selected: speed ?? DEFAULT_USD_PAYOUT_SPEED,
-                  onSelect: (next: (typeof USD_PAYOUT_SPEEDS)[number]) => void setAskedSpeed(next),
-                  feeUsd: speedOption ? speedFeeUsd : null,
+                  onSelect: (next: (typeof USD_PAYOUT_SPEEDS)[number]) => {
+                      // the notice names the fee of the speed that was refused
+                      if (isFeeChange && next !== speed) {
+                          setIsFeeChange(false)
+                          setError({ showError: false, errorMessage: '' })
+                      }
+                      void setAskedSpeed(next)
+                  },
+                  feeUsd: speedFeeUsd,
                   isFeeLoading: !isSpeedReady,
-                  monthlyAllowance,
-                  receivedUsd: speedOption
-                      ? (speedOption.bankReceivesUsd ?? usdAmountReceived(Number(amountToWithdraw), speedFeeUsd))
-                      : null,
+                  // read after the held fee, so the two can disagree
+                  monthlyAllowance: speedOption === heldOption ? null : monthlyAllowance,
+                  receivedUsd:
+                      speedFeeUsd === null
+                          ? null
+                          : (speedOption?.bankReceivesUsd ?? usdAmountReceived(Number(amountToWithdraw), speedFeeUsd)),
               }
             : null,
         pointsData,

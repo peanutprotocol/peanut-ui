@@ -110,9 +110,9 @@ describe('usdPayoutSpeedOptions — the fee comes from the backend table, never 
         ])
     })
 
-    it('with no fee table (an older backend, a failed read) offers standard ACH alone', () => {
+    it('with no fee table (an older backend, a failed read) offers standard ACH alone, at an unknown fee', () => {
         expect(usdPayoutSpeedOptions({ fees: null, amountUsd: 100 })).toEqual([
-            { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', block: null },
+            { speed: 'ach', feeUsd: null, minimumUsd: '1.00', block: null },
         ])
     })
 })
