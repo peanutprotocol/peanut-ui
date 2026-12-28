@@ -109,15 +109,6 @@ it('requires distinct regular days and enough deposits for onchain copy', () => 
     expect(story({ ...quiet, cryptoIn: 5, total: 50 })).not.toContain('crypto')
     expect(identity({ ...quiet, cryptoIn: 12, total: 36 })).toBe('crypto')
 })
-it('asks for the country count before any page shows the countries', () => {
-    const weeks = Array.from({ length: 3 }, (_, i) => ({ start: '2026-02-0' + i, countries: ['AR'], dual: true }))
-    const dual = { ...quiet, weeks, countries: ['AR', 'US'], qr: 3, cards: 3, total: 6 }
-    expect(story(dual).slice(0, 6)).toEqual(['gift', 'quiz', 'stamps', 'currencies', 'weeks', 'dual'])
-    const passport = story({ ...dual, countries: ['AR', 'BR', 'US'], weeks: weeks.slice(0, 2) })
-    expect(passport.slice(0, 5)).toEqual(['gift', 'passport', 'quiz', 'stamps', 'weeks'])
-    // One country has no quiz, so the pesos and dollars joke still opens the story.
-    expect(story({ ...dual, countries: ['AR'] }).slice(0, 5)).toEqual(['gift', 'currencies', 'weeks', 'dual', 'stamps'])
-})
 it('shows a flag for a country without a sticker but never collects it', () => {
     expect(countryArt('AR')).toBe('/residence-stickers/ar-mate.webp')
     expect(countryArt('IS')).toBe('/flags/is.svg')

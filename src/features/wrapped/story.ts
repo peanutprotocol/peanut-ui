@@ -112,14 +112,12 @@ export function story(f: WrappedFacts, role?: Role): Scene[] {
     const primary = identity(f)
     const scenes: Scene[] = ['gift']
     if (f.joinedThisYear && !f.total && primary !== 'class') scenes.push('class')
+    if (primary === 'dual') scenes.push('currencies', 'weeks')
+    scenes.push(primary)
+    if (f.countries.length > 1) scenes.push('quiz')
     // In a one-payment story the payment card itself shows the country sticker.
     const short = f.total <= 1
-    const quiz = f.countries.length > 1
-    const countryScenes: Scene[] = quiz ? ['quiz'] : []
-    if (f.countries.length && (!short || primary !== 'debut')) countryScenes.push('stamps')
-    const opening: Scene[] = primary === 'dual' ? ['currencies', 'weeks', primary] : [primary]
-    // The dual weeks show the countries, so the quiz and its answer come first.
-    scenes.push(...(quiz && primary === 'dual' ? [...countryScenes, ...opening] : [...opening, ...countryScenes]))
+    if (f.countries.length && (!short || primary !== 'debut')) scenes.push('stamps')
     if (primary !== 'dual' && f.weeks?.some((w) => w.countries.length) && f.weeks.length >= 2) scenes.push('weeks')
     if (!short && f.countries.includes('AR')) scenes.push('mate')
     if (onchain(f) && primary !== 'crypto') scenes.push('crypto')
