@@ -8449,14 +8449,32 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'get-paid-details-closing': {
         route: '/add-money?method=bank&step=details&corridor=SEPA_EU',
-        about: 'No money ever arrived in the account, so it closes on a date; one tap keeps it.',
+        about: 'No money ever arrived in the account, so it closes on a date; one tap keeps it for 30 more days.',
         responses: {
             ...VA_READY_RESPONSE,
-            'GET /users/deposit-accounts': {
-                depositAccounts: [
-                    { ...DEPOSIT_ACCOUNT_EUR, closing: { closesAt: '2027-01-28T00:00:00.000Z', canKeep: true } },
-                ],
-            },
+            [`POST /users/deposit-accounts/${DEPOSIT_ACCOUNT_EUR.id}/keep`]: { closesAt: '2027-02-27T00:00:00.000Z' },
+        },
+        completeResponses: [`POST /users/deposit-accounts/${DEPOSIT_ACCOUNT_EUR.id}/keep`],
+        // the read after the tap has the new day
+        sequences: {
+            'GET /users/deposit-accounts': [
+                {
+                    depositAccounts: [
+                        {
+                            ...DEPOSIT_ACCOUNT_EUR,
+                            closing: { closesAt: '2027-01-28T00:00:00.000Z', canKeep: true, kept: false },
+                        },
+                    ],
+                },
+                {
+                    depositAccounts: [
+                        {
+                            ...DEPOSIT_ACCOUNT_EUR,
+                            closing: { closesAt: '2027-02-27T00:00:00.000Z', canKeep: false, kept: true },
+                        },
+                    ],
+                },
+            ],
         },
     },
     'get-paid-claim-closed-unused': {
@@ -8475,19 +8493,26 @@ export const FIXTURES: Record<string, Fixture> = {
         about: 'A limit of one, and the dollar account never received money: it can be exchanged for a euro one, once.',
         responses: {
             ...VA_READY_RESPONSE,
-            'GET /users/deposit-accounts': {
-                depositAccounts: [DEPOSIT_ACCOUNT_USD],
-                accountLimit: 1,
-                accountsHeld: 1,
-                claimable: [
-                    {
-                        ...CLAIMABLE_EUR,
-                        blockedBy: 'account-limit',
-                        swapFrom: { id: DEPOSIT_ACCOUNT_USD.id, currency: 'USD' },
-                        closesIfUnused: true,
-                    },
-                ],
-            },
+            'POST /users/deposit-accounts': { outcome: 'opened', depositAccount: DEPOSIT_ACCOUNT_EUR },
+        },
+        completeResponses: ['POST /users/deposit-accounts'],
+        sequences: {
+            'GET /users/deposit-accounts': [
+                {
+                    depositAccounts: [DEPOSIT_ACCOUNT_USD],
+                    accountLimit: 1,
+                    accountsHeld: 1,
+                    claimable: [
+                        {
+                            ...CLAIMABLE_EUR,
+                            blockedBy: 'account-limit',
+                            swapFrom: { id: DEPOSIT_ACCOUNT_USD.id, currency: 'USD' },
+                            closesIfUnused: true,
+                        },
+                    ],
+                },
+                { depositAccounts: [DEPOSIT_ACCOUNT_EUR], accountLimit: 1, accountsHeld: 1, claimable: [] },
+            ],
         },
     },
     'get-paid-details-usd': {

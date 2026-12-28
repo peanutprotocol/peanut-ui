@@ -14,6 +14,7 @@ const openWhoCanPay = () =>
 
 type ClaimProps = {
     onTopUp?: () => void
+    onClaim?: () => void
     error?: string
     isUnavailable?: boolean
     rail?: DepositRail
@@ -71,28 +72,39 @@ describe('the claim screen when the backend refuses to open an account', () => {
         expect(screen.getByRole('button', { name: /open .* account/i })).toBeEnabled()
     })
 
-    it('offers a swap as a swap: what closes, that it is once, and the one-time transfer beside it', () => {
+    it('switches only after the user confirmed what it closes, and offers the transfer that closes nothing', () => {
         const onTopUp = jest.fn()
-        claim({
-            terms: { ...CLAIMABLE_EUR, blockedBy: 'account-limit', swapFrom: { id: 'usd', currency: 'USD' } },
-            onTopUp,
-        })
+        const onClaim = jest.fn()
+        const swap = { ...CLAIMABLE_EUR, blockedBy: 'account-limit' as const, swapFrom: { id: 'usd', currency: 'USD' } }
+        claim({ terms: swap, onTopUp, onClaim })
 
-        // the title and the button
-        expect(screen.getAllByText('Switch to EUR')).toHaveLength(2)
-        expect(
-            screen.getByText(
-                'Your USD account closes right away, because no money has arrived in it yet. This is free, and you can do it once.'
-            )
-        ).toBeInTheDocument()
+        expect(screen.getByText('This closes the USD account for good')).toBeInTheDocument()
         expect(screen.getByText('Money sent to the old USD details goes back to the sender.')).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'Switch to EUR' })).toBeEnabled()
-        fireEvent.click(screen.getByRole('button', { name: messages.depositAccounts.gate.topUpCta }))
+
+        const open = () => fireEvent.click(screen.getByTestId('claim-account'))
+        open()
+        expect(onClaim).not.toHaveBeenCalled()
+        expect(screen.getByText('Switch to EUR?')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Keep USD account' }))
+        expect(onClaim).not.toHaveBeenCalled()
+        open()
+        fireEvent.click(screen.getByTestId('claim-swap-confirm'))
+        expect(onClaim).toHaveBeenCalledTimes(1)
+
+        expect(screen.getByText('Add EUR once. The USD account stays open.')).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'One-time EUR transfer' }))
         expect(onTopUp).toHaveBeenCalled()
     })
 
+    it('opens an ordinary account on the first tap', () => {
+        const onClaim = jest.fn()
+        claim({ terms: CLAIMABLE_EUR, onClaim })
+        fireEvent.click(screen.getByTestId('claim-account'))
+        expect(onClaim).toHaveBeenCalledTimes(1)
+    })
+
     it('says an unused account closes only when the API says the rule is on', () => {
-        const line = 'Closes if no money arrives. We tell you 30 days before.'
+        const line = 'Closes after about five weeks without a payment'
         const { unmount } = claim({ terms: CLAIMABLE_EUR })
         expect(screen.queryByText(line)).not.toBeInTheDocument()
         unmount()

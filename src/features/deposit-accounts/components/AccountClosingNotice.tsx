@@ -12,7 +12,7 @@ import { useDepositAccountCopy } from '../useDepositAccountCopy'
 
 /**
  * The account closes on a date because no money ever arrived in it. Its owner
- * can keep it once. After that the notice stays and shows the new date.
+ * can keep it once: the notice then says until when. Only a payment ends it.
  */
 export function AccountClosingNotice({
     account,
@@ -32,13 +32,13 @@ export function AccountClosingNotice({
     })
     // an answer we lost can still have been kept: then the new date says it, and nothing failed
     const failed = keep.isError && closing.canKeep
-    const title = t('details.closingTitle', {
+    const title = t(closing.kept ? 'details.closingKeptTitle' : 'details.closingTitle', {
         currency: account.currency,
         day: formatEffectiveDate(closing.closesAt, locale) ?? '',
     })
     return (
         <Callout
-            priority={failed ? 'error' : 'attention'}
+            priority={failed ? 'error' : closing.kept ? 'info' : 'attention'}
             title={title}
             data-testid="deposit-account-closing"
             ctas={
@@ -47,7 +47,7 @@ export function AccountClosingNotice({
                     : undefined
             }
         >
-            {t(failed ? 'details.closingKeepError' : 'details.closingBody')}
+            {t(failed ? 'details.closingKeepError' : closing.kept ? 'details.closingKeptBody' : 'details.closingBody')}
         </Callout>
     )
 }

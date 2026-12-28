@@ -2555,7 +2555,8 @@
             "subheadingBusinessPayers": "Datos bancarios para recibir pagos. Compartilos con empleadores, empresas o plataformas como Deel.",
             "termsAgreement": "Al abrir la cuenta, aceptás los <terms>términos de la cuenta en {currency}</terms>.",
             "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>.",
-            "swapBody": "Tu cuenta en {from} se cierra enseguida, porque todavía no recibió dinero. Es gratis y podés hacerlo una sola vez."
+            "swapConfirmBody": "La cuenta en {from} se cierra para siempre. El dinero enviado a sus datos bancarios vuelve a quien lo envió. Solo podés cambiar una vez.",
+            "swapTopUpBody": "Agregá {currency} una sola vez. La cuenta en {from} sigue abierta."
         },
         "details": {
             "unavailableTitle": "Todavía no hay datos en {currency}",
@@ -2726,7 +2727,8 @@
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación.",
             "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te vamos a avisar cuando termine.",
-            "limitBody": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Por ahora no se pueden abrir cuentas adicionales."
+            "limitBody": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Por ahora no se pueden abrir cuentas adicionales.",
+            "limitBodySwitch": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Mientras no haya recibido dinero, podés cambiarla a otra moneda una vez, gratis."
         },
         "actionSummary": {
             "takeSelfie": "Sacar una selfie"

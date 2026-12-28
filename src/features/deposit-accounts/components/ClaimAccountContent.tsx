@@ -1,6 +1,7 @@
 'use client'
 
 import { useLocale, useTranslations } from 'next-intl'
+import { useState } from 'react'
 import { Accordion } from '@/components/0_Bruddle/Accordion'
 import { Button } from '@/components/0_Bruddle/Button'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
@@ -9,6 +10,7 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import { IconBubble } from '@/components/0_Bruddle/IconBubble'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { TitleBlock } from '@/components/0_Bruddle/TitleBlock'
+import ActionModal from '@/components/Global/ActionModal'
 import DocsLink from '@/components/Global/DocsLink'
 import NavHeader from '@/components/Global/NavHeader'
 import { CONCEPT_ICONS } from '@/components/0_Bruddle/conceptIcons'
@@ -85,6 +87,7 @@ export function ClaimAccountContent({
     const locale = useLocale()
     // the user's one account, never used, which this one replaces
     const swapFrom = terms?.swapFrom
+    const [confirmsSwap, setConfirmsSwap] = useState(false)
     const bridgeProviderId = useBridgeProviderId()
     // only bridge corridors are claimable, but the rail says so rather than this screen assuming it
     const providerId = rail.provider === 'bridge' ? bridgeProviderId : null
@@ -97,6 +100,20 @@ export function ClaimAccountContent({
     // it, so the screen names the rule still to be confirmed rather than
     // implying there is none.
     const statePending = terms?.preview === true && rail.currency === 'USD'
+
+    const goodToKnow = [
+        // what it costs, before the account is opened
+        <DepositFeeLine key="fee" rail={rail} />,
+        // A euro account is a shared SEPA one, so the IBAN can
+        // be issued in another EU country — said plainly here so
+        // a user who reached it by picking, say, France is not
+        // surprised by a non-French IBAN.
+        ...(rail.corridor === 'SEPA_EU' ? [t('claim.faqSepaShared')] : []),
+        // Colombian details can carry a reference, and then
+        // every transfer needs it. Nobody knows before the
+        // account is open, so that sentence is conditional.
+        corridorNeedsReference(rail.corridor) ? t('claim.conditionReference') : t('claim.conditionNoReference'),
+    ]
 
     return (
         <PageStack>
@@ -151,19 +168,45 @@ export function ClaimAccountContent({
                         leading={<IconBubble icon="link" size="s" color="blue" className="self-start" />}
                         title={t('claim.benefitStable')}
                     />
+                    {/* a condition, not a benefit: gray, and with the time it takes */}
+                    {terms?.closesIfUnused && (
+                        <ListItem
+                            leading={<IconBubble icon="info" size="s" color="gray" className="self-start" />}
+                            title={t('claim.closesIfUnused')}
+                            body={t('claim.closesIfUnusedBody')}
+                            bodyWrap
+                        />
+                    )}
                 </ListGroup>
 
-                {rules && (
+                {(rules || swapFrom) && (
                     <Accordion type="single" collapsible>
-                        <Accordion.Item value="who-can-pay">
-                            <Accordion.Trigger>{t('claim.whoCanPay')}</Accordion.Trigger>
-                            <Accordion.Content className="flex flex-col gap-3">
-                                <DepositRuleList lines={rules} />
-                                {statePending && (
-                                    <p className="text-body-xs text-foreground-secondary">{t('claim.statePending')}</p>
-                                )}
-                            </Accordion.Content>
-                        </Accordion.Item>
+                        {rules && (
+                            <Accordion.Item value="who-can-pay">
+                                <Accordion.Trigger>{t('claim.whoCanPay')}</Accordion.Trigger>
+                                <Accordion.Content className="flex flex-col gap-3">
+                                    <DepositRuleList lines={rules} />
+                                    {statePending && (
+                                        <p className="text-body-xs text-foreground-secondary">
+                                            {t('claim.statePending')}
+                                        </p>
+                                    )}
+                                </Accordion.Content>
+                            </Accordion.Item>
+                        )}
+                        {/* a swap keeps the one Callout for what it closes */}
+                        {swapFrom && (
+                            <Accordion.Item value="good-to-know">
+                                <Accordion.Trigger>{tGlobal('balanceWarningModal.goodToKnow')}</Accordion.Trigger>
+                                <Accordion.Content className="flex flex-col gap-3">
+                                    {goodToKnow.map((fact, index) => (
+                                        <p key={index} className="text-body-xs text-foreground-secondary">
+                                            {fact}
+                                        </p>
+                                    ))}
+                                </Accordion.Content>
+                            </Accordion.Item>
+                        )}
                     </Accordion>
                 )}
             </div>
@@ -215,28 +258,12 @@ export function ClaimAccountContent({
                     >
                         {error}
                     </Callout>
+                ) : swapFrom ? (
+                    <Callout priority="attention" title={t('claim.swapNoticeTitle', { from: swapFrom.currency })}>
+                        {t('claim.swapCloses', { from: swapFrom.currency })}
+                    </Callout>
                 ) : (
-                    <Callout
-                        priority="helper"
-                        title={tGlobal('balanceWarningModal.goodToKnow')}
-                        items={[
-                            // what it costs, before the account is opened
-                            <DepositFeeLine key="fee" rail={rail} />,
-                            ...(swapFrom ? [t('claim.swapCloses', { from: swapFrom.currency })] : []),
-                            ...(terms?.closesIfUnused ? [t('claim.closesIfUnused')] : []),
-                            // A euro account is a shared SEPA one, so the IBAN can
-                            // be issued in another EU country — said plainly here so
-                            // a user who reached it by picking, say, France is not
-                            // surprised by a non-French IBAN.
-                            ...(rail.corridor === 'SEPA_EU' ? [t('claim.faqSepaShared')] : []),
-                            // Colombian details can carry a reference, and then
-                            // every transfer needs it. Nobody knows before the
-                            // account is open, so that sentence is conditional.
-                            corridorNeedsReference(rail.corridor)
-                                ? t('claim.conditionReference')
-                                : t('claim.conditionNoReference'),
-                        ]}
-                    />
+                    <Callout priority="helper" title={tGlobal('balanceWarningModal.goodToKnow')} items={goodToKnow} />
                 )}
                 {!isUnavailable && !isPaused && (
                     <>
@@ -246,14 +273,19 @@ export function ClaimAccountContent({
                             loading={isClaiming}
                             disabled={isClaiming}
                             data-testid="claim-account"
-                            onClick={onClaim}
+                            onClick={swapFrom ? () => setConfirmsSwap(true) : onClaim}
                         >
                             {t(swapFrom ? 'claim.swapTitle' : 'claim.cta', { currency: rail.currency })}
                         </Button>
-                        {onTopUp && (
-                            <Button variant="secondary" className="w-full" disabled={isClaiming} onClick={onTopUp}>
-                                {t('gate.topUpCta')}
-                            </Button>
+                        {swapFrom && onTopUp && (
+                            <div className="flex flex-col gap-2">
+                                <Button variant="secondary" className="w-full" disabled={isClaiming} onClick={onTopUp}>
+                                    {t('claim.swapTopUp', { currency: rail.currency })}
+                                </Button>
+                                <p className="text-center text-body-xs text-foreground-secondary">
+                                    {t('claim.swapTopUpBody', { currency: rail.currency, from: swapFrom.currency })}
+                                </p>
+                            </div>
                         )}
                         {/* The terms the tap agrees to: the provider's own, named by
                             their title. It sits under the button, so the shell
@@ -292,6 +324,31 @@ export function ClaimAccountContent({
                     </>
                 )}
             </PageStack.Footer>
+            {swapFrom && (
+                <ActionModal
+                    tone="error"
+                    icon="alert"
+                    visible={confirmsSwap}
+                    onClose={() => setConfirmsSwap(false)}
+                    title={t('claim.swapConfirmTitle', { currency: rail.currency })}
+                    description={t('claim.swapConfirmBody', { from: swapFrom.currency })}
+                    ctas={[
+                        {
+                            text: t('claim.swapTitle', { currency: rail.currency }),
+                            variant: 'primary',
+                            'data-testid': 'claim-swap-confirm',
+                            onClick: () => {
+                                setConfirmsSwap(false)
+                                onClaim()
+                            },
+                        },
+                    ]}
+                    tertiaryCta={{
+                        text: t('claim.swapKeep', { from: swapFrom.currency }),
+                        onClick: () => setConfirmsSwap(false),
+                    }}
+                />
+            )}
         </PageStack>
     )
 }

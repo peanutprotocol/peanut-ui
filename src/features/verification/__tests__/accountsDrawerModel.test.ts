@@ -110,6 +110,8 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         })
         const link = (currency: string) => m.mine.find((row) => row.currency === currency)?.link
         expect(link('EUR')).toBe('set-up')
+        expect(m.mine.filter((row) => row.swap).map((row) => row.currency)).toEqual(['EUR'])
+        expect(model({}).mine.some((row) => row.swap)).toBe(false)
         expect(link('GBP')).toBe('ask-support')
         expect(model({ accountLimit: 1 }).slotsLeft).toBeUndefined()
     })

@@ -21,7 +21,7 @@ const account: DepositAccountView = {
     matching: { nameOnAccount: 'user', sender: 'anyone' },
 }
 const notice = (canKeep: boolean, closesAt = '2027-01-28T00:00:00.000Z') => (
-    <AccountClosingNotice account={account} closing={{ closesAt, canKeep }} />
+    <AccountClosingNotice account={account} closing={{ closesAt, canKeep, kept: !canKeep }} />
 )
 const show = (canKeep: boolean) => {
     const client = new QueryClient()
@@ -39,14 +39,16 @@ describe('AccountClosingNotice', () => {
         mockKeep.mockResolvedValue(undefined)
         const { refetch } = show(true)
         expect(screen.getByText('EUR account closes January 28, 2027')).toBeInTheDocument()
+        expect(screen.getByText(/Any payment before that day keeps it open\./)).toBeInTheDocument()
         fireEvent.click(keepButton()!)
         await waitFor(() => expect(refetch).toHaveBeenCalledWith({ queryKey: ['deposit-accounts'] }))
         expect(mockKeep).toHaveBeenCalledWith('acct-eur')
     })
 
-    it('shows the date without the button once the account was kept', () => {
+    it('says until when it was kept, and what keeps it for good', () => {
         show(false)
-        expect(screen.getByTestId('deposit-account-closing')).toBeInTheDocument()
+        expect(screen.getByText('EUR account kept until January 28, 2027')).toBeInTheDocument()
+        expect(screen.getByText(/Any payment before that day keeps it open for good\./)).toBeInTheDocument()
         expect(keepButton()).toBeNull()
     })
 
@@ -59,7 +61,7 @@ describe('AccountClosingNotice', () => {
         expect(keepButton()).toBeInTheDocument()
         // the API had kept it, and only its answer was lost
         update('2027-02-27T00:00:00.000Z')
-        expect(screen.getByText('EUR account closes February 27, 2027')).toBeInTheDocument()
+        expect(screen.getByText('EUR account kept until February 27, 2027')).toBeInTheDocument()
         expect(screen.queryByText('We couldn’t keep the account. Try again.')).not.toBeInTheDocument()
     })
 })

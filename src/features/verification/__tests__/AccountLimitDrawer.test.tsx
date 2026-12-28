@@ -28,6 +28,23 @@ describe('AccountLimitDrawer', () => {
         expect(screen.getByTestId('verification-limit-drawer')).toHaveTextContent('You can have 1 bank account.')
     })
 
+    it('names the free switch where the list offers one, and does not lead with support', () => {
+        renderWithIntl(
+            <AccountLimitDrawer
+                open
+                onClose={jest.fn()}
+                onContactSupport={jest.fn()}
+                holders={{ user: ['USD'], provider: [] }}
+                limit={1}
+                canSwitch
+            />
+        )
+        const drawer = screen.getByTestId('verification-limit-drawer')
+        expect(drawer).toHaveTextContent('you can switch it to another currency once, for free.')
+        expect(drawer).not.toHaveTextContent('paused')
+        expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument()
+    })
+
     it('lists only the kind the user is offered', () => {
         open({ user: ['USD', 'EUR'], provider: [] })
         expect(screen.getByTestId('verification-limit-holders')).toHaveTextContent('In your name: USD, EUR.')

@@ -18543,6 +18543,7 @@ export interface paths {
                                     canKeep: boolean;
                                     /** Format: date-time */
                                     closesAt: string;
+                                    kept: boolean;
                                 };
                                 country: string;
                                 currency: string;

@@ -22,6 +22,7 @@ import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
 import { twMerge } from '@/utils/tw'
 import type { UnlockRow } from '@/utils/unlock-payments.utils'
+import { formatEffectiveDate } from '@/utils/format.utils'
 import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
 import { accountHolder } from '../accountHolder'
@@ -311,11 +312,14 @@ export function AccountsHubList({
             {shownOpen.map((row, index) => {
                 const topUp = limitTopUp(row)
                 const canOpen = row.openable && !capFirst(row.corridor)
+                const swapFrom = accounts?.claimable?.[row.corridor]?.swapFrom
                 const body = topUp
                     ? t('list.oneTimeTransfer')
-                    : canOpen && accountHolder(DEPOSIT_RAILS[row.corridor].currency) === 'provider'
-                      ? t('list.partnerHeld')
-                      : undefined
+                    : swapFrom
+                      ? t('list.switchRow', { from: swapFrom.currency })
+                      : canOpen && accountHolder(DEPOSIT_RAILS[row.corridor].currency) === 'provider'
+                        ? t('list.partnerHeld')
+                        : undefined
                 return accountRow(
                     row.corridor,
                     openWord(row, !!topUp),
@@ -337,8 +341,12 @@ export function AccountsHubList({
             })}
         </ListGroup>
     )
+    const closesOn = (corridor: DepositCorridor) => {
+        const day = formatEffectiveDate(accounts?.accounts[corridor]?.closing?.closesAt, locale)
+        return day ? t('list.closesOn', { day }) : undefined
+    }
     const heldRows = shownHeld.map((corridor) =>
-        accountRow(corridor, heldWord(corridor), () => accounts?.onOpen(corridor))
+        accountRow(corridor, heldWord(corridor), () => accounts?.onOpen(corridor), undefined, closesOn(corridor))
     )
     const showFold = foldOpen && shownOpen.length > 0
     const accountSkeletons = isLoading

@@ -40,7 +40,7 @@ const show = (closing?: DepositAccountView['closing']) => {
 }
 
 it('says when the account closes above the details it hands out, and offers to keep it', () => {
-    show({ closesAt: '2027-01-28T00:00:00.000Z', canKeep: true })
+    show({ closesAt: '2027-01-28T00:00:00.000Z', canKeep: true, kept: false })
     expect(screen.getByText('USD account closes January 28, 2027')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Keep account' })).toBeInTheDocument()
     expect(screen.getByTestId('details')).toBeInTheDocument()

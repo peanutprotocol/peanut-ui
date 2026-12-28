@@ -37283,11 +37283,15 @@
 															"closesAt": {
 																"format": "date-time",
 																"type": "string"
+															},
+															"kept": {
+																"type": "boolean"
 															}
 														},
 														"required": [
 															"closesAt",
-															"canKeep"
+															"canKeep",
+															"kept"
 														],
 														"type": "object"
 													},

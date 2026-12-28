@@ -5446,7 +5446,9 @@
             "errorBody": "Tus cuentas están bien. Revisa la conexión e inténtalo de nuevo.",
             "errorRetry": "Intentar de nuevo",
             "badgeUnderReview": "En revisión",
-            "accountLimitNotice": "{left, plural, one {Puedes abrir # cuenta bancaria más, y después no podrás cambiar su moneda.} other {Puedes abrir # cuentas bancarias, y después no podrás cambiar sus monedas.}}"
+            "accountLimitNotice": "{left, plural, one {Puedes abrir # cuenta bancaria más, y después no podrás cambiar su moneda.} other {Puedes abrir # cuentas bancarias, y después no podrás cambiar sus monedas.}}",
+            "closesOn": "Se cierra el {day}",
+            "switchRow": "Reemplaza la cuenta en {from}"
         },
         "claim": {
             "heading": "Recibe pagos en {currency}",
@@ -5466,10 +5468,17 @@
             "providerTerms": "Al abrir la cuenta, aceptas los <terms>{termsName}</terms>.",
             "closedUnused": "Esta cuenta se cerró el {day} porque no recibió dinero. Una nueva tendrá datos bancarios nuevos.",
             "swapTitle": "Cambiar a {currency}",
-            "swapBody": "Tu cuenta en {from} se cierra enseguida, porque todavía no recibió dinero. Es gratis y puedes hacerlo una sola vez.",
+            "swapBody": "Al cambiar, la cuenta en {from} se cierra. Es gratis y solo se puede una vez.",
             "swapCloses": "El dinero enviado a los datos anteriores en {from} vuelve a quien lo envió.",
-            "closesIfUnused": "Se cierra si no recibe dinero. Te avisamos 30 días antes.",
-            "swapClosed": "Tu cuenta en {from} se cerró."
+            "closesIfUnused": "Se cierra tras unas cinco semanas sin pagos",
+            "swapClosed": "Tu cuenta en {from} se cerró.",
+            "swapNoticeTitle": "Esto cierra la cuenta en {from} para siempre",
+            "swapConfirmTitle": "¿Cambiar a {currency}?",
+            "swapConfirmBody": "La cuenta en {from} se cierra para siempre. El dinero enviado a sus datos bancarios vuelve a quien lo envió. Solo puedes cambiar una vez.",
+            "swapKeep": "Conservar la cuenta en {from}",
+            "swapTopUp": "Transferencia única en {currency}",
+            "swapTopUpBody": "Agrega {currency} una sola vez. La cuenta en {from} sigue abierta.",
+            "closesIfUnusedBody": "Te avisamos 30 días antes."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5493,9 +5502,11 @@
             "qrPayCta": "Pagar un código QR",
             "residenceChangeCta": "Cambiar residencia",
             "closingTitle": "La cuenta en {currency} se cierra el {day}",
-            "closingBody": "Todavía no recibió dinero. Tu saldo de Peanut queda igual.",
+            "closingBody": "Todavía no recibió dinero. Cualquier pago antes de ese día la mantiene abierta. Tu saldo de Peanut queda igual.",
             "closingKeep": "Conservar la cuenta",
-            "closingKeepError": "No pudimos conservar la cuenta. Intenta de nuevo."
+            "closingKeepError": "No pudimos conservar la cuenta. Intenta de nuevo.",
+            "closingKeptTitle": "Cuenta en {currency} conservada hasta el {day}",
+            "closingKeptBody": "Se cierra ese día si no recibe dinero. Cualquier pago antes de ese día la mantiene abierta para siempre."
         },
         "share": {
             "copyCta": "Copiar todos los datos",
@@ -6056,7 +6067,9 @@
             "afterIdCheck": "Se habilita después de la verificación de identidad.",
             "afterIdRefused": "No se aceptaron los documentos, así que no se puede configurar.",
             "sharedStepBody": "Un solo paso habilita estas cuentas.",
-            "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te avisaremos cuando termine."
+            "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te avisaremos cuando termine.",
+            "switchCta": "Cambiar",
+            "limitBodySwitch": "{limit, plural, one {Puedes tener # cuenta bancaria.} other {Puedes tener # cuentas bancarias.}} Mientras no haya recibido dinero, puedes cambiarla a otra moneda una vez, gratis."
         },
         "actionSummary": {
             "answerQuestions": "Responder preguntas",
