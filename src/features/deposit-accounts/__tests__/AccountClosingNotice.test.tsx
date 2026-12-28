@@ -1,12 +1,13 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { renderWithIntl } from '@/test-utils/intl'
 import { keepDepositAccount } from '@/services/deposit-accounts'
 import { AccountClosingNotice } from '../components/AccountClosingNotice'
 import type { DepositAccountView } from '../types'
 
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
+jest.mock('@/context/authContext', () => ({ useAuth: () => ({ userId: 'user-1' }) }))
 jest.mock('@/services/deposit-accounts', () => ({ keepDepositAccount: jest.fn() }))
 jest.mock('../useDepositAccounts', () => ({ DEPOSIT_ACCOUNTS_QUERY_KEY: ['deposit-accounts'] }))
 const mockKeep = jest.mocked(keepDepositAccount)
@@ -36,7 +37,7 @@ beforeEach(() => mockKeep.mockReset())
 
 describe('AccountClosingNotice', () => {
     it('names the closing day in UTC and keeps the account on one tap', async () => {
-        mockKeep.mockResolvedValue(undefined)
+        mockKeep.mockResolvedValue('2027-02-27T00:00:00.000Z')
         const { refetch } = show(true)
         expect(screen.getByText('EUR account closes January 28, 2027')).toBeInTheDocument()
         expect(screen.getByText(/Any payment before that day keeps it open\./)).toBeInTheDocument()
@@ -50,6 +51,47 @@ describe('AccountClosingNotice', () => {
         expect(screen.getByText('EUR account kept until January 28, 2027')).toBeInTheDocument()
         expect(screen.getByText(/Any payment before that day keeps it open for good\./)).toBeInTheDocument()
         expect(keepButton()).toBeNull()
+    })
+
+    it('shows the new day when the account was kept and the read after it fails', async () => {
+        mockKeep.mockResolvedValue('2027-02-27T00:00:00.000Z')
+        const other = { ...account, id: 'acct-usd', currency: 'USD' }
+        const closing = { closesAt: '2027-01-28T00:00:00.000Z', canKeep: true, kept: false }
+        const read = jest
+            .fn()
+            .mockResolvedValueOnce({ accounts: [other, { ...account, closing }], claimable: [], unavailable: [] })
+            .mockRejectedValue(new Error('503'))
+        const Held = () => {
+            const { data, isError } = useQuery({
+                queryKey: ['deposit-accounts', 'user-1'],
+                queryFn: read,
+                retry: false,
+            })
+            const held: DepositAccountView[] = data?.accounts ?? []
+            return (
+                <>
+                    {isError && <p>read failed</p>}
+                    {held.map((row) =>
+                        row.closing ? (
+                            <AccountClosingNotice key={row.id} account={row} closing={row.closing} />
+                        ) : (
+                            <p key={row.id}>{row.currency} stays</p>
+                        )
+                    )}
+                </>
+            )
+        }
+        renderWithIntl(
+            <QueryClientProvider client={new QueryClient()}>
+                <Held />
+            </QueryClientProvider>
+        )
+        fireEvent.click(await screen.findByRole('button', { name: 'Keep account' }))
+        expect(await screen.findByText('read failed')).toBeInTheDocument()
+        expect(read).toHaveBeenCalledTimes(2)
+        expect(screen.getByText('EUR account kept until February 27, 2027')).toBeInTheDocument()
+        expect(keepButton()).toBeNull()
+        expect(screen.getByText('USD stays')).toBeInTheDocument()
     })
 
     it('says so when keeping failed, reads the account again and offers another try', async () => {

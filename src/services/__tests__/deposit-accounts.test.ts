@@ -132,9 +132,9 @@ describe('the swap and keep requests', () => {
         expect(JSON.parse(String(mockApiFetch.mock.calls[0][1]?.body))).toEqual(body)
     })
 
-    it('keeps the account it was given, and passes a refusal on', async () => {
+    it('keeps the account it was given, says until when, and passes a refusal on', async () => {
         answer(200, { closesAt: '2027-02-27T00:00:00.000Z' })
-        await expect(keepDepositAccount('acc/1')).resolves.toBeUndefined()
+        await expect(keepDepositAccount('acc/1')).resolves.toBe('2027-02-27T00:00:00.000Z')
         expect(mockApiFetch).toHaveBeenCalledWith('/users/deposit-accounts/acc%2F1/keep', { method: 'POST' })
 
         answer(409, { error: 'This account is already closing' })

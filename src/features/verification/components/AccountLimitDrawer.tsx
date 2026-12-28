@@ -49,14 +49,9 @@ export function AccountLimitDrawer({
                         <p>{t(canSwitch ? 'limitBodySwitch' : 'limitBody', { limit })}</p>
                     </div>
                     {canSwitch ? (
-                        <>
-                            <Button variant="primary" className="w-full" onClick={onClose}>
-                                {tCommon('gotIt')}
-                            </Button>
-                            <div className="mt-2 flex justify-center">
-                                <LinkButton onClick={onContactSupport}>{tCommon('contactSupport')}</LinkButton>
-                            </div>
-                        </>
+                        <div className="flex justify-center">
+                            <LinkButton onClick={onContactSupport}>{tCommon('contactSupport')}</LinkButton>
+                        </div>
                     ) : (
                         <Button variant="primary" className="w-full" onClick={onContactSupport}>
                             {tCommon('contactSupport')}

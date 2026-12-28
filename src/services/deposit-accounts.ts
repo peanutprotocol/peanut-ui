@@ -132,13 +132,17 @@ export async function claimDepositAccount(method: string, swapFrom?: string): Pr
     return validateNumericResponse(decoded)
 }
 
-/** Keep an account that is about to close because no money arrived in it. A repeated tap changes nothing. */
-export async function keepDepositAccount(id: string): Promise<void> {
+/**
+ * Keep an account that is about to close because no money arrived in it, and say until when.
+ * A repeated tap changes nothing.
+ */
+export async function keepDepositAccount(id: string): Promise<string> {
     const response = await apiFetch(`/users/deposit-accounts/${encodeURIComponent(id)}/keep`, { method: 'POST' })
-    await decodeApiResponseOrThrow(response, DEPOSIT_KEEP_DECODER, {
+    const { closesAt } = await decodeApiResponseOrThrow(response, DEPOSIT_KEEP_DECODER, {
         route: '/users/deposit-accounts/{id}/keep',
         method: 'POST',
         fallbackMessage: 'Could not keep the account',
         invalidShapeMessage: 'The keep response has the wrong shape.',
     })
+    return closesAt
 }

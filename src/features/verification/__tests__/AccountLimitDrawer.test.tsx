@@ -2,7 +2,7 @@
  * The "?" beside "My bank accounts": the tooltip alone says whose name the accounts carry, for every
  * account of the list.
  */
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import messages from '@/i18n/app/messages/en.json'
 import { AccountLimitDrawer } from '../components/AccountLimitDrawer'
@@ -28,12 +28,13 @@ describe('AccountLimitDrawer', () => {
         expect(screen.getByTestId('verification-limit-drawer')).toHaveTextContent('You can have 1 bank account.')
     })
 
-    it('names the free switch where the list offers one, and does not lead with support', () => {
+    it('names the free switch where the list offers one, with support as its only action', () => {
+        const onContactSupport = jest.fn()
         renderWithIntl(
             <AccountLimitDrawer
                 open
                 onClose={jest.fn()}
-                onContactSupport={jest.fn()}
+                onContactSupport={onContactSupport}
                 holders={{ user: ['USD'], provider: [] }}
                 limit={1}
                 canSwitch
@@ -42,7 +43,9 @@ describe('AccountLimitDrawer', () => {
         const drawer = screen.getByTestId('verification-limit-drawer')
         expect(drawer).toHaveTextContent('you can switch it to another currency once, for free.')
         expect(drawer).not.toHaveTextContent('paused')
-        expect(screen.getByRole('button', { name: 'Got it' })).toBeInTheDocument()
+        expect(screen.getAllByRole('button')).toHaveLength(1)
+        fireEvent.click(screen.getByRole('button', { name: 'Contact support' }))
+        expect(onContactSupport).toHaveBeenCalled()
     })
 
     it('lists only the kind the user is offered', () => {
