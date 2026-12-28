@@ -628,6 +628,20 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
         expect(mockSendMoney).toHaveBeenCalledTimes(1)
     })
 
+    // the first attempt holds its part of the free month: a fee read now is too high, and changes the key
+    it.each([
+        ['lost its answer', { error: 'Load failed' }, 0],
+        ['is still running', { error: 'wait', code: 'IDEMPOTENCY_KEY_IN_PROGRESS', status: 409 }, 0],
+        ['was refused', { error: 'Invalid amount.', status: 400 }, 1],
+    ])('a create that %s reads the USD fee again only when it is over', async (_name, answer, reads) => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce(answer)
+        const view = renderFlow({ amount: '50', step: 'review' })
+        await confirm(view)
+
+        expect(mockRefreshFees).toHaveBeenCalledTimes(reads)
+    })
+
     it('once a deposit may have left, the next confirm of the same amount is a new withdrawal', async () => {
         armHappyOfframp()
         mockReadUserOpOutcome.mockResolvedValue('not-executed')

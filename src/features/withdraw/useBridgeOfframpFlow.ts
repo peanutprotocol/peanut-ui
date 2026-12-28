@@ -581,6 +581,9 @@ export function useBridgeOfframpFlow() {
         // the right copy (backend-authored, or the confirm-pending notice), and the
         // catch must not overwrite them with the generic mapper output.
         let errorAlreadyDisplayed = false
+        // An attempt with no answer can still run, and holds its part of the free month.
+        // The fee read meanwhile would be too high, and a changed fee makes a new key.
+        let createMayStillRun = false
 
         try {
             // Step 1: create the transfer to get deposit instructions
@@ -620,7 +623,8 @@ export function useBridgeOfframpFlow() {
 
             if (error) {
                 // no status: the answer was lost, so the API may hold the transfer
-                if (status !== undefined && code !== IDEMPOTENCY_KEY_IN_PROGRESS) keysUsedUp.current += 1
+                createMayStillRun = status === undefined || code === IDEMPOTENCY_KEY_IN_PROGRESS
+                if (!createMayStillRun) keysUsedUp.current += 1
                 const notUsable = code === API_ERROR_CODES.BANK_ACCOUNT_NOT_USABLE
                 const detailsRefused = code === API_ERROR_CODES.BANK_PAYOUT_ACCOUNT_REFUSED
                 if (notUsable || detailsRefused) {
@@ -726,7 +730,7 @@ export function useBridgeOfframpFlow() {
             }
             pendingSend.clear()
             // the transfer just created holds its part of the free month for a while
-            if (isUsdPayout) refreshFees()
+            if (isUsdPayout && !createMayStillRun) refreshFees()
 
             const error = toFriendlyError(e)
             posthog.capture(ANALYTICS_EVENTS.WITHDRAW_FAILED, {
