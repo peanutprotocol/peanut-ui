@@ -19,6 +19,8 @@ export interface KycGate {
     requiredUsd: number
     /** lifetime completed deposits, in dollars */
     depositedUsd: number
+    /** deposit arm: the person may also pay the whole amount by card, at no fee to them; absent = crypto only */
+    cardOffered?: boolean
     /**
      * payment arm: the one charge the API made for this person, payable to Peanut's own account. Its
      * pay-a-request screen is the checkout.

@@ -9,6 +9,7 @@ import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction
 import { gateUsdLeft, kycGateMode, type KycGate } from '@/features/paperwork-verification/kycGate'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { clearConfetti } from '@/utils/confetti'
+import { KycGateCardCheckout } from './KycGateCardCheckout'
 import { KycGateCheckout } from './KycGateCheckout'
 import { KycGateIntro } from './KycGateIntro'
 import { KycGateScreen } from './KycGateScreen'
@@ -108,6 +109,19 @@ export function KycGateOnVerify({
                 onPaid={reread}
             />
         )
+    // the card stays open while the API stops offering it: a payment under way still shows its result
+    if (deposit && gateStep === 'card')
+        return (
+            <KycGateCardCheckout
+                gate={gate}
+                onBack={() => void setGateStep(null)}
+                onUseCrypto={() => {
+                    void setGateStep(null)
+                    addMoney.openAddMoney()
+                }}
+                onArriving={reread}
+            />
+        )
     return (
         <>
             <KycGateIntro onClose={onExit}>
@@ -115,6 +129,7 @@ export function KycGateOnVerify({
                     gate={gate}
                     allowSkip={allowSkip}
                     onLater={onExit}
+                    onPayByCard={() => void setGateStep('card')}
                     onContinue={() => {
                         if (deposit) addMoney.openAddMoney()
                         else void setGateStep('checkout')

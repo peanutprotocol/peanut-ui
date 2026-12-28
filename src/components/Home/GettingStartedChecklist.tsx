@@ -189,7 +189,10 @@ const GettingStartedChecklist = ({
         }
         // a request opens its step; an already-opened bank account at $0 goes straight to its details
         const openAddMoney = () => {
-            if (gated && gateMode === 'deposit') {
+            if (gated && gateMode === 'deposit' && gate.cardOffered) {
+                // the gate's own screen offers the card beside crypto
+                router.push('/verify')
+            } else if (gated && gateMode === 'deposit') {
                 setIsGateDepositOpen(true)
             } else if (addMoney.kind === 'account' && accountNeedsAction) {
                 onAccountStep(addMoney.account.currency)

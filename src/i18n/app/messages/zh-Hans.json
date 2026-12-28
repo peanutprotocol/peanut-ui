@@ -1597,6 +1597,24 @@
                 "processingTitle": "正在处理付款",
                 "processingBody": "正在确认付款。"
             },
+            "card": {
+                "cta": "用银行卡付款",
+                "line": "银行卡支付 {amount}（美元），到账 {usdc} USDC。此步骤无需拍摄证件照片。",
+                "useCrypto": "添加加密货币",
+                "title": "用银行卡充值 {amount}（美元）",
+                "terms": "银行卡扣款 {amount}（美元），{usdc} USDC 存入你的余额，仍归你所有。{provider} 负责收款，并会要求填写个人信息。",
+                "opening": "正在打开银行卡付款",
+                "open": "继续付款",
+                "declined": "银行卡被拒，请换一张卡重试。",
+                "processingTitle": "正在处理付款",
+                "processingBody": "正在确认银行卡付款。",
+                "arrivingTitle": "付款完成",
+                "arrivingBody": "正在将 {amount} 存入你的余额。",
+                "failed": "银行卡付款未完成。如已扣款，款项会退回银行卡。",
+                "unavailable": "银行卡付款暂不可用。",
+                "loadFailed": "无法加载银行卡付款。",
+                "retry": "重试"
+            },
             "notNow": "稍后再说"
         },
         "iosCopy": {

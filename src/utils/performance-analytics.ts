@@ -131,6 +131,7 @@ const API_STATIC_ROUTES = new Set([
     '/users/identity/session-token',
     '/users/increase-limits',
     '/users/interaction-status',
+    '/users/kyc-gate/card-order',
     '/users/kyc-intents',
     '/users/kyc/bridge-postal-code',
     '/users/kyc/details',

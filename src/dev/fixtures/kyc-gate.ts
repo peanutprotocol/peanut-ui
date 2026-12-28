@@ -7,6 +7,7 @@
 import { DEMO_ADDRESS } from '@/constants/demo-data'
 import type { KycGate } from '@/features/paperwork-verification/kycGate'
 import { HOME_VERIFICATION_FIXTURES } from './home-verification'
+import type { CardOrderProgress } from '@/services/kyc-card-step'
 import type { Fixture } from './types'
 
 const BASE = HOME_VERIFICATION_FIXTURES['home-checklist-new-user']
@@ -54,7 +55,51 @@ const CASES: Record<string, { about: string; gate: KycGate; balance: string }> =
     },
 }
 
-export const KYC_GATE_FIXTURES: Record<string, Fixture> = Object.fromEntries(
+const CARD_ORDER = '/users/kyc-gate/card-order'
+const cardGate: KycGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0, cardOffered: true }
+
+/** The $10 by card. The frame is empty: a fixture never loads the provider's page. */
+const cardFixture = (progress: CardOrderProgress, about: string): Fixture => ({
+    ...BASE,
+    route: '/verify?gate=card',
+    balance: '0',
+    about: `The gate's $10 by card, ${about}`,
+    capture: { expectSelector: '[data-testid="kyc-gate-card"]' },
+    responses: {
+        ...BASE.responses,
+        'GET /users/me': {
+            ...(BASE.responses?.['GET /users/me'] as Record<string, unknown>),
+            kycDepositGate: cardGate,
+        },
+        [`POST ${CARD_ORDER}`]: { provider: 'Crossmint', progress, checkoutUrl: 'about:blank' },
+        [`GET ${CARD_ORDER}`]: { progress },
+    },
+})
+
+const CARD_FIXTURES: Record<string, Fixture> = {
+    'kyc-gate-card-offered': {
+        ...cardFixture('waiting', 'offered: the gate shows Pay by card first and crypto second.'),
+        route: '/verify',
+        capture: { expectSelector: '[data-testid="kyc-gate-pay-by-card"]' },
+    },
+    'kyc-gate-card-waiting': cardFixture('waiting', 'open: what is charged, what arrives, and who takes the card.'),
+    'kyc-gate-card-declined': cardFixture('declined', 'declined: another card can be tried in the same checkout.'),
+    'kyc-gate-card-processing': {
+        ...cardFixture('processing', 'paid and being confirmed.'),
+        isLoadingState: true,
+    },
+    'kyc-gate-card-arriving': {
+        ...cardFixture('delivered', 'delivered: the balance and the gate have not caught up yet.'),
+        isLoadingState: true,
+    },
+    'kyc-gate-card-failed': cardFixture('failed', 'failed or refunded: crypto is the way on.'),
+    'kyc-gate-card-unavailable': {
+        ...cardFixture('waiting', 'not available: the daily cap, the switch or an unsponsored fee.'),
+        rejects: { [`POST ${CARD_ORDER}`]: { status: 409, body: { code: 'card_step_unavailable' } } },
+    },
+}
+
+const HOME_FIXTURES: Record<string, Fixture> = Object.fromEntries(
     Object.entries(CASES).map(([name, c]): [string, Fixture] => [
         `home-checklist-kyc-gate-${name}`,
         {
@@ -73,3 +118,5 @@ export const KYC_GATE_FIXTURES: Record<string, Fixture> = Object.fromEntries(
         },
     ])
 )
+
+export const KYC_GATE_FIXTURES: Record<string, Fixture> = { ...HOME_FIXTURES, ...CARD_FIXTURES }

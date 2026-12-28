@@ -702,6 +702,8 @@ export const ANALYTICS_EVENTS = {
     KYC_GATE_QR_SHOWN: 'kyc_gate_qr_shown',
     KYC_GATE_PAY_FROM_BALANCE_TAPPED: 'kyc_gate_pay_from_balance_tapped',
     KYC_GATE_PAYMENT_SUBMITTED: 'kyc_gate_payment_submitted',
+    // the deposit arm by card. `state` ∈ checkout|declined|abandoned|processing|arriving|failed|unavailable|loadFailed
+    KYC_GATE_CARD_STATE: 'kyc_gate_card_state',
 } as const
 
 /**

@@ -1597,6 +1597,24 @@
                 "processingTitle": "Procesando el pago",
                 "processingBody": "Confirmando tu pago."
             },
+            "card": {
+                "cta": "Pagar con tarjeta",
+                "line": "Con tarjeta: pagas {amount} y recibes {usdc} USDC. Este paso no pide foto de tu documento.",
+                "useCrypto": "Agregar cripto",
+                "title": "Agregar {amount} con tarjeta",
+                "terms": "Se cobran {amount} a la tarjeta y {usdc} USDC se suman a tu saldo. El dinero sigue siendo tuyo. {provider} procesa el pago y pide datos personales.",
+                "opening": "Abriendo el pago con tarjeta",
+                "open": "Continuar al pago",
+                "declined": "La tarjeta fue rechazada. Prueba con otra tarjeta.",
+                "processingTitle": "Procesando el pago",
+                "processingBody": "Confirmando el pago con tarjeta.",
+                "arrivingTitle": "Pago completado",
+                "arrivingBody": "Agregando {amount} a tu saldo.",
+                "failed": "El pago con tarjeta no se completó. Si hubo un cobro, el dinero vuelve a la tarjeta.",
+                "unavailable": "El pago con tarjeta no está disponible en este momento.",
+                "loadFailed": "No se pudo cargar el pago con tarjeta.",
+                "retry": "Intentar de nuevo"
+            },
             "notNow": "Ahora no"
         },
         "iosCopy": {
