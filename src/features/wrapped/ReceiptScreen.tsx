@@ -4,6 +4,7 @@ import PeanutMascot from '@/components/Global/PeanutMascot'
 import { shootStarConfetti } from '@/utils/confetti'
 import { Decal } from './Artwork'
 import type { WrappedFacts } from './facts'
+import type { Journey } from './journey'
 import { click, ding } from './printerSounds'
 import { ReceiptSheet } from './ReceiptSheet'
 import {
@@ -48,29 +49,32 @@ function measure(slot: HTMLElement, mascot: HTMLElement): Page {
 
 export function ReceiptScreen({
     facts: { total, activeDays },
-    printed,
+    print,
     onPrinted,
     synth,
 }: {
     facts: WrappedFacts
-    printed: boolean
+    print: Journey['print']
     onPrinted: () => void
     synth: (sound: (ctx: AudioContext) => void) => void
 }) {
     const t = useTranslations('wrapped')
     const locale = useLocale()
+    const printed = print === 'done'
     const slot = useRef<HTMLDivElement>(null)
     const mascot = useRef<HTMLDivElement>(null)
     const count = useRef<HTMLElement>(null)
     const sheets = useRef<(HTMLDivElement | null)[]>([])
     const printing = useRef(!printed)
     const sound = useRef(synth)
+    const held = useRef(false)
     const [receipt, setReceipt] = useState<Receipt>()
     const [pose, setPose] = useState<Pose>('pointing-down')
     const [lifted, setLifted] = useState(false)
     useEffect(() => {
         sound.current = synth
-    }, [synth])
+        held.current = print === 'held'
+    }, [synth, print])
 
     useLayoutEffect(() => {
         if (printed) return
@@ -83,13 +87,15 @@ export function ReceiptScreen({
         const rider = mascot.current!
         const printer = slot.current!
         const number = new Intl.NumberFormat(locale)
-        const start = performance.now() + 150
+        let elapsed = -150
         let shown = -1
         let nextClick = 0
-        let last = { now: start, out: 0 }
+        let last = { now: performance.now(), out: 0 }
         let frame = 0
         const step = (now: number) => {
-            const state = receiptAt(receipt, Math.max(0, now - start))
+            // In the background the app gets no frames, so a long gap must not skip the print.
+            if (!held.current) elapsed += Math.min(now - last.now, 100)
+            const state = receiptAt(receipt, Math.max(0, elapsed))
             const { phase, share, out } = state
             receipt.runs.forEach((run, i) => {
                 const sheet = sheets.current[i]!
@@ -121,7 +127,7 @@ export function ReceiptScreen({
             if (phase === 'done') onPrinted()
             else frame = requestAnimationFrame(step)
         }
-        step(start)
+        step(last.now)
         return () => {
             cancelAnimationFrame(frame)
             rider.style.transform = ''

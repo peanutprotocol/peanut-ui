@@ -89,7 +89,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
     const running = playing && panel === 'story' && !!delay
     const sound = useSoundtrack(scene, running)
     const { play: cue } = sound
-    const printing = scene === 'banana' && !state.printed
+    const printing = scene === 'banana' && state.print !== 'done'
     const finishReceipt = useCallback(() => dispatch({ type: 'printed' }), [])
     const pop = useCallback(() => {
         cue('hit')
@@ -179,7 +179,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
     const book = panel === 'book' || scene === 'album'
     const manual = panel !== 'story'
     const toss = scene === 'toss'
-    const play = toss ? !frozeGame : playing
+    const play = toss ? !frozeGame : printing ? state.print === 'running' : playing
     const main = () => {
         if (panel === 'avatar')
             return (
@@ -251,7 +251,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         if (scene === 'awards')
             return <Awards trophyRef={trophyButton} question={question} setQuestion={setQuestion} show={show} />
         if (scene === 'banana')
-            return <ReceiptScreen facts={facts} printed={state.printed} onPrinted={finishReceipt} synth={sound.synth} />
+            return <ReceiptScreen facts={facts} print={state.print} onPrinted={finishReceipt} synth={sound.synth} />
         return <HighlightsScreen scene={scene} facts={facts} advance={next} guessed={guessed} />
     }
     return (
@@ -282,7 +282,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                                 variant="ghost"
                                 shape="square"
                                 onClick={() =>
-                                    toss ? freezeGame(!frozeGame) : dispatch({ type: playing ? 'pause' : 'play' })
+                                    toss ? freezeGame(!frozeGame) : dispatch({ type: play ? 'pause' : 'play' })
                                 }
                             >
                                 {play ? <Pause size={18} /> : <Play size={18} />}

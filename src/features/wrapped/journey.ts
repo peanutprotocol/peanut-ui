@@ -11,8 +11,8 @@ export interface Journey {
     card?: Card
     completed: boolean
     holding: boolean
-    // The receipt page has finished printing.
-    printed: boolean
+    // The paper of the receipt page. A pause holds it, and every visit prints it again.
+    print: 'running' | 'held' | 'done'
 }
 
 export const initial: Journey = {
@@ -21,7 +21,7 @@ export const initial: Journey = {
     playing: false,
     completed: false,
     holding: false,
-    printed: false,
+    print: 'running',
 }
 type Event =
     | { type: 'go'; scene: Scene; play?: boolean }
@@ -45,7 +45,7 @@ export function transition(state: Journey, event: Event): Journey {
                 ...state,
                 scene: event.scene,
                 holding: false,
-                printed: false,
+                print: 'running',
                 completed: event.scene === 'toss' ? false : state.completed,
                 playing: event.play ?? state.playing,
                 panel: 'story',
@@ -57,9 +57,9 @@ export function transition(state: Journey, event: Event): Journey {
         case 'skip':
             return { ...state, role: undefined, scene: 'album' }
         case 'pause':
-            return { ...state, playing: false }
+            return { ...state, playing: false, print: state.print === 'done' ? 'done' : 'held' }
         case 'play':
-            return { ...state, playing: true }
+            return { ...state, playing: true, print: state.print === 'done' ? 'done' : 'running' }
         case 'open':
             return { ...state, panel: event.panel, holding: false }
         case 'preview':
@@ -69,7 +69,7 @@ export function transition(state: Journey, event: Event): Journey {
         case 'caught':
             return { ...state, completed: true }
         case 'printed':
-            return { ...state, printed: true }
+            return { ...state, print: 'done' }
         case 'hold':
             return state.scene === 'toss' ? { ...state, holding: event.value } : state
     }

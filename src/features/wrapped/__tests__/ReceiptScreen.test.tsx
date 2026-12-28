@@ -1,28 +1,31 @@
 import '@testing-library/jest-dom'
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
+import type { Journey } from '../journey'
 import { ReceiptScreen } from '../ReceiptScreen'
 import { quiet } from '../testFixtures'
 
 jest.mock('@/components/Global/PeanutMascot', () => ({ __esModule: true, default: () => null }))
 
 const originalMatchMedia = window.matchMedia
-const show = (total: number, printed: boolean) => {
+const show = (total: number, print: Journey['print']) => {
     const onPrinted = jest.fn()
-    const page = renderWithIntl(
+    const synth = jest.fn()
+    const page = (print: Journey['print']) => (
         <section>
             <div data-scene="banana">
                 <ReceiptScreen
                     facts={{ ...quiet, total, activeDays: 12 }}
-                    printed={printed}
+                    print={print}
                     onPrinted={onPrinted}
-                    synth={jest.fn()}
+                    synth={synth}
                 />
             </div>
             <div />
         </section>
     )
-    return { ...page, onPrinted }
+    const { container, rerender } = renderWithIntl(page(print))
+    return { container, onPrinted, change: (print: Journey['print']) => rerender(page(print)) }
 }
 const reduceMotion = (matches: boolean) => {
     window.matchMedia = jest.fn().mockReturnValue({
@@ -33,11 +36,12 @@ const reduceMotion = (matches: boolean) => {
 }
 afterEach(() => {
     window.matchMedia = originalMatchMedia
+    jest.restoreAllMocks()
 })
 
 it('shows the exact number of moves and bananas, however long the receipt is', () => {
     reduceMotion(true)
-    const { container } = show(1_000_000, true)
+    const { container } = show(1_000_000, 'done')
     expect(screen.getByText('1,000,000')).toBeInTheDocument()
     expect(screen.getByText('55,555.6 bananas long')).toBeInTheDocument()
     expect(screen.getByText('Even my receipt needs a receipt.')).toBeInTheDocument()
@@ -46,14 +50,39 @@ it('shows the exact number of moves and bananas, however long the receipt is', (
 
 it('skips the print when motion is reduced', () => {
     reduceMotion(true)
-    expect(show(46, false).onPrinted).toHaveBeenCalledTimes(1)
+    expect(show(46, 'running').onPrinted).toHaveBeenCalledTimes(1)
 })
 
 it('prints first and keeps the running number from screen readers', () => {
     reduceMotion(false)
-    const { container, onPrinted } = show(46, false)
+    const { container, onPrinted } = show(46, 'running')
     expect(onPrinted).not.toHaveBeenCalled()
     expect(screen.getByRole('heading', { name: 'Your receipt' })).toBeInTheDocument()
     expect(screen.queryByText('Even my receipt needs a receipt.')).not.toBeInTheDocument()
     expect(container.querySelector('strong')?.closest('[aria-hidden]')).toBeInTheDocument()
+})
+
+it('holds the paper during a pause and loses none of it in the background', () => {
+    reduceMotion(false)
+    const frames: FrameRequestCallback[] = []
+    jest.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame))
+    let now = performance.now()
+    const play = (time: number, frame = 16) =>
+        act(() => {
+            for (let left = time; left > 0; left -= frame) frames.pop()?.((now += frame))
+        })
+    const { container, onPrinted, change } = show(216, 'running')
+    const number = () => Number(container.querySelector('strong')!.textContent)
+    play(3000)
+    const before = number()
+    expect(before).toBeGreaterThan(0)
+    change('held')
+    play(20_000)
+    expect(number()).toBe(before)
+    change('running')
+    play(60_000, 60_000)
+    expect(number()).toBeLessThan(before + 20)
+    expect(onPrinted).not.toHaveBeenCalled()
+    play(10_000)
+    expect(onPrinted).toHaveBeenCalledTimes(1)
 })
