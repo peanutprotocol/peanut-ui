@@ -4,6 +4,7 @@ import {
     accountsDrawerButtons,
     accountsDrawerModel,
     refusalReasonKey,
+    rowPill,
     type AccountRow,
     type AccountsDrawerInput,
 } from '../accountsDrawerModel'
@@ -102,7 +103,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(model({}).mine.map((row) => row.currency)).toEqual(['USD', 'EUR', 'GBP', 'MXN', 'COP'])
     })
 
-    it('at the limit: USD and EUR held, the other currencies a row each with its pill, which opens the limit drawer', () => {
+    it('at the limit: USD and EUR held, the other currencies a row each, which opens the limit drawer', () => {
         const m = model({ ...holding('ACH_US', 'SEPA_EU'), accountLimit: 2 })
         expect(m.word).toBe('available')
         expect(main(m).map((row) => [row.currency, row.word, row.link])).toEqual([
@@ -159,7 +160,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         ])
     })
 
-    it('at the limit, an account to open leads to the limit drawer and keeps its pill; a held account of another currency keeps its place in the list', () => {
+    it('at the limit, an account to open leads to the limit drawer; a held account of another currency keeps its place in the list', () => {
         const m = model({
             ...holding('SPEI_MX', 'FASTER_PAYMENTS_GB'),
             report: report({ EUR: e('ready') }),
@@ -174,6 +175,32 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             ['MXN', 'available', 'details'],
             ['COP', 'not_set_up', 'ask-support'],
         ])
+    })
+
+    it('at the limit, an account never opened shows no Available pill; an open one and every other word keep theirs', () => {
+        const inReview = e('setting_up', { inReview: true })
+        const pills = (over: Partial<AccountsDrawerInput>) =>
+            Object.fromEntries(model(over).mine.map((row) => [row.currency, rowPill(row)]))
+        const atLimit = holding('ACH_US', 'SEPA_EU')
+        expect(pills(atLimit)).toEqual({
+            USD: 'available',
+            EUR: 'available',
+            GBP: null,
+            MXN: null,
+            COP: 'not_set_up',
+        })
+        expect(pills({ ...atLimit, report: report({ GBP: inReview, MXN: e('refused') }) })).toMatchObject({
+            GBP: 'under_review',
+            MXN: 'not_approved',
+        })
+        expect(pills({ ...atLimit, report: report({ GBP: ADDRESS }) })).toMatchObject({ GBP: 'action_needed' })
+        const closed = {
+            ...atLimit,
+            accounts: { ACH_US: active, SEPA_EU: { status: 'revoked' } as DepositAccountView },
+        }
+        expect(pills(closed)).toMatchObject({ EUR: 'closed' })
+        // below the limit the same account can be opened, so its pill is true
+        expect(pills(holding('ACH_US'))).toMatchObject({ GBP: 'available', MXN: 'available' })
     })
 
     it('reads a limit the API does not send as two', () => {

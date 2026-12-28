@@ -133,7 +133,7 @@ describe('receipt', () => {
     it('says a deposit under the minimum is added with the next one, with the rail minimum', () => {
         renderReceipt(belowMinimum)
         expect(screen.getByRole('heading', { name: '€0.05' })).toBeInTheDocument()
-        expect(screen.getByText('Arrives with your next deposit of €1 or more.')).toBeInTheDocument()
+        expect(screen.getByText('Arrives with your next deposit once the total reaches €1.')).toBeInTheDocument()
     })
 
     it('says a small deposit was added with the next one, with no badge, like any completed receipt', () => {

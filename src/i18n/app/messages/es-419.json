@@ -3212,7 +3212,7 @@
         "returnedStatus": "Devuelto",
         "awaitingTransferNote": "Envía la transferencia bancaria con el mensaje del depósito de abajo. Si no la vas a enviar, toca Más acciones y luego Cancelar depósito.",
         "verificationDepositNote": "Se usa para confirmar tu cuenta. No se suma a tu saldo.",
-        "belowMinimumNote": "Llegará con tu próximo depósito de {min} o más.",
+        "belowMinimumNote": "Llegará con tu próximo depósito cuando el total alcance {min}.",
         "addedToNextDepositNote": "Llegó con tu siguiente depósito.",
         "perkBanner": {
             "title": "¡Ganaste una recompensa!",
