@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useProof } from './AlbumScreen'
 import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
@@ -20,38 +21,43 @@ export function Bananas({ count }: { count: number }) {
     )
 }
 
+// With more weeks than this, the weeks without a country stay out.
+const MOST_WEEKS = 30
+
 function Weeks({ facts }: { facts: WrappedFacts }) {
     const t = useTranslations('wrapped')
     const locale = useLocale()
     const date = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
-    const weeks = facts.weeks ?? []
     const dual = dualWeeks(facts) >= 3
+    const all = (facts.weeks ?? []).filter((w) => !dual || w.dual)
+    const weeks = dual || all.length <= MOST_WEEKS ? all : all.filter((w) => w.countries.length)
+    // At most nine rows, so that the stickers stay large enough on a small phone.
+    const columns = Math.max(5, Math.ceil(weeks.length / 9))
+    const grid = { '--columns': columns, '--rows': Math.ceil(weeks.length / columns) } as CSSProperties
     return (
         <>
             <h2>{t('weeks')}</h2>
             {dual && <p>{t('dualWeeks', { count: dualWeeks(facts) })}</p>}
-            <div className={styles.weeks}>
-                {weeks
-                    .filter((w) => !dual || w.dual)
-                    .map((w) => (
-                        <div key={w.start}>
-                            <span>
-                                {w.countries.length
-                                    ? w.countries.map((country) => {
-                                          const path = countryArt(country)
-                                          return path ? (
-                                              <span key={country} role="img" aria-label={country}>
-                                                  <Decal src={path} />
-                                              </span>
-                                          ) : (
-                                              <b key={country}>{country}</b>
-                                          )
-                                      })
-                                    : '–'}
-                            </span>
-                            {date.format(new Date(w.start))}
-                        </div>
-                    ))}
+            <div className={styles.weeks} style={grid}>
+                {weeks.map((w) => (
+                    <div key={w.start}>
+                        <span style={{ '--lines': Math.ceil(w.countries.length / 2) } as CSSProperties}>
+                            {w.countries.length
+                                ? w.countries.map((country) => {
+                                      const path = countryArt(country)
+                                      return path ? (
+                                          <span key={country} role="img" aria-label={country}>
+                                              <Decal src={path} />
+                                          </span>
+                                      ) : (
+                                          <b key={country}>{country}</b>
+                                      )
+                                  })
+                                : '–'}
+                        </span>
+                        {date.format(new Date(w.start))}
+                    </div>
+                ))}
             </div>
             <p>{t('weekLine')}</p>
         </>

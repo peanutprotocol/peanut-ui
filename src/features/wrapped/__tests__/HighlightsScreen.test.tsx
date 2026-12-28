@@ -43,3 +43,29 @@ it('stamps the flag and keeps the short code for a country without a sticker', (
     expect(screen.getByText('BR').querySelector('img')).toHaveAttribute('src', '/residence-stickers/br-brigadeiro.webp')
     expect(container).toHaveTextContent('2 countries')
 })
+
+// Every third week has no payment country.
+const weeks = (count: number, dual = false) =>
+    Array.from({ length: count }, (_, i) => ({
+        start: new Date(Date.UTC(2025, 11, 29 + 7 * i)).toISOString().slice(0, 10),
+        countries: i % 3 ? ['AR'] : [],
+        dual,
+    }))
+
+it('shows every week of a year that fits on the page', () => {
+    show('weeks', { weeks: weeks(30) })
+    expect(screen.getAllByRole('img', { name: 'AR' })).toHaveLength(20)
+    expect(screen.getAllByText('–')).toHaveLength(10)
+})
+
+it('leaves out the weeks without a country when the year is too long for the page', () => {
+    show('weeks', { weeks: weeks(53) })
+    expect(screen.getAllByRole('img', { name: 'AR' })).toHaveLength(35)
+    expect(screen.queryByText('–')).not.toBeInTheDocument()
+})
+
+it('shows as many weeks with pesos and dollars as its title counts', () => {
+    show('weeks', { weeks: weeks(53, true) })
+    expect(screen.getByText('53 weeks with pesos and dollars')).toBeInTheDocument()
+    expect(screen.getAllByText('–')).toHaveLength(18)
+})
