@@ -479,7 +479,8 @@ export function clearAuthToken(): Promise<void> {
     sessionGen++
     // A session can end without a sign-out (a 401 or 404 on /users/me): its unsaved KYC answers go with it.
     forgetAnswerDraft(tokenUserId(getAuthToken()))
-    // the profile and history saved on the device belong to the session that ends here
+    // the profile and history saved on the device belong to the session that ends here.
+    // NativeAuthTokenLifecycle.tla leaves this out: it deletes a cache and changes no token transition
     clearPersistedQueries()
     let nativeClear: Promise<void> = Promise.resolve()
     if (isCapacitor()) {

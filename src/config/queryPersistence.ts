@@ -68,6 +68,13 @@ const mayRestore = (client: PersistedClient): boolean => {
     return owner !== null && (isCapacitor() || owner === sessionUserId())
 }
 
+// a time after now means the device clock moved back: a live read would then look older than
+// the restored profile and isLiveProfileRead would never turn true
+const isFresh = (savedAt: number) => {
+    const age = Date.now() - savedAt
+    return age >= 0 && age <= PERSISTED_QUERY_MAX_AGE_MS
+}
+
 // the fetch time of the restored profile: a newer one is a read from this app session
 let restoredProfileUpdatedAt = 0
 /** True once /users/me has answered successfully since the app opened, not just from the saved profile. */
@@ -139,14 +146,14 @@ export function setupQueryPersistence(queryClient: QueryClient): void {
     try {
         const saved = persister.restoreClient() as PersistedClient | undefined
         if (saved) {
-            const expired = !saved.timestamp || Date.now() - saved.timestamp > PERSISTED_QUERY_MAX_AGE_MS
+            const expired = !saved.timestamp || !isFresh(saved.timestamp)
             if (expired || saved.buster !== BUSTER || isDemoMode() || !mayRestore(saved)) {
                 clearPersistedQueries()
             } else {
                 // every save resets saved.timestamp, so the age also counts per query from its fetch
                 const queries = saved.clientState.queries
                     .filter((query) => isPersistedQueryKey(query.queryKey))
-                    .filter((query) => Date.now() - query.state.dataUpdatedAt <= PERSISTED_QUERY_MAX_AGE_MS)
+                    .filter((query) => isFresh(query.state.dataUpdatedAt))
                     // the cache files a query under its stored hash, so the hash comes from the checked key
                     .map((query) => ({
                         ...query,

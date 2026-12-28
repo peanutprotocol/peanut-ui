@@ -182,6 +182,13 @@ describe('restoring', () => {
         expect(restore().getQueryData([USER])).toBeUndefined()
     })
 
+    it('drops a profile saved in the future (device clock moved back)', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        jest.setSystemTime(Date.now() - 10 * 60 * 1000)
+        expect(restore().getQueryData([USER])).toBeUndefined()
+        expect(stored()).toBeNull()
+    })
+
     it('does not restore without a session cookie (logged out in another tab)', () => {
         saveFrom((client) => client.setQueryData([USER], profile))
         removeSessionCookie()
