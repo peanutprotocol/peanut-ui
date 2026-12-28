@@ -1,7 +1,6 @@
 /** @jest-environment jsdom */
 import React from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NextIntlClientProvider } from 'next-intl'
 import { NuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
 import enMessages from '@/i18n/app/messages/en.json'
@@ -48,17 +47,14 @@ const OFFERED: KycGate = { required: true, mode: 'deposit', requiredUsd: 10, dep
 const onUrlUpdate = jest.fn<void, [UrlUpdateEvent]>()
 
 function show(searchParams = '') {
-    const client = new QueryClient()
     const ui = (gate: KycGate) => (
-        <QueryClientProvider client={client}>
-            <AppLocaleContext.Provider value={{ locale: 'en', setLocale: jest.fn() }}>
-                <NextIntlClientProvider locale="en" messages={enMessages}>
-                    <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate} hasMemory>
-                        <KycGateOnVerify gate={gate} onExit={jest.fn()} />
-                    </NuqsTestingAdapter>
-                </NextIntlClientProvider>
-            </AppLocaleContext.Provider>
-        </QueryClientProvider>
+        <AppLocaleContext.Provider value={{ locale: 'en', setLocale: jest.fn() }}>
+            <NextIntlClientProvider locale="en" messages={enMessages}>
+                <NuqsTestingAdapter searchParams={searchParams} onUrlUpdate={onUrlUpdate} hasMemory>
+                    <KycGateOnVerify gate={gate} onExit={jest.fn()} />
+                </NuqsTestingAdapter>
+            </NextIntlClientProvider>
+        </AppLocaleContext.Provider>
     )
     const view = render(ui(OFFERED))
     return { setGate: (gate: KycGate) => view.rerender(ui(gate)) }
@@ -88,8 +84,11 @@ test('a direct link opens no order and shows the gate', async () => {
 test('Back replaces the card in the history, so the browser does not return to it', async () => {
     show()
     fireEvent.click(await screen.findByTestId('kyc-gate-pay-by-card'))
+    // the address is written in batches, so the tap's own change is waited for
+    await waitFor(() => expect(onUrlUpdate).toHaveBeenCalledTimes(1))
     fireEvent.click(await screen.findByText('header back'))
     await waitFor(() => expect(onUrlUpdate).toHaveBeenCalledTimes(2))
+    expect(await screen.findByTestId('kyc-gate-pay-by-card')).toBeInTheDocument()
     expect(onUrlUpdate.mock.calls[0]![0]).toMatchObject({ queryString: '?gate=card', options: { history: 'push' } })
     expect(onUrlUpdate.mock.calls[1]![0]).toMatchObject({ options: { history: 'replace' } })
     expect(onUrlUpdate.mock.calls[1]![0].searchParams.has('gate')).toBe(false)
@@ -97,6 +96,7 @@ test('Back replaces the card in the history, so the browser does not return to i
 
 test('from an unavailable card, crypto closes the card and opens the drawer', async () => {
     mockOpen.mockResolvedValue(null)
+    mockRead.mockResolvedValue(null)
     show()
     fireEvent.click(await screen.findByTestId('kyc-gate-pay-by-card'))
     fireEvent.click(await screen.findByTestId('kyc-gate-card-use-crypto'))

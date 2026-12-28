@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import posthog from 'posthog-js'
 import { Button } from '@/components/0_Bruddle/Button'
@@ -14,9 +14,6 @@ import type { KycGate } from '@/features/paperwork-verification/kycGate'
 import { isAndroidNativeBridge, openExternalUrl } from '@/utils/capacitor'
 import { KycGateCardFrame } from './KycGateCardFrame'
 import { useKycGateCardOrder } from './useKycGateCardOrder'
-
-/** After this long in one wait, the screen offers support and Home. */
-const WAIT_SLOW_MS = 60_000
 
 /**
  * The gate's $10 by card: the provider's checkout page in a frame, and what became of the payment around it. Leaving
@@ -46,31 +43,28 @@ export function KycGateCardCheckout({
     const t = useTranslations('setupRedesign.kycGate.card')
     const tCommon = useTranslations('common')
     const { openSupportWithMessage } = useModalsContext()
-    const { view, retry } = useKycGateCardOrder({ chosen, onNoOrder: onBack, onArriving })
+    const { decision, page, retry, setFrame } = useKycGateCardOrder({ chosen, onNoOrder: onBack, onArriving })
+    const { screen, declined } = decision
     const [inBrowser] = useState(isAndroidNativeBridge)
     const amount = `${gate.requiredUsd} USD`
-    const [slow, setSlow] = useState(false)
-    const waitingFor = view.phase === 'arriving' || view.phase === 'processing' ? view.phase : null
-    useEffect(() => {
-        setSlow(false)
-        if (!waitingFor) return
-        const timer = setTimeout(() => setSlow(true), WAIT_SLOW_MS)
-        return () => clearTimeout(timer)
-    }, [waitingFor])
 
     const leave = () => {
-        if (view.phase === 'checkout') posthog.capture(ANALYTICS_EVENTS.KYC_GATE_CARD_STATE, { state: 'abandoned' })
+        if (screen === 'checkout') posthog.capture(ANALYTICS_EVENTS.KYC_GATE_CARD_STATE, { state: 'abandoned' })
         onBack()
     }
 
-    const cryptoInstead = (
-        <Button variant="primary" className="w-full" onClick={onUseCrypto} data-testid="kyc-gate-card-use-crypto">
+    // beside a reload of the page, crypto is the second choice; elsewhere it is the only one
+    const crypto = decision.offerCrypto && (
+        <Button
+            variant={decision.offerReload ? 'secondary' : 'primary'}
+            className="w-full"
+            onClick={onUseCrypto}
+            data-testid="kyc-gate-card-use-crypto"
+        >
             {t('useCrypto')}
         </Button>
     )
-
-    // a person who may have paid: support first, then Home. Never crypto, which would be a second payment
-    const supportOrHome = (
+    const support = decision.offerSupport && (
         <>
             <Button
                 variant="primary"
@@ -85,81 +79,67 @@ export function KycGateCardCheckout({
             </LinkButton>
         </>
     )
+    const inFrame = screen === 'checkout' && !inBrowser
 
     return (
         <div
             className="flex min-h-dvh flex-col gap-3 bg-background-page px-4 pt-4 pb-4"
             data-testid="kyc-gate-card"
-            data-state={view.phase}
+            data-state={screen}
         >
             <NavHeader title={t('cta')} onPrev={leave} />
-            {view.phase === 'opening' && <ProcessingScreen title={t('opening')} />}
-            {view.phase === 'processing' && (
+            {screen === 'opening' && <ProcessingScreen title={t('opening')} />}
+            {screen === 'processing' && (
                 <ProcessingScreen title={t('processingTitle')} description={t('processingBody')} />
             )}
-            {view.phase === 'arriving' && (
+            {screen === 'arriving' && (
                 <ProcessingScreen title={t('arrivingTitle')} description={t('arrivingBody', { amount })} />
             )}
-            {waitingFor && slow && (
-                <>
-                    <Callout priority="info">{t('slow')}</Callout>
-                    {supportOrHome}
-                </>
+            {(screen === 'processing' || screen === 'arriving') && support && (
+                <Callout priority="info">{t('slow')}</Callout>
             )}
-            {view.phase === 'unknown' && (
+            {screen === 'unknown' && <Callout priority="attention">{t('unknown')}</Callout>}
+            {screen === 'loadFailed' && <Callout priority="error">{t('loadFailed')}</Callout>}
+            {screen === 'unavailable' && <Callout priority="attention">{t('unavailable')}</Callout>}
+            {screen === 'failed' && <Callout priority="error">{t('failed')}</Callout>}
+            {screen === 'checkout' && page && (
                 <>
-                    <Callout priority="attention">{t('unknown')}</Callout>
-                    {supportOrHome}
-                </>
-            )}
-            {view.phase === 'loadFailed' && (
-                <>
-                    <Callout priority="error">{t('loadFailed')}</Callout>
-                    <Button variant="primary" className="w-full" onClick={retry}>
-                        {t('retry')}
-                    </Button>
-                </>
-            )}
-            {view.phase === 'unavailable' && (
-                <>
-                    <Callout priority="attention">{t('unavailable')}</Callout>
-                    {cryptoInstead}
-                </>
-            )}
-            {view.phase === 'failed' && (
-                <>
-                    <Callout priority="error">{t('failed')}</Callout>
-                    {cryptoInstead}
-                </>
-            )}
-            {view.phase === 'checkout' && (
-                <>
-                    {view.declined ? (
+                    {declined ? (
                         <Callout priority="error">{t('declined')}</Callout>
                     ) : (
                         <p className="text-body-s text-foreground-secondary">
-                            {t('terms', { amount, usdc: gate.requiredUsd, provider: view.provider })}
+                            {t('terms', { amount, usdc: gate.requiredUsd, provider: page.provider })}
                         </p>
                     )}
                     {inBrowser ? (
                         <Button
                             variant="primary"
                             className="w-full"
-                            onClick={() => void openExternalUrl(view.checkoutUrl)}
+                            onClick={() => void openExternalUrl(page.checkoutUrl)}
                             data-testid="kyc-gate-card-open"
                         >
                             {t('open')}
                         </Button>
                     ) : (
                         <KycGateCardFrame
-                            key={view.checkoutUrl}
-                            src={view.checkoutUrl}
-                            onUseCrypto={onUseCrypto}
-                            support={view.charging ? supportOrHome : null}
-                        />
+                            key={page.checkoutUrl}
+                            src={page.checkoutUrl}
+                            onState={setFrame}
+                            canReload={decision.offerReload}
+                        >
+                            {crypto}
+                            {support}
+                        </KycGateCardFrame>
                     )}
                 </>
             )}
+            {decision.offerRetry && (
+                <Button variant="primary" className="w-full" onClick={retry}>
+                    {t('retry')}
+                </Button>
+            )}
+            {!inFrame && crypto}
+            {!inFrame && support}
         </div>
     )
 }

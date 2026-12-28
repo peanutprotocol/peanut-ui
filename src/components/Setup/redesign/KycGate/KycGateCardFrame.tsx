@@ -5,31 +5,36 @@ import { useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import ProcessingScreen from '@/components/Global/ProcessingScreen'
+import type { FrameState } from './cardOrderDecision'
 
 /** After this long without the provider's page, the person gets a way on. */
 const FRAME_SLOW_MS = 20_000
 
 /**
- * The provider's checkout page, under a loader until it has loaded. `support` replaces the ways on while the card is
- * being charged: a reload would drop the bank's question, and crypto would be a second payment. One `src` per mount.
+ * The provider's checkout page, under a loader until it has loaded. It reports how the loading goes; what is offered
+ * when it takes long (`children`, and `canReload`) is decided in cardOrderDecision.ts. One `src` per mount.
  */
 export function KycGateCardFrame({
     src,
-    onUseCrypto,
-    support,
+    onState,
+    canReload,
+    children,
 }: {
     src: string
-    onUseCrypto: () => void
-    support: ReactNode | null
+    onState: (state: FrameState) => void
+    canReload: boolean
+    children?: ReactNode
 }) {
     const t = useTranslations('setupRedesign.kycGate.card')
     const [attempt, setAttempt] = useState(0)
-    const [state, setState] = useState<'loading' | 'slow' | 'loaded'>('loading')
+    const [state, setState] = useState<FrameState>('loading')
     useEffect(() => {
         const timer = setTimeout(() => setState((now) => (now === 'loading' ? 'slow' : now)), FRAME_SLOW_MS)
         return () => clearTimeout(timer)
     }, [attempt])
-    // set here and not in the effect: a page can load before the effect runs, and would then stay under the loader
+    useEffect(() => onState(state), [state, onState])
+    useEffect(() => () => onState('none'), [onState])
+    // set here and not in an effect: a page can load before the effect runs, and would then stay under the loader
     const reload = () => {
         setState('loading')
         setAttempt((n) => n + 1)
@@ -55,21 +60,13 @@ export function KycGateCardFrame({
                     data-testid="kyc-gate-card-loading"
                 >
                     <ProcessingScreen title={t('opening')} />
-                    {state === 'slow' && (
-                        <>
-                            <Callout priority="attention">{t('frameSlow')}</Callout>
-                            {support ?? (
-                                <>
-                                    <Button variant="primary" className="w-full" onClick={reload}>
-                                        {t('retry')}
-                                    </Button>
-                                    <Button variant="secondary" className="w-full" onClick={onUseCrypto}>
-                                        {t('useCrypto')}
-                                    </Button>
-                                </>
-                            )}
-                        </>
+                    {state === 'slow' && <Callout priority="attention">{t('frameSlow')}</Callout>}
+                    {canReload && (
+                        <Button variant="primary" className="w-full" onClick={reload}>
+                            {t('retry')}
+                        </Button>
                     )}
+                    {children}
                 </div>
             )}
         </div>

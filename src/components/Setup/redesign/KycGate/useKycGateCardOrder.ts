@@ -1,76 +1,85 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
-import { openCardOrder, readCardOrderProgress, type CardOrder, type CardOrderProgress } from '@/services/kyc-card-step'
+import { openCardOrder, readCardOrderProgress, type CardOrderProgress } from '@/services/kyc-card-step'
+import {
+    type CardDecision,
+    type CheckoutPage,
+    decide,
+    type FrameState,
+    hear,
+    type Heard,
+    NOTHING_HEARD,
+} from './cardOrderDecision'
 
 // the provider answers 360 reads a minute for all of Peanut together
-const PROGRESS_POLL_MS = 5_000
-/** How often the page is asked for again while there is none, or its quote is over; the API allows 10 a minute. */
-const REOPEN_EVERY_MS = 15_000
+const POLL_MS = 5_000
+/** The API allows 10 a minute. */
+const POST_MS = 15_000
+/** After this long on one screen, `decide` may offer support. */
+const LONG_MS = 60_000
 
-type CheckoutPage = { provider: string; checkoutUrl: string }
+type HeardFrom = { get: Heard; post: Heard; page: CheckoutPage | null }
+type Answer = {
+    from: 'get' | 'post'
+    asked: number
+    progress: CardOrderProgress | null | 'no-answer'
+    page?: CheckoutPage
+}
 
-/** What the card screen shows. One state at a time; `arriving` = paid, the money is on its way to the balance. */
-export type CardOrderView =
-    | { phase: 'opening' }
-    | { phase: 'loadFailed' }
-    | { phase: 'unavailable' }
-    /** `charging`: the card is being charged, and the bank may ask its own question in the page */
-    | ({ phase: 'checkout'; declined: boolean; charging: boolean } & CheckoutPage)
-    | { phase: 'processing' }
-    | { phase: 'arriving' }
-    | { phase: 'failed' }
-    | { phase: 'unknown' }
-
-/** The progress that needs the provider's page, and so the POST that returns it. The rest shows from the GET alone. */
-const NEEDS_PAGE: readonly CardOrderProgress[] = ['waiting', 'declined', 'expired', 'paying']
-
-/** The newest progress, except that an order that ended stays ended: an older read must not ask for a second payment. */
-function progressOf(order: CardOrder | null | undefined, latest: CardOrderProgress | null | undefined) {
-    if (order?.progress === 'delivered' || order?.progress === 'failed') return order.progress
-    return latest ?? order?.progress
+const listen = (before: HeardFrom, answer: Answer | 'retry'): HeardFrom => {
+    if (answer === 'retry')
+        return { ...before, get: { ...before.get, failed: false }, post: { ...before.post, failed: false } }
+    const { from, asked, progress, page } = answer
+    return { ...before, [from]: hear(before[from], asked, progress), page: page ?? before.page }
 }
 
 /**
- * Pure: what the API said decides the screen. `order` is the POST's answer (undefined before it, null = refused),
- * `latest` the last read (undefined before it, null = the order may not be paid), `page` the last page the API gave.
- * A payment that may be under way never ends in `unavailable`, which offers crypto and so a second payment.
+ * While `active`, runs `ask` now and then `everyMs` after the last answer: never two at once, because a new account
+ * read cancels a slow one. Hidden pages wait. The returned function asks without waiting for the turn.
  */
-export function cardOrderView(
-    order: CardOrder | null | undefined,
-    loadFailed: boolean,
-    latest: CardOrderProgress | null | undefined,
-    page: CheckoutPage | null
-): CardOrderView {
-    const progress = progressOf(order, latest)
-    if (progress === 'delivered') return { phase: 'arriving' }
-    if (progress === 'processing' || progress === 'failed' || progress === 'unknown') return { phase: progress }
-
-    const charging = progress === 'paying'
-    // the page stays while the card is charged and while a quote is renewed: the bank's question and a form half
-    // filled in must survive that
-    const checkout: CardOrderView | null = page
-        ? { phase: 'checkout', ...page, declined: progress === 'declined', charging }
-        : null
-    if (charging && checkout) return checkout
-    if (order === undefined && !loadFailed) return { phase: 'opening' }
-    if (charging) return { phase: 'processing' }
-    if (order === undefined) return { phase: 'loadFailed' }
-    if (order === null || latest === null) return { phase: 'unavailable' }
-    // without a page another request of this person is renewing the order, and the next try brings it
-    return checkout ?? { phase: 'opening' }
+function useRepeated(active: boolean, everyMs: number, ask: () => Promise<unknown>): () => void {
+    const latest = useRef(ask)
+    useEffect(() => {
+        latest.current = ask
+    })
+    const askedAt = useRef(-Infinity)
+    const asking = useRef(false)
+    const [turn, askNow] = useReducer((n: number) => n + 1, 0)
+    useEffect(() => {
+        if (!active) return
+        let timer: ReturnType<typeof setTimeout> | undefined
+        let live = true
+        const run = async () => {
+            if (!asking.current && !document.hidden) {
+                asking.current = true
+                askedAt.current = Date.now()
+                await latest.current().catch(() => null)
+                asking.current = false
+            }
+            if (live) timer = setTimeout(run, everyMs)
+        }
+        // switched off and on again within its time: the rest of that time is waited out
+        const wait = Math.max(0, askedAt.current + everyMs - Date.now())
+        if (wait) timer = setTimeout(run, wait)
+        else void run()
+        return () => {
+            live = false
+            clearTimeout(timer)
+        }
+    }, [active, everyMs, turn])
+    return useCallback(() => {
+        askedAt.current = -Infinity
+        askNow()
+    }, [])
 }
 
 /**
- * Follows the person's card order until it is final. `chosen` = they tapped Pay by card, which opens an order and
- * shares their email, wallet address and IP with the provider. Without it (a direct link, a reload) the order they
- * already have is looked up, and `onNoOrder` runs when there is none.
- *
- * Once the provider reports the delivery, `onArriving` runs until the parent unmounts the screen: only GET /users/me
- * says that the gate is open. Each run waits for the one before it, because a new read cancels a slow one.
+ * Asks the API about the person's card order and acts on what cardOrderDecision.ts makes of it. `chosen` = they
+ * tapped Pay by card. Only then may the POST open an order, which shares their email, wallet address and IP with the
+ * provider; without it, it runs only for an order that the read has found.
  */
 export function useKycGateCardOrder({
     chosen,
@@ -79,86 +88,57 @@ export function useKycGateCardOrder({
 }: {
     chosen: boolean
     onNoOrder: () => void
+    /** refreshes /users/me: only that opens the gate */
     onArriving: () => Promise<unknown>
-}): { view: CardOrderView; retry: () => void } {
-    const [pageNeeded, setPageNeeded] = useState(false)
-    const [page, setPage] = useState<CheckoutPage | null>(null)
-    // POST in a query on purpose: the API answers the same order to every call, so a repeat opens nothing new
-    const opened = useQuery({
-        queryKey: ['kyc-gate-card-order'],
-        queryFn: openCardOrder,
-        enabled: chosen || pageNeeded,
-        staleTime: Infinity,
-        gcTime: 0,
-        retry: false,
-    })
-    const order = opened.data
-    if (order?.checkoutUrl && order.checkoutUrl !== page?.checkoutUrl)
-        setPage({ provider: order.provider, checkoutUrl: order.checkoutUrl })
+}): { decision: CardDecision; page: CheckoutPage | null; retry: () => void; setFrame: (state: FrameState) => void } {
+    const [{ get, post, page }, tell] = useReducer(listen, { get: NOTHING_HEARD, post: NOTHING_HEARD, page: null })
+    const [frame, setFrame] = useState<FrameState>('none')
+    const [longScreen, setLongScreen] = useState<string | null>(null)
 
-    const isFollowed = (latest: CardOrderProgress | null | undefined) => {
-        const { phase } = cardOrderView(order, false, latest, page)
-        if (phase === 'opening') return !!order
-        return phase === 'checkout' || phase === 'processing' || phase === 'unknown'
-    }
-    const progress = useQuery({
-        queryKey: ['kyc-gate-card-order-progress'],
-        queryFn: readCardOrderProgress,
-        enabled: !chosen || order !== undefined,
-        gcTime: 0,
-        retry: false,
-        // a failed read keeps the last known progress and tries again
-        refetchInterval: (query) => (isFollowed(query.state.data) ? PROGRESS_POLL_MS : false),
+    const facts = { chosen, get, post, page, frame }
+    const { screen } = decide({ ...facts, long: false })
+    const decision = decide({ ...facts, long: longScreen === screen })
+
+    const questions = useRef(0)
+    const retryGet = useRepeated(decision.poll, POLL_MS, async () => {
+        const asked = ++questions.current
+        const progress = await readCardOrderProgress().catch(() => 'no-answer' as const)
+        tell({ from: 'get', asked, progress })
     })
-    const { data: latest, dataUpdatedAt: readAt } = progress
+    const retryPost = useRepeated(decision.post, POST_MS, async () => {
+        const asked = ++questions.current
+        const order = await openCardOrder().catch(() => 'no-answer' as const)
+        if (order === null || order === 'no-answer') return tell({ from: 'post', asked, progress: order })
+        const { provider, progress, checkoutUrl } = order
+        tell({ from: 'post', asked, progress, page: checkoutUrl ? { provider, checkoutUrl } : undefined })
+    })
+    useRepeated(decision.refreshAccount, POLL_MS, onArriving)
+
+    useEffect(() => {
+        const timer = setTimeout(() => setLongScreen(screen), LONG_MS)
+        return () => {
+            clearTimeout(timer)
+            setLongScreen(null)
+        }
+    }, [screen])
 
     const noOrder = useRef(onNoOrder)
-    const arriving = useRef(onArriving)
     useEffect(() => {
         noOrder.current = onNoOrder
-        arriving.current = onArriving
     })
-    const looking = !chosen && !pageNeeded
     useEffect(() => {
-        if (!looking || latest === undefined) return
-        if (latest === null) noOrder.current()
-        else if (NEEDS_PAGE.includes(latest)) setPageNeeded(true)
-    }, [looking, latest])
+        if (screen === 'noOrder') noOrder.current()
+    }, [screen])
 
-    const awaited = looking ? progress : opened
-    const view = cardOrderView(order, awaited.isError && !awaited.isFetching, latest, page)
-
-    // The API renews the same order, so the page keeps its address and what was typed. Every read may try again,
-    // since a renewal can fail or be under way in another tab.
-    const { refetch: reopen } = opened
-    const reopenedAt = useRef(0)
-    const current = progressOf(order, latest)
-    const reopens = !!order && !!current && (current === 'expired' || (!page && NEEDS_PAGE.includes(current)))
+    const state = decision.declined ? 'declined' : screen
     useEffect(() => {
-        if (!reopens || Date.now() - reopenedAt.current < REOPEN_EVERY_MS) return
-        reopenedAt.current = Date.now()
-        void reopen()
-    }, [reopens, readAt, reopen])
+        if (state !== 'opening' && state !== 'noOrder') posthog.capture(ANALYTICS_EVENTS.KYC_GATE_CARD_STATE, { state })
+    }, [state])
 
-    const shownPhase = view.phase === 'checkout' && view.declined ? 'declined' : view.phase
-    useEffect(() => {
-        if (shownPhase !== 'opening') posthog.capture(ANALYTICS_EVENTS.KYC_GATE_CARD_STATE, { state: shownPhase })
-    }, [shownPhase])
-
-    useEffect(() => {
-        if (view.phase !== 'arriving') return
-        let timer: ReturnType<typeof setTimeout> | undefined
-        let live = true
-        const refresh = async () => {
-            await arriving.current()
-            if (live) timer = setTimeout(refresh, PROGRESS_POLL_MS)
-        }
-        void refresh()
-        return () => {
-            live = false
-            clearTimeout(timer)
-        }
-    }, [view.phase])
-
-    return { view, retry: () => void awaited.refetch() }
+    const retry = () => {
+        tell('retry')
+        retryGet()
+        retryPost()
+    }
+    return { decision, page, retry, setFrame }
 }

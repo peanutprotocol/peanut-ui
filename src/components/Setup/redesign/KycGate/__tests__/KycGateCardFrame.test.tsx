@@ -17,7 +17,7 @@ test('a page that loads before the first effect does not stay under the loader',
     render(
         <NextIntlClientProvider locale="en" messages={enMessages}>
             <LoadsAtOnce>
-                <KycGateCardFrame src="about:blank" onUseCrypto={jest.fn()} support={null} />
+                <KycGateCardFrame src="about:blank" onState={jest.fn()} canReload={false} />
             </LoadsAtOnce>
         </NextIntlClientProvider>
     )

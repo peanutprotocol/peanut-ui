@@ -1,13 +1,11 @@
 /** @jest-environment jsdom */
 import React from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { NextIntlClientProvider } from 'next-intl'
 import posthog from 'posthog-js'
 import enMessages from '@/i18n/app/messages/en.json'
 import type { CardOrder, CardOrderProgress } from '@/services/kyc-card-step'
 import { KycGateCardCheckout } from '../KycGateCardCheckout'
-import { cardOrderView } from '../useKycGateCardOrder'
 
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
@@ -50,17 +48,14 @@ const handlers = {
 }
 
 function show(chosen = true) {
-    const client = new QueryClient()
     return render(
-        <QueryClientProvider client={client}>
-            <NextIntlClientProvider locale="en" messages={enMessages}>
-                <KycGateCardCheckout
-                    chosen={chosen}
-                    gate={{ required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0, cardOffered: true }}
-                    {...handlers}
-                />
-            </NextIntlClientProvider>
-        </QueryClientProvider>
+        <NextIntlClientProvider locale="en" messages={enMessages}>
+            <KycGateCardCheckout
+                chosen={chosen}
+                gate={{ required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0, cardOffered: true }}
+                {...handlers}
+            />
+        </NextIntlClientProvider>
     )
 }
 const phase = () => screen.getByTestId('kyc-gate-card').getAttribute('data-state')
@@ -75,38 +70,6 @@ beforeEach(() => {
     handlers.onArriving.mockResolvedValue(null)
 })
 afterEach(() => jest.useRealTimers())
-
-const PAGE = { provider: 'Crossmint', checkoutUrl: URL_ }
-const NO_PAGE: CardOrder = { provider: 'Crossmint', progress: 'expired' }
-test.each<[string, Parameters<typeof cardOrderView>, string]>([
-    ['nothing yet', [undefined, false, undefined, null], 'opening'],
-    ['the first call failed', [undefined, true, undefined, null], 'loadFailed'],
-    ['the API refused', [null, false, undefined, null], 'unavailable'],
-    ['the order lost its offer', [ORDER, false, null, PAGE], 'unavailable'],
-    ['open', [ORDER, false, undefined, PAGE], 'checkout'],
-    ['declined', [ORDER, false, 'declined', PAGE], 'checkout'],
-    ['the quote ran out', [ORDER, false, 'expired', PAGE], 'checkout'],
-    ['another tab renews it, and this one has its page', [NO_PAGE, false, 'expired', PAGE], 'checkout'],
-    ['another tab renews it, and this one has no page', [NO_PAGE, false, 'expired', null], 'opening'],
-    ['renewed elsewhere, the page is still to come', [NO_PAGE, false, 'waiting', null], 'opening'],
-    ['the bank may ask in the page', [ORDER, false, 'paying', PAGE], 'checkout'],
-    ['the bank asks while a renewal is refused', [null, false, 'paying', PAGE], 'checkout'],
-    ['charging with no page to show', [null, false, 'paying', null], 'processing'],
-    ['charging and the page could not be fetched', [undefined, true, 'paying', null], 'processing'],
-    ['paid', [ORDER, false, 'processing', PAGE], 'processing'],
-    ['reopened while paid, then declined', [{ ...ORDER, progress: 'processing' }, false, 'declined', PAGE], 'checkout'],
-    ['paid, and the offer is gone', [null, false, 'processing', null], 'processing'],
-    ['delivered, and the offer is gone', [null, false, 'delivered', null], 'arriving'],
-    [
-        'delivered during a renewal, with an old read',
-        [{ ...NO_PAGE, progress: 'delivered' }, false, 'expired', PAGE],
-        'arriving',
-    ],
-    ['ended without a word', [ORDER, false, 'unknown', PAGE], 'unknown'],
-    ['refunded', [ORDER, false, 'failed', PAGE], 'failed'],
-])('view: %s', (_name, args, expected) => {
-    expect(cardOrderView(...args).phase).toBe(expected)
-})
 
 test('shows the checkout and what is charged, then follows the payment until the gate can open', async () => {
     show()
@@ -154,7 +117,14 @@ test('leaving before paying goes back and is counted as abandoned', async () => 
 })
 
 test.each([
-    ['refused', () => mockOpen.mockResolvedValue(null), 'unavailable'],
+    [
+        'refused',
+        () => {
+            mockOpen.mockResolvedValue(null)
+            mockRead.mockResolvedValue(null)
+        },
+        'unavailable',
+    ],
     ['refunded', () => mockRead.mockResolvedValue('failed'), 'failed'],
 ])('%s: crypto is the way on', async (_name, arrange, expected) => {
     arrange()
@@ -183,8 +153,8 @@ test('the same page stays through a bank question and an expired quote', async (
     show()
     const frame = await screen.findByTestId('kyc-gate-card-frame')
     mockRead.mockResolvedValue('expired')
-    await tick()
-    await tick()
+    // the API takes 10 calls a minute, so a renewal waits for 15 seconds after the last one
+    await tick(16_000)
     expect(mockOpen).toHaveBeenCalledTimes(2)
     mockRead.mockResolvedValue('paying')
     await tick()
@@ -196,7 +166,7 @@ test('an expired quote that cannot be renewed ends in crypto', async () => {
     await screen.findByTestId('kyc-gate-card-frame')
     mockOpen.mockResolvedValue(null)
     mockRead.mockResolvedValue('expired')
-    await tick()
+    await tick(16_000)
     await waitFor(() => expect(phase()).toBe('unavailable'))
 })
 
@@ -233,7 +203,7 @@ test('a renewal that failed is tried again while the quote stays expired', async
     const frame = await screen.findByTestId('kyc-gate-card-frame')
     mockOpen.mockRejectedValueOnce(new Error('503'))
     mockRead.mockResolvedValue('expired')
-    await tick()
+    await tick(16_000)
     await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(2))
     await tick(20_000)
     await waitFor(() => expect(mockOpen).toHaveBeenCalledTimes(3))
@@ -327,4 +297,37 @@ test('while the card is charged, a page that does not load offers support, never
     expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
     expect(screen.queryByText('Try again')).not.toBeInTheDocument()
     expect(screen.getByTestId('kyc-gate-card-frame')).toBe(frame)
+})
+
+test('a charge is followed to its end though the page could not be fetched', async () => {
+    mockOpen.mockRejectedValue(new Error('503'))
+    mockRead.mockResolvedValue('paying')
+    show(false)
+    await waitFor(() => expect(mockOpen).toHaveBeenCalled())
+    await tick()
+    expect(phase()).toBe('processing')
+    expect(screen.queryByTestId('kyc-gate-card-use-crypto')).not.toBeInTheDocument()
+    mockRead.mockResolvedValue('delivered')
+    await tick()
+    await waitFor(() => expect(phase()).toBe('arriving'))
+})
+
+test('a charge that the newer answer reported is not hidden by an older read when later reads fail', async () => {
+    // read: waiting. Then the payment starts in another tab, and the page comes back with `paying`
+    mockRead.mockResolvedValueOnce('waiting').mockRejectedValue(new Error('offline'))
+    mockOpen.mockResolvedValue({ ...ORDER, progress: 'paying' })
+    show(false)
+    await screen.findByTestId('kyc-gate-card-frame')
+    await tick(21_000)
+    expect(screen.getByTestId('kyc-gate-card-support')).toBeInTheDocument()
+    expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
+    expect(screen.queryByText('Try again')).not.toBeInTheDocument()
+})
+
+test('a refused tap asks whether a payment runs before it offers crypto', async () => {
+    mockOpen.mockResolvedValue(null)
+    mockRead.mockResolvedValue('processing')
+    show()
+    await waitFor(() => expect(phase()).toBe('processing'))
+    expect(screen.queryByTestId('kyc-gate-card-use-crypto')).not.toBeInTheDocument()
 })
