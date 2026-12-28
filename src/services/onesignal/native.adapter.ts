@@ -211,12 +211,9 @@ export const nativeOneSignalAdapter: OneSignalAdapter = {
         return nativePermission()
     },
 
-    async isOptedIn() {
-        try {
-            return await OneSignal.User.pushSubscription.getOptedInAsync()
-        } catch {
-            return false
-        }
+    // a failed read rejects: answered as false it would read as "not subscribed", and Home would ask
+    isOptedIn() {
+        return OneSignal.User.pushSubscription.getOptedInAsync()
     },
 
     onPermissionChange(listener) {

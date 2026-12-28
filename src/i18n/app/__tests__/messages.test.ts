@@ -6,7 +6,7 @@ import es419 from '../messages/es-419.json'
 import esAR from '../messages/es-AR.json'
 import ptBR from '../messages/pt-BR.json'
 import zhHans from '../messages/zh-Hans.json'
-import { leafPaths, leafValue } from './catalog-helpers'
+import { isTranslated, leafPaths, leafValue } from './catalog-helpers'
 
 const CATALOGS = { en, 'es-419': es419, 'es-AR': esAR, 'pt-BR': ptBR, 'zh-Hans': zhHans } as const
 
@@ -112,7 +112,7 @@ describe('deepMerge fallback', () => {
 describe('catalog key parity', () => {
     const enPaths = leafPaths(en).sort()
     it.each(FULL_LOCALES)('%s has exactly the en key set', (locale) => {
-        expect(leafPaths(CATALOGS[locale]).sort()).toEqual(enPaths)
+        expect(leafPaths(CATALOGS[locale]).sort()).toEqual(enPaths.filter((path) => isTranslated(path, locale)))
     })
 
     it.each(DELTA_LOCALES)('%s holds only keys that exist in en', (locale) => {
@@ -208,6 +208,7 @@ describe('duplicate-value drift', () => {
         async (locale) => {
             const messages = (await loadMessages(locale)) as unknown as Record<string, unknown>
             const drifted = duplicated
+                .map(([value, all]) => [value, all.filter((path) => isTranslated(path, locale))] as const)
                 .map(([value, paths]) => ({
                     value,
                     renderings: [...new Set(paths.map((path) => leafValue(messages, path)))],

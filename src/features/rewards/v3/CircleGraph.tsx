@@ -28,7 +28,7 @@ const SQUARE: CircleBounds = { x: 0, y: 0, width: 100, height: 100 }
 
 /**
  * "Your circle" in Konrad's style (TASK-25297): the user in the centre, each friend as their avatar with the
- * progress ring and the active dot (dormant friends faded), and a blank circle per person a friend invited.
+ * progress ring (dormant friends faded), and a blank circle per person a friend invited.
  * plain grey lines, no arrows, no names: the friend sheet names a tapped friend. a data graph, not art:
  * the avatars are the DS UserAvatar and the lines join them
  */
@@ -90,7 +90,6 @@ export function CircleGraph({ friends, me, showMoney, offerStopped, onSelect, cl
                         <FriendProgressAvatar
                             person={personFrom({ username: friend.handle, avatarKey: friend.avatarKey })}
                             progress={friendRingProgress(friend, showMoney, offerStopped)}
-                            activeLabel={friend.status === 'ACTIVE' ? t('statusActive') : null}
                         />
                     </span>
                 </button>

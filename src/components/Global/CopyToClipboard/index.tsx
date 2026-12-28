@@ -2,7 +2,7 @@ import React, { useState, forwardRef, useImperativeHandle, useCallback } from 'r
 import { useTranslations } from 'next-intl'
 import { twMerge } from '@/utils/tw'
 import { Icon } from '../Icons/Icon'
-import { Button, type ButtonSize } from '@/components/0_Bruddle/Button'
+import { Button, type ButtonSize, type ButtonVariant } from '@/components/0_Bruddle/Button'
 import { useToast } from '@/components/0_Bruddle/Toast'
 import { copyTextToClipboard } from '@/utils/clipboard.utils'
 
@@ -17,6 +17,7 @@ interface Props {
     iconSize?: '2' | '3' | '4' | '5' | '6' | '8'
     type?: 'button' | 'icon'
     buttonSize?: ButtonSize
+    buttonVariant?: ButtonVariant
     onCopy?: () => void
     /** icon mode only: render a plain glyph with no button semantics — for
      *  hosts that are themselves the copy button (nesting <button> is invalid
@@ -36,6 +37,7 @@ const CopyToClipboard = forwardRef<CopyToClipboardRef, Props>(
             iconSize = '6',
             type = 'icon',
             buttonSize,
+            buttonVariant = 'secondary',
             onCopy,
             interactive = true,
             label,
@@ -83,7 +85,7 @@ const CopyToClipboard = forwardRef<CopyToClipboardRef, Props>(
                     className={className}
                     onClick={handleCopy}
                     icon={copied ? 'check' : 'copy'}
-                    variant="secondary"
+                    variant={buttonVariant}
                 >
                     {label === undefined ? (
                         <p className="text-body-s">{t('copyToClipboard.copyCode')}</p>

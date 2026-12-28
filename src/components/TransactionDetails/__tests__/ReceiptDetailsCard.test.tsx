@@ -104,6 +104,19 @@ describe("ReceiptDetailsCard — deposit into the user's bank details", () => {
         expect(screen.queryByText('Estimate conversion')).not.toBeInTheDocument()
     })
 
+    // TASK-25496: the later deposit's receipt states this money, at that deposit's rate
+    it('states no conversion for a small deposit added to the next one', () => {
+        const added = vaDeposit(
+            { amount: 0.47, currency: { code: 'EUR', amount: '0.40' } },
+            { depositKind: 'added_to_next_deposit', receipt: undefined }
+        )
+        renderWithIntl(<Card transaction={added} />)
+        expect(screen.getByText('Completed')).toBeInTheDocument()
+        expect(screen.queryByText('Converted')).not.toBeInTheDocument()
+        expect(screen.queryByText('Estimate conversion')).not.toBeInTheDocument()
+        expect(screen.queryByText(/USD/)).not.toBeInTheDocument()
+    })
+
     // a completed Pix deposit: R$10 in, 1.76 USDC out, the rate in reais per dollar
     it('keeps a completed Pix deposit as converted, with its rate line', () => {
         const pix = vaDeposit(

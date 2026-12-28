@@ -24,7 +24,7 @@ import { useCallback, useContext, useEffect, useMemo } from 'react'
 import { useTranslations } from 'next-intl'
 import { formatUnits, parseUnits, type Address, type Hash } from 'viem'
 import { Button } from '@/components/0_Bruddle/Button'
-import BaseInput from '@/components/0_Bruddle/BaseInput'
+import NoteInput from '@/components/Global/NoteInput'
 import AmountInput from '../../../Global/AmountInput'
 import { usePendingTransactions } from '@/hooks/wallet/usePendingTransactions'
 import posthog from 'posthog-js'
@@ -399,11 +399,10 @@ const LinkSendInitialView = () => {
                 />
             </Field>
 
-            <BaseInput
+            <NoteInput
                 placeholder={tCommon('comment')}
                 value={attachmentOptions.message}
-                maxLength={140}
-                onChange={(e) => setAttachmentOptions({ ...attachmentOptions, message: e.target.value })}
+                onChange={(message) => setAttachmentOptions({ ...attachmentOptions, message })}
             />
 
             {isBelowFiatClaimMinimum && (

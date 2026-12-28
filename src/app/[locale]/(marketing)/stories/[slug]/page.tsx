@@ -43,6 +43,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
             description: mdxContent.frontmatter.description,
             canonical: `/${contentLocale}/stories/${slug}`,
             dynamicOg: true,
+            // story titles open with the person: "Lynn Pham: Familiar QR payments…"
+            card: {
+                kicker: mdxContent.frontmatter.og_kicker,
+                entity: mdxContent.frontmatter.title.split(':')[0],
+            },
         }),
         alternates: {
             canonical: `/${contentLocale}/stories/${slug}`,

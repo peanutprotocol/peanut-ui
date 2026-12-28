@@ -53,16 +53,33 @@ const renderCop = () => {
 const lastSides = () => handleAmountInputChange.mock.lastCall?.[0]
 const swap = () => fireEvent.click(screen.getByRole('button', { name: /switch currency/i }))
 
+// Jest runs on Node, which says COP has no decimals. Chromium and WebKit say 2,
+// so the tests answer as a browser does.
+const resolvedOptions = Intl.NumberFormat.prototype.resolvedOptions
+beforeAll(() => {
+    jest.spyOn(Intl.NumberFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.NumberFormat) {
+        const options = resolvedOptions.call(this)
+        return options.currency === 'COP' ? { ...options, maximumFractionDigits: 2 } : options
+    })
+})
+afterAll(() => jest.restoreAllMocks())
+
 beforeEach(() => jest.clearAllMocks())
 
 describe('CreateRequestLinkView — a currency with no minor unit', () => {
-    it('drops the decimals a requester types in pesos', () => {
+    it('drops the decimals a requester pastes in pesos', () => {
         const field = renderCop()
         // a peso field reads the Colombian way: the dot groups, the comma marks decimals
         fireEvent.change(field, { target: { value: '50000,50' } })
+        expect(lastSides().primary).toBe('50000')
 
+        fireEvent.blur(field)
         expect(field.value).toBe('50.000')
         expect(lastSides().primary).toBe('50000')
+    })
+
+    it('invites whole pesos in an empty field', () => {
+        expect(renderCop().placeholder).toBe('0')
     })
 
     it('shows and sends whole pesos after the dollar toggle', () => {

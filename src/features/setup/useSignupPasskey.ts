@@ -601,7 +601,7 @@ export function useSignupPasskey(username: string) {
         },
         signUpInBrowser: async () => {
             try {
-                await openExternalUrl(keepWebSignupUrl())
+                await openExternalUrl(keepWebSignupUrl(context.inviteSelection))
                 // The browser has its own hold token, so this app's hold would refuse the person their own username.
                 // The screen stays until the hold is gone: its browser button is how they retry a failed release.
                 if (await handOffUsernameReservation()) setProviderUnsupportedPlatform(null)

@@ -9,6 +9,8 @@ import {
 } from '../signup-draft'
 import { __resetSignupSavesForTests, flushPendingSignupAnswers } from '../saveSignupAnswers'
 import { getUsernameHoldToken } from '../username-reservation'
+import { settlePendingInviteAttribution } from '@/services/pending-invite-attribution'
+import { clearInvite, readInviteCode } from '@/utils/invite-stash'
 
 let mockNative = false
 const mockPreferences = new Map<string, string>()
@@ -30,6 +32,11 @@ jest.mock('@capacitor/preferences', () => ({
         },
     },
 }))
+const mockAcceptInvite = jest.fn()
+jest.mock('@/services/invites', () => ({
+    invitesApi: { acceptInvite: (...args: unknown[]) => mockAcceptInvite(...args) },
+}))
+jest.mock('@/services/invite-acquisition', () => ({ settleAcceptedInviteAcquisition: () => ({ pending: [] }) }))
 jest.mock('@/app/actions/users', () => ({ updateUserById: (...args: unknown[]) => mockUpdate(...args) }))
 
 const KEY = 'peanut:signupDraft:v2'
@@ -225,4 +232,58 @@ it('removes a legacy local copy while preserving the current session draft', asy
     expect(localStorage.getItem(KEY)).toBeNull()
     await discardSignupDraft()
     expect(sessionStorage.getItem(KEY)).toBeNull()
+})
+
+describe('the saved inviter, when no invite link left a stash (TASK-25789)', () => {
+    const saveInviter = (inviteSelection: unknown) =>
+        saveSignupDraft({
+            ...snapshot(),
+            answers: { ...snapshot().answers, inviteSelection: inviteSelection as string },
+        })
+
+    beforeEach(() => {
+        clearInvite()
+        mockAcceptInvite.mockReset().mockResolvedValue({
+            success: true,
+            attributionResolved: true,
+            onboardingResolved: true,
+            claims: [],
+        })
+    })
+
+    it.each([
+        ['alice', 'alice'],
+        ['john.doe', 'john.doe'],
+        ['ana-b', 'ana-b'],
+        ['abcdinvitesyou', 'abcdinvitesyou'],
+        ['alice invites you', 'aliceinvitesyou'],
+    ])('"%s" survives the draft and is credited as "%s"', async (typed, credited) => {
+        saveInviter(typed)
+        expect((await restoreSignupDraft())?.answers.inviteSelection).toBe(credited)
+        await bindSignupDraft(`user-${credited}`)
+        await settlePendingInviteAttribution(`user-${credited}`, 'registration')
+        expect(mockAcceptInvite.mock.calls).toEqual([[credited, 'DIRECT']])
+    })
+
+    it.each([
+        ['an email', 'alice@example.com'],
+        ['a phone', '+5511999999999'],
+        ['a url', 'https://peanut.me/alice'],
+        ['markup', '<b>alice</b>'],
+        ['an oversized value', 'a'.repeat(65)],
+        ['a non-string', { code: 'alice' }],
+        ['nothing', ''],
+    ])('%s is dropped, and nobody is credited', async (_case, stored) => {
+        saveInviter(stored)
+        expect(readSignupDraft()?.answers.inviteSelection).toBe('')
+        await bindSignupDraft('user-junk')
+        await settlePendingInviteAttribution('user-junk', 'registration')
+        expect(readInviteCode()).toBe('')
+        expect(mockAcceptInvite).not.toHaveBeenCalled()
+    })
+
+    it.each(['john.doe', 'abcdinvitesyou', 'abc', '1alice'])('the own username still refuses "%s"', (username) => {
+        saveSignupDraft({ ...snapshot(), answers: { ...snapshot().answers, username } })
+        expect(readSignupDraft()?.answers).toMatchObject({ username: '', inviteSelection: 'alice' })
+    })
 })

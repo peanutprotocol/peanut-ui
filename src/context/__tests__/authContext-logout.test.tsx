@@ -104,6 +104,7 @@ import { AuthProvider, useAuth } from '../authContext'
 import posthog from 'posthog-js'
 import { clearRedirectUrl, endIntentionalLogout, getRedirectUrl, saveRedirectUrl } from '@/utils/general.utils'
 import { clearSessionHeld, hasHeldSession, markSessionHeld } from '@/utils/session-presence'
+import { leaveSplitPayee, peekSplitPayee } from '@/components/TransactionDetails/splitBillPayee'
 import { purgeCaches } from '@/utils/cache.utils'
 import { clearAuthToken } from '@/utils/auth-token'
 import { isReturningDevice } from '@/utils/returning-device'
@@ -322,6 +323,19 @@ describe('logoutUser', () => {
 
         expect(sessionStorage.getItem('pix-withdraw-draft:u1')).toBeNull()
         expect(sessionStorage.getItem('pix-send-draft:u1')).toBeNull()
+    })
+
+    it('forgets the payee of a bill split that never opened', async () => {
+        const id = leaveSplitPayee('u1', 'Jane Doe')
+        expect(peekSplitPayee('u1', id)).toBe('Jane Doe')
+        stubLocation()
+        const { result } = renderHook(() => useAuth(), { wrapper })
+
+        await act(async () => {
+            await result.current.logoutUser()
+        })
+
+        expect(peekSplitPayee('u1', id)).toBeNull()
     })
 
     it('forgets the analytics identity fingerprint, so the next user starts clean', async () => {
