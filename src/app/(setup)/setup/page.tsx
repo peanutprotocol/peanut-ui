@@ -144,7 +144,7 @@ function SetupPageContent() {
         resetSetupFlow,
     } = useSetupFlowContext()
     const { step, direction, handleBack, setScreenId, isLoading: flowLoading } = useSetupFlow()
-    const { user, isFetchingUser, isUserConfirmed, userFetchError, fetchUser } = useAuth()
+    const { user, isFetchingUser, isUserLive, userFetchError, fetchUser } = useAuth()
     const router = useRouter()
     const signedInUserId = user?.user?.userId
     // The entry effect must run once per steps-identity, never per step change:
@@ -607,8 +607,9 @@ function SetupPageContent() {
      * separately so repeated invites cannot strand the loader.
      */
     useEffect(() => {
-        // a profile saved on the device may be out of date: the one-time check waits for /users/me
-        if (isFetchingUser || (user && !isUserConfirmed) || profileFetchFailed || !draftReady) return
+        // a profile saved on the device may be out of date: the one-time check waits for a successful
+        // /users/me. a failed first read keeps it waiting; the initialization timeout offers a retry.
+        if (isFetchingUser || (user && !isUserLive) || profileFetchFailed || !draftReady) return
         const isInitialSessionCheck = !sessionChecked
         const isNewSetupDeepLink =
             !isInitialSessionCheck &&
@@ -759,7 +760,7 @@ function SetupPageContent() {
     }, [
         sessionChecked,
         isFetchingUser,
-        isUserConfirmed,
+        isUserLive,
         profileFetchFailed,
         user,
         router,

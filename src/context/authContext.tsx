@@ -65,7 +65,7 @@ import { flushPendingSignupAnswers } from '@/features/setup/saveSignupAnswers'
 import { discardSignupDraft } from '@/features/setup/signup-draft'
 import { settlePendingInviteAttribution } from '@/services/pending-invite-attribution'
 import { clearAccountQueries } from '@/utils/account-query-cache'
-import { clearPersistedQueries } from '@/config/queryPersistence'
+import { clearPersistedQueries, isLiveProfileRead } from '@/config/queryPersistence'
 import { flushLedgerSync } from '@/features/attention/ledgerSync'
 
 interface AuthContextType {
@@ -103,6 +103,11 @@ interface AuthContextType {
      * profile saved on the device (queryPersistence), up to 24 h old.
      */
     isUserConfirmed: boolean
+    /**
+     * `/users/me` has answered successfully since the app opened. Unlike `isUserConfirmed`, a failed
+     * read does not set it. Routing decisions that act on the profile wait for it.
+     */
+    isUserLive: boolean
     userFetchError: Error | null
     logoutUser: (options?: { skipBackendCall?: boolean; allDevices?: boolean }) => Promise<void>
     isLoggingOut: boolean
@@ -133,9 +138,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         data: user,
         isLoading: isFetchingUser,
         isFetchedAfterMount: isUserConfirmed,
+        dataUpdatedAt: userUpdatedAt,
         refetch: fetchUser,
         error: userFetchError,
     } = useUserQuery(!appLocked)
+    const isUserLive = isLiveProfileRead(userUpdatedAt)
 
     const geoUserId = user?.user?.userId
     useEffect(() => {
@@ -605,6 +612,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 addAccount,
                 isFetchingUser,
                 isUserConfirmed,
+                isUserLive,
                 userFetchError: userFetchError ?? null,
                 logoutUser,
                 isLoggingOut,

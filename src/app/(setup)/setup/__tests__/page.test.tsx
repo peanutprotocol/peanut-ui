@@ -69,7 +69,7 @@ const WALLET = [{ type: 'peanut-wallet' }]
 const mockAuth = {
     user: undefined as MockAuthUser | undefined,
     isFetchingUser: false,
-    isUserConfirmed: true,
+    isUserLive: true,
     userFetchError: null as Error | null,
     logoutUser: jest.fn(),
     isLoggingOut: false,
@@ -237,7 +237,7 @@ beforeEach(() => {
     mockStore.steps = [landing]
     mockFlow.step = landing
     mockAuth.isFetchingUser = false
-    mockAuth.isUserConfirmed = true
+    mockAuth.isUserLive = true
     mockAuth.userFetchError = null
     mockAuth.user = undefined
     mockAuth.fetchUser.mockResolvedValue(undefined)
@@ -529,13 +529,30 @@ it('suppresses timeout recovery when a completed session starts leaving for home
 
 // a profile saved on the device before signup was finished on another device
 it('runs the session check on the live profile, not the saved one', async () => {
-    mockAuth.isUserConfirmed = false
+    mockAuth.isUserLive = false
     mockAuth.user = { user: { userId: 'u1', username: 'peanutter', hasAppAccess: true } }
     const view = renderWithIntl(<SetupPage />)
     await advance(0)
     expect(mockRouter.replace).not.toHaveBeenCalled()
 
-    mockAuth.isUserConfirmed = true
+    mockAuth.isUserLive = true
+    mockAuth.user = { user: { userId: 'u1', username: 'peanutter', hasAppAccess: true }, accounts: WALLET }
+    await act(async () => {
+        view.rerender(<SetupPage />)
+    })
+    expect(mockRouter.replace).toHaveBeenCalledWith('/home')
+})
+
+it('keeps waiting on a saved profile when the first refresh failed, then routes on the live one', async () => {
+    mockAuth.isUserLive = false
+    mockAuth.userFetchError = new Error('503')
+    mockAuth.user = { user: { userId: 'u1', username: 'peanutter', hasAppAccess: true } }
+    const view = renderWithIntl(<SetupPage />)
+    await advance(0)
+    expect(mockRouter.replace).not.toHaveBeenCalled()
+
+    mockAuth.isUserLive = true
+    mockAuth.userFetchError = null
     mockAuth.user = { user: { userId: 'u1', username: 'peanutter', hasAppAccess: true }, accounts: WALLET }
     await act(async () => {
         view.rerender(<SetupPage />)

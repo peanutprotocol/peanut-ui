@@ -21,7 +21,7 @@
 import Cookies from 'js-cookie'
 import { isCapacitor } from './capacitor'
 import { tokenUserId } from './token-user-id'
-import { clearPersistedQueries } from '@/config/queryPersistence'
+import { clearPersistedQueries, registerNativeTokenReader } from '@/config/queryPersistence'
 import { PEANUT_API_URL } from '@/constants/general.consts'
 import { OPEN_GATED } from '@/constants/app-lock.consts'
 import { getLockState, setLockState } from './app-lock-state'
@@ -55,6 +55,8 @@ export type SessionMode = 'guarded' | 'plain' | 'none'
 export type UnlockResult = 'unlocked' | 'cancelled' | 'session-gone' | 'downgraded'
 
 let nativeToken: string | null = null
+// the device cache saves the profile only while this token names its account
+registerNativeTokenReader(() => nativeToken)
 let hydration: Promise<void> | null = null
 let sessionMode: Promise<SessionMode> | null = null
 // bumped on every clearAuthToken; lets in-flight requests detect that the

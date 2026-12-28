@@ -1,8 +1,10 @@
 import { QueryClient } from '@tanstack/react-query'
 import {
     clearPersistedQueries,
+    isLiveProfileRead,
     isPersistedQueryKey,
     PERSISTED_QUERY_MAX_AGE_MS,
+    registerNativeTokenReader,
     setupQueryPersistence,
 } from '@/config/queryPersistence'
 import { TRANSACTIONS, USER } from '@/constants/query.consts'
@@ -12,7 +14,12 @@ const STORAGE_KEY = 'peanut-query-cache'
 const HOME_HISTORY_KEY = [TRANSACTIONS, 'latest', { limit: 5, targetUsername: undefined }]
 const BALANCE_KEY = ['balance', '0xabc']
 const RAIN_KEY = ['rain-card-overview']
-const profile = { user: { userId: 'u1', username: 'alice' } }
+let mockNative = false
+jest.mock('@/utils/capacitor', () => ({ isCapacitor: () => mockNative }))
+
+// the smallest profile that passes the /users/me shape check
+const profileOf = (userId: string, username: string) => ({ user: { userId, username }, accounts: [], rails: [] })
+const profile = profileOf('u1', 'alice')
 const history = {
     hasMore: false,
     entries: [
@@ -37,8 +44,8 @@ const saveFrom = (fill: (client: QueryClient) => unknown) => {
 }
 
 // a session token whose userId claim names the account
-const setSessionCookie = (userId = 'u1') =>
-    (document.cookie = `jwt-token=h.${btoa(JSON.stringify({ userId }))}.s; path=/`)
+const tokenFor = (userId: string) => `h.${btoa(JSON.stringify({ userId }))}.s`
+const setSessionCookie = (userId = 'u1') => (document.cookie = `jwt-token=${tokenFor(userId)}; path=/`)
 const removeSessionCookie = () => (document.cookie = 'jwt-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT')
 
 beforeEach(() => {
@@ -49,6 +56,7 @@ beforeEach(() => {
 afterEach(() => {
     jest.useRealTimers()
     removeSessionCookie()
+    mockNative = false
 })
 
 describe('isPersistedQueryKey', () => {
@@ -104,7 +112,7 @@ describe('saving', () => {
         const tabA = saveFrom((c) => c.setQueryData([USER], profile))
         // tab B signs out of A and in as B
         setSessionCookie('u2')
-        saveFrom((c) => c.setQueryData([USER], { user: { userId: 'u2', username: 'bob' } }))
+        saveFrom((c) => c.setQueryData([USER], profileOf('u2', 'bob')))
         tabA.setQueryData([USER], { ...profile, streak: 1 })
         jest.advanceTimersByTime(1500)
         expect(stored().clientState.queries[0].state.data.user.userId).toBe('u2')
@@ -214,6 +222,23 @@ describe('restoring', () => {
         expect(stored()).toBeNull()
     })
 
+    it('drops a saved profile without the lists every screen reads', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        const tampered = stored()
+        delete tampered.clientState.queries[0].state.data.accounts
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tampered))
+
+        expect(restore().getQueryData([USER])).toBeUndefined()
+        expect(stored()).toBeNull()
+    })
+
+    it('tells the restored profile apart from a later live read', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        const restoredAt = restore().getQueryState([USER])!.dataUpdatedAt
+        expect(isLiveProfileRead(restoredAt)).toBe(false)
+        expect(isLiveProfileRead(restoredAt + 1)).toBe(true)
+    })
+
     it('drops data a different build saved', () => {
         saveFrom((client) => client.setQueryData([USER], profile))
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored(), buster: 'older-build' }))
@@ -238,6 +263,40 @@ describe('clearing', () => {
         clearPersistedQueries()
         jest.advanceTimersByTime(1500)
         expect(storedKeys()).toEqual([])
+        const next = new QueryClient()
+        setupQueryPersistence(next)
+        expect(next.getQueryData([USER])).toBeUndefined()
+    })
+})
+
+describe('native', () => {
+    let nativeToken: string | null
+    beforeEach(() => {
+        mockNative = true
+        removeSessionCookie()
+        nativeToken = tokenFor('u1')
+        registerNativeTokenReader(() => nativeToken)
+    })
+
+    it('restores on a cold start, before the token is read', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        nativeToken = null
+        const client = new QueryClient()
+        setupQueryPersistence(client)
+        expect(client.getQueryData([USER])).toEqual(profile)
+    })
+
+    it('does not save the profile again once the token is cleared', () => {
+        const client = saveFrom((c) => c.setQueryData([USER], profile))
+        client.setQueryData([USER], { ...profile, streak: 1 }) // a write queued before the clear
+        // what clearAuthToken does, without client.clear() (the add-account 401 path)
+        nativeToken = null
+        clearPersistedQueries()
+        jest.advanceTimersByTime(1500)
+        client.setQueryData(['unrelated'], 1)
+        jest.advanceTimersByTime(1500)
+        expect(stored()).toBeNull()
+
         const next = new QueryClient()
         setupQueryPersistence(next)
         expect(next.getQueryData([USER])).toBeUndefined()

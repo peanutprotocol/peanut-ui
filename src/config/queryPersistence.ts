@@ -5,6 +5,7 @@ import Cookies from 'js-cookie'
 import { TRANSACTIONS, USER } from '@/constants/query.consts'
 import type { HistoryResponse } from '@/hooks/useTransactionHistory'
 import { isCapacitor } from '@/utils/capacitor'
+import { parseUserProfile } from '@/services/user-profile'
 import { isDemoMode } from '@/utils/demo'
 import { isRecord } from '@/utils/is-record'
 import { resilientWebStorage } from '@/utils/safe-storage'
@@ -35,19 +36,43 @@ export function isPersistedQueryKey(key: readonly unknown[]): boolean {
 const shouldPersistQuery = (query: Query) =>
     query.state.status === 'success' && query.state.data != null && isPersistedQueryKey(query.queryKey) && !isDemoMode()
 
-// the saved history has no owner of its own: it is saved and restored only together with the profile
-const savedOwner = (client: PersistedClient): string | null => {
-    const data = client.clientState.queries.find((query) => isProfileKey(query.queryKey))?.state.data
-    return isRecord(data) && isRecord(data.user) && typeof data.user.userId === 'string' ? data.user.userId : null
+// native keeps its token in memory in auth-token.ts, which registers this reader:
+// importing auth-token here would close an import cycle
+let readNativeToken: () => string | null = () => null
+export function registerNativeTokenReader(read: () => string | null): void {
+    readNativeToken = read
 }
 
-// on web every tab shares this storage key and the session cookie (set in auth-token.ts),
-// so a tab that still holds another account's cache, or missed a logout, must neither
-// write nor be restored. native has one webview, and an account switch there clears the
-// saved data (clearAccountQueries). auth-token.ts is not imported: its imports lead back here.
-const isSessionOwner = (client: PersistedClient): boolean => {
+// web tabs share the session cookie (set in auth-token.ts) and this storage key
+const sessionUserId = () => tokenUserId(isCapacitor() ? readNativeToken() : (Cookies.get('jwt-token') ?? null))
+
+// the saved history has no owner of its own: it is saved and restored only together with the profile.
+// a profile that fails the /users/me check would crash the screens that read it, so it has no owner.
+const savedOwner = (client: PersistedClient): string | null => {
+    const data = client.clientState.queries.find((query) => isProfileKey(query.queryKey))?.state.data
+    const profile = parseUserProfile(data)
+    return profile.ok ? profile.value.user.userId : null
+}
+
+// a write needs a live session of the same account: a stale web tab, a cleared token,
+// or a write queued before either must not save a profile again
+const mayWrite = (client: PersistedClient): boolean => {
     const owner = savedOwner(client)
-    return owner !== null && (isCapacitor() || owner === tokenUserId(Cookies.get('jwt-token') ?? null))
+    return owner !== null && owner === sessionUserId()
+}
+
+// native restores before auth-token has read its token, so it trusts the snapshot: every
+// path that ends a session deletes it (clearAuthToken) and later writes need the live token
+const mayRestore = (client: PersistedClient): boolean => {
+    const owner = savedOwner(client)
+    return owner !== null && (isCapacitor() || owner === sessionUserId())
+}
+
+// the fetch time of the restored profile: a newer one is a read from this app session
+let restoredProfileUpdatedAt = 0
+/** True once /users/me has answered successfully since the app opened, not just from the saved profile. */
+export function isLiveProfileRead(dataUpdatedAt: number): boolean {
+    return dataUpdatedAt > restoredProfileUpdatedAt
 }
 
 type StoredHistory = Omit<HistoryResponse, 'entries'> & {
@@ -93,7 +118,7 @@ const persister = createSyncStoragePersister({
     // runs at write time, after the throttle, so a write queued before a session change is checked too.
     // throwing skips the write: the persister has no retry configured.
     serialize: (client) => {
-        if (!isSessionOwner(client)) throw new Error('saved queries belong to another session')
+        if (!mayWrite(client)) throw new Error('saved queries belong to another session')
         return JSON.stringify(mapHistory(client, withoutClaimLinks))
     },
     deserialize: (raw) => mapHistory(JSON.parse(raw) as PersistedClient, withDates),
@@ -115,7 +140,7 @@ export function setupQueryPersistence(queryClient: QueryClient): void {
         const saved = persister.restoreClient() as PersistedClient | undefined
         if (saved) {
             const expired = !saved.timestamp || Date.now() - saved.timestamp > PERSISTED_QUERY_MAX_AGE_MS
-            if (expired || saved.buster !== BUSTER || isDemoMode() || !isSessionOwner(saved)) {
+            if (expired || saved.buster !== BUSTER || isDemoMode() || !mayRestore(saved)) {
                 clearPersistedQueries()
             } else {
                 // every save resets saved.timestamp, so the age also counts per query from its fetch
@@ -129,7 +154,9 @@ export function setupQueryPersistence(queryClient: QueryClient): void {
                         state: { ...query.state, isInvalidated: true },
                     }))
                 // without its profile the history has no owner, so it stays out too
-                if (queries.some((query) => isProfileKey(query.queryKey))) {
+                const profile = queries.find((query) => isProfileKey(query.queryKey))
+                if (profile) {
+                    restoredProfileUpdatedAt = profile.state.dataUpdatedAt
                     hydrate(queryClient, { mutations: [], queries })
                 }
             }
