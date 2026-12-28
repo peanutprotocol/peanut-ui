@@ -539,8 +539,9 @@ describe('circle of friends on /rewards/friends', () => {
 describe('Your circle on /rewards/friends/circle', () => {
     it("shows what the user earned this season, the circle and the friends' count", async () => {
         renderRoute(REWARDS_EXAMPLE, RewardsCircleRoute)
-        expect(await screen.findByRole('heading', { name: 'Your circle' })).toBeInTheDocument()
-        expect(screen.getByTestId('rewards-circle-earned')).toHaveTextContent('You earned $1,070.00 this season')
+        // the skeleton already shows the real header, so wait for the loaded content instead
+        expect(await screen.findByTestId('rewards-circle-earned')).toHaveTextContent('You earned $1,070.00 this season')
+        expect(screen.getByRole('heading', { name: 'Your circle' })).toBeInTheDocument()
         expect(screen.getByTestId('rewards-circle')).toBeInTheDocument()
         expect(screen.getByTestId('rewards-circle-friends')).toHaveTextContent('4 friends2 active')
         expect(screen.queryByRole('img', { name: 'Active' })).not.toBeInTheDocument()
