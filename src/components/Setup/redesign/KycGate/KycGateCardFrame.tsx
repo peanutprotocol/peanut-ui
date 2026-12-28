@@ -6,6 +6,7 @@ import { Button } from '@/components/0_Bruddle/Button'
 import { Callout } from '@/components/0_Bruddle/Callout'
 import ProcessingScreen from '@/components/Global/ProcessingScreen'
 import type { FrameState } from './cardOrderDecision'
+import type { CardTap } from './useKycGateCardOrder'
 
 /** After this long without the provider's page, the person gets a way on. */
 const FRAME_SLOW_MS = 20_000
@@ -18,11 +19,16 @@ export function KycGateCardFrame({
     src,
     onState,
     canReload,
+    onReload,
+    waitingTap,
     children,
 }: {
     src: string
     onState: (state: FrameState) => void
     canReload: boolean
+    /** gets the reload to run, once it may */
+    onReload: (reload: () => void) => void
+    waitingTap: CardTap | null
     children?: ReactNode
 }) {
     const t = useTranslations('setupRedesign.kycGate.card')
@@ -62,7 +68,13 @@ export function KycGateCardFrame({
                     <ProcessingScreen title={t('opening')} />
                     {state === 'slow' && <Callout priority="attention">{t('frameSlow')}</Callout>}
                     {canReload && (
-                        <Button variant="primary" className="w-full" onClick={reload}>
+                        <Button
+                            variant="primary"
+                            className="w-full"
+                            loading={waitingTap === 'reload'}
+                            disabled={waitingTap !== null}
+                            onClick={() => onReload(reload)}
+                        >
                             {t('retry')}
                         </Button>
                     )}

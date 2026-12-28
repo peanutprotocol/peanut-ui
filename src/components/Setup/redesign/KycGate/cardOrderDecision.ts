@@ -10,6 +10,9 @@ import type { CardOrderProgress } from '@/services/kyc-card-step'
  * 3. While the last known progress may still take money (`paying`, `processing`, `unknown`), reading never stops and
  *    crypto is never offered: it would be a second payment. A refusal or an error does not change that.
  * 4. Every state before the end has a way forward: something that runs by itself, or something to tap.
+ * 5. A tap that could lead to a second payment (Add crypto, here and on the gate, and a reload of the page) never acts
+ *    on an old answer. It waits for a read asked after the tap, and `afterTap` acts on that. Only an order that failed
+ *    needs no read. Accepted limit: a payment that starts after that read is missed.
  */
 
 export type CheckoutPage = { provider: string; checkoutUrl: string }
@@ -33,7 +36,8 @@ const isUnanswered = (heard: Heard) => heard.unansweredAsked > lastAnswer(heard)
 export function hear(before: Heard, asked: number, answer: CardOrderProgress | null | 'no-answer'): Heard {
     if (answer === 'no-answer') return { ...before, unansweredAsked: asked }
     if (answer === null) return { ...before, refusedAsked: asked }
-    if (before.progress === 'delivered' || (before.progress === 'failed' && answer !== 'delivered')) return before
+    if (before.progress === 'delivered' || (before.progress === 'failed' && answer !== 'delivered'))
+        return { ...before, progressAsked: asked }
     return { ...before, progress: answer, progressAsked: asked }
 }
 
@@ -52,6 +56,8 @@ export type CardFacts = {
     frame: FrameState
     /** this screen has been up for a minute */
     long: boolean
+    /** the read of the last tap under rule 5, when it got no answer; 0 = none */
+    tapUnansweredAsked: number
 }
 
 export type CardScreen =
@@ -77,7 +83,7 @@ export type CardDecision = {
     /** keep reading the account, which opens the gate once the money is booked */
     refreshAccount: boolean
     offerCrypto: boolean
-    /** ask now instead of at the next turn */
+    /** ask now instead of at the next turn; after a tap without an answer, do that tap again */
     offerRetry: boolean
     /** load the provider's page again */
     offerReload: boolean
@@ -92,7 +98,21 @@ function lastKnown(get: Heard, post: Heard): { progress: CardOrderProgress | nul
     return { progress, asked: progressAsked }
 }
 
-export function decide({ chosen, get, post, page, frame, long }: CardFacts): CardDecision {
+/** Rule 5: what the tap does once its read is folded into `get`. */
+export function afterTap(get: Heard, post: Heard): 'goOn' | 'showOrder' | 'stay' {
+    if (isUnanswered(get)) return 'stay'
+    switch (lastKnown(get, post).progress) {
+        case 'paying':
+        case 'processing':
+        case 'unknown':
+        case 'delivered':
+            return 'showOrder'
+        default:
+            return 'goOn'
+    }
+}
+
+export function decide({ chosen, get, post, page, frame, long, tapUnansweredAsked }: CardFacts): CardDecision {
     const show = (screen: CardScreen, rest: Partial<CardDecision> = {}): CardDecision => ({
         screen,
         declined: false,
@@ -122,22 +142,20 @@ export function decide({ chosen, get, post, page, frame, long }: CardFacts): Car
             return show('checkout', { poll: true, offerSupport: frame === 'slow' || (frame === 'none' && long) })
     }
 
-    // nothing below may have taken money
+    // nothing below may have taken money, as far as the last answer goes: a tap asks again (rule 5)
+    const tapUnanswered = tapUnansweredAsked > Math.max(lastAnswer(get), lastAnswer(post))
+    const orCrypto = tapUnanswered ? { offerRetry: true, offerSupport: true } : { offerCrypto: true }
     const refused = Math.max(get.refusedAsked, post.refusedAsked) > asked
     if (progress) {
-        if (refused) return show('unavailable', { offerCrypto: true })
+        if (refused) return show('unavailable', orCrypto)
         if (page) {
             const stuck = frame === 'slow'
-            // a question without an answer may have met a payment that just began, so it is asked again first
-            const unsure =
-                Math.max(get.unansweredAsked, post.unansweredAsked) > Math.max(lastAnswer(get), lastAnswer(post))
             return show('checkout', {
                 declined: progress === 'declined',
                 poll: true,
                 post: progress === 'expired',
-                offerReload: stuck && !unsure,
-                offerCrypto: stuck && !unsure,
-                offerRetry: stuck && unsure,
+                offerReload: stuck && !tapUnanswered,
+                ...(stuck && orCrypto),
             })
         }
         return show(isUnanswered(post) ? 'loadFailed' : 'opening', {
@@ -153,7 +171,7 @@ export function decide({ chosen, get, post, page, frame, long }: CardFacts): Car
     }
     // crypto only once a read after the refusal has confirmed that no payment runs, in another tab for example
     if (post.refusedAsked) {
-        if (get.refusedAsked > post.refusedAsked) return show('unavailable', { offerCrypto: true })
+        if (get.refusedAsked > post.refusedAsked) return show('unavailable', orCrypto)
         return show(isUnanswered(get) ? 'loadFailed' : 'opening', { poll: true, offerRetry: isUnanswered(get) })
     }
     return show(isUnanswered(post) ? 'loadFailed' : 'opening', {

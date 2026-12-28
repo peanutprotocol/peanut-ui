@@ -17,9 +17,10 @@ jest.mock('@/utils/confetti', () => ({ clearConfetti: jest.fn() }))
 jest.mock('../KycGateArt', () => ({ KycGateArt: () => null }))
 jest.mock('../KycGateCheckout', () => ({ KycGateCheckout: () => null }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ fetchUser: jest.fn() }) }))
+const mockSupport = jest.fn()
 jest.mock('@/context/ModalsContext', () => ({
     useModalsContext: () => ({ openSupportWithMessage: jest.fn() }),
-    useModalsContextOptional: () => null,
+    useModalsContextOptional: () => ({ setIsSupportModalOpen: mockSupport }),
 }))
 jest.mock('@/hooks/wallet/useWallet', () => ({
     useWallet: () => ({
@@ -46,7 +47,7 @@ jest.mock('@/services/kyc-card-step', () => ({
 const OFFERED: KycGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0, cardOffered: true }
 const onUrlUpdate = jest.fn<void, [UrlUpdateEvent]>()
 
-function show(searchParams = '') {
+function show(searchParams = '', first = OFFERED) {
     const ui = (gate: KycGate) => (
         <AppLocaleContext.Provider value={{ locale: 'en', setLocale: jest.fn() }}>
             <NextIntlClientProvider locale="en" messages={enMessages}>
@@ -56,7 +57,7 @@ function show(searchParams = '') {
             </NextIntlClientProvider>
         </AppLocaleContext.Provider>
     )
-    const view = render(ui(OFFERED))
+    const view = render(ui(first))
     return { setGate: (gate: KycGate) => view.rerender(ui(gate)) }
 }
 
@@ -100,6 +101,102 @@ test('from an unavailable card, crypto closes the card and opens the drawer', as
     show()
     fireEvent.click(await screen.findByTestId('kyc-gate-pay-by-card'))
     fireEvent.click(await screen.findByTestId('kyc-gate-card-use-crypto'))
-    expect(mockOpenAddMoney).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(mockOpenAddMoney).toHaveBeenCalledTimes(1))
     expect(await screen.findByTestId('kyc-gate-pay-by-card')).toBeInTheDocument()
+})
+
+describe('Add crypto on the gate', () => {
+    /** Pay by card, then Back. */
+    const backFromCard = async () => {
+        const view = show()
+        fireEvent.click(await screen.findByTestId('kyc-gate-pay-by-card'))
+        await screen.findByTestId('kyc-gate-card')
+        await waitFor(() => expect(onUrlUpdate).toHaveBeenCalledTimes(1))
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-card')).not.toHaveAttribute('data-state', 'opening'))
+        fireEvent.click(screen.getByText('header back'))
+        await screen.findByTestId('kyc-gate-continue')
+        mockRead.mockClear()
+        return view
+    }
+    const addCrypto = () => fireEvent.click(screen.getByTestId('kyc-gate-continue'))
+
+    test('after Back, a payment under way brings the card screen back, not the drawer', async () => {
+        await backFromCard()
+        mockRead.mockResolvedValue('processing')
+        addCrypto()
+        expect(screen.getByTestId('kyc-gate-continue')).toBeDisabled()
+        await waitFor(() => expect(screen.getByTestId('kyc-gate-card')).toHaveAttribute('data-state', 'processing'))
+        expect(mockOpenAddMoney).not.toHaveBeenCalled()
+        // the first tap opened the order; this one opened none
+        expect(mockOpen).toHaveBeenCalledTimes(1)
+    })
+
+    test.each([['an order nobody paid', 'waiting'] as const, ['no order', null] as const])(
+        '%s: one read, then the drawer',
+        async (_name, progress) => {
+            show()
+            mockRead.mockResolvedValue(progress)
+            await screen.findByTestId('kyc-gate-continue')
+            addCrypto()
+            expect(mockOpenAddMoney).not.toHaveBeenCalled()
+            await waitFor(() => expect(mockOpenAddMoney).toHaveBeenCalledTimes(1))
+            expect(mockRead).toHaveBeenCalledTimes(1)
+        }
+    )
+
+    test('no answer: Try again and support, and Try again asks again', async () => {
+        show()
+        mockRead.mockRejectedValueOnce(new Error('503')).mockResolvedValue(null)
+        await screen.findByTestId('kyc-gate-continue')
+        addCrypto()
+        fireEvent.click(await screen.findByTestId('kyc-gate-support'))
+        expect(mockSupport).toHaveBeenCalledWith(true)
+        expect(screen.getByText('Couldn’t load card payment.')).toBeInTheDocument()
+        expect(mockOpenAddMoney).not.toHaveBeenCalled()
+        const again = screen.getByTestId('kyc-gate-continue')
+        await waitFor(() => expect(again).toHaveTextContent('Try again'))
+        fireEvent.click(again)
+        await waitFor(() => expect(mockOpenAddMoney).toHaveBeenCalledTimes(1))
+        expect(await screen.findByTestId('kyc-gate-pay-by-card')).toBeInTheDocument()
+    })
+
+    test('an offer that ended during this visit is still asked about', async () => {
+        const { setGate } = show()
+        await screen.findByTestId('kyc-gate-continue')
+        setGate({ ...OFFERED, cardOffered: undefined })
+        mockRead.mockResolvedValue('paying')
+        addCrypto()
+        expect(await screen.findByTestId('kyc-gate-card')).toBeInTheDocument()
+        expect(mockOpenAddMoney).not.toHaveBeenCalled()
+    })
+
+    test('a failed order needs no read', async () => {
+        mockOpen.mockResolvedValue({ provider: 'Crossmint', progress: 'failed' })
+        await backFromCard()
+        addCrypto()
+        expect(mockOpenAddMoney).toHaveBeenCalledTimes(1)
+        expect(mockRead).not.toHaveBeenCalled()
+    })
+
+    test('a person who was never offered the card is asked nothing', async () => {
+        show('', { ...OFFERED, cardOffered: undefined })
+        await screen.findByTestId('kyc-gate-continue')
+        addCrypto()
+        expect(mockOpenAddMoney).toHaveBeenCalledTimes(1)
+        expect(mockRead).not.toHaveBeenCalled()
+    })
+
+    test('Pay by card while the read runs drops the tap', async () => {
+        show()
+        let answer = (_progress: CardOrderProgress | null) => {}
+        mockRead.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+        await screen.findByTestId('kyc-gate-continue')
+        addCrypto()
+        await waitFor(() => expect(mockRead).toHaveBeenCalledTimes(1))
+        fireEvent.click(screen.getByTestId('kyc-gate-pay-by-card'))
+        await screen.findByTestId('kyc-gate-card')
+        answer(null)
+        expect(await screen.findByTestId('kyc-gate-card-frame')).toBeInTheDocument()
+        expect(mockOpenAddMoney).not.toHaveBeenCalled()
+    })
 })

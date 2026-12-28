@@ -63,6 +63,7 @@ const tick = (ms = 5_000) => act(async () => void (await jest.advanceTimersByTim
 
 beforeEach(() => {
     jest.clearAllMocks()
+    handlers.onUseCrypto.mockReset()
     jest.useFakeTimers()
     mockAndroid = false
     mockOpen.mockResolvedValue(ORDER)
@@ -136,6 +137,7 @@ test.each([
     show()
     fireEvent.click(await screen.findByTestId('kyc-gate-card-use-crypto'))
     expect(phase()).toBe(expected)
+    await tick(10)
     expect(handlers.onUseCrypto).toHaveBeenCalledTimes(1)
 })
 
@@ -284,8 +286,10 @@ test('the page loads under a loader, and one that never loads leaves two ways on
     await screen.findByTestId('kyc-gate-card-frame')
     await tick(21_000)
     fireEvent.click(screen.getByText('Add crypto'))
+    await tick(10)
     expect(handlers.onUseCrypto).toHaveBeenCalledTimes(1)
     fireEvent.click(screen.getByText('Try again'))
+    await tick(10)
     expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
     fireEvent.load(screen.getByTestId('kyc-gate-card-frame'))
     expect(screen.queryByTestId('kyc-gate-card-loading')).not.toBeInTheDocument()
@@ -389,22 +393,109 @@ test('a read from before the refused tap does not count as the check for a runni
     expect(phase()).toBe('processing')
 })
 
-test('a renewal without an answer holds back crypto and a reload while the page hangs', async () => {
+describe('a tap on a page that hangs', () => {
+    const hang = async () => {
+        show()
+        await screen.findByTestId('kyc-gate-card-frame')
+        await tick(21_000)
+    }
+    const crypto = () => screen.getByTestId('kyc-gate-card-use-crypto')
+
+    test('a payment that just started in another tab, while a read still runs, never ends in crypto', async () => {
+        await hang()
+        // the read of the poll started before the payment, and is slow to say so
+        mockRead.mockImplementationOnce(() => new Promise((resolve) => setTimeout(() => resolve('waiting'), 8_000)))
+        await tick(5_000)
+        const asked = mockRead.mock.calls.length
+        mockRead.mockResolvedValue('paying')
+        fireEvent.click(crypto())
+        expect(crypto()).toBeDisabled()
+        await tick(1_000)
+        // still behind the old read
+        expect(mockRead).toHaveBeenCalledTimes(asked)
+        await tick(8_000)
+        expect(handlers.onUseCrypto).not.toHaveBeenCalled()
+        expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
+        expect(screen.queryByText('Try again')).not.toBeInTheDocument()
+        expect(screen.getByTestId('kyc-gate-card-support')).toBeInTheDocument()
+    })
+
+    test.each(['processing', 'unknown', 'delivered'] as const)('%s goes to its own screen', async (progress) => {
+        await hang()
+        mockRead.mockResolvedValue(progress)
+        fireEvent.click(crypto())
+        await tick(10)
+        expect(phase()).toBe(progress === 'delivered' ? 'arriving' : progress)
+        expect(handlers.onUseCrypto).not.toHaveBeenCalled()
+    })
+
+    test('no answer: they stay, with Try again and support; Try again repeats the tap', async () => {
+        await hang()
+        mockRead.mockImplementation(hangs)
+        fireEvent.click(crypto())
+        await tick(25_000)
+        expect(phase()).toBe('checkout')
+        expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
+        expect(screen.getByTestId('kyc-gate-card-support')).toBeInTheDocument()
+        expect(handlers.onUseCrypto).not.toHaveBeenCalled()
+        mockRead.mockResolvedValue('waiting')
+        fireEvent.click(screen.getByTestId('kyc-gate-card-retry'))
+        await tick(13_000)
+        expect(handlers.onUseCrypto).toHaveBeenCalledTimes(1)
+    })
+
+    test('the page is loaded again only after a read, and never during a payment', async () => {
+        await hang()
+        const frame = screen.getByTestId('kyc-gate-card-frame')
+        mockRead.mockResolvedValue('paying')
+        fireEvent.click(screen.getByText('Try again'))
+        await tick(10)
+        expect(screen.getByTestId('kyc-gate-card-frame')).toBe(frame)
+        expect(screen.getByTestId('kyc-gate-card-support')).toBeInTheDocument()
+    })
+
+    test.each(['Add crypto', 'Try again'])('%s: a page that loads while the read runs ends the tap', async (label) => {
+        await hang()
+        mockRead.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve('waiting'), 3_000)))
+        const frame = screen.getByTestId('kyc-gate-card-frame')
+        fireEvent.click(screen.getByText(label))
+        await tick(1_000)
+        fireEvent.load(frame)
+        await tick(10_000)
+        expect(handlers.onUseCrypto).not.toHaveBeenCalled()
+        expect(screen.getByTestId('kyc-gate-card-frame')).toBe(frame)
+        expect(screen.queryByTestId('kyc-gate-card-loading')).not.toBeInTheDocument()
+    })
+
+    test('leaving while the read runs drops the tap', async () => {
+        await hang()
+        mockRead.mockImplementation(() => new Promise((resolve) => setTimeout(() => resolve('waiting'), 3_000)))
+        fireEvent.click(crypto())
+        cleanup()
+        await tick(10_000)
+        expect(handlers.onUseCrypto).not.toHaveBeenCalled()
+    })
+})
+
+test('after a failed order crypto asks nothing', async () => {
+    mockRead.mockResolvedValue('failed')
+    show(false)
+    fireEvent.click(await screen.findByTestId('kyc-gate-card-use-crypto'))
+    expect(handlers.onUseCrypto).toHaveBeenCalledTimes(1)
+    expect(mockRead).toHaveBeenCalledTimes(1)
+})
+
+test('a hidden page is looked at once a second, and asks nothing', async () => {
+    const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true)
     show()
-    await screen.findByTestId('kyc-gate-card-frame')
-    mockOpen.mockImplementation(hangs)
-    mockRead.mockResolvedValueOnce('expired').mockRejectedValue(new Error('offline'))
-    await tick(60_000)
-    expect(phase()).toBe('checkout')
-    expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
-    // asking again is not an answer
-    mockRead.mockImplementation(hangs)
-    fireEvent.click(screen.getByText('Try again'))
-    await tick(100)
-    expect(screen.queryByText('Add crypto')).not.toBeInTheDocument()
-    mockRead.mockResolvedValue('waiting')
-    await tick(30_000)
-    expect(screen.getByText('Add crypto')).toBeInTheDocument()
+    const timers = jest.spyOn(globalThis, 'setTimeout')
+    await tick(10_000)
+    expect(timers.mock.calls.length).toBeLessThan(25)
+    expect(mockOpen).not.toHaveBeenCalled()
+    timers.mockRestore()
+    hidden.mockRestore()
+    await tick(1_100)
+    expect(mockOpen).toHaveBeenCalledTimes(1)
 })
 
 test('a screen opened again waits for the question of the one before it', async () => {
@@ -430,23 +521,32 @@ describe('any order of ticks, taps, reopenings and slow answers', () => {
         t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
         return ((t ^ (t >>> 14)) >>> 0) / 4294967296
     }
-    const ANSWERS = ['waiting', 'declined', 'expired', 'paying', 'processing', 'unknown'] as const
+    // no payment in three of four, or most runs would end before a tap
+    const NO_PAYMENT = ['waiting', 'declined', 'expired'] as const
+    const ANSWERS = [...NO_PAYMENT, ...NO_PAYMENT, ...NO_PAYMENT, 'paying', 'processing', 'unknown'] as const
 
+    let goneOn = 0
+    afterAll(() => expect(goneOn).toBeGreaterThan(10))
     test.each(Array.from({ length: 60 }, (_, seed) => seed))('seed %i', async (seed) => {
         const next = random(seed)
         const pick = <T,>(from: readonly T[]) => from[Math.floor(next() * from.length)]!
         let running = 0
         let most = 0
         let opened = 0
+        let questions = 0
+        /** the question that answered last */
+        let last: { question: number; read: boolean; progress: CardOrderProgress | null } | null = null
+        let tappedAfter = Infinity
         /** the last progress that the screen now open has heard */
         let known: CardOrderProgress | null = null
         let ending = false
         const respond =
-            <T,>(make: (progress: CardOrderProgress) => T) =>
+            <T,>(read: boolean, make: (progress: CardOrderProgress) => T) =>
             (signal: AbortSignal) =>
                 new Promise<T | null>((resolve, reject) => {
                     running++
                     const askedBy = opened
+                    const question = ++questions
                     most = Math.max(most, running)
                     const end = (finish: () => void) => {
                         clearTimeout(timer)
@@ -459,6 +559,7 @@ describe('any order of ticks, taps, reopenings and slow answers', () => {
                         () =>
                             end(() => {
                                 if (kind > 0.85) return reject(new Error('503'))
+                                last = { question, read, progress: kind > 0.75 ? null : progress }
                                 if (kind > 0.75) return resolve(null)
                                 if (askedBy === opened) known = progress
                                 resolve(make(progress))
@@ -467,13 +568,20 @@ describe('any order of ticks, taps, reopenings and slow answers', () => {
                     )
                     signal.addEventListener('abort', () => end(() => reject(new Error('stopped'))), { once: true })
                 })
-        mockRead.mockImplementation(respond((progress) => progress))
+        mockRead.mockImplementation(respond(true, (progress) => progress))
         mockOpen.mockImplementation(
-            respond((progress) => ({ ...ORDER, progress, ...(next() < 0.2 ? { checkoutUrl: undefined } : {}) }))
+            respond(false, (progress) => ({ ...ORDER, progress, ...(next() < 0.2 ? { checkoutUrl: undefined } : {}) }))
         )
 
+        // crypto opens only on a read asked after the tap that shows no payment
+        handlers.onUseCrypto.mockImplementation(() => {
+            goneOn++
+            expect(last).toMatchObject({ read: true })
+            expect(last!.question).toBeGreaterThan(tappedAfter)
+            expect(['paying', 'processing', 'unknown']).not.toContain(last!.progress)
+        })
         let view = show(next() < 0.5)
-        for (let step = 0; step < 40; step++) {
+        for (let step = 0; step < 60; step++) {
             const action = next()
             if (action < 0.12) {
                 view.unmount()
@@ -482,6 +590,9 @@ describe('any order of ticks, taps, reopenings and slow answers', () => {
                 view = show(next() < 0.5)
             } else if (action < 0.3 && screen.queryByText('Try again')) {
                 fireEvent.click(screen.getByText('Try again'))
+            } else if (action < 0.85 && screen.queryByText('Add crypto')) {
+                if (!screen.getByTestId('kyc-gate-card-use-crypto').hasAttribute('disabled')) tappedAfter = questions
+                fireEvent.click(screen.getByTestId('kyc-gate-card-use-crypto'))
             } else await tick(next() * 8_000)
             expect(most).toBeLessThanOrEqual(1)
             if (known && ['paying', 'processing', 'unknown'].includes(known)) {

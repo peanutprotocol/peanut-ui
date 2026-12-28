@@ -29,7 +29,7 @@ export function KycGateSplash({
     body: string
     /** what the ask is, in one line */
     line: string
-    primary: { label: string; loading?: boolean; onClick: () => void; testId: string }
+    primary: { label: string; loading?: boolean; disabled?: boolean; onClick: () => void; testId: string }
     /** a second way to do it, under the first; the footer then has no room for `link` */
     secondary?: SetupFooterSecondary
     link?: ReactNode

@@ -1,6 +1,7 @@
 import type { CardOrderProgress } from '@/services/kyc-card-step'
 import {
     type CardDecision,
+    afterTap,
     type CardFacts,
     decide,
     type FrameState,
@@ -30,7 +31,8 @@ const BOOLEANS = [false, true]
 
 /**
  * Every input. A progress was asked for 10th or 20th, so either endpoint can hold the newer one; a refusal came never,
- * before both, between them or after both; a question stayed unanswered never, between them or last of all.
+ * before both, between them or after both; a question stayed unanswered never, between them or last of all; and so did
+ * the read of a tap, never or last of all.
  */
 function* everyInput(): Generator<CardFacts> {
     const heard = function* (progressAsked: number): Generator<Heard> {
@@ -48,7 +50,9 @@ function* everyInput(): Generator<CardFacts> {
                 for (const chosen of BOOLEANS)
                     for (const page of [null, PAGE])
                         for (const frame of ['none', 'loading', 'slow', 'loaded'] as FrameState[])
-                            for (const long of BOOLEANS) yield { chosen, get, post, page, frame, long }
+                            for (const long of BOOLEANS)
+                                for (const tapUnansweredAsked of [0, 41])
+                                    yield { chosen, get, post, page, frame, long, tapUnansweredAsked }
 }
 
 /** The rules' own reading of the input, written apart from the code under test. */
@@ -75,7 +79,7 @@ function broken(rule: (facts: CardFacts, decision: CardDecision) => boolean) {
 test('the table covers every combination', () => {
     let count = 0
     for (const _ of everyInput()) count++
-    expect(count).toBe(2 * (9 * 4 * 3) ** 2 * 2 * 2 * 4 * 2)
+    expect(count).toBe(2 * (9 * 4 * 3) ** 2 * 2 * 2 * 4 * 2 * 2)
 })
 
 describe('for every input', () => {
@@ -152,7 +156,7 @@ describe('for every input', () => {
         ).toEqual([])
     })
 
-    test('a question without an answer never brings crypto or a reload by itself, and takes nothing back', () => {
+    test('a question without an answer never brings crypto or a reload, and takes nothing back', () => {
         expect(
             broken((facts, decision) => {
                 const answered = {
@@ -169,6 +173,35 @@ describe('for every input', () => {
                 )
             })
         ).toEqual([])
+    })
+
+    test('a tap whose read got no answer leaves "Try again" and support in place of crypto and the reload', () => {
+        expect(
+            broken((facts, decision) => {
+                if (!facts.tapUnansweredAsked || known(facts).progress === 'failed') return true
+                const without = decide({ ...facts, tapUnansweredAsked: 0 })
+                if (!without.offerCrypto) return JSON.stringify(decision) === JSON.stringify(without)
+                const { screen, offerCrypto, offerReload, offerRetry, offerSupport } = decision
+                return screen === without.screen && !offerCrypto && !offerReload && offerRetry && offerSupport
+            })
+        ).toEqual([])
+    })
+
+    test('after a tap, crypto comes only with an answer that shows no payment', () => {
+        const wrong: unknown[] = []
+        for (const { get, post, ...facts } of everyInput()) {
+            // the tap looks only at what the two endpoints said
+            if (facts.chosen || facts.page || facts.frame !== 'none' || facts.long || facts.tapUnansweredAsked) continue
+            for (const answer of [...PROGRESS, null, 'no-answer'] as const) {
+                const read = hear(get, 50, answer)
+                const { progress } = known({ get: read, post, ...facts })
+                const mayPay = progress === 'delivered' || IN_FLIGHT.includes(progress ?? '')
+                const expected = answer === 'no-answer' ? 'stay' : mayPay ? 'showOrder' : 'goOn'
+                if (afterTap(read, post) !== expected) wrong.push({ get, post, answer })
+                if (wrong.length === 3) return expect(wrong).toEqual([])
+            }
+        }
+        expect(wrong).toEqual([])
     })
 
     test('8. the checkout shows only with a page, and a reload only for one that does not load', () => {
@@ -193,7 +226,8 @@ describe('the screens, by what is known', () => {
     const none = NOTHING_HEARD
     /** screen, then what runs and what is offered */
     const summary = (facts: Partial<CardFacts>) => {
-        const d = decide({ chosen: true, get: none, post: none, page: null, frame: 'none', long: false, ...facts })
+        const nothing = { chosen: true, get: none, post: none, page: null, frame: 'none', long: false } as const
+        const d = decide({ ...nothing, tapUnansweredAsked: 0, ...facts })
         const on = (Object.keys(d) as (keyof CardDecision)[]).filter((key) => d[key] === true)
         return [d.screen, ...on].join(' ')
     }
@@ -218,7 +252,22 @@ describe('the screens, by what is known', () => {
         [
             'the page hangs, and a question got no answer',
             { post: { ...at('expired'), unansweredAsked: 2 }, page: PAGE, frame: 'slow' },
-            'checkout poll post offerRetry',
+            'checkout poll post offerCrypto offerReload',
+        ],
+        [
+            'the page hangs, and the tap got no answer',
+            { post: at('waiting'), page: PAGE, frame: 'slow', tapUnansweredAsked: 2 },
+            'checkout poll offerRetry offerSupport',
+        ],
+        [
+            'the page hangs, and a read answered after that tap',
+            { post: at('waiting'), get: at('waiting', 3), page: PAGE, frame: 'slow', tapUnansweredAsked: 2 },
+            'checkout poll offerCrypto offerReload',
+        ],
+        [
+            'no order, and the tap got no answer',
+            { post: refused(), get: refused(2), tapUnansweredAsked: 3 },
+            'unavailable offerRetry offerSupport',
         ],
         ['refused since', { post: at('waiting'), get: refused(2), page: PAGE }, 'unavailable offerCrypto'],
         ['paying in the page', { post: at('paying'), page: PAGE, frame: 'loaded' }, 'checkout poll'],

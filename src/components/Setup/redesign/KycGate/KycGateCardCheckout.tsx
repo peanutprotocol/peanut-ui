@@ -32,9 +32,9 @@ export function KycGateCardCheckout({
     /** they tapped Pay by card; false on a direct link, which only resumes an order they already have */
     chosen: boolean
     /** back to the gate, also when a direct link finds no order */
-    onBack: () => void
+    onBack: (orderFailed: boolean) => void
     /** back to the gate with the crypto drawer open */
-    onUseCrypto: () => void
+    onUseCrypto: (orderFailed: boolean) => void
     /** refreshes /users/me, which opens "Account unlocked" once the money is booked */
     onArriving: () => Promise<unknown>
     /** Home, for a payment that needs time or support */
@@ -43,14 +43,18 @@ export function KycGateCardCheckout({
     const t = useTranslations('setupRedesign.kycGate.card')
     const tCommon = useTranslations('common')
     const { openSupportWithMessage } = useModalsContext()
-    const { decision, page, retry, setFrame } = useKycGateCardOrder({ chosen, onNoOrder: onBack, onArriving })
+    const { decision, page, retry, setFrame, goOnAfterRead, waitingTap } = useKycGateCardOrder({
+        chosen,
+        onNoOrder: () => onBack(false),
+        onArriving,
+    })
     const { screen, declined } = decision
     const [inBrowser] = useState(isAndroidNativeBridge)
     const amount = `${gate.requiredUsd} USD`
 
     const leave = () => {
         if (screen === 'checkout') posthog.capture(ANALYTICS_EVENTS.KYC_GATE_CARD_STATE, { state: 'abandoned' })
-        onBack()
+        onBack(screen === 'failed')
     }
 
     // beside a reload of the page, crypto is the second choice; elsewhere it is the only one
@@ -58,16 +62,30 @@ export function KycGateCardCheckout({
         <Button
             variant={decision.offerReload ? 'secondary' : 'primary'}
             className="w-full"
-            onClick={onUseCrypto}
+            loading={waitingTap === 'crypto'}
+            disabled={waitingTap !== null}
+            onClick={() => goOnAfterRead('crypto', () => onUseCrypto(screen === 'failed'))}
             data-testid="kyc-gate-card-use-crypto"
         >
             {t('useCrypto')}
         </Button>
     )
+    const again = decision.offerRetry && (
+        <Button
+            variant="primary"
+            className="w-full"
+            loading={waitingTap !== null}
+            disabled={waitingTap !== null}
+            onClick={retry}
+            data-testid="kyc-gate-card-retry"
+        >
+            {t('retry')}
+        </Button>
+    )
     const support = decision.offerSupport && (
         <>
             <Button
-                variant="primary"
+                variant={again ? 'secondary' : 'primary'}
                 className="w-full"
                 onClick={() => openSupportWithMessage(t('supportMessage', { amount }))}
                 data-testid="kyc-gate-card-support"
@@ -83,7 +101,7 @@ export function KycGateCardCheckout({
 
     return (
         <div
-            className="flex min-h-dvh flex-col gap-3 bg-background-page px-4 pt-4 pb-4"
+            className="flex min-h-dvh w-full flex-col gap-3 bg-background-page px-4 pt-4 pb-4"
             data-testid="kyc-gate-card"
             data-state={screen}
         >
@@ -126,18 +144,17 @@ export function KycGateCardCheckout({
                             src={page.checkoutUrl}
                             onState={setFrame}
                             canReload={decision.offerReload}
+                            onReload={(reload) => goOnAfterRead('reload', reload)}
+                            waitingTap={waitingTap}
                         >
+                            {again}
                             {crypto}
                             {support}
                         </KycGateCardFrame>
                     )}
                 </>
             )}
-            {decision.offerRetry && (
-                <Button variant="primary" className="w-full" onClick={retry}>
-                    {t('retry')}
-                </Button>
-            )}
+            {!inFrame && again}
             {!inFrame && crypto}
             {!inFrame && support}
         </div>

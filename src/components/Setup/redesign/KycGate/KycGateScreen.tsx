@@ -21,6 +21,10 @@ export type KycGateScreenProps = {
     allowSkip?: boolean
     /** deposit: opens the Add money drawer on crypto. payment: opens the checkout of the one-time payment. */
     onContinue: () => void
+    /** `onContinue` looks for a card payment under way first */
+    continueWaits?: boolean
+    /** that found no answer: offers to try again, or support */
+    onSupport?: () => void
     /** opens the card checkout; shown only while the API offers the card */
     onPayByCard?: () => void
     /** "Not now": Home; rendered only when allowSkip is true. */
@@ -37,10 +41,13 @@ export function KycGateScreen({
     starting = false,
     allowSkip = false,
     onContinue,
+    continueWaits = false,
+    onSupport,
     onPayByCard,
     onLater,
 }: KycGateScreenProps) {
     const t = useTranslations('setupRedesign.kycGate')
+    const tCommon = useTranslations('common')
     const mode = kycGateMode(gate)
     const amount = formatGateAmount(
         gate,
@@ -63,9 +70,10 @@ export function KycGateScreen({
 
     const byDefault = {
         label: t(`${mode}.cta`),
-        loading: starting,
+        loading: starting || continueWaits,
+        disabled: continueWaits,
         onClick: () => {
-            if (starting) return
+            if (starting || continueWaits) return
             posthog.capture(ANALYTICS_EVENTS.KYC_GATE_CTA_TAPPED, { arm: mode, required_usd: gate.requiredUsd })
             onContinue()
         },
@@ -80,6 +88,18 @@ export function KycGateScreen({
         card?.()
     }
 
+    const buttons = onSupport
+        ? {
+              primary: { ...byDefault, label: t('card.retry') },
+              secondary: { label: tCommon('contactSupport'), onClick: onSupport, testId: 'kyc-gate-support' },
+          }
+        : card
+          ? {
+                primary: { label: t('card.cta'), onClick: payByCard, testId: 'kyc-gate-pay-by-card' },
+                secondary: { ...byDefault, label: t('card.useCrypto') },
+            }
+          : { primary: byDefault }
+
     return (
         <KycGateSplash
             ground="sky"
@@ -87,9 +107,8 @@ export function KycGateScreen({
             state={`${mode}-${partly ? 'partly' : 'start'}`}
             title={partly ? t('deposit.titleMore', { left }) : t(`${mode}.title`, { amount })}
             body={card ? t('card.body') : t(`${mode}.body`)}
-            line={card ? t('card.line') : t(`${mode}.line`)}
-            primary={card ? { label: t('card.cta'), onClick: payByCard, testId: 'kyc-gate-pay-by-card' } : byDefault}
-            secondary={card ? { ...byDefault, label: t('card.useCrypto') } : undefined}
+            line={onSupport ? t('card.loadFailed') : card ? t('card.line') : t(`${mode}.line`)}
+            {...buttons}
             link={
                 allowSkip && onLater ? (
                     <LinkButton onClick={onLater} disabled={starting} data-testid="kyc-gate-not-now">
