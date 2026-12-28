@@ -48,7 +48,9 @@ describe('Home Activity while history loads', () => {
         const link = screen.getByRole('link', { name: 'Activity' })
         expect(link).toHaveAttribute('href', '/history')
         // the header and the rows share the loaded 12px gap
-        expect(link.parentElement).toHaveClass('space-y-3')
+        const header = link.parentElement
+        expect(header?.parentElement).toHaveClass('space-y-3')
+        expect(header?.parentElement).toBe(screen.getByRole('status').parentElement)
         expect(screen.getByRole('status').children).toHaveLength(1 + 5)
     })
 
