@@ -131,3 +131,17 @@ describe('LinkSendSuccessView — leaving for home', () => {
         expect(mockReplace).toHaveBeenCalledWith('/home')
     })
 })
+
+// the success screen owns the one success buzz of a created link; the create view stays silent
+describe('LinkSendSuccessView — success buzz', () => {
+    test('buzzes the success pattern exactly once, also after a re-render', () => {
+        const vibrate = jest.fn()
+        Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true })
+
+        const { rerender } = render(<LinkSendSuccessView />)
+        rerender(<LinkSendSuccessView />)
+
+        expect(vibrate).toHaveBeenCalledTimes(1)
+        expect(vibrate).toHaveBeenCalledWith([15, 60, 25])
+    })
+})
