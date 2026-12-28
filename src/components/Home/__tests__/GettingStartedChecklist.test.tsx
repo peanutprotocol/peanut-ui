@@ -16,6 +16,7 @@ import { IntlWrapper } from '@/test-utils/intl'
 import GettingStartedChecklist, { type ChecklistVerification } from '@/components/Home/GettingStartedChecklist'
 import { idCheckRow } from '@/features/home/homeVerification'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
+import type { KycGate } from '@/features/paperwork-verification/kycGate'
 import type { OnboardingState } from '@/utils/activation-step.utils'
 
 const NEW_USER: OnboardingState = {
@@ -114,8 +115,7 @@ jest.mock('@/components/Home/FirstPaymentChooser', () => ({
         ) : null,
 }))
 
-let mockKycGate: { required: boolean; mode?: 'deposit' | 'payment'; requiredUsd: number; depositedUsd: number } | null =
-    null
+let mockKycGate: KycGate | null = null
 jest.mock('@/features/paperwork-verification/useKycGate', () => ({
     useKycGate: () => mockKycGate,
 }))
