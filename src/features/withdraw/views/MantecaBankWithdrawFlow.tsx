@@ -1497,6 +1497,7 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         return (
             <div className="flex min-h-inherit flex-col gap-8">
                 <SoundPlayer sound="success" />
+                {/* feedback on the success screen only: no withdraw or recovery step changes */}
                 <SuccessHaptic />
                 <NavHeader title={tNav(isFromSendFlow ? 'send' : 'withdraw')} />
                 <div className="my-auto space-y-4 flex h-full flex-col justify-center">
