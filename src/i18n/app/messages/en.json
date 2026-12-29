@@ -1107,7 +1107,7 @@
                 "eurSepaOut": "EUR · SEPA (out)"
             },
             "notes": {
-                "bankTransfers": "USD wire ({wireFee}) and Pix for residents of Brazil ({pixFee}) are provider fees.",
+                "bankTransfers": "USD wire ({wireFee}) and Pix for residents of Brazil ({pixFee}) are provider fees. When a transfer changes currency, the cost is already in the rate.",
                 "usdFreeMonthly": "USD withdrawals: no {percent} fee on the first {free} a month.",
                 "cardVisa": "Visa may apply its own exchange rate and network fees on cross-currency or international payments.",
                 "cryptoNetworks": "{networks} and more. Other tokens convert at market rate."
