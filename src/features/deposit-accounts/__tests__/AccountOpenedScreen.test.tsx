@@ -13,6 +13,9 @@ import type { DepositAccountView } from '../types'
 
 jest.mock('@/utils/confetti', () => ({ shootDoubleStarConfetti: jest.fn() }))
 jest.mock('@/utils/clipboard.utils', () => ({ copyTextToClipboard: jest.fn() }))
+// each account's owner lives in the account's own country unless a test says otherwise
+let mockResidenceIso2s: string[]
+jest.mock('../useResidenceIso2s', () => ({ useResidenceIso2s: () => mockResidenceIso2s }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
 
 const opened = messages.depositAccounts.opened
@@ -57,7 +60,10 @@ function show(account: DepositAccountView) {
     return onContinue
 }
 
-beforeEach(() => jest.clearAllMocks())
+beforeEach(() => {
+    jest.clearAllMocks()
+    mockResidenceIso2s = ['US', 'GB', 'MX', 'CO']
+})
 
 it('celebrates once, hides back and keeps the full account details accessible', () => {
     const onContinue = show(eur)
@@ -208,4 +214,56 @@ it.each<[string, DepositAccountView, string, string]>([
     fireEvent.click(screen.getByRole('button', { name: opened.cta }))
     expect(onContinue).toHaveBeenCalledTimes(1)
     expect(copyTextToClipboard).not.toHaveBeenCalled()
+})
+
+// A freelancer in Germany opens these so that a client can pay: no bank there sends ACH, Faster Payments or SPEI
+describe('an owner who lives outside the account’s country', () => {
+    const gbp = {
+        ...eur,
+        currency: 'GBP',
+        railId: 'bridge.faster_payments_gb',
+        matching: { ...eur.matching, nameOnAccount: 'provider' },
+        rules: DEPOSIT_RAIL_POLICY.FASTER_PAYMENTS_GB.rules,
+        instructions: {
+            accountHolderName: 'Demo Partner',
+            sortCode: '00-00-00',
+            accountNumber: '00000001',
+            paymentRails: ['faster_payments'],
+        },
+    } satisfies DepositAccountView
+    const mxn = {
+        ...eur,
+        currency: 'MXN',
+        railId: 'bridge.spei_mx',
+        rules: DEPOSIT_RAIL_POLICY.SPEI_MX.rules,
+        instructions: { accountHolderName: 'Demo User', clabe: '000000000000000000', paymentRails: ['spei'] },
+    } satisfies DepositAccountView
+
+    it.each<[string, string[], DepositAccountView, string]>([
+        ['USD', ['DE'], usd, messages.depositAccounts.claim.subheading],
+        [
+            'USD by wire',
+            ['DE'],
+            { ...usd, instructions: { ...usd.instructions, paymentRails: ['wire'] } },
+            messages.depositAccounts.claim.subheading,
+        ],
+        ['USD, no residence known', [], usd, messages.depositAccounts.claim.subheading],
+        ['GBP', ['DE'], gbp, messages.depositAccounts.claim.subheadingBusinessPayers],
+        ['MXN', ['DE'], mxn, messages.depositAccounts.claim.subheading],
+        ['COP', ['DE'], cop, messages.depositAccounts.claim.subheadingBusinessPayers],
+    ])('%s: leads with sharing the details, and asks for no transfer', (_, residence, account, line) => {
+        mockResidenceIso2s = residence
+        const onContinue = show(account)
+        expect(screen.getByText(line)).toBeInTheDocument()
+        expect(screen.queryByRole('listitem')).toBeNull()
+        expect(screen.queryByText(/\$20|ACH|SPEI|Faster Payments|Bre-B/)).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: opened.cta }))
+        expect(onContinue).toHaveBeenCalledTimes(1)
+    })
+
+    it('EUR keeps its SEPA example: the euro area is many countries', () => {
+        mockResidenceIso2s = ['DE']
+        show(eur)
+        expect(screen.getByText(/€20 by SEPA/)).toBeInTheDocument()
+    })
 })

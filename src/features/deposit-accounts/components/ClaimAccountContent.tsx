@@ -18,6 +18,7 @@ import { ProviderHelp } from '@/components/Provider/ProviderHelp'
 import { PROVIDERS } from '@/constants/providers.consts'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { corridorNeedsReference } from '../instructionRows'
+import { payersSubheadingKey } from '../payersSubheading'
 import { formatEffectiveDate } from '@/utils/format.utils'
 import type { ClaimableCorridor, DepositRail, SwapFrom } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
@@ -131,15 +132,7 @@ export function ClaimAccountContent({
                               ? t('claim.closedUnused', {
                                     day: formatEffectiveDate(terms.closedUnusedAt, locale) ?? '',
                                 })
-                              : t(
-                                    // who may pay, as the claim terms say (TASK-24913): only the holder (a Texas
-                                    // resident's USD), businesses but not individuals (EUR, GBP, COP), or anyone
-                                    terms?.rules?.thirdPartyIndividual?.policy === 'unavailable'
-                                        ? terms.rules.thirdPartyBusiness === 'unavailable'
-                                            ? 'claim.subheadingOwnAccounts'
-                                            : 'claim.subheadingBusinessPayers'
-                                        : 'claim.subheading'
-                                )
+                              : t(payersSubheadingKey(terms?.rules))
                     }
                 />
 

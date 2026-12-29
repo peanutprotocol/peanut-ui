@@ -17,9 +17,11 @@ import { formatAmountNumber, formatBankAmount } from '@/utils/currency'
 import { formatFeePercent } from '@/utils/fee-percent'
 import { shootDoubleStarConfetti } from '@/utils/confetti'
 import { trackIbanCopied } from '../analytics'
-import { EXAMPLE_AMOUNT, firstTransfer } from '../firstTransfer'
+import { EXAMPLE_AMOUNT, firstTransfer, ownerLivesAbroad } from '../firstTransfer'
+import { payersSubheadingKey } from '../payersSubheading'
 import type { DepositAccountView, DepositCorridor } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
+import { useResidenceIso2s } from '../useResidenceIso2s'
 
 /** The suggested first transfers, by the rail their step names: the line says when that transfer arrives. */
 const ARRIVAL_CORRIDOR: Partial<Record<string, DepositCorridor>> = { sepa: 'SEPA_EU', ach: 'ACH_US' }
@@ -32,7 +34,8 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
     const celebrated = useRef(false)
     const [copied, setCopied] = useState(false)
     const { currency, rules } = account
-    const transfer = firstTransfer(account)
+    const abroad = ownerLivesAbroad(account, useResidenceIso2s())
+    const transfer = abroad ? undefined : firstTransfer(account)
     const iban = transfer?.iban
     const corridor = transfer && ARRIVAL_CORRIDOR[transfer.second]
     // the USD line names wire, so an account that takes no wire gets no line
@@ -108,7 +111,7 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
                         <TitleBlock
                             size="s"
                             title={<h1 data-testid="account-opened">{heading}</h1>}
-                            description={t('opened.body')}
+                            description={t(abroad && rules ? payersSubheadingKey(rules) : 'opened.body')}
                         />
                     </>
                 )}
