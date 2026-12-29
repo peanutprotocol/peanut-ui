@@ -225,7 +225,8 @@ export function AccountsDrawer({
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             {/* The list scrolls and the buttons under it stay in view. The drawer's own area does not scroll here; it
-                keeps the height limit, the safe area and the room for the button's shadow. */}
+                keeps the height limit, the safe area and the room for the button's shadow. pb-2 under "Not now" adds the
+                rest of that link's 44px tap area. */}
             <DrawerContent
                 className="py-4"
                 scrollAreaClassName="flex flex-col overflow-hidden after:shrink-0"
@@ -356,7 +357,7 @@ export function AccountsDrawer({
                             {buttons.secondary && button(buttons.secondary, 'secondary')}
                         </div>
                         {buttons.primary === 'step' && !buttons.secondary && (
-                            <div className="mt-2 flex justify-center">
+                            <div className="mt-2 flex justify-center pb-2">
                                 <LinkButton onClick={onClose} data-testid="verification-accounts-not-now">
                                     {t('notNow')}
                                 </LinkButton>
