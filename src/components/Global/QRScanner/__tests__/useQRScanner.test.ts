@@ -141,6 +141,29 @@ it('camera scan: onScan failure is captured with the qr_scan_processing tag', as
     )
 })
 
+it('camera scan: a code seen while a paste or photo read holds the lock is not routed', async () => {
+    const onScan = jest.fn().mockResolvedValue({ success: true })
+    const { result } = renderHook(() => useQRScanner(onScan, undefined, true))
+    const videoRef = result.current.videoRef as React.MutableRefObject<HTMLVideoElement | null>
+    videoRef.current = document.createElement('video')
+    await act(async () => {
+        jest.advanceTimersByTime(100) // CONFIG.VIDEO_ELEMENT_RETRY_DELAY_MS
+    })
+
+    result.current.scanLockRef.current = true
+    await act(async () => {
+        onDecode({ data: PIX_PAYLOAD + 'a' })
+    })
+    expect(onScan).not.toHaveBeenCalled()
+
+    // the camera kept running, so the next code routes once the read lets go
+    result.current.scanLockRef.current = false
+    await act(async () => {
+        onDecode({ data: PIX_PAYLOAD + 'b' })
+    })
+    expect(onScan).toHaveBeenCalledWith(PIX_PAYLOAD + 'b')
+})
+
 describe('resume after backgrounding (TASK-21862)', () => {
     function setHidden(hidden: boolean): void {
         Object.defineProperty(document, 'hidden', { value: hidden, configurable: true })

@@ -75,6 +75,7 @@ const ALL_ICONS: IconName[] = [
     'globe-lock',
     'history',
     'home',
+    'image',
     'info',
     'info-filled',
     'invite-heart',

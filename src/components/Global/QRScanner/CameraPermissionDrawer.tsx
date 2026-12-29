@@ -84,9 +84,17 @@ interface CameraPermissionDrawerProps {
     visible: boolean
     onRetry: () => void
     onClose: () => void
+    onUploadImage: () => void
+    isDecodingImage?: boolean
 }
 
-export default function CameraPermissionDrawer({ visible, onRetry, onClose }: CameraPermissionDrawerProps) {
+export default function CameraPermissionDrawer({
+    visible,
+    onRetry,
+    onClose,
+    onUploadImage,
+    isDecodingImage,
+}: CameraPermissionDrawerProps) {
     const nativePlatform = useNativePlatform()
 
     const t = useTranslations('global')
@@ -201,10 +209,12 @@ export default function CameraPermissionDrawer({ visible, onRetry, onClose }: Ca
                             </div>
                         )}
 
-                        {/* one primary + the tertiary Dismiss link — the old
-                            paste CTA made two secondaries, off the recipe (ruled
-                            2026-09-03, kush). trade-off accepted: a camera-denied
-                            native user loses the paste entry on this screen */}
+                        {/* one primary, one secondary, then the tertiary Dismiss
+                            link. The old paste CTA made two secondaries, off the
+                            recipe (ruled 2026-09-03, kush); trade-off accepted: a
+                            camera-denied native user loses the paste entry here.
+                            Photos is the one secondary: a second path of equal
+                            weight that needs no camera (UX audit l1-cam, 24 Dec) */}
                         {canDeepLinkToSettings ? (
                             <Button
                                 variant="primary"
@@ -226,6 +236,15 @@ export default function CameraPermissionDrawer({ visible, onRetry, onClose }: Ca
                                 {tCommon('tryAgain')}
                             </Button>
                         )}
+                        <Button
+                            variant="secondary"
+                            icon="image"
+                            className="w-full justify-center"
+                            onClick={onUploadImage}
+                            loading={isDecodingImage}
+                        >
+                            {t('qrScanner.photos')}
+                        </Button>
                         {/* mt-2 on the gap-4 column: 24px above the tertiary */}
                         <div className="mt-2 flex justify-center">
                             <LinkButton onClick={onClose}>{t('qrScanner.cameraPermission.dismiss')}</LinkButton>
