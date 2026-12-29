@@ -1164,13 +1164,24 @@ describe('the choice', () => {
         expect(mockFetchUser).toHaveBeenCalled()
     })
 
-    test('money on its way shows the checkout, never the two options', () => {
+    test('money on its way holds the checkout, though the charge itself still reads unpaid', async () => {
         show(
             { payment: { ...choice.payment!, status: 'confirming', chargeId: 'chg-1' } },
             { mode: 'payment', paymentStatus: 'PROCESSING', chargeId: 'chg-1' }
         )
-        expect(screen.getByTestId('kyc-gate-checkout')).toBeInTheDocument()
+        expect(await screen.findByTestId('kyc-gate-confirming')).toBeInTheDocument()
+        expect(screen.queryByTestId('kyc-gate-balance-top')).not.toBeInTheDocument()
         expect(screen.queryByTestId('kyc-gate-choose-deposit')).not.toBeInTheDocument()
+    })
+
+    test.each([
+        ['in review', { ...choice.payment!, status: 'review' as const, chargeId: 'chg-1' }],
+        ['no longer offered', undefined],
+    ])('a payment that is %s has no checkout, also from its own URL', (_name, payment) => {
+        const shown = { ...gate, choice: { ...choice, payment } }
+        wrap(<KycGateOnVerify gate={shown} onExit={jest.fn()} />, false, '?gate=checkout')
+        expect(screen.queryByTestId('kyc-gate-checkout')).not.toBeInTheDocument()
+        expect(screen.getByTestId('kyc-gate-choose-deposit')).toBeInTheDocument()
     })
 
     test('what arrived on each option is taken off it', () => {

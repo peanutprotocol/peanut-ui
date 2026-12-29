@@ -124,6 +124,8 @@ export function useReceiptViewModel(
             transaction.status === 'pending' &&
             isRequestEntry(transaction) &&
             transaction.extraDataForDrawer?.originalUserRole === EHistoryUserRole.SENDER &&
+            // the unlock payment is paid on its own checkout, never from here
+            !transaction.extraDataForDrawer?.isPeanutCharge &&
             !transaction.extraDataForDrawer?.fulfillmentType,
         [transaction]
     )

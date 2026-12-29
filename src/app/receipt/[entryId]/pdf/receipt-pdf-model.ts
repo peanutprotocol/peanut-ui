@@ -177,11 +177,10 @@ export function buildReceiptPdfModel(
               ? printableAddress(transaction.userName)
               : undefined
         // A PIX-key payment reads "Maria Da Silva · maria@silva.com.br", as in the drawer title.
-        const counterparty = transaction.extraDataForDrawer?.isPeanutCharge
-            ? `${transaction.userName} · ${counterpartyName}`
-            : counterpartyName && transaction.nameDetail
-              ? `${counterpartyName} · ${transaction.nameDetail}`
-              : counterpartyName
+        const counterparty =
+            counterpartyName && transaction.nameDetail
+                ? `${counterpartyName} · ${transaction.nameDetail}`
+                : counterpartyName
         push(
             role === EHistoryUserRole.RECIPIENT ? t('transaction.officialReceipt.pdf.from') : t('transaction.rows.to'),
             counterparty
