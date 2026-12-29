@@ -129,6 +129,7 @@ export function ConfirmBankClaimView({
                 </Card>
 
                 <div className="space-y-4">
+                    {/* a claim goes out by standard ACH, so any fee on it is the payout fee */}
                     {paidFee && <UpdatedTermsLine />}
                     {error && onOtherMethod ? (
                         <Button variant="primary" shadowSize="4" onClick={onOtherMethod} className="w-full">
