@@ -1,4 +1,4 @@
-import { PEANUT_TEAM_BADGE } from '@/constants/badges.consts'
+import { PEANUT_TEAM_BADGE, WRAPPED_BADGE } from '@/constants/badges.consts'
 
 // Pure helpers for the badge-earn toast (TASK-19791).
 //
@@ -30,6 +30,7 @@ export const FRESHNESS_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 // Badges that should NOT trigger the toast:
 //  - WAITLIST_SKIP is a retired admission badge; historical awards stay on profiles.
 //  - BETA_TESTER is awarded to every signup — too universal to be worth surfacing.
+//  - WRAPPED_2026_* names the title that Wrapped is about to reveal.
 //  - PEANUT_TEAM is a permission record for the beta switch, never shown anywhere.
 // Older event badges (OG/Devconnect/Arbiverse) are historical, so
 // the freshness window already keeps them out.
@@ -99,7 +100,7 @@ export function pickCelebrationBadges(
     if (!badges?.length) return []
     return badges
         .filter((b) => b.isVisible !== false)
-        .filter((b) => !EXCLUDED_CODES.has(b.code))
+        .filter((b) => !EXCLUDED_CODES.has(b.code) && !b.code.startsWith(WRAPPED_BADGE))
         .filter((b) => !seen.has(b.code))
         .filter((b) => isFresh(b.earnedAt, now))
         .sort((a, b) => new Date(b.earnedAt).getTime() - new Date(a.earnedAt).getTime())

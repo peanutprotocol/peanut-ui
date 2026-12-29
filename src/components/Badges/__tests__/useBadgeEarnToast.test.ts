@@ -61,6 +61,12 @@ describe('useBadgeEarnToast', () => {
         expect(result.current.pending.map((b) => b.code)).toEqual(['SHHHHH'])
     })
 
+    it('keeps a Wrapped badge quiet: Wrapped reveals the title', () => {
+        setUser('user-a', [{ code: 'WRAPPED_2026_QR', name: 'QR cowboy', description: null, earnedAt: freshIso() }])
+        const { result } = renderHook(() => useBadgeEarnToast())
+        expect(result.current.pending).toEqual([])
+    })
+
     it('markSeen persists the codes and clears them from pending', () => {
         setUser('user-a', [
             { code: 'SHHHHH', name: 'Shhh', description: null, earnedAt: freshIso() },

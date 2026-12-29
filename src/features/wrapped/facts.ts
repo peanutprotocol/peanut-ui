@@ -1,5 +1,6 @@
 import { validatePixKey } from '@/utils/withdraw.utils'
 import { addressCountryAlpha2 } from '@/components/AddWithdraw/bank-corridors'
+import { WRAPPED_BADGE } from '@/constants/badges.consts'
 import type { IUserProfile } from '@/interfaces/interfaces'
 import {
     dedupeHistoryEntriesByUuid,
@@ -57,7 +58,6 @@ const CARD_KINDS = new Set(['CARD_SPEND_AUTH', 'CARD_SPEND_CLEAR'])
 const QR_CURRENCY_COUNTRY: Record<string, string> = { ARS: 'AR', BRL: 'BR', COP: 'CO', MXN: 'MX', CLP: 'CL', PEN: 'PE' }
 
 const BETA_BADGE = 'BETA_TESTER'
-export const WRAPPED_BADGE = 'WRAPPED_2026_'
 
 function timeOf(value: Date | string | undefined): number {
     return value === undefined ? NaN : new Date(value).getTime()

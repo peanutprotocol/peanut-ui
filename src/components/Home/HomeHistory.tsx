@@ -29,7 +29,7 @@ import { RECENT_ACTIVITY_FETCH_LIMIT, RECENT_ACTIVITY_LIMIT, upsertEntryByUuid }
 import { formatUnits } from 'viem'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { ActivityHeading } from './ActivityHeading'
-import { displayableBadges } from '@/constants/badges.consts'
+import { displayableBadges, WRAPPED_BADGE } from '@/constants/badges.consts'
 import { VerificationActivityRow } from '@/features/home/components/VerificationActivityRow'
 import { useVerificationActivityRows } from '@/features/home/useVerificationActivityRows'
 import {
@@ -202,7 +202,10 @@ const HomeHistory = ({
                 // inject badge entries using user's badges (newest first) and earnedAt chronology
                 // filter out beta tester badge — it creates confusing first impressions for new users
                 if (isViewingOwnHistory) {
-                    const badges = displayableBadges(user?.user?.badges ?? []).filter((b) => b.code !== 'BETA_TESTER')
+                    // and Wrapped badges, whose title is the reveal inside the gift on this same screen
+                    const badges = displayableBadges(user?.user?.badges ?? []).filter(
+                        (b) => b.code !== 'BETA_TESTER' && !b.code.startsWith(WRAPPED_BADGE)
+                    )
                     badges.forEach((b) => {
                         if (!b.earnedAt) return
                         entries.push({

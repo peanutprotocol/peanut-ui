@@ -1,7 +1,8 @@
 import { RESIDENCE_STICKERS, RESIDENCE_STICKER_DIR } from '@/components/Setup/components/residence-stickers.consts'
 import { addressCountryAlpha3 } from '@/components/AddWithdraw/bank-corridors'
 import { getFlagUrl } from '@/constants/countryCurrencyMapping'
-import { WRAPPED_BADGE, type WrappedFacts, type WrappedProfile } from './facts'
+import { WRAPPED_BADGE } from '@/constants/badges.consts'
+import type { WrappedFacts, WrappedProfile } from './facts'
 
 export const roles = ['late', 'planner', 'podcast', 'snacks', 'ghost', 'optimist'] as const
 export type Role = (typeof roles)[number]
