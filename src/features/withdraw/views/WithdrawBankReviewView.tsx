@@ -239,7 +239,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     ) : (
                         <>
                             <DataRow label={t('bank.accountNumber')} value={bankAccount?.identifier} />
-                            <DataRow label={t('bank.routingNumber')} value={getBicAndRoutingNumber()} />
+                            <DataRow wrapLabel label={t('bank.routingNumber')} value={getBicAndRoutingNumber()} />
                         </>
                     )}
                 </DataRowGroup>
