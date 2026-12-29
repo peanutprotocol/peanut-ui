@@ -18,6 +18,8 @@ const mockBankSetupMount = jest.fn()
 let mockCapabilities: Record<string, unknown> = {}
 let mockIdCheck: 'start' | 'resume' | 'wait' | null = null
 const mockOpenIdCheck = jest.fn()
+const mockOpenIdCheckForQr = jest.fn()
+let mockVerified = true
 
 // the cap-nudge flow reads the limits and the user; it plays no part here
 jest.mock('@/features/limits/useCapNudge', () => ({
@@ -33,7 +35,12 @@ jest.mock('@/features/limits/useCapNudge', () => ({
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({ useMultiPhaseKycFlow: () => ({}) }))
 jest.mock('@/components/Kyc/SumsubKycModals', () => ({ SumsubKycModals: () => null }))
 jest.mock('../useIdCheckGate', () => ({
-    useIdCheckGate: () => ({ gate: mockIdCheck, open: mockOpenIdCheck, modals: null }),
+    useIdCheckGate: () => ({
+        gate: mockIdCheck,
+        open: mockOpenIdCheck,
+        openForQr: mockOpenIdCheckForQr,
+        modals: null,
+    }),
 }))
 jest.mock('@/hooks/useKycDegraded', () => ({ useKycDegraded: () => false }))
 // the Accounts drawer mounts "Providers and limits", which reads the limits
@@ -44,7 +51,7 @@ jest.mock('@/hooks/useCapabilities', () => ({
 jest.mock('@/hooks/useIdentityVerification', () => ({
     useIdentityVerification: () => ({ isTerminalFailure: false, identity: {} }),
 }))
-jest.mock('@/hooks/useVerification', () => ({ useVerification: () => ({ identityVerified: true }) }))
+jest.mock('@/hooks/useVerification', () => ({ useVerification: () => ({ identityVerified: mockVerified }) }))
 jest.mock('@/features/deposit-accounts/useResidenceIso2s', () => ({ useResidenceIso2s: () => ['AR'] }))
 jest.mock('@/features/deposit-accounts/useDepositGateRemediation', () => ({
     useDepositGateRemediation: () => ({ resolveGate: jest.fn(), verifyCorridor: jest.fn(), modals: null }),
@@ -82,6 +89,7 @@ beforeEach(() => {
     mockSubject = 'bank'
     mockCapabilities = {}
     mockIdCheck = null
+    mockVerified = true
     mockAccountsModel = null
     mockDeposit = { isLoading: false, accounts: {}, gates: {} }
 })
@@ -120,6 +128,24 @@ describe('the "after the ID check" drawer', () => {
 
         await act(async () => resolveClose())
         expect(mockOpenIdCheck).toHaveBeenCalledTimes(1)
+    })
+
+    // api#2653: where only QR payments are open, the API accepts the check only from the QR start
+    it.each([
+        ['start', 'Verify identity'],
+        ['resume', 'Continue'],
+    ] as const)('%s on QR payments: its button opens the QR start, after the drawer', async (idCheck, label) => {
+        mockDrawer = 'qr'
+        mockVerified = false
+        mockIdCheck = idCheck
+        renderWithIntl(<VerificationDrawerHost />)
+        fireEvent.click(screen.getByRole('button', { name: label }))
+        expect(mockClose).toHaveBeenCalledTimes(1)
+        expect(mockOpenIdCheckForQr).not.toHaveBeenCalled()
+
+        await act(async () => resolveClose())
+        expect(mockOpenIdCheckForQr).toHaveBeenCalledTimes(1)
+        expect(mockOpenIdCheck).not.toHaveBeenCalled()
     })
 
     it('wait: says the documents are in review and offers no check to start', () => {
