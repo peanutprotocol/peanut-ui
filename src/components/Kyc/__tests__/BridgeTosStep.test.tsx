@@ -195,17 +195,22 @@ describe('BridgeTosStep', () => {
         expect(onComplete).toHaveBeenCalled()
     })
 
-    it('opens a new terms page after Bridge confirms there is no signature', async () => {
-        mockResolveClose.mockResolvedValue('not-accepted')
-        renderStep()
-        await openTos()
-        mockGetBridgeTosLink.mockClear()
+    // `tos_accepted`: the page reported a signature and Bridge still asks for terms (TASK-26090)
+    it.each(['returned', 'tos_accepted'] as const)(
+        'opens a new terms page after Bridge confirms there is no signature, closed as %s',
+        async (source) => {
+            mockResolveClose.mockResolvedValue('not-accepted')
+            renderStep()
+            await openTos()
+            mockGetBridgeTosLink.mockClear()
 
-        await act(async () => closeIframe?.('returned'))
-        await act(async () => screen.getByRole('button', { name: 'Try again' }).click())
-        expect(mockResolveClose).toHaveBeenCalledTimes(1)
-        expect(mockGetBridgeTosLink).toHaveBeenCalledTimes(1)
-    })
+            await act(async () => closeIframe?.(source))
+            await act(async () => screen.getByRole('button', { name: 'Try again' }).click())
+            expect(mockResolveClose).toHaveBeenCalledTimes(1)
+            expect(mockGetBridgeTosLink).toHaveBeenCalledTimes(1)
+            expect(screen.getByTestId('tos-iframe')).toBeInTheDocument()
+        }
+    )
 
     /*
      * TASK-24909: Bridge has the signature, the account still asks for terms
@@ -252,9 +257,7 @@ describe('BridgeTosStep', () => {
     })
 
     it('skips the step on a manual exit without asking Bridge', async () => {
-        // Bridge's confirm answers with a customer-level flag that a user who
-        // signed the base terms already has, so it cannot vouch for the SEPA
-        // or reminder terms this step may be showing.
+        // the user backed out: there is nothing to confirm
         const { onComplete, onSkip } = renderStep()
         await openTos()
 
