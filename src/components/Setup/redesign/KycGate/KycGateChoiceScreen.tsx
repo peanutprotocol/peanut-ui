@@ -38,7 +38,6 @@ export function KycGateChoiceScreen({
     const t = useTranslations('setupRedesign.kycGate.choice')
     const tCheckout = useTranslations('setupRedesign.kycGate.checkout')
     const { payment, deposit } = choice
-    const tDeposit = useTranslations('setupRedesign.kycGate.deposit')
     const inReview = payment?.status === 'review'
     const canPay = offersPayment(choice)
     const depositLeft = formatGateUsd(usdLeft(deposit.requiredUsd, deposit.depositedUsd))
@@ -66,11 +65,7 @@ export function KycGateChoiceScreen({
                 // on the band's bottom edge, as Verify start's
                 <div className="absolute inset-x-[var(--sr-gutter)] bottom-[calc(100%-var(--sr-stage-compact)+1.5rem)] signup-sm:bottom-[calc(100%-var(--sr-stage-compact)+1rem)]">
                     <h1 className="text-heading-m text-balance signup-sm:text-heading-s">
-                        {canPay
-                            ? t('title')
-                            : deposit.depositedUsd > 0
-                              ? tDeposit('titleMore', { left: depositLeft })
-                              : tDeposit('title', { amount: depositLeft })}
+                        {canPay ? t('title') : t('depositTitle', { amount: depositLeft })}
                     </h1>
                     <p className="mt-2 text-body-m text-foreground-primary signup-sm:mt-1 signup-sm:text-body-s">
                         {t('sub')}
@@ -92,7 +87,7 @@ export function KycGateChoiceScreen({
                     })}
                     body={
                         deposit.depositedUsd > 0
-                            ? t('arrived', { amount: formatGateUsd(deposit.depositedUsd) })
+                            ? t('depositArrived', { amount: formatGateUsd(deposit.depositedUsd) })
                             : t('depositBody')
                     }
                     disabled={opening}

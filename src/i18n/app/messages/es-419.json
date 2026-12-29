@@ -1604,16 +1604,18 @@
             "notNow": "Ahora no",
             "choice": {
                 "title": "Elige cómo empezar",
-                "sub": "Luego, una verificación de identidad de 3 minutos.",
+                "sub": "Luego verificas tu identidad (3 min).",
                 "pay": "Pagar {amount}",
                 "payMore": "Pagar {amount} más",
                 "payBody": "Una sola vez. Te lo devolvemos si no podemos darte lo que pediste al registrarte.",
                 "deposit": "Agregar {amount}",
                 "depositMore": "Agregar {amount} más",
-                "depositBody": "Sigue siendo tuyo. Puedes gastarlo o enviarlo cuando quieras.",
+                "depositBody": "Sigue siendo tuyo. Gástalo o envíalo cuando quieras.",
                 "reviewTitle": "Pago en revisión",
                 "reviewBody": "Contactar soporte",
-                "arrived": "Ya llegaron {amount}."
+                "arrived": "Ya llegaron {amount}.",
+                "depositArrived": "Ya llegaron {amount}. Siguen siendo tuyos.",
+                "depositTitle": "Agrega {amount} para empezar"
             }
         },
         "iosCopy": {

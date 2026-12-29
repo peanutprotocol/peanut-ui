@@ -1135,7 +1135,7 @@ describe('the choice', () => {
 
     test('shows both prices and what comes back, and opens nothing by itself', () => {
         show()
-        expect(screen.getByTestId('kyc-gate-choose-payment')).toHaveTextContent(/Pay \$10.*One time.*You get it back/)
+        expect(screen.getByTestId('kyc-gate-choose-payment')).toHaveTextContent(/Pay \$10.*One time.*Refunded if/)
         expect(screen.getByTestId('kyc-gate-choose-deposit')).toHaveTextContent(/Add \$100.*It stays yours/)
         expect(mockOpenUnlockPayment).not.toHaveBeenCalled()
     })
@@ -1225,7 +1225,9 @@ describe('the choice', () => {
             deposit: { requiredUsd: 100, depositedUsd: 60 },
         })
         expect(screen.getByTestId('kyc-gate-choose-payment')).toHaveTextContent(/Pay \$6 more.*\$4 arrived/)
-        expect(screen.getByTestId('kyc-gate-choose-deposit')).toHaveTextContent(/Add \$40 more.*\$60 arrived/)
+        expect(screen.getByTestId('kyc-gate-choose-deposit')).toHaveTextContent(
+            /Add \$40 more.*\$60 arrived.*It stays yours/
+        )
     })
 
     test('a payment in review cannot be paid again; with no payment offered only the deposit shows', () => {
@@ -1243,7 +1245,7 @@ describe('the choice', () => {
         ['not offered', undefined],
     ])('with the payment %s, the screen speaks of the deposit only', (_name, payment) => {
         show({ payment })
-        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Add $100 to unlock')
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Add $100 to start')
         expect(offersPayment({ ...choice, payment })).toBe(false)
         expect(offersPayment(choice)).toBe(true)
     })

@@ -1607,13 +1607,15 @@
                 "sub": "Then a 3-minute ID check.",
                 "pay": "Pay {amount}",
                 "payMore": "Pay {amount} more",
-                "payBody": "One time. You get it back if we can’t give you what you signed up for.",
+                "payBody": "One time. Refunded if we can’t give you what you signed up for.",
                 "deposit": "Add {amount}",
                 "depositMore": "Add {amount} more",
                 "depositBody": "It stays yours. Spend or send it any time.",
                 "reviewTitle": "Payment under review",
                 "reviewBody": "Contact support",
-                "arrived": "{amount} arrived."
+                "arrived": "{amount} arrived.",
+                "depositArrived": "{amount} arrived. It stays yours.",
+                "depositTitle": "Add {amount} to start"
             }
         },
         "iosCopy": {

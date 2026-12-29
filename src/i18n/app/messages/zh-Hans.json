@@ -1610,10 +1610,12 @@
                 "payBody": "仅付一次。如果我们无法提供你注册时申请的功能，会退还给你。",
                 "deposit": "充值 {amount}",
                 "depositMore": "再充值 {amount}",
-                "depositBody": "仍归你所有，随时可以消费或转账。",
+                "depositBody": "仍归你所有，随时可用。",
                 "reviewTitle": "付款正在审核",
                 "reviewBody": "联系客服",
-                "arrived": "已到账 {amount}。"
+                "arrived": "已到账 {amount}。",
+                "depositArrived": "已到账 {amount}，仍归你所有。",
+                "depositTitle": "充值 {amount} 即可开始"
             }
         },
         "iosCopy": {
