@@ -93,4 +93,14 @@ describe('ConfirmBankClaimView — the button under an error', () => {
         expect(onOtherMethod).toHaveBeenCalledTimes(1)
         expect(onConfirm).not.toHaveBeenCalled()
     })
+
+    it('offers to add a bank account instead of Retry when the bank refused this one', () => {
+        const onConfirm = jest.fn()
+        const onAddBankAccountAgain = jest.fn()
+        renderConfirm(account, { error: 'Add the account again.', onConfirm, onAddBankAccountAgain })
+        expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Add new bank account' }))
+        expect(onAddBankAccountAgain).toHaveBeenCalledTimes(1)
+        expect(onConfirm).not.toHaveBeenCalled()
+    })
 })

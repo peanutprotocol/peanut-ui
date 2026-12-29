@@ -24,6 +24,8 @@ interface ConfirmBankClaimViewProps {
     onBack: () => void
     /** Set when a retry cannot help: the button under the error leads here instead of Retry. */
     onOtherMethod?: () => void
+    /** Set when the bank refused this account: a retry sends the same one, so adding an account replaces Retry. */
+    onAddBankAccountAgain?: () => void
     isProcessing?: boolean
     error?: string | null
     bankDetails: IBankAccountDetails
@@ -37,6 +39,7 @@ export function ConfirmBankClaimView({
     onConfirm,
     onBack,
     onOtherMethod,
+    onAddBankAccountAgain,
     isProcessing,
     error,
     bankDetails,
@@ -128,6 +131,10 @@ export function ConfirmBankClaimView({
                     {error && onOtherMethod ? (
                         <Button variant="primary" shadowSize="4" onClick={onOtherMethod} className="w-full">
                             {t('guestVerification.otherMethod')}
+                        </Button>
+                    ) : error && onAddBankAccountAgain ? (
+                        <Button variant="primary" shadowSize="4" onClick={onAddBankAccountAgain} className="w-full">
+                            {tWithdraw('withdrawToBank')}
                         </Button>
                     ) : error ? (
                         <Button
