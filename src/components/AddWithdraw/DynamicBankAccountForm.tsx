@@ -98,6 +98,8 @@ export type DynamicBankAccountFormHandle = {
 /** `field` names the input the error is about; the error then shows under it. */
 export type BankFormSubmitResult = { error?: string; silent?: boolean; field?: 'accountOwnerName' }
 
+const NAME_ANSWER_ID = 'bank-accountOwnerName-answer'
+
 interface DynamicBankAccountFormProps {
     country: string
     countryName?: string
@@ -155,6 +157,8 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         const [isSubmitting, setIsSubmitting] = useState(false)
         const [submissionError, setSubmissionError] = useState<string | null>(null)
         const [submissionErrorAtName, setSubmissionErrorAtName] = useState(false)
+        // the name the server's answer is about: once the field holds another name, the answer is stale
+        const [nameAnswerFor, setNameAnswerFor] = useState<string | undefined>(undefined)
         const { country: countryNameParams } = useParams()
         // Native/Capacitor passes country as a query param (?country=usa), so
         // useParams() is empty there — fall back to searchParams and finally the
@@ -452,6 +456,8 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         // number is a real address.
         const isUsAddress = (asksCountry ? addressCountry : fixedCountry)?.toUpperCase() === 'US'
         const street = watch('street') ?? ''
+        const nameAnswerShown =
+            !!submissionError && submissionErrorAtName && watch('accountOwnerName') === nameAnswerFor
         const showStreetNumberHint = isUsAddress && !usStreetProblem(street) && usStreetLacksLeadingNumber(street)
 
         useImperativeHandle(ref, () => ({
@@ -617,6 +623,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                     if (!result.silent) {
                         setSubmissionError(result.error)
                         setSubmissionErrorAtName(result.field === 'accountOwnerName')
+                        setNameAnswerFor(data.accountOwnerName)
                     }
                     setIsSubmitting(false)
                 } else {
@@ -714,6 +721,9 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                                             markUserEdit()
                                             field.onChange(event)
                                         }}
+                                        {...(name === 'accountOwnerName' && nameAnswerShown
+                                            ? { 'aria-invalid': true, 'aria-describedby': NAME_ANSWER_ID }
+                                            : {})}
                                         onPaste={
                                             smartPasteKind
                                                 ? createSmartPasteHandler(smartPasteKind, (value: string) => {
@@ -1025,8 +1035,10 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                                               ? t('companyUnavailable')
                                               : undefined
                                     )}
-                                    {submissionError && submissionErrorAtName && (
-                                        <Callout priority="error">{submissionError}</Callout>
+                                    {nameAnswerShown && (
+                                        <div id={NAME_ANSWER_ID}>
+                                            <Callout priority="error">{submissionError}</Callout>
+                                        </div>
                                     )}
                                 </div>
                             )}

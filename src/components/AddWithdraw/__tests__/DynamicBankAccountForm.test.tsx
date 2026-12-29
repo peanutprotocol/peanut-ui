@@ -1649,6 +1649,41 @@ describe('DynamicBankAccountForm — a company as the account owner', () => {
         expect(screen.getByTestId('bank-form-cta')).not.toContainElement(error)
     })
 
+    // the answer is about the name that was sent, so it goes once the user types another one
+    it('drops the answer about the company name once the name changes, and names it on the field until then', async () => {
+        const onSuccess = jest.fn(async () => ({
+            error: 'This account is saved as Acme Holding.',
+            field: 'accountOwnerName' as const,
+        }))
+        const ref = renderCorridor('SEPA', onSuccess)
+        await pickOwner('Company')
+        await type({ ...CORRIDORS.SEPA, accountOwnerName: 'Acme Trading GmbH' })
+        await submit(ref)
+
+        const error = await screen.findByText('This account is saved as Acme Holding.')
+        const name = input('accountOwnerName')!
+        expect(name).toHaveAttribute('aria-invalid', 'true')
+        expect(document.getElementById(name.getAttribute('aria-describedby')!)).toContainElement(error)
+
+        await type({ accountOwnerName: 'Acme Holding' })
+        expect(screen.queryByText('This account is saved as Acme Holding.')).toBeNull()
+        expect(name).not.toHaveAttribute('aria-invalid')
+        expect(name).not.toHaveAttribute('aria-describedby')
+    })
+
+    it('keeps an answer that is not about the name when the name changes', async () => {
+        const onSuccess = jest.fn(async () => ({ error: 'Something else went wrong.' }))
+        const ref = renderCorridor('SEPA', onSuccess)
+        await pickOwner('Company')
+        await type({ ...CORRIDORS.SEPA, accountOwnerName: 'Acme Trading GmbH' })
+        await submit(ref)
+
+        await screen.findByText('Something else went wrong.')
+        await type({ accountOwnerName: 'Acme Holding' })
+        expect(screen.getByText('Something else went wrong.')).toBeInTheDocument()
+        expect(input('accountOwnerName')).not.toHaveAttribute('aria-invalid')
+    })
+
     it.each(['HP', 'Acme International Holdings and Trading Company Limited'])(
         'a euro account takes "%s", which only a US one refuses for its length',
         async (name) => {
