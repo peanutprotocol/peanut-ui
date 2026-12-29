@@ -65,7 +65,10 @@ function freshChargeProgress(charge: TRequestChargeResponse | undefined, fallbac
         Number.isFinite(parsedObligation) && parsedObligation > 0 ? parsedObligation : fallbackObligationUsd
     const status = charge?.status
     const parsedSettled = status === 'COMPLETED' && charge?.settledAmount != null ? Number(charge.settledAmount) : 0
-    const settledUsd = Number.isFinite(parsedSettled) && parsedSettled > 0 ? Math.floor(parsedSettled * 100) / 100 : 0
+    const settledUsd =
+        Number.isFinite(parsedSettled) && parsedSettled > 0
+            ? Math.floor(Math.round(parsedSettled * 1e6) / 1e4) / 100
+            : 0
     const threshold = Math.max(0, Math.round((obligationUsd - GATE_TOLERANCE_USD) * 100) / 100)
     const isFullyPaid = status === 'COMPLETED' && settledUsd >= threshold
     const isShortSettled = status === 'COMPLETED' && settledUsd > 0 && !isFullyPaid
@@ -237,15 +240,17 @@ export function KycGateCheckout({
         if (holdSupersededByNewShort || isWaitingForUnlock) clearPendingSend()
     }, [holdSupersededByNewShort, isWaitingForUnlock, clearPendingSend])
 
-    const gateTopUpProcessing =
-        gate.paymentStatus === 'PROCESSING' && progress.isShortSettled && progress.settledUsd <= (gate.paidUsd ?? 0)
+    // The API knows of money on its way before the charge does: a transfer Rhino has seen, or a top-up not booked yet.
+    const gateProcessing =
+        gate.paymentStatus === 'PROCESSING' &&
+        (progress.status === 'PENDING' || (progress.isShortSettled && progress.settledUsd <= (gate.paidUsd ?? 0)))
     const isSettling =
         !isTerminalUnpayable &&
         (isPayingBalance ||
             activeHold ||
             pendingSend.isPending ||
             progress.isProcessing ||
-            gateTopUpProcessing ||
+            gateProcessing ||
             isWaitingForUnlock ||
             rhinoInFlight)
 

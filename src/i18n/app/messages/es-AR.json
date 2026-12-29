@@ -73,7 +73,8 @@
             "firstPaymentHeldCardQrNote": "Pagá con la tarjeta o un QR",
             "continueIdCheck": "Continuá la verificación",
             "addMoneyOpenAccount": "Cuenta en {currency} lista · Copiá los datos",
-            "addMoneyOpenAccounts": "Cuentas listas · Copiá los datos"
+            "addMoneyOpenAccounts": "Cuentas listas · Copiá los datos",
+            "verifyIdentityUnlockFirst": "Primero pagá o agregá dinero"
         },
         "fundingSetup": {
             "updateTitle": "Actualización de pagos con tarjeta",
@@ -910,6 +911,11 @@
                 "terminalFailed": "El pago falló. Contactá a soporte.",
                 "processingTitle": "Procesando el pago",
                 "processingBody": "Confirmando tu pago."
+            },
+            "choice": {
+                "title": "Elegí cómo desbloquear",
+                "depositBody": "Sigue siendo tuyo. Podés gastarlo o enviarlo cuando quieras.",
+                "reviewBody": "Contactá a soporte o agregá dinero."
             }
         },
         "iosCopy": {

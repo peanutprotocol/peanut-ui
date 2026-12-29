@@ -5,7 +5,7 @@ import { formatAmountNumber } from '@/utils/currency'
  * The gate before the account is unlocked (Dec 2026). The API decides it, from the residence declared at sign-up,
  * and reports it on GET /users/me as `kycDepositGate`; its ID-check routes refuse while it applies. Two arms of
  * one 50/50 test: `deposit` asks the person to add money that stays theirs, `payment` asks for a one-time payment
- * to Peanut. The API assigns the arm; the app only draws what it is told.
+ * to Peanut. The API assigns the arm, or sends `choice` and the person picks; the app only draws what it is told.
  */
 export type KycGateMode = 'deposit' | 'payment'
 
@@ -28,6 +28,21 @@ export interface KycGate {
     paidUsd?: number
     /** payment arm: current settlement state of the gate charge */
     paymentStatus?: TransactionIntentStatus
+    /** the person chooses between the two; the fields above are then what an app without the choice shows */
+    choice?: KycGateChoice
+}
+
+export interface KycGateChoice {
+    /** absent when the API does not offer the payment */
+    payment?: {
+        requiredUsd: number
+        paidUsd: number
+        /** `confirming`: money is on its way, ask for nothing. `review`: support has to look at a payment. */
+        status: 'open' | 'confirming' | 'review'
+        /** absent until the person picks the payment (services/unlock-payment.ts) */
+        chargeId?: string
+    }
+    deposit: { requiredUsd: number; depositedUsd: number }
 }
 
 export const kycGateMode = (gate: KycGate): KycGateMode => gate.mode ?? 'deposit'
@@ -35,10 +50,12 @@ export const kycGateMode = (gate: KycGate): KycGateMode => gate.mode ?? 'deposit
 /** "$10", "$2.50": the app's one rounding rule (design.md, amounts). */
 export const formatGateUsd = (usd: number): string => `$${formatAmountNumber(usd)}`
 
-/** What is left to add in the deposit arm, never below zero, to the cent. */
-export const gateUsdLeft = (gate: KycGate): number =>
-    Math.max(0, Math.round((gate.requiredUsd - gate.depositedUsd) * 100) / 100)
+/** What is left of an amount, never below zero, to the cent. */
+export const usdLeft = (requiredUsd: number, arrivedUsd: number): number =>
+    Math.max(0, Math.round((requiredUsd - arrivedUsd) * 100) / 100)
 
-/** What is left on the payment arm after a short settlement, never below zero, to the cent. */
-export const gatePaymentLeft = (gate: KycGate): number =>
-    Math.max(0, Math.round((gate.requiredUsd - (gate.paidUsd ?? 0)) * 100) / 100)
+/** What is left to add in the deposit arm. */
+export const gateUsdLeft = (gate: KycGate): number => usdLeft(gate.requiredUsd, gate.depositedUsd)
+
+/** What is left on the payment arm after a short settlement. */
+export const gatePaymentLeft = (gate: KycGate): number => usdLeft(gate.requiredUsd, gate.paidUsd ?? 0)

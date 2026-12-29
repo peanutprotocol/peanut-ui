@@ -1,4 +1,4 @@
-import type { KycGate } from '@/features/paperwork-verification/kycGate'
+import type { KycGate, KycGateChoice } from '@/features/paperwork-verification/kycGate'
 
 /** One reviewable state of the gate: which screen, with what the API would report. */
 export type KycGatePreviewState = {
@@ -24,11 +24,42 @@ const payment = (paid: boolean): KycGate => ({
     chargeId: 'fixture-kyc-gate-payment',
 })
 
+const choice = (over: Partial<KycGateChoice> = {}): KycGate => ({
+    required: true,
+    mode: 'deposit',
+    requiredUsd: 100,
+    depositedUsd: over.deposit?.depositedUsd ?? 0,
+    choice: {
+        payment: { requiredUsd: 10, paidUsd: 0, status: 'open' },
+        deposit: { requiredUsd: 100, depositedUsd: 0 },
+        ...over,
+    },
+})
+
 export const KYC_GATE_PREVIEW_STATES: Record<string, KycGatePreviewState> = {
     deposit: { name: 'Deposit arm: the splash', screen: 'flow', gate: deposit(0) },
     'deposit-partly': { name: 'Deposit arm: $6 of $10 added', screen: 'flow', gate: deposit(6) },
     'deposit-unlocked': { name: 'Deposit arm: unlocked', screen: 'unlocked', gate: deposit(10) },
     payment: { name: 'Payment arm: the splash', screen: 'flow', gate: payment(false) },
     'payment-checkout': { name: 'Payment arm: the checkout', screen: 'checkout', gate: payment(false) },
+    choice: { name: 'The choice: pay or add money', screen: 'flow', gate: choice() },
+    'choice-partly': {
+        name: 'The choice: $4 paid and $60 added',
+        screen: 'flow',
+        gate: choice({
+            payment: { requiredUsd: 10, paidUsd: 4, status: 'open' },
+            deposit: { requiredUsd: 100, depositedUsd: 60 },
+        }),
+    },
+    'choice-review': {
+        name: 'The choice: a payment support has to look at',
+        screen: 'flow',
+        gate: choice({ payment: { requiredUsd: 10, paidUsd: 0, status: 'review' } }),
+    },
+    'choice-deposit-only': {
+        name: 'The choice: the payment is not offered',
+        screen: 'flow',
+        gate: choice({ payment: undefined }),
+    },
     'payment-unlocked': { name: 'Payment arm: unlocked', screen: 'unlocked', gate: payment(true) },
 }

@@ -45,7 +45,7 @@
         "components/Kyc/modals/KycFailedModal.tsx": 127,
         "components/Kyc/modals/KycProcessingModal.tsx": 71,
         "components/Profile/views/About.view.tsx": 247,
-        "components/Profile/views/ProfileDetails.view.tsx": 493,
+        "components/Profile/views/ProfileDetails.view.tsx": 498,
         "components/Profile/views/ResidenceChangeDrawer.tsx": 102,
         "components/Provider/ProviderSheet.tsx": 68,
         "components/QRPay/QRPaymentStatusView.tsx": 80,

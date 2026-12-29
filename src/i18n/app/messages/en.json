@@ -312,7 +312,8 @@
             "selfieRetake": "The selfie needs a retake",
             "rowStatus": "{name} · {status}",
             "addMoneyOpenAccount": "{currency} account ready · Copy details",
-            "addMoneyOpenAccounts": "Accounts ready · Copy details"
+            "addMoneyOpenAccounts": "Accounts ready · Copy details",
+            "verifyIdentityUnlockFirst": "Pay or add money first"
         },
         "fundingSetup": {
             "updateTitle": "Card payments update",
@@ -1601,11 +1602,23 @@
                 "retry": "Try again",
                 "payFailed": "Payment failed. Try again.",
                 "terminalFailed": "Payment failed. Contact support.",
-                "sendAtLeast": "Peanut must receive at least {amount} after fees.",
+                "sendAtLeast": "Exactly {amount} must arrive after fees, not more.",
                 "processingTitle": "Processing payment",
                 "processingBody": "Confirming your payment."
             },
-            "notNow": "Not now"
+            "notNow": "Not now",
+            "choice": {
+                "title": "Choose how to unlock",
+                "sub": "Either one opens the ID check.",
+                "pay": "Pay {amount}",
+                "payMore": "Pay {amount} more",
+                "payBody": "One-time payment to Peanut, not added to your balance. Refundable if we refuse what you asked for at sign-up.",
+                "deposit": "Add {amount}",
+                "depositMore": "Add {amount} more",
+                "depositBody": "Stays yours. Spend or send it any time.",
+                "reviewTitle": "Payment under review",
+                "reviewBody": "Contact support, or add money instead."
+            }
         },
         "iosCopy": {
             "invite": {
@@ -3160,7 +3173,9 @@
             "transaction": "Transaction",
             "failedQrPayment": "Failed QR payment attempt",
             "depositOrderExpired": "Deposit order expired",
-            "verificationDeposit": "Verification deposit"
+            "verificationDeposit": "Verification deposit",
+            "accountUnlock": "Account unlock · Peanut",
+            "accountUnlockRefund": "Account unlock refund · Peanut"
         },
         "nameInSentence": {
             "merchant": "merchant",

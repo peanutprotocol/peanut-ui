@@ -112,14 +112,15 @@ export function VerificationIdCheck() {
                     gated && gate
                         ? {
                               key: 'kyc-gate',
-                              label:
-                                  kycGateMode(gate) === 'payment'
-                                      ? tRoot('kyc.paperworkVerification.steps.payGateFee', {
-                                            amount: formatGateUsd(gatePaymentLeft(gate)),
-                                        })
-                                      : tRoot('kyc.paperworkVerification.steps.addGateDeposit', {
-                                            amount: formatGateUsd(gateUsdLeft(gate)),
-                                        }),
+                              label: gate.choice
+                                  ? tRoot('home.gettingStarted.verifyIdentityUnlockFirst')
+                                  : kycGateMode(gate) === 'payment'
+                                    ? tRoot('kyc.paperworkVerification.steps.payGateFee', {
+                                          amount: formatGateUsd(gatePaymentLeft(gate)),
+                                      })
+                                    : tRoot('kyc.paperworkVerification.steps.addGateDeposit', {
+                                          amount: formatGateUsd(gateUsdLeft(gate)),
+                                      }),
                               state: 'current',
                           }
                         : null
