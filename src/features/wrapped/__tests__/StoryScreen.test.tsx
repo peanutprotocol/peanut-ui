@@ -145,16 +145,19 @@ it.each([
 })
 
 // One payment: gift, debut, wish, toss, hello. No final page.
-it('names the title on the profile at the end of a short story', async () => {
+it('claims the badge once and names it at the end of a short story', async () => {
     const once = { ...quiet, total: 1, cards: 1, purchaseDays: 1, activeDays: 1, countries: ['AR'] }
-    renderWithIntl(<Story facts={once} avatar={null} badge="debut" exit={jest.fn()} />)
+    const onFinish = jest.fn()
+    renderWithIntl(<Story facts={once} avatar={null} badge="debut" exit={jest.fn()} onFinish={onFinish} />)
     fireEvent.click(screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!)
     await waitFor(() => expect(scene()).toHaveAttribute('data-scene', 'debut'))
     const line = '“First bite” is on your profile.'
     for (let i = 0; i < 4 && scene().dataset.scene !== 'hello'; i++) {
         expect(screen.queryByText(line)).not.toBeInTheDocument()
+        expect(onFinish).toHaveBeenCalledTimes(scene().dataset.scene === 'toss' ? 1 : 0)
         fireEvent.click(screen.getByRole('button', { name: /^(Next|Skip)$/ }))
     }
     expect(scene()).toHaveAttribute('data-scene', 'hello')
+    expect(onFinish).toHaveBeenCalledTimes(1)
     expect(screen.getByText(line)).toBeInTheDocument()
 })

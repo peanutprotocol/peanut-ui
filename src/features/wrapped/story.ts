@@ -107,6 +107,13 @@ export type Scene =
     | Moment
 export const isMoment = (scene: Scene): scene is Moment => Object.hasOwn(artwork, scene)
 
+/** The badge for the member's title. A year without payments has none. */
+export function badgeCode(f: WrappedFacts) {
+    const title = identity(f)
+    if (title === 'guest' || title === 'collector' || title === 'class' || title === 'encore') return null
+    return `${WRAPPED_BADGE}${title.toUpperCase() as Uppercase<typeof title>}` as const
+}
+
 /** The title of the Wrapped badge on the member's profile: WRAPPED_2026_HOST is 'host'. */
 export function badgeTitle(badges: WrappedProfile['user']['badges']): Moment | undefined {
     const badge = badges?.find((b) => b.isVisible !== false && b.code.startsWith(WRAPPED_BADGE))

@@ -71,12 +71,14 @@ export function Story({
     badge,
     exit,
     onOpen,
+    onFinish,
 }: {
     facts: WrappedFacts
     avatar: string | null
     badge?: Moment
     exit: () => void
     onOpen?: () => void
+    onFinish?: () => void
 }) {
     const t = useTranslations('wrapped')
     const locale = useLocale()
@@ -129,6 +131,11 @@ export function Story({
         if (document.activeElement === document.body) sceneRef.current?.focus({ preventScroll: true })
     }, [focusKey])
     const final = scene === 'final'
+    // The sticker game comes right before the last page, so the badge is there when that page opens.
+    const finishing = toss || final || scene === 'hello'
+    useEffect(() => {
+        if (finishing) onFinish?.()
+    }, [finishing, onFinish])
     const toneIndex = short ? (welcomeTones[scene] ?? index) : final ? 3 : index
     const tone = tones[(toneIndex + color) % tones.length]
     const paint = () => setColor((c) => c + 1)
