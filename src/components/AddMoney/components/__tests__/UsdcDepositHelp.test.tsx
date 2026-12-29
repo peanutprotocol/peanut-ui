@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { loadMessages } from '@/i18n/app/messages'
 import { isCapacitor, openExternalUrl } from '@/utils/capacitor'
@@ -51,6 +51,43 @@ it('uses the native browser only after selection', async () => {
     fireEvent.click(screen.getByText('Swap POL for USDC on Polygon'))
     expect(openExternalUrl).toHaveBeenCalledTimes(1)
     expect(openExternalUrl).toHaveBeenCalledWith('https://www.bitpont.com/swap/polygon/pol/usdc/')
+})
+
+it('opens only one route while the native browser is starting', async () => {
+    jest.mocked(isCapacitor).mockReturnValue(true)
+    let finish!: () => void
+    const pending = new Promise<void>((resolve) => {
+        finish = resolve
+    })
+    jest.mocked(openExternalUrl).mockReturnValueOnce(pending)
+    const { container } = await mount()
+    fireEvent.click(container.querySelector('summary')!)
+    const [swap, bridge] = screen.getAllByRole('link')
+    fireEvent.click(swap)
+    fireEvent.click(bridge)
+    expect(openExternalUrl).toHaveBeenCalledTimes(1)
+    await act(async () => finish())
+    fireEvent.click(bridge)
+    expect(openExternalUrl).toHaveBeenCalledTimes(2)
+    expect(openExternalUrl).toHaveBeenLastCalledWith(bridge.getAttribute('href'))
+})
+
+it('announces a failed native launch and lets the user retry', async () => {
+    jest.mocked(isCapacitor).mockReturnValue(true)
+    jest.mocked(openExternalUrl)
+        .mockRejectedValueOnce(new Error('Browser unavailable'))
+        .mockResolvedValueOnce(undefined)
+    const { container } = await mount('es-AR')
+    fireEvent.click(container.querySelector('summary')!)
+    const [swap] = screen.getAllByRole('link')
+    fireEvent.click(swap)
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent((await loadMessages('es-AR')).common.genericError)
+    expect(openExternalUrl).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(swap)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(openExternalUrl).toHaveBeenCalledTimes(2)
 })
 
 it('omits unsupported destinations and unnecessary conversions', async () => {

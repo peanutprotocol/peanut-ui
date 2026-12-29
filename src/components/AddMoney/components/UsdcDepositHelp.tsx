@@ -1,6 +1,7 @@
 'use client'
 
 import { useTranslations } from 'next-intl'
+import { useRef, useState } from 'react'
 import { CHAIN_REGISTRY } from '@/constants/chainRegistry.consts'
 import { getSupportedTokens } from '@/constants/rhino.consts'
 import { isCapacitor, openExternalUrl } from '@/utils/capacitor'
@@ -28,8 +29,24 @@ const routes = [
 /** Keep preparation separate from the deposit. This component never receives an address or amount. */
 export default function UsdcDepositHelp() {
     const t = useTranslations('addMoney.crypto')
+    const common = useTranslations('common')
+    const opening = useRef(false)
+    const [launchFailed, setLaunchFailed] = useState(false)
     const options = routes.filter((route) => route.relevant())
     if (!options.length) return null
+
+    async function openNativeRoute(url: string) {
+        if (opening.current) return
+        opening.current = true
+        setLaunchFailed(false)
+        try {
+            await openExternalUrl(url)
+        } catch {
+            setLaunchFailed(true)
+        } finally {
+            opening.current = false
+        }
+    }
 
     return (
         <details className="text-body-s text-foreground-secondary">
@@ -45,13 +62,14 @@ export default function UsdcDepositHelp() {
                     onClick={(event) => {
                         if (isCapacitor()) {
                             event.preventDefault()
-                            void openExternalUrl(url)
+                            void openNativeRoute(url)
                         }
                     }}
                 >
                     {t(message)}
                 </a>
             ))}
+            {launchFailed && <p role="alert">{common('genericError')}</p>}
         </details>
     )
 }
