@@ -471,3 +471,27 @@ describe('review, action and refusal states (Release 172)', () => {
         expect(onSupportCase).toHaveBeenCalledTimes(1)
     })
 })
+
+// Release 175 review: on a phone the refusal was in view and Contact support below the edge, with no sign of scroll
+describe('the buttons stay in view while the list scrolls', () => {
+    const REFUSED: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_approved' }
+    const STEP: AccountRow = { corridor: 'SEPA_EU', currency: 'EUR', word: 'action_needed', link: 'step' }
+
+    it('Contact support sits outside the part that scrolls; the rows, the reason and the links are in it', () => {
+        renderDrawer(model([REFUSED], { supportCase: refusedCase('USD') }))
+        const list = screen.getByTestId('verification-accounts-list')
+        expect(list).toHaveClass('overflow-auto')
+        // one scroll area: the drawer's own would carry the button away with the list
+        expect(list.closest('.overflow-hidden')).not.toBeNull()
+        expect(list).toContainElement(screen.getByTestId('verification-accounts-reason'))
+        expect(list).toContainElement(screen.getByTestId('verification-providers-link'))
+        expect(list).not.toContainElement(screen.getByTestId('verification-support-cta'))
+    })
+
+    it('the shared step and Not now sit outside it too', () => {
+        renderDrawer(model([STEP], { sharedStep: STEP }))
+        const list = screen.getByTestId('verification-accounts-list')
+        expect(list).not.toContainElement(screen.getByTestId('verification-shared-step-cta'))
+        expect(list).not.toContainElement(screen.getByTestId('verification-accounts-not-now'))
+    })
+})

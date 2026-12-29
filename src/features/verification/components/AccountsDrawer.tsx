@@ -224,128 +224,145 @@ export function AccountsDrawer({
 
     return (
         <Drawer open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-            <DrawerContent className="py-4" accessibleTitle={tRoot('depositAccounts.list.heldTitle')}>
-                <div className="flex flex-col gap-4" data-testid="verification-accounts-drawer">
-                    {model.mine.length > 0 &&
-                        group(
-                            t('myAccountsTitle'),
-                            model.mine.map(accountRow),
-                            <button
-                                type="button"
-                                aria-label={t('limitHelpLabel')}
-                                data-testid="verification-limit-help"
-                                onClick={() => setNested('limit')}
-                                className="relative inline-flex items-center after:absolute after:-inset-3.5"
-                            >
-                                <Icon name="question-mark" size={16} />
-                            </button>,
-                            // read before Set up: an opened account cannot change currency (Dec 19 China wave)
-                            model.slotsLeft !== undefined && (
-                                <p
-                                    className="text-body-s text-foreground-secondary"
-                                    data-testid="verification-accounts-limit"
+            {/* The list scrolls and the buttons under it stay in view. The drawer's own area does not scroll here; it
+                keeps the height limit, the safe area and the room for the button's shadow. */}
+            <DrawerContent
+                className="py-4"
+                scrollAreaClassName="flex flex-col overflow-hidden after:shrink-0"
+                accessibleTitle={tRoot('depositAccounts.list.heldTitle')}
+            >
+                <div className="flex min-h-0 flex-col" data-testid="verification-accounts-drawer">
+                    {/* -mx-4 px-4 keeps the drawer's gutter in the scroll box: the "?" tap area would scroll it sideways */}
+                    <div
+                        className="-mx-4 scrollbar-none flex min-h-0 flex-col gap-4 overflow-auto px-4"
+                        data-testid="verification-accounts-list"
+                    >
+                        {model.mine.length > 0 &&
+                            group(
+                                t('myAccountsTitle'),
+                                model.mine.map(accountRow),
+                                <button
+                                    type="button"
+                                    aria-label={t('limitHelpLabel')}
+                                    data-testid="verification-limit-help"
+                                    onClick={() => setNested('limit')}
+                                    className="relative inline-flex items-center after:absolute after:-inset-3.5"
                                 >
-                                    {tRoot('depositAccounts.list.accountLimitNotice', { left: model.slotsLeft })}
-                                </p>
-                            )
-                        )}
-                    {/* right under the accounts it is about: the transfers below can work */}
-                    {supportLines.length > 0 && (
-                        <div
-                            className="flex flex-col gap-1 text-body-m text-foreground-primary"
-                            data-testid="verification-accounts-reason"
-                        >
-                            {supportLines.map((line) => (
-                                <p key={line.currencies[0]}>{supportLine(line)}</p>
-                            ))}
-                        </div>
-                    )}
-                    {(model.transfers.length > 0 || model.arsPay || model.pixSend) &&
-                        group(t('transfersTitle'), [
-                            ...model.transfers.map((row) => (
-                                <DataRow
-                                    key={row.corridor}
-                                    label={name(row.corridor, row.currency, t('depositAndWithdraw'))}
-                                    value={pillAndLink(row)}
-                                    wrapLabel
-                                    wrapValue
-                                />
-                            )),
-                            model.arsPay && (
-                                <DataRow
-                                    key="ars-pay"
-                                    label={name('BANK_TRANSFER_AR', 'ARS', t('arsPayNote'))}
-                                    value={<StatusPill word={model.arsPay} />}
-                                    wrapLabel
-                                    wrapValue
-                                />
-                            ),
-                            model.pixSend && (
-                                <DataRow
-                                    key="pix-send"
-                                    label={name('PIX_BR', t('pix'), tRoot('profile.unlockPayments.pixSendNote'))}
-                                    value={<StatusPill word={model.pixSend} />}
-                                    wrapLabel
-                                    wrapValue
-                                />
-                            ),
-                        ])}
-
-                    {model.lateWait && (
-                        <p className="text-body-m text-foreground-primary">
-                            {isUnderReview
-                                ? [reviewLine, tRoot('verification.late.body'), bankUnderReview && reviewDeleteNote]
-                                      .filter(Boolean)
-                                      .join(' ')
-                                : tRoot('verification.late.body')}
-                        </p>
-                    )}
-                    {waitMessage && (
-                        <p
-                            className={
-                                isUnderReview
-                                    ? 'text-body-m text-foreground-primary'
-                                    : 'text-body-m text-foreground-secondary'
-                            }
-                            data-testid="verification-accounts-wait"
-                        >
-                            {waitMessage}
-                        </p>
-                    )}
-                    {buttons.primary === 'step' &&
-                        !model.supportCase &&
-                        !waitMessage &&
-                        !model.lateWait &&
-                        model.sharedStepMultiple && (
-                            <p
-                                className="text-body-m text-foreground-secondary"
-                                data-testid="verification-accounts-shared-step"
+                                    <Icon name="question-mark" size={16} />
+                                </button>,
+                                // read before Set up: an opened account cannot change currency (Dec 19 China wave)
+                                model.slotsLeft !== undefined && (
+                                    <p
+                                        className="text-body-s text-foreground-secondary"
+                                        data-testid="verification-accounts-limit"
+                                    >
+                                        {tRoot('depositAccounts.list.accountLimitNotice', { left: model.slotsLeft })}
+                                    </p>
+                                )
+                            )}
+                        {/* right under the accounts it is about: the transfers below can work */}
+                        {supportLines.length > 0 && (
+                            <div
+                                className="flex flex-col gap-1 text-body-m text-foreground-primary"
+                                data-testid="verification-accounts-reason"
                             >
-                                {t('sharedStepBody')}
+                                {supportLines.map((line) => (
+                                    <p key={line.currencies[0]}>{supportLine(line)}</p>
+                                ))}
+                            </div>
+                        )}
+                        {(model.transfers.length > 0 || model.arsPay || model.pixSend) &&
+                            group(t('transfersTitle'), [
+                                ...model.transfers.map((row) => (
+                                    <DataRow
+                                        key={row.corridor}
+                                        label={name(row.corridor, row.currency, t('depositAndWithdraw'))}
+                                        value={pillAndLink(row)}
+                                        wrapLabel
+                                        wrapValue
+                                    />
+                                )),
+                                model.arsPay && (
+                                    <DataRow
+                                        key="ars-pay"
+                                        label={name('BANK_TRANSFER_AR', 'ARS', t('arsPayNote'))}
+                                        value={<StatusPill word={model.arsPay} />}
+                                        wrapLabel
+                                        wrapValue
+                                    />
+                                ),
+                                model.pixSend && (
+                                    <DataRow
+                                        key="pix-send"
+                                        label={name('PIX_BR', t('pix'), tRoot('profile.unlockPayments.pixSendNote'))}
+                                        value={<StatusPill word={model.pixSend} />}
+                                        wrapLabel
+                                        wrapValue
+                                    />
+                                ),
+                            ])}
+
+                        {model.lateWait && (
+                            <p className="text-body-m text-foreground-primary">
+                                {isUnderReview
+                                    ? [reviewLine, tRoot('verification.late.body'), bankUnderReview && reviewDeleteNote]
+                                          .filter(Boolean)
+                                          .join(' ')
+                                    : tRoot('verification.late.body')}
                             </p>
                         )}
-                    <div className="flex flex-col items-start gap-1">
-                        {model.lateWait && !model.supportCase && (
-                            <LinkButton onClick={onLateWait}>{tRoot('verification.late.messageUs')}</LinkButton>
+                        {waitMessage && (
+                            <p
+                                className={
+                                    isUnderReview
+                                        ? 'text-body-m text-foreground-primary'
+                                        : 'text-body-m text-foreground-secondary'
+                                }
+                                data-testid="verification-accounts-wait"
+                            >
+                                {waitMessage}
+                            </p>
                         )}
-                        {model.otherWays && !showsRoute && (
-                            <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>
-                        )}
-                        <LinkButton data-testid="verification-providers-link" onClick={() => setNested('providers')}>
-                            {t('providersAndLimits')}
-                        </LinkButton>
-                    </div>
-                    <div className="flex flex-col gap-3">
-                        {button(buttons.primary, 'primary')}
-                        {buttons.secondary && button(buttons.secondary, 'secondary')}
-                    </div>
-                    {buttons.primary === 'step' && !buttons.secondary && (
-                        <div className="mt-2 flex justify-center">
-                            <LinkButton onClick={onClose} data-testid="verification-accounts-not-now">
-                                {t('notNow')}
+                        {buttons.primary === 'step' &&
+                            !model.supportCase &&
+                            !waitMessage &&
+                            !model.lateWait &&
+                            model.sharedStepMultiple && (
+                                <p
+                                    className="text-body-m text-foreground-secondary"
+                                    data-testid="verification-accounts-shared-step"
+                                >
+                                    {t('sharedStepBody')}
+                                </p>
+                            )}
+                        <div className="flex flex-col items-start gap-1">
+                            {model.lateWait && !model.supportCase && (
+                                <LinkButton onClick={onLateWait}>{tRoot('verification.late.messageUs')}</LinkButton>
+                            )}
+                            {model.otherWays && !showsRoute && (
+                                <LinkButton onClick={onOtherWays}>{t('otherWays')}</LinkButton>
+                            )}
+                            <LinkButton
+                                data-testid="verification-providers-link"
+                                onClick={() => setNested('providers')}
+                            >
+                                {t('providersAndLimits')}
                             </LinkButton>
                         </div>
-                    )}
+                    </div>
+                    <div className="flex shrink-0 flex-col gap-4 pt-4">
+                        <div className="flex flex-col gap-3">
+                            {button(buttons.primary, 'primary')}
+                            {buttons.secondary && button(buttons.secondary, 'secondary')}
+                        </div>
+                        {buttons.primary === 'step' && !buttons.secondary && (
+                            <div className="mt-2 flex justify-center">
+                                <LinkButton onClick={onClose} data-testid="verification-accounts-not-now">
+                                    {t('notNow')}
+                                </LinkButton>
+                            </div>
+                        )}
+                    </div>
                 </div>
                 <AccountLimitDrawer
                     open={nested === 'limit'}
