@@ -1608,7 +1608,7 @@
             "notNow": "Agora não",
             "choice": {
                 "title": "Escolha como começar",
-                "sub": "Depois, uma verificação de identidade de 3 minutos.",
+                "sub": "Depois, verifique sua identidade (3 min).",
                 "pay": "Pagar {amount}",
                 "payMore": "Pagar mais {amount}",
                 "payBody": "Uma única vez. Devolvemos se não pudermos oferecer o que você pediu no cadastro.",
@@ -1617,7 +1617,9 @@
                 "depositBody": "Continua sendo seu. Gaste ou envie quando quiser.",
                 "reviewTitle": "Pagamento em análise",
                 "reviewBody": "Falar com o suporte",
-                "arrived": "{amount} já chegaram."
+                "arrived": "{amount} já chegaram.",
+                "depositArrived": "{amount} já chegaram. Continuam sendo seus.",
+                "depositTitle": "Adicione {amount} para começar"
             }
         },
         "iosCopy": {
