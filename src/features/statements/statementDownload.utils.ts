@@ -197,7 +197,7 @@ const CACHE_DIRECTORY = 'statements'
 const CACHE_KEEP_MS = 24 * 60 * 60 * 1000
 
 /** Writes the file to the app cache and hands it to the system share sheet through the native plugins. */
-async function shareFromCache(file: StatementFile): Promise<'saved' | 'cancelled'> {
+async function shareFromCache(file: StatementFile, text?: string): Promise<'saved' | 'cancelled'> {
     const [{ Filesystem, Directory }, { Share }] = await Promise.all([
         import('@capacitor/filesystem'),
         import('@capacitor/share'),
@@ -238,7 +238,7 @@ async function shareFromCache(file: StatementFile): Promise<'saved' | 'cancelled
         recursive: true,
     })
     try {
-        await Share.share({ files: [uri] })
+        await Share.share(text ? { files: [uri], text } : { files: [uri] })
     } catch (error) {
         // the plugin rejects a dismissed sheet with "Share canceled"
         if (error instanceof Error && (error.message === 'Share canceled' || error.name === 'AbortError'))
@@ -248,8 +248,11 @@ async function shareFromCache(file: StatementFile): Promise<'saved' | 'cancelled
     return 'saved'
 }
 
-/** Native callers invoke this on a fresh tap after preparation, preserving user activation. */
-export async function saveStatement(file: StatementFile): Promise<'saved' | 'cancelled'> {
+/**
+ * Native callers invoke this on a fresh tap after preparation, preserving user activation.
+ * Only the native plugins' share sheet takes `text`.
+ */
+export async function saveStatement(file: StatementFile, text?: string): Promise<'saved' | 'cancelled'> {
     if (!isCapacitor()) {
         downloadBlob(file.blob, file.fileName)
         return 'saved'
@@ -258,7 +261,7 @@ export async function saveStatement(file: StatementFile): Promise<'saved' | 'can
     // plugins saves through them. An app built before the plugins keeps the web
     // share sheet, which needs the tap's user activation: no await comes before it.
     if (window.Capacitor?.isPluginAvailable?.('Filesystem') && window.Capacitor?.isPluginAvailable?.('Share'))
-        return shareFromCache(file)
+        return shareFromCache(file, text)
     const shared = new File([file.blob], file.fileName, { type: file.blob.type })
     if (!navigator.share || !navigator.canShare?.({ files: [shared] }))
         throw new StatementDownloadError('EXPORT_SAVE_UNAVAILABLE')

@@ -5008,12 +5008,23 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'wrapped-pesos': {
         route: '/home/wrapped',
-        about: 'Wrapped 2026. A regular with 42 weeks of QR payments in pesos and card payments in dollars.',
+        about: 'Wrapped 2026. A regular with 42 weeks of QR payments in pesos and card payments in dollars, and the badge for it.',
         responses: {
             'GET /users/me': {
                 invitesSent: ['ana', 'dani', 'luz'].map((name) => ({ inviteeId: name, inviteeUsername: name })),
                 invitedBy: 'marce',
-                user: { createdAt: '2026-03-01T00:00:00Z', avatarKey: 'basic.frog', badges: [] },
+                user: {
+                    createdAt: '2026-03-01T00:00:00Z',
+                    avatarKey: 'basic.frog',
+                    badges: [
+                        {
+                            code: 'WRAPPED_2026_DUAL',
+                            name: 'Economy minister',
+                            earnedAt: '2026-12-30T12:00:00Z',
+                            isVisible: true,
+                        },
+                    ],
+                },
             },
             'GET /users/history': {
                 entries: [

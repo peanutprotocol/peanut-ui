@@ -111,6 +111,6 @@
         "features/withdraw/views/WithdrawBankReviewView.tsx": 254,
         "features/withdraw/views/WithdrawMethodView.tsx": 99,
         "features/wrapped/HighlightsScreen.tsx": 72,
-        "features/wrapped/PosterScreen.tsx": 70
+        "features/wrapped/PosterScreen.tsx": 69
     }
 }

@@ -12,7 +12,18 @@ import { WishPicker } from './WishPicker'
 import { WishScreen } from './WishScreen'
 import { Gift } from './Gift'
 import { LAST_DAY, YEAR_START, type WrappedFacts } from './facts'
-import { collect, duration, identity, isMoment, roles, story, wishArt, type Role, type Scene } from './story'
+import {
+    collect,
+    duration,
+    identity,
+    isMoment,
+    roles,
+    story,
+    wishArt,
+    type Moment,
+    type Role,
+    type Scene,
+} from './story'
 import { initial, transition, type Card } from './journey'
 import { Toss } from './Toss'
 import { useSoundtrack } from './useSoundtrack'
@@ -57,11 +68,15 @@ function dateRange(locale: string) {
 export function Story({
     facts,
     avatar,
+    username,
+    badge,
     exit,
     onOpen,
 }: {
     facts: WrappedFacts
     avatar: string | null
+    username: string | null
+    badge?: Moment
     exit: () => void
     onOpen?: () => void
 }) {
@@ -202,6 +217,7 @@ export function Story({
                 countries={state.card === 'stamps' ? facts.countries : []}
                 bananas={Math.floor(facts.total / 18)}
                 question={question}
+                username={username}
                 changeColor={paint}
                 close={close}
                 action={action}
@@ -276,6 +292,7 @@ export function Story({
                     design={design}
                     highlights={slides.filter(isMoment)}
                     finished={state.completed}
+                    badge={badge}
                     change={(d) => {
                         sound.play('pop')
                         setCustom(d)

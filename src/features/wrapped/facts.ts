@@ -57,6 +57,7 @@ const CARD_KINDS = new Set(['CARD_SPEND_AUTH', 'CARD_SPEND_CLEAR'])
 const QR_CURRENCY_COUNTRY: Record<string, string> = { ARS: 'AR', BRL: 'BR', COP: 'CO', MXN: 'MX', CLP: 'CL', PEN: 'PE' }
 
 const BETA_BADGE = 'BETA_TESTER'
+export const WRAPPED_BADGE = 'WRAPPED_2026_'
 
 function timeOf(value: Date | string | undefined): number {
     return value === undefined ? NaN : new Date(value).getTime()
@@ -275,8 +276,13 @@ export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedPro
         joins,
         // the api sends invitedBy only for a personal invite, never for a system code
         invited: !!profile.invitedBy,
+        // a Wrapped badge comes out of these facts, so it must not change them
         badges: (profile.user.badges ?? []).filter(
-            (b) => b.isVisible !== false && b.code !== BETA_BADGE && inYear(b.earnedAt)
+            (b) =>
+                b.isVisible !== false &&
+                b.code !== BETA_BADGE &&
+                !b.code.startsWith(WRAPPED_BADGE) &&
+                inYear(b.earnedAt)
         ).length,
         joinedThisYear,
     }

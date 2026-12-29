@@ -780,6 +780,8 @@ export const REFERRAL_SOURCES = {
     SCANNER_MY_QR: 'scanner_my_qr',
     // the request link's created screen
     REQUEST_LINK: 'request_link',
+    // a shared Wrapped poster: invite_link_shared only, and only where the link goes with the picture
+    WRAPPED: 'wrapped',
 } as const
 
 /**

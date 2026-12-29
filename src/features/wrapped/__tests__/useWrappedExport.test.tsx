@@ -18,7 +18,16 @@ const mockIsAndroid = jest.mocked(isAndroidNativeBridge)
 const mockSave = jest.mocked(saveStatement)
 const mockDownload = jest.mocked(downloadStatement)
 
-const TITLE = 'Peanut Wrapped 2026'
+const TEXT = 'My 2026 on Peanut: Party starter. Join me: https://peanut.me/invite?code=ana'
+const onTextShared = jest.fn()
+
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)'
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit'
+const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko)'
+const browser = (userAgent: string, maxTouchPoints = 0) => {
+    jest.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+    Object.defineProperty(navigator, 'maxTouchPoints', { configurable: true, value: maxTouchPoints })
+}
 
 function deferred<T>() {
     let resolve!: (value: T) => void
@@ -39,7 +48,7 @@ function posterNode(): HTMLElement {
 
 function setup(node: HTMLElement | null = posterNode()) {
     const ref = { current: node }
-    return renderHook(({ posterKey }) => useWrappedExport(ref, posterKey, TITLE), {
+    return renderHook(({ posterKey }) => useWrappedExport(ref, posterKey, TEXT, onTextShared), {
         initialProps: { posterKey: 'en' },
     })
 }
@@ -70,6 +79,7 @@ beforeEach(() => {
 afterEach(() => {
     Object.assign(navigator, { share: undefined, canShare: undefined })
     delete (window as { Capacitor?: unknown }).Capacitor
+    Reflect.deleteProperty(navigator, 'maxTouchPoints')
     jest.restoreAllMocks()
 })
 
@@ -167,18 +177,48 @@ it('ignores stale render failures', async () => {
     expect(result.current.status).toBe('ready')
 })
 
-it('shares only the image file, inside the tap', async () => {
+it.each([
+    ['Android Chrome', `${ANDROID} Chrome/143.0.0.0 Mobile Safari/537.36`],
+    ['desktop Chrome', `${MAC}/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36`],
+])('shares the picture with the text on %s, inside the tap', async (_, userAgent) => {
+    browser(userAgent)
     const { result } = await ready()
-    expect(result.current.canShare).toBe(true)
+    expect(result.current).toMatchObject({ canShare: true, withText: true })
 
     act(() => result.current.share())
     expect(share).toHaveBeenCalledTimes(1)
     const data = share.mock.calls[0][0]
-    expect(Object.keys(data).sort()).toEqual(['files', 'title'])
-    expect(data.title).toBe(TITLE)
+    expect(Object.keys(data).sort()).toEqual(['files', 'text'])
+    expect(data.text).toBe(TEXT)
     expect(data.files).toHaveLength(1)
     expect(data.files[0]).toMatchObject({ name: 'peanut-wrapped-2026.png', type: 'image/png' })
 
+    await settled(result)
+    expect(onTextShared).toHaveBeenCalledTimes(1)
+})
+
+it.each([
+    ['iPhone Safari', `${IPHONE} Version/18.5 Mobile/15E148 Safari/604.1`, 5],
+    ['iPhone Chrome', `${IPHONE} CriOS/143.0.0.0 Mobile/15E148 Safari/604.1`, 5],
+    ['iPad Safari', `${MAC}/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15`, 5],
+    ['Mac Safari', `${MAC}/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15`, 0],
+])('shares only the picture on %s, without a title', async (_, userAgent, touchPoints) => {
+    browser(userAgent, touchPoints)
+    const { result } = await ready()
+    expect(result.current).toMatchObject({ canShare: true, withText: false })
+
+    act(() => result.current.share())
+    expect(Object.keys(share.mock.calls[0][0])).toEqual(['files'])
+    await settled(result)
+    expect(onTextShared).not.toHaveBeenCalled()
+})
+
+it('shares only the picture when the browser takes no text beside a file', async () => {
+    canShare.mockImplementation((data: ShareData) => !data.text)
+    const { result } = await ready()
+    expect(result.current).toMatchObject({ canShare: true, withText: false })
+    act(() => result.current.share())
+    expect(Object.keys(share.mock.calls[0][0])).toEqual(['files'])
     await settled(result)
 })
 
@@ -188,6 +228,7 @@ it('handles share dismissal', async () => {
 
     act(() => result.current.share())
     await settled(result)
+    expect(onTextShared).not.toHaveBeenCalled()
 })
 
 it('reuses the PNG after a failed share', async () => {
@@ -272,14 +313,28 @@ it.each(['saved', 'cancelled'] as const)('uses the native share sheet on iOS (%s
     const { result } = await ready()
     expect(result.current).toMatchObject({ canSave: false, canShare: true })
     await act(async () => result.current.share())
-    expect(mockSave).toHaveBeenCalledWith(expectedFile)
+    expect(mockSave).toHaveBeenCalledWith(expectedFile, undefined)
     expect(share).not.toHaveBeenCalled()
-    expect(result.current).toMatchObject({ status: 'ready', busy: false })
+    expect(onTextShared).not.toHaveBeenCalled()
+    expect(result.current).toMatchObject({ status: 'ready', withText: false, busy: false })
+})
+
+it.each([
+    ['saved', 1],
+    ['cancelled', 0],
+] as const)('sends the text with the picture through the Android share sheet (%s)', async (outcome, count) => {
+    native(true)
+    mockSave.mockResolvedValue(outcome)
+    const { result } = await ready()
+    expect(result.current).toMatchObject({ canShare: true, withText: true })
+    await act(async () => result.current.share())
+    expect(mockSave).toHaveBeenCalledWith(expectedFile, TEXT)
+    expect(onTextShared).toHaveBeenCalledTimes(count)
 })
 
 it('hides unavailable actions on older binaries', async () => {
     native(false, [])
     Object.assign(navigator, { share: undefined, canShare: undefined })
     const { result } = await ready()
-    expect(result.current).toMatchObject({ canShare: false, canSave: false })
+    expect(result.current).toMatchObject({ canShare: false, canSave: false, withText: false })
 })

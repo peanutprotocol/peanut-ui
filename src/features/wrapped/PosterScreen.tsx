@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
+import { usePosterShare } from './usePosterShare'
 import { useWrappedExport } from './useWrappedExport'
 import { countryOptions, type Role } from './story'
 import type { Card } from './journey'
@@ -10,6 +11,8 @@ import { WishScreen } from './WishScreen'
 import { Bananas } from './HighlightsScreen'
 import styles from './wrapped.module.css'
 
+const SITE = 'peanut.me'
+
 interface PreviewProps {
     countries: string[]
     card: Card
@@ -17,12 +20,14 @@ interface PreviewProps {
     question: Role
     bananas: number
     tone: string
+    username: string | null
     changeColor: () => void
     close: () => void
     action: (type: 'save' | 'share') => void
 }
 
-// Every share goes through this allowlist. No history rows, names, balances or dates.
+// Every picture goes through this allowlist. No history rows, names, balances or dates.
+// The text beside it adds only the member's own invite link, and the privacy line says so.
 export function PosterScreen({
     card,
     countries,
@@ -30,6 +35,7 @@ export function PosterScreen({
     question,
     bananas,
     tone,
+    username,
     changeColor,
     close,
     action,
@@ -43,7 +49,8 @@ export function PosterScreen({
     const ref = useRef<HTMLDivElement>(null)
     const [quiz, setQuiz] = useState(false)
     const key = JSON.stringify({ card, countries, design, question, bananas, tone, locale, quiz })
-    const file = useWrappedExport(ref, key, t('year'))
+    const share = usePosterShare(card, quiz, username)
+    const file = useWrappedExport(ref, key, share.text, share.onShared)
     const ready = file.status === 'ready' || file.status === 'saved'
     return (
         <section
@@ -91,6 +98,7 @@ export function PosterScreen({
                         <p>{t(`line.${card}`)}</p>
                     </>
                 )}
+                <b className={styles.site}>{SITE}</b>
             </div>
             {card === 'stamps' && countries.length > 1 && (
                 <Button variant="secondary" disabled={file.busy} onClick={() => setQuiz(!quiz)}>
@@ -106,7 +114,7 @@ export function PosterScreen({
                         ? t('preparing')
                         : !file.canSave && !file.canShare
                           ? t('screenshot')
-                          : t('privacy')}
+                          : t(file.withText ? 'privacyLink' : 'privacy')}
             </p>
             <div className={styles.actions}>
                 <Button variant="secondary" onClick={close} aria-label={t('back')} icon="cancel" shape="square" />

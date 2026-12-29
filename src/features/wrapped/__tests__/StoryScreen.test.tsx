@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import { dispatchBackPress, resetBackHandlersForTests } from '@/utils/back-handler'
 import { quiet } from '../testFixtures'
+import { StickerFlickScreen } from '../StickerFlickScreen'
 import { Story } from '../StoryScreen'
 
 jest.mock('posthog-js', () => ({ capture: jest.fn() }))
@@ -20,7 +21,7 @@ const facts = { ...quiet, total: 4, cards: 4, purchaseDays: 4, activeDays: 4, co
 const scene = () => document.querySelector('[data-scene]') as HTMLElement
 
 async function openGift() {
-    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} />)
+    renderWithIntl(<Story facts={facts} avatar={null} username="ana" exit={jest.fn()} />)
     // The box and the labelled button below it both open the gift.
     const gift = screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!
     gift.focus()
@@ -56,7 +57,7 @@ it('moves keyboard focus to the new scene when the control that changed it is go
 
 it('reports the unwrapping, so Home can stop asking', async () => {
     const onOpen = jest.fn()
-    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} onOpen={onOpen} />)
+    renderWithIntl(<Story facts={facts} avatar={null} username="ana" exit={jest.fn()} onOpen={onOpen} />)
     expect(onOpen).not.toHaveBeenCalled()
     fireEvent.click(screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!)
     await waitFor(() => expect(onOpen).toHaveBeenCalledTimes(1))
@@ -71,19 +72,19 @@ it.each([
     '2027-01-31T12:00:00Z',
 ])('ends the date line on the gift at December 31 (%s)', (now) => {
     jest.useFakeTimers({ now: new Date(now) })
-    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} />)
+    renderWithIntl(<Story facts={facts} avatar={null} username="ana" exit={jest.fn()} />)
     expect(screen.getByText('Jan 1 – Dec 31')).toBeInTheDocument()
     jest.useRealTimers()
 })
 
 it('leaves focus alone on the first frame', () => {
-    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} />)
+    renderWithIntl(<Story facts={facts} avatar={null} username="ana" exit={jest.fn()} />)
     expect(scene()).not.toHaveFocus()
     expect(document.body).toHaveFocus()
 })
 
 it('moves focus to the scene when Skip turns into Make my poster after the last sticker is caught', async () => {
-    renderWithIntl(<Story facts={quiet} avatar={null} exit={jest.fn()} />)
+    renderWithIntl(<Story facts={quiet} avatar={null} username="ana" exit={jest.fn()} />)
     fireEvent.click(screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
@@ -116,4 +117,29 @@ it('returns from a poster or the sticker album to the scene behind it on Back', 
 
     // On the story itself, Back is left to the app, which closes Wrapped.
     expect(dispatchBackPress()).toBe(false)
+})
+
+it.each([
+    ['host', 'It’s on your profile now.'],
+    ['qr', '“QR cowboy” is on your profile now.'],
+    [undefined, null],
+] as const)('says on the final page which title is on the profile (%s)', (badge, line) => {
+    const design = {
+        face: '/wrapped/gift.webp',
+        decals: ['/wrapped/crew.webp'],
+        tilted: false,
+        moment: 'host' as const,
+    }
+    renderWithIntl(
+        <StickerFlickScreen
+            design={design}
+            change={jest.fn()}
+            avatar={jest.fn()}
+            paint={jest.fn()}
+            highlights={['host']}
+            finished
+            badge={badge}
+        />
+    )
+    expect(screen.queryByText(/on your profile now/)?.textContent ?? null).toBe(line)
 })
