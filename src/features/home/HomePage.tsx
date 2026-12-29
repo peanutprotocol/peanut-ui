@@ -9,6 +9,7 @@ import { HomeModals } from './components/HomeModals'
 import { useHomeFlow } from './useHomeFlow'
 import { BalanceSection } from './views/BalanceSection'
 import { WrappedGiftLink } from './views/WrappedGiftLink'
+import { useWrappedArrival } from '@/features/wrapped/useWrappedArrival'
 import { HomeTopNav } from './views/HomeTopNav'
 import { useHomeViewAnalytics } from './useHomeViewAnalytics'
 import { useAddMoneyReadiness } from '@/features/add-money/useAddMoneyReadiness'
@@ -46,6 +47,7 @@ export function HomePage() {
     } = useHomeFlow()
     const addMoney = useAddMoneyReadiness(!!address)
     useHomeViewAnalytics(isPageLoading)
+    useWrappedArrival(!isPageLoading)
     // "never added money" waits for the live balance: a cached or unread balance is not an empty one
     useBankReadyReminder(
         !isSpendableBalanceReady || totalBalance === undefined

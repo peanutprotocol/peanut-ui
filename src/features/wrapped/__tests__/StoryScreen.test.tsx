@@ -54,6 +54,14 @@ it('moves keyboard focus to the new scene when the control that changed it is go
     expect(scene()).toHaveFocus()
 })
 
+it('reports the unwrapping, so Home can stop asking', async () => {
+    const onOpen = jest.fn()
+    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} onOpen={onOpen} />)
+    expect(onOpen).not.toHaveBeenCalled()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!)
+    await waitFor(() => expect(onOpen).toHaveBeenCalledTimes(1))
+})
+
 it('leaves focus alone on the first frame', () => {
     renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} />)
     expect(scene()).not.toHaveFocus()

@@ -1,0 +1,18 @@
+/* The gift between Home and Wrapped. It lives outside React, because no component outlasts the change of page. */
+.sky {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: var(--color-background-marketing-sky);
+}
+.gift {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 60;
+    max-width: none;
+    pointer-events: none;
+    user-select: none;
+    /* the same correction the story gives this sticker, wrapped.module.css */
+    filter: brightness(1.12) saturate(1.1);
+}

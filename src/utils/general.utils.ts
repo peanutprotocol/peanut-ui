@@ -541,6 +541,8 @@ export type UserPreferences = {
     attention?: Partial<Record<string, AttentionLedgerEntry>>
     /** bank and local accounts (`bank.USD`, `local.ARS`) the "Your bank is ready" page already showed as ready */
     bankReadyShown?: string[]
+    /** the member unwrapped their Wrapped on this device, so its gift on Home stops asking */
+    wrappedOpened?: boolean
 }
 
 export const updateUserPreferences = (

@@ -59,6 +59,8 @@ export function Gift({
             e.currentTarget.focus({ preventScroll: true })
             buttonProps.onPointerDown()
         },
+        // Safari on a Mac takes the focus back on mouse down, and the blur would end the hold.
+        onMouseDown: (e: React.MouseEvent) => e.preventDefault(),
         onBlur: cancelHold,
         onKeyDown: (e: React.KeyboardEvent) => {
             if (!e.repeat) buttonProps.onKeyDown(e)
@@ -81,7 +83,7 @@ export function Gift({
                 tabIndex={-1}
             >
                 <span className={styles.box + ' ' + getShakeClass(!opened && isShaking, shakeIntensity)}>
-                    <Decal src="/wrapped/gift.webp" />
+                    <Decal src="/wrapped/gift.webp" spot="story" />
                     {opened && <Decal src="/wrapped/gift.webp" />}
                     {!opened && <span className={styles.fragile}>{t('fragile')}</span>}
                 </span>

@@ -35,6 +35,23 @@ test('Activity and the gift have separate targets', async ({ page }) => {
     await expect(page.locator('[data-scene=gift]')).toBeVisible()
 })
 
+test('the launch link opens Wrapped through the gift on Home, and closing it brings the gift back', async ({
+    page,
+}) => {
+    await blockExternal(page, 'home-no-drawer')
+    await page.addInitScript(seenOnceModals, 'DE')
+    await page.goto(fixtureHref('/home?wrapped=open&utm_medium=email', 'home-no-drawer'))
+    await expect(page.locator('[data-scene=gift]')).toBeVisible({ timeout: 45_000 })
+    await expect(page).toHaveURL(/\/home\/wrapped$/)
+    await button(page, 'Close Wrapped').click()
+    const gift = page.locator('[data-wrapped-gift=home]')
+    await expect(gift).toBeVisible()
+    await expect(page).not.toHaveURL(/wrapped=open/)
+    // nothing of the flight stays over Home, and the link does not play twice
+    await gift.click()
+    await expect(page.locator('[data-scene=gift]')).toBeVisible()
+})
+
 test('a new member can catch a wish, see the share preview and replay without the wish', async ({ page }) => {
     await open(page, 'wrapped-quiet')
     await unwrap(page)
