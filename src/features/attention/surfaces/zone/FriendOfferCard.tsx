@@ -20,14 +20,15 @@ interface FriendOfferCardProps {
     offer: HomeFriendOffer
     nowMs?: number
     onActed?: () => void
-    onClose: () => void
+    /** without it the card cannot be closed (Rewards) */
+    onClose?: () => void
 }
 
 /**
- * home attention card for an invited friend's first-spend reward: the target and reward with an info icon, which
+ * card on Home and Rewards for an invited friend's first-spend reward: the target and reward with an info icon, which
  * payments count and the last day, the spent and remaining amounts under the bar; the on-the-way badge with ready
  * timing once reached, or the review status. a tap opens a sheet with the details (card or QR, the real spend
- * deadline, the unlock wait) on Home
+ * deadline, the unlock wait). only Home can close it
  */
 export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: FriendOfferCardProps) {
     const t = useReferralOfferTranslations('home.carousel')
@@ -105,7 +106,7 @@ export default function FriendOfferCard({ offer, nowMs, onActed, onClose }: Frie
                           : t('friendOffer.inReviewDesc')}
                 </span>
                 {progress}
-                <CarouselDismissButton label={t('closeTitled', { title })} onClick={onClose} />
+                {onClose && <CarouselDismissButton label={t('closeTitled', { title })} onClick={onClose} />}
             </Card>
 
             <FriendOfferDetailsSheet
