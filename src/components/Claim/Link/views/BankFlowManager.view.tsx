@@ -13,6 +13,8 @@ import { useFriendlyError } from '@/hooks/useFriendlyError'
 import { formatTokenAmount } from '@/utils/general.utils'
 import * as Sentry from '@sentry/nextjs'
 import useClaimLink from '../../useClaimLink'
+import { useUsdClaimFee } from '../useUsdClaimFee'
+import { formatBankAmount } from '@/utils/currency'
 import { type AddBankAccountPayload } from '@/app/actions/types/users.types'
 import { useAuth } from '@/context/authContext'
 import {
@@ -40,6 +42,7 @@ import { CountryListRouter } from '@/components/Common/CountryListRouter'
 import NavHeader from '@/components/Global/NavHeader'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { getCountryCodeForWithdraw } from '@/utils/withdraw.utils'
+import type { UsdPayoutFeeQuote } from '@/services/usd-payout-rail-fees'
 import { sendLinksApi } from '@/services/sendLinks'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { informationRequestHref } from '@/features/information-requests/informationRequestRoutes'
@@ -84,6 +87,7 @@ type BankAccountWithId = IBankAccountDetails &
  */
 export const BankFlowManager = (props: IClaimScreenProps) => {
     const t = useTranslations('claim')
+    const tWithdraw = useTranslations('withdraw')
     const toFriendlyError = useFriendlyError()
     // A refused guest claim has a stable code; show its copy, else the API's message.
     const guestClaimError = (response: { error?: string; code?: string; status?: number }) => {
@@ -139,6 +143,15 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
 
     const destinationAccount =
         localBankDetails ?? (selectedCountry ? { country: selectedCountry.iso2 ?? selectedCountry.id } : undefined)
+    const usdClaimFee = useUsdClaimFee({
+        enabled:
+            claimBankFlowStep === ClaimBankFlowStep.BankConfirmClaim &&
+            !!localBankDetails &&
+            getOfframpConfigFromAccount(localBankDetails).currency === 'usd',
+        isGuest: bankClaimType === BankClaimType.GuestBankClaim,
+        accountId: localBankDetails?.bridgeAccountId ?? localBankDetails?.id,
+        amountUsd: Number(formatUnits(claimLinkData.amount, claimLinkData.tokenDecimals)),
+    })
     const bankRailCountry = useMemo(
         () => (destinationAccount ? getBankRailCountryFromAccount(destinationAccount) : undefined),
         [destinationAccount]
@@ -291,6 +304,17 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 return
             }
 
+            if (usdClaimFee.belowMinimumUsd) {
+                // a link's amount is fixed, so only another method helps
+                setIsAmountRefused(true)
+                setError(
+                    tWithdraw('errors.minimumWithdrawal', {
+                        amount: formatBankAmount(Number(usdClaimFee.belowMinimumUsd), 'USD'),
+                    })
+                )
+                return
+            }
+
             setLoadingState('Executing transaction')
 
             // get payment rail and currency for the offramp
@@ -316,6 +340,12 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
             const destination = { ...getOfframpConfigFromAccount(account), externalAccountId }
             const source = { paymentRail, currency, fromAddress: peanutContractAddress }
             const amount = formatUnits(claimLinkData.amount, claimLinkData.tokenDecimals)
+            // the fee on screen, for the backend to check
+            const quotedFee = usdClaimFee.fee ? { quotedFeeUsd: usdClaimFee.fee.feeUsd } : {}
+            const showFreshFee = (fee: UsdPayoutFeeQuote) => {
+                usdClaimFee.applyFreshFee(fee)
+                setError(tWithdraw('bank.feeChanged', { fee: formatBankAmount(Number(fee.feeUsd), 'USD') }))
+            }
 
             let offrampResponse: Awaited<ReturnType<typeof createOfframpForGuest>>
             if (isGuestFlow) {
@@ -324,6 +354,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 // authorization, so the sender's identity never reaches this device.
                 const guestRequest: TCreateGuestOfframpRequest = {
                     amount,
+                    ...quotedFee,
                     sendLinkPubKey: pubKey,
                     signature: await signWithLinkKey(
                         claimLinkData.link,
@@ -353,6 +384,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 const offrampRequestParams: TCreateOfframpRequest = {
                     onBehalfOf: userForOfframp.bridgeCustomerId,
                     amount,
+                    ...quotedFee,
                     userId: userForOfframp.userId,
                     sendLinkPubKey: pubKey,
                     // The pubKey is public on chain; the link key's signature is
@@ -366,6 +398,10 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                     features: { allowAnyFromAddress: true },
                 }
                 offrampResponse = await createOfframp(offrampRequestParams)
+            }
+            if (offrampResponse.staleFee) {
+                showFreshFee(offrampResponse.staleFee)
+                return
             }
 
             // the API switched the account off: refetch so the saved list drops it
@@ -718,7 +754,8 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                                 setError(null)
                             }}
                             onOtherMethod={isAmountRefused ? () => setClaimBankFlowStep(null) : undefined}
-                            isProcessing={isLoading}
+                            isProcessing={isLoading || !usdClaimFee.isReady}
+                            fee={usdClaimFee.fee}
                             error={error}
                             bankDetails={localBankDetails}
                             fullName={receiverFullName}

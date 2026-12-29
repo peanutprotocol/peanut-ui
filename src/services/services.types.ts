@@ -389,6 +389,8 @@ export interface TCreateOfframpRequest {
     onBehalfOf?: string
     userId?: string
     amount?: string
+    /** USD payouts: the total fee the review showed. The API refuses (409) when it is no longer that. */
+    quotedFeeUsd?: string
     source: {
         currency: string
         paymentRail: string
@@ -439,6 +441,8 @@ export interface TCreateGuestOfframpRequest {
     signature: string
     source: TCreateOfframpRequest['source']
     destination: TCreateOfframpRequest['destination']
+    /** USD payouts: the total fee the review showed. */
+    quotedFeeUsd?: string
     /** travel rule: the guest claimer is the beneficiary */
     beneficiaryName: string
     beneficiaryAddress?: TCreateOfframpRequest['beneficiaryAddress']

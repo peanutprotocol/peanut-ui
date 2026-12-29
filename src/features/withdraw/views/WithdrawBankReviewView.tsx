@@ -30,6 +30,8 @@ import RateUnavailable from '@/components/Global/RateUnavailable'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
 import { UsdPayoutSpeedChoice } from '@/features/withdraw/components/UsdPayoutSpeedChoice'
 import { type UsdPayoutSpeed, type UsdPayoutSpeedOption } from '@/features/withdraw/usd-payout-speed'
+import type { UsdMonthlyAllowance } from '@/features/withdraw/useUsdPayoutSpeeds'
+import { formatFeePercent } from '@/utils/fee-percent'
 import type { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
 
@@ -55,6 +57,8 @@ interface WithdrawBankReviewViewProps {
     /** false while the spendable balance or the rail-minimum FX rate loads — submit stays disabled (Chip rounds 3+5). */
     isSubmitReady: boolean
     error: { showError: boolean; errorMessage: string }
+    /** the error says that the fee changed: the user confirms the new amounts, nothing failed */
+    isFeeChange?: boolean
     balanceErrorMessage: string | null
     /** The limits of the rail's reference field; null when the rail takes none. */
     referenceSpec: BankReferenceSpec | null
@@ -79,8 +83,11 @@ interface WithdrawBankReviewViewProps {
         options: UsdPayoutSpeedOption[]
         selected: UsdPayoutSpeed
         onSelect: (speed: UsdPayoutSpeed) => void
-        feeUsd: string
-        receivedUsd: string
+        /** null while the fee is unknown: it loads, or its read failed */
+        feeUsd: string | null
+        receivedUsd: string | null
+        isFeeLoading: boolean
+        monthlyAllowance: UsdMonthlyAllowance | null
     } | null
     /** A short balance adds the gap here (TASK-25467); the drawer and the "on its way" note come with it. */
     addMoney: ReturnType<typeof useAddMoneyAction>
@@ -100,6 +107,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     isLoading,
     isSubmitReady,
     error,
+    isFeeChange = false,
     balanceErrorMessage,
     referenceSpec,
     payoutNoteKey,
@@ -177,7 +185,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
 
             <AttentionSlot id="bank-transfer" context={{ advisoryDeadline: verificationDeadline ?? null }} />
 
-            {usdSpeed && (
+            {!!usdSpeed?.options.length && (
                 <UsdPayoutSpeedChoice
                     options={usdSpeed.options}
                     selected={usdSpeed.selected}
@@ -252,16 +260,24 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     {usdSpeed ? (
                         <>
                             <DataRow
+                                loading={usdSpeed.isFeeLoading}
                                 label={t('bank.fee')}
                                 value={
-                                    Number(usdSpeed.feeUsd) > 0
-                                        ? formatBankAmount(Number(usdSpeed.feeUsd), 'USD')
-                                        : t('bank.speedFree')
+                                    usdSpeed.feeUsd === null
+                                        ? '-'
+                                        : Number(usdSpeed.feeUsd) > 0
+                                          ? formatBankAmount(Number(usdSpeed.feeUsd), 'USD')
+                                          : t('bank.speedFree')
                                 }
                             />
                             <DataRow
+                                loading={usdSpeed.isFeeLoading}
                                 label={t('bank.bankReceives')}
-                                value={formatBankAmount(Number(usdSpeed.receivedUsd), 'USD')}
+                                value={
+                                    usdSpeed.receivedUsd === null
+                                        ? '-'
+                                        : formatBankAmount(Number(usdSpeed.receivedUsd), 'USD')
+                                }
                             />
                         </>
                     ) : (
@@ -270,6 +286,21 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     <ProviderRow providerId={providerId} />
                 </DataRowGroup>
             </Card>
+
+            {usdSpeed?.monthlyAllowance && (
+                <p className="text-body-xs text-foreground-secondary">
+                    {t(
+                        Number(usdSpeed.monthlyAllowance.freeRemainingUsd) > 0
+                            ? 'bank.freeMonthly'
+                            : 'bank.freeMonthlyUsed',
+                        {
+                            free: formatBankAmount(Number(usdSpeed.monthlyAllowance.freeMonthlyUsd), 'USD'),
+                            percent: formatFeePercent(usdSpeed.monthlyAllowance.percent),
+                            left: formatBankAmount(Number(usdSpeed.monthlyAllowance.freeRemainingUsd), 'USD'),
+                        }
+                    )}
+                </p>
+            )}
 
             {payoutNoteKey && (
                 <p className="text-body-xs text-foreground-secondary">
@@ -314,7 +345,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 <Button shadowSize="4" className="w-full" onClick={onAddBankAccountAgain}>
                     {t('withdrawToBank')}
                 </Button>
-            ) : error.showError && isAmountRefused ? null : error.showError ? (
+            ) : error.showError && isAmountRefused ? null : error.showError && !isFeeChange ? (
                 <Button
                     // Same guards as the normal submit below: the flow hook
                     // returns early on a reference problem or a quote that is
@@ -352,7 +383,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 </WithdrawAddMoneyActions>
             )}
             {error.showError && (
-                <Callout priority="error">
+                <Callout priority={isFeeChange ? 'info' : 'error'}>
                     <CooldownErrorText message={error.errorMessage} />
                 </Callout>
             )}

@@ -1039,6 +1039,7 @@
             "amountAria": "金额",
             "changeCurrencyAria": "更改货币，{currency}",
             "usdSubline": "ACH：{achFee} · 电汇转出：{wireFee}",
+            "usdWireExtra": "电汇转出：另加 {fee}",
             "updatedAt": "更新于 {time}",
             "providerFee": "服务商手续费",
             "flatFee": "固定手续费",
@@ -1090,6 +1091,7 @@
                 "crypto": "加密货币提现"
             },
             "rows": {
+                "usdAchOut": "美元 · ACH（汇出）",
                 "usdWireOut": "美元 · 电汇（汇出）",
                 "brlPixBr": "巴西雷亚尔 · Pix（巴西居民）",
                 "cardIssuance": "开卡、月费和充值",
@@ -1101,6 +1103,7 @@
             },
             "notes": {
                 "bankTransfers": "美元电汇（{wireFee}）和巴西居民 Pix（{pixFee}）为服务商手续费。",
+                "usdFreeMonthly": "美元提现：每月前 {free} 免收 {percent} 手续费。",
                 "cardVisa": "跨币种付款或跨境付款时，Visa 可能会采用自己的汇率并收取网络费。",
                 "cryptoNetworks": "{networks} 等。其他代币按市场汇率兑换。"
             },
@@ -2835,6 +2838,9 @@
             "speedWireBody": "工作日内数小时到账",
             "speedFree": "免费",
             "speedWireBelowMinimum": "电汇至少需要 {amount}。",
+            "feeChanged": "手续费现为 {fee}。请核对金额后再次确认。",
+            "freeMonthly": "每月前 {free} 免收 {percent} 手续费。还剩 {left}。",
+            "freeMonthlyUsed": "你已用完本月 {free} 的免费额度。手续费为 {percent}。",
             "speedAccountCannotTake": "此账户无法接收电汇",
             "arrives": "到账时间",
             "bankReceives": "银行到账",
