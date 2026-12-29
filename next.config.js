@@ -403,6 +403,9 @@ let nextConfig = {
         // The Release 166 production build (c755ec556) was killed for memory on Vercel.
         // Production builds also upload Sentry source maps, so they peak higher than previews.
         webpackMemoryOptimizations: true,
+        // By default `next dev` writes upgrade instructions for coding agents into AGENTS.md, which links to
+        // mono's shared rules. Upgrades go through a PR and the 14-day release-age floor (TASK-26199).
+        agentUpgrade: false,
     },
 
     webpack: (config, { isServer, dev, webpack }) => {
