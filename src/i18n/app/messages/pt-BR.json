@@ -5425,8 +5425,8 @@
             "copyIban": "Copiar IBAN",
             "cta": "Ver dados bancários",
             "reopened": "Conta em {currency} reaberta",
-            "sameDetails": "Os dados bancários são os mesmos de antes.",
-            "newDetails": "Os dados bancários mudaram. Envie os novos para quem paga você."
+            "sameDetails": "Seus dados bancários são os mesmos.",
+            "newDetails": "Seus dados bancários são novos. Envie-os para quem paga você."
         },
         "title": "Dados bancários",
         "list": {
@@ -5471,7 +5471,7 @@
             "subheadingBusinessPayers": "Dados bancários para receber pagamentos. Compartilhe com empregadores, empresas ou plataformas como a Deel.",
             "subheadingOwnAccounts": "Dados bancários para receber pagamentos de contas no seu nome.",
             "statePending": "As regras do seu estado são confirmadas quando você abre a conta.",
-            "benefitStable": "Compartilhe uma vez e use em todos os pagamentos",
+            "benefitStable": "Compartilhe uma só vez",
             "benefitBalance": "Chega em USD no saldo do Peanut",
             "conditionNoReference": "Sem referência nem código para lembrar.",
             "conditionReference": "Se seus dados mostrarem uma referência, toda transferência precisa dela para ser associada à sua conta.",
@@ -5481,21 +5481,24 @@
             "whoCanPay": "Quem pode pagar",
             "termsAgreement": "Ao abrir a conta, você aceita os <terms>termos da conta em {currency}</terms>.",
             "providerTerms": "Ao abrir a conta, você aceita os <terms>{termsName}</terms>.",
-            "closedUnused": "Esta conta foi fechada em {day} porque não recebeu dinheiro. Uma nova terá novos dados bancários.",
+            "closedUnused": "Sua conta anterior foi fechada em {day} porque não recebeu dinheiro. Esta terá novos dados bancários.",
             "swapTitle": "Trocar para {currency}",
-            "swapBody": "Ao trocar, a conta em {from} fecha. É grátis e só dá para fazer uma vez.",
-            "swapCloses": "O dinheiro enviado para os dados antigos em {from} volta para quem enviou.",
-            "closesIfUnused": "Fecha após cerca de cinco semanas sem pagamentos",
+            "swapBody": "É grátis e só uma vez.",
+            "swapCloses": "O dinheiro enviado para ela volta para quem enviou.",
+            "closesIfUnused": "Fecha se não receber pagamentos",
             "swapClosed": "Sua conta em {from} foi fechada.",
-            "swapNoticeTitle": "Isto fecha a conta em {from} de vez",
+            "swapNoticeTitle": "Sua conta em {from} fecha de vez",
             "swapConfirmTitle": "Trocar para {currency}?",
-            "swapConfirmBody": "A conta em {from} fecha de vez. O dinheiro enviado para os dados bancários dela volta para quem enviou. Você só pode trocar uma vez.",
+            "swapConfirmBody": "Sua conta em {from} fecha de vez. Você só pode trocar uma vez.",
             "swapKeep": "Manter a conta em {from}",
             "swapTopUp": "Transferência única em {currency}",
             "swapTopUpBody": "Adicione {currency} uma única vez. A conta em {from} continua aberta.",
-            "closesIfUnusedBody": "Avisamos 30 dias antes.",
+            "closesIfUnusedBody": "Avisamos por e-mail 30 dias antes.",
             "reopenTitle": "Reabrir conta em {currency}",
-            "closedUnusedReopen": "Esta conta foi fechada em {day} porque não recebeu dinheiro. Você pode reabri-la."
+            "closedUnusedReopen": "Ela foi fechada em {day} porque não recebeu dinheiro.",
+            "notReopenedYet": "Ainda não foi reaberta",
+            "notOpenedYet": "Ainda não foi aberta",
+            "providerTermsReopen": "Ao reabrir, você aceita os <terms>{termsName}</terms>."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5518,14 +5521,9 @@
             "residenceCta": "Atualizar residência",
             "qrPayCta": "Pagar um código QR",
             "residenceChangeCta": "Alterar residência",
-            "closingTitle": "A conta em {currency} fecha em {day}",
-            "closingBody": "Ela ainda não recebeu dinheiro. Qualquer pagamento que chegar antes desse dia mantém a conta aberta. Seu saldo do Peanut continua igual.",
-            "closingKeep": "Manter a conta",
+            "closingKeep": "Manter",
             "closingKeepError": "Não conseguimos manter a conta. Tente de novo.",
-            "closingKeptTitle": "Conta em {currency} mantida até {day}",
-            "closingKeptBody": "Ela fecha nesse dia se não receber dinheiro. Qualquer pagamento que chegar antes desse dia mantém a conta aberta de vez.",
-            "newDetailsTitle": "Estes dados bancários são novos",
-            "newDetailsBody": "Envie-os para quem paga você."
+            "closingKept": "Mantida até {day}"
         },
         "share": {
             "copyCta": "Copiar todos os dados",
@@ -5570,7 +5568,7 @@
         "corridors": {
             "SEPA_EU": {
                 "arrivalDetail": "As transferências SEPA costumam chegar no mesmo dia útil, no máximo em dois.",
-                "arrivalShort": "Costuma chegar no mesmo dia útil (SEPA)",
+                "arrivalShort": "Costuma chegar no mesmo dia útil",
                 "railName": "SEPA"
             },
             "FASTER_PAYMENTS_GB": {
@@ -5754,18 +5752,18 @@
             }
         },
         "errors": {
-            "generic": "Não conseguimos abrir a conta. Tente de novo em instantes.",
+            "generic": "Tente de novo em instantes.",
             "notAvailable": "Os dados bancários ainda não estão disponíveis para a sua conta.",
             "residenceRestricted": "Os dados bancários não estão disponíveis onde você mora. Se você mudou, fale com o suporte.",
             "accountLimit": "Você atingiu o limite de contas. No momento, não é possível abrir outra conta bancária.",
-            "refused": "Não conseguimos abrir esta conta agora. Tente de novo em alguns minutos. Se continuar falhando, fale com o suporte.",
-            "providerRefused": "Não conseguimos abrir esta conta, e tentar de novo não vai mudar isso. Fale com o suporte e a gente verifica.",
+            "refused": "Tente de novo em alguns minutos.",
+            "providerRefused": "Tentar de novo não vai adiantar. Fale com a gente e vamos verificar.",
             "tooManyAttempts": "Muitas tentativas. Espere um minuto e tente de novo."
         },
         "fees": {
             "noFee": "Sem taxa do Peanut.",
-            "converted": "Convertido para USD pela cotação. Aplica-se uma taxa de conversão.",
-            "seeRates": "Ver cotações"
+            "converted": "Convertido para USD quando chega.",
+            "seeRates": "Ver cotações e taxas"
         }
     },
     "provider": {

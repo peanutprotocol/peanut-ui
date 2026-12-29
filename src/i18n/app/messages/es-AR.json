@@ -2537,7 +2537,7 @@
             "copReferenceDetails": "Consultá la llave Bre-B y la referencia.",
             "copReference": "En la app de tu banco, usá la llave e incluí siempre la referencia.",
             "cta": "Ver datos bancarios",
-            "newDetails": "Los datos bancarios cambiaron. Enviá los nuevos a quienes te pagan."
+            "newDetails": "Tus datos bancarios son nuevos. Envialos a quienes te pagan."
         },
         "list": {
             "accountCounter": "{used} de {cap} usadas",
@@ -2562,9 +2562,10 @@
             "subheadingBusinessPayers": "Datos bancarios para recibir pagos. Compartilos con empleadores, empresas o plataformas como Deel.",
             "termsAgreement": "Al abrir la cuenta, aceptás los <terms>términos de la cuenta en {currency}</terms>.",
             "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>.",
-            "swapConfirmBody": "La cuenta en {from} se cierra para siempre. El dinero enviado a sus datos bancarios vuelve a quien lo envió. Solo podés cambiar una vez.",
+            "swapConfirmBody": "Tu cuenta en {from} se cierra para siempre. Solo podés cambiar una vez.",
             "swapTopUpBody": "Agregá {currency} una sola vez. La cuenta en {from} sigue abierta.",
-            "closedUnusedReopen": "Esta cuenta se cerró el {day} porque no recibió dinero. Podés reabrirla."
+            "closesIfUnusedBody": "Te avisamos por mail 30 días antes.",
+            "providerTermsReopen": "Al reabrirla, aceptás los <terms>{termsName}</terms>."
         },
         "details": {
             "unavailableTitle": "Todavía no hay datos en {currency}",
@@ -2574,8 +2575,7 @@
             "achPushOnly": "Iniciá la transferencia desde tu banco o app. Las apps que cobran por débito automático no pueden usar estos datos.",
             "residenceCta": "Actualizar residencia",
             "qrPayCta": "Pagá un código QR",
-            "closingKeepError": "No pudimos conservar la cuenta. Intentá de nuevo.",
-            "newDetailsBody": "Envialos a quienes te pagan."
+            "closingKeepError": "No pudimos conservar la cuenta. Intentá de nuevo."
         },
         "share": {
             "textIntroOwn": "Estos son mis datos bancarios para cobrar en {currency}:",
@@ -2658,10 +2658,10 @@
             }
         },
         "errors": {
-            "generic": "No pudimos abrir la cuenta. Probá de nuevo en un momento.",
+            "generic": "Volvé a intentarlo en un momento.",
             "residenceRestricted": "Los datos bancarios no están disponibles donde vivís. Si te mudaste, contactá a soporte.",
-            "refused": "No pudimos abrir esta cuenta por ahora. Probá de nuevo en unos minutos. Si sigue fallando, contactá a soporte.",
-            "providerRefused": "No pudimos abrir esta cuenta, y volver a intentarlo no lo va a cambiar. Contactá a soporte y lo revisamos.",
+            "refused": "Volvé a intentarlo en unos minutos.",
+            "providerRefused": "Volver a intentarlo no va a servir. Escribinos y lo revisamos.",
             "tooManyAttempts": "Demasiados intentos. Esperá un minuto y volvé a intentarlo."
         }
     },

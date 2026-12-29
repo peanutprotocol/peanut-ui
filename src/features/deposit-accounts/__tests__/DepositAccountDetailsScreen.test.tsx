@@ -405,7 +405,7 @@ describe('the details heading names the rails the account takes', () => {
 })
 
 it('says that the bank details are new only when a reopening changed them', () => {
-    const title = messages.depositAccounts.details.newDetailsTitle
+    const title = messages.depositAccounts.opened.newDetails
     const active: DepositAccountView = {
         ...provisioning,
         status: 'active',
