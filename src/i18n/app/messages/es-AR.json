@@ -908,14 +908,11 @@
             },
             "checkout": {
                 "payFailed": "El pago falló. Intentá de nuevo.",
-                "terminalFailed": "El pago falló. Contactá a soporte.",
-                "processingTitle": "Procesando el pago",
-                "processingBody": "Confirmando tu pago."
+                "terminalFailed": "El pago falló. Contactá a soporte."
             },
             "choice": {
-                "title": "Elegí cómo desbloquear",
-                "depositBody": "Sigue siendo tuyo. Podés gastarlo o enviarlo cuando quieras.",
-                "reviewBody": "Contactá a soporte o agregá dinero."
+                "title": "Elegí cómo empezar",
+                "depositBody": "Sigue siendo tuyo. Podés gastarlo o enviarlo cuando quieras."
             }
         },
         "iosCopy": {

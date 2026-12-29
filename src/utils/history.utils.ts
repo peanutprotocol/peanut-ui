@@ -1,4 +1,3 @@
-import { LOGO } from '@/assets/brand'
 import { MERCADO_PAGO, PIX } from '@/assets/payment-apps'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
 import { readSendLinkPassword } from '@/utils/send-link-password'
@@ -463,7 +462,6 @@ export function getAvatarUrl(transaction: TransactionDetails): string | undefine
     // A Pix transaction leads with the Pix logo, the Activity row and the receipt alike; the title
     // keeps the person's or the merchant's name.
     if (transaction.extraDataForDrawer?.isPix) return PIX
-    if (transaction.extraDataForDrawer?.isPeanutCharge) return LOGO.src
     const kind = transaction.extraDataForDrawer?.kind
     const provider = transaction.extraDataForDrawer?.provider
     if (kind === 'QR_PAY' && provider === 'MANTECA') {

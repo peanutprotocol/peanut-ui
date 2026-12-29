@@ -1602,22 +1602,22 @@
                 "retry": "Intentar de nuevo",
                 "payFailed": "El pago falló. Intenta de nuevo.",
                 "terminalFailed": "El pago falló. Contacta a soporte.",
-                "sendAtLeast": "Deben llegar exactamente {amount} después de las comisiones, no más.",
-                "processingTitle": "Procesando el pago",
-                "processingBody": "Confirmando tu pago."
+                "sendAtLeast": "Deben llegar exactamente {amount} después de las comisiones.",
+                "processingTitle": "Confirmando pago"
             },
             "notNow": "Ahora no",
             "choice": {
-                "title": "Elige cómo desbloquear",
-                "sub": "Cualquiera de las dos abre la verificación de identidad.",
+                "title": "Elige cómo empezar",
+                "sub": "Luego, una verificación de identidad de 3 minutos.",
                 "pay": "Pagar {amount}",
                 "payMore": "Pagar {amount} más",
-                "payBody": "Pago único a Peanut; no se suma a tu saldo. Reembolsable si rechazamos lo que pediste al registrarte.",
+                "payBody": "Una sola vez. Te lo devolvemos si no podemos darte lo que pediste al registrarte.",
                 "deposit": "Agregar {amount}",
                 "depositMore": "Agregar {amount} más",
                 "depositBody": "Sigue siendo tuyo. Puedes gastarlo o enviarlo cuando quieras.",
                 "reviewTitle": "Pago en revisión",
-                "reviewBody": "Contacta a soporte o agrega dinero."
+                "reviewBody": "Contactar soporte",
+                "arrived": "Ya llegaron {amount}."
             }
         },
         "iosCopy": {

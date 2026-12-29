@@ -1602,22 +1602,22 @@
                 "retry": "Try again",
                 "payFailed": "Payment failed. Try again.",
                 "terminalFailed": "Payment failed. Contact support.",
-                "sendAtLeast": "Exactly {amount} must arrive after fees, not more.",
-                "processingTitle": "Processing payment",
-                "processingBody": "Confirming your payment."
+                "sendAtLeast": "Exactly {amount} must arrive after fees.",
+                "processingTitle": "Confirming payment"
             },
             "notNow": "Not now",
             "choice": {
-                "title": "Choose how to unlock",
-                "sub": "Either one opens the ID check.",
+                "title": "Choose how to start",
+                "sub": "Then a 3-minute ID check.",
                 "pay": "Pay {amount}",
                 "payMore": "Pay {amount} more",
-                "payBody": "One-time payment to Peanut, not added to your balance. Refundable if we refuse what you asked for at sign-up.",
+                "payBody": "One time. You get it back if we can’t give you what you signed up for.",
                 "deposit": "Add {amount}",
                 "depositMore": "Add {amount} more",
-                "depositBody": "Stays yours. Spend or send it any time.",
+                "depositBody": "It stays yours. Spend or send it any time.",
                 "reviewTitle": "Payment under review",
-                "reviewBody": "Contact support, or add money instead."
+                "reviewBody": "Contact support",
+                "arrived": "{amount} arrived."
             }
         },
         "iosCopy": {

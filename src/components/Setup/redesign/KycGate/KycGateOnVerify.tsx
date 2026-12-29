@@ -73,7 +73,11 @@ export function KycGateOnVerify({
     const modals = useModalsContextOptional()
     const openPayment = useMutation({
         mutationFn: openUnlockPayment,
-        onSuccess: () => void setGateStep('checkout'),
+        onSuccess: () => {
+            void setGateStep('checkout')
+            // the account then names the charge, so leaving and coming back finds it
+            reread()
+        },
         // the offer may have changed: read it again
         onError: () => reread(),
     })
@@ -148,9 +152,12 @@ export function KycGateOnVerify({
                     <KycGateChoiceScreen
                         choice={choice}
                         opening={openPayment.isPending}
-                        failed={openPayment.isError}
+                        failed={openPayment.isError && payment?.status === 'open'}
                         onPay={() => openPayment.mutate()}
-                        onDeposit={addMoney.openAddMoney}
+                        onDeposit={() => {
+                            openPayment.reset()
+                            addMoney.openAddMoney()
+                        }}
                         onSupport={() => modals?.setIsSupportModalOpen(true)}
                     />
                 ) : (

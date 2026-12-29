@@ -1,5 +1,4 @@
 import { mapTransactionDataForDrawer } from '../../transactionTransformer'
-import { getAvatarUrl } from '@/utils/history.utils'
 import { hasUserProfile, sendAgainUsername } from '../../transaction-predicates'
 import { KYC_GATE_FIXTURES } from '@/dev/fixtures/kyc-gate'
 import type { HistoryEntry } from '@/hooks/useTransactionHistory'
@@ -12,17 +11,16 @@ describe('the account unlock payment and its refund in Activity', () => {
     test.each([
         ['refund', entries[0], 'name.accountUnlockRefund'],
         ['payment', entries[1], 'name.accountUnlock'],
-    ])('%s: its own title, the Peanut logo, no profile and no send again', (_name, entry, nameKey) => {
+    ])('%s: its own title, Peanut as the other side, no profile and no send again', (_name, entry, nameKey) => {
         const { transactionDetails } = mapTransactionDataForDrawer(entry)
         expect(transactionDetails).toMatchObject({
             userName: 'Peanut',
             nameKey,
-            nameDetail: 'Peanut',
             isPeerActuallyUser: false,
             peer: null,
         })
         expect(transactionDetails.memo).toBeUndefined()
-        expect(getAvatarUrl(transactionDetails)).toBeTruthy()
+        expect(transactionDetails.extraDataForDrawer?.isPeanutCharge).toBe(true)
         expect(hasUserProfile(transactionDetails)).toBe(false)
         expect(sendAgainUsername(transactionDetails)).toBeFalsy()
     })

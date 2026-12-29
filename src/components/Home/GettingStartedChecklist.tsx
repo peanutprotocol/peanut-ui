@@ -16,7 +16,7 @@ import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH, bankAccountDetailsHref } from '@/features/add-money/addMoneyMethods'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
-import { formatGateUsd, gateUsdLeft, kycGateMode } from '@/features/paperwork-verification/kycGate'
+import { formatGateUsd, gateUsdLeft, kycGateMode, offersPayment } from '@/features/paperwork-verification/kycGate'
 import { useKycGate } from '@/features/paperwork-verification/useKycGate'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { checklistProgress, type OnboardingState } from '@/utils/activation-step.utils'
@@ -170,7 +170,7 @@ const GettingStartedChecklist = ({
             transfer ? currency : tDrawers('accountName', { currency })
         const gated = gate !== null && idRow === 'start'
         // a person who chooses picks on the gate itself, so Home sends them there as it does for the payment
-        const gateChoice = gate?.choice
+        const gateChoice = offersPayment(gate?.choice)
         const gateMode = gate ? (gateChoice ? 'payment' : kycGateMode(gate)) : null
         const gateAmount = gate ? formatGateUsd(gate.requiredUsd) : ''
         const gateLeft = gate ? formatGateUsd(gateUsdLeft(gate)) : ''
