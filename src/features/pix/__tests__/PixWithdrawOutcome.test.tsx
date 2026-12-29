@@ -640,3 +640,20 @@ describe('PixWithdrawOutcome cancels unsigned withdrawal when leaving not-sent (
         expect(mockCancelWithdrawal).not.toHaveBeenCalled()
     })
 })
+
+// "Done" is also the word for a completed transaction in some languages (pt "Concluído")
+describe('PixWithdrawOutcome never says Done on a withdrawal that is not complete', () => {
+    beforeEach(() => jest.clearAllMocks())
+
+    it.each([
+        ['unconfirmed', { phase: 'unconfirmed' as const, display }, entry('PENDING'), en.pix.withdraw.unconfirmed],
+        ['stuck', funded, entry('FAILED', 'FAILED'), en.pix.withdraw.stuck],
+        ['not sent', null, entry('PENDING', 'AWAITING_USER_ACTION'), en.pix.withdraw.notSent],
+    ])('%s: the way out reads "Got it"', (_, sent, read, line) => {
+        mockEntry.mockReturnValue(read)
+        renderOutcome(sent)
+        expect(screen.getByText(line)).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: en.common.gotIt })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: en.common.done })).toBeNull()
+    })
+})

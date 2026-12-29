@@ -223,6 +223,7 @@ export function PixWithdrawOutcome({
                     title={amountBrl ? formatBankAmount(amountBrl, 'BRL') : title}
                     description={description}
                 />
+                {/* "Done" is also the word for a completed transaction (pt "Concluído", zh "完成"): never on one that is not */}
                 {outcome === 'stuck' ? (
                     <>
                         <Button
@@ -242,18 +243,18 @@ export function PixWithdrawOutcome({
                         >
                             {tCommon('contactSupport')}
                         </Button>
-                        <LinkButton onClick={leaveToHome}>{tCommon('done')}</LinkButton>
+                        <LinkButton onClick={leaveToHome}>{tCommon('gotIt')}</LinkButton>
                     </>
                 ) : outcome === 'not-sent' ? (
                     <>
                         <Button variant="primary" className="w-full" onClick={handleStartAgain}>
                             {tCommon('tryAgain')}
                         </Button>
-                        <LinkButton onClick={handleLeaveToHome}>{tCommon('done')}</LinkButton>
+                        <LinkButton onClick={handleLeaveToHome}>{tCommon('gotIt')}</LinkButton>
                     </>
                 ) : (
                     <Button variant="primary" className="w-full" onClick={leaveToHome}>
-                        {tCommon('done')}
+                        {tCommon(outcome === 'unconfirmed' ? 'gotIt' : 'done')}
                     </Button>
                 )}
                 {openedBy && <ProviderFinePrint providerId={openedBy} />}
