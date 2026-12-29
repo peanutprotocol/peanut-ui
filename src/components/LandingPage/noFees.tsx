@@ -113,8 +113,9 @@ export function NoFees({
                         <p>
                             {reallyZeroLead}
                             {/* inline-block margins open the line box to the scribble's reach,
-                                so the circle clears the words above and below when the line wraps */}
-                            <span className="relative my-[0.27em] inline-block">
+                                so the circle clears the words above and below when the line wraps;
+                                the left one clears the word before it */}
+                            <span className="relative my-[0.27em] ml-[0.2em] inline-block">
                                 {reallyZeroCircled}
                                 <Image
                                     src={scribbleCircle}

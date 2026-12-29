@@ -44,7 +44,9 @@ export function LandingPageClient({
     // edit to the en list just drops out of this map and renders unlinked.
     const marqueeProps = useMemo(() => {
         const hrefs: Record<string, string> = {
+            // the landing content swaps the first wording for the second on 1 January 2027
             'No transfer fees': contentHrefs.pricing,
+            'Free between Peanut users': contentHrefs.pricing,
             USD: contentHrefs.whatAreDigitalDollars,
             EUR: contentHrefs.sendEurosArgentina,
             'USDT/USDC': contentHrefs.stablecoinBalanceVisaMerchants,

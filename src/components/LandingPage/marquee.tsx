@@ -12,7 +12,7 @@ type MarqueeProps = {
 
 export function Marquee({
     visible = true,
-    message = ['No fees', 'Instant', '24/7', 'Dollars', 'USDT/USDC'],
+    message = ['Free between users', 'Instant', '24/7', 'Dollars', 'USDT/USDC'],
     imageSrc = HandThumbsUp.src,
     backgroundColor = 'bg-background-accent-yellow',
 }: MarqueeProps) {
