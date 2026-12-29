@@ -40,7 +40,6 @@ export function Wrapped() {
             key={user.user.userId}
             facts={facts}
             avatar={avatar}
-            username={user.user.username}
             badge={badgeTitle(user.user.badges)}
             exit={exit}
             onOpen={opened}

@@ -1,5 +1,4 @@
 import { toBlob } from 'html-to-image'
-import { DeviceType, detectDeviceType } from '@/hooks/useGetDeviceType'
 import { isAndroidNativeBridge, isCapacitor } from '@/utils/capacitor'
 import { downloadStatement, saveStatement } from '@/features/statements/statementDownload.utils'
 
@@ -47,21 +46,10 @@ function hasNativePlugin(name: string): boolean {
     return !!window.Capacitor?.isPluginAvailable?.(name)
 }
 
-const hasNativeSheet = () => isCapacitor() && hasNativePlugin('Filesystem') && hasNativePlugin('Share')
-
 export function canSharePoster(file: File): boolean {
     if (typeof navigator === 'undefined') return false
-    if (hasNativeSheet()) return true
+    if (isCapacitor() && hasNativePlugin('Filesystem') && hasNativePlugin('Share')) return true
     return typeof navigator.share === 'function' && !!navigator.canShare?.({ files: [file] })
-}
-
-// Apple's share sheet lists only the apps that take every item, and Instagram and TikTok take no text.
-// So on iPhone, iPad and Safari the picture goes alone.
-export function canShareText(file: File, text: string): boolean {
-    if (!canSharePoster(file)) return false
-    if (isCapacitor()) return hasNativeSheet() && isAndroidNativeBridge()
-    const safari = /Safari\//.test(navigator.userAgent) && !/Chrome\//.test(navigator.userAgent)
-    return detectDeviceType() !== DeviceType.IOS && !safari && navigator.canShare({ files: [file], text })
 }
 
 // iOS Save and Share open the same sheet. Only Android can also write to Documents.
@@ -70,14 +58,14 @@ export function canSavePoster(): boolean {
     return isAndroidNativeBridge() && hasNativePlugin('Filesystem')
 }
 
-// No title: Safari sends it as text. No await before navigator.share so the tap stays active.
-export async function sharePoster(file: File, text?: string): Promise<DeliveryOutcome> {
+// Share only the image: a title goes along as text. No await before navigator.share so the tap stays active.
+export async function sharePoster(file: File): Promise<DeliveryOutcome> {
     if (isCapacitor()) {
-        const outcome = await saveStatement({ blob: file, fileName: file.name, byYear: false }, text)
+        const outcome = await saveStatement({ blob: file, fileName: file.name, byYear: false })
         return outcome === 'cancelled' ? 'cancelled' : 'shared'
     }
     try {
-        await navigator.share(text ? { files: [file], text } : { files: [file] })
+        await navigator.share({ files: [file] })
     } catch (error) {
         if ((error as Error | undefined)?.name === 'AbortError') return 'cancelled'
         throw error

@@ -21,7 +21,7 @@ const facts = { ...quiet, total: 4, cards: 4, purchaseDays: 4, activeDays: 4, co
 const scene = () => document.querySelector('[data-scene]') as HTMLElement
 
 async function openGift() {
-    renderWithIntl(<Story facts={facts} avatar={null} username="ana" exit={jest.fn()} />)
+    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} />)
     // The box and the labelled button below it both open the gift.
     const gift = screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!
     gift.focus()
@@ -57,7 +57,7 @@ it('moves keyboard focus to the new scene when the control that changed it is go
 
 it('reports the unwrapping, so Home can stop asking', async () => {
     const onOpen = jest.fn()
-    renderWithIntl(<Story facts={facts} avatar={null} username="ana" exit={jest.fn()} onOpen={onOpen} />)
+    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} onOpen={onOpen} />)
     expect(onOpen).not.toHaveBeenCalled()
     fireEvent.click(screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!)
     await waitFor(() => expect(onOpen).toHaveBeenCalledTimes(1))
@@ -72,19 +72,19 @@ it.each([
     '2027-01-31T12:00:00Z',
 ])('ends the date line on the gift at December 31 (%s)', (now) => {
     jest.useFakeTimers({ now: new Date(now) })
-    renderWithIntl(<Story facts={facts} avatar={null} username="ana" exit={jest.fn()} />)
+    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} />)
     expect(screen.getByText('Jan 1 – Dec 31')).toBeInTheDocument()
     jest.useRealTimers()
 })
 
 it('leaves focus alone on the first frame', () => {
-    renderWithIntl(<Story facts={facts} avatar={null} username="ana" exit={jest.fn()} />)
+    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} />)
     expect(scene()).not.toHaveFocus()
     expect(document.body).toHaveFocus()
 })
 
 it('moves focus to the scene when Skip turns into Make my poster after the last sticker is caught', async () => {
-    renderWithIntl(<Story facts={quiet} avatar={null} username="ana" exit={jest.fn()} />)
+    renderWithIntl(<Story facts={quiet} avatar={null} exit={jest.fn()} />)
     fireEvent.click(screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!)
     await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument())
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
@@ -121,7 +121,7 @@ it('returns from a poster or the sticker album to the scene behind it on Back', 
 
 it.each([
     ['host', 'It’s on your profile now.'],
-    ['qr', '“QR cowboy” is on your profile now.'],
+    ['qr', '“QR cowboy” is on your profile.'],
     [undefined, null],
 ] as const)('says on the final page which title is on the profile (%s)', (badge, line) => {
     const design = {
@@ -141,16 +141,16 @@ it.each([
             badge={badge}
         />
     )
-    expect(screen.queryByText(/on your profile now/)?.textContent ?? null).toBe(line)
+    expect(screen.queryByText(/on your profile/)?.textContent ?? null).toBe(line)
 })
 
 // One payment: gift, debut, wish, toss, hello. No final page.
 it('names the title on the profile at the end of a short story', async () => {
     const once = { ...quiet, total: 1, cards: 1, purchaseDays: 1, activeDays: 1, countries: ['AR'] }
-    renderWithIntl(<Story facts={once} avatar={null} username="ana" badge="debut" exit={jest.fn()} />)
+    renderWithIntl(<Story facts={once} avatar={null} badge="debut" exit={jest.fn()} />)
     fireEvent.click(screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!)
     await waitFor(() => expect(scene()).toHaveAttribute('data-scene', 'debut'))
-    const line = '“First bite” is on your profile now.'
+    const line = '“First bite” is on your profile.'
     for (let i = 0; i < 4 && scene().dataset.scene !== 'hello'; i++) {
         expect(screen.queryByText(line)).not.toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: /^(Next|Skip)$/ }))

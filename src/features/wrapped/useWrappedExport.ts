@@ -6,7 +6,6 @@ import {
     POSTER_FILE_NAME,
     canSavePoster,
     canSharePoster,
-    canShareText,
     renderPosterPng,
     savePoster,
     sharePoster,
@@ -18,19 +17,14 @@ export type WrappedExportStatus = 'idle' | 'ready' | 'saved' | 'error'
 const PROBE_FILE = () => new File([], POSTER_FILE_NAME, { type: 'image/png' })
 
 // Pre-render on every edit so the share sheet opens within the tap's user activation.
-export function useWrappedExport(
-    ref: RefObject<HTMLElement | null>,
-    key: string,
-    text: string,
-    onTextShared: () => void
-) {
+export function useWrappedExport(ref: RefObject<HTMLElement | null>, key: string) {
     const [attempt, setAttempt] = useState(0)
     const [poster, setPoster] = useState<{ file: File; key: string; run: number; attempt: number } | null>(null)
     const current = poster?.key === key && poster.attempt === attempt ? poster : null
     const [status, setStatus] = useState<WrappedExportStatus>('idle')
     const [rendering, setRendering] = useState(true)
     const [delivering, setDelivering] = useState(false)
-    const [support, setSupport] = useState({ canShare: false, canSave: false, withText: false })
+    const [support, setSupport] = useState({ canShare: false, canSave: false })
     const deliveringRef = useRef(false)
     // Ignore results from earlier edits.
     const generation = useRef(0)
@@ -73,13 +67,8 @@ export function useWrappedExport(
     }, [ref, key, attempt])
 
     useEffect(() => {
-        const file = current?.file ?? PROBE_FILE()
-        setSupport({
-            canShare: canSharePoster(file),
-            canSave: canSavePoster(),
-            withText: canShareText(file, text),
-        })
-    }, [current, text])
+        setSupport({ canShare: canSharePoster(current?.file ?? PROBE_FILE()), canSave: canSavePoster() })
+    }, [current])
 
     const deliver = (step: 'share' | 'save', send: (file: File) => Promise<DeliveryOutcome>) => {
         if (!current || current.run !== generation.current || deliveringRef.current) return
@@ -121,13 +110,7 @@ export function useWrappedExport(
         status: poster && !current ? 'idle' : status,
         canShare: support.canShare,
         canSave: support.canSave,
-        withText: support.withText,
-        share: () =>
-            deliver('share', async (file) => {
-                const outcome = await sharePoster(file, support.withText ? text : undefined)
-                if (support.withText && outcome === 'shared') onTextShared()
-                return outcome
-            }),
+        share: () => deliver('share', sharePoster),
         save: () => deliver('save', savePoster),
         retry,
     }

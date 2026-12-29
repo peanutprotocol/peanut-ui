@@ -279,17 +279,6 @@ describe('statement downloads', () => {
         expect(downloadBlob).not.toHaveBeenCalled()
     })
 
-    it('hands a caller’s text to the native share sheet beside the file, and sends none by default', async () => {
-        native.mockReturnValue(true)
-        appShipsFilePlugins(true)
-        const file = { blob: new Blob(['file']), fileName: 'poster.png', byYear: false }
-        await saveStatement(file, 'Join me')
-        await saveStatement(file)
-        const [[withText], [alone]] = (Share.share as jest.Mock).mock.calls
-        expect(withText).toEqual({ files: [expect.any(String)], text: 'Join me' })
-        expect(Object.keys(alone)).toEqual(['files'])
-    })
-
     it('does not claim success when the native plugin share sheet is dismissed', async () => {
         native.mockReturnValue(true)
         appShipsFilePlugins(true)

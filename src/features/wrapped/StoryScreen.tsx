@@ -68,14 +68,12 @@ function dateRange(locale: string) {
 export function Story({
     facts,
     avatar,
-    username,
     badge,
     exit,
     onOpen,
 }: {
     facts: WrappedFacts
     avatar: string | null
-    username: string | null
     badge?: Moment
     exit: () => void
     onOpen?: () => void
@@ -217,7 +215,6 @@ export function Story({
                 countries={state.card === 'stamps' ? facts.countries : []}
                 bananas={Math.floor(facts.total / 18)}
                 question={question}
-                username={username}
                 changeColor={paint}
                 close={close}
                 action={action}

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import { Button } from '@/components/0_Bruddle/Button'
-import { usePosterShare } from './usePosterShare'
 import { useWrappedExport } from './useWrappedExport'
 import { countryOptions, type Role } from './story'
 import type { Card } from './journey'
@@ -20,14 +19,12 @@ interface PreviewProps {
     question: Role
     bananas: number
     tone: string
-    username: string | null
     changeColor: () => void
     close: () => void
     action: (type: 'save' | 'share') => void
 }
 
-// Every picture goes through this allowlist. No history rows, names, balances or dates.
-// The text beside it adds only the member's own invite link, and the privacy line says so.
+// Every share goes through this allowlist. No history rows, names, balances or dates.
 export function PosterScreen({
     card,
     countries,
@@ -35,7 +32,6 @@ export function PosterScreen({
     question,
     bananas,
     tone,
-    username,
     changeColor,
     close,
     action,
@@ -49,8 +45,7 @@ export function PosterScreen({
     const ref = useRef<HTMLDivElement>(null)
     const [quiz, setQuiz] = useState(false)
     const key = JSON.stringify({ card, countries, design, question, bananas, tone, locale, quiz })
-    const share = usePosterShare(card, quiz, username)
-    const file = useWrappedExport(ref, key, share.text, share.onShared)
+    const file = useWrappedExport(ref, key)
     const ready = file.status === 'ready' || file.status === 'saved'
     return (
         <section
@@ -114,7 +109,7 @@ export function PosterScreen({
                         ? t('preparing')
                         : !file.canSave && !file.canShare
                           ? t('screenshot')
-                          : t(file.withText ? 'privacyLink' : 'privacy')}
+                          : t('privacy')}
             </p>
             <div className={styles.actions}>
                 <Button variant="secondary" onClick={close} aria-label={t('back')} icon="cancel" shape="square" />
