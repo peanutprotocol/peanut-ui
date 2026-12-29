@@ -62,7 +62,12 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
     const byId = new Map(schedule.bankTransfers.map((row) => [row.id, row]))
     // a paused rail starts no transfer, so its row says Paused, not a fee
     const feeOrPaused = (id: string, fee: string) => (byId.get(id)?.paused ? tStatus('paused') : fee)
-    const { ach: usdAchFee, wire: usdWireFee, wireRail: usdWireProviderFee } = usdPayoutFees(schedule, locale)
+    const {
+        ach: usdAchFee,
+        sameDay: usdSameDayFee,
+        wire: usdWireFee,
+        wireRail: usdWireProviderFee,
+    } = usdPayoutFees(schedule, locale)
     const usdPctFee = getPctFee(schedule, 'USD', 'withdraw')
     const usdFreeMonthly = getMonthlyFreeUsd(schedule, 'USD', 'withdraw')
     const eurSepaFee = formatMoneyFee(byId.get('eur-sepa')?.flatFee ?? '0', '€', locale)
@@ -93,6 +98,12 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
                         label={usdPctFee !== null ? t('rows.usdAchOut') : 'USD · ACH'}
                         value={feeOrPaused('usd-ach-out', usdAchFee)}
                     />
+                    {usdSameDayFee && (
+                        <DataRow
+                            label={t('rows.usdSameDayOut')}
+                            value={feeOrPaused('usd-ach-same-day-out', usdSameDayFee)}
+                        />
+                    )}
                     <DataRow label={t('rows.usdWireOut')} value={feeOrPaused('usd-wire-out', usdWireFee)} />
                     {eurDepositPctFee && !byId.get('eur-sepa')?.paused ? (
                         <>

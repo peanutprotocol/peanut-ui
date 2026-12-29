@@ -106,15 +106,15 @@ describe('useUsdPayoutSpeeds', () => {
         // the re-read is still on its way: the fresh fee must already show
         mockGetFees.mockReturnValue(new Promise(() => {}))
 
-        act(() => view.result.current.applyFreshFee('ach', { feeUsd: '1.50', bankReceivesUsd: '98.50' }))
+        act(() => view.result.current.applyFreshFee('ach_same_day', { feeUsd: '5.00', bankReceivesUsd: '95.00' }))
 
         await waitFor(() =>
-            expect(view.result.current.options[0]).toMatchObject({ feeUsd: '1.50', bankReceivesUsd: '98.50' })
+            expect(view.result.current.options[1]).toMatchObject({ feeUsd: '5.00', bankReceivesUsd: '95.00' })
         )
-        // same-day costs what ACH costs; the wire keeps its price until the re-read
+        // the same-day fee is not a fee on standard ACH; the other speeds keep their price until the re-read
         expect(view.result.current.options.map(({ speed, feeUsd }) => [speed, feeUsd])).toEqual([
-            ['ach', '1.50'],
-            ['ach_same_day', '1.50'],
+            ['ach', '0.00'],
+            ['ach_same_day', '5.00'],
             ['wire', '20.00'],
         ])
         expect(view.result.current.isReady).toBe(true)

@@ -394,7 +394,7 @@ export default function TabsPage() {
     fullWidth="stretch"
     value={isWire ? 'wire' : 'ach'}
     onValueChange={(value) =>
-        onSelect(value === 'wire' ? 'wire' : sameDay && achSameDay ? 'ach_same_day' : 'ach')
+        onSelect(value === 'wire' ? 'wire' : sameDay && canSameDay ? 'ach_same_day' : 'ach')
     }
 />`}
                 >

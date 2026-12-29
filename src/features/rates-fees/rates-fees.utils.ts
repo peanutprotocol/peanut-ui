@@ -261,6 +261,9 @@ export function usdPayoutPctFee(amountUsd: number, pctFee: number, monthlyFreeUs
     return Math.round((chargedCents * Math.round(pctFee * 10_000)) / 10_000) / 100
 }
 
+/** The API states same-day ACH on a row of its own only while it has a fee (TASK-26216). */
+const USD_SAME_DAY_ROW_ID = 'usd-ach-same-day-out'
+
 /** Find a non-zero flat fee for the converter card (returns null when $0 so no zero-fee row renders). */
 export function getActiveFlatFeeForCurrency(
     schedule: FxFeeSchedule,
@@ -272,7 +275,8 @@ export function getActiveFlatFeeForCurrency(
     // the schedule names adding money 'deposit'
     const rowDirection = direction === 'add' ? 'deposit' : 'withdraw'
     for (const row of schedule.bankTransfers) {
-        if (row.currency !== currency) continue
+        // same-day ACH is optional and never comes off the estimate: the USD line names its fee
+        if (row.currency !== currency || row.id === USD_SAME_DAY_ROW_ID) continue
         if (row.direction !== 'both' && row.direction !== rowDirection) continue
         if (row.residency === 'BR' && !isBrResident) continue
         const amount = Number(row.flatFee)
@@ -296,11 +300,14 @@ export function formatMoneyFee(amountStr: string, symbol: string, locale: string
     return `${symbol}${formatAmountNumber(n, hasCents ? 2 : 0, hasCents ? 2 : 0, locale)}`
 }
 
-/** The USD withdrawal fees by ACH and by wire ("$0", "0.5%", "$20 + 0.5%"), from the schedule the Fees tab shows. */
+/**
+ * The USD withdrawal fees by ACH, same-day ACH and wire ("$0", "0.5%", "$20 + 0.5%"), from the
+ * schedule the Fees tab shows. `sameDay` is null while same-day ACH costs what ACH costs.
+ */
 export function usdPayoutFees(
     schedule: FxFeeSchedule,
     locale: string
-): { ach: string; wire: string; wireRail: string } {
+): { ach: string; sameDay: string | null; wire: string; wireRail: string } {
     const fee = (id: string) => {
         const row = schedule.bankTransfers.find((entry) => entry.id === id)
         const flat = formatMoneyFee(row?.flatFee ?? '0', '$', locale)
@@ -313,6 +320,9 @@ export function usdPayoutFees(
     const wireExtra = Math.max(0, flatFeeOf('usd-wire-out') - flatFeeOf('usd-ach-out'))
     return {
         ach: fee('usd-ach-out'),
+        sameDay: schedule.bankTransfers.some((entry) => entry.id === USD_SAME_DAY_ROW_ID)
+            ? fee(USD_SAME_DAY_ROW_ID)
+            : null,
         wire: fee('usd-wire-out'),
         wireRail: formatMoneyFee(String(wireExtra), '$', locale),
     }

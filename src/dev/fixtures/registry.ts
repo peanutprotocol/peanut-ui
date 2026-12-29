@@ -11,6 +11,7 @@
 
 import { PEANUT_API_URL } from '@/constants/general.consts'
 import { FALLBACK_FEE_SCHEDULE } from '@/features/rates-fees/rates-fees.utils'
+import type { FxFeeSchedule } from '@/utils/fx.utils'
 import { OPEN_DIALOG, HOME_ADD_DRAWER_CHECKPOINT, type Fixture } from './types'
 import ATTENTION_POLICY from '@/features/attention/catalogue.generated.json'
 import { DOWNLOAD_PROMPT_FIXTURE } from './active'
@@ -5535,6 +5536,25 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
+    // TASK-26216: the same review with the $5 same-day ACH fee switched on, as the
+    // API states it for $100. The price is next to the toggle before the tap.
+    'withdraw-usd-same-day-fee': {
+        route: '/withdraw/usa/bank?account=fixture-us-1&amount=100',
+        about: 'USD withdrawal review with the same-day ACH fee on: the Same day toggle shows $5 before it is switched on.',
+        balance: '500',
+        responses: {
+            'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
+            'GET /bridge/offramp/rail-fees': {
+                currency: 'USD',
+                minimumAfterFeeUsd: '1.00',
+                rails: [
+                    { rail: 'ach', feeUsd: '0.00', bankReceivesUsd: '100.00' },
+                    { rail: 'ach_same_day', feeUsd: '5.00', bankReceivesUsd: '95.00' },
+                    { rail: 'wire', feeUsd: '20.00', bankReceivesUsd: '80.00' },
+                ],
+            },
+        },
+    },
     // TASK-26216: the same review with the USD payout fee switched on: 0.5% above
     // the first $1,000 of the month, of which $40 is left, on a $100 withdrawal.
     // The fee is off in production until the terms change.
@@ -9801,6 +9821,24 @@ const USD_PAYOUT_FEE_SCHEDULE = {
             : row
     ),
 }
+// TASK-26216: a flat $5 on same-day ACH, as the API states it once it is on
+const USD_SAME_DAY_FEE_SCHEDULE: FxFeeSchedule = {
+    ...FALLBACK_FEE_SCHEDULE,
+    bankTransfers: [
+        ...FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
+            row.id === 'usd-ach-out' ? { ...row, rails: ['ach'] } : row
+        ),
+        {
+            id: 'usd-ach-same-day-out',
+            currency: 'USD',
+            rails: ['ach_same_day'],
+            direction: 'withdraw',
+            flatFee: '5.00',
+            minAmount: '6.00',
+            payer: 'peanut',
+        },
+    ],
+}
 // €1,000 in, €3 fee, €997 converted at 0.8621 EUR per USD
 const EUR_FEE_DEPOSIT_ENTRY = {
     ...RECEIVED_DEPOSIT_ENTRY,
@@ -9896,6 +9934,19 @@ Object.assign(FIXTURES, {
         about: 'Rates & fees, fees tab, with the EUR deposit fee on: EUR · SEPA splits into in (0.3%) and out (€0).',
         responses: { 'GET /fx/fees': EUR_FEE_SCHEDULE },
         completeResponses: ['GET /fx/fees'],
+    },
+    'profile-exchange-rate-fees-usd-same-day-fee': {
+        ...FIXTURES['profile-exchange-rate-fees'],
+        about: 'The Fees tab with the same-day ACH fee on: ACH $0, same-day ACH $5, wire $20.',
+        responses: { 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
+        completeResponses: ['GET /fx/fees'],
+    },
+    'profile-exchange-rate-usd-same-day-fee': {
+        ...FIXTURES['profile-exchange-rate'],
+        route: '/profile/exchange-rate?cur=USD&dir=withdraw',
+        about: 'Withdrawing dollars with the same-day ACH fee on: the line under the rate names all three prices.',
+        responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
+        completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
     },
     'profile-exchange-rate-fees-usd-payout-fee': {
         ...FIXTURES['profile-exchange-rate-fees'],
