@@ -25,7 +25,8 @@ export function useWrappedFacts() {
     const loaded = pages?.length ?? 0
     // The cursor dates creation, not settlement. A stalled page still hasMore.
     const covered = pages?.at(-1)?.hasMore === false
-    const truncated = !covered && loaded > 0 && (!hasNextPage || loaded >= MAX_WRAPPED_PAGES)
+    const tooLong = !covered && loaded >= MAX_WRAPPED_PAGES
+    const truncated = tooLong || (!covered && loaded > 0 && !hasNextPage)
 
     useEffect(() => {
         if (facts || !user || ineligible || !pages || truncated || isFetching || isError) return
@@ -52,5 +53,6 @@ export function useWrappedFacts() {
         else void refetch()
     }
 
-    return { facts, ineligible, loading: !ineligible && !facts && !error, error, retry }
+    // Refetching cannot shorten the history, so a retry would fail the same way.
+    return { facts, ineligible, loading: !ineligible && !facts && !error, error, tooLong: error && tooLong, retry }
 }

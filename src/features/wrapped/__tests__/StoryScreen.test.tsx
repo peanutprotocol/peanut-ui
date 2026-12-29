@@ -1,0 +1,73 @@
+import '@testing-library/jest-dom'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { renderWithIntl } from '@/test-utils/intl'
+import { dispatchBackPress, resetBackHandlersForTests } from '@/utils/back-handler'
+import { quiet } from '../testFixtures'
+import { Story } from '../StoryScreen'
+
+jest.mock('posthog-js', () => ({ capture: jest.fn() }))
+jest.mock('@/utils/confetti', () => ({ shootStarConfetti: jest.fn() }))
+jest.mock('../useSoundtrack', () => ({
+    useSoundtrack: () => ({ play: jest.fn(), unlock: jest.fn(), toggle: jest.fn(), muted: false }),
+}))
+jest.mock('../useWrappedExport', () => ({
+    useWrappedExport: () => ({ status: 'ready', busy: false, canSave: true, canShare: false, save: jest.fn() }),
+}))
+
+// gift, tap, quiz, stamps, mate, count, role, album, toss, final, awards
+const facts = { ...quiet, total: 4, cards: 4, purchaseDays: 4, activeDays: 4, countries: ['AR', 'BR'] }
+
+const scene = () => document.querySelector('[data-scene]') as HTMLElement
+
+async function openGift() {
+    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} />)
+    // The box and the labelled button below it both open the gift.
+    const gift = screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!
+    gift.focus()
+    fireEvent.click(gift)
+    await waitFor(() => expect(scene()).toHaveAttribute('data-scene', 'tap'))
+}
+
+beforeEach(() => {
+    resetBackHandlersForTests()
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    jest.spyOn(window, 'matchMedia').mockReturnValue({ ...media, matches: true })
+})
+
+afterEach(() => jest.restoreAllMocks())
+
+it('moves keyboard focus to the new scene when the control that changed it is gone', async () => {
+    await openGift()
+    expect(scene()).toHaveFocus()
+
+    // A control that stays on screen keeps focus.
+    const next = screen.getByRole('button', { name: 'Next' })
+    next.focus()
+    fireEvent.click(next)
+    expect(scene()).toHaveAttribute('data-scene', 'quiz')
+    expect(screen.getByRole('button', { name: 'Reveal' })).toHaveFocus()
+
+    const guess = screen.getByRole('button', { name: '2' })
+    guess.focus()
+    fireEvent.click(guess)
+    expect(scene()).toHaveAttribute('data-scene', 'stamps')
+    expect(scene()).toHaveFocus()
+})
+
+it('returns from a poster or the sticker album to the scene behind it on Back', async () => {
+    await openGift()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }))
+    expect(screen.getByRole('region', { name: 'Preview' })).toBeInTheDocument()
+    act(() => expect(dispatchBackPress()).toBe(true))
+    expect(screen.queryByRole('region', { name: 'Preview' })).not.toBeInTheDocument()
+    expect(scene()).toHaveAttribute('data-scene', 'tap')
+
+    fireEvent.click(screen.getByRole('button', { name: 'My stickers' }))
+    expect(scene()).toHaveAttribute('data-scene', 'book')
+    act(() => expect(dispatchBackPress()).toBe(true))
+    expect(scene()).toHaveAttribute('data-scene', 'tap')
+
+    // On the story itself, Back is left to the app, which closes Wrapped.
+    expect(dispatchBackPress()).toBe(false)
+})

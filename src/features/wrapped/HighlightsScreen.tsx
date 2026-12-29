@@ -34,6 +34,8 @@ function Weeks({ facts }: { facts: WrappedFacts }) {
             <div className={styles.weeks}>
                 {weeks
                     .filter((w) => !dual || w.dual)
+                    // A longer list scrolls, and the clipped last row loses its dates.
+                    .slice(-15)
                     .map((w) => (
                         <div key={w.start}>
                             <span>
@@ -177,9 +179,7 @@ export function HighlightsScreen({
                         <span key={i} style={{ height: Math.max(1, (100 * v) / peak) + '%' }} data-peak={v === peak} />
                     ))}
                 </div>
-                <p>
-                    {label} · {peak}
-                </p>
+                <p>{t('peak', { month: label, count: peak })}</p>
             </>
         )
     }

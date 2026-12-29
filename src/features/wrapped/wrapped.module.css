@@ -105,6 +105,10 @@
     justify-content: space-evenly;
     gap: 8px;
 }
+/* Focus lands here only as a reading position for the next Tab, not as a control. */
+.scene:focus {
+    outline: none;
+}
 .scene h2,
 .poster h2 {
     font-size: clamp(28px, min(13cqw, 7.8dvh), 58px);

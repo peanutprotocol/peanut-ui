@@ -1,9 +1,11 @@
 'use client'
 
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
 import posthog from 'posthog-js'
 import { Button } from '@/components/0_Bruddle/Button'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
+import { useBackHandler } from '@/hooks/useBackHandler'
 import { Icon } from '@/components/Global/Icons/Icon'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { WishPicker } from './WishPicker'
@@ -48,7 +50,8 @@ function dateRange(locale: string) {
 export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | null; exit: () => void }) {
     const t = useTranslations('wrapped')
     const locale = useLocale()
-    const [range] = useState(() => dateRange(locale))
+    // The active locale can arrive after the first render.
+    const range = useMemo(() => dateRange(locale), [locale])
     const [state, dispatch] = useReducer(transition, initial)
     const { scene, playing, panel, role, wish } = state
     const slides = story(facts, role)
@@ -80,6 +83,11 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         }
         lastPreview.current = state.card
     }, [scene, state.card])
+    const sceneRef = useRef<HTMLDivElement>(null)
+    useEffect(() => {
+        // The control that changed the scene unmounted with it; without this, focus drops to the page top.
+        if (document.activeElement === document.body) sceneRef.current?.focus({ preventScroll: true })
+    }, [panel, scene])
     const final = scene === 'final'
     const toneIndex = short ? (welcomeTones[scene] ?? index) : final ? 3 : index
     const tone = tones[(toneIndex + color) % tones.length]
@@ -148,6 +156,10 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         dispatch({ type: 'preview', card })
     }
     const close = () => dispatch({ type: 'close' })
+    useBackHandler(() => {
+        close()
+        return true
+    }, panel !== 'story')
     if (preview && state.card)
         return (
             <PosterScreen
@@ -173,6 +185,7 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
     const manual = panel !== 'story'
     const toss = scene === 'toss'
     const play = toss ? !frozeGame : playing
+    const step = stepLabel(scene, book, toss && short && !state.completed)
     const main = () => {
         if (panel === 'avatar')
             return (
@@ -303,6 +316,8 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
             <div className="flex min-h-0 w-full flex-1 flex-col" aria-live="polite">
                 <div
                     key={panel + scene}
+                    ref={sceneRef}
+                    tabIndex={-1}
                     className={styles.scene}
                     data-playing={running}
                     data-scene={manual ? panel : scene}
@@ -350,16 +365,26 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                                         {t('share')}
                                     </Button>
                                 )}
-                                <Button
-                                    disabled={state.holding}
-                                    variant={share ? 'secondary' : 'primary'}
-                                    onClick={() => next()}
-                                    aria-label={share ? t(nextLabel) : undefined}
-                                    shape={share ? 'square' : 'default'}
-                                    icon={share ? nextIcon : undefined}
-                                >
-                                    {!share && t(stepLabel(scene, book, toss && short && !state.completed))}
-                                </Button>
+                                {!share && step === 'skip' ? (
+                                    <LinkButton
+                                        className="justify-center"
+                                        disabled={state.holding}
+                                        onClick={() => next()}
+                                    >
+                                        {t('skip')}
+                                    </LinkButton>
+                                ) : (
+                                    <Button
+                                        disabled={state.holding}
+                                        variant={share ? 'secondary' : 'primary'}
+                                        onClick={() => next()}
+                                        aria-label={share ? t(nextLabel) : undefined}
+                                        shape={share ? 'square' : 'default'}
+                                        icon={share ? nextIcon : undefined}
+                                    >
+                                        {!share && t(step)}
+                                    </Button>
+                                )}
                             </>
                         )}
                     </div>
