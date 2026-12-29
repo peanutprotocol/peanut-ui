@@ -99,7 +99,7 @@ const getTitle = (
     // them into direction wording produced compounds like "Sending to Send
     // didn't complete" and "Received from Refund from Starbucks".
     if (nameKey && SELF_DESCRIBING_NAME_KEYS.has(nameKey)) {
-        return userName
+        return nameDetail ? `${userName} · ${nameDetail}` : userName
     }
 
     // Link transactions short-circuit; userName is already a self-describing

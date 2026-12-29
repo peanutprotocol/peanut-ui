@@ -44,12 +44,30 @@ export const KYC_GATE_PREVIEW_STATES: Record<string, KycGatePreviewState> = {
     'payment-checkout': { name: 'Payment arm: the checkout', screen: 'checkout', gate: payment(false) },
     choice: { name: 'The choice: pay or add money', screen: 'flow', gate: choice() },
     'choice-partly': {
-        name: 'The choice: $4 paid and $60 added',
+        name: 'The choice: $60 of the $100 added',
         screen: 'flow',
-        gate: choice({
-            payment: { requiredUsd: 10, paidUsd: 4, status: 'open' },
-            deposit: { requiredUsd: 100, depositedUsd: 60 },
-        }),
+        gate: choice({ deposit: { requiredUsd: 100, depositedUsd: 60 } }),
+    },
+    'choice-short': {
+        name: 'The choice: $4 of the $10 paid',
+        screen: 'flow',
+        gate: choice({ payment: { requiredUsd: 10, paidUsd: 4, status: 'open' } }),
+    },
+    'choice-confirming': {
+        name: 'The choice: the payment is on its way',
+        screen: 'flow',
+        gate: {
+            ...choice({
+                payment: { requiredUsd: 10, paidUsd: 0, status: 'confirming', chargeId: 'fixture-kyc-gate-payment' },
+            }),
+            mode: 'payment',
+            requiredUsd: 10,
+        },
+    },
+    'choice-deposit-unlocked': {
+        name: 'The choice: $100 added, unlocked',
+        screen: 'unlocked',
+        gate: { required: false, passed: true, mode: 'deposit', requiredUsd: 100, depositedUsd: 100 },
     },
     'choice-review': {
         name: 'The choice: a payment support has to look at',

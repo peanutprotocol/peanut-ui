@@ -17,6 +17,8 @@ export const accountUnlock = (entry: HistoryEntry): TransactionStrategyOutput =>
             entry.extraData?.companyCharge === 'unlock'
                 ? TRANSACTION_NAME_KEYS.accountUnlock
                 : TRANSACTION_NAME_KEYS.accountUnlockRefund,
+        // beside the title on the receipt and in the PDF; the Activity row leads with Peanut's logo
+        nameDetail: out.nameForDetails,
         isPeerActuallyUser: false,
         peer: null,
     }

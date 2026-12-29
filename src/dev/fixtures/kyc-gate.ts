@@ -83,14 +83,21 @@ const unlockEntry = (refund: boolean) => ({
 })
 
 const CHOICE_FIXTURES: Record<string, Fixture> = Object.fromEntries(
-    ['choice', 'choice-partly', 'choice-review', 'choice-deposit-only'].map((id): [string, Fixture] => [
-        `kyc-gate-${id}`,
-        {
-            ...BASE,
-            route: `/dev/kyc-gate?state=${id}`,
-            about: `${KYC_GATE_PREVIEW_STATES[id].name}, before the ID check.`,
-        },
-    ])
+    Object.keys(KYC_GATE_PREVIEW_STATES)
+        .filter((id) => id.startsWith('choice'))
+        .map((id): [string, Fixture] => [
+            `kyc-gate-${id}`,
+            {
+                ...BASE,
+                route: `/dev/kyc-gate?state=${id}`,
+                about: `${KYC_GATE_PREVIEW_STATES[id].name}, before the ID check.`,
+                responses: {
+                    ...BASE.responses,
+                    [`GET /rhino/status/${DEMO_ADDRESS}`]: { status: 'not_started' },
+                    'POST /users/kyc-gate/unlock-payment': { chargeId: PAYMENT_CHARGE },
+                },
+            },
+        ])
 )
 
 export const KYC_GATE_FIXTURES: Record<string, Fixture> = {
