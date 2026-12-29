@@ -5523,7 +5523,7 @@
             "closingKeptTitle": "{currency} account kept until {day}",
             "closingKeptBody": "It closes then if no money arrives. Any payment that arrives before that day keeps it open for good.",
             "newDetailsTitle": "These bank details are new",
-            "newDetailsBody": "They changed when you reopened the account. Send them to anyone who pays you."
+            "newDetailsBody": "Send them to anyone who pays you."
         },
         "share": {
             "copyCta": "Copy all details",

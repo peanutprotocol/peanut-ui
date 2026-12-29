@@ -52,7 +52,8 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
         shootDoubleStarConfetti({ origin: { x: 0.5, y: 0.4 } })
     }, [])
 
-    const heading = t(reopened ? 'opened.reopened' : 'opened.heading', { currency })
+    // with new details it can be a new account: the provider did not reopen the old one
+    const heading = t(reopened === 'same-details' ? 'opened.reopened' : 'opened.heading', { currency })
     // whoever paid into the old account has its details: whether they still work comes before anything else
     const body = reopened
         ? t(reopened === 'same-details' ? 'opened.sameDetails' : 'opened.newDetails')

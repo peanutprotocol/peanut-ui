@@ -5523,7 +5523,7 @@
             "closingKeptTitle": "Conta em {currency} mantida até {day}",
             "closingKeptBody": "Ela fecha nesse dia se não receber dinheiro. Qualquer pagamento que chegar antes desse dia mantém a conta aberta de vez.",
             "newDetailsTitle": "Estes dados bancários são novos",
-            "newDetailsBody": "Eles mudaram quando você reabriu a conta. Envie-os para quem paga você."
+            "newDetailsBody": "Envie-os para quem paga você."
         },
         "share": {
             "copyCta": "Copiar todos os dados",

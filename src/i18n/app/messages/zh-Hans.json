@@ -5523,7 +5523,7 @@
             "closingKeptTitle": "{currency} 账户已保留至{day}",
             "closingKeptBody": "如果届时仍未收到款项，账户会关闭。在此日期之前收到任意款项，账户就会一直保留。",
             "newDetailsTitle": "银行详情已更新",
-            "newDetailsBody": "重新开通账户时，银行详情发生了变化。请把新的详情发给向你付款的人。"
+            "newDetailsBody": "请发给向你付款的人。"
         },
         "share": {
             "copyCta": "复制全部信息",

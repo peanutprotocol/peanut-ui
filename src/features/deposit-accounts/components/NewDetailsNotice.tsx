@@ -3,7 +3,7 @@
 import { Callout } from '@/components/0_Bruddle/Callout'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 
-/** The account was reopened with other bank details, so the ones its payers have no longer work. */
+/** Its owner asked for a closed account back and got other bank details, so the ones their payers have no longer work. */
 export function NewDetailsNotice() {
     const { t } = useDepositAccountCopy()
     return (

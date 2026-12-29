@@ -2575,7 +2575,7 @@
             "residenceCta": "Actualizar residencia",
             "qrPayCta": "Pagá un código QR",
             "closingKeepError": "No pudimos conservar la cuenta. Intentá de nuevo.",
-            "newDetailsBody": "Cambiaron cuando reabriste la cuenta. Envialos a quienes te pagan."
+            "newDetailsBody": "Envialos a quienes te pagan."
         },
         "share": {
             "textIntroOwn": "Estos son mis datos bancarios para cobrar en {currency}:",
