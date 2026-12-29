@@ -35,6 +35,7 @@ const renderView = (overrides: Partial<React.ComponentProps<typeof RequestCreate
         currency: 'EUR',
         bankPayable: true,
         onDone: jest.fn(),
+        doneGoesHome: true,
         ...overrides,
     }
 
@@ -95,6 +96,15 @@ it('exits the terminal state through Go to home', () => {
 
     expect(screen.queryByRole('button', { name: /back/i })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: messages.request.validation.goToHome }))
+    expect(props.onDone).toHaveBeenCalledTimes(1)
+})
+
+// /request?returnTo=%2Fprofile: Done leads back to Profile, so it does not say "Go to home"
+it('says Done when it leads elsewhere than home, and still leaves through onDone', () => {
+    const props = renderView({ doneGoesHome: false })
+
+    expect(screen.queryByRole('button', { name: messages.request.validation.goToHome })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: messages.common.done }))
     expect(props.onDone).toHaveBeenCalledTimes(1)
 })
 

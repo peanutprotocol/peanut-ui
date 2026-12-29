@@ -130,16 +130,17 @@ const state = (patch: Partial<JourneyState> = {}): JourneyState => ({
 })
 
 let queryClient: QueryClient
-const home = (isUserConfirmed = true) => (
+// isUserLive: /users/me answered successfully; isUserConfirmed alone is also true after a failed read
+const home = (isUserConfirmed = true, isUserLive = isUserConfirmed) => (
     <QueryClientProvider client={queryClient}>
         <AttentionProvider>
-            <HomeAttention isUserConfirmed={isUserConfirmed} />
+            <HomeAttention isUserConfirmed={isUserConfirmed} isUserLive={isUserLive} />
         </AttentionProvider>
     </QueryClientProvider>
 )
 
-async function mount(isUserConfirmed = true) {
-    const view = renderWithIntl(home(isUserConfirmed))
+async function mount(isUserConfirmed = true, isUserLive = isUserConfirmed) {
+    const view = renderWithIntl(home(isUserConfirmed, isUserLive))
     await act(async () => {})
     return view
 }
@@ -517,6 +518,24 @@ describe('friend-side $10 back card in Home attention zone', () => {
             expect(screen.getByTestId('home-attention')).toHaveAttribute('inert')
             expect(offerShown()).toHaveLength(0)
             expect(queryClient.getQueryData(SAVED_KEY)).toEqual(savedOffer)
+        })
+
+        test('/users/me fails: the card stays inert and silent, and a later successful read activates it', async () => {
+            coldStart()
+            queryClient.setQueryData(SAVED_KEY, savedOffer)
+            live(offer)
+            const view = await mount(false)
+
+            view.rerender(home(true, false))
+            await act(async () => {})
+            expect(screen.getByTestId('home-friend-offer')).toBeInTheDocument()
+            expect(screen.getByTestId('home-attention')).toHaveAttribute('inert')
+            expect(offerShown()).toHaveLength(0)
+
+            view.rerender(home(true, true))
+            await act(async () => {})
+            expect(screen.getByTestId('home-attention')).not.toHaveAttribute('inert')
+            expect(offerShown()).toHaveLength(1)
         })
 
         test("the saved copy carries the live answer's fetch time, so its 24 h count from GET /rewards", async () => {

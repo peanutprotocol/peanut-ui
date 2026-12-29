@@ -1616,6 +1616,7 @@ export const SURFACES: Record<string, Surface> = {
                     currency="EUR"
                     bankPayable={false}
                     onDone={noop}
+                    doneGoesHome
                 />
             </AppPageSurface>
         ),

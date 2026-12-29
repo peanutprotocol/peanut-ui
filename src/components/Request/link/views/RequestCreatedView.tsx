@@ -28,6 +28,8 @@ interface RequestCreatedViewProps {
     currency: string
     bankPayable: boolean
     onDone: () => void
+    /** Done leads home (no other `returnTo`): the button then says so. */
+    doneGoesHome: boolean
 }
 
 export function RequestCreatedView({
@@ -37,8 +39,10 @@ export function RequestCreatedView({
     currency,
     bankPayable,
     onDone,
+    doneGoesHome,
 }: RequestCreatedViewProps) {
     const t = useTranslations('request')
+    const tCommon = useTranslations('common')
     const tNav = useTranslations('navigation')
     const celebrated = useRef(false)
 
@@ -100,7 +104,7 @@ export function RequestCreatedView({
                     {shareLabel}
                 </ShareButton>
                 <Button variant="secondary" className="w-full" onClick={onDone}>
-                    {t('validation.goToHome')}
+                    {doneGoesHome ? t('validation.goToHome') : tCommon('done')}
                 </Button>
             </PageStack.Footer>
         </PageStack>

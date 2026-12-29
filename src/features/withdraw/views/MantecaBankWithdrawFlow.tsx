@@ -428,9 +428,10 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     // a saved account's, or for an unsaved (`new`) one, the destination this tab
     // sent that order to (session storage). Until /users/me answers, wait
     // (`settling`): the profile saved on the device holds no bank accounts, so the
-    // held account would read as deleted. For a deleted account, or an unsaved one sent
-    // from another tab, history matching stays `settling` so another device's
-    // completed withdrawal never clears this hold.
+    // held account would read as deleted. verification/tla/MantecaWithdrawRecovery.tla
+    // takes accountsLoaded as an input; this only picks the profile read that feeds it.
+    // For a deleted account, or an unsaved one sent from another tab, history matching
+    // stays `settling` so another device's completed withdrawal never clears this hold.
     const heldAccountId = intent ? mantecaWithdrawAccountId(intent) : null
     const readTarget = resolveMantecaReadDestination({
         heldAccountId,

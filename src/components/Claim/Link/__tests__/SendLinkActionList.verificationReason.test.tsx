@@ -68,11 +68,6 @@ jest.mock('@/context/ClaimBankFlowContext', () => ({
     }),
 }))
 
-let mockSavedAccounts: { status: 'loading' } | { status: 'failed' } | { status: 'ready'; accounts: unknown[] } = {
-    status: 'ready',
-    accounts: [],
-}
-jest.mock('@/hooks/useSavedAccounts', () => ({ __esModule: true, default: () => mockSavedAccounts }))
 const mockAddParamStep = jest.fn()
 jest.mock('../../useClaimLink', () => ({
     __esModule: true,
@@ -122,34 +117,12 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockClaimType = 'guest-kyc-needed'
     mockSenderCanReceiveBankOfframp = null
-    mockSavedAccounts = { status: 'ready', accounts: [] }
 })
 
-// Bank opens the saved accounts or the country list by the saved list, and the profile saved on
-// the device holds no bank accounts
-describe('the methods and the saved bank accounts', () => {
-    beforeEach(() => {
+// the methods show only to guests, who have no saved accounts: the list never reads the profile
+describe('a guest bank claim', () => {
+    test('opens the country list', () => {
         mockClaimType = 'guest-bank-claim'
-    })
-
-    test.each(['loading', 'failed'] as const)(
-        'a guest has no saved accounts: the methods do not wait for /users/me (%s)',
-        (status) => {
-            mockSavedAccounts = { status }
-            renderList()
-            fireEvent.click(screen.getByText('Bank transfer'))
-            expect(mockSetFlowStep).toHaveBeenLastCalledWith('bank-country-list')
-        }
-    )
-
-    test('open the saved accounts once the live list holds one, else the country list', () => {
-        mockSavedAccounts = { status: 'ready', accounts: [{ id: 'a1' }] }
-        const { unmount } = renderList()
-        fireEvent.click(screen.getByText('Bank transfer'))
-        expect(mockSetFlowStep).toHaveBeenLastCalledWith('saved-accounts-list')
-        unmount()
-
-        mockSavedAccounts = { status: 'ready', accounts: [] }
         renderList()
         fireEvent.click(screen.getByText('Bank transfer'))
         expect(mockSetFlowStep).toHaveBeenLastCalledWith('bank-country-list')

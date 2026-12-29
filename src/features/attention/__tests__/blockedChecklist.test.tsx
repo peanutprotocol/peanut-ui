@@ -74,7 +74,8 @@ import { readLedger } from '../ledger'
 import { updateUserPreferences } from '@/utils/general.utils'
 
 const zoneModule = require('../AttentionZone')
-const AttentionZone: React.ComponentType<{ isUserConfirmed: boolean }> = zoneModule.AttentionZone ?? zoneModule.default
+const AttentionZone: React.ComponentType<{ isUserConfirmed: boolean; isUserLive: boolean }> =
+    zoneModule.AttentionZone ?? zoneModule.default
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const NOW = Date.now()
@@ -196,7 +197,7 @@ const Tree = ({ strict = false }: { strict?: boolean }) => {
         <AttentionProvider>
             <div>app-shell</div>
             <Probe />
-            <AttentionZone isUserConfirmed />
+            <AttentionZone isUserConfirmed isUserLive />
         </AttentionProvider>
     )
     return strict ? <StrictMode>{tree}</StrictMode> : tree

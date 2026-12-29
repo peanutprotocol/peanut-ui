@@ -26,6 +26,7 @@ export function HomePage() {
     const {
         isPageLoading,
         isUserConfirmed,
+        isUserLive,
         address,
         username,
         showWrapped,
@@ -74,7 +75,7 @@ export function HomePage() {
                     onToggleVisibility={toggleBalanceVisibility}
                 />
                 <div className="flex flex-col gap-2">
-                    <HomeAttention isUserConfirmed={isUserConfirmed} />
+                    <HomeAttention isUserConfirmed={isUserConfirmed} isUserLive={isUserLive} />
                     <HomeHistory
                         activityAction={showWrapped ? <WrappedGiftLink /> : undefined}
                         username={username ?? undefined}

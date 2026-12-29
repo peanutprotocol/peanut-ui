@@ -78,11 +78,6 @@ jest.mock('@/context/ClaimBankFlowContext', () => ({
     }),
 }))
 
-jest.mock('@/hooks/useSavedAccounts', () => ({
-    __esModule: true,
-    default: () => ({ status: 'ready', accounts: [] }),
-}))
-
 jest.mock('../../useClaimLink', () => ({
     __esModule: true,
     default: () => ({ addParamStep: jest.fn() }),

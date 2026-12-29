@@ -25,21 +25,31 @@ import type { AskId } from './types'
  * that ask is dealt with. Until /users/me answers (`isUserConfirmed`), the
  * card comes from the saved profile; it shows, but its buttons stay inactive
  * and it reports nothing. The friend offer card Home last showed is saved
- * too, so a cold start draws it at once instead of a late card.
+ * too, so a cold start draws it at once instead of a late card; it turns
+ * active only after a successful /users/me (`isUserLive`), never after a
+ * failed one.
  */
-export function HomeAttention({ isUserConfirmed }: { isUserConfirmed: boolean }) {
+export function HomeAttention({ isUserConfirmed, isUserLive }: { isUserConfirmed: boolean; isUserLive: boolean }) {
     const attention = useAttentionOptional()
     // the manager crashed and its boundary renders the app without it: Home shows no card instead of crashing
     if (!attention) return null
     // flows a card starts (document upload, QR identity check, ToS) outlive the card: its verdict can flip mid-flow
     return (
         <AttentionFlowHost key={attention.state.userId ?? ''}>
-            <ZoneHost attention={attention} isUserConfirmed={isUserConfirmed} />
+            <ZoneHost attention={attention} isUserConfirmed={isUserConfirmed} isUserLive={isUserLive} />
         </AttentionFlowHost>
     )
 }
 
-function ZoneHost({ attention, isUserConfirmed }: { attention: AttentionContextValue; isUserConfirmed: boolean }) {
+function ZoneHost({
+    attention,
+    isUserConfirmed,
+    isUserLive,
+}: {
+    attention: AttentionContextValue
+    isUserConfirmed: boolean
+    isUserLive: boolean
+}) {
     const t = useTranslations('home.attention')
     const { decision, state, session, asks, openedZone, crashed, acted, action, dismissed, snoozed } = attention
     const { isIOSNative } = useNativePlatform()
@@ -66,7 +76,7 @@ function ZoneHost({ attention, isUserConfirmed }: { attention: AttentionContextV
             ? ((offerFromLive ? state.myFriendOffer : savedOffer) ?? null)
             : null
     const offerVersion = offer ? friendOfferVersion(offer) : null
-    const offerConfirmed = isUserConfirmed && offerFromLive
+    const offerConfirmed = isUserLive && offerFromLive
     // T1/T2 anchors (critical asks and the getting-started checklist) hold Home; wait until T1/T2 zone
     // verdicts settle (or deadline passes) so the friend offer never flashes over a loading checklist.
     // A saved card showed last time, so it holds the zone until a T1/T2 card is picked

@@ -70,10 +70,6 @@ jest.mock('@/context/ClaimBankFlowContext', () => ({
         setHideTokenSelector: jest.fn(),
     }),
 }))
-jest.mock('@/hooks/useSavedAccounts', () => ({
-    __esModule: true,
-    default: () => ({ status: 'ready', accounts: [] }),
-}))
 jest.mock('../../useClaimLink', () => ({
     __esModule: true,
     default: () => ({

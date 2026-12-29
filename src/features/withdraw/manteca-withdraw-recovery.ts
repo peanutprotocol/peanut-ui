@@ -24,7 +24,8 @@ export type MantecaReadDestination = { kind: 'loading' } | { kind: 'resolved'; d
  *
  * - Saved-account hold before the live /users/me answer → `'loading'` so
  *   recovery waits (`settling`) instead of degrading `destination` to `null`:
- *   the profile saved on the device holds no bank accounts.
+ *   the profile saved on the device holds no bank accounts. MantecaWithdrawRecovery.tla
+ *   takes `accountsLoaded` as an input; the caller only decides which profile read feeds it.
  * - Saved-account hold once loaded → matched account's lowercased identifier
  *   (or `null` if the saved account was deleted).
  * - Unsaved (`new`) hold → `null`.
