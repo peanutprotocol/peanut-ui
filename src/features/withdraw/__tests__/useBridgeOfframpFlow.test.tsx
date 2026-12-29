@@ -154,12 +154,6 @@ jest.mock('@/utils/settled-tx-hash.utils', () => ({
     resolveSettledTxHash: ({ txHash }: { txHash?: string }) => ({ hash: txHash ?? null }),
 }))
 
-const mockReturnTo = jest.fn()
-jest.mock('@/hooks/useSafeBack', () => ({
-    useSafeBack: () => jest.fn(),
-    useReturnTo: (origin: string) => () => mockReturnTo(origin),
-}))
-
 // mutable: the recovery cases assert the send marker rides along
 let mockIsBankFromSend = false
 jest.mock('@/hooks/useSendFlowOrigin', () => ({
@@ -1023,7 +1017,7 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
         view.rerender()
 
         act(() => view.result.current.onChangeAmount!())
-        expect(mockReturnTo).toHaveBeenCalledWith(url)
+        expect(mockRouterReplace).toHaveBeenCalledWith(url)
         expect(mockSetSelectedBankAccount).not.toHaveBeenCalled()
         expect(mockSetSelectedMethod).not.toHaveBeenCalled()
 
@@ -1033,6 +1027,67 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
         act(() => view.result.current.onChangeAmount!())
         expect(mockSetSelectedMethod).toHaveBeenCalledWith({ type: 'bridge', countryPath: 'us', title: 'To Bank' })
     })
+
+    // "Withdraw $<balance>" changes the amount on the review alone: the amount step behind it still holds the old one
+    it.each<[string, string, Record<string, string>, string]>([
+        [
+            'USD account',
+            '/withdraw?step=amount&method=bank&amount=100',
+            { amount: '100' },
+            '/withdraw?step=amount&method=bank&amount=64.10',
+        ],
+        [
+            'EUR account, typed in EUR before',
+            '/withdraw?step=amount&method=bank&destinationAmount=90',
+            { destinationAmount: '90' },
+            '/withdraw?step=amount&method=bank&amount=64.10&amountCurrency=usd',
+        ],
+    ])(
+        'changing the refused balance offer opens that amount, not the earlier one: %s',
+        async (_, earlier, typed, url) => {
+            const here = () => `${window.location.pathname}${window.location.search}`
+            const settle = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 50))))
+            mockIsBankFromSend = true
+            if (typed.destinationAmount) {
+                mockOfframpConfig = { currency: 'eur', paymentRail: 'sepa' }
+                mockQuote = { rate: '0.9', sourceAmount: '64.10' }
+            }
+            // the browser's own history, as the router writes it
+            mockRouterReplace.mockImplementation((to: string) => window.history.replaceState(null, '', to))
+            window.history.pushState(null, '', '/send')
+            window.history.pushState(null, '', earlier)
+            window.history.pushState(null, '', '/withdraw/us/bank?step=review')
+            mockCreateOfframp.mockResolvedValue({ error: 'No.', code: 'BANK_PAYOUT_AMOUNT_REFUSED', status: 422 })
+            mockSetError.mockImplementation((next: typeof mockFlowError) => {
+                mockFlowError = next
+            })
+            const searchParams = { ...typed, step: 'review' }
+            const view = renderHook(() => useBridgeOfframpFlow(), {
+                // the review's URL keeps the offered amount across renders
+                wrapper: ({ children }: { children: React.ReactNode }) => (
+                    <NuqsTestingAdapter searchParams={searchParams} hasMemory>
+                        {children}
+                    </NuqsTestingAdapter>
+                ),
+            })
+            await act(async () => view.result.current.setAmountUsd('64.10'))
+            await act(async () => view.result.current.handleCreateAndInitiateOfframp())
+            view.rerender()
+
+            act(() => view.result.current.onChangeAmount!())
+            await settle()
+            expect(here()).toBe(url)
+
+            // Back leaves through the pages before the review, never into the refused review
+            window.history.back()
+            await settle()
+            expect(here()).toBe(earlier)
+            window.history.back()
+            await settle()
+            expect(here()).toBe('/send')
+            mockRouterReplace.mockReset()
+        }
+    )
 
     // Bridge refuses a third decimal; the review shows the cents that leave (TASK-22271).
     it('a USD account is sent, and shown, the amount rounded down to the cent', async () => {

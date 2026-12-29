@@ -47,7 +47,7 @@ import { usePointsCalculation } from '@/hooks/usePointsCalculation'
 import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { withdrawCountryUrl } from '@/utils/native-routes'
-import { useReturnTo, useSafeBack } from '@/hooks/useSafeBack'
+import { useSafeBack } from '@/hooks/useSafeBack'
 import { useSendFlowOrigin } from '@/hooks/useSendFlowOrigin'
 import { useTranslations } from 'next-intl'
 import { resolveSettledTxHash } from '@/utils/settled-tx-hash.utils'
@@ -444,14 +444,6 @@ export function useBridgeOfframpFlow() {
     }, [country, router, fromSendFlow])
 
     const onBack = useSafeBack(fromSendFlow ? '/send' : '/withdraw')
-    const returnToAmountStep = useReturnTo(
-        withdrawAmountStepUrl({
-            method: fromSendFlow ? 'bank' : null,
-            amount: urlAmount,
-            destinationAmount,
-            amountCurrency: accountCurrency && urlAmount && !destinationAmount ? 'usd' : null,
-        })
-    )
 
     // Calculate points API call. Once the offramp executed, the estimate keys
     // off the EXECUTED amount — the URL stays editable after completion, and
@@ -946,7 +938,16 @@ export function useBridgeOfframpFlow() {
                 ? () => {
                       // a reload keeps the account (it is in the URL) and loses the method, which the amount step needs
                       if (!selectedMethod) setSelectedMethod({ type: 'bridge', countryPath: country, title: 'To Bank' })
-                      returnToAmountStep()
+                      // Never back to the earlier amount step: "Withdraw $<balance>" changes the amount and its
+                      // currency on the review alone, so that entry can hold another amount than the refused one.
+                      router.replace(
+                          withdrawAmountStepUrl({
+                              method: fromSendFlow ? 'bank' : null,
+                              amount: urlAmount,
+                              destinationAmount,
+                              amountCurrency: accountCurrency && urlAmount && !destinationAmount ? 'usd' : null,
+                          })
+                      )
                   }
                 : undefined,
         // Clearing the account sends the review back to this country's bank
