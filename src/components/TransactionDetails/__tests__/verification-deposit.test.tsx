@@ -33,8 +33,13 @@ jest.mock('next/image', () => ({
     default: (props: Record<string, unknown>) => React.createElement('img', props as Record<string, string>),
 }))
 
-const deposit = (status: EHistoryStatus, extraData: HistoryEntry['extraData']): TransactionDetails =>
+const deposit = (
+    status: EHistoryStatus,
+    extraData: HistoryEntry['extraData'],
+    currency?: HistoryEntry['currency']
+): TransactionDetails =>
     mapTransactionDataForDrawer({
+        currency,
         uuid: 'deposit-1',
         type: 'TRANSACTION_INTENT',
         timestamp: new Date('2026-10-15T12:00:00Z'),
@@ -133,13 +138,13 @@ describe('receipt', () => {
     it('says a deposit under the minimum is added with the next one, with the rail minimum', () => {
         renderReceipt(belowMinimum)
         expect(screen.getByRole('heading', { name: '€0.05' })).toBeInTheDocument()
-        expect(screen.getByText('Arrives with your next deposit of €1 or more.')).toBeInTheDocument()
+        expect(screen.getByText('Arrives once bank deposits to this account reach €1.')).toBeInTheDocument()
     })
 
     it('says a small deposit was added with the next one, with no badge, like any completed receipt', () => {
         renderReceipt(addedToNext)
         expect(screen.getByRole('heading', { name: '€0.05' })).not.toHaveClass('line-through')
-        expect(screen.getByText('Arrived with your next deposit.')).toBeInTheDocument()
+        expect(screen.getByText('Added to your balance with a later bank deposit.')).toBeInTheDocument()
         expect(screen.queryByText('Cancelled')).not.toBeInTheDocument()
     })
 
@@ -150,6 +155,23 @@ describe('receipt', () => {
         const { result } = renderHook(() => useReceiptViewModel(tx, { isPublic: false, surface: 'drawer' }))
         expect(result.current.shouldShowShareReceipt).toBe(false)
         expect(result.current.shouldShowDownloadPdf).toBe(false)
+    })
+
+    // the euro headline already states the amount; a row "≈ EUR 0.05" converts nothing
+    it('hides the conversion row when the deposit is headed in the currency it would convert to', () => {
+        const eur = { amount: '0.05', code: 'EUR' }
+        const held = deposit(
+            EHistoryStatus.PAYMENT_SUBMITTED,
+            { depositKind: 'below_minimum', depositAmount: '0.05', depositCurrency: 'EUR', minimumAmount: '1' },
+            eur
+        )
+        const plain = deposit(EHistoryStatus.PAYMENT_SUBMITTED, {}, eur)
+        const conversion = (tx: TransactionDetails) =>
+            renderHook(() => useReceiptViewModel(tx, { isPublic: false, surface: 'drawer' })).result.current
+                .rowVisibilityConfig.conversion
+        expect(conversion(held)).toBe(false)
+        // a dollar headline still shows what the euros convert to
+        expect(conversion(plain)).toBe(true)
     })
 
     it('keeps the payer row for the sender name', () => {

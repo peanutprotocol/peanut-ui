@@ -21,7 +21,11 @@ import EmptyState from '../Global/EmptyStates/EmptyState'
 import { useAuth } from '@/context/authContext'
 import { parseAsStringEnum, useQueryState } from 'nuqs'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { DynamicBankAccountForm, type DynamicBankAccountFormHandle } from './DynamicBankAccountForm'
+import {
+    DynamicBankAccountForm,
+    type BankFormSubmitResult,
+    type DynamicBankAccountFormHandle,
+} from './DynamicBankAccountForm'
 import { addBankAccount } from '@/app/actions/users'
 import { type AddBankAccountPayload } from '@/app/actions/types/users.types'
 import { useOptionalWithdrawFlow } from '@/features/withdraw/WithdrawFlowContext'
@@ -397,7 +401,7 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
         })
     }
 
-    const handleFormSubmit = async (payload: AddBankAccountPayload): Promise<{ error?: string; silent?: boolean }> => {
+    const handleFormSubmit = async (payload: AddBankAccountPayload): Promise<BankFormSubmitResult> => {
         const generation = submitGenerationRef.current
         const cancelled = () =>
             submitGenerationRef.current !== generation ||
@@ -482,11 +486,9 @@ const AddWithdrawCountriesList = ({ flow }: AddWithdrawCountriesListProps) => {
         const { businessName } = payload.accountOwnerName
         if (businessName && !isSavedUnderName(result.data, businessName)) {
             const savedName = result.data.details?.accountOwnerName?.trim()
-            return {
-                error: savedName
-                    ? t('bankForm.companySavedOtherName', { name: savedName })
-                    : tAddMoney('errors.bankAccountFailed'),
-            }
+            return savedName
+                ? { error: t('bankForm.companySavedOtherName', { name: savedName }), field: 'accountOwnerName' }
+                : { error: tAddMoney('errors.bankAccountFailed') }
         }
         if (flow === 'withdraw') kycDraft?.clear()
 

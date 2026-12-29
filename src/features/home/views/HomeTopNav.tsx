@@ -46,11 +46,12 @@ export function HomeTopNav({ showRewards }: HomeTopNavProps) {
                         <Image
                             src={SANTA_HAT}
                             alt=""
+                            priority
                             className="size-5 object-contain"
                             data-testid="home-rewards-hat"
                         />
                     ) : (
-                        <InvitesIcon />
+                        <InvitesIcon priority />
                     )}
                     <span className="text-button-m whitespace-nowrap text-foreground-primary">{t('rewards')}</span>
                     <Icon name="chevron-right" size={20} className="text-foreground-primary" />

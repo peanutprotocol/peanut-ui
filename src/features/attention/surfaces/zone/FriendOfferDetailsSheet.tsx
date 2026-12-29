@@ -6,12 +6,12 @@ import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { Icon, type IconName } from '@/components/Global/Icons/Icon'
 import { useRewardsFormat } from '@/features/rewards/v3/useRewardsFormat'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
-import type { MyFriendOffer } from '@/services/rewards'
+import type { HomeFriendOffer } from '@/services/rewards'
 
 interface FriendOfferDetailsSheetProps {
     open: boolean
     onOpenChange: (open: boolean) => void
-    offer: MyFriendOffer
+    offer: HomeFriendOffer
     lockedTiming: string
     children: React.ReactNode
 }

@@ -20,6 +20,7 @@ export function WrappedGiftLink() {
                 width={32}
                 height={32}
                 unoptimized
+                priority
                 className="-rotate-6 motion-safe:animate-[perkShakeWeak_850ms_ease-in-out_600ms_1]"
             />
         </Link>

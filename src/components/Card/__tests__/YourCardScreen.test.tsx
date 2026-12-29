@@ -183,7 +183,7 @@ describe('YourCardScreen — collateral note', () => {
         const onRetryBalance = jest.fn()
         render(<YourCardScreen overview={overview(null, true)} card={CARD} onRetryBalance={onRetryBalance} />)
 
-        expect(screen.getByTestId('card-balance-unavailable')).toHaveTextContent('Card balance unavailable, retrying.')
+        expect(screen.getByTestId('card-balance-unavailable')).toHaveTextContent('Couldn’t load your card balance.')
         fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
         expect(onRetryBalance).toHaveBeenCalledTimes(1)
     })

@@ -20,8 +20,9 @@ jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn()
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({ user: { user: { userId: 'u1' }, invitedBy: null } }),
 }))
+const mockOpenSupportWithMessage = jest.fn()
 jest.mock('@/context/ModalsContext', () => ({
-    useModalsContext: () => ({ setIsSupportModalOpen: jest.fn() }),
+    useModalsContext: () => ({ openSupportWithMessage: mockOpenSupportWithMessage }),
     useModalsContextOptional: () => null,
 }))
 jest.mock('@/hooks/useSafeBack', () => ({ useSafeBack: () => jest.fn(), useReturnTo: () => jest.fn() }))
@@ -195,6 +196,19 @@ describe('PixWithdrawOutcome while the provider pays', () => {
 
         expect(screen.getByText(en.pix.withdraw.sent)).toBeInTheDocument()
         expect(screen.getByRole('button', { name: en.common.done })).toBeInTheDocument()
+    })
+
+    it('a funded withdrawal that ended for support opens the chat with the withdrawal named', () => {
+        mockEntry.mockReturnValue(entry('FAILED', 'FAILED'))
+        renderOutcome(funded)
+
+        expect(screen.getByText(en.pix.withdraw.stuck)).toBeInTheDocument()
+        act(() => {
+            screen.getByRole('button', { name: en.common.contactSupport }).click()
+        })
+        expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(
+            en.pix.withdraw.stuckSupportMessage.replace('{amount}', 'R$503').replace('{id}', 'w1')
+        )
     })
 
     it('moves to the success view when the entry completes before the arrival time', () => {

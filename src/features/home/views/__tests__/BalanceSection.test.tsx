@@ -148,7 +148,7 @@ describe('BalanceSection low-balance Add button', () => {
 })
 
 describe('BalanceSection unavailable and updating states', () => {
-    it('shows Balance unavailable (never $0) with Try again when read fails with no previous balance', () => {
+    it('shows Couldn’t load your balance (never $0) with Try again and no eye when read fails with no previous balance', () => {
         const onRetry = jest.fn()
         render(
             <BalanceSection
@@ -167,13 +167,13 @@ describe('BalanceSection unavailable and updating states', () => {
         expect(screen.getByTestId('balance-unavailable')).toHaveTextContent('balanceUnavailable')
         expect(screen.queryByText('$')).not.toBeInTheDocument()
         expect(screen.queryByText('0.00')).not.toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'hideBalance' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'hideBalance' })).not.toBeInTheDocument()
 
         fireEvent.click(screen.getByTestId('balance-retry'))
         expect(onRetry).toHaveBeenCalledTimes(1)
     })
 
-    it('hides Try again while an unavailable read is actively retrying', () => {
+    it('shows Loading your balance, without Try again or the eye, while an unavailable read is retrying', () => {
         render(
             <BalanceSection
                 balance={undefined}
@@ -187,8 +187,9 @@ describe('BalanceSection unavailable and updating states', () => {
             { wrapper: withNuqsTestingAdapter({ searchParams: '' }) }
         )
 
-        expect(screen.getByTestId('balance-unavailable')).toHaveTextContent('balanceUnavailable')
+        expect(screen.getByTestId('balance-unavailable')).toHaveTextContent('balanceLoading')
         expect(screen.queryByTestId('balance-retry')).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'hideBalance' })).not.toBeInTheDocument()
     })
 
     it('shows the last known balance with an updating indicator while stale and refreshing', () => {

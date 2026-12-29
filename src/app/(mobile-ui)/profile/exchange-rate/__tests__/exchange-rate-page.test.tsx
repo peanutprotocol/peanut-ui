@@ -22,8 +22,9 @@ jest.mock('@/hooks/useSafeBack', () => ({
 }))
 
 const mockUseAuth = jest.fn()
+// /users/me answered in this session: the profile holds the saved accounts (profileAccountsStatus)
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => mockUseAuth(),
+    useAuth: () => ({ isUserConfirmed: true, isUserLive: true, ...mockUseAuth() }),
 }))
 
 const mockUseWallet = jest.fn()

@@ -392,6 +392,9 @@ export type HistoryEntry = {
         showFullName?: boolean
         /** Counterparty's picked profile avatar (TASK-22625). */
         avatarKey?: string | null
+        /** Only in the copy saved on the device (queryPersistence): a withdrawal's flag country, kept
+         *  in place of the account number, which stays out. The Activity row's flag reads it. */
+        countryCode?: string
     }
     extraData?: HistoryEntryExtraData
     claimedAt?: string | Date

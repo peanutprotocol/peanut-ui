@@ -92,6 +92,25 @@ describe('useCrispUserData', () => {
         expect(result.current.sameEmailAccounts).toBe('holds_email')
     })
 
+    it('reports the linked accounts only from the live profile: the saved copy holds the wallet row alone', () => {
+        const authWith = (isUserLive: boolean, accounts: unknown[]) =>
+            mockUseAuth.mockReturnValue({
+                username: 'glorfindel',
+                userId: 'user-1',
+                isUserLive,
+                user: { user: { userId: 'user-1' }, accounts },
+            } as unknown as ReturnType<typeof useAuth>)
+        const wallet = { type: AccountType.PEANUT_WALLET, identifier: WALLET }
+
+        authWith(false, [wallet])
+        const { result, rerender } = renderHook(() => useCrispUserData(), { wrapper: wrapper(client) })
+        expect(result.current.linkedAccounts).toBeUndefined()
+
+        authWith(true, [wallet, { type: AccountType.IBAN, identifier: 'DE89', details: { countryCode: 'DE' } }])
+        rerender()
+        expect(result.current.linkedAccounts).toBe('peanut-wallet · iban:DE')
+    })
+
     it('picks up a warm cache without touching the network', () => {
         client.setQueryData(['balance', WALLET], 100_000_000n)
         client.setQueryData([RAIN_CARD_OVERVIEW_QUERY_KEY, 'user-1'], {

@@ -188,9 +188,7 @@ export function HighlightsScreen({
                         <span key={i} style={{ height: Math.max(1, (100 * v) / peak) + '%' }} data-peak={v === peak} />
                     ))}
                 </div>
-                <p>
-                    {label} · {peak}
-                </p>
+                <p>{t('peak', { month: label, count: peak })}</p>
             </>
         )
     }

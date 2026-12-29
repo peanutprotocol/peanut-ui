@@ -1,9 +1,9 @@
 import { useId, useRef } from 'react'
 import { twMerge } from '@/utils/tw'
 import CopyToClipboard, { type CopyToClipboardRef } from '@/components/Global/CopyToClipboard'
-import { Icon } from '@/components/Global/Icons/Icon'
 import Loading from '@/components/Global/Loading'
 import { Tooltip } from '@/components/Tooltip'
+import { DataRowInfoButton } from './DataRowInfoButton'
 
 interface DataRowProps {
     label: React.ReactNode
@@ -90,15 +90,7 @@ export const DataRow = ({
                 {moreInfoText && (
                     <div className="relative z-20 flex items-center justify-center px-2 print:hidden">
                         <Tooltip content={moreInfoText} position="right" triggerTestId={moreInfoTestId} id={tooltipId}>
-                            {/* 16px icon stays visually compact; pseudo-element expands the hit area to 44x44px. */}
-                            <button
-                                type="button"
-                                aria-label={typeof label === 'string' ? label : undefined}
-                                aria-describedby={tooltipId}
-                                className="relative inline-flex items-center justify-center rounded-sm after:absolute after:-inset-3.5 focus-visible:outline-[3px] focus-visible:outline-action-focus"
-                            >
-                                <Icon name="info" size={16} />
-                            </button>
+                            <DataRowInfoButton tooltipId={tooltipId} />
                         </Tooltip>
                     </div>
                 )}

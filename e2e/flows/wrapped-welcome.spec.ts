@@ -64,7 +64,7 @@ test('the first payment sticker stays on the poster even if the game is skipped'
     await page.clock.install({ time: new Date('2026-12-24T12:00:00Z') })
     await open(page, 'wrapped-first-payment')
     await expect(page.getByRole('heading', { name: 'For you' })).toBeVisible({ timeout: 45_000 })
-    await expect(page.getByText('Jan 1 – Dec 24 UTC')).toBeVisible()
+    await expect(page.getByText('Jan 1 – Dec 24')).toBeVisible()
     await unwrap(page)
     await expect(page.getByText('Argentina · December')).toBeVisible()
     await button(page, 'Next').click()

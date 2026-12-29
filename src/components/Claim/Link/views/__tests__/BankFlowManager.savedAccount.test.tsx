@@ -47,7 +47,10 @@ jest.mock('@/context/ClaimBankFlowContext', () => ({
 
 // --- the account under test is injected through the saved-accounts hook
 let mockSavedAccounts: any[] = []
-jest.mock('@/hooks/useSavedAccounts', () => ({ __esModule: true, default: () => mockSavedAccounts }))
+jest.mock('@/hooks/useSavedAccounts', () => ({
+    __esModule: true,
+    default: () => ({ status: 'ready', accounts: mockSavedAccounts }),
+}))
 jest.mock('@/components/Common/SavedAccountsView', () => ({
     __esModule: true,
     default: (props: any) => (

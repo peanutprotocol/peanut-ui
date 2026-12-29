@@ -13,7 +13,7 @@ import { defaultPixKeyNickname } from '@/utils/pix.utils'
  * succeeds, and a failed save never touches the payment.
  */
 export function usePixKeySavePrompt(pixKey: string | null, ownerName: string | undefined) {
-    const { user, fetchUser } = useAuth()
+    const { user, isUserLive, fetchUser } = useAuth()
     // null until the user ticks or unticks the box themselves
     const [choice, setChecked] = useState<boolean | null>(null)
     const [nickname, setNickname] = useState('')
@@ -25,7 +25,8 @@ export function usePixKeySavePrompt(pixKey: string | null, ownerName: string | u
 
     // Not offered until the account list has loaded, so the card cannot
     // appear and then vanish under the user's thumb for a key already saved.
-    const accounts = user?.accounts
+    // The profile saved on the device holds no bank accounts: only a live read counts.
+    const accounts = isUserLive ? user?.accounts : undefined
     const savedAccount = pixKey
         ? accounts?.find(
               (account) =>

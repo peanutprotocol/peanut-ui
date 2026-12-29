@@ -56,15 +56,7 @@ export function RewardsFriendsScreen() {
 
     if (isError || noUser) return <RewardsLoadFailed title={t('peopleInvited')} onPrev={onBack} onRetry={retry} />
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
-    if (isPending)
-        return (
-            <RewardsFriendsSkeleton
-                title={t('peopleInvited')}
-                inviteLabel={t('inviteFriends')}
-                showMoney={showMoney}
-                onPrev={onBack}
-            />
-        )
+    if (isPending) return <RewardsFriendsSkeleton title={t('peopleInvited')} showMoney={showMoney} onPrev={onBack} />
     // no next step on a friend until money is on for this user, like a stopped offer
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED) || !offerLive
     const hasFriends = data.friends.length > 0

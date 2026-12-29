@@ -24,6 +24,8 @@ const LONG_AGO = '2026-01-05T00:00:00.000Z'
 const SETTING_UP_LATE: Entry = { ...SETTING_UP, since: LONG_AGO }
 const REFUSED: Entry = { state: 'refused', reason: 'provider_rejected' }
 const DUPLICATE: Entry = { state: 'refused', reason: 'duplicate_account' }
+const BLOCKED: Entry = { state: 'refused', reason: 'verification_blocked' }
+const ID_COUNTRY: Entry = { state: 'refused', reason: 'document_country_unsupported' }
 const ADDRESS: Entry = { state: 'action_required', action: 'sumsub:address_of_residence' }
 const BRIDGE_POA: Entry = { state: 'action_required', action: 'sumsub:proof_of_address' }
 const VERIFY: Entry = { state: 'action_required', action: 'verify' }
@@ -367,6 +369,11 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
         'accounts',
         'USD and EUR refused because the person has another Peanut account: the duplicate line, not the provider one.',
         { residence: 'DE', bank: { USD: DUPLICATE, EUR: DUPLICATE } }
+    ),
+    'verification-accounts-support-refusal': fixture(
+        'accounts',
+        'USD blocked and EUR refused for the ID country: one support line for both, not "Verification issue" or "Verify again".',
+        { residence: 'DE', bank: { USD: BLOCKED, EUR: ID_COUNTRY } }
     ),
     'verification-accounts-ars-step': fixture(
         'accounts',

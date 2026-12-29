@@ -6,7 +6,10 @@
         "catchWish": "Atrapá tu deseo",
         "helloLine": "¡Qué bueno que estés acá!",
         "unwrap": "Mantené para agitar",
+        "error": "Tu año no cargó. Revisá tu conexión e intentá de nuevo.",
+        "exportError": "No funcionó. Intentá de nuevo o sacá una captura de pantalla.",
         "place": "Tocá o lanzá un sticker",
+        "screenshot": "Guardala con una captura de pantalla.",
         "choice": "Elegí un póster",
         "toss": "Lanzá a Peanut",
         "aim": "Lanzá a Peanut hacia los stickers",
@@ -14,7 +17,7 @@
         "makePoster": "Armar póster",
         "swap": "Deslizá para cambiar de lugar",
         "avatar": "Elegí un avatar",
-        "challenge": "¿Cuántos creés?",
+        "challenge": "Adiviná cuántos",
         "receipt": "Tu ticket",
         "role": "Elegí tu rol",
         "line": {
@@ -90,7 +93,7 @@
         },
         "history": {
             "networkErrorDescription": "Revisá tu conexión e intentá de nuevo.",
-            "errorDescription": "Por favor contactá a Soporte.",
+            "errorDescription": "Volvé a intentarlo en un momento.",
             "emptyDescription": "Empezá enviando o solicitando dinero"
         },
         "perk": {
@@ -1057,7 +1060,7 @@
             "regionalAccountRequiredDescription": "Necesitás una cuenta de Peanut para reclamar con este método. Los fondos llegan primero a tu cuenta y desde ahí podés retirarlos a Mercado Pago o Pix."
         },
         "actions": {
-            "alreadyHaveApp": "¿Tenés la app? Tocá el enlace de nuevo.",
+            "alreadyHaveApp": "¿Tenés la app? Volvé atrás y tocá de nuevo el enlace para reclamar.",
             "invitedBy": "Invitación de {username}"
         },
         "minAmount": {
@@ -1070,11 +1073,11 @@
             "selectCountry": "País de la cuenta bancaria",
             "processAccountFailed": "No se pudo procesar la cuenta bancaria. Intentalo de nuevo.",
             "guestErrors": {
-                "overLimit": "Este enlace supera el límite de $100.000 para reclamar a una cuenta bancaria. Reclamalo a una billetera.",
+                "overLimit": "Este enlace supera el límite de $100.000 para reclamar a una cuenta bancaria. Reclamalo de otra forma.",
                 "alreadyClaimed": "Este enlace ya se reclamó a una cuenta bancaria.",
                 "notClaimable": "Este enlace ya no se puede reclamar.",
-                "unsupported": "Este enlace no se puede reclamar a una cuenta bancaria. Reclamalo a una billetera.",
-                "amountNotPayable": "El monto de este enlace no se puede enviar a una cuenta bancaria. Reclamalo a una billetera.",
+                "unsupported": "Este enlace no se puede reclamar a una cuenta bancaria. Reclamalo de otra forma.",
+                "amountNotPayable": "El monto de este enlace no se puede enviar a una cuenta bancaria. Reclamalo de otra forma.",
                 "linkInvalid": "No pudimos verificar este enlace. Abrilo de nuevo e intentalo otra vez.",
                 "inProgress": "Este enlace se está reclamando ahora mismo. Esperá un momento e intentalo otra vez.",
                 "accountLimit": "Se agregaron demasiadas cuentas bancarias para este enlace. Contactá a soporte para reclamarlo."
@@ -1443,7 +1446,7 @@
             "doubleCheckSenderName": "Remitente: usá una cuenta bancaria a tu propio nombre (si el nombre no coincide, la transferencia rebota)",
             "doubleCheckRecipientName": "Destinatario: escribí el nombre exactamente como se muestra arriba",
             "etaAch": "Suele llegar en 1 día hábil, a veces hasta 3.",
-            "etaSepa": "Suele llegar el mismo día hábil, máximo dos.",
+            "etaSepa": "Suele llegar el mismo día hábil, o en dos como máximo.",
             "etaSpei": "Suele llegar en minutos.",
             "etaFps": "Suele llegar en minutos."
         },
@@ -1494,8 +1497,8 @@
         "bankForm": {
             "heading": "Ingresá los datos bancarios",
             "accountOwnerNameFull": "Ingresá nombre y apellido",
-            "companyNameShort": "Usá al menos {min} caracteres, por ejemplo con Inc. o LLC.",
-            "companyNameLong": "Usá {max} caracteres o menos. Abreviá las palabras largas.",
+            "companyNameShort": "Ingresá el nombre legal completo, por ejemplo con Inc. o LLC.",
+            "companyNameLong": "Los bancos de EE. UU. aceptan hasta {max} caracteres. Abreviá palabras, por ejemplo Intl por International.",
             "companySavedOtherName": "Esta cuenta está guardada como {name}. Usá ese nombre o contactá a soporte.",
             "state": "Seleccioná el estado",
             "countryPlaceholder": "Seleccioná el país",
@@ -1562,15 +1565,15 @@
             "codeValidFor": "Código válido por {time}"
         },
         "withdraw": {
-            "stuck": "Este retiro no se completó.",
+            "stuck": "Este retiro no se completó. Contactá a soporte antes de volver a intentarlo.",
             "notACode": "Ingresá una clave Pix, no un código Pix.",
             "lookupFailed": "No pudimos revisar esta clave. Intentá de nuevo.",
             "quoteMoved": "La cotización cambió. Revisá los nuevos montos y confirmá de nuevo.",
-            "unconfirmed": "Aún sin confirmar. Revisá el Historial antes de intentar de nuevo.",
+            "unconfirmed": "Aún sin confirmar. Revisá Actividad antes de intentar de nuevo.",
             "errors": {
                 "inProgress": "Hay demasiados retiros por Pix todavía en camino. Intentá de nuevo más tarde.",
                 "quoteExpired": "La cotización tardó demasiado. Intentá de nuevo.",
-                "afterInit": "Revisá el Historial antes de intentar de nuevo.",
+                "afterInit": "Revisá Actividad antes de intentar de nuevo.",
                 "quoteChanged": "El monto cambió durante la cotización. Intentá de nuevo.",
                 "noRecord": "Este navegador no puede guardar el registro de este retiro, así que no se envió. Probá con otro navegador.",
                 "notConfirmed": "No pudimos confirmar este retiro. No se envió nada. Tocá Confirmar para intentar de nuevo."
@@ -2217,6 +2220,8 @@
         },
         "qrScanner": {
             "scanToPay": "Escaneá para pagar",
+            "noQrInImage": "No hay ningún código QR en esta foto. Probá con otra.",
+            "photosAccessDenied": "Peanut no puede abrir tus fotos. Permití el acceso a Fotos en Configuración.",
             "cameraPermissionDenied": "Permiso de cámara denegado. Permití el acceso a la cámara en la configuración de tu navegador.",
             "cameraStillBusy": "La cámara sigue ocupada. Cerrá otras apps e intentalo de nuevo.",
             "cameraUnavailable": "No se pudo acceder a la cámara. Asegurate de haber concedido los permisos de cámara.",
@@ -2244,6 +2249,7 @@
         },
         "qrScannerOverlay": {
             "externalUrlIntro": "Peanut no admite este QR, pero podés abrirlo con tu navegador.",
+            "unrecognized": "Intentá de nuevo o usá otro código.",
             "externalUrlTrust": "¡Asegurate de confiar en este sitio web!",
             "pixRecurringBody": "Peanut no admite pagos PIX recurrentes: pedí un código QR de PIX normal.",
             "argentinaAliasBody": "No podés pagarle a otra persona por alias. Para pagar en un comercio, escaneá su código QR de pago. Para mover dinero a tu propia cuenta, usá Retirar.",
@@ -2421,8 +2427,8 @@
         "providerRejected": "Nuestro socio de pagos no pudo aceptar esta operación para tu cuenta. No se movió plata. Contactá a soporte.",
         "mantecaFundOriginRequired": "Este monto requiere comprobante de origen de fondos. Probá con un monto menor o contactá a soporte para aumentar tu límite.",
         "bankAccountNotUsable": "Esta cuenta bancaria ya no se puede usar. Agregala de nuevo.",
-        "bankPayoutAmountRefused": "Los bancos no pueden recibir este monto. Probá con otro de dos decimales como máximo.",
-        "bankPayoutAccountRefused": "Estos datos bancarios fueron rechazados. Revisalos y agregá la cuenta de nuevo, o contactá a soporte.",
+        "bankPayoutAmountRefused": "El banco no puede recibir este monto. No se movió dinero. Probá con otro monto.",
+        "bankPayoutAccountRefused": "Estos datos bancarios fueron rechazados. No se movió dinero. Revisalos y agregá la cuenta de nuevo, o contactá a soporte.",
         "bankPayoutRefused": "Esta transferencia bancaria fue rechazada. No se movió plata. Revisá los datos o contactá a soporte.",
         "belowMinBridgeAmount": "Este monto está por debajo del mínimo para esta red. Probá con un monto mayor o con otra red.",
         "cardRateLimited": "Demasiadas solicitudes con la tarjeta. Esperá un momento e intentalo de nuevo.",
@@ -2510,9 +2516,9 @@
             "body": "Consultá cómo hacer la transferencia y quién puede enviar dinero a esta cuenta.",
             "trial": "Probá con {amount}",
             "iban": "Copiá el IBAN.",
-            "sepa": "En la app de tu banco, pegá el IBAN y enviá {amount} por SEPA.",
+            "sepa": "Desde tu propia cuenta bancaria, enviá {amount} por SEPA a este IBAN.",
             "numbers": "Consultá el número de ruta y el de cuenta.",
-            "ach": "En la app de tu banco, ingresá ambos números y enviá {amount} por ACH.",
+            "ach": "Desde tu propia cuenta bancaria, enviá {amount} por ACH con ambos números.",
             "wireTitle": "Enviá por wire",
             "wireDetails": "Revisá el destinatario y los datos para wire.",
             "wire": "Ingresá los datos en la app de tu banco y revisá si hay comisión antes de enviar.",
@@ -2722,7 +2728,8 @@
             "qrBody": "Pagá un QR de Mercado Pago en Argentina o un QR Pix en Brasil.",
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación.",
-            "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te vamos a avisar cuando termine."
+            "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te vamos a avisar cuando termine.",
+            "refusedSupportBody": "No pudimos configurarlo. Contactá a soporte."
         },
         "actionSummary": {
             "takeSelfie": "Sacar una selfie"

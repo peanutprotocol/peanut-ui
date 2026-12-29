@@ -16,7 +16,13 @@ export function RewardsCircleSkeleton({ title, onPrev }: { title: string; onPrev
     return (
         <PageContainer>
             <PageStack className="@container">
-                <NavHeader titleClassName={REWARDS_NAV_TITLE_CLASSES} title={title} onPrev={onPrev} />
+                <NavHeader
+                    titleClassName={REWARDS_NAV_TITLE_CLASSES}
+                    title={title}
+                    onPrev={onPrev}
+                    // the info button's nav circle, so the title does not shift when it lands
+                    rightElement={<Skeleton className="size-10 rounded-full" />}
+                />
                 <div className="flex flex-col gap-6">
                     <Card className="gap-4 p-4">
                         <div className="py-6">

@@ -28,6 +28,8 @@ interface RequestCreatedViewProps {
     currency: string
     bankPayable: boolean
     onDone: () => void
+    /** Done leads home (no other `returnTo`): the button then says so. */
+    doneGoesHome: boolean
 }
 
 export function RequestCreatedView({
@@ -37,10 +39,11 @@ export function RequestCreatedView({
     currency,
     bankPayable,
     onDone,
+    doneGoesHome,
 }: RequestCreatedViewProps) {
     const t = useTranslations('request')
-    const tNav = useTranslations('navigation')
     const tCommon = useTranslations('common')
+    const tNav = useTranslations('navigation')
     const celebrated = useRef(false)
 
     useEffect(() => {
@@ -90,18 +93,19 @@ export function RequestCreatedView({
             {/* pb-1 = the 4px button shadow: the stack is pinned to the viewport
                 height, so without it the last button's shadow is cut at the edge */}
             <PageStack.Footer className="gap-3 pb-1">
-                <Button variant="primary" className="w-full" onClick={onDone}>
-                    {tCommon('done')}
-                </Button>
+                {/* the link is ready to send, so sharing it leads */}
                 <ShareButton
                     url={generatedLink}
-                    variant="secondary"
+                    variant="primary"
                     onSuccess={(channel) =>
                         captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { ...REQUEST_LINK_PROPS, channel })
                     }
                 >
                     {shareLabel}
                 </ShareButton>
+                <Button variant="secondary" className="w-full" onClick={onDone}>
+                    {doneGoesHome ? t('validation.goToHome') : tCommon('done')}
+                </Button>
             </PageStack.Footer>
         </PageStack>
     )

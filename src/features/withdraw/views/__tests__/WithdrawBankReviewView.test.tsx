@@ -40,6 +40,7 @@ const Harness = ({
     onRetryQuote,
     isSubmitReady = true,
     onAddBankAccountAgain,
+    isAmountRefused,
 }: {
     rail: string
     isLoading?: boolean
@@ -49,6 +50,7 @@ const Harness = ({
     onRetryQuote?: () => void
     isSubmitReady?: boolean
     onAddBankAccountAgain?: () => void
+    isAmountRefused?: boolean
 }) => {
     const [reference, setReference] = React.useState('')
     const spec = bankReferenceSpecForRail(rail)
@@ -74,6 +76,7 @@ const Harness = ({
             onSubmit={jest.fn()}
             onRetryQuote={onRetryQuote}
             onAddBankAccountAgain={onAddBankAccountAgain}
+            isAmountRefused={isAmountRefused}
             providerId="bridge-eea"
             {...noAddMoney}
         />
@@ -204,6 +207,12 @@ describe('WithdrawBankReviewView — the optional reference', () => {
         expect(screen.queryByRole('button', { name: /retry/i })).toBeNull()
         fireEvent.click(screen.getByRole('button', { name: 'Add new bank account' }))
         expect(onAddBankAccountAgain).toHaveBeenCalled()
+    })
+
+    it('a refused amount shows its error with no Retry, which would send the same amount', () => {
+        renderWithIntl(<Harness rail="sepa" showError isAmountRefused />)
+        expect(screen.queryByRole('button', { name: /retry/i })).toBeNull()
+        expect(screen.getByText('Something went wrong')).toBeInTheDocument()
     })
 
     it('Retry is disabled while the reference breaks the rail limits', () => {

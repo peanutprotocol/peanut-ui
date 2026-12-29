@@ -674,3 +674,44 @@ describe('TransactionCard — a Rewards payback row', () => {
         expect(bubble?.querySelector('img')).toBeInTheDocument()
     })
 })
+
+// Release 175 item 44: "Refund from Corner Coffee / Refund" and "Refund / Refund" said the same thing twice
+describe('TransactionCard — refund rows', () => {
+    const refundRow = (more: Partial<TransactionDetails>) =>
+        render(
+            <TransactionCard
+                type="refund"
+                name="Refund"
+                amount={4.5}
+                status="completed"
+                transaction={
+                    {
+                        ...eligibleTx(),
+                        direction: 'receive',
+                        isPeerActuallyUser: false,
+                        extraDataForDrawer: { transactionCardType: 'refund', isLinkTransaction: false },
+                        ...more,
+                    } as TransactionDetails
+                }
+                isSelected={false}
+                onOpen={openTransactionDetails}
+                onClose={jest.fn()}
+            />
+        )
+
+    it('a card refund leads with the shop, and Refund under it', () => {
+        refundRow({
+            userName: 'Refund from Corner Coffee',
+            nameKey: 'name.refundFrom',
+            nameParams: { name: 'Corner Coffee' },
+        })
+        expect(screen.getByText('Corner Coffee')).toBeInTheDocument()
+        expect(screen.queryByText('Refund from Corner Coffee')).toBeNull()
+        expect(screen.getByText('Refund')).toBeInTheDocument()
+    })
+
+    it('any other refund says Refund once', () => {
+        refundRow({ userName: 'Refund', nameKey: 'name.refund' })
+        expect(screen.getAllByText('Refund')).toHaveLength(1)
+    })
+})

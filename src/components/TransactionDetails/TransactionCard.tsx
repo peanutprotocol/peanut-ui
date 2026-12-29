@@ -7,7 +7,7 @@ import TransactionAvatarBadge from '@/components/TransactionDetails/TransactionA
 import { getBankAccountCountryCode } from '@/constants/countryCurrencyMapping'
 import { type TransactionType } from '@/components/TransactionDetails/transaction-types'
 import { type TransactionDetails } from '@/components/TransactionDetails/transactionTransformer'
-import { translateTransactionName } from '@/components/TransactionDetails/transaction-name-keys'
+import { TRANSACTION_NAME_KEYS, translateTransactionName } from '@/components/TransactionDetails/transaction-name-keys'
 import { requestedInCurrency } from '@/components/TransactionDetails/transaction-details.utils'
 import { tokenSymbolForDisplay } from '@/components/TransactionDetails/receipt-conversion.utils'
 import {
@@ -128,9 +128,14 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
 
     // FE-generated labels carry a catalog key — localize; real counterparty
     // names (usernames, merchants, addresses) pass through as data.
-    const localizedName = transaction.nameKey
-        ? translateTransactionName(t, transaction.nameKey, transaction.nameParams)
-        : name
+    // A card refund row leads with the shop, as its spend row does: the line under it already says Refund.
+    const refundShop =
+        transaction.nameKey === TRANSACTION_NAME_KEYS.refundFrom ? transaction.nameParams?.name : undefined
+    const localizedName =
+        refundShop ??
+        (transaction.nameKey ? translateTransactionName(t, transaction.nameKey, transaction.nameParams) : name)
+    // a refund with no shop is titled Refund, so the same word under it says nothing
+    const titleIsLabel = transaction.nameKey === TRANSACTION_NAME_KEYS.refund
 
     // ENS reverse-lookup for raw addresses; hook is a no-op when name is a username.
     const { primaryName } = usePrimaryNameServer(isAddress(name) ? name : undefined)
@@ -291,7 +296,10 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
             refundOf={transaction.extraDataForDrawer?.refundOf}
             status={status}
             size="s"
-            countryCode={getBankAccountCountryCode(transaction.bankAccountDetails, transaction.currency?.code)}
+            countryCode={
+                transaction.savedBankCountryCode ??
+                getBankAccountCountryCode(transaction.bankAccountDetails, transaction.currency?.code)
+            }
         />
     )
 
@@ -338,24 +346,28 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
                     </div>
                 }
                 body={
-                    <div className="flex items-center gap-1">
-                        <span>
-                            {isTest
-                                ? t('type.setup')
-                                : isPerkRewardEntry
-                                  ? t('type.reward')
-                                  : isVerificationDeposit && transaction.extraDataForDrawer?.payerName
-                                    ? transaction.extraDataForDrawer.payerName
-                                    : t(transaction.actionLabelKey ?? getActionLabelKey(type, status))}
-                        </span>
-                        {isVerificationDeposit ? (
-                            // the money went back to the sender: design.md "Returned", grey neutral
-                            <Badge status="neutral" customText={t('returnedStatus')} />
-                        ) : (
-                            showStatusChip && status && <Badge type="icon" status={status} />
-                        )}
-                        {isAdjustedCardSpend && <span>{t('adjustedSuffix')}</span>}
-                    </div>
+                    titleIsLabel && !(showStatusChip && status) ? undefined : (
+                        <div className="flex items-center gap-1">
+                            {!titleIsLabel && (
+                                <span>
+                                    {isTest
+                                        ? t('type.setup')
+                                        : isPerkRewardEntry
+                                          ? t('type.reward')
+                                          : isVerificationDeposit && transaction.extraDataForDrawer?.payerName
+                                            ? transaction.extraDataForDrawer.payerName
+                                            : t(transaction.actionLabelKey ?? getActionLabelKey(type, status))}
+                                </span>
+                            )}
+                            {isVerificationDeposit ? (
+                                // the money went back to the sender: design.md "Returned", grey neutral
+                                <Badge status="neutral" customText={t('returnedStatus')} />
+                            ) : (
+                                showStatusChip && status && <Badge type="icon" status={status} />
+                            )}
+                            {isAdjustedCardSpend && <span>{t('adjustedSuffix')}</span>}
+                        </div>
+                    )
                 }
                 trailing={
                     isTest ? (
