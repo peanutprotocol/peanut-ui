@@ -49,6 +49,8 @@ export function useUsdPayoutSpeeds({
         enabled,
         // a fee that changes meanwhile is caught by the backend (409)
         staleTime: 5 * 60 * 1000,
+        // each review reads the fee: an old one could keep same-day ACH blocked after its fee is gone
+        gcTime: 0,
         retry: 1,
     })
     const accountRails = useQuery({

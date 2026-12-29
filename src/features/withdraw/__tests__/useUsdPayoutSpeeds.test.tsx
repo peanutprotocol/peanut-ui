@@ -131,6 +131,20 @@ describe('useUsdPayoutSpeeds', () => {
         await waitFor(() => expect(view.result.current.options[0]).toMatchObject({ feeUsd: '1.50' }))
     })
 
+    it('reads the fee again for the next withdrawal', async () => {
+        const client = newClient()
+        const first = render({}, client)
+        await waitFor(() => expect(first.result.current.isReady).toBe(true))
+        first.unmount()
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        mockGetFees.mockClear()
+
+        const second = render({}, client)
+        expect(second.result.current.isReady).toBe(false)
+        await waitFor(() => expect(second.result.current.isReady).toBe(true))
+        expect(mockGetFees).toHaveBeenCalledTimes(1)
+    })
+
     it('reads nothing for a non-USD account', () => {
         const view = render({ enabled: false })
 
