@@ -9,7 +9,7 @@
         "app/(mobile-ui)/badges/page.tsx": 127,
         "app/(mobile-ui)/card/page.tsx": 385,
         "app/(mobile-ui)/fix-card-signature/page.tsx": 110,
-        "app/(mobile-ui)/home/page.tsx": 95,
+        "app/(mobile-ui)/home/page.tsx": 98,
         "app/(mobile-ui)/pay-request/page.tsx": 63,
         "app/(mobile-ui)/profile/backup/page.tsx": 351,
         "app/(mobile-ui)/profile/statements/page.tsx": 87,

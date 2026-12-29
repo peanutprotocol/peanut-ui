@@ -54,7 +54,17 @@ function dateRange(locale: string) {
     return { start: format.format(YEAR_START), end }
 }
 
-export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | null; exit: () => void }) {
+export function Story({
+    facts,
+    avatar,
+    exit,
+    onOpen,
+}: {
+    facts: WrappedFacts
+    avatar: string | null
+    exit: () => void
+    onOpen?: () => void
+}) {
     const t = useTranslations('wrapped')
     const locale = useLocale()
     // The active locale can arrive after the first render.
@@ -120,12 +130,13 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
     const first = slides[1]
     const start = useCallback(() => {
         action('start')
+        onOpen?.()
         dispatch({
             type: 'go',
             scene: first,
             play: !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         })
-    }, [first])
+    }, [first, onOpen])
     const nextScene = slides[index + 1]
     useEffect(() => {
         const hide = () => {

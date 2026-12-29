@@ -25,13 +25,45 @@ async function unwrap(page: Page) {
     }
 }
 
+/** Home offers the gift until the end of January. The clock runs: a frozen one holds a page change back for seconds. */
+const inSeason = (page: Page) => page.clock.install({ time: new Date('2026-12-24T12:00:00Z') })
+
 test('Activity and the gift have separate targets', async ({ page }) => {
-    await page.clock.setFixedTime(new Date('2026-12-24T12:00:00Z'))
+    await inSeason(page)
     await open(page, 'home-no-drawer')
     const gift = page.getByRole('link', { name: 'Wrapped ’26' })
     await expect(gift).toBeVisible({ timeout: 45_000 })
     await expect(gift.locator('..').getByRole('link', { name: 'Activity' })).toHaveAttribute('href', '/history')
     await gift.tap()
+    await expect(page.locator('[data-scene=gift]')).toBeVisible()
+})
+
+test('the launch link opens Wrapped through the gift on Home, and closing it brings the gift back', async ({
+    page,
+}) => {
+    await inSeason(page)
+    await blockExternal(page, 'home-no-drawer')
+    await page.addInitScript(seenOnceModals, 'DE')
+    await page.goto(fixtureHref('/home?wrapped=open&utm_medium=email', 'home-no-drawer'))
+    await expect(page.locator('[data-scene=gift]')).toBeVisible({ timeout: 45_000 })
+    await expect(page).toHaveURL(/\/home\/wrapped$/)
+    await button(page, 'Close Wrapped').click()
+    const gift = page.locator('[data-wrapped-gift=home]')
+    await expect(gift).toBeVisible()
+    await expect(page).not.toHaveURL(/wrapped=open/)
+    // nothing of the flight stays over Home, and the link does not play twice
+    await gift.click()
+    await expect(page.locator('[data-scene=gift]')).toBeVisible()
+})
+
+test('a prompt on Home comes first, and the gift jumps once it is closed', async ({ page }) => {
+    await inSeason(page)
+    await blockExternal(page, 'download-prompt')
+    await page.addInitScript(seenOnceModals, 'DE')
+    await page.goto(fixtureHref('/home?wrapped=open', 'download-prompt'))
+    await expect(page.getByText('The Peanut app is here!')).toBeVisible({ timeout: 45_000 })
+    await expect(page).toHaveURL(/wrapped=open/)
+    await button(page, 'Close').click()
     await expect(page.locator('[data-scene=gift]')).toBeVisible()
 })
 

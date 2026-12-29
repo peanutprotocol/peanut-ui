@@ -125,6 +125,10 @@
 .stage button:focus-visible {
     outline: 3px solid var(--color-action-focus);
 }
+/* no tab stop: it only has the focus while a pointer holds it, and Safari draws the ring for that */
+.stage .gift:focus-visible {
+    outline: none;
+}
 .scene p,
 .poster p,
 .scene strong {

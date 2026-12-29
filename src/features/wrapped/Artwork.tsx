@@ -2,6 +2,7 @@ import { useTranslations } from 'next-intl'
 import Image from 'next/image'
 import { WORDMARK } from '@/assets/brand'
 import { type Moment, countryArt, sticker } from './story'
+import type { GiftSpot } from './giftJump'
 import styles from './wrapped.module.css'
 
 export function Mark() {
@@ -13,7 +14,7 @@ export function Mark() {
     )
 }
 
-export function Decal({ src, className }: { src: string; className?: string }) {
+export function Decal({ src, className, spot }: { src: string; className?: string; spot?: GiftSpot }) {
     return (
         <Image
             alt=""
@@ -21,6 +22,7 @@ export function Decal({ src, className }: { src: string; className?: string }) {
             height={450}
             src={src}
             data-sticker={src}
+            data-wrapped-gift={spot}
             unoptimized
             loading="eager"
             draggable={false}
