@@ -489,7 +489,16 @@ export function DepositAccountsFlow({
                 userName={userName}
                 isClaiming={claimingCorridor === corridor}
                 // the localized sentence for the wire code, never the backend's own
-                error={failure && claimErrorBody(failure.code, failure.status)}
+                error={
+                    failure &&
+                    [
+                        // a swap that got half way: the closed account first, then what the failure asks for
+                        failure.closedCurrency && t('claim.swapClosed', { from: failure.closedCurrency }),
+                        claimErrorBody(failure.code, failure.status),
+                    ]
+                        .filter(Boolean)
+                        .join(' ')
+                }
                 onContactSupport={
                     failure && (paused || claimErrorOffersSupport(claimErrorKey(failure.code, failure.status)))
                         ? () => onContactSupport(corridor, 'blocked')
@@ -497,6 +506,7 @@ export function DepositAccountsFlow({
                 }
                 isUnavailable={failure?.unavailable}
                 isPaused={paused}
+                onTopUp={terms?.swapFrom && hasTopUp && onTopUp ? () => onTopUp(corridor) : undefined}
                 // no screen change here: once the account exists, resolveScreen
                 // moves the user on by itself, and if it never does the error
                 // renders on this screen rather than nowhere

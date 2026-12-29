@@ -103,6 +103,20 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(model({}).mine.map((row) => row.currency)).toEqual(['USD', 'EUR', 'GBP', 'MXN', 'COP'])
     })
 
+    it('at a limit of one, leads to the claim step only for an account that can be swapped in', () => {
+        const m = model({
+            ...holding('ACH_US'),
+            accountLimit: 1,
+            swappable: new Set(['SEPA_EU' as const]),
+        })
+        const link = (currency: string) => m.mine.find((row) => row.currency === currency)?.link
+        expect(link('EUR')).toBe('set-up')
+        expect(m.mine.filter((row) => row.swap).map((row) => row.currency)).toEqual(['EUR'])
+        expect(model({}).mine.some((row) => row.swap)).toBe(false)
+        expect(link('GBP')).toBe('ask-support')
+        expect(model({ accountLimit: 1 }).slotsLeft).toBeUndefined()
+    })
+
     it('at the limit: USD and EUR held, the other currencies a row each, which opens the limit drawer', () => {
         const m = model({ ...holding('ACH_US', 'SEPA_EU'), accountLimit: 2 })
         expect(m.word).toBe('available')

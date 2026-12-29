@@ -14,7 +14,8 @@ import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import type { MantecaLimitIncreaseGeo } from '@/services/manteca-limit-increase'
 import type { ProviderId } from '@/types/provider.types'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
+import { formatEffectiveDate } from '@/utils/format.utils'
 import { useState, type ReactNode } from 'react'
 import {
     accountsDrawerButtons,
@@ -76,6 +77,7 @@ export function AccountsDrawer({
     const tAction = useTranslations('verification.actionSummary')
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
+    const locale = useLocale()
     const [nested, setNested] = useState<'limit' | 'providers' | null>(null)
 
     const allRows = [...model.mine, ...model.transfers]
@@ -93,6 +95,7 @@ export function AccountsDrawer({
         switch (row.link) {
             case 'set-up':
             case 'hub':
+                if (row.swap) return t('switchCta')
                 return tRoot('depositAccounts.list.badgeSetUp')
             case 'step':
                 if (row.addressStep) return tRoot('kyc.supplement.proofOfAddressCta')
@@ -134,6 +137,7 @@ export function AccountsDrawer({
     // on every row a pill never shrinks, so on a narrow phone the link goes under it, then the name wraps
     const accountRow = (row: AccountRow) => {
         const { link } = row
+        const day = formatEffectiveDate(row.closesAt, locale)
         const onRowTap =
             link === 'details' || link === 'paused'
                 ? () => onLink(link, row)
@@ -143,7 +147,11 @@ export function AccountsDrawer({
         return (
             <DataRow
                 key={row.corridor}
-                label={name(row.corridor, t('accountName', { currency: row.currency }))}
+                label={name(
+                    row.corridor,
+                    t('accountName', { currency: row.currency }),
+                    day ? tRoot('depositAccounts.list.closesOn', { day }) : undefined
+                )}
                 value={pillAndLink(row, stepOnButton(row))}
                 wrapLabel
                 wrapValue
@@ -344,6 +352,8 @@ export function AccountsDrawer({
                     onClose={() => setNested(null)}
                     onContactSupport={onContactSupport}
                     holders={model.holders}
+                    limit={model.limit}
+                    canSwitch={model.mine.some((row) => row.swap)}
                 />
                 <ProvidersLimitsDrawer
                     open={nested === 'providers'}

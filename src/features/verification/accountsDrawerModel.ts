@@ -48,6 +48,10 @@ export interface AccountRow {
     currency: string
     word: StatusWord
     link?: AccountLink
+    /** the set-up replaces the user's one unused account */
+    swap?: true
+    /** the held account closes that day, because no money arrived in it */
+    closesAt?: string
     /** the step is the proof of address (its own label and sentence) */
     addressStep?: boolean
     /** the step is the Bridge postal code correction (its own label and sentence) */
@@ -121,6 +125,8 @@ export interface AccountsDrawerModel {
      * review holds no slot until the user opens its account.
      */
     slotsLeft?: number
+    /** how many accounts the user may hold */
+    limit: number
 }
 
 export interface AccountsDrawerInput {
@@ -131,6 +137,8 @@ export interface AccountsDrawerInput {
     unavailable?: Partial<Record<DepositCorridor, UnavailableCorridor | undefined>>
     /** the standing-accounts rollout (`useDepositAccountsEnabled`): off means the claim step redirects away */
     claimsEnabled: boolean
+    /** corridors the user's one unused account may be exchanged for, at the limit */
+    swappable?: ReadonlySet<DepositCorridor>
     slotsHeld: number
     /** the standing-accounts read failed: `slotsHeld` is then an empty default, not a count */
     readFailed: boolean
@@ -247,7 +255,9 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         const { currency } = DEPOSIT_RAILS[corridor]
         const entry = entryOf(report, currency)
         const word = heldAccountWord(accounts[corridor]?.status ?? 'provisioning', entry)
-        if (word === 'available') return { corridor, currency, word, link: 'details' as const }
+        const closesAt = accounts[corridor]?.closing?.closesAt
+        if (word === 'available')
+            return { corridor, currency, word, link: 'details' as const, ...(closesAt && { closesAt }) }
         return { corridor, currency, word, ...stepLink(word, entry, nextActions) }
     })
     const heldCurrencies = new Set(heldRows.map((row) => row.currency))
@@ -266,15 +276,22 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
         if (!word) return null
         // an approved currency keeps its word until the user sets up its account (correction of 27 Nov)
         const unopened = word === 'not_set_up' || word === 'available'
-        // at the limit the row opens the limit drawer, whatever the ID check says (ruling of 29 Nov, TASK-26181);
-        // its pill is `rowPill`'s
-        if (unopened && full) return { corridor, currency, word, link: 'ask-support' }
+        const swaps = claimsEnabled && !locked && !!input.swappable?.has(corridor)
+        // at the limit the row opens the limit drawer, whatever the ID check says (ruling of 29 Nov, TASK-26181),
+        // unless a swap is offered; its pill is `rowPill`'s
+        if (unopened && full && !swaps) return { corridor, currency, word, link: 'ask-support' }
         if (unopened && !locked) {
             // the accounts list can refuse a corridor the report still offers. The claim step would turn the user
             // away, so the row keeps its word and offers nothing (the bank hub's rule, `withheldStillOpens`)
             const withheld = unavailable?.[corridor]
             if (withheld && !withheldStillOpens(withheld)) return { corridor, currency, word }
-            return { corridor, currency, word, link: claimsEnabled ? 'set-up' : 'hub' }
+            return {
+                corridor,
+                currency,
+                word,
+                link: claimsEnabled ? 'set-up' : 'hub',
+                ...(full && { swap: true as const }),
+            }
         }
         return { corridor, currency, word, ...stepLink(word, entry, nextActions) }
     }
@@ -356,7 +373,9 @@ export function accountsDrawerModel(input: AccountsDrawerInput): AccountsDrawerM
             sharedStepMultiple: isShared && actionMine.length > 1,
             ...(!isShared && { otherSteps: true }),
         }),
-        ...(!input.readFailed && !full && mine.some((row) => row.link === 'set-up')
+        limit,
+        // with a limit of one the currency can change once (the free swap), so the notice does not hold
+        ...(!input.readFailed && !full && limit > 1 && mine.some((row) => row.link === 'set-up')
             ? { slotsLeft: limit - slotsHeld }
             : {}),
     }

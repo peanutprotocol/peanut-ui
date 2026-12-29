@@ -27,6 +27,7 @@ const model = (mine: AccountRow[], more: Partial<AccountsDrawerModel> = {}): Acc
     otherWays: false,
     hasWorkingBank: mine.some((row) => row.word === 'available'),
     lateWait: false,
+    limit: 2,
     ...more,
 })
 const refusedCase = (...currencies: string[]): AccountsDrawerModel['supportCase'] => ({

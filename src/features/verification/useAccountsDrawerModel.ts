@@ -2,6 +2,7 @@
 
 import { useAuth } from '@/context/authContext'
 import { virtualAccountRows } from '@/features/deposit-accounts/hubRows'
+import { DEPOSIT_RAIL_ORDER } from '@/features/deposit-accounts/rails'
 import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccounts'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { useResidenceIso2s } from '@/features/deposit-accounts/useResidenceIso2s'
@@ -39,6 +40,7 @@ export function useAccountsDrawerModel(enabled: boolean): {
               held: virtualAccountRows(deposit, claimsEnabled, isTerminalFailure).held,
               unavailable: deposit.unavailable,
               claimsEnabled,
+              swappable: new Set(DEPOSIT_RAIL_ORDER.filter((corridor) => deposit.claimable[corridor]?.swapFrom)),
               slotsHeld: deposit.slotsHeld,
               readFailed: deposit.isError,
               accountLimit: deposit.accountLimit,

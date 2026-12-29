@@ -2560,7 +2560,9 @@
             "subheading": "Datos bancarios para recibir pagos. Compartilos con empleadores, clientes o plataformas como Deel.",
             "subheadingBusinessPayers": "Datos bancarios para recibir pagos. Compartilos con empleadores, empresas o plataformas como Deel.",
             "termsAgreement": "Al abrir la cuenta, aceptás los <terms>términos de la cuenta en {currency}</terms>.",
-            "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>."
+            "providerTerms": "Al abrir la cuenta, aceptás los <terms>{termsName}</terms>.",
+            "swapConfirmBody": "La cuenta en {from} se cierra para siempre. El dinero enviado a sus datos bancarios vuelve a quien lo envió. Solo podés cambiar una vez.",
+            "swapTopUpBody": "Agregá {currency} una sola vez. La cuenta en {from} sigue abierta."
         },
         "details": {
             "unavailableTitle": "Todavía no hay datos en {currency}",
@@ -2569,7 +2571,8 @@
             "topUpCta": "Ingresar {currency} de otra forma",
             "achPushOnly": "Iniciá la transferencia desde tu banco o app. Las apps que cobran por débito automático no pueden usar estos datos.",
             "residenceCta": "Actualizar residencia",
-            "qrPayCta": "Pagá un código QR"
+            "qrPayCta": "Pagá un código QR",
+            "closingKeepError": "No pudimos conservar la cuenta. Intentá de nuevo."
         },
         "share": {
             "textIntroOwn": "Estos son mis datos bancarios para cobrar en {currency}:",
@@ -2730,7 +2733,9 @@
             "cardBody": "Pagá en tiendas y online con la tarjeta.",
             "cryptoBody": "Depositá y retirá cripto. No necesita verificación de identidad ni aprobación.",
             "bankReviewing": "Nuestro proveedor está revisando la solicitud. Algunas revisiones tardan varios días hábiles, y te vamos a avisar cuando termine.",
-            "refusedSupportBody": "No pudimos configurarlo. Contactá a soporte."
+            "refusedSupportBody": "No pudimos configurarlo. Contactá a soporte.",
+            "limitBody": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Por ahora no se pueden abrir cuentas adicionales.",
+            "limitBodySwitch": "{limit, plural, one {Podés tener # cuenta bancaria.} other {Podés tener # cuentas bancarias.}} Mientras no haya recibido dinero, podés cambiarla a otra moneda una vez, gratis."
         },
         "actionSummary": {
             "takeSelfie": "Sacar una selfie"

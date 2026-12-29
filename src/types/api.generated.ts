@@ -18511,6 +18511,10 @@ export interface paths {
                             accountsHeld: number;
                             claimable: {
                                 blockedBy?: "account-limit" | "endorsement-pending" | "endorsement-required";
+                                /** Format: date-time */
+                                closedUnusedAt?: string;
+                                /** @enum {boolean} */
+                                closesIfUnused?: true;
                                 country: string;
                                 currency: string;
                                 matching: {
@@ -18562,8 +18566,18 @@ export interface paths {
                                         };
                                     };
                                 };
+                                swapFrom?: {
+                                    currency: string;
+                                    id: string;
+                                };
                             }[];
                             depositAccounts: {
+                                closing?: {
+                                    canKeep: boolean;
+                                    /** Format: date-time */
+                                    closesAt: string;
+                                    kept: boolean;
+                                };
                                 country: string;
                                 currency: string;
                                 id: string;
@@ -18669,6 +18683,8 @@ export interface paths {
                 content: {
                     "application/json": {
                         method: string;
+                        /** Format: uuid */
+                        swapFrom?: string;
                     };
                 };
             };
@@ -18860,6 +18876,84 @@ export interface paths {
                             userMessage: string;
                         } | {
                             code?: string;
+                            error: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/deposit-accounts/{id}/keep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Default Response */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "closesAt": "2027-02-27T00:00:00.000Z"
+                         *     }
+                         */
+                        "application/json": {
+                            /** Format: date-time */
+                            closesAt: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: string;
+                        };
+                    };
+                };
+                /** @description Default Response */
+                500: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
                             error: string;
                         };
                     };
