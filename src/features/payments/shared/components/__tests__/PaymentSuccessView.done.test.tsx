@@ -36,7 +36,6 @@ jest.mock('@/hooks/useTokenChainIcons', () => ({
 
 jest.mock('@/hooks/usePointsConfetti', () => ({ usePointsConfetti: () => undefined }))
 jest.mock('@/hooks/useAppReviewNudge', () => ({ useAppReviewNudge: () => undefined }))
-jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: jest.fn() }) }))
 jest.mock('@/utils/demo', () => ({ isDemoMode: () => false }))
 jest.mock('@/utils/demo-transactions', () => ({ recordDemoTransaction: jest.fn() }))
 jest.mock('posthog-js', () => ({ __esModule: true, default: { capture: jest.fn() } }))
@@ -91,6 +90,36 @@ beforeEach(() => {
     mockReplace.mockClear()
     window.history.replaceState(null, '', '/')
     __testing.reset()
+})
+
+// The success screen is the one owner of the success buzz, next to its sound. SuccessHaptic is not
+// stubbed: the count is of navigator.vibrate, the web call that notifyHaptic really makes.
+describe('PaymentSuccessView success buzz', () => {
+    const vibrate = jest.fn()
+    beforeEach(() => {
+        vibrate.mockClear()
+        Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true })
+    })
+
+    it.each(['SEND', 'DEPOSIT'] as const)('%s buzzes the success pattern exactly once', (type) => {
+        const { rerender } = render(<PaymentSuccessView type={type} amount="5" />)
+        // a polled receipt re-renders the screen with new props: still one buzz
+        rerender(<PaymentSuccessView type={type} amount="5.00" />)
+
+        expect(vibrate).toHaveBeenCalledTimes(1)
+        expect(vibrate).toHaveBeenCalledWith([15, 60, 25])
+    })
+
+    it('a withdrawal buzzes the success pattern exactly once', () => {
+        render(<PaymentSuccessView type="SEND" amount="5" isWithdrawFlow />)
+        expect(vibrate).toHaveBeenCalledTimes(1)
+        expect(vibrate).toHaveBeenCalledWith([15, 60, 25])
+    })
+
+    it('a newly created request does not buzz: no money moved', () => {
+        render(<PaymentSuccessView type="REQUEST" amount="5" />)
+        expect(vibrate).not.toHaveBeenCalled()
+    })
 })
 
 describe('PaymentSuccessView done', () => {

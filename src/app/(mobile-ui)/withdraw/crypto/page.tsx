@@ -47,7 +47,6 @@ import type { Address, Hash, Hex, TransactionReceipt } from 'viem'
 import { parseUnits, formatUnits } from 'viem'
 import { WithdrawAmountView } from '@/features/withdraw/views/WithdrawAmountView'
 import { tokenSelectorContext } from '@/context/tokenSelector.context'
-import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { PEANUT_WALLET_CHAIN, PEANUT_WALLET_TOKEN, PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { useCrossChainTransfer } from '@/features/payments/shared/hooks/useCrossChainTransfer'
 import { isQuoteNearExpiry } from '@/services/rhino-bridge'
@@ -248,8 +247,6 @@ export default function WithdrawCryptoPage() {
         }
         previousStepRef.current = stepper.step
     }, [stepper.step, abandonDraft, isCalculating, resetRouteCalculation])
-
-    const { triggerHaptic } = useAppHaptic()
 
     // local state for transaction execution
     const [isSendingTx, setIsSendingTx] = useState(false)
@@ -828,7 +825,6 @@ export default function WithdrawCryptoPage() {
             setTransactionHash(finalTxHash)
             setExecutedAmountUsd(broadcastAmount)
             setPaymentDetails(payment)
-            triggerHaptic()
             void stepper.goTo('success')
             posthog.capture(ANALYTICS_EVENTS.WITHDRAW_COMPLETED, {
                 // the amount that moved, not the still-editable URL param
@@ -915,7 +911,6 @@ export default function WithdrawCryptoPage() {
         clearErrors,
         isCalculating,
         setError,
-        triggerHaptic,
         t,
         tErrors,
         toFriendlyError,

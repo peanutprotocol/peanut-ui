@@ -13,7 +13,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { IntlWrapper } from '@/test-utils/intl'
 
-const mockTriggerHaptic = jest.fn()
+// notifyHaptic's web path: counts the real success buzz
+const mockVibrate = jest.fn()
+Object.defineProperty(navigator, 'vibrate', { value: mockVibrate, configurable: true })
 const mockRouterPush = jest.fn()
 jest.mock('next/navigation', () => ({
     useRouter: () => ({ push: mockRouterPush, replace: jest.fn(), prefetch: jest.fn(), back: jest.fn() }),
@@ -40,7 +42,6 @@ jest.mock('@/context/ClaimBankFlowContext', () => ({
 jest.mock('@/hooks/useRecipientDisplay', () => ({
     useRecipientDisplay: () => ({ displayName: 'alice' }),
 }))
-jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: mockTriggerHaptic }) }))
 jest.mock('@/utils/general.utils', () => ({
     formatTokenAmount: (n: number) => String(n),
     shortenStringLong: (s: string) => s,
@@ -123,7 +124,7 @@ describe('SUCCESS view — polled claim failure', () => {
         mockSendLinksApi.getClaimStatus.mockReset()
         mockRouterPush.mockReset()
         mockSoundPlayed.mockReset()
-        mockTriggerHaptic.mockReset()
+        mockVibrate.mockReset()
     })
 
     test('a retryable failure replaces the success card with the retry copy and a way back', async () => {
@@ -185,7 +186,7 @@ describe('SUCCESS view — before the poll resolves', () => {
     beforeEach(() => {
         mockSendLinksApi.getClaimStatus.mockReset()
         mockSoundPlayed.mockReset()
-        mockTriggerHaptic.mockReset()
+        mockVibrate.mockReset()
     })
 
     test('a claim with no outcome yet shows processing — no success card, sound or haptic', async () => {
@@ -197,7 +198,7 @@ describe('SUCCESS view — before the poll resolves', () => {
         expect(await screen.findByTestId('peanut-loading')).toBeInTheDocument()
         expect(screen.queryByTestId('success-card')).not.toBeInTheDocument()
         expect(mockSoundPlayed).not.toHaveBeenCalled()
-        expect(mockTriggerHaptic).not.toHaveBeenCalled()
+        expect(mockVibrate).not.toHaveBeenCalled()
     })
 
     test('a poll that keeps erroring stays in processing rather than claiming success', async () => {
@@ -217,6 +218,7 @@ describe('SUCCESS view — before the poll resolves', () => {
 
         expect(screen.getByTestId('success-card')).toBeInTheDocument()
         expect(mockSoundPlayed).toHaveBeenCalledWith('success')
-        expect(mockTriggerHaptic).toHaveBeenCalled()
+        expect(mockVibrate).toHaveBeenCalledTimes(1)
+        expect(mockVibrate).toHaveBeenCalledWith([15, 60, 25])
     })
 })

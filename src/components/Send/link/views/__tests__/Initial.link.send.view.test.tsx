@@ -349,6 +349,35 @@ describe('LinkSendInitialView validation errors keep the primary CTA', () => {
     })
 })
 
+// the link success view owns the success buzz; a buzz from the create view too would double it
+describe('LinkSendInitialView success haptic', () => {
+    const vibrate = jest.fn()
+    beforeEach(() => Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true }))
+
+    test('a created link does not buzz from the create view', async () => {
+        mockUseWallet.mockReturnValue(walletState(100))
+        mockCreateLink.mockResolvedValue({ link: 'https://peanut.me/claim#x', amount: '20000000' })
+
+        renderView('20')
+        fireEvent.click(screen.getByText('Create link'))
+
+        // the success view takes over once the created link drops the amount from the URL
+        await waitFor(() => expect(urlUpdates.at(-1)?.searchParams.has('amount')).toBe(false))
+        expect(vibrate).not.toHaveBeenCalled()
+    })
+
+    test('a failed link does not buzz success', async () => {
+        mockUseWallet.mockReturnValue(walletState(100))
+        mockCreateLink.mockRejectedValue(new Error(COOLDOWN_MESSAGE))
+
+        renderView('20')
+        fireEvent.click(screen.getByText('Create link'))
+
+        await waitFor(() => expect(screen.getByTestId('error-alert')).toHaveTextContent(COOLDOWN_MESSAGE))
+        expect(vibrate).not.toHaveBeenCalled()
+    })
+})
+
 /**
  * The spend engine checks the card controller before preparing or signing the
  * link's deposit, and that check can end the attempt: the re-approval prompt
