@@ -17,6 +17,7 @@ import NavHeader from '@/components/Global/NavHeader'
 import { REFERRAL_V3_IOS_SHOWS_MONEY, REFERRAL_V3_OFFER_STOPPED } from '@/constants/referral-v3.consts'
 import { useAuth } from '@/context/authContext'
 import { useModalsContextOptional } from '@/context/ModalsContext'
+import FriendOfferCard from '@/features/attention/surfaces/zone/FriendOfferCard'
 import { useKillSwitchesAnswered } from '@/features/kill-switches/useKillSwitches'
 import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { useSafeBack } from '@/hooks/useSafeBack'
@@ -163,6 +164,10 @@ export function RewardsV3Screen() {
             onOpen={showMoney ? () => setSeasonOpen(true) : undefined}
         />
     )
+    // the user's own first-spend reward. Home can close its copy for a week, so this one has no close button
+    const myOffer = showMoney && !offerStopped && !inviting && data.myFriendOffer && (
+        <FriendOfferCard offer={data.myFriendOffer} onActed={() => openDetails(() => {})} />
+    )
     // one sheet at a time: a history row closes the history sheet before its explainer opens
     const explain = (row: RewardHistoryRow, explainer: 'howItWorks' | 'notApproved') => {
         setHistoryOpen(false)
@@ -201,6 +206,7 @@ export function RewardsV3Screen() {
                                 sharing={inviting}
                                 onInvite={invite}
                             />
+                            {myOffer}
                             {seasonRow}
                         </div>
                     ) : (
@@ -249,6 +255,7 @@ export function RewardsV3Screen() {
                                     {t('inviteFriends')}
                                 </Button>
                             </Card>
+                            {myOffer}
                             {/* everything peanut ever paid the user; its tap opens the history (decision D2) */}
                             {showEarnedRow && (
                                 <ListItem

@@ -98,7 +98,7 @@ import { FIXTURES } from '@/dev/fixtures/registry'
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-/** the season's dates live in How rewards work, behind the header's info icon on /rewards */
+/** the season's dates are in How rewards work, behind the header's info icon on /rewards */
 async function openRewardsInfo() {
     fireEvent.click(await screen.findByTestId('rewards-how-it-works-link'))
     return screen.findByTestId('rewards-how-it-works')
@@ -167,9 +167,8 @@ describe('rewards-v3-example', () => {
         expect(within(balance).getByText('$30.00')).toBeInTheDocument()
         expect(within(balance).getByText('$20.00 expires 4 Mar')).toBeInTheDocument()
         expect(within(balance).getByText('Rewards available')).toBeInTheDocument()
-        // the season row has no date: its dates are in How rewards work, behind the header's info icon
-        expect(screen.getByTestId('rewards-season')).toHaveTextContent(/^Navidad season$/)
-        expect(await openRewardsInfo()).toHaveTextContent('Invite by 7 Jan.')
+        expect(screen.getByTestId('rewards-season')).toHaveTextContent(/^Navidad seasonFriends must sign up by 7 Jan$/)
+        expect(await openRewardsInfo()).toHaveTextContent('Friends must sign up by 7 Jan.')
 
         expect(screen.getByTestId('rewards-friend-sam')).toHaveTextContent('Spent $100 or more')
         expect(screen.getByTestId('rewards-friend-mia')).toBeInTheDocument()
@@ -185,13 +184,13 @@ describe('rewards-v3-example', () => {
         expect(within(balance).getByText('$42.40')).toBeInTheDocument()
     })
 
-    it('keeps the season row amount-free: its name only, the invite cutoff behind the info icon', async () => {
+    it('keeps the season row amount-free: its name and the last sign-up day', async () => {
         renderRoute(REWARDS_SCREEN_DEFAULT)
         const season = await screen.findByTestId('rewards-season')
-        expect(season).toHaveTextContent(/^Navidad season$/)
+        expect(season).toHaveTextContent(/^Navidad seasonFriends must sign up by 7 Jan$/)
         expect(season.textContent).not.toMatch(/\$/)
         const info = await openRewardsInfo()
-        expect(info).toHaveTextContent('Invite by 7 Jan.')
+        expect(info).toHaveTextContent('Friends must sign up by 7 Jan.')
         expect(info).toHaveTextContent('Their spend counts until 6 Feb.')
     })
 
@@ -277,7 +276,7 @@ describe('rewards-v3-example', () => {
         mockIosShowsMoney = false
         renderRoute(REWARDS_EXAMPLE)
         await screen.findByTestId('rewards-balance')
-        expect(screen.getByTestId('rewards-season')).toHaveTextContent(/^Navidad season$/)
+        expect(screen.getByTestId('rewards-season')).toHaveTextContent(/^Navidad seasonFriends must sign up by 7 Jan$/)
         // How rewards work is all money, so ios without money has no info icon
         expect(screen.queryByTestId('rewards-how-it-works-link')).not.toBeInTheDocument()
         expect(within(screen.getByTestId('rewards-friend-sam')).getByText('Active')).toBeInTheDocument()
@@ -670,7 +669,7 @@ describe('dates', () => {
         expect(within(balance).getByText(/^\$20.00 expires 4 Mar$/)).toBeInTheDocument()
         // the season's dates are calendar dates, the same in tokyo, read from How rewards work
         const info = await openRewardsInfo()
-        expect(info).toHaveTextContent('Invite by 7 Jan.')
+        expect(info).toHaveTextContent('Friends must sign up by 7 Jan.')
         expect(info).toHaveTextContent('Their spend counts until 6 Feb.')
     })
 
@@ -685,9 +684,9 @@ describe('dates', () => {
             </NextIntlClientProvider>
         )
         const season = await screen.findByTestId('rewards-season')
-        expect(season.textContent).toBe('Temporada Navidad')
+        expect(season.textContent).toBe('Temporada NavidadSeus amigos têm até 7 jan para se cadastrar')
         const info = await openRewardsInfo()
-        expect(info).toHaveTextContent('Convide até 7 jan.')
+        expect(info).toHaveTextContent('Seus amigos têm até 7 jan para se cadastrar.')
         expect(info.textContent).not.toMatch(/\.\./)
     })
 })
