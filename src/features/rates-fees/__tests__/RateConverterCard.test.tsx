@@ -94,28 +94,33 @@ describe('RateConverterCard currency picker', () => {
 })
 
 describe('RateConverterCard with the same-day ACH fee on (TASK-26216)', () => {
-    it('names the price and never takes it off the estimate, whatever the order of the rows', () => {
-        const sameDay: FxFeeSchedule['bankTransfers'][number] = {
-            id: 'usd-ach-same-day-out',
-            currency: 'USD',
-            rails: ['ach_same_day'],
-            direction: 'withdraw',
-            flatFee: '5.00',
-            payer: 'peanut',
-        }
+    const feeSchedule: FxFeeSchedule = {
+        ...FALLBACK_FEE_SCHEDULE,
+        bankTransfers: [
+            {
+                id: 'usd-ach-same-day-out',
+                currency: 'USD',
+                rails: ['ach_same_day'],
+                direction: 'withdraw',
+                flatFee: '5.00',
+                payer: 'peanut',
+            },
+            ...FALLBACK_FEE_SCHEDULE.bankTransfers,
+        ],
+    }
+    const renderUsd = (direction: 'add' | 'withdraw') =>
         render(
-            <Harness
-                initial="USD"
-                direction="withdraw"
-                onSelect={jest.fn()}
-                feeSchedule={{
-                    ...FALLBACK_FEE_SCHEDULE,
-                    bankTransfers: [sameDay, ...FALLBACK_FEE_SCHEDULE.bankTransfers],
-                }}
-                amount="500"
-            />,
+            <Harness initial="USD" direction={direction} onSelect={jest.fn()} feeSchedule={feeSchedule} amount="500" />,
             { wrapper: IntlWrapper }
         )
+
+    it('does not name the withdrawal fee when dollars are added', () => {
+        renderUsd('add')
+        expect(screen.queryByText(/Same-day ACH/)).toBeNull()
+    })
+
+    it('names the price and never takes it off the estimate, whatever the order of the rows', () => {
+        renderUsd('withdraw')
         expect(screen.getByText('ACH: $0 · Same-day ACH: $5 · Outgoing wire: $20')).toBeInTheDocument()
         expect(screen.getByTestId('rates-converted-output')).toHaveTextContent('500')
         expect(screen.queryByText('Flat fee')).toBeNull()

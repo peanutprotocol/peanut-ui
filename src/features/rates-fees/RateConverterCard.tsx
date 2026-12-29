@@ -121,7 +121,7 @@ export function RateConverterCard({
     const usdSubline = () => {
         if (!hasUsdPctFee) {
             const fees = { achFee: usdFees.ach, wireFee: usdFees.wire }
-            return usdFees.sameDay
+            return usdFees.sameDay && !isAdd
                 ? t('converter.usdSublineSameDay', { ...fees, sameDayFee: usdFees.sameDay })
                 : t('converter.usdSubline', fees)
         }
