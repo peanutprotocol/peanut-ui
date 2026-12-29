@@ -84,8 +84,8 @@ describe('FriendOfferCard on Home', () => {
         expect(within(card).getByText('$0 spent')).toBeInTheDocument()
         expect(within(card).getByTestId('home-friend-offer-remaining')).toHaveTextContent('$100')
         expect(container.querySelector('[style*="width: 0%"]')).toBeInTheDocument()
-        // the deadline moved into the details sheet
-        expect(within(card).queryByText('Card or QR payments · By 6 Feb')).not.toBeInTheDocument()
+        expect(within(card).getByText('Card or QR payments · By 6 Feb')).toBeInTheDocument()
+        expect(cardButton()).toHaveAccessibleDescription('Card or QR payments · By 6 Feb')
         fireEvent.click(screen.getByRole('button', { name: /Close/i }))
         expect(onClose).toHaveBeenCalledTimes(1)
     })
@@ -101,6 +101,8 @@ describe('FriendOfferCard on Home', () => {
             expect(surface).not.toHaveTextContent(/64\.25|35\.75/)
             expect(surface.querySelector('[role="progressbar"]')).toBeNull()
         }
+        // the rule and the last day are the offer's, not the user's spend, so they stay
+        expect(card).toHaveTextContent('Card or QR payments · By 6 Feb')
         act(() => result.current.toggleBalanceVisibility())
         for (const surface of [card, sheet]) {
             expect(surface).toHaveTextContent('$64.25 spent')
@@ -160,6 +162,7 @@ describe('FriendOfferCard on Home', () => {
         expect(screen.getByText('$10 reward')).toBeInTheDocument()
         expect(screen.getByText('On the way')).toBeInTheDocument()
         expect(screen.getByText('Ready tomorrow.')).toBeInTheDocument()
+        expect(screen.queryByText(/Card or QR payments/)).not.toBeInTheDocument()
         expect(cardButton('$10 reward')).toHaveAccessibleDescription('Ready tomorrow.')
         expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
         expect(screen.queryByTestId('home-friend-offer-unlocking-tooltip')).not.toBeInTheDocument()
@@ -189,14 +192,15 @@ describe('FriendOfferCard on Home', () => {
     })
 
     it.each([
-        ['es-419', 'Hasta el 6 feb.'],
-        ['es-AR', 'Hasta el 6 feb.'],
-        ['pt-BR', 'Até 6 fev.'],
-        ['zh-Hans', '消费截止日期为2月6日。'],
-    ] as const)('renders localized copy cleanly in %s', (locale, wantDesc) => {
+        ['es-419', 'Pagos con tarjeta o QR · Hasta el 6 feb', 'Hasta el 6 feb.'],
+        ['es-AR', 'Pagos con tarjeta o QR · Hasta el 6 feb', 'Hasta el 6 feb.'],
+        ['pt-BR', 'Pagamentos com cartão ou QR · Até 6 fev', 'Até 6 fev.'],
+        ['zh-Hans', '用卡或扫码付款 · 截止至 2月6日', '消费截止日期为2月6日。'],
+    ] as const)('renders localized copy cleanly in %s', (locale, wantRule, wantDesc) => {
         renderCard(makeOffer({ spentUsd: 64 }), locale)
         const card = screen.getByTestId('home-friend-offer')
         expect(within(card).getByText(titleIn(locale))).toBeInTheDocument()
+        expect(within(card).getByText(wantRule)).toBeInTheDocument()
         fireEvent.click(within(card).getAllByRole('button')[0])
         expect(within(screen.getByTestId('home-friend-offer-details')).getByText(wantDesc)).toBeInTheDocument()
     })
