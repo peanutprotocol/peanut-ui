@@ -1,0 +1,180 @@
+import { hashKey, hydrate, type Query, type QueryClient } from '@tanstack/react-query'
+import { persistQueryClientSubscribe, type PersistedClient } from '@tanstack/query-persist-client-core'
+import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
+import Cookies from 'js-cookie'
+import { TRANSACTIONS, USER } from '@/constants/query.consts'
+import type { HistoryResponse } from '@/hooks/useTransactionHistory'
+import { isCapacitor } from '@/utils/capacitor'
+import { parseUserProfile } from '@/services/user-profile'
+import { isDemoMode } from '@/utils/demo'
+import { isRecord } from '@/utils/is-record'
+import { resilientWebStorage } from '@/utils/safe-storage'
+import { tokenUserId } from '@/utils/token-user-id'
+
+/**
+ * Saves the profile and the Home history page to the device so a cold start
+ * paints Home before /users/me answers. The balance is never saved: Home shows
+ * it only from a live read.
+ */
+
+const STORAGE_KEY = 'peanut-query-cache'
+// The saved history holds names, so it expires.
+export const PERSISTED_QUERY_MAX_AGE_MS = 24 * 60 * 60 * 1000
+// Restored data skips the response parsers, so a new build drops what an older build saved.
+const BUSTER = process.env.NEXT_PUBLIC_GIT_COMMIT_HASH ?? ''
+
+const isProfileKey = (key: readonly unknown[]) => key.length === 1 && key[0] === USER
+
+const isHomeHistoryKey = (key: readonly unknown[]) =>
+    key[0] === TRANSACTIONS && key[1] === 'latest' && isRecord(key[2]) && key[2].targetUsername === undefined
+
+/** The allowlist. A key not matched here never reaches the device. */
+export function isPersistedQueryKey(key: readonly unknown[]): boolean {
+    return isProfileKey(key) || isHomeHistoryKey(key)
+}
+
+const shouldPersistQuery = (query: Query) =>
+    query.state.status === 'success' && query.state.data != null && isPersistedQueryKey(query.queryKey) && !isDemoMode()
+
+// native keeps its token in memory in auth-token.ts, which registers this reader:
+// importing auth-token here would close an import cycle
+let readNativeToken: () => string | null = () => null
+export function registerNativeTokenReader(read: () => string | null): void {
+    readNativeToken = read
+}
+
+// web tabs share the session cookie (set in auth-token.ts) and this storage key
+const sessionUserId = () => tokenUserId(isCapacitor() ? readNativeToken() : (Cookies.get('jwt-token') ?? null))
+
+// the saved history has no owner of its own: it is saved and restored only together with the profile.
+// a profile that fails the /users/me check would crash the screens that read it, so it has no owner.
+const savedOwner = (client: PersistedClient): string | null => {
+    const data = client.clientState.queries.find((query) => isProfileKey(query.queryKey))?.state.data
+    const profile = parseUserProfile(data)
+    return profile.ok ? profile.value.user.userId : null
+}
+
+// a write needs a live session of the same account: a stale web tab, a cleared token,
+// or a write queued before either must not save a profile again
+const mayWrite = (client: PersistedClient): boolean => {
+    const owner = savedOwner(client)
+    return owner !== null && owner === sessionUserId()
+}
+
+// native restores before auth-token has read its token, so it trusts the snapshot: every
+// path that ends a session deletes it (clearAuthToken) and later writes need the live token
+const mayRestore = (client: PersistedClient): boolean => {
+    const owner = savedOwner(client)
+    return owner !== null && (isCapacitor() || owner === sessionUserId())
+}
+
+// a time after now means the device clock moved back: a live read would then look older than
+// the restored profile and isLiveProfileRead would never turn true
+const isFresh = (savedAt: number) => {
+    const age = Date.now() - savedAt
+    return age >= 0 && age <= PERSISTED_QUERY_MAX_AGE_MS
+}
+
+// the fetch time of the restored profile: a newer one is a read from this app session
+let restoredProfileUpdatedAt = 0
+/** True once /users/me has answered successfully since the app opened, not just from the saved profile. */
+export function isLiveProfileRead(dataUpdatedAt: number): boolean {
+    return dataUpdatedAt > restoredProfileUpdatedAt
+}
+
+type StoredHistory = Omit<HistoryResponse, 'entries'> & {
+    entries: Array<Omit<HistoryResponse['entries'][number], 'timestamp'> & { timestamp: string | Date }>
+}
+
+// A sent link's rebuilt claim URL carries its password: it stays out of storage.
+const withoutClaimLinks = (data: HistoryResponse): HistoryResponse => ({
+    ...data,
+    entries: data.entries.map((entry) =>
+        entry.extraData?.link ? { ...entry, extraData: { ...entry.extraData, link: undefined } } : entry
+    ),
+})
+
+// JSON turns the entry dates into strings; the history rows read them as Dates.
+const withDates = (data: StoredHistory): HistoryResponse => ({
+    ...data,
+    entries: data.entries.map((entry) => ({
+        ...entry,
+        timestamp: new Date(entry.timestamp),
+        cancelledAt: entry.cancelledAt ? new Date(entry.cancelledAt) : undefined,
+    })),
+})
+
+const mapHistory = (client: PersistedClient, map: (data: never) => HistoryResponse): PersistedClient => ({
+    ...client,
+    clientState: {
+        ...client.clientState,
+        queries: client.clientState.queries.map((query) =>
+            isHomeHistoryKey(query.queryKey)
+                ? { ...query, state: { ...query.state, data: map(query.state.data as never) } }
+                : query
+        ),
+    },
+})
+
+const isBrowser = typeof window !== 'undefined'
+
+const persister = createSyncStoragePersister({
+    // guarded: restricted browsers throw on any localStorage access
+    storage: isBrowser ? resilientWebStorage : undefined,
+    key: STORAGE_KEY,
+    // runs at write time, after the throttle, so a write queued before a session change is checked too.
+    // throwing skips the write: the persister has no retry configured.
+    serialize: (client) => {
+        if (!mayWrite(client)) throw new Error('saved queries belong to another session')
+        return JSON.stringify(mapHistory(client, withoutClaimLinks))
+    },
+    deserialize: (raw) => mapHistory(JSON.parse(raw) as PersistedClient, withDates),
+})
+
+/** Removes the saved data. Runs wherever the account's cached reads are dropped. */
+export function clearPersistedQueries(): void {
+    persister.removeClient()
+}
+
+/**
+ * Restores synchronously, before the first render, then saves on every cache
+ * change. Restored queries are marked invalid so they refetch on mount: the
+ * saved profile is a placeholder until /users/me confirms the session.
+ */
+export function setupQueryPersistence(queryClient: QueryClient): void {
+    if (!isBrowser) return
+    try {
+        const saved = persister.restoreClient() as PersistedClient | undefined
+        if (saved) {
+            const expired = !saved.timestamp || !isFresh(saved.timestamp)
+            if (expired || saved.buster !== BUSTER || isDemoMode() || !mayRestore(saved)) {
+                clearPersistedQueries()
+            } else {
+                // every save resets saved.timestamp, so the age also counts per query from its fetch
+                const queries = saved.clientState.queries
+                    .filter((query) => isPersistedQueryKey(query.queryKey))
+                    .filter((query) => isFresh(query.state.dataUpdatedAt))
+                    // the cache files a query under its stored hash, so the hash comes from the checked key
+                    .map((query) => ({
+                        ...query,
+                        queryHash: hashKey(query.queryKey),
+                        state: { ...query.state, isInvalidated: true },
+                    }))
+                // without its profile the history has no owner, so it stays out too
+                const profile = queries.find((query) => isProfileKey(query.queryKey))
+                if (profile) {
+                    restoredProfileUpdatedAt = profile.state.dataUpdatedAt
+                    hydrate(queryClient, { mutations: [], queries })
+                }
+            }
+        }
+    } catch {
+        clearPersistedQueries()
+    }
+    persistQueryClientSubscribe({
+        queryClient,
+        persister,
+        buster: BUSTER,
+        dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery, shouldDehydrateMutation: () => false },
+    })
+}

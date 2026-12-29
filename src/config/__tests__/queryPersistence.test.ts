@@ -1,0 +1,311 @@
+import { QueryClient } from '@tanstack/react-query'
+import {
+    clearPersistedQueries,
+    isLiveProfileRead,
+    isPersistedQueryKey,
+    PERSISTED_QUERY_MAX_AGE_MS,
+    registerNativeTokenReader,
+    setupQueryPersistence,
+} from '@/config/queryPersistence'
+import { TRANSACTIONS, USER } from '@/constants/query.consts'
+import { clearAccountQueries } from '@/utils/account-query-cache'
+
+const STORAGE_KEY = 'peanut-query-cache'
+const HOME_HISTORY_KEY = [TRANSACTIONS, 'latest', { limit: 5, targetUsername: undefined }]
+const BALANCE_KEY = ['balance', '0xabc']
+const RAIN_KEY = ['rain-card-overview']
+let mockNative = false
+jest.mock('@/utils/capacitor', () => ({ isCapacitor: () => mockNative }))
+
+// the smallest profile that passes the /users/me shape check
+const profileOf = (userId: string, username: string) => ({ user: { userId, username }, accounts: [], rails: [] })
+const profile = profileOf('u1', 'alice')
+const history = {
+    hasMore: false,
+    entries: [
+        {
+            uuid: 'e1',
+            timestamp: new Date('2026-12-01T10:00:00Z'),
+            extraData: { kind: 'SEND_LINK', link: 'https://peanut.me/claim?c=1#p=secret' },
+        },
+    ],
+}
+
+const stored = () => JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null')
+const storedKeys = () => (stored()?.clientState.queries ?? []).map((q: { queryKey: unknown[] }) => q.queryKey[0])
+
+/** Fills a client, lets the throttled save run, and returns what the device holds. */
+const saveFrom = (fill: (client: QueryClient) => unknown) => {
+    const client = new QueryClient()
+    setupQueryPersistence(client)
+    fill(client)
+    jest.advanceTimersByTime(1500)
+    return client
+}
+
+// a session token whose userId claim names the account
+const tokenFor = (userId: string) => `h.${btoa(JSON.stringify({ userId }))}.s`
+const setSessionCookie = (userId = 'u1') => (document.cookie = `jwt-token=${tokenFor(userId)}; path=/`)
+const removeSessionCookie = () => (document.cookie = 'jwt-token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT')
+
+beforeEach(() => {
+    jest.useFakeTimers()
+    window.localStorage.clear()
+    setSessionCookie()
+})
+afterEach(() => {
+    jest.useRealTimers()
+    removeSessionCookie()
+    mockNative = false
+})
+
+describe('isPersistedQueryKey', () => {
+    it('allows only the profile and the Home history page', () => {
+        expect(isPersistedQueryKey([USER])).toBe(true)
+        expect(isPersistedQueryKey(HOME_HISTORY_KEY)).toBe(true)
+    })
+
+    it.each([
+        ['balance', BALANCE_KEY],
+        ['rain overview (card balance)', RAIN_KEY],
+        ['another user history', [TRANSACTIONS, 'latest', { limit: 5, targetUsername: 'bob' }]],
+        ['full history', [TRANSACTIONS, 'infinite', { limit: 20 }]],
+        ['a sub-key of user', [USER, 'extra']],
+        ['kyc', ['sumsub-token']],
+    ])('rejects %s', (_, key) => {
+        expect(isPersistedQueryKey(key)).toBe(false)
+    })
+})
+
+describe('saving', () => {
+    it('writes the allowlisted queries only, and never the balance', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(HOME_HISTORY_KEY, history)
+            client.setQueryData(BALANCE_KEY, 100n.toString())
+            client.setQueryData(RAIN_KEY, { balance: { spendingPower: 500 } })
+        })
+        expect(storedKeys().sort()).toEqual([TRANSACTIONS, USER].sort())
+        expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain('balance')
+    })
+
+    it('keeps the claim link password out of storage', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(HOME_HISTORY_KEY, history)
+        })
+        expect(storedKeys()).toContain(TRANSACTIONS)
+        expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain('secret')
+    })
+
+    it('stops saving once another tab logged out (session cookie gone)', () => {
+        const client = saveFrom((c) => c.setQueryData([USER], profile))
+        // what the other tab's logout does
+        removeSessionCookie()
+        clearPersistedQueries()
+        client.setQueryData([USER], { ...profile, streak: 1 })
+        jest.advanceTimersByTime(1500)
+        expect(stored()).toBeNull()
+    })
+
+    it('a tab still holding another account does not overwrite the new account (shared storage)', () => {
+        const tabA = saveFrom((c) => c.setQueryData([USER], profile))
+        // tab B signs out of A and in as B
+        setSessionCookie('u2')
+        saveFrom((c) => c.setQueryData([USER], profileOf('u2', 'bob')))
+        tabA.setQueryData([USER], { ...profile, streak: 1 })
+        jest.advanceTimersByTime(1500)
+        expect(stored().clientState.queries[0].state.data.user.userId).toBe('u2')
+    })
+
+    it('a write queued before the account switch is skipped when it runs', () => {
+        const tabA = new QueryClient()
+        setupQueryPersistence(tabA)
+        tabA.setQueryData([USER], profile) // u1 owns the session: the write is queued
+        setSessionCookie('u2') // the switch lands inside the throttle window
+        jest.advanceTimersByTime(1500)
+        expect(stored()).toBeNull()
+    })
+
+    it('does not save a logged-out (null) profile', () => {
+        saveFrom((client) => client.setQueryData([USER], null))
+        expect(storedKeys()).toEqual([])
+    })
+})
+
+describe('restoring', () => {
+    const restore = () => {
+        const client = new QueryClient()
+        setupQueryPersistence(client)
+        return client
+    }
+
+    it('paints the profile and history, marked stale so they refetch', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(HOME_HISTORY_KEY, history)
+        })
+        const client = restore()
+        expect(client.getQueryData([USER])).toEqual(profile)
+        expect(client.getQueryState([USER])?.isInvalidated).toBe(true)
+        const entry = client.getQueryData<typeof history>(HOME_HISTORY_KEY)?.entries[0]
+        expect(entry?.timestamp).toEqual(new Date('2026-12-01T10:00:00Z'))
+        expect(entry?.extraData.link).toBeUndefined()
+    })
+
+    it('never restores a balance, even when storage holds one', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        const tampered = stored()
+        tampered.clientState.queries.push({ ...tampered.clientState.queries[0], queryKey: BALANCE_KEY, queryHash: 'b' })
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tampered))
+
+        const client = restore()
+        expect(client.getQueryData(BALANCE_KEY)).toBeUndefined()
+        expect(client.getQueryData([USER])).toEqual(profile)
+    })
+
+    it('drops saved data older than the max age', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        jest.setSystemTime(Date.now() + PERSISTED_QUERY_MAX_AGE_MS + 1)
+        expect(restore().getQueryData([USER])).toBeUndefined()
+        expect(stored()).toBeNull()
+    })
+
+    it('drops a query fetched longer ago than the max age, even if it was saved again since', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        jest.setSystemTime(Date.now() + PERSISTED_QUERY_MAX_AGE_MS - 5000)
+        // a save of the restored, never refreshed profile resets the client timestamp
+        saveFrom((client) => client.setQueryData(['unrelated'], 1))
+        jest.setSystemTime(Date.now() + 10_000)
+        // the snapshot itself is recent, only the profile inside it is too old
+        expect(Date.now() - stored().timestamp).toBeLessThan(PERSISTED_QUERY_MAX_AGE_MS)
+        expect(restore().getQueryData([USER])).toBeUndefined()
+    })
+
+    it('drops a profile saved in the future (device clock moved back)', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        jest.setSystemTime(Date.now() - 10 * 60 * 1000)
+        expect(restore().getQueryData([USER])).toBeUndefined()
+        expect(stored()).toBeNull()
+    })
+
+    it('does not restore without a session cookie (logged out in another tab)', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        removeSessionCookie()
+        expect(restore().getQueryData([USER])).toBeUndefined()
+        expect(stored()).toBeNull()
+    })
+
+    it('does not restore another account into this session', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(HOME_HISTORY_KEY, history)
+        })
+        setSessionCookie('u2')
+        const client = restore()
+        expect(client.getQueryData([USER])).toBeUndefined()
+        expect(client.getQueryData(HOME_HISTORY_KEY)).toBeUndefined()
+        expect(stored()).toBeNull()
+    })
+
+    it('files a restored query under the hash of its checked key, not the stored hash', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        const tampered = stored()
+        tampered.clientState.queries[0].queryHash = JSON.stringify(BALANCE_KEY)
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tampered))
+
+        const client = restore()
+        expect(client.getQueryData(BALANCE_KEY)).toBeUndefined()
+        expect(client.getQueryData([USER])).toEqual(profile)
+    })
+
+    it('drops a saved profile without a user id, without throwing', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        const tampered = stored()
+        tampered.clientState.queries[0].state.data = { user: null }
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tampered))
+
+        expect(restore().getQueryData([USER])).toBeUndefined()
+        expect(stored()).toBeNull()
+    })
+
+    it('drops a saved profile without the lists every screen reads', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        const tampered = stored()
+        delete tampered.clientState.queries[0].state.data.accounts
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tampered))
+
+        expect(restore().getQueryData([USER])).toBeUndefined()
+        expect(stored()).toBeNull()
+    })
+
+    it('tells the restored profile apart from a later live read', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        const restoredAt = restore().getQueryState([USER])!.dataUpdatedAt
+        expect(isLiveProfileRead(restoredAt)).toBe(false)
+        expect(isLiveProfileRead(restoredAt + 1)).toBe(true)
+    })
+
+    it('drops data a different build saved', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored(), buster: 'older-build' }))
+        expect(restore().getQueryData([USER])).toBeUndefined()
+        expect(stored()).toBeNull()
+    })
+})
+
+describe('clearing', () => {
+    it('removes the saved data when account queries are cleared (account switch, expired session)', () => {
+        const client = saveFrom((c) => c.setQueryData([USER], profile))
+        expect(stored()).not.toBeNull()
+        clearAccountQueries(client)
+        expect(stored()).toBeNull()
+    })
+
+    it('a save still pending at logout does not bring the profile back', () => {
+        const client = saveFrom((c) => c.setQueryData([USER], profile))
+        client.setQueryData([USER], { ...profile, streak: 1 }) // schedules a throttled save
+        // what clearLocalAuthState does
+        client.clear()
+        clearPersistedQueries()
+        jest.advanceTimersByTime(1500)
+        expect(storedKeys()).toEqual([])
+        const next = new QueryClient()
+        setupQueryPersistence(next)
+        expect(next.getQueryData([USER])).toBeUndefined()
+    })
+})
+
+describe('native', () => {
+    let nativeToken: string | null
+    beforeEach(() => {
+        mockNative = true
+        removeSessionCookie()
+        nativeToken = tokenFor('u1')
+        registerNativeTokenReader(() => nativeToken)
+    })
+
+    it('restores on a cold start, before the token is read', () => {
+        saveFrom((client) => client.setQueryData([USER], profile))
+        nativeToken = null
+        const client = new QueryClient()
+        setupQueryPersistence(client)
+        expect(client.getQueryData([USER])).toEqual(profile)
+    })
+
+    it('does not save the profile again once the token is cleared', () => {
+        const client = saveFrom((c) => c.setQueryData([USER], profile))
+        client.setQueryData([USER], { ...profile, streak: 1 }) // a write queued before the clear
+        // what clearAuthToken does, without client.clear() (the add-account 401 path)
+        nativeToken = null
+        clearPersistedQueries()
+        jest.advanceTimersByTime(1500)
+        client.setQueryData(['unrelated'], 1)
+        jest.advanceTimersByTime(1500)
+        expect(stored()).toBeNull()
+
+        const next = new QueryClient()
+        setupQueryPersistence(next)
+        expect(next.getQueryData([USER])).toBeUndefined()
+    })
+})

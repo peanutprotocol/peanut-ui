@@ -13,6 +13,7 @@ import { useAttentionOptional, type AttentionContextValue } from './AttentionPro
 import { ZONE_SURFACES } from './zoneSurfaces'
 import { AttentionFlowHost } from './surfaces/AttentionFlowHost'
 import FriendOfferCard from './surfaces/zone/FriendOfferCard'
+import { ZoneSkeletonCover } from './ZoneSkeletonCover'
 import { friendOfferVersion, isFriendOfferSnoozed, snoozeFriendOffer } from './surfaces/zone/friendOfferSnooze'
 import type { AskId } from './types'
 
@@ -20,21 +21,22 @@ import type { AskId } from './types'
  * Home's one attention component: the to-do list until the first payment,
  * then the next-best action with rotation (decide.ts). While the to-do list
  * shows, only a more critical ask may replace it; the list comes back once
- * that ask is dealt with.
+ * that ask is dealt with. Until /users/me answers (`isUserConfirmed`), the
+ * card comes from the saved profile and a skeleton covers it.
  */
-export function HomeAttention() {
+export function HomeAttention({ isUserConfirmed }: { isUserConfirmed: boolean }) {
     const attention = useAttentionOptional()
     // the manager crashed and its boundary renders the app without it: Home shows no card instead of crashing
     if (!attention) return null
     // flows a card starts (document upload, QR identity check, ToS) outlive the card: its verdict can flip mid-flow
     return (
         <AttentionFlowHost key={attention.state.userId ?? ''}>
-            <ZoneHost attention={attention} />
+            <ZoneHost attention={attention} isUserConfirmed={isUserConfirmed} />
         </AttentionFlowHost>
     )
 }
 
-function ZoneHost({ attention }: { attention: AttentionContextValue }) {
+function ZoneHost({ attention, isUserConfirmed }: { attention: AttentionContextValue; isUserConfirmed: boolean }) {
     const t = useTranslations('home.attention')
     const { decision, state, session, asks, openedZone, crashed, acted, action, dismissed, snoozed } = attention
     const { isIOSNative } = useNativePlatform()
@@ -81,47 +83,49 @@ function ZoneHost({ attention }: { attention: AttentionContextValue }) {
 
     const friendOfferShownFor = useRef<string | null>(null)
     useEffect(() => {
-        if (!showFriendOffer || !offerVersion || !state.userId) return
+        if (!isUserConfirmed || !showFriendOffer || !offerVersion || !state.userId) return
         const key = `${state.userId}:${offerVersion}`
         if (friendOfferShownFor.current === key) return
         friendOfferShownFor.current = key
         posthog.capture(ANALYTICS_EVENTS.ATTENTION_SHOWN, { ask: 'friend-offer', surface: 'zone', tier: 3 })
-    }, [showFriendOffer, offerVersion, state.userId])
+    }, [isUserConfirmed, showFriendOffer, offerVersion, state.userId])
 
     useEffect(() => {
-        if (!showFriendOffer && id && Surface) openedZone(id)
-    }, [showFriendOffer, id, Surface, openedZone])
+        if (isUserConfirmed && !showFriendOffer && id && Surface) openedZone(id)
+    }, [isUserConfirmed, showFriendOffer, id, Surface, openedZone])
 
     if (showFriendOffer && offer && offerVersion) {
         return (
             <section aria-label={t('label')} data-testid="home-attention" className="flex flex-col gap-2">
-                <ZoneBoundary
-                    key={`${state.userId}:friend-offer`}
-                    askId="rewards"
-                    onCrash={() => setOfferCrashed(true)}
-                >
-                    <FriendOfferCard
-                        offer={offer}
-                        nowMs={state.now}
-                        onActed={() =>
-                            posthog.capture(ANALYTICS_EVENTS.ATTENTION_ACTED, {
-                                ask: 'friend-offer',
-                                surface: 'zone',
-                                tier: 3,
-                                settled: false,
-                            })
-                        }
-                        onClose={() => {
-                            posthog.capture(ANALYTICS_EVENTS.ATTENTION_SNOOZED, {
-                                ask: 'friend-offer',
-                                surface: 'zone',
-                                tier: 3,
-                            })
-                            snoozeFriendOffer(state.userId, offerVersion, state.now)
-                            setDismissedOfferVersion(offerVersion)
-                        }}
-                    />
-                </ZoneBoundary>
+                <ZoneSkeletonCover covered={!isUserConfirmed}>
+                    <ZoneBoundary
+                        key={`${state.userId}:friend-offer`}
+                        askId="rewards"
+                        onCrash={() => setOfferCrashed(true)}
+                    >
+                        <FriendOfferCard
+                            offer={offer}
+                            nowMs={state.now}
+                            onActed={() =>
+                                posthog.capture(ANALYTICS_EVENTS.ATTENTION_ACTED, {
+                                    ask: 'friend-offer',
+                                    surface: 'zone',
+                                    tier: 3,
+                                    settled: false,
+                                })
+                            }
+                            onClose={() => {
+                                posthog.capture(ANALYTICS_EVENTS.ATTENTION_SNOOZED, {
+                                    ask: 'friend-offer',
+                                    surface: 'zone',
+                                    tier: 3,
+                                })
+                                snoozeFriendOffer(state.userId, offerVersion, state.now)
+                                setDismissedOfferVersion(offerVersion)
+                            }}
+                        />
+                    </ZoneBoundary>
+                </ZoneSkeletonCover>
             </section>
         )
     }
@@ -129,18 +133,20 @@ function ZoneHost({ attention }: { attention: AttentionContextValue }) {
     if (!id || !Surface || !pick) return null
     return (
         <section aria-label={t('label')} data-testid="home-attention" className="flex flex-col gap-2">
-            <ZoneBoundary key={`${state.userId}:${id}`} askId={id} onCrash={() => crashed(id, 'zone')}>
-                <Suspense fallback={null}>
-                    <Surface
-                        askId={id}
-                        mode={pick.mode}
-                        onActed={() => acted(id, 'zone')}
-                        onAction={(properties) => action(id, properties, 'zone')}
-                        onDismissed={() => dismissed(id, 'zone')}
-                        onSnoozed={(until) => snoozed(id, until, 'zone')}
-                    />
-                </Suspense>
-            </ZoneBoundary>
+            <ZoneSkeletonCover covered={!isUserConfirmed}>
+                <ZoneBoundary key={`${state.userId}:${id}`} askId={id} onCrash={() => crashed(id, 'zone')}>
+                    <Suspense fallback={null}>
+                        <Surface
+                            askId={id}
+                            mode={pick.mode}
+                            onActed={() => acted(id, 'zone')}
+                            onAction={(properties) => action(id, properties, 'zone')}
+                            onDismissed={() => dismissed(id, 'zone')}
+                            onSnoozed={(until) => snoozed(id, until, 'zone')}
+                        />
+                    </Suspense>
+                </ZoneBoundary>
+            </ZoneSkeletonCover>
         </section>
     )
 }

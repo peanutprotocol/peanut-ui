@@ -393,7 +393,7 @@ test('after a throw, the hosts the layout always mounts render nothing instead o
         <AttentionProvider>
             <div>app-shell</div>
             <AttentionInterrupt />
-            <HomeAttention />
+            <HomeAttention isUserConfirmed />
         </AttentionProvider>
     )
     await act(async () => {})

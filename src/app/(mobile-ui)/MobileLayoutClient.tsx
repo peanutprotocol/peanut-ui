@@ -233,8 +233,11 @@ const Layout = ({ children }: { children: React.ReactNode }) => {
             )
         }
     } else {
-        // for protected paths, wait for auth to settle before rendering
-        if (!isReady || isFetchingUser || !user || isCheckingAccount || needsRedirect) {
+        // for protected paths, wait for auth to settle before rendering. A saved profile settles auth
+        // at once, so an offline cold start would paint a tappable Home and then swap it for the
+        // Offline screen; the mascot holds until the connectivity check answers (l5-f6).
+        const isCheckingOffline = isReady && !isInitialized && !navigator.onLine
+        if (!isReady || isFetchingUser || !user || isCheckingAccount || needsRedirect || isCheckingOffline) {
             if (authGateExpired) return <BackendErrorScreen reason="timeout" />
             return (
                 <div className="flex h-dvh w-full flex-col items-center justify-center">

@@ -334,7 +334,8 @@ export function useTransactionHistory({
     // Latest transactions (home page). Follows the cursor inside the queryFn
     // until `limit` unique rows are available (see collectLatestEntries) —
     // one page suffices for typical feeds, so this rarely refetches.
-    // Cached only in TQ memory (30s stale); the HTTP response is no-store end to end.
+    // Cached in TQ memory (30s stale) and saved on the device by queryPersistence;
+    // the HTTP response is no-store end to end.
     const latestQuery = useQuery({
         queryKey: [
             TRANSACTIONS,
