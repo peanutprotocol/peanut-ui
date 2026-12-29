@@ -43,7 +43,7 @@ const PAYOUT_OPEN: ReadonlySet<PixWithdrawOutcomeKind> = new Set(['on-its-way', 
  * It ends like every other withdrawal (ruling 2026-11-12): the shared payment
  * loader while the provider pays, the shared success view once the Pix landed.
  * The loader lasts at most the quoted arrival time ("About 1 minute" on the
- * review); a payout still open after it reads as on its way, with Done. A
+ * review); a payout still open after it reads as on its way, with Got it. A
  * payout to another person's key (the quote's `ownAccount` false) reads as a
  * send to them, by the name the provider looked up (TASK-24947).
  */
@@ -254,7 +254,7 @@ export function PixWithdrawOutcome({
                     </>
                 ) : (
                     <Button variant="primary" className="w-full" onClick={leaveToHome}>
-                        {tCommon(outcome === 'unconfirmed' ? 'gotIt' : 'done')}
+                        {tCommon(outcome === 'refunded' ? 'done' : 'gotIt')}
                     </Button>
                 )}
                 {openedBy && <ProviderFinePrint providerId={openedBy} />}

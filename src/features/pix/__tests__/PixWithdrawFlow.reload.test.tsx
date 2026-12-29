@@ -325,7 +325,7 @@ describe('PixWithdrawFlow after a reload', () => {
         expect(screen.queryByRole('button', { name: en.common.done })).toBeNull()
     })
 
-    it('shows the shared payment loader while Avenia pays, then "on its way" with Done after 90 seconds', () => {
+    it('shows the shared payment loader while Avenia pays, then "on its way" with Got it after 90 seconds', () => {
         jest.useFakeTimers()
         mockEntry.mockReturnValue(entry('PENDING', 'PROCESSING'))
         renderAt('?step=success&intentId=w1')
@@ -337,7 +337,7 @@ describe('PixWithdrawFlow after a reload', () => {
 
         expect(screen.queryByText(en.pix.withdraw.processingTitle)).toBeNull()
         expect(screen.getByText(en.pix.withdraw.sent)).toBeInTheDocument()
-        expect(screen.getByRole('button', { name: en.common.done })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: en.common.gotIt })).toBeInTheDocument()
         jest.useRealTimers()
     })
 
