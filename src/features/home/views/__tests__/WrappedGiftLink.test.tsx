@@ -7,7 +7,7 @@ jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), 
 jest.mock('@/hooks/useAppHaptic', () => ({ useAppHaptic: () => ({ triggerHaptic: jest.fn() }) }))
 jest.mock('@/context/authContext', () => ({ useAuth: () => ({ user: { user: { userId: 'u1' } } }) }))
 let mockCovered = false
-jest.mock('@/utils/overlay-visibility', () => ({ useAnyAppOverlayOpen: () => mockCovered }))
+jest.mock('@/features/wrapped/useHomeCovered', () => ({ useHomeCovered: () => mockCovered }))
 let mockPreferences: object | undefined
 jest.mock('@/utils/general.utils', () => ({ getUserPreferences: () => mockPreferences }))
 let mockCalm = false

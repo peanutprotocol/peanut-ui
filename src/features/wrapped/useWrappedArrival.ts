@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { parseAsStringLiteral, useQueryState } from 'nuqs'
-import { useAnyAppOverlayOpen } from '@/utils/overlay-visibility'
+import { useOverlayVisibility } from '@/utils/overlay-visibility'
 import { jumpIntoWrapped, waitForGift } from './giftJump'
+import { useHomeCovered } from './useHomeCovered'
 
 /** Home settles this long before the gift jumps, so the member sees where it comes from. */
 const SETTLE = 250
@@ -13,8 +14,11 @@ const SETTLE = 250
  */
 export function useWrappedArrival(ready: boolean) {
     const { push, prefetch } = useRouter()
-    const covered = useAnyAppOverlayOpen()
+    const covered = useHomeCovered()
     const [arrival, setArrival] = useQueryState('wrapped', parseAsStringLiteral(['open']))
+    // from here on Home may not open a prompt: it would land on top of Wrapped
+    const [leaving, setLeaving] = useState(false)
+    useOverlayVisibility(leaving)
     useEffect(() => {
         // a legal or update prompt comes first
         if (!ready || !arrival || covered) return
@@ -24,6 +28,7 @@ export function useWrappedArrival(ready: boolean) {
             const gift = await waitForGift(2500, 'home')
             await new Promise((done) => setTimeout(done, SETTLE))
             if (left) return
+            setLeaving(true)
             // cleared first, so Back from Wrapped lands on a plain Home
             await setArrival(null)
             const open = () => push('/home/wrapped')

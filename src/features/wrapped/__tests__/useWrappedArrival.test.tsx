@@ -6,7 +6,9 @@ const push = jest.fn()
 const router = { push, prefetch: jest.fn() }
 jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), useRouter: () => router }))
 let mockCovered = false
-jest.mock('@/utils/overlay-visibility', () => ({ useAnyAppOverlayOpen: () => mockCovered }))
+const mockHold = jest.fn()
+jest.mock('@/utils/overlay-visibility', () => ({ useOverlayVisibility: (open: boolean) => mockHold(open) }))
+jest.mock('../useHomeCovered', () => ({ useHomeCovered: () => mockCovered }))
 jest.mock('../giftJump', () => ({
     waitForGift: async () => document.createElement('img'),
     jumpIntoWrapped: async (_gift: HTMLElement, open: () => void) => open(),
@@ -32,6 +34,8 @@ beforeEach(() => {
 it('opens Wrapped once from the launch link and leaves the campaign tags on a clean Home', async () => {
     arrive('?wrapped=open&utm_medium=email')
     await waitFor(() => expect(push).toHaveBeenCalledWith('/home/wrapped'))
+    // no prompt may open on Home from here on
+    expect(mockHold).toHaveBeenLastCalledWith(true)
     expect(onUrlUpdate.mock.lastCall[0].queryString).toBe('?utm_medium=email')
     await settle()
     expect(push).toHaveBeenCalledTimes(1)
@@ -41,6 +45,7 @@ it('does nothing on a plain Home', async () => {
     arrive('')
     await settle()
     expect(push).not.toHaveBeenCalled()
+    expect(mockHold).not.toHaveBeenCalledWith(true)
 })
 
 it('waits for Home to load and for an open prompt to close', async () => {

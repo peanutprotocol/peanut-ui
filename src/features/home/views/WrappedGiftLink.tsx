@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/authContext'
 import { giftFrames, INVITE_MS, labelFrames } from '@/features/wrapped/giftInvite'
 import { calm, giftIsFlying, jumpIntoWrapped } from '@/features/wrapped/giftJump'
+import { useHomeCovered } from '@/features/wrapped/useHomeCovered'
 import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { useAppTranslations } from '@/i18n/app/useAppTranslations'
 import { getUserPreferences } from '@/utils/general.utils'
-import { useAnyAppOverlayOpen } from '@/utils/overlay-visibility'
 
 /** Home comes to rest first. */
 const DELAY = 900
@@ -22,7 +22,7 @@ export function WrappedGiftLink() {
     const gift = useRef<HTMLSpanElement>(null)
     const picture = useRef<HTMLImageElement>(null)
     const label = useRef<HTMLSpanElement>(null)
-    const covered = useAnyAppOverlayOpen()
+    const covered = useHomeCovered()
     const asked = useRef(false)
 
     useEffect(() => {
