@@ -170,6 +170,8 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
         [bridgeRailId, gateFor]
     )
     const { guardWithTos, showBridgeTos, hideTos } = useTosGuard()
+    // what the claim showed at the tap that opened the terms step
+    const feeBeforeTos = useRef<string | undefined>(undefined)
     const [showKycModal, setShowKycModal] = useState(false)
     const [showProvideEmail, setShowProvideEmail] = useState(false)
     const pendingModal = useWaitingOnProviderModal(gate)
@@ -278,7 +280,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
      * @name handleCreateOfframpAndClaim
      * @description creates an off-ramp transfer for the user, either as a guest or a logged-in user.
      */
-    const handleCreateOfframpAndClaim = async (account: BankAccountWithId) => {
+    const handleCreateOfframpAndClaim = async (account: BankAccountWithId, { afterTos = false } = {}) => {
         try {
             setError(null)
             setIsAmountRefused(false)
@@ -301,9 +303,18 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                     gate.informationRequestId
                 )
                     router.push(informationRequestHref(gate.informationRequestId))
-                else if (remedy === 'accept-tos') guardWithTos()
-                else if (remedy === 'provide-email') setShowProvideEmail(true)
+                else if (remedy === 'accept-tos') {
+                    if (!afterTos) feeBeforeTos.current = usdClaimFee.fee?.feeUsd
+                    guardWithTos()
+                } else if (remedy === 'provide-email') setShowProvideEmail(true)
                 else setShowKycModal(true)
+                return
+            }
+
+            // The claimer confirmed the screen from before the terms step: a fee read since then needs a new tap.
+            const feeNow = usdClaimFee.fee?.feeUsd
+            if (afterTos && feeNow && Number(feeNow) !== Number(feeBeforeTos.current ?? 0)) {
+                setError(tWithdraw('bank.feeChanged', { fee: formatBankAmount(Number(feeNow), 'USD') }))
                 return
             }
 
@@ -790,7 +801,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                             })}
                             onComplete={() => {
                                 hideTos()
-                                handleCreateOfframpAndClaim(localBankDetails)
+                                handleCreateOfframpAndClaim(localBankDetails, { afterTos: true })
                             }}
                             onSkip={hideTos}
                         />
