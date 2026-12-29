@@ -264,7 +264,14 @@ describe('bank details stay off the device', () => {
     const US = { id: 'a2', type: 'us', identifier: '000123456789', routingNumber: '021000021' }
     const bankProfile = {
         ...profileOf('u1', 'alice'),
-        user: { userId: 'u1', username: 'alice', accounts: [WALLET, IBAN, US] },
+        user: {
+            userId: 'u1',
+            username: 'alice',
+            accounts: [WALLET, IBAN, US],
+            kycVerifications: [{ providerUserId: 'applicant-77' }],
+        },
+        geo: { signup: { vercelIp: { country: 'signup-country' } } },
+        supportLinkedAccounts: [{ relation: 'holds_email', username: 'linkedother' }],
         accounts: [WALLET, IBAN, US],
         contacts: [{ userId: 'u9', username: 'carolcontact' }],
         depositAccounts: { enabled: true },
@@ -364,6 +371,12 @@ describe('bank details stay off the device', () => {
         // what Home draws stays: the wallet address, and the key of a Pix send to another person
         expect(raw).toContain(WALLET.identifier)
         expect(raw).toContain('friend@pix.example')
+    })
+
+    it('the saved JSON holds no ID check record, sign-up location or other account on the email', () => {
+        saveFrom(fill)
+        const raw = window.localStorage.getItem(STORAGE_KEY)!
+        for (const removed of ['applicant-77', 'signup-country', 'linkedother']) expect(raw).not.toContain(removed)
     })
 
     it('leaves the profile and history in memory complete', () => {
