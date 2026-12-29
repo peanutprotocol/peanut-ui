@@ -214,19 +214,25 @@ export function useBridgeOfframpFlow() {
     // A create with no answer may have made its transfer, at the fee on screen then. A reconnect or
     // a focus reads the fee again; a changed one would make a second transfer (a new body, a new
     // key). So that fee stands, for the same account, amount and speed, until the API answers.
+    // The speed stands too, until the user picks one: a failed fee read leaves only standard ACH, and
+    // the next good read would bring back the wire that the link asks for.
     const [unansweredCreate, setUnansweredCreate] = useState<{
         accountId: string
         amount: string
         option: UsdPayoutSpeedOption
+        speedPickedSince: boolean
     } | null>(null)
     const heldOption =
         unansweredCreate && unansweredCreate.accountId === bankAccount?.id && unansweredCreate.amount === urlAmount
             ? unansweredCreate.option
             : null
     const speedOptions = heldOption
-        ? readSpeedOptions.map((option) => (option.speed === heldOption.speed ? heldOption : option))
+        ? readSpeedOptions.some((option) => option.speed === heldOption.speed)
+            ? readSpeedOptions.map((option) => (option.speed === heldOption.speed ? heldOption : option))
+            : [...readSpeedOptions, heldOption]
         : readSpeedOptions
-    const speed = isUsdPayout ? effectiveUsdPayoutSpeed(speedOptions, askedSpeed) : null
+    const heldSpeed = heldOption && !unansweredCreate?.speedPickedSince ? heldOption.speed : null
+    const speed = isUsdPayout ? (heldSpeed ?? effectiveUsdPayoutSpeed(speedOptions, askedSpeed)) : null
     const speedOption = speedOptions.find((option) => option.speed === speed)
     const speedFeeUsd = speedOption?.feeUsd ?? null
     // the rail the transfer is created on: the chosen speed for USD, else the account's own
@@ -650,7 +656,7 @@ export function useBridgeOfframpFlow() {
             createMayStillRun = !!error && (status === undefined || code === IDEMPOTENCY_KEY_IN_PROGRESS)
             setUnansweredCreate(
                 createMayStillRun && speedOption
-                    ? { accountId: bankAccount.id, amount: urlAmount, option: speedOption }
+                    ? { accountId: bankAccount.id, amount: urlAmount, option: speedOption, speedPickedSince: false }
                     : null
             )
             if (error) {
@@ -881,6 +887,7 @@ export function useBridgeOfframpFlow() {
                           setIsFeeChange(false)
                           setError({ showError: false, errorMessage: '' })
                       }
+                      setUnansweredCreate((held) => held && { ...held, speedPickedSince: true })
                       void setAskedSpeed(next)
                   },
                   feeUsd: speedFeeUsd,

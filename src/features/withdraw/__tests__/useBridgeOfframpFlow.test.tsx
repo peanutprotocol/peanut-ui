@@ -676,6 +676,45 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
         }
     )
 
+    // a failed fee read leaves only standard ACH, whatever speed the link asks for
+    it.each([
+        ['ACH went out while the wire could not be read', ['ach'], ['ach', 'wire'], 'ach'],
+        ['the wire went out and the next read failed', ['ach', 'wire'], ['ach'], 'wire'],
+    ])('a lost answer, when %s: the resend keeps the speed', async (_name, before, readAgain, sent) => {
+        const all = [
+            { speed: 'ach', feeUsd: '0.00', bankReceivesUsd: '50.00', minimumUsd: '1.00', block: null },
+            { speed: 'wire', feeUsd: '20.00', bankReceivesUsd: '30.00', minimumUsd: '21.00', block: null },
+        ]
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({ error: 'Load failed' })
+        mockSpeedOptions = all.filter((option) => before.includes(option.speed))
+        const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = all.filter((option) => readAgain.includes(option.speed))
+        view.rerender()
+        expect(view.result.current.usdSpeed!.selected).toBe(sent)
+        await confirm(view)
+
+        expect(mockCreateOfframp).toHaveBeenCalledTimes(2)
+        expect(mockCreateOfframp.mock.calls[1][0]).toEqual(mockCreateOfframp.mock.calls[0][0])
+    })
+
+    it('after a lost answer, tapping the speed that the link asks for is a new choice', async () => {
+        armHappyOfframp()
+        mockCreateOfframp.mockResolvedValueOnce({ error: 'Load failed' })
+        mockSpeedOptions = [{ speed: 'ach', feeUsd: '0.00', bankReceivesUsd: '50.00', minimumUsd: '1.00', block: null }]
+        const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = [
+            ...mockSpeedOptions,
+            { speed: 'wire', feeUsd: '20.00', bankReceivesUsd: '30.00', minimumUsd: '21.00', block: null },
+        ]
+        view.rerender()
+        act(() => view.result.current.usdSpeed!.onSelect('wire'))
+
+        expect(view.result.current.usdSpeed!.selected).toBe('wire')
+    })
+
     it('after a lost answer, another speed shows and sends its own fee', async () => {
         armHappyOfframp()
         mockCreateOfframp.mockResolvedValueOnce({ error: 'Load failed' })
