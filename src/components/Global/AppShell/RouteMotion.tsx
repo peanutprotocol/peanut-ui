@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation'
 import { parseAsString, useQueryStates } from 'nuqs'
 import { useLayoutEffect, useRef, type RefObject } from 'react'
-import { canAnimate, currentMotion, entrance, selectMotion, timing } from './motion'
+import { canAnimate, entrance, motionStyles, selectMotion, timing } from './motion'
 
 const screenParams = { step: parseAsString, view: parseAsString, method: parseAsString, motion: parseAsString }
 
@@ -15,8 +15,11 @@ export function RouteMotion({ target }: { target: RefObject<HTMLDivElement | nul
     const [{ step: stage, view, method, motion: selected }] = useQueryStates(screenParams)
     const step = stage ?? view ?? method
     const last = useRef({ path, step })
+    const preset = useRef<{ menu: number; options: ReturnType<typeof timing> } | null>(null)
     useLayoutEffect(() => {
-        selectMotion(selected)
+        // Read the CSS tokens once per style, outside the next navigation commit.
+        const { menu, duration, ease } = motionStyles[selectMotion(selected)]
+        preset.current = { menu, options: timing(duration, ease) }
         return () => {
             delete document.documentElement.dataset.motion
         }
@@ -25,14 +28,14 @@ export function RouteMotion({ target }: { target: RefObject<HTMLDivElement | nul
         const direction = entrance(last.current, { path, step })
         last.current = { path, step }
         const node = target.current
-        if (!node || !direction || !canAnimate(node)) return
-        const { menu, duration, ease } = currentMotion()
+        if (!node || !direction || !preset.current || !canAnimate(node)) return
+        const { menu, options } = preset.current
         const x = direction === 'back' ? -menu : menu
         const frames =
             direction === 'fade'
                 ? { opacity: [0.86, 1] }
                 : { transform: ['translateX(' + x + 'px)', 'none'], opacity: [0.86, 1] }
-        const animation = node.animate(frames, timing(duration, ease))
+        const animation = node.animate(frames, options)
         const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
         const cancel = () => animation.cancel()
         preference.addEventListener('change', cancel)

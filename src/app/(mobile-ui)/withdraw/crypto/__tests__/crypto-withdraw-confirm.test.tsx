@@ -288,7 +288,9 @@ function selectDestinationAndReview() {
 
 jest.mock('@/features/payments/shared/components/PaymentSuccessView', () => ({
     __esModule: true,
-    default: () => <div data-testid="payment-success" />,
+    default: ({ receiptStatus }: { receiptStatus: string }) => (
+        <div data-testid="payment-success" data-status={receiptStatus} />
+    ),
 }))
 
 jest.mock('@/components/Global/ActionModal', () => ({
@@ -1118,12 +1120,16 @@ describe('crypto withdraw confirm — charge completion', () => {
         })
         mockRecordPayment.mockRejectedValue(new Error('network blip'))
 
-        await confirm()
+        const view = render(<WithdrawCryptoPage />)
+        fireEvent.click(screen.getByTestId('confirm-withdraw'))
 
         await waitFor(() => expect(mockStepperGoTo).toHaveBeenCalledWith('success'))
         expect(mockRecordPayment).toHaveBeenCalled()
         expect(mockCaptureMessage).toHaveBeenCalled()
         expect(mockPosthogCapture).not.toHaveBeenCalledWith('withdraw_failed', expect.anything())
+        mockStepper.step = 'success'
+        view.rerender(<WithdrawCryptoPage />)
+        expect(screen.getByTestId('payment-success')).toHaveAttribute('data-status', 'completed')
     })
 
     it('skips recordPayment when a mixed spend has no mined receipt (a userOp hash would poison the validator)', async () => {
@@ -1135,13 +1141,17 @@ describe('crypto withdraw confirm — charge completion', () => {
             intentId: 'prep-intent-1',
         })
 
-        await confirm()
+        const view = render(<WithdrawCryptoPage />)
+        fireEvent.click(screen.getByTestId('confirm-withdraw'))
 
         await waitFor(() => expect(mockStepperGoTo).toHaveBeenCalledWith('success'))
         expect(mockRecordPayment).not.toHaveBeenCalled()
         expect(mockCaptureMessage).toHaveBeenCalled()
         expect(mockSetPaymentDetails).toHaveBeenCalledWith(null)
         expect(mockPosthogCapture).not.toHaveBeenCalledWith('withdraw_failed', expect.anything())
+        mockStepper.step = 'success'
+        view.rerender(<WithdrawCryptoPage />)
+        expect(screen.getByTestId('payment-success')).toHaveAttribute('data-status', 'processing')
     })
 
     it('still records cross-chain mixed spends without a mined receipt (skip guard is same-chain only)', async () => {

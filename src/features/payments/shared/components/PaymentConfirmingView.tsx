@@ -56,7 +56,7 @@ export function PaymentConfirmingView({
                 </Card>
 
                 <Button variant="primary" className="w-full" onClick={handleDone}>
-                    {tCommon('done')}
+                    {tCommon('gotIt')}
                 </Button>
             </PageStack.Center>
         </PageStack>

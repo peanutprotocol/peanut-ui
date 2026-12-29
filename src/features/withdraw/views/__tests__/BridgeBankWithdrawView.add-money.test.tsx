@@ -24,8 +24,16 @@ jest.mock('@/hooks/useBridgeProviderId', () => ({ useBridgeProviderId: () => 'br
 jest.mock('@/components/Global/NavHeader', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/features/payments/shared/components/PaymentSuccessView', () => ({
     __esModule: true,
-    default: ({ receiptStatus, currencyAmount }: { receiptStatus: string; currencyAmount?: string }) => (
-        <div data-testid="receipt" data-status={receiptStatus}>
+    default: ({
+        receiptStatus,
+        currencyAmount,
+        points,
+    }: {
+        receiptStatus: string
+        currencyAmount?: string
+        points?: number
+    }) => (
+        <div data-testid="receipt" data-status={receiptStatus} data-points={points}>
             {currencyAmount}
         </div>
     ),
@@ -151,6 +159,18 @@ it.each([
     const receipt = screen.getByTestId('receipt')
     expect(receipt).toHaveAttribute('data-status', status)
     expect(receipt).toHaveTextContent('$50')
+})
+
+it('omits estimated points on a recovered receipt with no executed amount', () => {
+    mockFlow = flow({
+        step: 'success',
+        payoutCompleted: true,
+        executedAmountUsd: null,
+        pointsData: { estimatedPoints: 5000 },
+    })
+    renderView()
+    expect(screen.getByTestId('receipt')).toHaveAttribute('data-status', 'completed')
+    expect(screen.getByTestId('receipt')).not.toHaveAttribute('data-points')
 })
 
 it('keeps an unknown deposit on the confirming screen', () => {

@@ -179,7 +179,7 @@ export default function BridgeBankWithdrawView() {
                     currencyAmount={successAmounts?.headline}
                     secondaryAmount={successAmounts?.secondary}
                     message={bankAccount ? shortenStringLong(bankAccount.identifier.toUpperCase()) : ''}
-                    points={flow.pointsData?.estimatedPoints}
+                    points={flow.executedAmountUsd ? flow.pointsData?.estimatedPoints : undefined}
                     providerId={providerId}
                 />
             )}
