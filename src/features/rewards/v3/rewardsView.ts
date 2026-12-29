@@ -808,7 +808,10 @@ export interface FriendOfferProgressView {
 }
 
 /** progress math shared by the friend-side $10 back card on Home and on /rewards */
-export function friendOfferProgress(offer: MyFriendOffer, nowMs: number): FriendOfferProgressView {
+export function friendOfferProgress(
+    offer: Omit<MyFriendOffer, 'inviterHandle'>,
+    nowMs: number
+): FriendOfferProgressView {
     const spentUsd = spendableUsd(offer.spentUsd)
     const targetUsd = offer.targetUsd
     const remainingUsd = spendableUsd(Math.max(0, targetUsd - spentUsd))

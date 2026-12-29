@@ -1253,7 +1253,6 @@ describe('rewards v3 ux clarity helpers', () => {
         expect(
             friendOfferProgress(
                 {
-                    inviterHandle: 'kush',
                     spentUsd: 64,
                     targetUsd: 100,
                     rewardUsd: 10,
@@ -1268,7 +1267,6 @@ describe('rewards v3 ux clarity helpers', () => {
         expect(
             friendOfferProgress(
                 {
-                    inviterHandle: 'kush',
                     spentUsd: 100,
                     targetUsd: 100,
                     rewardUsd: 10,

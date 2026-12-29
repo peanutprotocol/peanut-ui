@@ -14,6 +14,8 @@ import { asServerAttention, type ServerAttention } from '../serverAttention'
 
 const mockCapture = jest.fn()
 let mockServerAttention: ServerAttention | undefined
+// the saved friend offer card reads the query cache; these suites render no QueryClientProvider
+jest.mock('../surfaces/zone/savedFriendOffer', () => ({ useSavedFriendOffer: () => ({ saved: null, save: () => {} }) }))
 jest.mock('../serverAttention', () => ({
     ...jest.requireActual('../serverAttention'),
     useServerAttention: () => mockServerAttention,

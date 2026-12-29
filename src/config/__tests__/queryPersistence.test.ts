@@ -7,7 +7,7 @@ import {
     registerNativeTokenReader,
     setupQueryPersistence,
 } from '@/config/queryPersistence'
-import { TRANSACTIONS, USER } from '@/constants/query.consts'
+import { SAVED_FRIEND_OFFER, TRANSACTIONS, USER } from '@/constants/query.consts'
 import { clearAccountQueries } from '@/utils/account-query-cache'
 
 const STORAGE_KEY = 'peanut-query-cache'
@@ -60,9 +60,10 @@ afterEach(() => {
 })
 
 describe('isPersistedQueryKey', () => {
-    it('allows only the profile and the Home history page', () => {
+    it('allows only the profile, the Home history page and the saved friend offer card', () => {
         expect(isPersistedQueryKey([USER])).toBe(true)
         expect(isPersistedQueryKey(HOME_HISTORY_KEY)).toBe(true)
+        expect(isPersistedQueryKey([SAVED_FRIEND_OFFER, 'u1'])).toBe(true)
     })
 
     it.each([
@@ -72,6 +73,8 @@ describe('isPersistedQueryKey', () => {
         ['full history', [TRANSACTIONS, 'infinite', { limit: 20 }]],
         ['a sub-key of user', [USER, 'extra']],
         ['kyc', ['sumsub-token']],
+        ['the full rewards answer (friend names)', ['rewards', 'u1']],
+        ['a saved offer without an account', [SAVED_FRIEND_OFFER, null]],
     ])('rejects %s', (_, key) => {
         expect(isPersistedQueryKey(key)).toBe(false)
     })
@@ -251,6 +254,84 @@ describe('restoring', () => {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored(), buster: 'older-build' }))
         expect(restore().getQueryData([USER])).toBeUndefined()
         expect(stored()).toBeNull()
+    })
+})
+
+describe('the saved friend offer card', () => {
+    const OFFER_KEY = [SAVED_FRIEND_OFFER, 'u1']
+    const offer = {
+        spentUsd: 64,
+        targetUsd: 100,
+        rewardUsd: 10,
+        spendEndDate: '2027-02-06',
+        state: 'IN_PROGRESS',
+        unlocksAt: null,
+    }
+    const restore = () => {
+        const client = new QueryClient()
+        setupQueryPersistence(client)
+        return client
+    }
+
+    it('comes back for the same account, marked stale', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(OFFER_KEY, offer)
+        })
+        const client = restore()
+        expect(client.getQueryData(OFFER_KEY)).toEqual(offer)
+        expect(client.getQueryState(OFFER_KEY)?.isInvalidated).toBe(true)
+    })
+
+    it('is not saved once the zone cleared it (null)', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(OFFER_KEY, null)
+        })
+        expect(storedKeys()).toEqual([USER])
+    })
+
+    it("another account's card never comes back with this profile", () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData([SAVED_FRIEND_OFFER, 'u2'], offer)
+        })
+        const client = restore()
+        expect(client.getQueryData([USER])).toEqual(profile)
+        expect(client.getQueryData([SAVED_FRIEND_OFFER, 'u2'])).toBeUndefined()
+    })
+
+    it('expires 24 h after the live answer it came from, even when the profile is newer', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(OFFER_KEY, offer)
+        })
+        const tampered = stored()
+        const saved = tampered.clientState.queries.find(
+            (q: { queryKey: unknown[] }) => q.queryKey[0] === SAVED_FRIEND_OFFER
+        )
+        saved.state.dataUpdatedAt = Date.now() - PERSISTED_QUERY_MAX_AGE_MS - 1
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tampered))
+
+        const client = restore()
+        expect(client.getQueryData([USER])).toEqual(profile)
+        expect(client.getQueryData(OFFER_KEY)).toBeUndefined()
+    })
+
+    it('is dropped with the profile on logout and by a new build', () => {
+        const client = saveFrom((c) => {
+            c.setQueryData([USER], profile)
+            c.setQueryData(OFFER_KEY, offer)
+        })
+        clearAccountQueries(client)
+        expect(stored()).toBeNull()
+
+        saveFrom((c) => {
+            c.setQueryData([USER], profile)
+            c.setQueryData(OFFER_KEY, offer)
+        })
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored(), buster: 'older-build' }))
+        expect(restore().getQueryData(OFFER_KEY)).toBeUndefined()
     })
 })
 

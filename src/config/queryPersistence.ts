@@ -2,7 +2,7 @@ import { hashKey, hydrate, type Query, type QueryClient } from '@tanstack/react-
 import { persistQueryClientSubscribe, type PersistedClient } from '@tanstack/query-persist-client-core'
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import Cookies from 'js-cookie'
-import { TRANSACTIONS, USER } from '@/constants/query.consts'
+import { SAVED_FRIEND_OFFER, TRANSACTIONS, USER } from '@/constants/query.consts'
 import type { HistoryResponse } from '@/hooks/useTransactionHistory'
 import { isCapacitor } from '@/utils/capacitor'
 import { parseUserProfile } from '@/services/user-profile'
@@ -12,9 +12,9 @@ import { resilientWebStorage } from '@/utils/safe-storage'
 import { tokenUserId } from '@/utils/token-user-id'
 
 /**
- * Saves the profile and the Home history page to the device so a cold start
- * paints Home before /users/me answers. The balance is never saved: Home shows
- * it only from a live read.
+ * Saves the profile, the Home history page and the friend offer card Home last
+ * showed to the device so a cold start paints Home before /users/me answers.
+ * The balance is never saved: Home shows it only from a live read.
  */
 
 const STORAGE_KEY = 'peanut-query-cache'
@@ -28,9 +28,13 @@ const isProfileKey = (key: readonly unknown[]) => key.length === 1 && key[0] ===
 const isHomeHistoryKey = (key: readonly unknown[]) =>
     key[0] === TRANSACTIONS && key[1] === 'latest' && isRecord(key[2]) && key[2].targetUsername === undefined
 
+// the second key part is the account id, which restore checks against the profile
+const isSavedFriendOfferKey = (key: readonly unknown[]) =>
+    key.length === 2 && key[0] === SAVED_FRIEND_OFFER && typeof key[1] === 'string'
+
 /** The allowlist. A key not matched here never reaches the device. */
 export function isPersistedQueryKey(key: readonly unknown[]): boolean {
-    return isProfileKey(key) || isHomeHistoryKey(key)
+    return isProfileKey(key) || isHomeHistoryKey(key) || isSavedFriendOfferKey(key)
 }
 
 const shouldPersistQuery = (query: Query) =>
@@ -151,8 +155,10 @@ export function setupQueryPersistence(queryClient: QueryClient): void {
                 clearPersistedQueries()
             } else {
                 // every save resets saved.timestamp, so the age also counts per query from its fetch
+                const owner = savedOwner(saved)
                 const queries = saved.clientState.queries
                     .filter((query) => isPersistedQueryKey(query.queryKey))
+                    .filter((query) => !isSavedFriendOfferKey(query.queryKey) || query.queryKey[1] === owner)
                     .filter((query) => isFresh(query.state.dataUpdatedAt))
                     // the cache files a query under its stored hash, so the hash comes from the checked key
                     .map((query) => ({
@@ -160,7 +166,7 @@ export function setupQueryPersistence(queryClient: QueryClient): void {
                         queryHash: hashKey(query.queryKey),
                         state: { ...query.state, isInvalidated: true },
                     }))
-                // without its profile the history has no owner, so it stays out too
+                // without its profile the history and the offer card have no owner, so they stay out too
                 const profile = queries.find((query) => isProfileKey(query.queryKey))
                 if (profile) {
                     restoredProfileUpdatedAt = profile.state.dataUpdatedAt

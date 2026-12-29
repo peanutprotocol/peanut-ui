@@ -14,10 +14,10 @@ import { friendOfferProgress } from '@/features/rewards/v3/rewardsView'
 import { useRewardsFormat } from '@/features/rewards/v3/useRewardsFormat'
 import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
-import type { MyFriendOffer } from '@/services/rewards'
+import type { HomeFriendOffer } from './savedFriendOffer'
 
 interface FriendOfferCardProps {
-    offer: MyFriendOffer
+    offer: HomeFriendOffer
     nowMs?: number
     onActed?: () => void
     onClose: () => void

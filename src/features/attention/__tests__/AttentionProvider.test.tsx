@@ -8,6 +8,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { JourneyState } from '../types'
 
 const mockCapture = jest.fn()
+// the saved friend offer card reads the query cache; these suites render no QueryClientProvider
+jest.mock('../surfaces/zone/savedFriendOffer', () => ({ useSavedFriendOffer: () => ({ saved: null, save: () => {} }) }))
 jest.mock('posthog-js', () => ({ capture: (...args: unknown[]) => mockCapture(...args) }))
 
 let mockState: JourneyState

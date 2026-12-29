@@ -2,6 +2,8 @@
 import React from 'react'
 import { act, cleanup, screen, within } from '@testing-library/react'
 import posthog from 'posthog-js'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { SAVED_FRIEND_OFFER } from '@/constants/query.consts'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import en from '@/i18n/app/messages/en.json'
 import { renderWithIntl } from '@/test-utils/intl'
@@ -127,17 +129,23 @@ const state = (patch: Partial<JourneyState> = {}): JourneyState => ({
     ...patch,
 })
 
-async function mount() {
-    const view = renderWithIntl(
+let queryClient: QueryClient
+const home = (isUserConfirmed = true) => (
+    <QueryClientProvider client={queryClient}>
         <AttentionProvider>
-            <HomeAttention isUserConfirmed />
+            <HomeAttention isUserConfirmed={isUserConfirmed} />
         </AttentionProvider>
-    )
+    </QueryClientProvider>
+)
+
+async function mount(isUserConfirmed = true) {
+    const view = renderWithIntl(home(isUserConfirmed))
     await act(async () => {})
     return view
 }
 
 beforeEach(() => {
+    queryClient = new QueryClient()
     window.localStorage.clear()
     resetAttentionSessionForTests()
     updateUserPreferences('user-a', { sessionCount: 3 })
@@ -210,42 +218,28 @@ describe('Phase 8: HomeAttention frame and summary', () => {
     })
 })
 
-describe('l5-f4: the zone waits for /users/me before showing a status', () => {
+describe('a card from saved data shows at once, inactive until the live answer', () => {
     const shownZone = () =>
         (posthog.capture as jest.Mock).mock.calls.filter(
             ([event, props]) => event === ANALYTICS_EVENTS.ATTENTION_SHOWN && props?.surface === 'zone'
         )
 
-    test('a skeleton of the same size covers the card from the saved profile, then the card shows', async () => {
+    test('a checklist from the saved profile shows without a skeleton, inert, and reports once confirmed', async () => {
         ;(posthog.capture as jest.Mock).mockClear()
-        const view = renderWithIntl(
-            <AttentionProvider>
-                <HomeAttention isUserConfirmed={false} />
-            </AttentionProvider>
-        )
-        await act(async () => {})
+        const view = await mount(false)
         const frame = screen.getByTestId('home-attention')
-        expect(frame.querySelector('[aria-busy="true"]')).not.toBeNull()
-        expect(within(frame).getByTestId('home-attention-skeleton')).toHaveClass('absolute', 'inset-0')
-        const covered = within(frame).getByTestId('home-attention-covered')
-        expect(covered).toHaveClass('invisible')
-        expect(covered).toHaveAttribute('inert')
-        // the card is laid out under the skeleton (that gives the size) but is not reachable
-        expect(within(covered).getByTestId('zone-checklist')).toBeInTheDocument()
-        expect(screen.queryByRole('button', { name: /Continue checklist/ })).not.toBeInTheDocument()
+        expect(screen.queryByTestId('home-attention-skeleton')).not.toBeInTheDocument()
+        expect(frame).toHaveAttribute('inert')
+        expect(frame).toHaveAttribute('aria-busy', 'true')
+        const card = within(frame).getByTestId('zone-checklist')
+        expect(card).toBeVisible()
         expect(shownZone()).toHaveLength(0)
 
-        const card = within(covered).getByTestId('zone-checklist')
-        view.rerender(
-            <AttentionProvider>
-                <HomeAttention isUserConfirmed />
-            </AttentionProvider>
-        )
+        view.rerender(home())
         await act(async () => {})
-        expect(screen.queryByTestId('home-attention-skeleton')).not.toBeInTheDocument()
-        expect(screen.queryByTestId('home-attention-covered')).not.toBeInTheDocument()
-        expect(screen.getByRole('button', { name: /Continue checklist/ })).toBeInTheDocument()
-        // same node: the card did not remount when the cover lifted
+        expect(screen.getByTestId('home-attention')).not.toHaveAttribute('inert')
+        expect(screen.getByTestId('home-attention')).not.toHaveAttribute('aria-busy')
+        // same node: the card updated in place
         expect(screen.getByTestId('zone-checklist')).toBe(card)
         expect(shownZone()).toEqual([[ANALYTICS_EVENTS.ATTENTION_SHOWN, expect.objectContaining({ ask: 'checklist' })]])
     })
@@ -416,6 +410,96 @@ describe('friend-side $10 back card in Home attention zone', () => {
             ask: 'friend-offer',
             surface: 'zone',
             tier: 3,
+        })
+    })
+
+    describe('the card saved from the last visit', () => {
+        const SAVED_KEY = [SAVED_FRIEND_OFFER, 'user-a']
+        const { inviterHandle: _handle, ...savedOffer } = offer
+        const offerShown = () =>
+            (posthog.capture as jest.Mock).mock.calls.filter(
+                ([event, props]) => event === ANALYTICS_EVENTS.ATTENTION_SHOWN && props?.ask === 'friend-offer'
+            )
+        // GET /rewards has not answered (myFriendOffer undefined) and /users/me has not confirmed the profile
+        const coldStart = () => {
+            mockOnboarding = onboarding({ firstPaymentDone: true, step: 'completed' })
+            mockState = state({ activated: true, myFriendOffer: undefined })
+            ;(posthog.capture as jest.Mock).mockClear()
+        }
+        const live = (myFriendOffer: typeof offer | null) => {
+            mockState = state({ activated: true, myFriendOffer })
+        }
+
+        test('no saved card and no answer yet: no card and no skeleton', async () => {
+            coldStart()
+            await mount(false)
+            expect(screen.queryByTestId('home-friend-offer')).not.toBeInTheDocument()
+            expect(screen.queryByTestId('home-attention-skeleton')).not.toBeInTheDocument()
+        })
+
+        test('saved, then confirmed: drawn in the first frame, inert and silent, then active in place', async () => {
+            coldStart()
+            queryClient.setQueryData(SAVED_KEY, savedOffer)
+            const view = await mount(false)
+            const card = screen.getByTestId('home-friend-offer')
+            expect(screen.getByText(TITLE)).toBeVisible()
+            expect(screen.getByTestId('home-attention')).toHaveAttribute('inert')
+            expect(screen.queryByTestId('home-attention-skeleton')).not.toBeInTheDocument()
+            expect(offerShown()).toHaveLength(0)
+
+            // GET /rewards answered, /users/me not yet: still inert, still silent
+            live(offer)
+            view.rerender(home(false))
+            await act(async () => {})
+            expect(screen.getByTestId('home-friend-offer')).toBe(card)
+            expect(screen.getByTestId('home-attention')).toHaveAttribute('inert')
+            expect(offerShown()).toHaveLength(0)
+
+            view.rerender(home())
+            await act(async () => {})
+            expect(screen.getByTestId('home-friend-offer')).toBe(card)
+            expect(screen.getByTestId('home-attention')).not.toHaveAttribute('inert')
+            expect(offerShown()).toHaveLength(1)
+            // the saved copy follows the live card and never holds the inviter's handle
+            expect(queryClient.getQueryData(SAVED_KEY)).toEqual(savedOffer)
+        })
+
+        test('saved, then the live answer drops it: the card goes and the saved copy is cleared', async () => {
+            coldStart()
+            queryClient.setQueryData(SAVED_KEY, savedOffer)
+            const view = await mount(false)
+            expect(screen.getByTestId('home-friend-offer')).toBeInTheDocument()
+
+            live(null)
+            view.rerender(home())
+            await act(async () => {})
+            expect(screen.queryByTestId('home-friend-offer')).not.toBeInTheDocument()
+            expect(queryClient.getQueryData(SAVED_KEY)).toBeNull()
+            expect(offerShown()).toHaveLength(0)
+        })
+
+        test("another account's saved card is not drawn", async () => {
+            coldStart()
+            queryClient.setQueryData([SAVED_FRIEND_OFFER, 'user-b'], savedOffer)
+            await mount(false)
+            expect(screen.queryByTestId('home-friend-offer')).not.toBeInTheDocument()
+        })
+
+        test('a card closed on this device is never drawn from the saved copy', async () => {
+            mockOnboarding = onboarding({ firstPaymentDone: true, step: 'completed' })
+            live(offer)
+            await mount()
+            await act(async () => {
+                screen.getByRole('button', { name: /^Close/i }).click()
+            })
+            expect(queryClient.getQueryData(SAVED_KEY)).toBeNull()
+            cleanup()
+
+            // even if a copy from before the close comes back, the snooze holds it
+            coldStart()
+            queryClient.setQueryData(SAVED_KEY, savedOffer)
+            await mount(false)
+            expect(screen.queryByTestId('home-friend-offer')).not.toBeInTheDocument()
         })
     })
 })

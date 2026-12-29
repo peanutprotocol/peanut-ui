@@ -325,7 +325,7 @@ export function buildJourneyState(input: JourneyInputs): JourneyState {
         hasFullName: input.hasFullName,
         rewardsPendingUsd: input.rewardsPendingUsd,
         rewardsOfferStopped: input.rewardsOfferStopped ?? false,
-        myFriendOffer: input.rewardsOfferStopped ? null : (input.myFriendOffer ?? null),
+        myFriendOffer: input.rewardsOfferStopped ? null : input.myFriendOffer,
         referralInviteTrigger: input.referralInviteTrigger,
         serverLedger: input.serverLedger,
         arrival: input.arrival,
@@ -664,11 +664,13 @@ export function useJourneyState(): JourneyState {
                         rewardsV3.data?.offerStopped ?? false,
                         REFERRAL_V3_OFFER_STOPPED
                     ),
-                    myFriendOffer:
-                        rewardsV3On &&
-                        !rewardsOfferStopped(rewardsV3.data?.offerStopped ?? false, REFERRAL_V3_OFFER_STOPPED)
-                            ? (rewardsV3.data?.myFriendOffer ?? null)
-                            : null,
+                    // undefined until GET /rewards answers in this session: Home then draws its saved card
+                    myFriendOffer: rewardsV3.isPending
+                        ? undefined
+                        : rewardsV3On &&
+                            !rewardsOfferStopped(rewardsV3.data?.offerStopped ?? false, REFERRAL_V3_OFFER_STOPPED)
+                          ? (rewardsV3.data?.myFriendOffer ?? null)
+                          : null,
                     referralInviteTrigger,
                     serverLedger: user?.attention,
                     arrival: !arrivalChecked ? 'unknown' : arrival ? 'raised' : 'none',
@@ -721,6 +723,7 @@ export function useJourneyState(): JourneyState {
             cashStatus.isError,
             cashStatus.data,
             rewardsV3.data,
+            rewardsV3.isPending,
             rewardsV3On,
             referralInviteTrigger,
             arrival,

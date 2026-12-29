@@ -12,6 +12,8 @@ import { IntlWrapper } from '@/test-utils/intl'
 import type { AskId, JourneyState, LedgerEntry } from '../types'
 
 const mockCapture = jest.fn()
+// the saved friend offer card reads the query cache; these suites render no QueryClientProvider
+jest.mock('../surfaces/zone/savedFriendOffer', () => ({ useSavedFriendOffer: () => ({ saved: null, save: () => {} }) }))
 jest.mock('@/app/actions/users', () => ({ updateUserById: async () => ({}) }))
 jest.mock('../serverAttention', () => ({
     ...jest.requireActual('../serverAttention'),
