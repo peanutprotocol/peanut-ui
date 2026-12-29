@@ -63,6 +63,7 @@ export function ReceiptScreen({
     const printed = print === 'done'
     const slot = useRef<HTMLDivElement>(null)
     const mascot = useRef<HTMLDivElement>(null)
+    const bill = useRef<HTMLDivElement>(null)
     const count = useRef<HTMLElement>(null)
     const sheets = useRef<(HTMLDivElement | null)[]>([])
     const printing = useRef(!printed)
@@ -135,6 +136,14 @@ export function ReceiptScreen({
         }
     }, [printed, receipt, total, locale, onPrinted])
 
+    // On a short phone the card shrinks, so that its lower corner and shadow (16 px) end above the joke.
+    useLayoutEffect(() => {
+        const card = bill.current
+        if (!card) return
+        const room = card.parentElement!.clientHeight - (card.offsetTop - mascot.current!.offsetTop)
+        card.style.scale = String(Math.min(1, (room - 16) / card.offsetHeight))
+    }, [printed, total, locale])
+
     useEffect(() => {
         if (!printed || !printing.current) return
         printing.current = false
@@ -167,7 +176,7 @@ export function ReceiptScreen({
                 </div>
                 <div ref={slot} className={styles.slot} />
                 {printed && (
-                    <div className={styles.bill} style={digits}>
+                    <div ref={bill} className={styles.bill} style={digits}>
                         <div style={card}>
                             {Array.from({ length: bananas }, (_, i) => (
                                 <Decal src="/wrapped/banana.webp" key={i} />

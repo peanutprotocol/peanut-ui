@@ -48,6 +48,17 @@ it('shows the exact number of moves and bananas, however long the receipt is', (
     expect(container.querySelectorAll('img')).toHaveLength(150)
 })
 
+it.each([
+    { room: 400, scale: 1 },
+    { room: 206, scale: 0.76 },
+])('fits a card of 250 px into $room px', ({ room, scale }) => {
+    reduceMotion(true)
+    jest.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(room)
+    jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(250)
+    show(128, 'done')
+    expect(screen.getByText('128').parentElement!.style.scale).toBe(String(scale))
+})
+
 it('skips the print when motion is reduced', () => {
     reduceMotion(true)
     expect(show(46, 'running').onPrinted).toHaveBeenCalledTimes(1)
