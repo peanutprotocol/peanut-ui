@@ -3355,7 +3355,6 @@
         "errorTitle": "Couldn’t load activity",
         "errorDescription": "Check your connection and try again.",
         "empty": "No transactions yet",
-        "loadingMore": "Loading more...",
         "today": "Today",
         "yesterday": "Yesterday"
     },
@@ -5003,9 +5002,6 @@
             "inviteNetwork": "Invite Network",
             "nodes": "{count, plural, one {# node} other {# nodes}}",
             "edges": "{count, plural, one {# edge} other {# edges}}"
-        },
-        "contactsList": {
-            "title": "Contacts"
         },
         "countryList": {
             "searchPlaceholder": "Search country",

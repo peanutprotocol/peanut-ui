@@ -4,10 +4,11 @@ import { useHydrationSnapshot } from '@/utils/native-platform'
 import { type CardPosition } from '@/components/Global/Card/card.utils'
 import { Button } from '@/components/0_Bruddle/Button'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
+import { Skeleton } from '@/components/0_Bruddle/Skeleton'
+import { SkeletonList } from '@/components/0_Bruddle/SkeletonList'
 import CenteredStatusCard from '@/components/Global/EmptyStates/CenteredStatusCard'
 import NoDataEmptyState from '@/components/Global/EmptyStates/NoDataEmptyState'
 import NavHeader from '@/components/Global/NavHeader'
-import Loading from '@/components/Global/Loading'
 import { KycStatusItem } from '@/components/Kyc/KycStatusItem'
 import TransactionCard from '@/components/TransactionDetails/TransactionCard'
 import { mapTransactionDataForDrawer } from '@/components/TransactionDetails/transactionTransformer'
@@ -41,6 +42,8 @@ import { isVerificationActivityEntry, mergeVerificationRows } from '@/features/h
 
 /** The date group of an entry without a time: it has no header, and it sits below every dated group. */
 const NO_TIME_GROUP = 'no-time'
+// rows per date group in the first-load skeleton
+const HISTORY_SKELETON_GROUPS = [2, 3, 3]
 
 /**
  * the oldest timestamp history is known to be loaded through while more pages
@@ -259,7 +262,21 @@ const HistoryPage = () => {
     }, [combinedAndSortedEntries])
 
     if (isLoading && combinedAndSortedEntries.length === 0) {
-        return <Loading variant="mascot" />
+        return (
+            <PageStack>
+                <NavHeader title={t('title')} />
+                <div className="w-full">
+                    {/* date groups as the loaded list draws them: a label 8px above each group, 8px more
+                        above every later group. the real split varies; groups land closer than one block */}
+                    {HISTORY_SKELETON_GROUPS.map((count, index) => (
+                        <React.Fragment key={index}>
+                            <Skeleton className={twMerge('mb-2 h-4 w-20', index > 0 && 'mt-2')} />
+                            <SkeletonList count={count} body trailing />
+                        </React.Fragment>
+                    ))}
+                </div>
+            </PageStack>
+        )
     }
 
     if (isError) {
@@ -374,7 +391,7 @@ const HistoryPage = () => {
                 })}
 
                 <div ref={loaderRef} className="w-full py-4">
-                    {isFetchingNextPage && <div className="w-full text-center">{t('loadingMore')}</div>}
+                    {isFetchingNextPage && <SkeletonList count={2} body trailing />}
                 </div>
             </div>
         </PageStack>

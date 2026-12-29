@@ -7,7 +7,6 @@ import { Card } from '@/components/0_Bruddle/Card'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
 import { Section } from '@/components/0_Bruddle/Section'
-import Loading from '@/components/Global/Loading'
 import { Icon } from '@/components/Global/Icons/Icon'
 import NavHeader from '@/components/Global/NavHeader'
 import { NAV_CIRCLE_BUTTON_CLASSES } from '@/components/Global/NavHeader/navHeader.consts'
@@ -24,6 +23,7 @@ import { REWARDS_NAV_TITLE_CLASSES } from './RewardsInfoButton'
 import { CircleNewest } from './CircleNewest'
 import { FriendSheet } from './FriendSheet'
 import { InvitedFriendsList } from './InvitedFriendsList'
+import { RewardsFriendsSkeleton } from './RewardsFriendsSkeleton'
 import { RewardsLoadFailed } from './RewardsLoadFailed'
 import {
     earnedFromFriendsUsd,
@@ -55,8 +55,16 @@ export function RewardsFriendsScreen() {
     const { data, isPending, isError } = query
 
     if (isError || noUser) return <RewardsLoadFailed title={t('peopleInvited')} onPrev={onBack} onRetry={retry} />
-    if (isPending) return <Loading variant="mascot" />
     const showMoney = rewardsShowMoney(isIOSNative, REFERRAL_V3_IOS_SHOWS_MONEY)
+    if (isPending)
+        return (
+            <RewardsFriendsSkeleton
+                title={t('peopleInvited')}
+                inviteLabel={t('inviteFriends')}
+                showMoney={showMoney}
+                onPrev={onBack}
+            />
+        )
     // no next step on a friend until money is on for this user, like a stopped offer
     const offerStopped = rewardsOfferStopped(data.offerStopped, REFERRAL_V3_OFFER_STOPPED) || !offerLive
     const hasFriends = data.friends.length > 0

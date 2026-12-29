@@ -4,11 +4,10 @@ import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { Toggle } from '@/components/0_Bruddle/Toggle'
 import { firstPayableCorridor } from '@/features/deposit-accounts/rails'
 import { canShare } from '@/features/deposit-accounts/resolveScreen'
-import { SKELETON_PULSE } from '@/features/deposit-accounts/skeleton'
+import { Skeleton } from '@/components/0_Bruddle/Skeleton'
 import { useDepositAccountCopy } from '@/features/deposit-accounts/useDepositAccountCopy'
 import { useDepositAccounts } from '@/features/deposit-accounts/useDepositAccounts'
 import { useTranslations } from 'next-intl'
-import { twMerge } from '@/utils/tw'
 
 /**
  * Let the payer settle this request straight into the requester's bank
@@ -90,8 +89,8 @@ function BankInstructionsToggleSkeleton() {
             position="solo"
             className="w-full"
             data-testid="bank-instructions-toggle-skeleton"
-            title={<div className={twMerge(SKELETON_PULSE, 'h-5 w-48')} />}
-            trailing={<div className={twMerge(SKELETON_PULSE, 'h-6 w-11 rounded-full')} />}
+            title={<Skeleton className="h-5 w-48" />}
+            trailing={<Skeleton className="h-6 w-11 rounded-full" />}
         />
     )
 }
