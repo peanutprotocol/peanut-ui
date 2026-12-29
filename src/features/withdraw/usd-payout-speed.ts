@@ -23,6 +23,8 @@ export interface UsdPayoutSpeedOption {
     bankReceivesUsd?: string
     /** The least this speed can send: the fee plus the provider's minimum. */
     minimumUsd: string
+    /** The payout fee is part of `feeUsd`: more than the wire's own fee, which predates it. */
+    hasPayoutFee: boolean
     block: UsdPayoutSpeedBlock | null
 }
 
@@ -30,6 +32,8 @@ export interface UsdRailFees {
     minimumAfterFeeUsd: string
     rails: { rail: string; feeUsd: string; bankReceivesUsd?: string }[]
     schedule?: UsdPayoutSchedule
+    /** One fee here comes from a refused create, which answers with the total alone. */
+    isFromRefusal?: boolean
 }
 
 /** The payout fee: `flatUsd` plus `bps` on what is above the free part of the month. */
@@ -109,7 +113,20 @@ export function usdPayoutSpeedOptions({
                 : Number(knownFeeUsd) > 0 && !(amountUsd >= minimum)
                   ? 'belowMinimum'
                   : null
-        return [{ speed, feeUsd, bankReceivesUsd: listed?.bankReceivesUsd, minimumUsd: minimum.toFixed(2), block }]
+        // a wire has a fee of its own; until the table is read again, a refused quote says that the fee changed
+        const hasPayoutFee =
+            Number(knownFeeUsd) > 0 &&
+            (speed !== 'wire' || !!fees?.isFromRefusal || payoutFeeCents(cents(amountUsd), fees?.schedule) > 0)
+        return [
+            {
+                speed,
+                feeUsd,
+                bankReceivesUsd: listed?.bankReceivesUsd,
+                minimumUsd: minimum.toFixed(2),
+                hasPayoutFee,
+                block,
+            },
+        ]
     })
 }
 

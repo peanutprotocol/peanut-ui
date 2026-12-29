@@ -908,14 +908,13 @@
             },
             "checkout": {
                 "payFailed": "El pago falló. Intentá de nuevo.",
-                "terminalFailed": "El pago falló. Contactá a soporte.",
-                "processingTitle": "Procesando el pago",
-                "processingBody": "Confirmando tu pago."
+                "terminalFailed": "El pago falló. Contactá a soporte."
             },
             "choice": {
-                "title": "Elegí cómo desbloquear",
-                "depositBody": "Sigue siendo tuyo. Podés gastarlo o enviarlo cuando quieras.",
-                "reviewBody": "Contactá a soporte o agregá dinero."
+                "title": "Elegí cómo empezar",
+                "depositBody": "Sigue siendo tuyo. Gastalo o envialo cuando quieras.",
+                "sub": "Luego verificás tu identidad (3 min).",
+                "depositTitle": "Agregá {amount} para empezar"
             }
         },
         "iosCopy": {
@@ -1492,7 +1491,7 @@
         },
         "bank": {
             "acceptUpdatedTerms": "Al confirmar, aceptás nuestros <terms>términos actualizados</terms>.",
-            "feeChanged": "La comisión ahora es {fee}. Revisá el monto y confirmá de nuevo.",
+            "feeChanged": "La comisión ahora es {fee}. Revisá y confirmá de nuevo.",
             "referenceTooShort": "Mínimo {min} caracteres, o dejala vacía.",
             "confirmPending": "Tu transferencia se está procesando. Los fondos se enviaron on-chain correctamente: la confirmación puede tardar unos minutos. Si no ves el retiro en tu actividad dentro de 30 minutos, contactá a soporte."
         },

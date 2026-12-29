@@ -88,6 +88,8 @@ interface WithdrawBankReviewViewProps {
         feeUsd: string | null
         receivedUsd: string | null
         isFeeLoading: boolean
+        /** the fee the updated terms introduce is charged, not the wire's own fee alone */
+        hasPayoutFee: boolean
         monthlyAllowance: UsdMonthlyAllowance | null
     } | null
     /** A short balance adds the gap here (TASK-25467); the drawer and the "on its way" note come with it. */
@@ -237,7 +239,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     ) : (
                         <>
                             <DataRow label={t('bank.accountNumber')} value={bankAccount?.identifier} />
-                            <DataRow label={t('bank.routingNumber')} value={getBicAndRoutingNumber()} />
+                            <DataRow wrapLabel label={t('bank.routingNumber')} value={getBicAndRoutingNumber()} />
                         </>
                     )}
                 </DataRowGroup>
@@ -342,7 +344,9 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 </Field>
             )}
 
-            {Number(usdSpeed?.feeUsd) > 0 && <UpdatedTermsLine />}
+            {/* above the button: under it, the bottom bar covers the news that a second tap would accept */}
+            {error.showError && isFeeChange && <Callout priority="info">{error.errorMessage}</Callout>}
+            {usdSpeed?.hasPayoutFee && <UpdatedTermsLine />}
             {onRetryQuote && <RateUnavailable onRetry={onRetryQuote} />}
             {error.showError && onAddBankAccountAgain ? (
                 <Button shadowSize="4" className="w-full" onClick={onAddBankAccountAgain}>
@@ -389,8 +393,8 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     </Button>
                 </WithdrawAddMoneyActions>
             )}
-            {error.showError && (
-                <Callout priority={isFeeChange ? 'info' : 'error'}>
+            {error.showError && !isFeeChange && (
+                <Callout priority="error">
                     <CooldownErrorText message={error.errorMessage} />
                 </Callout>
             )}

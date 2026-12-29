@@ -937,6 +937,7 @@ export function useBridgeOfframpFlow() {
                   },
                   feeUsd: speedFeeUsd,
                   isFeeLoading: !isSpeedReady,
+                  hasPayoutFee: !!speedOption?.hasPayoutFee,
                   // read after the held fee, so the two can disagree
                   monthlyAllowance: speedOption === heldOption ? null : monthlyAllowance,
                   receivedUsd:

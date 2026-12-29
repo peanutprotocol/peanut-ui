@@ -10,7 +10,13 @@ import { useOptionalAuth } from '@/context/authContext'
 import { useModalsContext } from '@/context/ModalsContext'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { StepTimeline, type StepTimelineRow } from '@/features/paperwork-verification/components/StepTimeline'
-import { formatGateUsd, gatePaymentLeft, gateUsdLeft, kycGateMode } from '@/features/paperwork-verification/kycGate'
+import {
+    formatGateUsd,
+    gatePaymentLeft,
+    gateUsdLeft,
+    kycGateMode,
+    offersPayment,
+} from '@/features/paperwork-verification/kycGate'
 import { paperworkVerificationRestartPath } from '@/features/paperwork-verification/paperworkVerificationEntry'
 import { useIdentityCheckStart } from '@/features/paperwork-verification/useIdentityCheckStart'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
@@ -112,7 +118,7 @@ export function VerificationIdCheck() {
                     gated && gate
                         ? {
                               key: 'kyc-gate',
-                              label: gate.choice
+                              label: offersPayment(gate.choice)
                                   ? tRoot('home.gettingStarted.verifyIdentityUnlockFirst')
                                   : kycGateMode(gate) === 'payment'
                                     ? tRoot('kyc.paperworkVerification.steps.payGateFee', {

@@ -115,6 +115,15 @@ describe('ConfirmBankClaimView — a claim that costs a fee (TASK-26216)', () =>
         expect(screen.getByRole('link', { name: 'updated terms' })).toBeInTheDocument()
     })
 
+    it('a changed fee is read above the button, and confirmed with it, not with Retry', () => {
+        const fee = { feeUsd: '0.30', bankReceivesUsd: '99.70' }
+        renderConfirm(account, { fee, error: 'The fee is now $0.30.', isFeeChange: true })
+        expect(screen.queryByRole('button', { name: /retry/i })).toBeNull()
+        const button = screen.getByRole('button', { name: 'Receive now' })
+        const news = screen.getByText('The fee is now $0.30.')
+        expect(news.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
     it('says nothing about terms for a free claim', () => {
         renderConfirm(account, { fee: { feeUsd: '0.00', bankReceivesUsd: '100.00' } })
         expect(screen.queryByText(/updated terms/)).toBeNull()

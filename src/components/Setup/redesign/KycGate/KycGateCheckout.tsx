@@ -10,7 +10,7 @@ import Card from '@/components/Global/Card'
 import NavHeader from '@/components/Global/NavHeader'
 import RhinoDepositView from '@/components/AddMoney/views/RhinoDeposit.view'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
-import { formatGateUsd, type KycGate } from '@/features/paperwork-verification/kycGate'
+import { formatGateUsd, gatePaymentLeft, type KycGate } from '@/features/paperwork-verification/kycGate'
 import { PayFromBalance } from '@/features/payments/shared/components/PayFromBalance'
 import { useBalanceChargePayment } from '@/features/payments/shared/hooks/useBalanceChargePayment'
 import { useWallet } from '@/hooks/wallet/useWallet'
@@ -76,6 +76,7 @@ export function KycGateCheckout({
         scope: 'kyc-gate',
         chargeId,
         requiredUsd: gate.requiredUsd,
+        leftUsd: gatePaymentLeft(gate),
         apiStatus: gate.paymentStatus,
         apiPaidUsd: gate.paidUsd,
         externalInFlight: rhinoInFlight,
@@ -92,7 +93,8 @@ export function KycGateCheckout({
     const amount = formatGateUsd(remainingUsd > 0 ? remainingUsd : progress.obligationUsd)
     // Keep Rhino depositAddressData active while rhinoInFlight so useCryptoDepositPolling stays alive and
     // observes failed/refunded or completed states (gate only initial provisioning on fresh charge eligibility).
-    const canShowRhinoAddress = hasFreshCharge && !isTerminalUnpayable && !isWaitingForUnlock && remainingUsd > 0
+    const canShowRhinoAddress =
+        hasFreshCharge && !progress.isTerminalUnpayable && !isWaitingForUnlock && remainingUsd > 0
 
     const {
         data: depositAddressData,
@@ -250,15 +252,8 @@ export function KycGateCheckout({
         ) : null
 
     return (
-        // px-4 pt-4 restores edge inset stripped on /verify; pb-24 leaves room for the fixed confirming bar
-        <div
-            className={
-                isSettling
-                    ? 'flex min-h-[inherit] flex-col px-4 pt-4 pb-24'
-                    : 'flex min-h-[inherit] flex-col px-4 pt-4 pb-6'
-            }
-            data-testid="kyc-gate-checkout"
-        >
+        // px-4 pt-4 restores edge inset stripped on /verify
+        <div className="flex min-h-[inherit] flex-col px-4 pt-4 pb-6" data-testid="kyc-gate-checkout">
             {isAddressError && !isSettling && (
                 <div className="pb-4">
                     <Callout priority="error">
@@ -280,7 +275,7 @@ export function KycGateCheckout({
                 isDepositAddressDataLoading={isDepositAddressLoading || !hasFreshCharge}
                 isConfirming={rhinoConfirming}
                 processingTitle={t('processingTitle')}
-                processingDescription={t('processingBody')}
+                processingDescription=""
                 hideDepositLimits
                 topSlot={leadingBalanceCard}
                 shortDeposit={shortDeposit}
@@ -298,16 +293,11 @@ export function KycGateCheckout({
                 identifier={t('payee')}
                 payeeTitle={t('payee')}
             />
+            {/* the processing screen shows it; this only says it to a screen reader */}
             {isSettling && (
-                <div
-                    className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-xl flex-col gap-2 border-t border-border-default bg-background-page px-4 pt-4 pb-4"
-                    style={{ paddingBottom: 'calc(var(--safe-bottom) + 1rem)' }}
-                    data-testid="kyc-gate-confirming"
-                >
-                    <Button variant="primary" className="w-full" loading disabled data-testid="kyc-gate-pay-balance">
-                        {t('confirming')}
-                    </Button>
-                </div>
+                <span role="status" className="sr-only" data-testid="kyc-gate-confirming">
+                    {t('confirming')}
+                </span>
             )}
         </div>
     )

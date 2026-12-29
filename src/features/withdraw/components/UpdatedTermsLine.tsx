@@ -5,8 +5,9 @@ import { legalPolicyForSlug } from '@/constants/legal-policies'
 import { useTranslations } from 'next-intl'
 
 /**
- * Shown above the confirm button of a payout that costs a fee: the terms say
- * that an existing user accepts the fee by confirming (TASK-26216).
+ * Shown above the confirm button of a payout that costs the payout fee: the
+ * terms say that an existing user accepts it by confirming (TASK-26216). Not for
+ * a wire's own fee alone, which is older than these terms.
  */
 export function UpdatedTermsLine() {
     const t = useTranslations('withdraw.bank')

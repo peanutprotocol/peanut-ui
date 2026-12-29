@@ -29,6 +29,8 @@ interface ConfirmBankClaimViewProps {
     onAddBankAccountAgain?: () => void
     isProcessing?: boolean
     error?: string | null
+    /** The error is news of a changed fee: confirmed with the same button, not retried. */
+    isFeeChange?: boolean
     bankDetails: IBankAccountDetails
     fullName: string
     claimLinkData: ClaimLinkData
@@ -43,6 +45,7 @@ export function ConfirmBankClaimView({
     onAddBankAccountAgain,
     isProcessing,
     error,
+    isFeeChange,
     bankDetails,
     fullName,
     claimLinkData,
@@ -129,6 +132,9 @@ export function ConfirmBankClaimView({
                 </Card>
 
                 <div className="space-y-4">
+                    {/* above the button, to be read before a second tap accepts the new fee */}
+                    {error && isFeeChange && <Callout priority="info">{error}</Callout>}
+                    {/* a claim goes out by standard ACH, so any fee on it is the payout fee */}
                     {paidFee && <UpdatedTermsLine />}
                     {error && onOtherMethod ? (
                         <Button variant="primary" shadowSize="4" onClick={onOtherMethod} className="w-full">
@@ -138,7 +144,7 @@ export function ConfirmBankClaimView({
                         <Button variant="primary" shadowSize="4" onClick={onAddBankAccountAgain} className="w-full">
                             {tWithdraw('withdrawToBank')}
                         </Button>
-                    ) : error ? (
+                    ) : error && !isFeeChange ? (
                         <Button
                             variant="primary"
                             shadowSize="4"
@@ -164,7 +170,7 @@ export function ConfirmBankClaimView({
                         </Button>
                     )}
 
-                    {error && <Callout priority="error">{error}</Callout>}
+                    {error && !isFeeChange && <Callout priority="error">{error}</Callout>}
                 </div>
             </PageStack.Center>
         </PageStack>

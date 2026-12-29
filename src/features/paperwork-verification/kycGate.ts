@@ -45,6 +45,10 @@ export interface KycGateChoice {
     deposit: { requiredUsd: number; depositedUsd: number }
 }
 
+/** Whether the payment is one of the options. In review, or not offered, only the deposit opens the ID check. */
+export const offersPayment = (choice: KycGateChoice | undefined): boolean =>
+    !!choice?.payment && choice.payment.status !== 'review'
+
 export const kycGateMode = (gate: KycGate): KycGateMode => gate.mode ?? 'deposit'
 
 /** "$10", "$2.50": the app's one rounding rule (design.md, amounts). */

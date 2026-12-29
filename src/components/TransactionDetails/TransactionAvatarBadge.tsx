@@ -8,6 +8,8 @@ import { type RefundedPayment, type TransactionType } from '@/components/Transac
 import type { Person } from '@/lib/person/person.types'
 import { AVATAR_TEXT_DARK, AVATAR_WALLET_BG, getColorForUsername } from '@/utils/color.utils'
 import { getFlagUrl } from '@/constants/countryCurrencyMapping'
+import { LOGO } from '@/assets/brand'
+import Image from 'next/image'
 import React from 'react'
 import { isAddress } from 'viem'
 
@@ -61,6 +63,8 @@ interface TransactionAvatarBadgeProps {
      * initials and is not an address, so nothing else here would catch it.
      */
     isPeer?: boolean
+    /** Peanut itself is the other side (the account unlock payment and its refund). */
+    isPeanut?: boolean
     /**
      * The row's transaction status. On link rows it picks the bubble
      * (LINK_STATE_BUBBLES), and on a plain money-in refund the colour. Omit and
@@ -83,8 +87,15 @@ const TransactionAvatarBadge: React.FC<TransactionAvatarBadgeProps> = ({
     countryCode,
     person,
     isPeer,
+    isPeanut,
     status,
 }) => {
+    if (isPeanut) {
+        // the whole mark, with room around it, on the pink that is Peanut's own
+        const mark = <Image src={LOGO} alt="Peanut" className="h-2/3 w-auto" />
+        return <IconBubble icon={mark} size={size} color="brand" />
+    }
+
     let displayInitials: string | undefined = initials
     let displayLogoUrl: string | undefined = undefined
     let calculatedBgColor = AVATAR_WALLET_BG

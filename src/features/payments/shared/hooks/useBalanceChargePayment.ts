@@ -59,6 +59,7 @@ export function useBalanceChargePayment({
     scope,
     chargeId,
     requiredUsd,
+    leftUsd = requiredUsd,
     apiStatus,
     apiPaidUsd = 0,
     externalInFlight = false,
@@ -72,8 +73,10 @@ export function useBalanceChargePayment({
     /** what the charge pays for: names the stored hold and the pending send */
     scope: string
     chargeId: string
-    /** the price, until the charge is read */
+    /** the price */
     requiredUsd: number
+    /** what the caller's own API answer says is left of it, until the charge is read */
+    leftUsd?: number
     /** the payment as the caller's own API answer has it; it can know of money before the charge does */
     apiStatus?: TransactionIntentStatus
     apiPaidUsd?: number
@@ -125,10 +128,13 @@ export function useBalanceChargePayment({
 
     const hasFreshCharge = chargeUpdatedAt >= mountStartedAt.current && !isChargeError && !!charge
     const freshCharge = hasFreshCharge ? charge : undefined
-    const progress = chargeProgress(freshCharge, requiredUsd)
+    // until the charge is read, only what is left: never the full price after a part of it arrived
+    const progress = chargeProgress(freshCharge, freshCharge ? requiredUsd : leftUsd)
 
+    // While the API says money is on its way, a closed charge is not an answer yet: wait for the one that is.
     const isTerminalUnpayable =
-        progress.isTerminalUnpayable || (!hasFreshCharge && (apiStatus === 'CANCELLED' || apiStatus === 'FAILED'))
+        (progress.isTerminalUnpayable && apiStatus !== 'PROCESSING') ||
+        (!hasFreshCharge && (apiStatus === 'CANCELLED' || apiStatus === 'FAILED'))
 
     // Release a hold on a short-settled charge ONLY once the fresh charge's settledUsd rises past paidUsdAtSend.
     const holdSupersededByNewShort =

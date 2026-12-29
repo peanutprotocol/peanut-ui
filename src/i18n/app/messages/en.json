@@ -1107,7 +1107,7 @@
                 "eurSepaOut": "EUR · SEPA (out)"
             },
             "notes": {
-                "bankTransfers": "USD wire ({wireFee}) and Pix for residents of Brazil ({pixFee}) are provider fees.",
+                "bankTransfers": "USD wire ({wireFee}) and Pix for residents of Brazil ({pixFee}) are provider fees. When a transfer changes currency, the cost is already in the rate.",
                 "usdFreeMonthly": "USD withdrawals: no {percent} fee on the first {free} a month.",
                 "cardVisa": "Visa may apply its own exchange rate and network fees on cross-currency or international payments.",
                 "cryptoNetworks": "{networks} and more. Other tokens convert at market rate."
@@ -1602,22 +1602,24 @@
                 "retry": "Try again",
                 "payFailed": "Payment failed. Try again.",
                 "terminalFailed": "Payment failed. Contact support.",
-                "sendAtLeast": "Exactly {amount} must arrive after fees, not more.",
-                "processingTitle": "Processing payment",
-                "processingBody": "Confirming your payment."
+                "sendAtLeast": "Exactly {amount} must arrive after fees.",
+                "processingTitle": "Confirming payment"
             },
             "notNow": "Not now",
             "choice": {
-                "title": "Choose how to unlock",
-                "sub": "Either one opens the ID check.",
+                "title": "Choose how to start",
+                "sub": "Then a 3-minute ID check.",
                 "pay": "Pay {amount}",
                 "payMore": "Pay {amount} more",
-                "payBody": "One-time payment to Peanut, not added to your balance. Refundable if we refuse what you asked for at sign-up.",
+                "payBody": "One time. Refunded if we can’t give you what you signed up for.",
                 "deposit": "Add {amount}",
                 "depositMore": "Add {amount} more",
-                "depositBody": "Stays yours. Spend or send it any time.",
+                "depositBody": "It stays yours. Spend or send it any time.",
                 "reviewTitle": "Payment under review",
-                "reviewBody": "Contact support, or add money instead."
+                "reviewBody": "Contact support",
+                "arrived": "{amount} arrived.",
+                "depositArrived": "{amount} arrived. It stays yours.",
+                "depositTitle": "Add {amount} to start"
             }
         },
         "iosCopy": {
@@ -2852,13 +2854,13 @@
             "speedSameDayTitle": "Same day",
             "speedSameDayTitleFee": "Same day ({fee})",
             "speedAchBody": "1–3 business days",
-            "speedSameDayHelper": "Usually the same business day, otherwise the next",
+            "speedSameDayHelper": "Same or next business day",
             "speedWireBody": "Within hours on a business day",
             "speedFree": "Free",
             "speedWireBelowMinimum": "Wire needs at least {amount}.",
             "speedSameDayBelowMinimum": "Same day needs at least {amount}.",
             "acceptUpdatedTerms": "By confirming, you accept our <terms>updated terms</terms>.",
-            "feeChanged": "The fee is now {fee}. Check the amount and confirm again.",
+            "feeChanged": "The fee is now {fee}. Check and confirm again.",
             "freeMonthly": "No {percent} fee on your first {free} a month. {left} left.",
             "freeMonthlyUsed": "You have used this month's free {free}. The fee is {percent}.",
             "speedAccountCannotTake": "This account cannot receive a wire",

@@ -1107,7 +1107,7 @@
                 "eurSepaOut": "EUR · SEPA (saliente)"
             },
             "notes": {
-                "bankTransfers": "Wire en USD ({wireFee}) y Pix para residentes en Brasil ({pixFee}) son comisiones del proveedor.",
+                "bankTransfers": "Wire en USD ({wireFee}) y Pix para residentes en Brasil ({pixFee}) son comisiones del proveedor. Cuando una transferencia cambia de moneda, el costo ya está en el tipo de cambio.",
                 "usdFreeMonthly": "Retiros en USD: sin comisión del {percent} en los primeros {free} al mes.",
                 "cardVisa": "Visa puede aplicar su tipo de cambio y comisiones de red en pagos internacionales o en otras monedas.",
                 "cryptoNetworks": "{networks} y más. Otros tokens se convierten al tipo de cambio de mercado."
@@ -1602,22 +1602,24 @@
                 "retry": "Intentar de nuevo",
                 "payFailed": "El pago falló. Intenta de nuevo.",
                 "terminalFailed": "El pago falló. Contacta a soporte.",
-                "sendAtLeast": "Deben llegar exactamente {amount} después de las comisiones, no más.",
-                "processingTitle": "Procesando el pago",
-                "processingBody": "Confirmando tu pago."
+                "sendAtLeast": "Deben llegar exactamente {amount} después de las comisiones.",
+                "processingTitle": "Confirmando pago"
             },
             "notNow": "Ahora no",
             "choice": {
-                "title": "Elige cómo desbloquear",
-                "sub": "Cualquiera de las dos abre la verificación de identidad.",
+                "title": "Elige cómo empezar",
+                "sub": "Luego verificas tu identidad (3 min).",
                 "pay": "Pagar {amount}",
                 "payMore": "Pagar {amount} más",
-                "payBody": "Pago único a Peanut; no se suma a tu saldo. Reembolsable si rechazamos lo que pediste al registrarte.",
+                "payBody": "Una sola vez. Te lo devolvemos si no podemos darte lo que pediste al registrarte.",
                 "deposit": "Agregar {amount}",
                 "depositMore": "Agregar {amount} más",
-                "depositBody": "Sigue siendo tuyo. Puedes gastarlo o enviarlo cuando quieras.",
+                "depositBody": "Sigue siendo tuyo. Gástalo o envíalo cuando quieras.",
                 "reviewTitle": "Pago en revisión",
-                "reviewBody": "Contacta a soporte o agrega dinero."
+                "reviewBody": "Contactar soporte",
+                "arrived": "Ya llegaron {amount}.",
+                "depositArrived": "Ya llegaron {amount}. Siguen siendo tuyos.",
+                "depositTitle": "Agrega {amount} para empezar"
             }
         },
         "iosCopy": {
@@ -2852,13 +2854,13 @@
             "speedSameDayTitle": "Mismo día",
             "speedSameDayTitleFee": "Mismo día ({fee})",
             "speedAchBody": "1 a 3 días hábiles",
-            "speedSameDayHelper": "Normalmente el mismo día hábil; si no, el siguiente",
+            "speedSameDayHelper": "El mismo día hábil o el siguiente",
             "speedWireBody": "En pocas horas, en un día hábil",
             "speedFree": "Gratis",
             "speedWireBelowMinimum": "El mínimo para wire es {amount}.",
             "speedSameDayBelowMinimum": "El mínimo para el mismo día es {amount}.",
             "acceptUpdatedTerms": "Al confirmar, aceptas nuestros <terms>términos actualizados</terms>.",
-            "feeChanged": "La comisión ahora es {fee}. Revisa el monto y confirma de nuevo.",
+            "feeChanged": "La comisión ahora es {fee}. Revisa y confirma de nuevo.",
             "freeMonthly": "Sin comisión del {percent} en tus primeros {free} al mes. Te quedan {left}.",
             "freeMonthlyUsed": "Ya usaste los {free} gratis de este mes. La comisión es del {percent}.",
             "speedAccountCannotTake": "Esta cuenta no puede recibir wire",

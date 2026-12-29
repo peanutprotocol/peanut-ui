@@ -60,13 +60,15 @@ const CASES: Record<string, { about: string; gate: KycGate; balance: string }> =
     },
 }
 
+const ME = (BASE.responses?.['GET /users/me'] ?? {}) as Record<string, unknown>
+
 /** Rows as GET /users/history sends them: the API names the company account "Peanut", whoever holds it. */
 const PEANUT = { identifier: 'Peanut', username: 'Peanut', type: 'SYSTEM', isUser: false }
 const DEMO_USER = { identifier: 'demo', type: 'peanut-wallet', isUser: true, username: 'demo' }
 const companyEntry = (charge: 'unlock' | 'bank_account', title: string, refund: boolean) => ({
     uuid: `fixture-${charge}${refund ? '-refund' : ''}`,
     type: 'TRANSACTION_INTENT',
-    timestamp: new Date(refund ? '2026-12-21T12:00:00.000Z' : '2026-12-20T12:00:00.000Z'),
+    timestamp: new Date(refund ? '2026-12-21T15:00:00.000Z' : '2026-12-21T12:00:00.000Z'),
     amount: '10',
     chainId: '42161',
     tokenSymbol: 'USDC',
@@ -115,6 +117,8 @@ export const KYC_GATE_FIXTURES: Record<string, Fixture> = {
                 ],
                 hasMore: false,
             },
+            // the two rows alone
+            'GET /users/me': { ...ME, user: { ...(ME.user as object), badges: [] } },
         },
     },
     'activity-bank-account': {
@@ -130,6 +134,8 @@ export const KYC_GATE_FIXTURES: Record<string, Fixture> = {
                 ],
                 hasMore: false,
             },
+            // the two rows alone
+            'GET /users/me': { ...ME, user: { ...(ME.user as object), badges: [] } },
         },
     },
     ...Object.fromEntries(

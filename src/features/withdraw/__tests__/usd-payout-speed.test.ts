@@ -18,9 +18,9 @@ describe('usdPayoutSpeedOptions — the fee comes from the backend table, never 
     it('offers standard ACH (the default), same-day ACH and a wire at the table fee, in that order', () => {
         expect(DEFAULT_USD_PAYOUT_SPEED).toBe('ach')
         expect(usdPayoutSpeedOptions({ fees: FEES, amountUsd: 100 })).toEqual([
-            { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', block: null },
-            { speed: 'ach_same_day', feeUsd: '0.00', minimumUsd: '1.00', block: null },
-            { speed: 'wire', feeUsd: '20.00', minimumUsd: '21.00', block: null },
+            { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: false, block: null },
+            { speed: 'ach_same_day', feeUsd: '0.00', minimumUsd: '1.00', hasPayoutFee: false, block: null },
+            { speed: 'wire', feeUsd: '20.00', minimumUsd: '21.00', hasPayoutFee: false, block: null },
         ])
     })
 
@@ -76,6 +76,7 @@ describe('usdPayoutSpeedOptions — the fee comes from the backend table, never 
             feeUsd: '1.01',
             bankReceivesUsd: '0.49',
             minimumUsd: '2.01',
+            hasPayoutFee: true,
             block: 'belowMinimum',
         })
         expect(options[1].block).toBe('belowMinimum')
@@ -102,6 +103,28 @@ describe('usdPayoutSpeedOptions — the fee comes from the backend table, never 
         expect(at(10, '20.00', '1000.00').minimumUsd).toBe('21.00')
         // only part of it is free
         expect(at(10, '20.00', '15.00').minimumUsd).toBe('21.03')
+    })
+
+    it("tells the payout fee apart from the wire's own fee", () => {
+        const schedule = { active: true, bps: 30, flatUsd: '0.00', freeRemainingUsd: '0.00' }
+        const table = (fees: string[], more = {}) => ({
+            minimumAfterFeeUsd: '1.00',
+            rails: ['ach', 'ach_same_day', 'wire'].map((rail, i) => ({ rail, feeUsd: fees[i] })),
+            ...more,
+        })
+        const charged = (fees: ReturnType<typeof table>) =>
+            usdPayoutSpeedOptions({ fees, amountUsd: 100 }).map(({ hasPayoutFee }) => hasPayoutFee)
+
+        expect(charged(table(['0.00', '0.00', '20.00']))).toEqual([false, false, false])
+        // announced and not started
+        const announced = { schedule: { ...schedule, active: false } }
+        expect(charged(table(['0.00', '0.00', '20.00'], announced))).toEqual([false, false, false])
+        expect(charged(table(['0.30', '5.30', '20.30'], { schedule }))).toEqual([true, true, true])
+        // a same-day fee with no percentage
+        const noPercent = { schedule: { ...schedule, bps: 0 } }
+        expect(charged(table(['0.00', '5.00', '20.00'], noPercent))).toEqual([false, true, false])
+        // the backend refused the wire's old fee, and the table is not read again yet
+        expect(charged(table(['0.00', '0.00', '20.30'], { isFromRefusal: true }))).toEqual([false, false, true])
     })
 
     it('states the same-day minimum of the API: $6.02 at 0.30% and $5', () => {
@@ -147,7 +170,7 @@ describe('usdPayoutSpeedOptions — the fee comes from the backend table, never 
 
     it('with no fee table (an older backend, a failed read) offers standard ACH alone, at an unknown fee', () => {
         expect(usdPayoutSpeedOptions({ fees: null, amountUsd: 100 })).toEqual([
-            { speed: 'ach', feeUsd: null, minimumUsd: '1.00', block: null },
+            { speed: 'ach', feeUsd: null, minimumUsd: '1.00', hasPayoutFee: false, block: null },
         ])
     })
 })

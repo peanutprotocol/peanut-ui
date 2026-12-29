@@ -91,8 +91,9 @@ export function useUsdPayoutSpeeds({
         (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => {
             const queryKey = [USD_PAYOUT_RAIL_FEES_QUERY, amount]
             // no `schedule`: the free part it states is out of date, so the review says nothing until the re-read
-            queryClient.setQueryData<UsdPayoutRailFees>(queryKey, (table) => ({
+            queryClient.setQueryData<UsdPayoutRailFees & { isFromRefusal?: true }>(queryKey, (table) => ({
                 currency: 'USD',
+                isFromRefusal: true,
                 minimumAfterFeeUsd: table?.minimumAfterFeeUsd ?? '1.00',
                 rails: [...(table?.rails.filter(({ rail }) => rail !== speed) ?? []), { rail: speed, ...fresh }],
             }))

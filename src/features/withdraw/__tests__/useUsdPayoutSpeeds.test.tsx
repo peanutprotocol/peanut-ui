@@ -143,6 +143,21 @@ describe('useUsdPayoutSpeeds', () => {
         expect(view.result.current.monthlyAllowance).toBeNull()
     })
 
+    it('a refused wire is a payout fee at once, until the next read says otherwise', async () => {
+        const view = render()
+        await waitFor(() => expect(view.result.current.isReady).toBe(true))
+        const wire = () => view.result.current.options.find(({ speed }) => speed === 'wire')
+        expect(wire()).toMatchObject({ feeUsd: '20.00', hasPayoutFee: false })
+
+        let answer: (value: unknown) => void = () => {}
+        mockGetFees.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+        act(() => view.result.current.applyFreshFee('wire', { feeUsd: '20.30', bankReceivesUsd: '79.70' }))
+        await waitFor(() => expect(wire()).toMatchObject({ feeUsd: '20.30', hasPayoutFee: true }))
+
+        await act(async () => answer({ data: FEES }))
+        await waitFor(() => expect(wire()).toMatchObject({ feeUsd: '20.00', hasPayoutFee: false }))
+    })
+
     it('after a failed fee read, the fee the backend answered with still shows', async () => {
         mockGetFees.mockResolvedValue({ error: 'down' })
         const view = render()

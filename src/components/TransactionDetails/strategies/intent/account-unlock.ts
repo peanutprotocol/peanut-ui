@@ -26,8 +26,6 @@ export const accountUnlock = (entry: HistoryEntry): TransactionStrategyOutput =>
     return {
         ...out,
         nameKey,
-        // beside the title on the receipt and in the PDF; the Activity row leads with Peanut's logo
-        nameDetail: out.nameForDetails,
         isPeerActuallyUser: false,
         peer: null,
     }

@@ -52,6 +52,8 @@ interface TransactionDetailsHeaderCardProps {
     transactionType?: TransactionType
     refundOf?: RefundedPayment
     avatarUrl?: string
+    /** Peanut itself is the other side: its mark leads. */
+    isPeanut?: boolean
     /** Rain-enriched merchant brand logo for a card spend. Shown when there is
      *  no `avatarUrl`; the generic card badge is the fallback. */
     merchantLogo?: string | null
@@ -99,7 +101,7 @@ const getTitle = (
     // them into direction wording produced compounds like "Sending to Send
     // didn't complete" and "Received from Refund from Starbucks".
     if (nameKey && SELF_DESCRIBING_NAME_KEYS.has(nameKey)) {
-        return nameDetail ? `${userName} · ${nameDetail}` : userName
+        return userName
     }
 
     // Link transactions short-circuit; userName is already a self-describing
@@ -254,6 +256,7 @@ export const TransactionDetailsHeaderCard: React.FC<TransactionDetailsHeaderCard
     transactionType,
     refundOf,
     avatarUrl,
+    isPeanut,
     merchantLogo,
     person,
     isPeer,
@@ -314,6 +317,7 @@ export const TransactionDetailsHeaderCard: React.FC<TransactionDetailsHeaderCard
             isLinkTransaction={isLinkTransaction}
             transactionType={typeForAvatar}
             refundOf={refundOf}
+            isPeanut={isPeanut}
             status={status}
             size="xl"
             countryCode={countryCode}
