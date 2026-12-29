@@ -16,6 +16,8 @@ const FOLD_GAP_PX = 12
 const HELP_LINE_PX = 40
 /** Room between the panel's last line and the footer once the stage lifts for it. */
 const CONTENT_GAP_PX = 16
+/** Less room than this between the panel's last line and the footer reads as touching: the stage lifts. */
+const CONTENT_GAP_MIN_PX = 8
 /** The lift never takes the stage closer than this to the headline: the art keeps room, the rest scrolls. */
 const LIFT_ART_MIN_PX = 96
 
@@ -80,8 +82,8 @@ export function revealInPanel(field: HTMLElement) {
  * bar when even that leaves too little room (`data-fold="bar"`). The art hides while folded. No fold happens on
  * a regular phone at the default text size, so the approved layout is untouched.
  *
- * The lift: when the panel's content would run under the footer (a callout, a helper line), the stage shrinks by
- * that much plus 16 px (`--sr-fit-lift`), so the last line ends above the footer and the art scales down with the
+ * The lift: when the panel's content would end under the footer or less than 8 px above it, the stage shrinks by
+ * the overlap plus 16 px (`--sr-fit-lift`), so the last line ends above the footer and the art scales down with the
  * stage. It stops 96 px under the headline; past that the panel scrolls. Content never sits under the footer.
  */
 export function useShellFit({
@@ -127,11 +129,11 @@ export function useShellFit({
                 fold = keepTitle ? 'title' : 'bar'
                 foldPx = Math.min(base, keepTitle ? underTitle : Math.ceil(barBottom + FOLD_GAP_PX))
             } else if (footerTop.current !== null) {
-                // Content that would run under the footer (a callout, a helper line) lifts the stage instead, so
+                // Content that would touch or run under the footer (a callout, a helper line) lifts the stage instead, so
                 // its last line ends above the footer and the art scales down with the stage (Kush, 2026-11-18).
                 const panel = activePanel(shell)
                 const over = panel ? contentHeight(panel) - (footer - base) : 0
-                if (over > 1)
+                if (over > -CONTENT_GAP_MIN_PX)
                     lift = Math.max(0, Math.min(Math.ceil(over + CONTENT_GAP_PX), base - underTitle - LIFT_ART_MIN_PX))
             }
         }

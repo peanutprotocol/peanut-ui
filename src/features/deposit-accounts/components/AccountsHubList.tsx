@@ -20,7 +20,6 @@ import {
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
-import { twMerge } from '@/utils/tw'
 import type { UnlockRow } from '@/utils/unlock-payments.utils'
 import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react'
@@ -42,7 +41,7 @@ import {
 } from '../hubRows'
 import { isPausedCorridor } from '../pausedCorridor'
 import { DEFAULT_ACCOUNT_LIMIT, DEPOSIT_RAILS, DEPOSIT_RAIL_ORDER, isClaimable } from '../rails'
-import { SKELETON_PULSE } from '../skeleton'
+import { Skeleton } from '@/components/0_Bruddle/Skeleton'
 import type { DepositCorridor } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { useResidenceIso2s } from '../useResidenceIso2s'
@@ -237,8 +236,8 @@ export function AccountsHubList({
         Array.from({ length: count }, (_, index) => (
             <ListItem
                 key={`skeleton-${index}`}
-                leading={<div className={twMerge(SKELETON_PULSE, 'size-8 rounded-full')} />}
-                title={<div className={twMerge(SKELETON_PULSE, 'h-4 w-12')} />}
+                leading={<Skeleton className="size-8 rounded-full" />}
+                title={<Skeleton className="h-4 w-12" />}
             />
         ))
 

@@ -36,6 +36,22 @@ test('the wallet balance read answers with the balance the fixture shows', () =>
     assert.deepEqual(result, { empty: '0', id: 7, fallback: '1250750000' })
 })
 
+for (const [fixture, units] of [
+    ['withdraw-add-money', '3200000'],
+    ['home-new-user', '0'],
+    ['fixture-without-balance', '1250750000'],
+])
+    test(`the wallet on screen reads the balance ${fixture} shows, on the frozen capture day`, () => {
+        const result = run(`
+            const kept = new Map(Object.entries(rpc.walletStorage('${fixture}')));
+            globalThis.window = { localStorage: { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) } };
+            Date.now = () => Date.parse('2026-09-01T12:00:00Z');
+            const { default: wallet } = await import('./src/utils/demo-balance.ts');
+            console.log('RESULT:' + JSON.stringify(wallet.getDemoBalanceUnits().toString()));
+        `)
+        assert.equal(result, units)
+    })
+
 test('batches answer every call in order and fallback health checks pass', () => {
     const result = run(`
         const answer = rpcCall(ARB, 'fixture-without-balance', [
