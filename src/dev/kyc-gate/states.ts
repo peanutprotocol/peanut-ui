@@ -28,6 +28,11 @@ export const KYC_GATE_PREVIEW_STATES: Record<string, KycGatePreviewState> = {
     deposit: { name: 'Deposit arm: the splash', screen: 'flow', gate: deposit(0) },
     'deposit-partly': { name: 'Deposit arm: $6 of $10 added', screen: 'flow', gate: deposit(6) },
     'deposit-unlocked': { name: 'Deposit arm: unlocked', screen: 'unlocked', gate: deposit(10) },
+    'deposit-card': {
+        name: 'Deposit arm: card offered beside crypto',
+        screen: 'flow',
+        gate: { ...deposit(0), cardOffered: true },
+    },
     payment: { name: 'Payment arm: the splash', screen: 'flow', gate: payment(false) },
     'payment-checkout': { name: 'Payment arm: the checkout', screen: 'checkout', gate: payment(false) },
     'payment-unlocked': { name: 'Payment arm: unlocked', screen: 'unlocked', gate: payment(true) },

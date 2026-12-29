@@ -1594,6 +1594,28 @@
                 "processingTitle": "Procesando el pago",
                 "processingBody": "Confirmando tu pago."
             },
+            "card": {
+                "cta": "Pagar con tarjeta",
+                "line": "Si pagas con tarjeta, la empresa de pagos pide datos personales y un número de documento, por lo general sin foto.",
+                "useCrypto": "Agregar cripto",
+                "terms": "Pagas {amount} y recibes {usdc} USDC. {provider} procesa el pago.",
+                "opening": "Abriendo el pago con tarjeta",
+                "open": "Continuar al pago",
+                "declined": "La tarjeta fue rechazada. Prueba con otra tarjeta.",
+                "processingTitle": "Procesando el pago",
+                "processingBody": "Confirmando el pago con tarjeta.",
+                "arrivingTitle": "Pago completado",
+                "arrivingBody": "Agregando {amount} a tu saldo.",
+                "failed": "El pago con tarjeta no se completó. Si hubo un cobro, el dinero vuelve a la tarjeta.",
+                "unavailable": "El pago con tarjeta no está disponible en este momento.",
+                "loadFailed": "No se pudo cargar el pago con tarjeta.",
+                "retry": "Intentar de nuevo",
+                "unknown": "Todavía no podemos confirmar este pago. Contacta a soporte antes de volver a pagar.",
+                "body": "El dinero sigue siendo tuyo. Después viene la verificación de identidad.",
+                "slow": "Está tardando más de lo normal. Contacta a soporte si el dinero no está hoy en tu saldo.",
+                "frameSlow": "La página de pago tarda en cargar.",
+                "supportMessage": "Mi pago de {amount} con tarjeta no está en mi saldo."
+            },
             "notNow": "Ahora no"
         },
         "iosCopy": {

@@ -1,17 +1,20 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { parseAsString, useQueryState } from 'nuqs'
 import { formatUnits } from 'viem'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { useAuth } from '@/context/authContext'
+import { useModalsContextOptional } from '@/context/ModalsContext'
 import { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { gateUsdLeft, kycGateMode, type KycGate } from '@/features/paperwork-verification/kycGate'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { clearConfetti } from '@/utils/confetti'
+import { KycGateCardCheckout } from './KycGateCardCheckout'
 import { KycGateCheckout } from './KycGateCheckout'
 import { KycGateIntro } from './KycGateIntro'
 import { KycGateScreen } from './KycGateScreen'
+import { useCryptoFromGate } from './useCryptoFromGate'
 
 const DEPOSIT_UNLOCK_POLL_MS = 3_000
 const DEPOSIT_UNLOCK_POLL_WINDOW_MS = 30_000
@@ -58,7 +61,36 @@ export function KycGateOnVerify({
     const [gateStep, setGateStep] = useQueryState('gate', parseAsString.withOptions({ history: 'push' }))
     const checkout = initialCheckout || gateStep === 'checkout'
     const [pollingUnlock, setPollingUnlock] = useState(false)
-    const reread = () => void Promise.resolve(fetchUser()).catch(() => null)
+    // They tapped Pay by card on this visit. A direct link to ?gate=card must not open an order or share their details.
+    const [cardChosen, setCardChosen] = useState(false)
+    // One read at a time: fetchUser cancels the read before it, so on a slow line overlapping polls never finish.
+    const reading = useRef<Promise<unknown> | null>(null)
+    const reread = useCallback((): Promise<unknown> => {
+        reading.current ??= Promise.resolve(fetchUser())
+            .catch(() => null)
+            .finally(() => {
+                reading.current = null
+            })
+        return reading.current
+    }, [fetchUser])
+    // The API can stop offering the card while an order is open, so an offer or an order seen on this visit counts too.
+    // Everyone else never had the card, and their crypto button asks nothing.
+    const [cardSeen, setCardSeen] = useState(false)
+    if (!cardSeen && (gate.cardOffered || gateStep === 'card')) setCardSeen(true)
+    const [orderFailed, setOrderFailed] = useState(false)
+    const support = useModalsContextOptional()
+    const crypto = useCryptoFromGate({
+        step: gateStep,
+        onGoOn: () => addMoney.openAddMoney(),
+        // not `chosen`: the card screen looks the order up and opens none
+        onShowOrder: () => void setGateStep('card'),
+    })
+    const leaveCard = (failed: boolean) => {
+        setCardChosen(false)
+        if (failed) setOrderFailed(true)
+        // replaced, or the browser's back button would open the card again
+        void setGateStep(null, { history: 'replace' })
+    }
 
     // Clear any lingering onboarding celebration confetti when the gate opens so it never floats over checkout.
     useEffect(() => {
@@ -71,32 +103,32 @@ export function KycGateOnVerify({
     useEffect(() => {
         if (!deposit || spendableUsd === undefined) return
         if (prevSpendable.current !== undefined && spendableUsd > prevSpendable.current) {
-            void Promise.resolve(fetchUser()).catch(() => null)
+            void reread()
             setPollingUnlock(true)
         }
         prevSpendable.current = spendableUsd
-    }, [deposit, spendableUsd, fetchUser])
+    }, [deposit, spendableUsd, reread])
 
     // Also re-read /users/me when the Add money drawer closes (true -> false).
     const wasOpen = useRef(addMoney.isOpen)
     useEffect(() => {
         if (deposit && wasOpen.current && !addMoney.isOpen) {
-            void Promise.resolve(fetchUser()).catch(() => null)
+            void reread()
         }
         wasOpen.current = addMoney.isOpen
-    }, [deposit, addMoney.isOpen, fetchUser])
+    }, [deposit, addMoney.isOpen, reread])
 
     useEffect(() => {
         if (!deposit || !pollingUnlock || !gate.required) return
         const interval = setInterval(() => {
-            void Promise.resolve(fetchUser()).catch(() => null)
+            void reread()
         }, DEPOSIT_UNLOCK_POLL_MS)
         const stop = setTimeout(() => setPollingUnlock(false), DEPOSIT_UNLOCK_POLL_WINDOW_MS)
         return () => {
             clearInterval(interval)
             clearTimeout(stop)
         }
-    }, [deposit, pollingUnlock, gate.required, fetchUser])
+    }, [deposit, pollingUnlock, gate.required, reread])
 
     if (checkout && gate.chargeId)
         return (
@@ -105,7 +137,22 @@ export function KycGateOnVerify({
                 chargeId={gate.chargeId}
                 spendableUsd={spendableUsd}
                 onBack={() => void setGateStep(null)}
-                onPaid={reread}
+                onPaid={() => void reread()}
+            />
+        )
+    // the card stays open while the API stops offering it: a payment under way still shows its result
+    if (deposit && gateStep === 'card')
+        return (
+            <KycGateCardCheckout
+                gate={gate}
+                chosen={cardChosen}
+                onBack={leaveCard}
+                onUseCrypto={(failed) => {
+                    leaveCard(failed)
+                    addMoney.openAddMoney()
+                }}
+                onArriving={reread}
+                onExit={onExit}
             />
         )
     return (
@@ -115,10 +162,17 @@ export function KycGateOnVerify({
                     gate={gate}
                     allowSkip={allowSkip}
                     onLater={onExit}
-                    onContinue={() => {
-                        if (deposit) addMoney.openAddMoney()
-                        else void setGateStep('checkout')
+                    onPayByCard={() => {
+                        setCardChosen(true)
+                        void setGateStep('card')
                     }}
+                    onContinue={() => {
+                        if (!deposit) void setGateStep('checkout')
+                        else if (cardSeen && !orderFailed) crypto.tap()
+                        else addMoney.openAddMoney()
+                    }}
+                    continueWaits={crypto.waiting}
+                    onSupport={crypto.unanswered ? () => support?.setIsSupportModalOpen(true) : undefined}
                 />
             </KycGateIntro>
             {addMoney.drawer}

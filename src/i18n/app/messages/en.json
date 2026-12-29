@@ -1594,6 +1594,28 @@
                 "processingTitle": "Processing payment",
                 "processingBody": "Confirming your payment."
             },
+            "card": {
+                "cta": "Pay by card",
+                "line": "If you pay by card, the payment company asks for personal details and an ID number, usually no photo.",
+                "useCrypto": "Add crypto",
+                "terms": "You pay {amount} and get {usdc} USDC. {provider} takes the payment.",
+                "opening": "Opening card payment",
+                "open": "Continue to payment",
+                "declined": "The card was declined. Try another card.",
+                "processingTitle": "Processing payment",
+                "processingBody": "Confirming the card payment.",
+                "arrivingTitle": "Payment complete",
+                "arrivingBody": "Adding {amount} to your balance.",
+                "failed": "The card payment didn’t go through. Any money taken goes back to the card.",
+                "unavailable": "Card payment isn’t available right now.",
+                "loadFailed": "Couldn’t load card payment.",
+                "retry": "Try again",
+                "unknown": "We can’t confirm this payment yet. Contact support before paying again.",
+                "body": "The money stays yours. The ID check comes next.",
+                "slow": "This is taking longer than usual. Contact support if the money isn’t in your balance today.",
+                "frameSlow": "The payment page is taking long to load.",
+                "supportMessage": "My card payment of {amount} isn’t in my balance."
+            },
             "notNow": "Not now"
         },
         "iosCopy": {

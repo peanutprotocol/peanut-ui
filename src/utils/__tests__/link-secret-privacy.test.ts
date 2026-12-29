@@ -260,4 +260,26 @@ describe('Sentry', () => {
         const transaction = { type: 'transaction' as const, transaction: '/claim', request: { url: claimUrls[0] } }
         expect(JSON.stringify(beforeSendRouteAwareTransaction(transaction))).not.toContain(SECRET)
     })
+
+    it('removes the card checkout secret from the resource span of the frame', () => {
+        const checkout = (secret: string) =>
+            `https://www.crossmint.com/sdk/2024-03-05/embedded-checkout?orderId=o-1&clientSecret=${secret}&apiKey=ck_1`
+        // as URLSearchParams writes a secret with a slash, a plus and an equals sign
+        const url = checkout(encodeURIComponent('/first+removeOnlyMe='))
+        const transaction = {
+            type: 'transaction' as const,
+            transaction: '/verify',
+            request: { url: 'https://peanut.me/verify?gate=card' },
+            breadcrumbs: [
+                {
+                    category: 'navigation',
+                    data: { to: encodeURIComponent(url), from: encodeURIComponent(encodeURIComponent(url)) },
+                },
+            ],
+            spans: [{ op: 'resource.iframe', description: url, data: { 'http.url': url } }],
+        }
+        const result = beforeSendRouteAwareTransaction(transaction) as typeof transaction
+        expect(JSON.stringify(result)).not.toContain('removeOnlyMe')
+        expect(result.spans[0].description).toBe(checkout('redacted'))
+    })
 })

@@ -16,7 +16,7 @@ import { useModalsContext } from '@/context/ModalsContext'
 import { BANK_HUB_PATH, bankAccountDetailsHref } from '@/features/add-money/addMoneyMethods'
 import { useDepositAccountsEnabled } from '@/features/deposit-accounts/useDepositAccountsEnabled'
 import { useResidenceRestrictions } from '@/hooks/useResidenceRestrictions'
-import { formatGateUsd, gateUsdLeft, kycGateMode } from '@/features/paperwork-verification/kycGate'
+import { formatGateAmount, gateUsdLeft, kycGateMode } from '@/features/paperwork-verification/kycGate'
 import { useKycGate } from '@/features/paperwork-verification/useKycGate'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { checklistProgress, type OnboardingState } from '@/utils/activation-step.utils'
@@ -170,8 +170,8 @@ const GettingStartedChecklist = ({
             transfer ? currency : tDrawers('accountName', { currency })
         const gated = gate !== null && idRow === 'start'
         const gateMode = gate ? kycGateMode(gate) : null
-        const gateAmount = gate ? formatGateUsd(gate.requiredUsd) : ''
-        const gateLeft = gate ? formatGateUsd(gateUsdLeft(gate)) : ''
+        const gateAmount = gate ? formatGateAmount(gate, gate.requiredUsd) : ''
+        const gateLeft = gate ? formatGateAmount(gate, gateUsdLeft(gate)) : ''
         const gatePartly = gated && gateMode === 'deposit' && gate.depositedUsd > 0
         const addMoneyRowDone = addMoneyDone && !(gated && gateMode === 'deposit')
         const openIdCheck = () => {
@@ -189,7 +189,10 @@ const GettingStartedChecklist = ({
         }
         // a request opens its step; an already-opened bank account at $0 goes straight to its details
         const openAddMoney = () => {
-            if (gated && gateMode === 'deposit') {
+            if (gated && gateMode === 'deposit' && gate.cardOffered) {
+                // the gate's own screen offers the card beside crypto
+                router.push('/verify')
+            } else if (gated && gateMode === 'deposit') {
                 setIsGateDepositOpen(true)
             } else if (addMoney.kind === 'account' && accountNeedsAction) {
                 onAccountStep(addMoney.account.currency)

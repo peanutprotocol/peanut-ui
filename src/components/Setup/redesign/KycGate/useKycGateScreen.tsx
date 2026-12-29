@@ -25,9 +25,9 @@ export function useKycGateScreen(onExit: () => void): ReactNode {
 
     if (gate?.required && !gateShown) setGateShown(true)
 
-    // Clear ?gate=checkout from the URL once the gate unlocks so Account unlocked / /verify stay clean.
+    // Clear ?gate=checkout or ?gate=card from the URL once the gate unlocks so Account unlocked / /verify stay clean.
     useEffect(() => {
-        if (!gate?.required && gateStep === 'checkout') {
+        if (!gate?.required && (gateStep === 'checkout' || gateStep === 'card')) {
             void setGateStep(null)
         }
     }, [gate?.required, gateStep, setGateStep])

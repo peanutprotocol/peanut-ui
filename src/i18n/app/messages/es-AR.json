@@ -907,6 +907,13 @@
                 "terminalFailed": "El pago falló. Contactá a soporte.",
                 "processingTitle": "Procesando el pago",
                 "processingBody": "Confirmando tu pago."
+            },
+            "card": {
+                "declined": "La tarjeta fue rechazada. Probá con otra tarjeta.",
+                "unknown": "Todavía no podemos confirmar este pago. Contactá a soporte antes de volver a pagar.",
+                "line": "Si pagás con tarjeta, la empresa de pagos pide datos personales y un número de documento, por lo general sin foto.",
+                "terms": "Pagás {amount} y recibís {usdc} USDC. {provider} procesa el pago.",
+                "slow": "Está tardando más de lo normal. Contactá a soporte si el dinero no está hoy en tu saldo."
             }
         },
         "iosCopy": {

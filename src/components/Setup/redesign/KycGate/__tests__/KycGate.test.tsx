@@ -275,6 +275,46 @@ describe('KycGateScreen', () => {
         expect(screen.getByRole('heading', { name: 'Add $4 more' })).toBeInTheDocument()
     })
 
+    test('card offered: the card comes first, crypto second, and the text names no fee', () => {
+        const onContinue = jest.fn()
+        const onPayByCard = jest.fn()
+        wrap(
+            <KycGateScreen
+                gate={{ required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0, cardOffered: true }}
+                onContinue={onContinue}
+                onPayByCard={onPayByCard}
+            />,
+            true
+        )
+        expect(
+            screen.getByText(/^If you pay by card, the payment company asks for .* an ID number, usually no photo\.$/)
+        ).toBeInTheDocument()
+        expect(screen.getByRole('heading', { name: 'Add 10 USD to unlock' })).toBeInTheDocument()
+        expect(screen.getByText('The money stays yours. The ID check comes next.')).toBeInTheDocument()
+        fireEvent.click(screen.getByTestId('kyc-gate-pay-by-card'))
+        expect(onPayByCard).toHaveBeenCalledTimes(1)
+        expect(posthog.capture).toHaveBeenCalledWith(ANALYTICS_EVENTS.KYC_GATE_CTA_TAPPED, {
+            arm: 'deposit',
+            required_usd: 10,
+            method: 'card',
+        })
+        expect(screen.getByTestId('kyc-gate-continue')).toHaveTextContent(/^Add crypto$/)
+        fireEvent.click(screen.getByTestId('kyc-gate-continue'))
+        expect(onContinue).toHaveBeenCalledTimes(1)
+    })
+
+    test('card not offered: no card button', () => {
+        wrap(
+            <KycGateScreen
+                gate={{ required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0 }}
+                onContinue={jest.fn()}
+                onPayByCard={jest.fn()}
+            />,
+            true
+        )
+        expect(screen.queryByTestId('kyc-gate-pay-by-card')).not.toBeInTheDocument()
+    })
+
     test('payment arm: renders copy and respects allowSkip flag', () => {
         const onLater = jest.fn()
         const { rerender } = wrap(

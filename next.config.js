@@ -182,12 +182,14 @@ function contentSecurityPolicyReportOnly(includeReporting = true) {
         // runtime (compliance.bridge.xyz today) rather than by us. Crisp is
         // wildcarded to match connect-src: the widget pulls attachments from
         // assets.crisp.chat, not just client.
+        // Crossmint is the card checkout of the $10 step before the ID check
+        // (KycGateCardCheckout), staging and production hosts.
         // form.typeform.com is the SDK's DEFAULT_DOMAIN — the iframe the feedback
         // Widget in Global/Layout renders. Currently unreachable (its Modal is
         // never opened), so it produces no violations today; allow-listed because
         // re-arming it is a one-line change and the failure would be a blank
         // iframe under enforcement.
-        "frame-src 'self' https://*.crisp.chat https://*.sumsub.com https://widget.manteca.dev https://mpago.la https://*.bridge.xyz https://form.typeform.com",
+        "frame-src 'self' https://*.crisp.chat https://*.sumsub.com https://widget.manteca.dev https://mpago.la https://*.bridge.xyz https://form.typeform.com https://*.crossmint.com",
         "worker-src 'self' blob:",
         "object-src 'none'",
         "base-uri 'self'",

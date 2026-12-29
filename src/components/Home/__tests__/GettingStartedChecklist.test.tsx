@@ -16,6 +16,7 @@ import { IntlWrapper } from '@/test-utils/intl'
 import GettingStartedChecklist, { type ChecklistVerification } from '@/components/Home/GettingStartedChecklist'
 import { idCheckRow } from '@/features/home/homeVerification'
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing'
+import type { KycGate } from '@/features/paperwork-verification/kycGate'
 import type { OnboardingState } from '@/utils/activation-step.utils'
 
 const NEW_USER: OnboardingState = {
@@ -114,8 +115,7 @@ jest.mock('@/components/Home/FirstPaymentChooser', () => ({
         ) : null,
 }))
 
-let mockKycGate: { required: boolean; mode?: 'deposit' | 'payment'; requiredUsd: number; depositedUsd: number } | null =
-    null
+let mockKycGate: KycGate | null = null
 jest.mock('@/features/paperwork-verification/useKycGate', () => ({
     useKycGate: () => mockKycGate,
 }))
@@ -667,6 +667,15 @@ describe('GettingStartedChecklist — welcome card and one done row', () => {
             fireEvent.click(screen.getByText('Add money'))
             expect(screen.getByTestId('kyc-gate-deposit-drawer')).toHaveTextContent('gate-deposit-drawer:10')
             expect(mockPush).not.toHaveBeenCalled()
+        })
+
+        it('deposit-arm gated user who may pay by card goes to the gate, which offers both ways', () => {
+            mockKycGate = { required: true, mode: 'deposit', requiredUsd: 10, depositedUsd: 0, cardOffered: true }
+            render({ verify: 'todo', addMoneyDone: false, step: 'verify' })
+            expect(screen.getByText('10 USD unlocks the account')).toBeInTheDocument()
+            fireEvent.click(screen.getByText('Add money'))
+            expect(mockPush).toHaveBeenCalledWith('/verify')
+            expect(screen.queryByTestId('kyc-gate-deposit-drawer')).not.toBeInTheDocument()
         })
 
         it('deposit-arm gated user tapping Verify identity opens /verify gate splash', () => {

@@ -10,7 +10,7 @@ import { useOptionalAuth } from '@/context/authContext'
 import { useModalsContext } from '@/context/ModalsContext'
 import { useIdentityRefusal } from '@/features/home/useIdentityRefusal'
 import { StepTimeline, type StepTimelineRow } from '@/features/paperwork-verification/components/StepTimeline'
-import { formatGateUsd, gatePaymentLeft, gateUsdLeft, kycGateMode } from '@/features/paperwork-verification/kycGate'
+import { formatGateAmount, gatePaymentLeft, gateUsdLeft, kycGateMode } from '@/features/paperwork-verification/kycGate'
 import { paperworkVerificationRestartPath } from '@/features/paperwork-verification/paperworkVerificationEntry'
 import { useIdentityCheckStart } from '@/features/paperwork-verification/useIdentityCheckStart'
 import { useIdentityVerification } from '@/hooks/useIdentityVerification'
@@ -115,10 +115,10 @@ export function VerificationIdCheck() {
                               label:
                                   kycGateMode(gate) === 'payment'
                                       ? tRoot('kyc.paperworkVerification.steps.payGateFee', {
-                                            amount: formatGateUsd(gatePaymentLeft(gate)),
+                                            amount: formatGateAmount(gate, gatePaymentLeft(gate)),
                                         })
                                       : tRoot('kyc.paperworkVerification.steps.addGateDeposit', {
-                                            amount: formatGateUsd(gateUsdLeft(gate)),
+                                            amount: formatGateAmount(gate, gateUsdLeft(gate)),
                                         }),
                               state: 'current',
                           }

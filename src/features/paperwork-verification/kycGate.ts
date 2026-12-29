@@ -19,6 +19,8 @@ export interface KycGate {
     requiredUsd: number
     /** lifetime completed deposits, in dollars */
     depositedUsd: number
+    /** deposit arm: the person may also pay the whole amount by card, at no fee to them; absent = crypto only */
+    cardOffered?: boolean
     /**
      * payment arm: the one charge the API made for this person, payable to Peanut's own account. Its
      * pay-a-request screen is the checkout.
@@ -34,6 +36,13 @@ export const kycGateMode = (gate: KycGate): KycGateMode => gate.mode ?? 'deposit
 
 /** "$10", "$2.50": the app's one rounding rule (design.md, amounts). */
 export const formatGateUsd = (usd: number): string => `$${formatAmountNumber(usd)}`
+
+/**
+ * The gate's amount in a sentence. "10 USD" where the card is offered: those residences also write pesos as "$", and
+ * the card is charged in US dollars.
+ */
+export const formatGateAmount = (gate: KycGate, usd: number): string =>
+    gate.cardOffered ? `${formatAmountNumber(usd)} USD` : formatGateUsd(usd)
 
 /** What is left to add in the deposit arm, never below zero, to the cent. */
 export const gateUsdLeft = (gate: KycGate): number =>
