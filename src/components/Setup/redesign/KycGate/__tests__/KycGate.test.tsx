@@ -373,7 +373,7 @@ describe('KycGateCheckout', () => {
         expect(screen.getByTestId('rhino-payee-title')).toHaveTextContent('Peanut')
         expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute(
             'data-amount-warning',
-            'Exactly $10 must reach Peanut after fees. Anything extra isn’t added to your balance.'
+            'Exactly $10 must arrive after fees, not more.'
         )
         expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-amount-note', 'omitted')
         expect(screen.getByTestId('rhino-deposit-mock')).toHaveAttribute('data-processing-title', 'Processing payment')

@@ -1598,7 +1598,7 @@
                 "retry": "重试",
                 "payFailed": "付款失败，请重试。",
                 "terminalFailed": "付款失败，请联系客服。",
-                "sendAtLeast": "扣除手续费后，Peanut 需要正好收到 {amount}。多付的部分不会计入你的余额。",
+                "sendAtLeast": "扣除手续费后，需要正好到账 {amount}，请勿多付。",
                 "processingTitle": "正在处理付款",
                 "processingBody": "正在确认付款。"
             },
@@ -1611,7 +1611,7 @@
                 "payBody": "向 Peanut 一次性付款，不计入你的余额。如果你注册时申请的功能被拒，可退款。",
                 "deposit": "充值 {amount}",
                 "depositMore": "再充值 {amount}",
-                "depositBody": "存入你的余额，仍归你所有，随时可以消费或转账。",
+                "depositBody": "仍归你所有，随时可以消费或转账。",
                 "reviewTitle": "付款正在审核",
                 "reviewBody": "请联系客服，或改为充值。"
             }

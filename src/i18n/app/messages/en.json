@@ -1598,20 +1598,20 @@
                 "retry": "Try again",
                 "payFailed": "Payment failed. Try again.",
                 "terminalFailed": "Payment failed. Contact support.",
-                "sendAtLeast": "Exactly {amount} must reach Peanut after fees. Anything extra isn’t added to your balance.",
+                "sendAtLeast": "Exactly {amount} must arrive after fees, not more.",
                 "processingTitle": "Processing payment",
                 "processingBody": "Confirming your payment."
             },
             "notNow": "Not now",
             "choice": {
                 "title": "Choose how to unlock",
-                "sub": "One of these opens the ID check.",
+                "sub": "Either one opens the ID check.",
                 "pay": "Pay {amount}",
                 "payMore": "Pay {amount} more",
                 "payBody": "One-time payment to Peanut, not added to your balance. Refundable if we refuse what you asked for at sign-up.",
                 "deposit": "Add {amount}",
                 "depositMore": "Add {amount} more",
-                "depositBody": "Stays yours, in your balance. Spend or send it any time.",
+                "depositBody": "Stays yours. Spend or send it any time.",
                 "reviewTitle": "Payment under review",
                 "reviewBody": "Contact support, or add money instead."
             }

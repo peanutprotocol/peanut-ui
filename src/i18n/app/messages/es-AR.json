@@ -914,7 +914,7 @@
             },
             "choice": {
                 "title": "Elegí cómo desbloquear",
-                "depositBody": "Sigue siendo tuyo, en tu saldo. Podés gastarlo o enviarlo cuando quieras.",
+                "depositBody": "Sigue siendo tuyo. Podés gastarlo o enviarlo cuando quieras.",
                 "reviewBody": "Contactá a soporte o agregá dinero."
             }
         },

@@ -1598,20 +1598,20 @@
                 "retry": "Intentar de nuevo",
                 "payFailed": "El pago falló. Intenta de nuevo.",
                 "terminalFailed": "El pago falló. Contacta a soporte.",
-                "sendAtLeast": "Deben llegar exactamente {amount} a Peanut después de las comisiones. Lo que envíes de más no se suma a tu saldo.",
+                "sendAtLeast": "Deben llegar exactamente {amount} después de las comisiones, no más.",
                 "processingTitle": "Procesando el pago",
                 "processingBody": "Confirmando tu pago."
             },
             "notNow": "Ahora no",
             "choice": {
                 "title": "Elige cómo desbloquear",
-                "sub": "Con una de estas opciones se abre la verificación de identidad.",
+                "sub": "Cualquiera de las dos abre la verificación de identidad.",
                 "pay": "Pagar {amount}",
                 "payMore": "Pagar {amount} más",
                 "payBody": "Pago único a Peanut; no se suma a tu saldo. Reembolsable si rechazamos lo que pediste al registrarte.",
                 "deposit": "Agregar {amount}",
                 "depositMore": "Agregar {amount} más",
-                "depositBody": "Sigue siendo tuyo, en tu saldo. Puedes gastarlo o enviarlo cuando quieras.",
+                "depositBody": "Sigue siendo tuyo. Puedes gastarlo o enviarlo cuando quieras.",
                 "reviewTitle": "Pago en revisión",
                 "reviewBody": "Contacta a soporte o agrega dinero."
             }
