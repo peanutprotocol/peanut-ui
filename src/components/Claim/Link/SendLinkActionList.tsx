@@ -34,6 +34,7 @@ import { useRouter } from 'next/navigation'
 import { LOGO, WORDMARK } from '@/assets/brand'
 import { BankClaimType, useDetermineBankClaimType } from '@/hooks/useDetermineBankClaimType'
 import useSavedAccounts from '@/hooks/useSavedAccounts'
+import { useAuth } from '@/context/authContext'
 import { tokenSelectorContext } from '@/context/tokenSelector.context'
 import { DEVCONNECT_CLAIM_METHODS, type PaymentMethod } from '@/constants/actionlist.consts'
 import useClaimLink from '../useClaimLink'
@@ -41,7 +42,7 @@ import starStraightImage from '@/assets/icons/starStraight.svg'
 import { EInviteType } from '@/services/services.types'
 import ConfirmInviteModal from '../../Global/ConfirmInviteModal'
 import Loading from '../../Global/Loading'
-import BackendErrorScreen from '@/components/Global/BackendErrorScreen'
+import { Callout } from '@/components/0_Bruddle/Callout'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { useGeoFilteredPaymentOptions } from '@/hooks/useGeoFilteredPaymentOptions'
 import SupportCTA from '../../Global/SupportCTA'
@@ -95,6 +96,11 @@ export default function SendLinkActionList({
     const [minAmountErrorInfo, setMinAmountErrorInfo] = useState<{ title: string; amount: number } | null>(null)
     const { claimType, senderCanReceiveBankOfframp } = useDetermineBankClaimType(claimLinkData?.sender?.userId ?? '')
     const savedAccounts = useSavedAccounts()
+    // A guest has no saved accounts. A signed-in claimer's list waits for /users/me: the profile
+    // saved on the device holds no bank accounts
+    const savedAccountsStatus = isLoggedIn ? savedAccounts.status : 'ready'
+    const { fetchUser } = useAuth()
+    const tGlobal = useTranslations('global')
     const { addParamStep } = useClaimLink()
     const [selectedMethod, setSelectedMethod] = useState<PaymentMethod | null>(null)
     const [showInviteModal, setShowInviteModal] = useState(false)
@@ -152,8 +158,8 @@ export default function SendLinkActionList({
                     setShowVerificationModal(true)
                 } else {
                     // the methods wait for the list below, so it is known here
-                    if (savedAccounts.status !== 'ready') return
-                    if (savedAccounts.accounts.length) {
+                    if (savedAccountsStatus !== 'ready') return
+                    if (savedAccounts.status === 'ready' && savedAccounts.accounts.length) {
                         setClaimBankFlowStep(ClaimBankFlowStep.SavedAccountsList)
                     } else {
                         setClaimBankFlowStep(ClaimBankFlowStep.BankCountryList)
@@ -282,14 +288,18 @@ export default function SendLinkActionList({
                 <>
                     <Divider text={tCommon('or')} />
 
-                    {/* Bank opens the saved accounts or the country list, and the profile saved on the
-                        device holds no bank accounts: the methods wait for /users/me */}
-                    {isGeoLoading || savedAccounts.status === 'loading' ? (
+                    {/* Bank opens the saved accounts or the country list by the saved list */}
+                    {isGeoLoading || savedAccountsStatus === 'loading' ? (
                         <div className="flex w-full items-center justify-center py-8">
                             <Loading />
                         </div>
-                    ) : savedAccounts.status === 'failed' ? (
-                        <BackendErrorScreen reason="fetch_error" />
+                    ) : savedAccountsStatus === 'failed' ? (
+                        <Callout
+                            priority="error"
+                            ctas={[{ label: tGlobal('backendErrorScreen.tryAgain'), onClick: () => void fetchUser() }]}
+                        >
+                            {tGlobal('backendErrorScreen.slowDescription')}
+                        </Callout>
                     ) : (
                         <div className="space-y-2">
                             {sortedActionMethods.map((method) => {

@@ -402,8 +402,8 @@ describe('bank details stay off the device', () => {
                     row.amount,
                     transactionCardType,
                     row.extraDataForDrawer?.isPix,
-                    // the row's flag (TransactionCard)
-                    getBankAccountCountryCode(row.bankAccountDetails, row.currency?.code),
+                    // the row's flag, as TransactionCard reads it
+                    row.savedBankCountryCode ?? getBankAccountCountryCode(row.bankAccountDetails, row.currency?.code),
                 ]
             })
         const before = rows(bankHistory)
@@ -417,6 +417,12 @@ describe('bank details stay off the device', () => {
         ])
         expect(before.map((row) => row[5])).toEqual(['de', 'us', null, 'br', 'br'])
         expect(rows(client.getQueryData<typeof bankHistory>(HOME_HISTORY_KEY)!)).toEqual(before)
+        // no account number, so no account row on the receipt and no "Withdraw again" from the saved copy
+        for (const entry of client.getQueryData<typeof bankHistory>(HOME_HISTORY_KEY)!.entries) {
+            expect(
+                mapTransactionDataForDrawer(entry as unknown as HistoryEntry).transactionDetails.bankAccountDetails
+            ).toBeUndefined()
+        }
     })
 })
 

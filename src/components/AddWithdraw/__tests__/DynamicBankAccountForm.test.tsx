@@ -207,14 +207,15 @@ describe('DynamicBankAccountForm — existing-account branch (Chip round 9)', ()
         expect(cta.querySelector('[role="status"]')).toBeNull()
     })
 
-    it('withdraw flow: a failed /users/me keeps Continue off with the connection error, and posts nothing', async () => {
+    it('withdraw flow: a failed /users/me keeps Continue off, says what to do, and posts nothing', async () => {
         mockSavedStatus = 'failed'
         const onSuccess = jest.fn(async () => ({}))
         const onExistingAccount = jest.fn()
         const ref = renderForm({ flow: 'withdraw', onSuccess, onExistingAccount })
         const cta = screen.getByTestId('bank-form-cta')
         expect(cta.querySelector('button[type="submit"]')).toBeDisabled()
-        expect(cta).toHaveTextContent('global.backendErrorScreen.description')
+        expect(cta).toHaveTextContent('global.backendErrorScreen.slowDescription')
+        expect(cta).toHaveTextContent('global.backendErrorScreen.tryAgain')
 
         await act(async () => {
             ref.current!.handleSubmit()

@@ -18,7 +18,8 @@ import { tokenUserId } from '@/utils/token-user-id'
  * showed to the device so a cold start paints Home before /users/me answers.
  * The balance is never saved: Home shows it only from a live read. Bank details
  * are never saved either (`profileForDevice`, `historyForDevice`): screens that
- * list saved accounts wait for the live /users/me (`isUserConfirmed`).
+ * read saved accounts wait for this session's live /users/me and treat a failed
+ * read as an error, never as "no accounts" (`profileAccountsStatus`).
  */
 
 const STORAGE_KEY = 'peanut-query-cache'
@@ -109,9 +110,14 @@ type HistoryEntry = HistoryResponse['entries'][number]
 // The Activity row names a bank withdrawal or deposit by its method ("Bank Account", "Pix"), so the
 // account numbers are kept out. A Pix send to another person shows that person's key: it stays.
 // A withdrawal's flag reads the country off the account (an IBAN's first two letters, or its type),
-// so the saved account keeps that country in place of the number.
-const countryInPlaceOfNumber = (entry: HistoryEntry) =>
-    getBankAccountCountryCode(entry.recipientAccount, entry.currency?.code)?.toUpperCase() ?? ''
+// so the saved account keeps that country in its own field, which only the Activity row reads. The
+// identifier stays empty: the receipt and "Withdraw again" read an empty account as no account.
+const withoutAccountNumber = (entry: HistoryEntry): HistoryEntry['recipientAccount'] => {
+    const { identifier, type } = entry.recipientAccount ?? {}
+    const countryCode =
+        identifier && type ? getBankAccountCountryCode(entry.recipientAccount, entry.currency?.code) : null
+    return { ...entry.recipientAccount, identifier: '', ...(countryCode ? { countryCode } : {}) }
+}
 
 const withoutAccountNumbers = (entry: HistoryEntry): HistoryEntry => {
     const extraData = entry.extraData && {
@@ -129,10 +135,7 @@ const withoutAccountNumbers = (entry: HistoryEntry): HistoryEntry => {
     return {
         ...entry,
         extraData,
-        recipientAccount:
-            kind === 'OFFRAMP'
-                ? { ...entry.recipientAccount, identifier: countryInPlaceOfNumber(entry) }
-                : entry.recipientAccount,
+        recipientAccount: kind === 'OFFRAMP' ? withoutAccountNumber(entry) : entry.recipientAccount,
         senderAccount:
             kind === 'ONRAMP' && entry.senderAccount ? { ...entry.senderAccount, identifier: '' } : entry.senderAccount,
     }

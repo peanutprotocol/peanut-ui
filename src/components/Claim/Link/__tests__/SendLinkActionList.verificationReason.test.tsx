@@ -73,10 +73,6 @@ let mockSavedAccounts: { status: 'loading' } | { status: 'failed' } | { status: 
     accounts: [],
 }
 jest.mock('@/hooks/useSavedAccounts', () => ({ __esModule: true, default: () => mockSavedAccounts }))
-jest.mock('@/components/Global/BackendErrorScreen', () => ({
-    __esModule: true,
-    default: () => <div data-testid="profile-error" />,
-}))
 const mockAddParamStep = jest.fn()
 jest.mock('../../useClaimLink', () => ({
     __esModule: true,
@@ -136,19 +132,15 @@ describe('the methods and the saved bank accounts', () => {
         mockClaimType = 'guest-bank-claim'
     })
 
-    test('wait with the list loader until /users/me answers', () => {
-        mockSavedAccounts = { status: 'loading' }
-        renderList()
-        expect(screen.queryByText('Bank transfer')).not.toBeInTheDocument()
-        expect(screen.getByRole('status')).toBeInTheDocument()
-    })
-
-    test('show the profile error after a failed read, not a bank tap that reads "no accounts"', () => {
-        mockSavedAccounts = { status: 'failed' }
-        renderList()
-        expect(screen.getByTestId('profile-error')).toBeInTheDocument()
-        expect(screen.queryByText('Bank transfer')).not.toBeInTheDocument()
-    })
+    test.each(['loading', 'failed'] as const)(
+        'a guest has no saved accounts: the methods do not wait for /users/me (%s)',
+        (status) => {
+            mockSavedAccounts = { status }
+            renderList()
+            fireEvent.click(screen.getByText('Bank transfer'))
+            expect(mockSetFlowStep).toHaveBeenLastCalledWith('bank-country-list')
+        }
+    )
 
     test('open the saved accounts once the live list holds one, else the country list', () => {
         mockSavedAccounts = { status: 'ready', accounts: [{ id: 'a1' }] }

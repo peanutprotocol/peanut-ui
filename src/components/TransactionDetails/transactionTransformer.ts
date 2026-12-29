@@ -585,6 +585,8 @@ export interface TransactionDetails {
         identifier: string
         type: string
     }
+    /** The flag country of a row restored from the device, which has no account number (queryPersistence). */
+    savedBankCountryCode?: string
     claimedAt?: string | Date
     createdAt?: string | Date
     completedAt?: string | Date
@@ -1014,6 +1016,7 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
                       type: entry.recipientAccount.type,
                   }
                 : undefined,
+        savedBankCountryCode: entry.recipientAccount?.countryCode,
         claimedAt: entry.claimedAt,
         createdAt: entry.createdAt,
         completedAt: isAddedToNextDeposit ? entry.cancelledAt : entry.completedAt,

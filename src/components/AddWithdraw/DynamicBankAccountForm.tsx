@@ -141,7 +141,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         const isUk = corridor?.accountType === BridgeAccountType.GB
         const isUs = corridor?.accountType === BridgeAccountType.US
         const asksCountry = asksAddressCountry(corridor)
-        const { user } = useAuth()
+        const { user, fetchUser } = useAuth()
         const locale = useLocale()
         // the owner's own country is the likely answer: the residence every gate reads
         const [residenceIso2] = useResidenceIso2s()
@@ -1139,7 +1139,18 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                          */}
                         <div ref={ctaRef} className="flex flex-col gap-4" data-testid="bank-form-cta">
                             {savedAccountsFailed ? (
-                                <Callout priority="error">{tGlobal('backendErrorScreen.description')}</Callout>
+                                // a new read of /users/me keeps what the user typed, which a reload would lose
+                                <Callout
+                                    priority="error"
+                                    ctas={[
+                                        {
+                                            label: tGlobal('backendErrorScreen.tryAgain'),
+                                            onClick: () => void fetchUser(),
+                                        },
+                                    ]}
+                                >
+                                    {tGlobal('backendErrorScreen.slowDescription')}
+                                </Callout>
                             ) : submissionError ? (
                                 !submissionErrorAtName && <Callout priority="error">{submissionError}</Callout>
                             ) : (

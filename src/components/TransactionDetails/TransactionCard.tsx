@@ -296,7 +296,10 @@ const TransactionCard: React.FC<TransactionCardProps> = ({
             refundOf={transaction.extraDataForDrawer?.refundOf}
             status={status}
             size="s"
-            countryCode={getBankAccountCountryCode(transaction.bankAccountDetails, transaction.currency?.code)}
+            countryCode={
+                transaction.savedBankCountryCode ??
+                getBankAccountCountryCode(transaction.bankAccountDetails, transaction.currency?.code)
+            }
         />
     )
 
