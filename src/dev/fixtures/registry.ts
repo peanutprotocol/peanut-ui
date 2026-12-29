@@ -5518,8 +5518,9 @@ export const FIXTURES: Record<string, Fixture> = {
     // TASK-26216: the same review with the $5 same-day ACH fee switched on, as the
     // API states it for $100. The price is next to the toggle before the tap.
     'withdraw-usd-same-day-fee': {
-        route: '/withdraw',
-        about: 'USD withdrawal review with the same-day ACH fee on: type 100, and the Same day toggle shows $5 before it is switched on.',
+        route: '/withdraw/usa/bank?account=fixture-us-1&amount=100',
+        about: 'USD withdrawal review with the same-day ACH fee on: the Same day toggle shows $5 before it is switched on.',
+        balance: '500',
         responses: {
             'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
             'GET /bridge/offramp/rail-fees': {
