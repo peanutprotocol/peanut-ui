@@ -38,5 +38,5 @@ export function displayableBadges<T extends { code: string; isVisible?: boolean 
     return badges.filter((badge) => badge.isVisible !== false && !NEVER_DISPLAYED.has(badge.code))
 }
 
-/** Wrapped 2026 badges are WRAPPED_2026_<TITLE>. Home never names one: the title is the reveal inside Wrapped. */
+/** Wrapped 2026 badges are WRAPPED_2026_<TITLE>. */
 export const WRAPPED_BADGE = 'WRAPPED_2026_'

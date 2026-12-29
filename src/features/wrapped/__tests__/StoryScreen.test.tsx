@@ -143,3 +143,18 @@ it.each([
     )
     expect(screen.queryByText(/on your profile now/)?.textContent ?? null).toBe(line)
 })
+
+// One payment: gift, debut, wish, toss, hello. No final page.
+it('names the title on the profile at the end of a short story', async () => {
+    const once = { ...quiet, total: 1, cards: 1, purchaseDays: 1, activeDays: 1, countries: ['AR'] }
+    renderWithIntl(<Story facts={once} avatar={null} username="ana" badge="debut" exit={jest.fn()} />)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!)
+    await waitFor(() => expect(scene()).toHaveAttribute('data-scene', 'debut'))
+    const line = '“First bite” is on your profile now.'
+    for (let i = 0; i < 4 && scene().dataset.scene !== 'hello'; i++) {
+        expect(screen.queryByText(line)).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: /^(Next|Skip)$/ }))
+    }
+    expect(scene()).toHaveAttribute('data-scene', 'hello')
+    expect(screen.getByText(line)).toBeInTheDocument()
+})

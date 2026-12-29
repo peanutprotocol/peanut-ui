@@ -1,11 +1,12 @@
 /**
  * A Wrapped 2026 badge is named after the title that Wrapped reveals, and the gift sits on this same screen.
- * So Home Activity leaves the badge out. The full Activity page still lists it.
+ * So Home Activity leaves the badge out until the gift is opened. The full Activity page always lists it.
  */
 import React from 'react'
 import { screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderWithIntl as render } from '@/test-utils/intl'
+import { updateUserPreferences } from '@/utils/general.utils'
 import HomeHistory from '../HomeHistory'
 
 const mockHistory = { data: { entries: [] }, isLoading: false, isError: false, error: null }
@@ -43,11 +44,19 @@ jest.mock('@/components/Badges/BadgeStatusItem', () => ({
     BadgeStatusItem: ({ entry }: { entry: { name: string } }) => <div data-testid="badge">{entry.name}</div>,
 }))
 
-it('Home Activity lists a new badge, but not the Wrapped one', async () => {
-    render(
+async function badgesOnHome() {
+    const view = render(
         <QueryClientProvider client={new QueryClient()}>
             <HomeHistory />
         </QueryClientProvider>
     )
-    expect((await screen.findAllByTestId('badge')).map((row) => row.textContent)).toEqual(['Shhh'])
+    const names = (await screen.findAllByTestId('badge')).map((row) => row.textContent)
+    view.unmount()
+    return names
+}
+
+it('Home Activity lists the Wrapped badge only after Wrapped is opened', async () => {
+    expect(await badgesOnHome()).toEqual(['Shhh'])
+    updateUserPreferences('user-1', { wrappedOpened: true })
+    expect(await badgesOnHome()).toEqual(expect.arrayContaining(['Shhh', 'Wrapped 2026: QR cowboy']))
 })

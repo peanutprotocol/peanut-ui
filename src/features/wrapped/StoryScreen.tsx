@@ -255,7 +255,14 @@ export function Story({
                     }}
                 />
             )
-        if (scene === 'hello') return <WishScreen {...wishDesign} />
+        // a short story ends here, without the final page that names the badge
+        if (scene === 'hello')
+            return (
+                <>
+                    <WishScreen {...wishDesign} />
+                    {badge && <p>{t('titleOnProfile', { title: t(`title.${badge}`) })}</p>}
+                </>
+            )
         if (scene === 'role')
             return (
                 <Roles

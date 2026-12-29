@@ -5019,7 +5019,7 @@ export const FIXTURES: Record<string, Fixture> = {
                     badges: [
                         {
                             code: 'WRAPPED_2026_DUAL',
-                            name: 'Economy minister',
+                            name: 'Wrapped 2026: Economy minister',
                             earnedAt: '2026-12-30T12:00:00Z',
                             isVisible: true,
                         },
@@ -5055,12 +5055,22 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'wrapped-first-payment': {
         route: '/home/wrapped',
-        about: 'Wrapped for a new member who paid once in Argentina.',
+        about: 'Wrapped for a new member who paid once in Argentina, and the badge for it.',
         responses: {
             'GET /users/me': {
                 invitesSent: [],
                 invitedBy: null,
-                user: { createdAt: '2026-12-01T00:00:00Z', badges: [] },
+                user: {
+                    createdAt: '2026-12-01T00:00:00Z',
+                    badges: [
+                        {
+                            code: 'WRAPPED_2026_DEBUT',
+                            name: 'Wrapped 2026: First bite',
+                            earnedAt: '2026-12-30T12:00:00Z',
+                            isVisible: true,
+                        },
+                    ],
+                },
             },
             'GET /users/history': {
                 entries: [

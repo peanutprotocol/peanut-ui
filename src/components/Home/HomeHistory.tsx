@@ -22,6 +22,7 @@ import { KycStatusItem, isKycStatusItem, type KycHistoryEntry } from '../Kyc/Kyc
 import { buildKycHistoryEntry } from '@/utils/kyc-grouping.utils'
 import { useWallet } from '@/hooks/wallet/useWallet'
 import { BadgeStatusItem } from '@/components/Badges/BadgeStatusItem'
+import { isUnrevealedWrappedBadge } from '@/components/Badges/badgeCelebration.utils'
 import { isBadgeHistoryItem, type BadgeHistoryEntry } from '@/components/Badges/badge.types'
 import { useUserInteractions } from '@/hooks/useUserInteractions'
 import { completeHistoryEntry } from '@/utils/history.utils'
@@ -29,7 +30,7 @@ import { RECENT_ACTIVITY_FETCH_LIMIT, RECENT_ACTIVITY_LIMIT, upsertEntryByUuid }
 import { formatUnits } from 'viem'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/zerodev.consts'
 import { ActivityHeading } from './ActivityHeading'
-import { displayableBadges, WRAPPED_BADGE } from '@/constants/badges.consts'
+import { displayableBadges } from '@/constants/badges.consts'
 import { VerificationActivityRow } from '@/features/home/components/VerificationActivityRow'
 import { useVerificationActivityRows } from '@/features/home/useVerificationActivityRows'
 import {
@@ -202,9 +203,8 @@ const HomeHistory = ({
                 // inject badge entries using user's badges (newest first) and earnedAt chronology
                 // filter out beta tester badge — it creates confusing first impressions for new users
                 if (isViewingOwnHistory) {
-                    // and Wrapped badges, whose title is the reveal inside the gift on this same screen
                     const badges = displayableBadges(user?.user?.badges ?? []).filter(
-                        (b) => b.code !== 'BETA_TESTER' && !b.code.startsWith(WRAPPED_BADGE)
+                        (b) => b.code !== 'BETA_TESTER' && !isUnrevealedWrappedBadge(b.code, user?.user?.userId)
                     )
                     badges.forEach((b) => {
                         if (!b.earnedAt) return
