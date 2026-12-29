@@ -30,8 +30,6 @@ import RateUnavailable from '@/components/Global/RateUnavailable'
 import { formatBankAmount, formatFiatRate } from '@/utils/currency'
 import { UsdPayoutSpeedChoice } from '@/features/withdraw/components/UsdPayoutSpeedChoice'
 import { type UsdPayoutSpeed, type UsdPayoutSpeedOption } from '@/features/withdraw/usd-payout-speed'
-import type { UsdMonthlyAllowance } from '@/features/withdraw/useUsdPayoutSpeeds'
-import { formatFeePercent } from '@/utils/fee-percent'
 import type { useAddMoneyAction } from '@/features/add-money/drawer/useAddMoneyAction'
 import { WithdrawAddMoneyActions } from '@/features/withdraw/components/WithdrawAddMoneyActions'
 
@@ -87,7 +85,6 @@ interface WithdrawBankReviewViewProps {
         feeUsd: string | null
         receivedUsd: string | null
         isFeeLoading: boolean
-        monthlyAllowance: UsdMonthlyAllowance | null
     } | null
     /** A short balance adds the gap here (TASK-25467); the drawer and the "on its way" note come with it. */
     addMoney: ReturnType<typeof useAddMoneyAction>
@@ -287,21 +284,6 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                     <ProviderRow providerId={providerId} />
                 </DataRowGroup>
             </Card>
-
-            {usdSpeed?.monthlyAllowance && (
-                <p className="text-body-xs text-foreground-secondary">
-                    {t(
-                        Number(usdSpeed.monthlyAllowance.freeRemainingUsd) > 0
-                            ? 'bank.freeMonthly'
-                            : 'bank.freeMonthlyUsed',
-                        {
-                            free: formatBankAmount(Number(usdSpeed.monthlyAllowance.freeMonthlyUsd), 'USD'),
-                            percent: formatFeePercent(usdSpeed.monthlyAllowance.percent),
-                            left: formatBankAmount(Number(usdSpeed.monthlyAllowance.freeRemainingUsd), 'USD'),
-                        }
-                    )}
-                </p>
-            )}
 
             {payoutNoteKey && (
                 <p className="text-body-xs text-foreground-secondary">

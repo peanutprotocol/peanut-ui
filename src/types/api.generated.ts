@@ -1372,7 +1372,7 @@ export interface paths {
                             fromAddress?: string;
                             paymentRail: "ethereum" | "polygon" | "base" | "optimism" | "solana" | "stellar" | "arbitrum" | "avalance_c_chain";
                         };
-                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. */
+                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and same-day ACH has a fee. */
                         quotedFeeUsd?: string;
                     };
                 };
@@ -1502,7 +1502,7 @@ export interface paths {
                             fromAddress?: string;
                             paymentRail: "ethereum" | "polygon" | "base" | "optimism" | "solana" | "stellar" | "arbitrum" | "avalance_c_chain";
                         };
-                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies. */
+                        /** @description The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and same-day ACH has a fee. */
                         quotedFeeUsd?: string;
                     };
                 };
@@ -1682,14 +1682,6 @@ export interface paths {
                                 feeUsd: string;
                                 rail: "ach" | "ach_same_day" | "wire";
                             }[];
-                            schedule?: {
-                                active: boolean;
-                                bps: number;
-                                effectiveFrom: string | null;
-                                flatUsd: string;
-                                freeMonthlyUsd: string;
-                                freeRemainingUsd: string;
-                            };
                         };
                     };
                 };
@@ -6176,8 +6168,6 @@ export interface paths {
                                 payer: "peanut" | "provider";
                                 rails: string[];
                                 residency?: string;
-                                withdrawFreeMonthlyUsd?: string;
-                                withdrawPctFee?: string;
                             }[];
                             card: {
                                 issuanceUsd: string;

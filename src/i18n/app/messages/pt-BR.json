@@ -1040,7 +1040,6 @@
             "changeCurrencyAria": "Trocar moeda, {currency}",
             "usdSubline": "ACH: {achFee} · Wire de saída: {wireFee}",
             "usdSublineSameDay": "ACH: {achFee} · ACH no mesmo dia: {sameDayFee} · Wire de saída: {wireFee}",
-            "usdWireExtra": "Wire de saída: mais {fee}",
             "updatedAt": "Atualizado {time}",
             "providerFee": "Taxa do provedor",
             "flatFee": "Taxa fixa",
@@ -1092,7 +1091,6 @@
                 "crypto": "Saques cripto"
             },
             "rows": {
-                "usdAchOut": "USD · ACH (saída)",
                 "usdSameDayOut": "USD · ACH no mesmo dia (saída)",
                 "usdWireOut": "USD · Wire (saída)",
                 "brlPixBr": "BRL · Pix (residentes no Brasil)",
@@ -1105,7 +1103,6 @@
             },
             "notes": {
                 "bankTransfers": "Wire em USD ({wireFee}) e Pix para residentes no Brasil ({pixFee}) são taxas do provedor.",
-                "usdFreeMonthly": "Saques em USD: sem taxa de {percent} nos primeiros {free} por mês.",
                 "cardVisa": "A Visa pode aplicar sua própria taxa de câmbio e tarifas de rede em pagamentos internacionais ou em outras moedas.",
                 "cryptoNetworks": "{networks} e mais. Outros tokens são convertidos à taxa de mercado."
             },
@@ -2843,8 +2840,6 @@
             "speedWireBelowMinimum": "O mínimo para wire é {amount}.",
             "speedSameDayBelowMinimum": "O mínimo para o mesmo dia é {amount}.",
             "feeChanged": "A taxa agora é {fee}. Confira o valor e confirme de novo.",
-            "freeMonthly": "Sem taxa de {percent} nos seus primeiros {free} por mês. Restam {left}.",
-            "freeMonthlyUsed": "Você já usou os {free} grátis deste mês. A taxa é de {percent}.",
             "speedAccountCannotTake": "Esta conta não pode receber wire",
             "arrives": "Chega",
             "bankReceives": "O banco recebe",

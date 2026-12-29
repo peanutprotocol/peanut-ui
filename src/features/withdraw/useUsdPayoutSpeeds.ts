@@ -10,13 +10,6 @@ import { usdPayoutSpeedOptions, type UsdPayoutSpeed, type UsdPayoutSpeedOption }
 
 const USD_PAYOUT_RAIL_FEES_QUERY = 'usdPayoutRailFees'
 
-export interface UsdMonthlyAllowance {
-    freeMonthlyUsd: string
-    freeRemainingUsd: string
-    /** The fee above it, in percent. */
-    percent: number
-}
-
 /**
  * The speeds a USD withdrawal to this account can take, with their fees
  * (TASK-23054). Reads the backend's fee table and the provider's answer on
@@ -42,10 +35,6 @@ export function useUsdPayoutSpeeds({
     isReady: boolean
     /** The backend refused the fee on screen: show the one it answered with. */
     applyFreshFee: (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => void
-    /** Set while the payout fee is on and part of each month is free of it. */
-    monthlyAllowance: UsdMonthlyAllowance | null
-    /** Read the fees again now, for the review still on screen. */
-    refreshFees: () => void
 } {
     const queryClient = useQueryClient()
     // the exact string create sends, so the fee is for the same amount to the cent
@@ -60,8 +49,6 @@ export function useUsdPayoutSpeeds({
         enabled,
         // a fee that changes meanwhile is caught by the backend (409)
         staleTime: 5 * 60 * 1000,
-        // each withdrawal uses up part of the free month, so no fee outlives its review
-        gcTime: 0,
         retry: 1,
     })
     const accountRails = useQuery({
@@ -90,7 +77,6 @@ export function useUsdPayoutSpeeds({
     const applyFreshFee = useCallback(
         (speed: UsdPayoutSpeed, fresh: UsdPayoutFeeQuote) => {
             const queryKey = [USD_PAYOUT_RAIL_FEES_QUERY, amount]
-            // no `schedule`: the free part it states is out of date, so the review says nothing until the re-read
             queryClient.setQueryData<UsdPayoutRailFees>(queryKey, (table) => ({
                 currency: 'USD',
                 minimumAfterFeeUsd: table?.minimumAfterFeeUsd ?? '1.00',
@@ -101,23 +87,8 @@ export function useUsdPayoutSpeeds({
         },
         [queryClient, amount]
     )
-    const refreshFees = useCallback(
-        () => void queryClient.invalidateQueries({ queryKey: [USD_PAYOUT_RAIL_FEES_QUERY] }),
-        [queryClient]
-    )
-    const schedule = enabled ? fees.data?.schedule : undefined
-    const monthlyAllowance =
-        schedule?.active && Number(schedule.freeMonthlyUsd) > 0
-            ? {
-                  freeMonthlyUsd: schedule.freeMonthlyUsd,
-                  freeRemainingUsd: schedule.freeRemainingUsd,
-                  percent: schedule.bps / 100,
-              }
-            : null
     return {
         applyFreshFee,
-        refreshFees,
-        monthlyAllowance,
         options,
         isReady: !enabled || (!fees.isLoading && !accountRails.isLoading),
     }

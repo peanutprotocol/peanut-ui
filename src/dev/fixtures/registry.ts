@@ -5533,33 +5533,6 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
-    // TASK-26216: the same review with the USD payout fee switched on: 0.5% above
-    // the first $1,000 of the month, of which $40 is left, on a $100 withdrawal.
-    // The fee is off in production until the terms change.
-    'withdraw-usd-payout-fee': {
-        route: '/withdraw',
-        about: 'USD withdrawal review with the payout fee on: type 100, and ACH and wire show the fee, what the bank receives and how much of the free month is left.',
-        responses: {
-            'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
-            'GET /bridge/offramp/rail-fees': {
-                currency: 'USD',
-                minimumAfterFeeUsd: '1.00',
-                rails: [
-                    { rail: 'ach', feeUsd: '0.30', bankReceivesUsd: '99.70' },
-                    { rail: 'ach_same_day', feeUsd: '0.30', bankReceivesUsd: '99.70' },
-                    { rail: 'wire', feeUsd: '20.30', bankReceivesUsd: '79.70' },
-                ],
-                schedule: {
-                    active: true,
-                    effectiveFrom: '2026-01-01T00:00:00.000Z',
-                    bps: 50,
-                    flatUsd: '0.00',
-                    freeMonthlyUsd: '1000.00',
-                    freeRemainingUsd: '40.00',
-                },
-            },
-        },
-    },
     // TASK-24197: a Pix send reached by a link while the Brazil pause is on.
     'withdraw-brazil-paused': {
         route: '/withdraw/manteca?country=brazil&method=pix',
@@ -9790,15 +9763,6 @@ const EUR_FEE_SCHEDULE = {
         row.id === 'eur-sepa' ? { ...row, depositPctFee: '0.003' } : row
     ),
 }
-// TASK-26216: 0.5% on dollar withdrawals above the first $1,000 a month, as the API states it once it is on
-const USD_PAYOUT_FEE_SCHEDULE = {
-    ...FALLBACK_FEE_SCHEDULE,
-    bankTransfers: FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
-        row.id === 'usd-ach-out' || row.id === 'usd-wire-out'
-            ? { ...row, withdrawPctFee: '0.005', withdrawFreeMonthlyUsd: '1000.00' }
-            : row
-    ),
-}
 // TASK-26216: a flat $5 on same-day ACH, as the API states it once it is on
 const USD_SAME_DAY_FEE_SCHEDULE: FxFeeSchedule = {
     ...FALLBACK_FEE_SCHEDULE,
@@ -9924,19 +9888,6 @@ Object.assign(FIXTURES, {
         route: '/profile/exchange-rate?cur=USD&dir=withdraw',
         about: 'Withdrawing dollars with the same-day ACH fee on: the line under the rate names all three prices.',
         responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
-        completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
-    },
-    'profile-exchange-rate-fees-usd-payout-fee': {
-        ...FIXTURES['profile-exchange-rate-fees'],
-        about: 'The Fees tab with the USD payout fee on: 0.5% on ACH and wire, and the note on the free $1,000 a month.',
-        responses: { 'GET /fx/fees': USD_PAYOUT_FEE_SCHEDULE },
-        completeResponses: ['GET /fx/fees'],
-    },
-    'profile-exchange-rate-usd-payout-fee': {
-        ...FIXTURES['profile-exchange-rate'],
-        route: '/profile/exchange-rate?cur=USD&dir=withdraw',
-        about: 'Withdrawing dollars with the payout fee on: type 2000 and the fee is $5, only on what is above $1,000.',
-        responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': USD_PAYOUT_FEE_SCHEDULE },
         completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
     },
     'profile-exchange-rate-eur-add': {

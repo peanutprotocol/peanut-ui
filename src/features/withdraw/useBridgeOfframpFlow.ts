@@ -211,13 +211,11 @@ export function useBridgeOfframpFlow() {
         options: readSpeedOptions,
         isReady: isSpeedReady,
         applyFreshFee,
-        monthlyAllowance,
-        refreshFees,
     } = useUsdPayoutSpeeds({
         enabled: isUsdPayout,
         customerId: user?.user.bridgeCustomerId,
         externalAccountId: bankAccount?.bridgeAccountId,
-        // the create sends whole cents: the same figure, or its free month would not match the fee read here
+        // whole cents, as the create sends them
         amountUsd: Number(usdAmountInCents(urlAmount) ?? urlAmount),
     })
     // A create with no answer may have made its transfer, at the fee on screen then. A reconnect or
@@ -638,9 +636,6 @@ export function useBridgeOfframpFlow() {
         // the right copy (backend-authored, or the confirm-pending notice), and the
         // catch must not overwrite them with the generic mapper output.
         let errorAlreadyDisplayed = false
-        // An attempt with no answer can still run, and holds its part of the free month.
-        // The fee read meanwhile would be too high, and a changed fee makes a new key.
-        let createMayStillRun = false
 
         try {
             // Step 1: create the transfer to get deposit instructions
@@ -681,7 +676,7 @@ export function useBridgeOfframpFlow() {
 
             // no status, or a gateway's error with no code of the API: the answer was lost, so the API may
             // hold the transfer. The same key is safe either way: the API frees it when a create fails.
-            createMayStillRun =
+            const createMayStillRun =
                 !!error && (status === undefined || (status >= 500 && !code) || code === IDEMPOTENCY_KEY_IN_PROGRESS)
             setUnansweredCreate(
                 createMayStillRun && speedOption
@@ -788,7 +783,6 @@ export function useBridgeOfframpFlow() {
             // withdrawal: the user can run it again from the same screen.
             if (e instanceof SpendRecoveryAbortedError) {
                 pendingSend.clear()
-                if (isUsdPayout) refreshFees()
                 return
             }
             // After the deposit left the wallet, any failure may hide money
@@ -800,8 +794,6 @@ export function useBridgeOfframpFlow() {
                 return
             }
             pendingSend.clear()
-            // the transfer just created holds its part of the free month for a while
-            if (isUsdPayout && !createMayStillRun) refreshFees()
 
             const error = toFriendlyError(e)
             posthog.capture(ANALYTICS_EVENTS.WITHDRAW_FAILED, {
@@ -920,8 +912,6 @@ export function useBridgeOfframpFlow() {
                   },
                   feeUsd: speedFeeUsd,
                   isFeeLoading: !isSpeedReady,
-                  // read after the held fee, so the two can disagree
-                  monthlyAllowance: speedOption === heldOption ? null : monthlyAllowance,
                   receivedUsd:
                       speedFeeUsd === null
                           ? null

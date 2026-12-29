@@ -8,7 +8,7 @@ import { CHAIN_REGISTRY } from '@/constants/chainRegistry.consts'
 import { formatAmountNumber } from '@/utils/currency'
 import { formatFeePercent } from '@/utils/fee-percent'
 import type { FxFeeSchedule } from '@/utils/fx.utils'
-import { formatMoneyFee, getMonthlyFreeUsd, getPctFee, usdPayoutFees } from './rates-fees.utils'
+import { formatMoneyFee, usdPayoutFees } from './rates-fees.utils'
 
 /** The local rails the list groups on one $0 row, in this order. */
 const FREE_LOCAL_ROW_IDS = ['gbp-fps', 'mxn-spei', 'cop-local', 'ars-local'] as const
@@ -62,14 +62,7 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
     const byId = new Map(schedule.bankTransfers.map((row) => [row.id, row]))
     // a paused rail starts no transfer, so its row says Paused, not a fee
     const feeOrPaused = (id: string, fee: string) => (byId.get(id)?.paused ? tStatus('paused') : fee)
-    const {
-        ach: usdAchFee,
-        sameDay: usdSameDayFee,
-        wire: usdWireFee,
-        wireRail: usdWireProviderFee,
-    } = usdPayoutFees(schedule, locale)
-    const usdPctFee = getPctFee(schedule, 'USD', 'withdraw')
-    const usdFreeMonthly = getMonthlyFreeUsd(schedule, 'USD', 'withdraw')
+    const { ach: usdAchFee, sameDay: usdSameDayFee, wire: usdWireFee } = usdPayoutFees(schedule, locale)
     const eurSepaFee = formatMoneyFee(byId.get('eur-sepa')?.flatFee ?? '0', '€', locale)
     const localRows = FREE_LOCAL_ROW_IDS.flatMap((id) => {
         const row = byId.get(id)
@@ -94,10 +87,7 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
             <div className="flex flex-col gap-2">
                 <h2 className="px-0.5 text-label-l text-foreground-primary">{t('sections.bankTransfers')}</h2>
                 <Card className="divide-y divide-dashed divide-border-default px-4">
-                    <DataRow
-                        label={usdPctFee !== null ? t('rows.usdAchOut') : 'USD · ACH'}
-                        value={feeOrPaused('usd-ach-out', usdAchFee)}
-                    />
+                    <DataRow label="USD · ACH" value={feeOrPaused('usd-ach-out', usdAchFee)} />
                     {usdSameDayFee && (
                         <DataRow
                             label={t('rows.usdSameDayOut')}
@@ -123,15 +113,7 @@ export function FeesScheduleView({ schedule }: FeesScheduleViewProps) {
                     <DataRow label={t('rows.brlPixBr')} value={pixBrFee} />
                 </Card>
                 <p className="px-0.5 text-body-xs text-foreground-secondary">
-                    {usdPctFee !== null && usdFreeMonthly > 0 && (
-                        <>
-                            {t('notes.usdFreeMonthly', {
-                                free: formatMoneyFee(String(usdFreeMonthly), '$', locale),
-                                percent: formatFeePercent(usdPctFee * 100),
-                            })}{' '}
-                        </>
-                    )}
-                    {t('notes.bankTransfers', { wireFee: usdWireProviderFee, pixFee: pixBrFee })}
+                    {t('notes.bankTransfers', { wireFee: usdWireFee, pixFee: pixBrFee })}
                 </p>
             </div>
 

@@ -1040,7 +1040,6 @@
             "changeCurrencyAria": "Cambiar moneda, {currency}",
             "usdSubline": "ACH: {achFee} · Wire saliente: {wireFee}",
             "usdSublineSameDay": "ACH: {achFee} · ACH el mismo día: {sameDayFee} · Wire saliente: {wireFee}",
-            "usdWireExtra": "Wire saliente: {fee} más",
             "updatedAt": "Actualizado {time}",
             "providerFee": "Comisión del proveedor",
             "flatFee": "Comisión fija",
@@ -1092,7 +1091,6 @@
                 "crypto": "Retiros cripto"
             },
             "rows": {
-                "usdAchOut": "USD · ACH (saliente)",
                 "usdSameDayOut": "USD · ACH el mismo día (saliente)",
                 "usdWireOut": "USD · Wire (saliente)",
                 "brlPixBr": "BRL · Pix (residentes en Brasil)",
@@ -1105,7 +1103,6 @@
             },
             "notes": {
                 "bankTransfers": "Wire en USD ({wireFee}) y Pix para residentes en Brasil ({pixFee}) son comisiones del proveedor.",
-                "usdFreeMonthly": "Retiros en USD: sin comisión del {percent} en los primeros {free} al mes.",
                 "cardVisa": "Visa puede aplicar su tipo de cambio y comisiones de red en pagos internacionales o en otras monedas.",
                 "cryptoNetworks": "{networks} y más. Otros tokens se convierten al tipo de cambio de mercado."
             },
@@ -2843,8 +2840,6 @@
             "speedWireBelowMinimum": "El mínimo para wire es {amount}.",
             "speedSameDayBelowMinimum": "El mínimo para el mismo día es {amount}.",
             "feeChanged": "La comisión ahora es {fee}. Revisa el monto y confirma de nuevo.",
-            "freeMonthly": "Sin comisión del {percent} en tus primeros {free} al mes. Te quedan {left}.",
-            "freeMonthlyUsed": "Ya usaste los {free} gratis de este mes. La comisión es del {percent}.",
             "speedAccountCannotTake": "Esta cuenta no puede recibir wire",
             "arrives": "Llega",
             "bankReceives": "El banco recibe",

@@ -2658,7 +2658,7 @@
 										"type": "object"
 									},
 									"quotedFeeUsd": {
-										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies.",
+										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and same-day ACH has a fee.",
 										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
 										"type": "string"
 									}
@@ -3085,7 +3085,7 @@
 										"type": "object"
 									},
 									"quotedFeeUsd": {
-										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and the payout fee applies.",
+										"description": "The total fee the review showed. A USD payout answers 409 FEE_QUOTE_STALE when it differs, or when it is missing and same-day ACH has a fee.",
 										"pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
 										"type": "string"
 									}
@@ -3469,44 +3469,6 @@
 												"type": "object"
 											},
 											"type": "array"
-										},
-										"schedule": {
-											"properties": {
-												"active": {
-													"type": "boolean"
-												},
-												"bps": {
-													"type": "integer"
-												},
-												"effectiveFrom": {
-													"anyOf": [
-														{
-															"type": "string"
-														},
-														{
-															"type": "null"
-														}
-													]
-												},
-												"flatUsd": {
-													"type": "string"
-												},
-												"freeMonthlyUsd": {
-													"type": "string"
-												},
-												"freeRemainingUsd": {
-													"type": "string"
-												}
-											},
-											"required": [
-												"active",
-												"effectiveFrom",
-												"bps",
-												"flatUsd",
-												"freeMonthlyUsd",
-												"freeRemainingUsd"
-											],
-											"type": "object"
 										}
 									},
 									"required": [
@@ -11404,14 +11366,6 @@
 														"type": "array"
 													},
 													"residency": {
-														"type": "string"
-													},
-													"withdrawFreeMonthlyUsd": {
-														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
-														"type": "string"
-													},
-													"withdrawPctFee": {
-														"pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$",
 														"type": "string"
 													}
 												},

@@ -1,11 +1,11 @@
 /**
  * The speeds a USD bank withdrawal can take (TASK-23054).
  *
- * Standard ACH is the default; same-day ACH is an opt-in on it, with a fee of
- * its own while the backend charges one. The backend sets and charges every fee (GET /bridge/offramp/rail-fees):
- * the wire's, same-day ACH's and the payout fee when switched on (TASK-26216). The app
- * never holds a number of its own. The provider withholds the fee from the
- * payout, so the bank receives the amount less the fee.
+ * Standard ACH is the free default; same-day ACH is an opt-in on it. The backend
+ * sets and charges every fee (GET /bridge/offramp/rail-fees): the wire's, and
+ * same-day ACH's while it is switched on (TASK-26216). The app never holds a
+ * number of its own. The provider withholds the fee from the payout, so the
+ * bank receives the amount less the fee.
  */
 
 export const USD_PAYOUT_SPEEDS = ['ach', 'ach_same_day', 'wire'] as const
@@ -17,7 +17,7 @@ export type UsdPayoutSpeedBlock = 'belowMinimum' | 'accountCannotTake'
 
 export interface UsdPayoutSpeedOption {
     speed: UsdPayoutSpeed
-    /** Total fee in USD for this amount, two decimals; null when the fee table does not say. */
+    /** Fee in USD, two decimals; null when the fee table does not say. */
     feeUsd: string | null
     /** What reaches the bank, when the backend priced this amount. Only then is `feeUsd` a quote to send back. */
     bankReceivesUsd?: string
@@ -29,45 +29,9 @@ export interface UsdPayoutSpeedOption {
 export interface UsdRailFees {
     minimumAfterFeeUsd: string
     rails: { rail: string; feeUsd: string; bankReceivesUsd?: string }[]
-    schedule?: UsdPayoutSchedule
-}
-
-/** The payout fee: `flatUsd` plus `bps` on what is above the free part of the month. */
-interface UsdPayoutSchedule {
-    active: boolean
-    bps: number
-    flatUsd: string
-    freeRemainingUsd: string
 }
 
 const cents = (usd: number | string) => Math.round(Number(usd) * 100)
-
-function payoutFeeCents(amountCents: number, schedule: UsdPayoutSchedule | undefined): number {
-    const chargedCents = schedule?.active ? amountCents - cents(schedule.freeRemainingUsd) : 0
-    if (!schedule || !(chargedCents > 0)) return 0
-    return cents(schedule.flatUsd) + Math.round((chargedCents * schedule.bps) / 10_000)
-}
-
-/**
- * The least a rail can send. A percentage fee grows with the amount, so the fee
- * quoted for a smaller amount is too low for the minimum: price each cent up
- * from there until the bank gets the provider's minimum.
- */
-function minimumCents(
-    feeUsd: string,
-    amountUsd: number,
-    minimumAfterFeeUsd: number,
-    schedule?: UsdPayoutSchedule,
-    fromCents = 0
-) {
-    // what the rail itself costs (the wire's $20), the same at any amount
-    const railCents = cents(feeUsd) - payoutFeeCents(cents(amountUsd), schedule)
-    const start = railCents + cents(minimumAfterFeeUsd)
-    let amount = Math.max(start, fromCents)
-    // the bound only stops a broken schedule: a real one settles within a few steps
-    while (amount - payoutFeeCents(amount, schedule) < start && amount < start + fromCents + 100_000) amount++
-    return amount
-}
 
 /**
  * The speeds to offer, in order, each with its fee and whether it can be
@@ -93,13 +57,7 @@ export function usdPayoutSpeedOptions({
         if (!listed && speed !== DEFAULT_USD_PAYOUT_SPEED) return []
         const feeUsd = listed?.feeUsd ?? null
         const knownFeeUsd = feeUsd ?? '0.00'
-        const lowest = minimumCents(knownFeeUsd, amountUsd, minimumAfterFee, fees?.schedule)
-        // a fixed part that starts above the free month can leave too little on an amount past `lowest`
-        const short = listed?.bankReceivesUsd !== undefined && Number(listed.bankReceivesUsd) < minimumAfterFee
-        const minimum =
-            (short && cents(amountUsd) >= lowest
-                ? minimumCents(knownFeeUsd, amountUsd, minimumAfterFee, fees?.schedule, cents(amountUsd))
-                : lowest) / 100
+        const minimum = (cents(knownFeeUsd) + cents(minimumAfterFee)) / 100
         // Only a wire can be refused by the account. Same-day ACH goes out next-day
         // where the bank cannot take same-day (apidocs, processing windows). Any
         // speed with a fee needs an amount that covers it.

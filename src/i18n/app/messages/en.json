@@ -1040,7 +1040,6 @@
             "changeCurrencyAria": "Change currency, {currency}",
             "usdSubline": "ACH: {achFee} · Outgoing wire: {wireFee}",
             "usdSublineSameDay": "ACH: {achFee} · Same-day ACH: {sameDayFee} · Outgoing wire: {wireFee}",
-            "usdWireExtra": "Outgoing wire: {fee} more",
             "updatedAt": "Updated {time}",
             "providerFee": "Provider fee",
             "flatFee": "Flat fee",
@@ -1092,7 +1091,6 @@
                 "crypto": "Crypto withdrawals"
             },
             "rows": {
-                "usdAchOut": "USD · ACH (out)",
                 "usdSameDayOut": "USD · Same-day ACH (out)",
                 "usdWireOut": "USD · Wire (out)",
                 "brlPixBr": "BRL · Pix (Brazil residents)",
@@ -1105,7 +1103,6 @@
             },
             "notes": {
                 "bankTransfers": "USD wire ({wireFee}) and Pix for residents of Brazil ({pixFee}) are provider fees.",
-                "usdFreeMonthly": "USD withdrawals: no {percent} fee on the first {free} a month.",
                 "cardVisa": "Visa may apply its own exchange rate and network fees on cross-currency or international payments.",
                 "cryptoNetworks": "{networks} and more. Other tokens convert at market rate."
             },
@@ -2843,8 +2840,6 @@
             "speedWireBelowMinimum": "Wire needs at least {amount}.",
             "speedSameDayBelowMinimum": "Same day needs at least {amount}.",
             "feeChanged": "The fee is now {fee}. Check the amount and confirm again.",
-            "freeMonthly": "No {percent} fee on your first {free} a month. {left} left.",
-            "freeMonthlyUsed": "You have used this month's free {free}. The fee is {percent}.",
             "speedAccountCannotTake": "This account cannot receive a wire",
             "arrives": "Arrives",
             "bankReceives": "Bank receives",
