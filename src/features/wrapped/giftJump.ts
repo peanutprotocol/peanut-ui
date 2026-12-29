@@ -55,20 +55,23 @@ const middle = (): Place => ({
 })
 
 function curtain(size: number) {
+    const flight = document.createElement('div')
     const sky = document.createElement('div')
     const gift = document.createElement('img')
+    flight.className = styles.flight
     sky.className = styles.sky
     gift.className = styles.gift
     gift.src = PICTURE
     gift.alt = ''
     gift.style.width = gift.style.height = `${size}px`
-    for (const part of [sky, gift]) part.setAttribute('aria-hidden', 'true')
-    document.body.append(sky, gift)
+    flight.setAttribute('aria-hidden', 'true')
+    flight.append(sky, gift)
+    document.body.append(flight)
     const at = ({ x, y, size: wide }: Place, turn = 0, stretch = [1, 1], lift = 0): Keyframe => ({
         transform: `translate(${x - size / 2}px, ${y - size / 2 - lift}px) rotate(${turn}deg) scale(${(wide / size) * stretch[0]}, ${(wide / size) * stretch[1]})`,
     })
     const hole = ({ x, y }: Place, radius: number): Keyframe => ({ clipPath: `circle(${radius}px at ${x}px ${y}px)` })
-    return { sky, gift, at, hole, remove: () => [sky, gift].forEach((part) => part.remove()) }
+    return { sky, gift, at, hole, remove: () => flight.remove() }
 }
 const reach = ({ x, y }: Place) => Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
@@ -87,7 +90,12 @@ export async function jumpIntoWrapped(from: HTMLElement, openPage: () => void) {
     if (calm()) return openPage()
     if (flying) return
     flying = true
-    const open = once(openPage)
+    // Back during the flight wins: the member stays where they went
+    const home = location.pathname
+    const left = () => location.pathname !== home
+    const open = once(() => {
+        if (!left()) openPage()
+    })
     const start = placeOf(from)
     const target = middle()
     const { sky, gift, at, hole, remove } = curtain(target.size)
@@ -121,6 +129,7 @@ export async function jumpIntoWrapped(from: HTMLElement, openPage: () => void) {
             { duration: OUT, fill: 'both' }
         )
         await pause(OUT * COVERED)
+        if (left()) return
         open()
         cameFromHome = true
         window.addEventListener('popstate', () => (cameFromHome = false), { once: true })

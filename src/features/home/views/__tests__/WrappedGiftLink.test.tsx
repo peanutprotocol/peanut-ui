@@ -19,8 +19,13 @@ jest.mock('@/features/wrapped/giftJump', () => ({
 }))
 
 const animate = jest.fn()
+/** A new visit to Home. */
+const visit = () => ({ invitedAt: { current: null as number | null } })
+let home = visit()
 beforeEach(() => {
     jest.clearAllMocks()
+    animate.mockImplementation(() => ({ currentTime: 0 }))
+    home = visit()
     Element.prototype.animate = animate
     mockCovered = false
     mockCalm = false
@@ -28,32 +33,45 @@ beforeEach(() => {
 })
 
 it('asks once: the gift and its label play together, and not again on a re-render', () => {
-    const { rerender } = renderWithIntl(<WrappedGiftLink />)
+    const { rerender } = renderWithIntl(<WrappedGiftLink {...home} />)
     expect(animate).toHaveBeenCalledTimes(2)
-    rerender(<WrappedGiftLink />)
+    rerender(<WrappedGiftLink {...home} />)
     expect(animate).toHaveBeenCalledTimes(2)
+})
+
+it('goes on from where it was when Activity draws the gift again', () => {
+    const now = jest.spyOn(performance, 'now').mockReturnValue(1000)
+    renderWithIntl(<WrappedGiftLink {...home} />).unmount()
+    now.mockReturnValue(4000)
+    renderWithIntl(<WrappedGiftLink {...home} />).unmount()
+    expect(animate.mock.results.map((motion) => motion.value.currentTime)).toEqual([0, 0, 3000, 3000])
+
+    now.mockReturnValue(20_000)
+    renderWithIntl(<WrappedGiftLink {...home} />)
+    expect(animate).toHaveBeenCalledTimes(4)
+    now.mockRestore()
 })
 
 it('waits for an open prompt to close', () => {
     mockCovered = true
-    const { rerender } = renderWithIntl(<WrappedGiftLink />)
+    const { rerender } = renderWithIntl(<WrappedGiftLink {...home} />)
     expect(animate).not.toHaveBeenCalled()
     mockCovered = false
-    rerender(<WrappedGiftLink />)
+    rerender(<WrappedGiftLink {...home} />)
     expect(animate).toHaveBeenCalledTimes(2)
 })
 
 it('stays still for a member who unwrapped it, and with reduced motion', () => {
     mockPreferences = { wrappedOpened: true }
-    renderWithIntl(<WrappedGiftLink />)
+    renderWithIntl(<WrappedGiftLink {...home} />)
     mockPreferences = undefined
     mockCalm = true
-    renderWithIntl(<WrappedGiftLink />)
+    renderWithIntl(<WrappedGiftLink {...home} />)
     expect(animate).not.toHaveBeenCalled()
 })
 
 it('jumps into Wrapped on a tap and leaves a new tab to the browser', () => {
-    renderWithIntl(<WrappedGiftLink />)
+    renderWithIntl(<WrappedGiftLink {...home} />)
     const gift = screen.getByRole('link', { name: 'Wrapped ’26' })
     expect(gift).toHaveAttribute('href', '/home/wrapped')
 

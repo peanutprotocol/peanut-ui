@@ -16,12 +16,22 @@ const curtains = () => document.querySelectorAll('body > [aria-hidden]').length
 
 it('opens the page while the sky covers Home, then takes the sky away', async () => {
     const open = jest.fn(() => {
-        expect(curtains()).toBe(2)
+        expect(curtains()).toBe(1)
         place('story')
     })
     await jumpIntoWrapped(place('home'), open)
     expect(open).toHaveBeenCalledTimes(1)
     expect(curtains()).toBe(0)
+})
+
+it('stays where the member went when they press Back during the flight', async () => {
+    const open = jest.fn()
+    const flight = jumpIntoWrapped(place('home'), open)
+    window.history.pushState(null, '', '/history')
+    await flight
+    expect(open).not.toHaveBeenCalled()
+    expect(curtains()).toBe(0)
+    window.history.pushState(null, '', '/')
 })
 
 it('ignores a second tap during the flight', async () => {

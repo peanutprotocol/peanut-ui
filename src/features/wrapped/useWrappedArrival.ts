@@ -20,18 +20,20 @@ export function useWrappedArrival(ready: boolean) {
     const [leaving, setLeaving] = useState(false)
     useOverlayVisibility(leaving)
     useEffect(() => {
-        // a legal or update prompt comes first
+        // a prompt that is chosen by now comes first; a later one waits for the next visit to Home
         if (!ready || !arrival || covered) return
         let left = false
         prefetch('/home/wrapped')
         void (async () => {
-            const gift = await waitForGift(2500, 'home')
+            await waitForGift(2500, 'home')
             await new Promise((done) => setTimeout(done, SETTLE))
             if (left) return
             setLeaving(true)
             // cleared first, so Back from Wrapped lands on a plain Home
             await setArrival(null)
             const open = () => push('/home/wrapped')
+            // only now: Activity draws a new gift when its history loads
+            const gift = await waitForGift(0, 'home')
             if (gift) await jumpIntoWrapped(gift, open)
             else open()
         })()

@@ -1,5 +1,6 @@
 'use client'
 
+import { useRef } from 'react'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import Loading from '@/components/Global/Loading'
 import HomeHistory from '@/components/Home/HomeHistory'
@@ -48,6 +49,7 @@ export function HomePage() {
     const addMoney = useAddMoneyReadiness(!!address)
     useHomeViewAnalytics(isPageLoading)
     useWrappedArrival(!isPageLoading)
+    const wrappedInvitedAt = useRef<number | null>(null)
     // "never added money" waits for the live balance: a cached or unread balance is not an empty one
     useBankReadyReminder(
         !isSpendableBalanceReady || totalBalance === undefined
@@ -79,7 +81,7 @@ export function HomePage() {
                 <div className="flex flex-col gap-2">
                     <HomeAttention isUserConfirmed={isUserConfirmed} isUserLive={isUserLive} />
                     <HomeHistory
-                        activityAction={showWrapped ? <WrappedGiftLink /> : undefined}
+                        activityAction={showWrapped ? <WrappedGiftLink invitedAt={wrappedInvitedAt} /> : undefined}
                         username={username ?? undefined}
                         hideTxnAmount={isBalanceHidden}
                         hideEmptyState={!isOnboardingComplete}

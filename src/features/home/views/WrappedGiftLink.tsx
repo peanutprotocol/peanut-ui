@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type MutableRefObject } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -13,7 +13,11 @@ import { getUserPreferences } from '@/utils/general.utils'
 /** Home comes to rest first. */
 const DELAY = 900
 
-export function WrappedGiftLink() {
+/**
+ * `invitedAt`: when this visit to Home started the invitation. Home owns it, because Activity draws a new link once its
+ * history has loaded, and the gift then has to go on from where it was.
+ */
+export function WrappedGiftLink({ invitedAt }: { invitedAt: MutableRefObject<number | null> }) {
     const wrapped = useAppTranslations('wrapped')
     const { triggerHaptic } = useAppHaptic()
     const { push, prefetch } = useRouter()
@@ -23,17 +27,24 @@ export function WrappedGiftLink() {
     const picture = useRef<HTMLImageElement>(null)
     const label = useRef<HTMLSpanElement>(null)
     const covered = useHomeCovered()
-    const asked = useRef(false)
+    const playing = useRef(false)
 
     useEffect(() => {
-        if (!userId || covered || asked.current) return
-        asked.current = true
+        if (!userId || playing.current || (covered && invitedAt.current === null)) return
+        playing.current = true
+        const now = performance.now()
         // a gift that flies back from Wrapped comes home to rest
-        if (getUserPreferences(userId)?.wrappedOpened || calm() || giftIsFlying()) return
+        const still = getUserPreferences(userId)?.wrappedOpened || calm() || giftIsFlying()
+        invitedAt.current ??= still ? now - DELAY - INVITE_MS : now
+        const elapsed = now - invitedAt.current
+        if (elapsed >= DELAY + INVITE_MS) return
         const timing = { duration: INVITE_MS, delay: DELAY }
-        gift.current!.animate(giftFrames(), timing)
-        label.current!.animate(labelFrames(), timing)
-    }, [userId, covered])
+        for (const motion of [
+            gift.current!.animate(giftFrames(), timing),
+            label.current!.animate(labelFrames(), timing),
+        ])
+            motion.currentTime = elapsed
+    }, [userId, covered, invitedAt])
 
     return (
         <Link
@@ -69,7 +80,7 @@ export function WrappedGiftLink() {
                 <span
                     ref={label}
                     aria-hidden
-                    className="pointer-events-auto absolute top-3.5 left-8.5 origin-left scale-0 -rotate-6 rounded-xs border border-border-default bg-background-default px-2 py-0.5 text-body-s font-black whitespace-nowrap shadow-[3px_3px_0_var(--color-border-default)]"
+                    className="pointer-events-auto absolute top-3.5 left-8.5 origin-left scale-0 -rotate-6 rounded-xs border border-border-default bg-background-default px-2 py-0.5 text-label-l whitespace-nowrap shadow-[3px_3px_0_var(--color-border-default)]"
                 >
                     {wrapped('fragile')}
                 </span>
