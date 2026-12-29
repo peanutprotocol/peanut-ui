@@ -220,14 +220,19 @@ export function useBridgeOfframpFlow() {
     // A create with no answer may have made its transfer, at the fee on screen then. A reconnect or
     // a focus reads the fee again; a changed one would make a second transfer (a new body, a new
     // key). So that fee stands, for the same account, amount and speed, until the API answers.
-    // The speed that was sent stands too, also after a changed fee, until the user picks one: a failed
-    // fee read leaves only standard ACH, and the next good read would bring back the wire the link asks for.
     const [unansweredCreate, setUnansweredCreate] = useState<{
         accountId: string
         amount: string
         option: UsdPayoutSpeedOption
     } | null>(null)
-    const [submittedSpeed, setSubmittedSpeed] = useState<UsdPayoutSpeed | null>(null)
+    // The speed that was sent stands for the same account and amount until the user picks one: a failed
+    // fee read leaves only standard ACH, and the next good read would bring back the wire the link asks
+    // for, on the screen that waits for the passkey or on the resend.
+    const [submitted, setSubmitted] = useState<{
+        accountId: string
+        amount: string
+        speed: UsdPayoutSpeed
+    } | null>(null)
     const [isFeeChange, setIsFeeChange] = useState(false)
     const heldOption =
         unansweredCreate && unansweredCreate.accountId === bankAccount?.id && unansweredCreate.amount === urlAmount
@@ -238,7 +243,8 @@ export function useBridgeOfframpFlow() {
             ? readSpeedOptions.map((option) => (option.speed === heldOption.speed ? heldOption : option))
             : [...readSpeedOptions, heldOption]
         : readSpeedOptions
-    const keptSpeed = heldOption || isFeeChange ? submittedSpeed : null
+    const keptSpeed =
+        submitted && submitted.accountId === bankAccount?.id && submitted.amount === urlAmount ? submitted.speed : null
     const speed = isUsdPayout ? effectiveUsdPayoutSpeed(speedOptions, keptSpeed ?? askedSpeed) : null
     const speedOption = speedOptions.find((option) => option.speed === speed)
     const speedFeeUsd = speedOption?.feeUsd ?? null
@@ -349,11 +355,14 @@ export function useBridgeOfframpFlow() {
     // the refusal was for one speed: when another is on the review (a tap, or the wire no longer
     // covers its fee), that one may still go out, and the old message is not about it
     const refusalIsStale = refusedAmount !== null && refusedAmount.speed !== speed
+    // the notice of a changed fee names the fee of what was sent, so another amount or speed ends it
+    const feeNoticeIsStale = isFeeChange && keptSpeed !== speed
     useEffect(() => {
-        if (!refusalIsStale) return
+        if (!refusalIsStale && !feeNoticeIsStale) return
         setRefusedAmount(null)
+        setIsFeeChange(false)
         setError({ showError: false, errorMessage: '' })
-    }, [refusalIsStale, setError])
+    }, [refusalIsStale, feeNoticeIsStale, setError])
     // a quote whose refresh failed stays on screen but is not confirmed
     const isQuoteCurrent = !!bankQuote.quote && !bankQuote.isError
     // the quote prices the payout on both paths, so only a current one is confirmed
@@ -614,7 +623,7 @@ export function useBridgeOfframpFlow() {
         setIsLoading(true)
         setError({ showError: false, errorMessage: '' })
         setIsFeeChange(false)
-        setSubmittedSpeed(speed)
+        setSubmitted(speed ? { accountId: bankAccount.id, amount: urlAmount, speed } : null)
 
         posthog.capture(ANALYTICS_EVENTS.WITHDRAW_CONFIRMED, {
             amount_usd: amountUsd,
@@ -901,12 +910,7 @@ export function useBridgeOfframpFlow() {
                   options: speedOptions,
                   selected: speed ?? DEFAULT_USD_PAYOUT_SPEED,
                   onSelect: (next: (typeof USD_PAYOUT_SPEEDS)[number]) => {
-                      // the notice names the fee of the speed that was refused
-                      if (isFeeChange && next !== speed) {
-                          setIsFeeChange(false)
-                          setError({ showError: false, errorMessage: '' })
-                      }
-                      setSubmittedSpeed(null)
+                      setSubmitted(null)
                       void setAskedSpeed(next)
                   },
                   feeUsd: speedFeeUsd,

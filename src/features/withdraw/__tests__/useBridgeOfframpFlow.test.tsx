@@ -720,6 +720,27 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
         expect(view.result.current.usdSpeed).toMatchObject({ selected: 'ach', feeUsd: '0.25' })
     })
 
+    it('the speed on the review stays the one being signed, when the fees come back meanwhile', async () => {
+        const ach = { speed: 'ach', feeUsd: '0.00', bankReceivesUsd: '50.00', minimumUsd: '1.00', block: null }
+        const wire = { speed: 'wire', feeUsd: '20.00', bankReceivesUsd: '30.00', minimumUsd: '21.00', block: null }
+        armHappyOfframp()
+        let dismiss: (error: Error) => void = () => {}
+        mockSendMoney.mockImplementationOnce(() => new Promise((_resolve, reject) => (dismiss = reject)))
+        mockSpeedOptions = [ach]
+        const view = renderFlow({ amount: '50', step: 'review', speed: 'wire' })
+        await confirm(view)
+        mockSpeedOptions = [ach, wire]
+        view.rerender()
+
+        expect(mockSendMoney).toHaveBeenCalledTimes(1)
+        expect(view.result.current.usdSpeed!.selected).toBe('ach')
+
+        // a dismissed passkey, then the same transfer again
+        await act(async () => dismiss(new Error('NotAllowedError')))
+        await confirm(view)
+        expect(keys()).toEqual([expect.any(String), keys()[0]])
+    })
+
     it('a refused wire lets the ACH go out when the wire is no longer offered for the amount', async () => {
         const ach = { speed: 'ach', feeUsd: '0.00', bankReceivesUsd: '21.00', minimumUsd: '1.00', block: null }
         const wire = { speed: 'wire', feeUsd: '20.00', bankReceivesUsd: '1.00', minimumUsd: '21.00', block: null }

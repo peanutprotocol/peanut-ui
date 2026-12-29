@@ -8,8 +8,8 @@ import { computeWrappedFacts, type WrappedFacts } from '@/features/wrapped/facts
 
 // Stop at 3,000 rows. Never show partial counts.
 export const MAX_WRAPPED_PAGES = 60
-// The API filters on creation, the facts count by settlement: December keeps a payment that settled in January.
-const HISTORY_FROM = '2025-12-01T00:00:00.000Z'
+// The API filters on creation, the facts count by settlement: half a year keeps whatever settled late.
+const HISTORY_FROM = '2025-07-01T00:00:00.000Z'
 
 export function useWrappedFacts() {
     const { user, isFetchingUser, fetchUser } = useAuth()
