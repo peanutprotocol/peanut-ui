@@ -5524,7 +5524,7 @@
             "closedUnusedReopen": "该账户因未收到款项，已于{day}关闭。",
             "ctaFree": "免费开通 {currency} 账户",
             "freeAccounts": "{limit, plural, =1 {你可以免费开通一个账户。} other {你可以免费开通 # 个账户。}}",
-            "moreCost": "再开一个的价格是 {price}，可用 {months, plural, other {# 个月}}。",
+            "moreCost": "再开一个 {price}，可用 {months, plural, other {# 个月}}。",
             "keepBoth": "付 {price}，两个都保留",
             "pausesIfIdle": "如果 3 个月没有收款，我们可能会暂停账户。",
             "pausesIfUnused": "如果约五周没有收款，我们会暂停账户。",

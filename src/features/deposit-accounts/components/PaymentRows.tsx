@@ -1,10 +1,12 @@
 'use client'
 
+import { useLocale } from 'next-intl'
 import { ListGroup } from '@/components/0_Bruddle/ListGroup'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { formatBankAmount } from '@/utils/currency'
 import { DEPOSIT_CORRIDORS } from '../params'
 import { DEPOSIT_RAILS } from '../rails'
+import { sentences } from '../sentences'
 import type { DepositCorridor, ExtraAccountPayment } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { CorridorFlag } from './CorridorFlag'
@@ -25,10 +27,15 @@ export function PaymentRows({
     onOpen: (corridor: DepositCorridor) => void
 }) {
     const { t } = useDepositAccountCopy()
+    const locale = useLocale()
     const line = ({ status, amountUsd, depositAccountId }: ExtraAccountPayment) => {
         if (status !== 'refund_owed' && status !== 'refunded') return t(GOES_ON[status])
         const amount = formatBankAmount(amountUsd, 'USD')
-        return `${t(depositAccountId ? 'pay.renewRefundTitle' : 'pay.refundTitle')}. ${t(CAME_BACK[status], { amount })}`
+        const stop = locale === 'zh-Hans' ? '。' : '.'
+        return sentences(
+            t(depositAccountId ? 'pay.renewRefundTitle' : 'pay.refundTitle') + stop,
+            t(CAME_BACK[status], { amount })
+        )
     }
     const rows = payments.flatMap((payment) => {
         const corridor = DEPOSIT_CORRIDORS.find((known) => known === payment.method)

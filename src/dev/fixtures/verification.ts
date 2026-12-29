@@ -340,9 +340,11 @@ export const VERIFICATION_DRAWER_FIXTURES: Record<string, Fixture> = {
                 accountsHeld: 1,
                 extraAccounts: { offer: { priceUsd: 10, months: 6, left: 4 }, payments: [] },
                 claimable: [
-                    { ...CLAIMABLE_USD_PREVIEW, blockedBy: 'account-limit', extra: true },
-                    { ...CLAIMABLE_COP, blockedBy: 'account-limit', extra: true },
-                ],
+                    CLAIMABLE_USD_PREVIEW,
+                    { ...CLAIMABLE_USD_PREVIEW, railId: 'bridge.faster_payments_gb', currency: 'GBP' },
+                    { ...CLAIMABLE_USD_PREVIEW, railId: 'bridge.spei_mx', currency: 'MXN' },
+                    CLAIMABLE_COP,
+                ].map((terms) => ({ ...terms, blockedBy: 'account-limit', extra: true })),
             },
         }
     ),

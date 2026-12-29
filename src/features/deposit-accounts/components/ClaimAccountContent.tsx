@@ -21,6 +21,7 @@ import { payersSubheadingKey } from '../payersSubheading'
 import { formatBankAmount } from '@/utils/currency'
 import { formatEffectiveDate } from '@/utils/format.utils'
 import type { ClaimableCorridor, DepositRail, ExtraAccountOffer, SwapFrom } from '../types'
+import { sentences } from '../sentences'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { AccountTermsLine } from './AccountTermsLine'
 import { AccountWait } from './AccountWait'
@@ -140,7 +141,7 @@ export function ClaimAccountContent({
         // every transfer needs it. Nobody knows before the
         // account is open, so that sentence is conditional.
         corridorNeedsReference(rail.corridor) ? t('claim.conditionReference') : t('claim.conditionNoReference'),
-        ...(pauseRule ? [`${t(pauseRule)} ${t('claim.pauseNotice')}`] : []),
+        ...(pauseRule ? [sentences(t(pauseRule), t('claim.pauseNotice'))] : []),
     ]
 
     const { currency } = rail
@@ -332,9 +333,14 @@ export function ClaimAccountContent({
                                 className="text-center text-body-xs text-foreground-secondary"
                                 data-testid="free-account"
                             >
-                                {t('claim.freeAccounts', { limit: freeAccounts })}
-                                {offer &&
-                                    ` ${t('claim.moreCost', { price: formatBankAmount(offer.priceUsd, 'USD'), months: offer.months })}`}
+                                {sentences(
+                                    t('claim.freeAccounts', { limit: freeAccounts }),
+                                    offer &&
+                                        t('claim.moreCost', {
+                                            price: formatBankAmount(offer.priceUsd, 'USD'),
+                                            months: offer.months,
+                                        })
+                                )}
                             </p>
                         )}
                         {paused && (

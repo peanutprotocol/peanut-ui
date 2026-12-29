@@ -17,6 +17,7 @@ import {
 } from '../analytics'
 import { paymentFor } from '../accountOrder'
 import type { AccountPrice, ClaimableCorridor, DepositAccountView, DepositRail, ExtraAccountPayment } from '../types'
+import { sentences } from '../sentences'
 import { useAccountOrder } from '../useAccountOrder'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { AccountPayButton } from './AccountPayButton'
@@ -171,8 +172,10 @@ export function AccountPaymentScreen({
                     <p className="text-center text-body-xs text-foreground-secondary">
                         {kind === 'renew'
                             ? t('pay.smallRenew', { day: formatEffectiveDate(account?.paid?.until, locale) ?? '' })
-                            : t('pay.small', { price: amount, months: cost.months })}
-                        {kind === 'switch_on' && ` ${t('paused.small')}`}
+                            : sentences(
+                                  t('pay.small', { price: amount, months: cost.months }),
+                                  kind === 'switch_on' && t('paused.small')
+                              )}
                     </p>
                     {kind !== 'renew' && (
                         <AccountTermsLine rail={rail} action={kind === 'switch_on' ? 'switchOn' : 'open'} />
