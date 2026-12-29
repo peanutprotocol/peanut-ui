@@ -147,6 +147,9 @@ export function clearPersistedQueries(): void {
  */
 export function setupQueryPersistence(queryClient: QueryClient): void {
     if (!isBrowser) return
+    // off Home nothing observes the saved offer card; the default 5 min would drop it from memory and so
+    // from the device. Set before hydrate, which applies the default to the restored query
+    queryClient.setQueryDefaults([SAVED_FRIEND_OFFER], { gcTime: Infinity })
     try {
         const saved = persister.restoreClient() as PersistedClient | undefined
         if (saved) {

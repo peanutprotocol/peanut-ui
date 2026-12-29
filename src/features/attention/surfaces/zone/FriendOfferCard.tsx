@@ -14,7 +14,7 @@ import { friendOfferProgress } from '@/features/rewards/v3/rewardsView'
 import { useRewardsFormat } from '@/features/rewards/v3/useRewardsFormat'
 import { useAppHaptic } from '@/hooks/useAppHaptic'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
-import type { HomeFriendOffer } from './savedFriendOffer'
+import type { HomeFriendOffer } from '@/services/rewards'
 
 interface FriendOfferCardProps {
     offer: HomeFriendOffer

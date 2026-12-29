@@ -3029,6 +3029,8 @@
         },
         "withdraw": {
             "stuck": "This withdrawal did not finish. Contact support before you try again.",
+            "stuckSupportMessage": "Pix withdrawal did not finish ({amount}): {id}",
+            "stuckSupportMessageNoAmount": "Pix withdrawal did not finish: {id}",
             "fee": "Provider fee",
             "notACode": "Enter a Pix key, not a Pix code.",
             "lookupFailed": "This key could not be checked. Try again.",

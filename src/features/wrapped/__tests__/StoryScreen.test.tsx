@@ -54,6 +54,30 @@ it('moves keyboard focus to the new scene when the control that changed it is go
     expect(scene()).toHaveFocus()
 })
 
+it('leaves focus alone on the first frame', () => {
+    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} />)
+    expect(scene()).not.toHaveFocus()
+    expect(document.body).toHaveFocus()
+})
+
+it('moves focus to the scene when Skip turns into Make my poster after the last sticker is caught', async () => {
+    renderWithIntl(<Story facts={quiet} avatar={null} exit={jest.fn()} />)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More tacos' }))
+    expect(scene()).toHaveAttribute('data-scene', 'toss')
+
+    const skip = screen.getByRole('button', { name: 'Skip' })
+    // Skip keeps its own tap area instead of the row's stretched second slot
+    expect(skip.parentElement).toHaveClass('flex-1', 'justify-center')
+    skip.focus()
+    const catches = screen.getAllByRole('button', { name: /^Catch sticker/ })
+    catches.forEach((target) => fireEvent.click(target))
+    expect(screen.getByRole('button', { name: 'Make my poster' })).toBeInTheDocument()
+    expect(scene()).toHaveFocus()
+})
+
 it('returns from a poster or the sticker album to the scene behind it on Back', async () => {
     await openGift()
 

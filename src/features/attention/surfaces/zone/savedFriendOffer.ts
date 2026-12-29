@@ -3,10 +3,8 @@
 import { useCallback } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { SAVED_FRIEND_OFFER } from '@/constants/query.consts'
-import type { MyFriendOffer } from '@/services/rewards'
-
-/** What Home's friend offer card draws. The inviter's handle is not drawn, so it never reaches the device. */
-export type HomeFriendOffer = Omit<MyFriendOffer, 'inviterHandle'>
+import { rewardsQueryOptions } from '@/features/rewards/v3/useRewards'
+import type { HomeFriendOffer } from '@/services/rewards'
 
 const savedFriendOfferKey = (userId: string | null) => [SAVED_FRIEND_OFFER, userId] as const
 
@@ -30,12 +28,15 @@ export function useSavedFriendOffer(userId: string | null) {
         queryKey: savedFriendOfferKey(userId),
         queryFn: () => null,
         enabled: false,
-        // off Home nothing observes it; the default 5 min would drop it from memory and so from the device
-        gcTime: Infinity,
     })
     const save = useCallback(
         (offer: HomeFriendOffer | null) => {
-            if (userId) queryClient.setQueryData(savedFriendOfferKey(userId), offer && toSaved(offer))
+            if (!userId) return
+            // the saved copy's 24 h count from the live answer, not from the last time Home drew it
+            const updatedAt = queryClient.getQueryState(rewardsQueryOptions(userId).queryKey)?.dataUpdatedAt
+            queryClient.setQueryData(savedFriendOfferKey(userId), offer && toSaved(offer), {
+                updatedAt: updatedAt || undefined,
+            })
         },
         [queryClient, userId]
     )

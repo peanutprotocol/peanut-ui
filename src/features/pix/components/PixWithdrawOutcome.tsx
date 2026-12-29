@@ -231,7 +231,12 @@ export function PixWithdrawOutcome({
                             // names the withdrawal, so support finds it without asking
                             onClick={() =>
                                 openSupportWithMessage(
-                                    `Pix withdrawal did not finish${amountBrl ? ` (${formatBankAmount(amountBrl, 'BRL')})` : ''}: ${intentId}`
+                                    amountBrl
+                                        ? t('stuckSupportMessage', {
+                                              amount: formatBankAmount(amountBrl, 'BRL'),
+                                              id: intentId ?? '',
+                                          })
+                                        : t('stuckSupportMessageNoAmount', { id: intentId ?? '' })
                                 )
                             }
                         >

@@ -3029,6 +3029,8 @@
         },
         "withdraw": {
             "stuck": "Este retiro no se completó. Contacta a soporte antes de volver a intentarlo.",
+            "stuckSupportMessage": "El retiro por Pix no se completó ({amount}): {id}",
+            "stuckSupportMessageNoAmount": "El retiro por Pix no se completó: {id}",
             "fee": "Comisión del proveedor",
             "notACode": "Ingresa una clave Pix, no un código Pix.",
             "lookupFailed": "No pudimos revisar esta clave. Intenta de nuevo.",

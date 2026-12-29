@@ -110,6 +110,12 @@ it('suggests an ACH transfer from the holder’s bank and leads to both numbers 
     expect(onContinue).toHaveBeenCalledTimes(1)
 })
 
+it('shows no arrival line for an ACH account that takes no wire, since the line names wire', () => {
+    show(usd)
+    expect(screen.getByText(/\$20 by ACH/)).toBeInTheDocument()
+    expect(screen.queryByText(messages.depositAccounts.corridors.ACH_US.arrivalShort)).toBeNull()
+})
+
 it('shows the current deposit fee alongside the example when the account charges one', () => {
     show({ ...eur, rules: { ...eur.rules, feePercent: '0.3' } })
     expect(screen.getByText(/€20 by SEPA/)).toBeInTheDocument()

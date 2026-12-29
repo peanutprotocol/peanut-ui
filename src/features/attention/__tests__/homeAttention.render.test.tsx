@@ -480,9 +480,53 @@ describe('friend-side $10 back card in Home attention zone', () => {
 
         test("another account's saved card is not drawn", async () => {
             coldStart()
-            queryClient.setQueryData([SAVED_FRIEND_OFFER, 'user-b'], savedOffer)
-            await mount(false)
+            queryClient.setQueryData(SAVED_KEY, savedOffer)
+            const view = await mount(false)
+            expect(screen.getByTestId('home-friend-offer')).toBeInTheDocument()
+
+            // user A's copy stays in the cache while user B signs in on this device
+            mockState = state({ userId: 'user-b', activated: true, myFriendOffer: undefined })
+            view.rerender(home(false))
+            await act(async () => {})
             expect(screen.queryByTestId('home-friend-offer')).not.toBeInTheDocument()
+            expect(queryClient.getQueryData(SAVED_KEY)).toEqual(savedOffer)
+        })
+
+        test('the live answer drops it while the checklist is still loading: the saved copy is cleared at once', async () => {
+            coldStart()
+            queryClient.setQueryData(SAVED_KEY, savedOffer)
+            mockState = state({ onboarding: null, activated: true, myFriendOffer: undefined })
+            const view = await mount(false)
+
+            mockState = state({ onboarding: null, activated: true, myFriendOffer: null })
+            view.rerender(home())
+            await act(async () => {})
+            expect(screen.queryByTestId('home-friend-offer')).not.toBeInTheDocument()
+            expect(queryClient.getQueryData(SAVED_KEY)).toBeNull()
+        })
+
+        test('GET /rewards fails: the saved card stays drawn, inert and silent, and is not cleared', async () => {
+            coldStart()
+            queryClient.setQueryData(SAVED_KEY, savedOffer)
+            const view = await mount(false)
+
+            // useJourneyState leaves myFriendOffer undefined when the read fails; /users/me confirmed
+            view.rerender(home())
+            await act(async () => {})
+            expect(screen.getByTestId('home-friend-offer')).toBeInTheDocument()
+            expect(screen.getByTestId('home-attention')).toHaveAttribute('inert')
+            expect(offerShown()).toHaveLength(0)
+            expect(queryClient.getQueryData(SAVED_KEY)).toEqual(savedOffer)
+        })
+
+        test("the saved copy carries the live answer's fetch time, so its 24 h count from GET /rewards", async () => {
+            coldStart()
+            const fetchedAt = Date.now() - 60 * 60 * 1000
+            queryClient.setQueryData(['rewards', 'user-a'], { myFriendOffer: offer }, { updatedAt: fetchedAt })
+            live(offer)
+            await mount()
+            expect(queryClient.getQueryData(SAVED_KEY)).toEqual(savedOffer)
+            expect(queryClient.getQueryState(SAVED_KEY)?.dataUpdatedAt).toBe(fetchedAt)
         })
 
         test('a card closed on this device is never drawn from the saved copy', async () => {

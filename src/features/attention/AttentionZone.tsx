@@ -10,6 +10,7 @@ import { rewardsShowMoney } from '@/features/rewards/v3/rewardsView'
 import { recoverFromChunkError } from '@/utils/chunk-error-recovery'
 import { useNativePlatform } from '@/utils/native-platform'
 import { useAttentionOptional, type AttentionContextValue } from './AttentionProvider'
+import { ZoneFrame } from './ZoneFrame'
 import { ZONE_SURFACES } from './zoneSurfaces'
 import { AttentionFlowHost } from './surfaces/AttentionFlowHost'
 import FriendOfferCard from './surfaces/zone/FriendOfferCard'
@@ -88,11 +89,12 @@ function ZoneHost({ attention, isUserConfirmed }: { attention: AttentionContextV
         })
     }, [showFriendOffer, id, Surface])
 
-    // the saved card follows the live decision: kept while the card shows, dropped once the zone settles without it
+    // the saved card follows the live decision: kept while the card shows, dropped as soon as the live answer
+    // has no card. A live card that a T1/T2 card holds back is dropped only once the zone settles without it
     const zoneSettled = offerConfirmed && higherTierZoneSettled && state.route === 'home'
     useEffect(() => {
         if (offerConfirmed && showFriendOffer) saveOffer(offer)
-        else if (zoneSettled && !showFriendOffer) saveOffer(null)
+        else if ((offerConfirmed && !offer) || (zoneSettled && !showFriendOffer)) saveOffer(null)
     }, [offerConfirmed, zoneSettled, showFriendOffer, offer, saveOffer])
 
     const friendOfferShownFor = useRef<string | null>(null)
@@ -159,24 +161,6 @@ function ZoneHost({ attention, isUserConfirmed }: { attention: AttentionContextV
                 </Suspense>
             </ZoneBoundary>
         </ZoneFrame>
-    )
-}
-
-/**
- * A card drawn from saved data may be out of date ("Under review", "3 of 4 done"), so it stays inert
- * until the live answer confirms it: no tap acts or dismisses on old data. It updates in place.
- */
-function ZoneFrame({ label, confirmed, children }: { label: string; confirmed: boolean; children: ReactNode }) {
-    return (
-        <section
-            aria-label={label}
-            aria-busy={!confirmed || undefined}
-            inert={!confirmed || undefined}
-            data-testid="home-attention"
-            className="flex flex-col gap-2"
-        >
-            {children}
-        </section>
     )
 }
 

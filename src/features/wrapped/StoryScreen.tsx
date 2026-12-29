@@ -44,7 +44,13 @@ function action(type: 'start' | 'preview' | 'share' | 'save' | 'finish') {
 
 function dateRange(locale: string) {
     const format = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' })
-    return { start: format.format(YEAR_START), end: format.format(Math.min(Date.now(), YEAR_END - 1)) }
+    const now = new Date()
+    // "up to now" is the device's date, so it never names tomorrow; past the year it stops at Dec 31
+    const end =
+        now.getFullYear() > new Date(YEAR_START).getUTCFullYear()
+            ? format.format(YEAR_END - 1)
+            : new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(now)
+    return { start: format.format(YEAR_START), end }
 }
 
 export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: string | null; exit: () => void }) {
@@ -83,11 +89,20 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
         }
         lastPreview.current = state.card
     }, [scene, state.card])
+    const book = panel === 'book' || scene === 'album'
+    const toss = scene === 'toss'
+    const step = stepLabel(scene, book, toss && short && !state.completed)
     const sceneRef = useRef<HTMLDivElement>(null)
+    // Skip turns into Make poster within the toss scene, so the step is part of what changed
+    const focusKey = `${panel}:${scene}:${step}`
+    const focusedFor = useRef(focusKey)
     useEffect(() => {
+        // the first frame keeps the focus the page gave it
+        if (focusedFor.current === focusKey) return
+        focusedFor.current = focusKey
         // The control that changed the scene unmounted with it; without this, focus drops to the page top.
         if (document.activeElement === document.body) sceneRef.current?.focus({ preventScroll: true })
-    }, [panel, scene])
+    }, [focusKey])
     const final = scene === 'final'
     const toneIndex = short ? (welcomeTones[scene] ?? index) : final ? 3 : index
     const tone = tones[(toneIndex + color) % tones.length]
@@ -181,11 +196,8 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
     else if (isMoment(scene) && (!short || (scene !== 'class' && scene !== 'debut'))) share = scene
     const nextIcon = scene === 'hello' ? 'retry' : final ? 'trophy' : 'chevron-right'
     const nextLabel = scene === 'hello' ? 'again' : final ? 'awards' : 'next'
-    const book = panel === 'book' || scene === 'album'
     const manual = panel !== 'story'
-    const toss = scene === 'toss'
     const play = toss ? !frozeGame : playing
-    const step = stepLabel(scene, book, toss && short && !state.completed)
     const main = () => {
         if (panel === 'avatar')
             return (
@@ -366,13 +378,12 @@ export function Story({ facts, avatar, exit }: { facts: WrappedFacts; avatar: st
                                     </Button>
                                 )}
                                 {!share && step === 'skip' ? (
-                                    <LinkButton
-                                        className="justify-center"
-                                        disabled={state.holding}
-                                        onClick={() => next()}
-                                    >
-                                        {t('skip')}
-                                    </LinkButton>
+                                    // the row stretches its second button: Skip keeps its own tap area, centred where Next sat
+                                    <div className="flex flex-1 justify-center">
+                                        <LinkButton disabled={state.holding} onClick={() => next()}>
+                                            {t('skip')}
+                                        </LinkButton>
+                                    </div>
                                 ) : (
                                     <Button
                                         disabled={state.holding}

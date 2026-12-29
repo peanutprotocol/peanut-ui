@@ -3029,6 +3029,8 @@
         },
         "withdraw": {
             "stuck": "Este saque não foi concluído. Fale com o suporte antes de tentar de novo.",
+            "stuckSupportMessage": "O saque Pix não foi concluído ({amount}): {id}",
+            "stuckSupportMessageNoAmount": "O saque Pix não foi concluído: {id}",
             "fee": "Taxa do provedor",
             "notACode": "Digite uma chave Pix, não um código Pix.",
             "lookupFailed": "Não foi possível conferir esta chave. Tente de novo.",

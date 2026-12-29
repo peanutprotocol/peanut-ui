@@ -206,8 +206,9 @@ describe('PixWithdrawOutcome while the provider pays', () => {
         act(() => {
             screen.getByRole('button', { name: en.common.contactSupport }).click()
         })
-        expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(expect.stringContaining('w1'))
-        expect(mockOpenSupportWithMessage.mock.calls[0][0]).toMatch(/^Pix withdrawal did not finish \(R\$\s?503/)
+        expect(mockOpenSupportWithMessage).toHaveBeenCalledWith(
+            en.pix.withdraw.stuckSupportMessage.replace('{amount}', 'R$503').replace('{id}', 'w1')
+        )
     })
 
     it('moves to the success view when the entry completes before the arrival time', () => {

@@ -34,7 +34,10 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
     const { currency, rules } = account
     const transfer = firstTransfer(account)
     const iban = transfer?.iban
-    const arrivalCorridor = transfer && ARRIVAL_CORRIDOR[transfer.second]
+    const corridor = transfer && ARRIVAL_CORRIDOR[transfer.second]
+    // the USD line names wire, so an account that takes no wire gets no line
+    const arrivalCorridor =
+        corridor === 'ACH_US' && !account.instructions?.paymentRails.includes('wire') ? undefined : corridor
     const fee =
         transfer && rules?.feePercent
             ? addMoney('eurDepositFee', { percent: formatFeePercent(rules.feePercent) })

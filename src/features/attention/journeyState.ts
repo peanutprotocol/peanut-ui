@@ -664,13 +664,16 @@ export function useJourneyState(): JourneyState {
                         rewardsV3.data?.offerStopped ?? false,
                         REFERRAL_V3_OFFER_STOPPED
                     ),
-                    // undefined until GET /rewards answers in this session: Home then draws its saved card
-                    myFriendOffer: rewardsV3.isPending
-                        ? undefined
-                        : rewardsV3On &&
-                            !rewardsOfferStopped(rewardsV3.data?.offerStopped ?? false, REFERRAL_V3_OFFER_STOPPED)
-                          ? (rewardsV3.data?.myFriendOffer ?? null)
-                          : null,
+                    // undefined until GET /rewards answers in this session: Home then draws its saved card, inert.
+                    // A failed first read confirms nothing, so it stays undefined and never clears the saved card;
+                    // a failed refetch keeps the answer this session already has
+                    myFriendOffer:
+                        rewardsV3.isPending || (rewardsV3.isError && rewardsV3.data === undefined)
+                            ? undefined
+                            : rewardsV3On &&
+                                !rewardsOfferStopped(rewardsV3.data?.offerStopped ?? false, REFERRAL_V3_OFFER_STOPPED)
+                              ? (rewardsV3.data?.myFriendOffer ?? null)
+                              : null,
                     referralInviteTrigger,
                     serverLedger: user?.attention,
                     arrival: !arrivalChecked ? 'unknown' : arrival ? 'raised' : 'none',
@@ -724,6 +727,7 @@ export function useJourneyState(): JourneyState {
             cashStatus.data,
             rewardsV3.data,
             rewardsV3.isPending,
+            rewardsV3.isError,
             rewardsV3On,
             referralInviteTrigger,
             arrival,

@@ -3029,6 +3029,8 @@
         },
         "withdraw": {
             "stuck": "这笔提现未完成。重试前请先联系客服。",
+            "stuckSupportMessage": "Pix 提现未完成（{amount}）：{id}",
+            "stuckSupportMessageNoAmount": "Pix 提现未完成：{id}",
             "fee": "服务商手续费",
             "notACode": "请输入 Pix 收款标识，而非 Pix 付款码。",
             "lookupFailed": "无法核验此 Pix 收款标识。请重试。",

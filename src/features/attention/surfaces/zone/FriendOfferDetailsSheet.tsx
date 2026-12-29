@@ -6,7 +6,7 @@ import { Drawer, DrawerContent } from '@/components/Global/Drawer'
 import { Icon, type IconName } from '@/components/Global/Icons/Icon'
 import { useRewardsFormat } from '@/features/rewards/v3/useRewardsFormat'
 import { useReferralOfferTranslations } from '@/hooks/useReferralOfferTranslations'
-import type { HomeFriendOffer } from './savedFriendOffer'
+import type { HomeFriendOffer } from '@/services/rewards'
 
 interface FriendOfferDetailsSheetProps {
     open: boolean

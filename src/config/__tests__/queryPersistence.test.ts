@@ -304,18 +304,22 @@ describe('the saved friend offer card', () => {
     it('expires 24 h after the live answer it came from, even when the profile is newer', () => {
         saveFrom((client) => {
             client.setQueryData([USER], profile)
-            client.setQueryData(OFFER_KEY, offer)
+            // the zone saves with the fetch time of GET /rewards (savedFriendOffer.ts)
+            client.setQueryData(OFFER_KEY, offer, { updatedAt: Date.now() - PERSISTED_QUERY_MAX_AGE_MS - 1 })
         })
-        const tampered = stored()
-        const saved = tampered.clientState.queries.find(
-            (q: { queryKey: unknown[] }) => q.queryKey[0] === SAVED_FRIEND_OFFER
-        )
-        saved.state.dataUpdatedAt = Date.now() - PERSISTED_QUERY_MAX_AGE_MS - 1
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(tampered))
 
         const client = restore()
         expect(client.getQueryData([USER])).toEqual(profile)
         expect(client.getQueryData(OFFER_KEY)).toBeUndefined()
+    })
+
+    it('stays in memory off Home, so a later save still holds it', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(OFFER_KEY, offer)
+        })
+        const client = restore()
+        expect(client.getQueryCache().find({ queryKey: OFFER_KEY })?.gcTime).toBe(Infinity)
     })
 
     it('is dropped with the profile on logout and by a new build', () => {
