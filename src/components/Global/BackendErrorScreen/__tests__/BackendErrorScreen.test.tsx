@@ -24,7 +24,7 @@ describe('BackendErrorScreen', () => {
         expect(screen.getByRole('heading', { name: 'This is taking longer than usual' })).toBeInTheDocument()
         expect(screen.getByText('Check your internet connection and try again.')).toBeInTheDocument()
         expect(screen.queryByText(/servers/)).not.toBeInTheDocument()
-        expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Try again' })).toHaveClass('w-full')
         expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
         expect(posthog.capture).toHaveBeenCalledWith('backend_error_shown', { reason: 'timeout' })
     })

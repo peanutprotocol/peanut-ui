@@ -18,6 +18,7 @@ import { isAndroidNative, isCapacitor, isIOSNativeBridge } from '@/utils/capacit
 import { Camera } from '@capacitor/camera'
 import { captureException } from '@sentry/nextjs'
 import { dispatchBackPress, resetBackHandlersForTests } from '@/utils/back-handler'
+import { canOpenAppSettings, openAppSettings } from '@/utils/native-settings'
 
 const mockToastError = jest.fn()
 
@@ -45,6 +46,10 @@ jest.mock('@capacitor/camera', () => ({
     CameraSource: { Photos: 'PHOTOS' },
 }))
 jest.mock('@sentry/nextjs', () => ({ captureException: jest.fn() }))
+jest.mock('@/utils/native-settings', () => ({
+    canOpenAppSettings: jest.fn(() => false),
+    openAppSettings: jest.fn().mockResolvedValue(true),
+}))
 // jsdom has no canvas to decode with; the library boundary stands in
 jest.mock('qr-scanner', () => ({ __esModule: true, default: { scanImage: jest.fn() } }))
 // general.utils transitively imports env-requiring constants; the scanner uses none of it
@@ -130,6 +135,7 @@ beforeEach(() => {
     cameraState.error = null
     cameraState.isPermissionDenied = false
     mockScanLock.current = false
+    ;(canOpenAppSettings as jest.Mock).mockReturnValue(false)
 })
 
 // The camera-unavailable ERROR view keeps a paste path (pasting a Pix code
@@ -163,6 +169,13 @@ describe('camera permission denied: the modal keeps one primary + Dismiss', () =
         expect(screen.getByText('Dismiss')).toBeInTheDocument()
         expect(screen.queryByText('Paste')).toBeNull()
     })
+})
+
+it('names the close and switch-camera buttons for screen readers', async () => {
+    mockIsAndroidNative.mockReturnValue(false)
+    renderScanner()
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Switch camera' })).toBeInTheDocument()
 })
 
 describe('Android hardware back', () => {
@@ -561,7 +574,7 @@ describe('upload image', () => {
         expect(mockToastError).not.toHaveBeenCalled()
     })
 
-    it('an image with no QR says so and pays nothing', async () => {
+    it('an image with no QR says so above the buttons until the next pick, and pays nothing', async () => {
         mockIsAndroidNative.mockReturnValue(false)
         mockScanImage.mockRejectedValue('No QR code found')
 
@@ -569,7 +582,19 @@ describe('upload image', () => {
         await pickImage()
 
         expect(onScan).not.toHaveBeenCalled()
-        expect(mockToastError).toHaveBeenCalledWith('No QR code found in this image')
+        expect(mockToastError).not.toHaveBeenCalled()
+        const message = screen.getByTestId('qr-photo-message')
+        expect(message).toHaveTextContent('No QR code in this photo. Try another one.')
+        // above the Photos button in document order
+        expect(
+            message.compareDocumentPosition(screen.getByRole('button', { name: 'Photos' })) &
+                Node.DOCUMENT_POSITION_FOLLOWING
+        ).toBeTruthy()
+
+        mockScanImage.mockResolvedValue({ data: PIX_CODE, cornerPoints: [] })
+        await pickImage()
+        expect(screen.queryByTestId('qr-photo-message')).toBeNull()
+        expect(onScan).toHaveBeenCalledWith(PIX_CODE)
     })
 
     it('stays reachable when the camera permission is denied', async () => {
@@ -644,13 +669,19 @@ describe('upload image', () => {
             expect(mockToastError).toHaveBeenCalledWith('Something went wrong. Please try again or contact support.')
         })
 
-        it('a denied photo grant points to Settings and is not reported as a bug', async () => {
+        it('a denied photo grant stays on screen with Open Settings and is not reported as a bug', async () => {
+            ;(canOpenAppSettings as jest.Mock).mockReturnValue(true)
             mockGetPhoto.mockRejectedValueOnce(new Error('User denied access to photos'))
             mockCaptureException.mockClear()
             const onScan = renderScanner()
             await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Photos' })))
             expect(onScan).not.toHaveBeenCalled()
-            expect(mockToastError).toHaveBeenCalledWith('Allow Photos access for Peanut in Settings to pick an image')
+            expect(mockToastError).not.toHaveBeenCalled()
+            expect(screen.getByTestId('qr-photo-message')).toHaveTextContent(
+                'Peanut can’t open your photos. Allow Photos access in Settings.'
+            )
+            fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }))
+            expect(openAppSettings).toHaveBeenCalledTimes(1)
             expect(mockCaptureException).not.toHaveBeenCalled()
         })
     })
