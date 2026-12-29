@@ -2,6 +2,8 @@
 
 import { useSearchParams } from 'next/navigation'
 import RouteAlias from '@/components/Global/RouteAlias'
+import Loading from '@/components/Global/Loading'
+import BackendErrorScreen from '@/components/Global/BackendErrorScreen'
 import { PIX_WITHDRAW_PATH } from '@/features/pix/pix.routes'
 import { KycFeatureActivationGate } from '@/features/paperwork-verification/KycFeatureActivationGate'
 import { countryData } from '@/components/AddMoney/consts'
@@ -21,6 +23,10 @@ export default function MantecaWithdrawFlow() {
     const pixKeySend = usePixKeySend()
     // `method` names the rail on this page (pix, bank-transfer), so only `sendMethod` marks a Send origin
     const { isFromSendFlow } = useSendFlowOrigin()
+    // the account the URL names comes from the live profile: until then neither flow can prefill it,
+    // and a failed read is the app's profile error, not an account that is gone
+    if (savedAccount.status === 'loading') return <Loading variant="mascot" />
+    if (savedAccount.status === 'failed') return <BackendErrorScreen reason="fetch_error" />
     // Brazil PIX sends go through the Manteca QR-payment endpoint (send to any
     // PIX key), not the offramp/withdraw endpoint. Delegate to the lightweight
     // PIX-key entry, which wraps the key and hands off to /qr-pay. The gate
@@ -36,7 +42,7 @@ export default function MantecaWithdrawFlow() {
         if (pixKeySend.via === 'withdraw' || (pixKeySend.block === 'residence' && !isFromSendFlow))
             return <RouteAlias to={PIX_WITHDRAW_PATH} />
         if (pixKeySend.block) return <BrazilPausedScreen block={pixKeySend.block} />
-        return <PixKeySendView savedPixKey={savedAccount?.identifier} />
+        return <PixKeySendView savedPixKey={savedAccount.account?.identifier} />
     }
     // A BRL withdrawal to the user's own account lives on /withdraw/pix, where the backend's route
     // picks the provider; an old link or bookmark lands there rather than on a blank page.

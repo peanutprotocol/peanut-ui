@@ -20,6 +20,7 @@ import {
     type SupportedExchangeCurrency,
 } from '@/constants/exchange-currencies.consts'
 import { useAuth } from '@/context/authContext'
+import { profileAccountsStatus } from '@/utils/profile-accounts-status'
 import { hasSavedWithdrawAccountIn } from '@/features/withdraw/saved-account-route'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSafeBack } from '@/hooks/useSafeBack'
@@ -53,7 +54,7 @@ export function RatesAndFeesScreen() {
     const native = useNativePlatform()
     const onBackToSettings = useSafeBack('/profile', { replace: true })
 
-    const { user } = useAuth()
+    const { user, isUserConfirmed, isUserLive } = useAuth()
     const userCountryCode = user?.residence?.verified?.country || user?.residence?.declared?.country || null
     const defaultCur = defaultCurrencyForCountry(userCountryCode)
 
@@ -130,9 +131,14 @@ export function RatesAndFeesScreen() {
     const balanceForRouting = activeDirection === 'add' ? 0 : formattedBalance
     // A country route opens an empty bank form. /withdraw lists the saved accounts first, so a
     // user who already saved one in this currency does not type it again (TASK-22294).
+    // The profile saved on the device holds no bank accounts: the route waits for /users/me, and after
+    // a failed read it goes to /withdraw, which shows that error instead of an empty form.
+    const accountsStatus = profileAccountsStatus({ isUserConfirmed, isUserLive })
     const hasSavedPayoutAccount =
         balanceForRouting > 0 &&
-        hasSavedWithdrawAccountIn((user?.accounts ?? []) as unknown as Account[], destinationForRouting)
+        (accountsStatus === 'failed' ||
+            hasSavedWithdrawAccountIn((user?.accounts ?? []) as unknown as Account[], destinationForRouting))
+    const routePending = balancePending || (balanceForRouting > 0 && accountsStatus === 'loading')
     const destination = hasSavedPayoutAccount
         ? '/withdraw'
         : getExchangeRateWidgetRedirectRoute(
@@ -145,7 +151,7 @@ export function RatesAndFeesScreen() {
     const goesToAddMoney = destination.startsWith('/add-money')
 
     const handleCtaClick = () => {
-        if (balancePending) return
+        if (routePending) return
         const currentUrl =
             typeof window !== 'undefined'
                 ? `${window.location.pathname}${window.location.search}`
@@ -214,7 +220,7 @@ export function RatesAndFeesScreen() {
                                     userCountryCode={userCountryCode}
                                     onSelectCurrency={handleSelectCurrency}
                                     ctaLabel={goesToAddMoney ? t('addMoneyCta') : t('tryIt')}
-                                    ctaDisabled={balancePending}
+                                    ctaDisabled={routePending}
                                     onCtaClick={handleCtaClick}
                                 />
 

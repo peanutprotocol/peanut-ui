@@ -86,6 +86,8 @@ interface CameraPermissionDrawerProps {
     onClose: () => void
     onUploadImage: () => void
     isDecodingImage?: boolean
+    /** a photo the user picked could not be read: shown above the buttons until the next pick */
+    message?: React.ReactNode
 }
 
 export default function CameraPermissionDrawer({
@@ -94,6 +96,7 @@ export default function CameraPermissionDrawer({
     onClose,
     onUploadImage,
     isDecodingImage,
+    message,
 }: CameraPermissionDrawerProps) {
     const nativePlatform = useNativePlatform()
 
@@ -215,6 +218,7 @@ export default function CameraPermissionDrawer({
                             camera-denied native user loses the paste entry here.
                             Photos is the one secondary: a second path of equal
                             weight that needs no camera (UX audit l1-cam, 24 Dec) */}
+                        {message}
                         {canDeepLinkToSettings ? (
                             <Button
                                 variant="primary"

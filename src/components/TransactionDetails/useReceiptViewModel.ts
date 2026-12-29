@@ -223,10 +223,14 @@ export function useReceiptViewModel(
         // and the rate as two rows that say different things. A small deposit
         // added to the next one was converted inside that one, so its own USD
         // amount is only today's estimate and is never stated (TASK-25496).
+        // A deposit headed in the bank's currency converts nothing when the row
+        // would name that same currency ("€0.40", "≈ EUR 0.40").
+        const depositCurrency = transaction.extraDataForDrawer?.depositCurrency
         const showsConversion =
             !!receiptConvertedAmount(transaction) &&
             transaction.status !== 'cancelled' &&
-            transaction.extraDataForDrawer?.depositKind !== 'added_to_next_deposit'
+            transaction.extraDataForDrawer?.depositKind !== 'added_to_next_deposit' &&
+            !(depositCurrency && depositCurrency === transaction.currency?.code?.toUpperCase())
         const foldsRateIntoConversion = showsConversion && isSettledConversion(transaction)
 
         // A failed, cancelled or refunded transfer delivered nothing, so it

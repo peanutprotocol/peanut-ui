@@ -1,6 +1,5 @@
 'use client'
 
-import { Button } from '@/components/0_Bruddle/Button'
 import { Card } from '@/components/0_Bruddle/Card'
 import PageContainer from '@/components/0_Bruddle/PageContainer'
 import { PageStack } from '@/components/0_Bruddle/PageStack'
@@ -11,23 +10,27 @@ import { REWARDS_NAV_TITLE_CLASSES } from './RewardsInfoButton'
 
 /**
  * People invited while it loads, laid out as the loaded screen with friends (RewardsFriendsScreen): the earned card
- * when money shows, the circle card, the All friends list, then the invite button, at their loaded sizes.
+ * when money shows, the circle card, the All friends list, then the invite button's place, at their loaded sizes.
  */
 export function RewardsFriendsSkeleton({
     title,
-    inviteLabel,
     showMoney,
     onPrev,
 }: {
     title: string
-    inviteLabel: string
     showMoney: boolean
     onPrev: () => void
 }) {
     return (
         <PageContainer>
             <PageStack className="@container">
-                <NavHeader titleClassName={REWARDS_NAV_TITLE_CLASSES} title={title} onPrev={onPrev} />
+                <NavHeader
+                    titleClassName={REWARDS_NAV_TITLE_CLASSES}
+                    title={title}
+                    onPrev={onPrev}
+                    // the info button's nav circle, so the title does not shift when it lands
+                    rightElement={<Skeleton className="size-10 rounded-full" />}
+                />
                 <div className="flex flex-col gap-6">
                     {showMoney && (
                         <Card className="items-center gap-1 p-6 text-center @max-[15rem]:px-2">
@@ -46,10 +49,8 @@ export function RewardsFriendsSkeleton({
                         <SkeletonList count={3} leading={40} body chevron />
                     </div>
                 </div>
-                {/* the button needs no data, so it works while the rest loads */}
-                <Button variant="primary" className="w-full" href="/rewards?invite=true">
-                    {inviteLabel}
-                </Button>
+                {/* grey, not live: with no friends the loaded button sits at the top, so a live one here would jump */}
+                <Skeleton className="h-11 w-full rounded-full" />
             </PageStack>
         </PageContainer>
     )

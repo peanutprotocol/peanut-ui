@@ -26,6 +26,7 @@ const renderView = () =>
             currency="USD"
             bankPayable={false}
             onDone={jest.fn()}
+            doneGoesHome
         />
     )
 

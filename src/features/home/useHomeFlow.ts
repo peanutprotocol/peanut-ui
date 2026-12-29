@@ -25,7 +25,7 @@ export function useHomeFlow() {
         isSpendableBalanceReady,
         retryBalance,
     } = useWallet()
-    const { user, isFetchingUser, isUserConfirmed, fetchUser } = useAuth()
+    const { user, isFetchingUser, isUserConfirmed, isUserLive, fetchUser } = useAuth()
     const { isActivated, onboarding, isOnboardingComplete } = useActivationStatus()
     const { identityVerified: isIdentityVerified } = useVerification()
     const { resetFlow: resetClaimBankFlow } = useClaimBankFlow()
@@ -71,6 +71,7 @@ export function useHomeFlow() {
         address,
         isPageLoading,
         isUserConfirmed,
+        isUserLive,
         username,
         showWrapped: showWrappedEntry(user?.user.createdAt),
         isActivated,

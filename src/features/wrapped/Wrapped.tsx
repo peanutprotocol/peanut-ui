@@ -13,15 +13,15 @@ import styles from './wrapped.module.css'
 export function Wrapped() {
     const t = useTranslations('wrapped')
     const { user } = useAuth()
-    const { facts, error, retry, ineligible } = useWrappedFacts()
+    const { facts, error, tooLong, retry, ineligible } = useWrappedFacts()
     const exit = useSafeBack('/home')
     if (ineligible || !facts || !user)
         return (
             <div className={styles.feedback}>
                 <Decal src="/wrapped/gift.webp" />
-                <p role="status">{t(ineligible ? 'later' : error ? 'error' : 'loading')}</p>
-                {error && <Button onClick={retry}>{t('retry')}</Button>}
-                <Button variant={ineligible ? 'primary' : 'secondary'} onClick={exit}>
+                <p role="status">{t(ineligible ? 'later' : tooLong ? 'tooLong' : error ? 'error' : 'loading')}</p>
+                {error && !tooLong && <Button onClick={retry}>{t('retry')}</Button>}
+                <Button variant={ineligible || tooLong ? 'primary' : 'secondary'} onClick={exit}>
                     {t('back')}
                 </Button>
             </div>

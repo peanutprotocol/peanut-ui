@@ -3,6 +3,7 @@
 import { useHydrationSnapshot } from '@/utils/native-platform'
 import NavHeader from '@/components/Global/NavHeader'
 import Loading from '@/components/Global/Loading'
+import BackendErrorScreen from '@/components/Global/BackendErrorScreen'
 import { WithdrawCurrencyList } from '@/features/withdraw/components/WithdrawCurrencyList'
 import { type CountryData } from '@/components/AddMoney/consts'
 import SavedAccountsView from '@/components/Common/SavedAccountsView'
@@ -35,6 +36,7 @@ import posthog from 'posthog-js'
 import { ANALYTICS_EVENTS } from '@/constants/analytics.consts'
 import { useTranslations } from 'next-intl'
 import { isOfferedSavedAccount, savedAccountRoute } from '@/features/withdraw/saved-account-route'
+import { profileAccountsStatus } from '@/utils/profile-accounts-status'
 
 interface WithdrawMethodViewProps {
     pageTitle: string
@@ -54,7 +56,7 @@ interface WithdrawMethodViewProps {
  */
 export const WithdrawMethodView: FC<WithdrawMethodViewProps> = ({ pageTitle, onExit, onMethodChosen }) => {
     const router = useRouter()
-    const { user } = useAuth()
+    const { user, isUserConfirmed, isUserLive } = useAuth()
     const tGlobal = useTranslations('global')
     const { setSelectedBankAccount, setSelectedMethod, setRecipient, setIsValidRecipient, setNetworkUnconfirmed } =
         useWithdrawFlow()
@@ -240,7 +242,11 @@ export const WithdrawMethodView: FC<WithdrawMethodViewProps> = ({ pageTitle, onE
     // rendering the empty-state card off a still-null user flashed the wrong
     // screen for signed-in users. Same for the address book: its rows share the
     // saved-accounts screen, so an unresolved list would flash the wrong split.
-    if (!user || isLoadingSavedAddresses) {
+    // The profile saved on the device holds no bank accounts, so the split also
+    // waits for /users/me; a failed read is the app's profile error, not "none".
+    const accountsStatus = profileAccountsStatus({ isUserConfirmed, isUserLive })
+    if (accountsStatus === 'failed') return <BackendErrorScreen reason="fetch_error" />
+    if (!user || accountsStatus === 'loading' || isLoadingSavedAddresses) {
         return (
             <div className="flex min-h-inherit flex-col justify-center gap-8">
                 <Loading variant="mascot" />

@@ -3956,6 +3956,20 @@ const WITHDRAW_BANK_ADD_MONEY_FIXTURES: Record<string, Fixture> = {
         {},
         { balanceAfterDeposit: '13.20', responses: { [RHINO_STATUS]: { status: 'completed', amount: 10 } } }
     ),
+    // the provider refuses the create before any transfer exists: tap Withdraw to see each answer
+    ...Object.fromEntries(
+        (['BANK_PAYOUT_AMOUNT_REFUSED', 'BANK_PAYOUT_ACCOUNT_REFUSED'] as const).map((code) => [
+            `withdraw-bank-${code === 'BANK_PAYOUT_AMOUNT_REFUSED' ? 'amount' : 'account'}-refused`,
+            withdrawBankAddMoney(
+                `Withdraw $10 to a US bank with $50: tap Withdraw, the provider refuses (${code}), "No money moved".`,
+                {},
+                {
+                    balance: '50',
+                    rejects: { 'POST /bridge/offramp/create': { status: 422, body: { error: 'Refused', code } } },
+                }
+            ),
+        ])
+    ),
 }
 
 export const FIXTURES: Record<string, Fixture> = {
@@ -4647,6 +4661,27 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         ],
     },
+    'rewards-v3-loading': {
+        route: '/rewards',
+        about: 'Referral v3 Rewards while /rewards loads: the grey info circle, amount, label, expiry line and button.',
+        responses: { 'GET /config/kill-switches': REFERRAL_OFFER_LIVE, 'GET /rewards': REWARDS_SCREEN_DEFAULT },
+        delays: { 'GET /rewards': 600_000 },
+        isLoadingState: true,
+    },
+    'rewards-v3-friends-loading': {
+        route: '/rewards/friends',
+        about: 'Referral v3 People invited while /rewards loads: the grey info circle and a grey invite button, not a live one.',
+        responses: { 'GET /config/kill-switches': REFERRAL_OFFER_LIVE, 'GET /rewards': REWARDS_SCREEN_DEFAULT },
+        delays: { 'GET /rewards': 600_000 },
+        isLoadingState: true,
+    },
+    'rewards-v3-circle-loading': {
+        route: '/rewards/friends/circle',
+        about: 'Referral v3 Your circle while /rewards loads: the grey info circle in the header.',
+        responses: { 'GET /config/kill-switches': REFERRAL_OFFER_LIVE, 'GET /rewards': REWARDS_SCREEN_DEFAULT },
+        delays: { 'GET /rewards': 600_000 },
+        isLoadingState: true,
+    },
     'rewards-v3-load-failed': {
         route: '/rewards',
         about: 'Referral v3 Rewards when GET /rewards fails: the error state with Try again, and no circle.',
@@ -4798,6 +4833,34 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
         },
         completeResponses: ['GET /rewards'],
+    },
+    // the saved card of a cold start: open once, reload, shoot at once, after 2 s and after 5 s.
+    // /rewards answers before /users/me, the order that showed the grey cover
+    'rewards-v3-friend-offer-home-slow': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Home cold start with the friend offer card: /rewards answers after 1.5 s, /users/me after 4 s.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': REWARDS_FRIEND_OFFER_PROGRESS,
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+        },
+        completeResponses: ['GET /rewards'],
+        delays: { 'GET /rewards': 1500, 'GET /users/me': 4000 },
+    },
+    'rewards-v3-no-offer-home-slow': {
+        route: '/home',
+        balance: INVITE_PROMPT_BALANCE,
+        now: INVITE_OFFER_WINDOW_NOW,
+        about: 'Home cold start with no card: /rewards answers no offer after 1.5 s, /users/me after 4 s.',
+        responses: {
+            'GET /config/kill-switches': REFERRAL_OFFER_LIVE,
+            'GET /rewards': { ...REWARDS_FRIEND_OFFER_PROGRESS, myFriendOffer: null },
+            'GET /users/me': { user: ACTIVATED_CELEBRATED_USER },
+        },
+        completeResponses: ['GET /rewards'],
+        delays: { 'GET /rewards': 1500, 'GET /users/me': 4000 },
     },
     'rewards-v3-friend-offer-home-locked': {
         route: '/home',
@@ -5004,6 +5067,20 @@ export const FIXTURES: Record<string, Fixture> = {
                 user: { createdAt: '2026-09-10T00:00:00Z', badges: [] },
             },
             'GET /users/history': { entries: [], hasMore: false },
+        },
+    },
+    'wrapped-too-long': {
+        route: '/home/wrapped',
+        about: 'Wrapped for a history longer than the page limit: no Try again, only Back.',
+        responses: {
+            'GET /users/me': { invitesSent: [], invitedBy: null, user: { createdAt: '2026-03-01T00:00:00Z' } },
+        },
+        sequences: {
+            'GET /users/history': Array.from({ length: 60 }, (_, page) => ({
+                entries: [],
+                hasMore: true,
+                cursor: `2026-12-01T00:00:00.000Z::wrapped-page-${page}`,
+            })),
         },
     },
     history: { route: '/history', about: 'Activity list, four entries, both directions.' },
@@ -5320,6 +5397,14 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/withdraw',
         about: 'Withdraw with two saved bank accounts (a Spanish IBAN and a US account).',
         responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] } },
+    },
+    // the profile saved on the device holds no bank accounts: open once, reload, shoot at once (the
+    // loader), then after 5 s (the saved accounts)
+    'withdraw-slow-profile': {
+        route: '/withdraw',
+        about: 'Withdraw cold start with two saved bank accounts: /users/me answers after 5 s.',
+        responses: { 'GET /users/me': { accounts: [WALLET_ACCOUNT, ...BANK_ACCOUNTS] } },
+        delays: { 'GET /users/me': 5000 },
     },
     'withdraw-crypto-destination': {
         route: '/withdraw/crypto',
@@ -7095,6 +7180,16 @@ export const FIXTURES: Record<string, Fixture> = {
             'GET /rain/cards/funding': cardFunding('ready'),
         },
     },
+    'card-holder-balance-unavailable': {
+        route: '/card',
+        about: 'Holder whose card balance did not load: Couldn’t load your card balance, with Try again.',
+        responses: {
+            'GET /card': { isEligible: true, geoProhibited: false },
+            'GET /rain/cards': { ...CARD_HOLDER_OVERVIEW, balance: null, balanceUnavailable: true },
+            'GET /rain/cards/funding/access': cardAccess('managed', false),
+            'GET /rain/cards/funding': cardFunding('ready'),
+        },
+    },
     // Card balance on the existing card permission is what card payments use:
     // no note and no move, however much there is.
     'card-holder-collateral-legacy': {
@@ -7696,6 +7791,43 @@ export const FIXTURES: Record<string, Fixture> = {
             ]
         })
     ),
+    // Release 175 item 44: a card refund leads with the shop, any other refund says Refund once
+    'history-refund-rows': {
+        route: '/history',
+        about: 'Activity with a card spend, its refund (the shop, then Refund) and a refund with no shop (Refund once).',
+        waitFor: '[data-testid="transaction-card"]',
+        responses: {
+            'GET /users/history': {
+                entries: [
+                    CARD_SPEND_ENTRY,
+                    {
+                        ...CARD_SPEND_ENTRY,
+                        uuid: 'fixture-card-refund',
+                        userRole: 'RECIPIENT',
+                        senderAccount: { identifier: 'Corner Coffee', type: 'merchant', isUser: false },
+                        recipientAccount: CARD_SPEND_ENTRY.senderAccount,
+                        extraData: {
+                            kind: 'REFUND',
+                            provider: 'RAIN',
+                            usdAmount: '4.5',
+                            merchantName: 'Corner Coffee',
+                        },
+                    },
+                    {
+                        ...CARD_SPEND_ENTRY,
+                        uuid: 'fixture-refund',
+                        amount: '25',
+                        userRole: 'RECIPIENT',
+                        senderAccount: { identifier: 'Refund', type: 'BANK_CBU', isUser: false },
+                        recipientAccount: CARD_SPEND_ENTRY.senderAccount,
+                        currency: { amount: '25.00', code: 'USD' },
+                        extraData: { kind: 'REFUND', provider: 'MANTECA', usdAmount: '25' },
+                    },
+                ],
+                hasMore: false,
+            },
+        },
+    },
     'history-receipt-attachment': {
         route: '/history',
         about: 'A completed request payment with an attachment. Open its receipt to check download states.',
@@ -9438,6 +9570,16 @@ export const FIXTURES: Record<string, Fixture> = {
         route: '/history',
         about: 'Activity fails to load while the rest of the app works.',
         fails: ['GET /users/history'],
+    },
+    'error-home-history': {
+        route: '/home',
+        about: 'Home Activity fails to load: Couldn’t load activity, Try again in a moment, and Try again.',
+        fails: ['GET /users/history'],
+    },
+    'error-backend': {
+        route: '/home',
+        about: 'The profile does not load: the sad peanut with a full-width Try again, 24px above Log out.',
+        fails: ['GET /users/me'],
     },
 
     ...PAPERWORK_VERIFICATION_FIXTURES,

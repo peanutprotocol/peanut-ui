@@ -4,8 +4,8 @@ import { REFERRAL_V3_FRIEND_SPEND_USD } from '@/constants/referral-v3.consts'
 import { PEANUT_WALLET_TOKEN_DECIMALS } from '@/constants/wallet-token.consts'
 import type {
     FriendEligibility,
+    HomeFriendOffer,
     InvitedFriend,
-    MyFriendOffer,
     PendingFriendStep,
     Reward,
     RewardPayback,
@@ -808,7 +808,7 @@ export interface FriendOfferProgressView {
 }
 
 /** progress math shared by the friend-side $10 back card on Home and on /rewards */
-export function friendOfferProgress(offer: MyFriendOffer, nowMs: number): FriendOfferProgressView {
+export function friendOfferProgress(offer: HomeFriendOffer, nowMs: number): FriendOfferProgressView {
     const spentUsd = spendableUsd(offer.spentUsd)
     const targetUsd = offer.targetUsd
     const remainingUsd = spendableUsd(Math.max(0, targetUsd - spentUsd))

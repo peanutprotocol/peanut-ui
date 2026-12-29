@@ -19,7 +19,8 @@ import { act, renderHook } from '@testing-library/react'
 import posthog from 'posthog-js'
 import { clearRepeatDraft, peekRepeatDraft } from '@/features/payments/shared/repeat-draft'
 import { forgetPixWithdrawDraft, readPixWithdrawDraft } from '@/features/pix/pixWithdrawDraft'
-import type { TransactionDetails } from '../transactionTransformer'
+import { mapTransactionDataForDrawer, type TransactionDetails } from '../transactionTransformer'
+import type { HistoryEntry } from '@/utils/history.utils'
 import { useRepeatPayment } from '../useRepeatPayment'
 
 const account = (type: string, identifier: string, countryName: string, extra: Record<string, unknown> = {}) => ({
@@ -145,5 +146,28 @@ describe('useRepeatPayment on payouts (TASK-25462)', () => {
         mockAccounts = accounts
         const { result } = renderHook(() => useRepeatPayment(transaction, { isPublic: false }))
         expect(result.current).toBeNull()
+    })
+
+    // queryPersistence saves a withdrawal without its account number, the country in its own field
+    test('a Pix withdrawal restored from the device offers no repeat until the live history has its key', () => {
+        const entry = (recipientAccount: Record<string, unknown>) =>
+            mapTransactionDataForDrawer({
+                uuid: 'pix-own',
+                type: 'WITHDRAW',
+                timestamp: new Date('2026-12-01T08:00:00Z'),
+                amount: '5',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                currency: { amount: '27.50', code: 'BRL' },
+                recipientAccount: { type: 'pix', isUser: false, ...recipientAccount },
+                extraData: { kind: 'OFFRAMP', paymentMethod: 'PIX' },
+            } as unknown as HistoryEntry).transactionDetails
+        const repeatOf = (transaction: TransactionDetails) =>
+            renderHook(() => useRepeatPayment(transaction, { isPublic: false })).result.current
+
+        const restored = entry({ identifier: '', countryCode: 'br' })
+        expect(restored.bankAccountDetails).toBeUndefined()
+        expect(repeatOf(restored)).toBeNull()
+        expect(repeatOf(entry({ identifier: '12345678909' }))).not.toBeNull()
     })
 })

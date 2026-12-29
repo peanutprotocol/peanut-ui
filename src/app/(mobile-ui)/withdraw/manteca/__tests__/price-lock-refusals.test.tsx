@@ -39,6 +39,9 @@ jest.mock('@/context/authContext', () => ({
             accounts: [{ id: 'qa-ar-1', type: 'manteca', identifier: 'qa.account' }],
         },
         isAuthed: true,
+        // /users/me answered in this session: the profile holds the saved accounts
+        isUserConfirmed: true,
+        isUserLive: true,
         fetchUser: jest.fn(),
     }),
 }))

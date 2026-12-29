@@ -199,8 +199,12 @@ jest.mock('@/hooks/useEeaUpliftFunnel', () => ({
 const mockFetchUser = jest.fn()
 // the saved accounts a `?account=` id is looked up in; null is a user still loading
 let mockAccounts: Array<{ id: string; type: string }> | null = []
+// 'restored': only the profile saved on the device (no bank accounts); 'failed': /users/me failed
+let mockProfileRead: 'live' | 'restored' | 'failed' = 'live'
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
+        isUserConfirmed: mockAccounts !== null && mockProfileRead !== 'restored',
+        isUserLive: mockAccounts !== null && mockProfileRead === 'live',
         user: mockAccounts && { user: { bridgeCustomerId: 'cust-1', userId: 'u1' }, accounts: mockAccounts },
         fetchUser: mockFetchUser,
     }),
@@ -263,10 +267,12 @@ const bankAccount = { id: 'acct-1', bridgeAccountId: 'ext-1' }
 // mutable: the context-loss recovery cases simulate a refresh that remounted
 // the withdraw-scoped provider without a selected account
 let mockBankAccount: typeof bankAccount | null = bankAccount
+// mutable: the refused-amount case reads back the error the flow set
+let mockFlowError = { showError: false, errorMessage: '' }
 jest.mock('@/features/withdraw/WithdrawFlowContext', () => ({
     useWithdrawFlow: () => ({
         selectedBankAccount: mockBankAccount,
-        error: { showError: false, errorMessage: '' },
+        error: mockFlowError,
         setError: mockSetError,
         setSelectedBankAccount: mockSetSelectedBankAccount,
         setRefusedBankAccount: mockSetRefusedBankAccount,
@@ -298,6 +304,8 @@ const armHappyOfframp = () => {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockSetError.mockReset()
+    mockFlowError = { showError: false, errorMessage: '' }
     window.localStorage.clear()
     mockReadUserOpOutcome.mockReset().mockResolvedValue('unknown')
     mockApiFetch.mockReset().mockResolvedValue({
@@ -318,6 +326,7 @@ beforeEach(() => {
     mockPointsCalls.length = 0
     mockBankAccount = bankAccount
     mockAccounts = []
+    mockProfileRead = 'live'
     mockIsBankFromSend = false
     mockQuote = null
     mockQuoteError = false
@@ -744,20 +753,32 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
         expect(mockSetRefusedBankAccount).toHaveBeenCalledWith(expect.objectContaining({ id: 'acct-1' }))
     })
 
-    it('a refused amount keeps Retry, not the account action', async () => {
+    // the same amount is refused again, so Retry goes until the user changes the amount
+    it('a refused amount drops Retry, not the account action, until the amount changes', async () => {
         mockCreateOfframp.mockResolvedValue({
             error: 'This amount cannot be sent to a bank.',
             code: 'BANK_PAYOUT_AMOUNT_REFUSED',
             status: 422,
         })
+        mockSetError.mockImplementation((next: typeof mockFlowError) => {
+            mockFlowError = next
+        })
         const view = renderFlow({ amount: '50', step: 'review' })
+        expect(view.result.current.isAmountRefused).toBe(false)
 
         await act(async () => {
             view.result.current.handleCreateAndInitiateOfframp()
         })
+        view.rerender()
 
         expect(mockSendMoney).not.toHaveBeenCalled()
         expect(view.result.current.onAddBankAccountAgain).toBeUndefined()
+        expect(view.result.current.isAmountRefused).toBe(true)
+
+        await act(async () => {
+            view.result.current.setAmountUsd('40')
+        })
+        expect(view.result.current.isAmountRefused).toBe(false)
     })
 
     // Bridge refuses a third decimal; the review shows the cents that leave (TASK-22271).
@@ -785,6 +806,7 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
             view.result.current.handleCreateAndInitiateOfframp()
         })
 
+        expect(view.result.current.isAmountRefused).toBe(false)
         expect(mockSetError).toHaveBeenCalledWith({ showError: true, errorMessage: 'Bridge is down' })
         expect(view.result.current.onAddBankAccountAgain).toBeUndefined()
     })
@@ -821,6 +843,24 @@ describe('useBridgeOfframpFlow — context-loss recovery preserves the URL amoun
         mockAccounts = null
         renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
         expect(mockRouterReplace).not.toHaveBeenCalled()
+    })
+
+    it('waits for /users/me too when the profile saved on the device is up (it holds no bank accounts)', () => {
+        mockBankAccount = null
+        mockAccounts = [{ id: 'wallet-1', type: 'peanut-wallet' }]
+        mockProfileRead = 'restored'
+        renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+        expect(mockSetSelectedBankAccount).not.toHaveBeenCalled()
+    })
+
+    it('a failed /users/me is the profile error, not an account that is gone: no redirect to the form', () => {
+        mockBankAccount = null
+        mockAccounts = [{ id: 'wallet-1', type: 'peanut-wallet' }]
+        mockProfileRead = 'failed'
+        const { result } = renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+        expect(result.current.savedAccountReadFailed).toBe(true)
     })
 
     // Kush on ui#4341: "Add bank account again" must also drop the id, or the recovery waits on it forever

@@ -74,6 +74,7 @@ it('copies just the IBAN on request, confirms in place and keeps bank details ou
     const onContinue = show(eur)
     expect(screen.getByRole('heading', { name: 'Try a €20 transfer' })).toBeInTheDocument()
     expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(opened.iban)
+    expect(screen.getByText(messages.depositAccounts.corridors.SEPA_EU.arrivalShort)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: opened.copyIban }))
     expect(copyTextToClipboard).toHaveBeenCalledWith('DE89370400440532013000')
     expect(await screen.findByRole('button', { name: messages.global.copyField.copied })).toBeInTheDocument()
@@ -103,9 +104,16 @@ it('suggests an ACH transfer from the holder’s bank and leads to both numbers 
     })
     expect(screen.getByText(opened.numbers)).toBeInTheDocument()
     expect(screen.getByText(/\$20 by ACH/)).toBeInTheDocument()
+    expect(screen.getByText(messages.depositAccounts.corridors.ACH_US.arrivalShort)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: opened.copyIban })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: opened.cta }))
     expect(onContinue).toHaveBeenCalledTimes(1)
+})
+
+it('shows no arrival line for an ACH account that takes no wire, since the line names wire', () => {
+    show(usd)
+    expect(screen.getByText(/\$20 by ACH/)).toBeInTheDocument()
+    expect(screen.queryByText(messages.depositAccounts.corridors.ACH_US.arrivalShort)).toBeNull()
 })
 
 it('shows the current deposit fee alongside the example when the account charges one', () => {

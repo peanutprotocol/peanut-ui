@@ -186,8 +186,9 @@ describe('review, action and refusal states (Release 172)', () => {
             model(refused, { otherWays: true, supportCase: refusedCase('USD', 'EUR') }),
             'ars'
         )
+        // under a list of two, the line names the accounts it is about
         expect(screen.getByTestId('verification-accounts-reason').textContent).toBe(
-            messages.verification.drawers.refusedManyBody
+            `USD, EUR: ${messages.verification.drawers.refusedManyBody}`
         )
         // support is one button, not a link per row
         expect(within(drawer).getAllByText(messages.common.contactSupport)).toHaveLength(1)
@@ -211,7 +212,7 @@ describe('review, action and refusal states (Release 172)', () => {
             'crypto'
         )
         expect(screen.getByTestId('verification-accounts-reason').textContent).toBe(
-            messages.verification.drawers.refusedBody
+            `EUR: ${messages.verification.drawers.refusedBody}`
         )
         expect(screen.getByTestId('verification-support-cta')).toBeInTheDocument()
         expect(screen.queryByTestId('verification-working-route-cta')).toBeNull()
@@ -224,6 +225,8 @@ describe('review, action and refusal states (Release 172)', () => {
         const refused: AccountRow = { corridor: 'ACH_US', currency: 'USD', word: 'not_approved' }
         renderDrawer(model([refused], { arsPay: 'available', supportCase: refusedCase('USD') }), 'crypto')
         const reason = screen.getByTestId('verification-accounts-reason')
+        // under a list of one account, "this account" is clear without the currency
+        expect(reason.textContent).toBe(messages.verification.drawers.refusedBody)
         const transfers = screen.getByText(messages.verification.drawers.transfersTitle)
         expect(reason.compareDocumentPosition(transfers)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     })

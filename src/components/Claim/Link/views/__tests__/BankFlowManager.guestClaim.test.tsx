@@ -132,7 +132,10 @@ jest.mock('@/context/loadingStates.context', () => {
     return { loadingStateContext: createContext({ isLoading: false, setLoadingState: jest.fn() }) }
 })
 jest.mock('@/context/ModalsContext', () => ({ useModalsContext: () => ({ setIsSupportModalOpen: jest.fn() }) }))
-jest.mock('@/hooks/useSavedAccounts', () => ({ __esModule: true, default: () => [] }))
+jest.mock('@/hooks/useSavedAccounts', () => ({
+    __esModule: true,
+    default: () => ({ status: 'ready', accounts: [] }),
+}))
 jest.mock('@/hooks/useMultiPhaseKycFlow', () => ({
     useMultiPhaseKycFlow: () => ({ handleInitiateKyc: jest.fn(), showWrapper: false, isLoading: false, error: null }),
 }))

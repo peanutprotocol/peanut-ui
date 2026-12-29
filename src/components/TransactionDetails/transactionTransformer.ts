@@ -484,6 +484,8 @@ export interface TransactionDetails {
         /** The exact amount the bank sent ("$0.07", "€0.05"), shown instead
          *  of the converted USD amount on those kinds. */
         depositAmountDisplay?: string
+        /** The currency of `depositAmountDisplay` ("EUR"). */
+        depositCurrency?: string
         /** `below_minimum` only: the rail minimum, e.g. "€1". */
         minimumAmountDisplay?: string
         /** The reference we sent out on a fiat payout — the user's own text
@@ -583,6 +585,8 @@ export interface TransactionDetails {
         identifier: string
         type: string
     }
+    /** The flag country of a row restored from the device, which has no account number (queryPersistence). */
+    savedBankCountryCode?: string
     claimedAt?: string | Date
     createdAt?: string | Date
     completedAt?: string | Date
@@ -893,6 +897,7 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
                     : undefined,
             depositKind,
             depositAmountDisplay,
+            depositCurrency: depositAmountDisplay ? depositCurrency : undefined,
             minimumAmountDisplay,
             paymentReference: entry.extraData?.paymentReference?.trim() || undefined,
             bankInstructionsShared: entry.extraData?.bankInstructionsShared || undefined,
@@ -1011,6 +1016,7 @@ export function mapTransactionDataForDrawer(entry: HistoryEntry): MappedTransact
                       type: entry.recipientAccount.type,
                   }
                 : undefined,
+        savedBankCountryCode: entry.recipientAccount?.countryCode,
         claimedAt: entry.claimedAt,
         createdAt: entry.createdAt,
         completedAt: isAddedToNextDeposit ? entry.cancelledAt : entry.completedAt,

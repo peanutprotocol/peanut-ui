@@ -65,7 +65,7 @@ it.each(['opaque', '2025-12-01T00:00:00.000Z::bad', '2025-01-01', ''])(
         repeated.cursor = cursor
         setHistory([repeated, repeated], { hasNextPage: false })
         const { result } = renderHook(useWrappedFacts)
-        expect(result.current).toMatchObject({ facts: null, loading: false, error: true })
+        expect(result.current).toMatchObject({ facts: null, loading: false, error: true, tooLong: false })
         expect(fetchNextPage).not.toHaveBeenCalled()
         result.current.retry()
         expect(refetch).toHaveBeenCalledTimes(1)
@@ -85,10 +85,10 @@ it('treats an ended feed as the whole year', () => {
     expect(fetchNextPage).not.toHaveBeenCalled()
 })
 
-it('rejects a partial year at the page limit', () => {
+it('rejects a partial year at the page limit as too long to retry', () => {
     setHistory(Array.from({ length: MAX_WRAPPED_PAGES }, () => page([december])))
     const { result } = renderHook(useWrappedFacts)
-    expect(result.current).toMatchObject({ facts: null, loading: false, error: true })
+    expect(result.current).toMatchObject({ facts: null, loading: false, error: true, tooLong: true })
     expect(fetchNextPage).not.toHaveBeenCalled()
 })
 

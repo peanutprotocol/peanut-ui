@@ -26,7 +26,7 @@ export function ArsSetupWaitScreen({
     const controls = useKycControl('feature-ready', 'kyc_status')
     const description =
         // Chinese puts no space after a full stop
-        `${t('verification.late.body')} ${t('kyc.paperworkVerification.addLater.doneDescription.local')}`.replace(
+        `${t('verification.late.body')} ${t('kyc.paperworkVerification.activation.settingUpNotice')}`.replace(
             '。 ',
             '。'
         )

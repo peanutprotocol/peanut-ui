@@ -10,6 +10,7 @@ export function WishPicker({ choose }: { choose: (wish: Wish) => void }) {
     return (
         <>
             <h2>{t('wish')}</h2>
+            <p>{t('pickWish')}</p>
             <div className={styles.wishes}>
                 {wishes.map((wish) => (
                     <Button variant="secondary" key={wish} onClick={() => choose(wish)}>
@@ -19,7 +20,6 @@ export function WishPicker({ choose }: { choose: (wish: Wish) => void }) {
                     </Button>
                 ))}
             </div>
-            <p>{t('pickWish')}</p>
         </>
     )
 }

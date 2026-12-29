@@ -26,6 +26,9 @@ export interface MyFriendOffer {
     unlocksAt: string | null
 }
 
+/** What Home's friend offer card draws. The inviter's handle is not drawn, so it never reaches the device. */
+export type HomeFriendOffer = Omit<MyFriendOffer, 'inviterHandle'>
+
 export interface PendingFriendStep {
     spendUsd: number
     inviterRewardUsd: number

@@ -2,6 +2,7 @@
 
 import TransactionCard from '@/components/TransactionDetails/TransactionCard'
 import { Section } from '@/components/0_Bruddle/Section'
+import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import { SkeletonList } from '@/components/0_Bruddle/SkeletonList'
 import { mapTransactionDataForDrawer } from '@/components/TransactionDetails/transactionTransformer'
 import { type HistoryEntry, useTransactionHistory } from '@/hooks/useTransactionHistory'
@@ -64,6 +65,7 @@ const HomeHistory = ({
     activityAction?: React.ReactNode
 }) => {
     const t = useTranslations('home.history')
+    const tCommon = useTranslations('common')
     const { user } = useAuth()
     // one `?tx=` subscription for the whole widget — rows are memo'd and get
     // isSelected/open/close as props (see useTransactionDetailsDrawer)
@@ -76,6 +78,7 @@ const HomeHistory = ({
         isLoading,
         isError,
         error,
+        refetch,
     } = useTransactionHistory({
         mode: 'latest',
         limit: RECENT_ACTIVITY_FETCH_LIMIT,
@@ -344,6 +347,7 @@ const HomeHistory = ({
             console.error(error)
             Sentry.captureException(error)
         }
+        // a failed refresh lands here too: the saved rows give way to this card (Kush, 29 Dec)
         return (
             <Section title={t('activity')} className="mx-auto mt-6 w-full gap-3 md:max-w-2xl">
                 <EmptyState
@@ -351,6 +355,11 @@ const HomeHistory = ({
                     iconColor="red"
                     title={isNetworkError ? t('networkErrorTitle') : t('errorTitle')}
                     description={isNetworkError ? t('networkErrorDescription') : t('errorDescription')}
+                    cta={
+                        <LinkButton onClick={() => void refetch()} data-testid="home-history-retry">
+                            {tCommon('tryAgain')}
+                        </LinkButton>
+                    }
                 />
             </Section>
         )

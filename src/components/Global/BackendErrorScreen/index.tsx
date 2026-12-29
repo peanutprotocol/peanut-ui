@@ -51,8 +51,9 @@ export default function BackendErrorScreen({ reason: currentReason }: { reason: 
                         : t('backendErrorScreen.description')}
                 </p>
             </div>
-            <div className="flex flex-col items-center gap-4">
-                <Button shadowSize="4" icon="retry" size="medium" className="w-fit rounded-full" onClick={handleRetry}>
+            {/* 24px apart: when the two tap areas touched, a thumb could log out by mistake (ui#4753) */}
+            <div className="flex w-full max-w-md flex-col items-center gap-6">
+                <Button shadowSize="4" icon="retry" size="medium" className="w-full rounded-full" onClick={handleRetry}>
                     {t('backendErrorScreen.tryAgain')}
                 </Button>
                 <LinkButton onClick={handleForceLogout} disabled={isLoggingOut}>

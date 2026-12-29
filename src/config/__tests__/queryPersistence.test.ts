@@ -7,8 +7,9 @@ import {
     registerNativeTokenReader,
     setupQueryPersistence,
 } from '@/config/queryPersistence'
-import { TRANSACTIONS, USER } from '@/constants/query.consts'
+import { SAVED_FRIEND_OFFER, TRANSACTIONS, USER } from '@/constants/query.consts'
 import { clearAccountQueries } from '@/utils/account-query-cache'
+import type { HistoryEntry } from '@/utils/history.utils'
 
 const STORAGE_KEY = 'peanut-query-cache'
 const HOME_HISTORY_KEY = [TRANSACTIONS, 'latest', { limit: 5, targetUsername: undefined }]
@@ -60,9 +61,10 @@ afterEach(() => {
 })
 
 describe('isPersistedQueryKey', () => {
-    it('allows only the profile and the Home history page', () => {
+    it('allows only the profile, the Home history page and the saved friend offer card', () => {
         expect(isPersistedQueryKey([USER])).toBe(true)
         expect(isPersistedQueryKey(HOME_HISTORY_KEY)).toBe(true)
+        expect(isPersistedQueryKey([SAVED_FRIEND_OFFER, 'u1'])).toBe(true)
     })
 
     it.each([
@@ -72,6 +74,8 @@ describe('isPersistedQueryKey', () => {
         ['full history', [TRANSACTIONS, 'infinite', { limit: 20 }]],
         ['a sub-key of user', [USER, 'extra']],
         ['kyc', ['sumsub-token']],
+        ['the full rewards answer (friend names)', ['rewards', 'u1']],
+        ['a saved offer without an account', [SAVED_FRIEND_OFFER, null]],
     ])('rejects %s', (_, key) => {
         expect(isPersistedQueryKey(key)).toBe(false)
     })
@@ -251,6 +255,256 @@ describe('restoring', () => {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored(), buster: 'older-build' }))
         expect(restore().getQueryData([USER])).toBeUndefined()
         expect(stored()).toBeNull()
+    })
+})
+
+describe('bank details stay off the device', () => {
+    const WALLET = { id: 'w1', type: 'peanut-wallet', identifier: '0xa11ce00000000000000000000000000000000001' }
+    const IBAN = { id: 'a1', type: 'iban', identifier: 'DE89370400440532013000', bic: 'COBADEFFXXX' }
+    const US = { id: 'a2', type: 'us', identifier: '000123456789', routingNumber: '021000021' }
+    const bankProfile = {
+        ...profileOf('u1', 'alice'),
+        user: { userId: 'u1', username: 'alice', accounts: [WALLET, IBAN, US] },
+        accounts: [WALLET, IBAN, US],
+        contacts: [{ userId: 'u9', username: 'carolcontact' }],
+        depositAccounts: { enabled: true },
+    }
+    const bankHistory = {
+        hasMore: false,
+        entries: [
+            {
+                uuid: 'withdrawal',
+                type: 'WITHDRAW',
+                timestamp: new Date('2026-12-01T10:00:00Z'),
+                amount: '10',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                recipientAccount: { identifier: 'DE89370400440532013000', type: 'iban', isUser: false },
+                currency: { amount: '9.20', code: 'EUR' },
+                extraData: {
+                    kind: 'OFFRAMP',
+                    provider: 'MANTECA',
+                    receipt: {
+                        depositDetails: { depositAddress: '0000003100010000000001', depositAlias: 'mi.alias.mp' },
+                        final_amount: '10',
+                    },
+                },
+            },
+            {
+                uuid: 'us-withdrawal',
+                type: 'WITHDRAW',
+                timestamp: new Date('2026-12-01T09:30:00Z'),
+                amount: '20',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                recipientAccount: { identifier: '000123456789', type: 'us', isUser: false },
+                extraData: { kind: 'OFFRAMP', provider: 'BRIDGE' },
+            },
+            {
+                uuid: 'deposit',
+                type: 'DEPOSIT',
+                timestamp: new Date('2026-12-01T09:00:00Z'),
+                amount: '25',
+                status: 'COMPLETED',
+                userRole: 'RECIPIENT',
+                senderAccount: { identifier: '9876543210', type: 'us', isUser: false },
+                recipientAccount: { identifier: WALLET.identifier, type: 'peanut-wallet', isUser: true },
+                extraData: {
+                    kind: 'ONRAMP',
+                    provider: 'BRIDGE',
+                    depositInstructions: { bank_account_number: '1111222233', bank_routing_number: '101019644' },
+                },
+            },
+            {
+                uuid: 'pix-own',
+                type: 'WITHDRAW',
+                timestamp: new Date('2026-12-01T08:00:00Z'),
+                amount: '5',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                recipientAccount: { identifier: '12345678909', type: 'pix', isUser: false },
+                currency: { amount: '27.50', code: 'BRL' },
+                extraData: { kind: 'OFFRAMP', pixPayout: { ownAccount: true, pixKey: '12345678909' } },
+            },
+            {
+                uuid: 'pix-friend',
+                type: 'WITHDRAW',
+                timestamp: new Date('2026-12-01T07:00:00Z'),
+                amount: '5',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                recipientAccount: { identifier: 'friend@pix.example', type: 'pix', isUser: false },
+                currency: { amount: '27.50', code: 'BRL' },
+                extraData: { kind: 'OFFRAMP', pixPayout: { ownAccount: false, pixKey: 'friend@pix.example' } },
+            },
+        ],
+    }
+    const REMOVED = [
+        'DE89370400440532013000',
+        'COBADEFFXXX',
+        '000123456789',
+        '021000021',
+        'carolcontact',
+        '0000003100010000000001',
+        'mi.alias.mp',
+        '9876543210',
+        '1111222233',
+        '101019644',
+        '12345678909',
+    ]
+    const fill = (client: QueryClient) => {
+        client.setQueryData([USER], bankProfile)
+        client.setQueryData(HOME_HISTORY_KEY, bankHistory)
+    }
+
+    it('the saved JSON holds no account, routing or other removed number', () => {
+        saveFrom(fill)
+        const raw = window.localStorage.getItem(STORAGE_KEY)!
+        for (const removed of REMOVED) expect(raw).not.toContain(removed)
+        // what Home draws stays: the wallet address, and the key of a Pix send to another person
+        expect(raw).toContain(WALLET.identifier)
+        expect(raw).toContain('friend@pix.example')
+    })
+
+    it('leaves the profile and history in memory complete', () => {
+        const profileBefore = JSON.stringify(bankProfile)
+        const historyBefore = JSON.stringify(bankHistory)
+        const client = saveFrom(fill)
+        expect(stored()).not.toBeNull()
+        expect(JSON.stringify(client.getQueryData([USER]))).toBe(profileBefore)
+        expect(JSON.stringify(client.getQueryData(HOME_HISTORY_KEY))).toBe(historyBefore)
+    })
+
+    it('Home still paints from the saved copy: the wallet row, the flags and the same activity rows', () => {
+        saveFrom(fill)
+        const client = new QueryClient()
+        setupQueryPersistence(client)
+        const restored = client.getQueryData<typeof bankProfile>([USER])!
+        expect(restored.accounts).toEqual([WALLET])
+        expect(restored.user.accounts).toEqual([WALLET])
+        expect(restored.depositAccounts).toEqual({ enabled: true })
+        expect(restored.contacts).toBeUndefined()
+        // required here: the transformer's imports read isCapacitor, mocked above
+        const { mapTransactionDataForDrawer } = jest.requireActual<
+            typeof import('@/components/TransactionDetails/transactionTransformer')
+        >('@/components/TransactionDetails/transactionTransformer')
+        const { getBankAccountCountryCode } = jest.requireActual<typeof import('@/constants/countryCurrencyMapping')>(
+            '@/constants/countryCurrencyMapping'
+        )
+        const rows = (data: typeof bankHistory) =>
+            data.entries.map((entry) => {
+                const { transactionDetails: row, transactionCardType } = mapTransactionDataForDrawer(
+                    entry as unknown as HistoryEntry
+                )
+                return [
+                    row.userName,
+                    row.nameKey,
+                    row.amount,
+                    transactionCardType,
+                    row.extraDataForDrawer?.isPix,
+                    // the row's flag, as TransactionCard reads it
+                    row.savedBankCountryCode ?? getBankAccountCountryCode(row.bankAccountDetails, row.currency?.code),
+                ]
+            })
+        const before = rows(bankHistory)
+        // the rows Home draws: the bank withdrawal and deposit by their method, the Pix send by the key
+        expect(before.map(([name]) => name)).toEqual([
+            'Bank Account',
+            'Bank Account',
+            'Bank Account',
+            'Pix',
+            'friend@pix.example',
+        ])
+        expect(before.map((row) => row[5])).toEqual(['de', 'us', null, 'br', 'br'])
+        expect(rows(client.getQueryData<typeof bankHistory>(HOME_HISTORY_KEY)!)).toEqual(before)
+        // no account number, so no account row on the receipt and no "Withdraw again" from the saved copy
+        for (const entry of client.getQueryData<typeof bankHistory>(HOME_HISTORY_KEY)!.entries) {
+            expect(
+                mapTransactionDataForDrawer(entry as unknown as HistoryEntry).transactionDetails.bankAccountDetails
+            ).toBeUndefined()
+        }
+    })
+})
+
+describe('the saved friend offer card', () => {
+    const OFFER_KEY = [SAVED_FRIEND_OFFER, 'u1']
+    const offer = {
+        spentUsd: 64,
+        targetUsd: 100,
+        rewardUsd: 10,
+        spendEndDate: '2027-02-06',
+        state: 'IN_PROGRESS',
+        unlocksAt: null,
+    }
+    const restore = () => {
+        const client = new QueryClient()
+        setupQueryPersistence(client)
+        return client
+    }
+
+    it('comes back for the same account, marked stale', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(OFFER_KEY, offer)
+        })
+        const client = restore()
+        expect(client.getQueryData(OFFER_KEY)).toEqual(offer)
+        expect(client.getQueryState(OFFER_KEY)?.isInvalidated).toBe(true)
+    })
+
+    it('is not saved once the zone cleared it (null)', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(OFFER_KEY, null)
+        })
+        expect(storedKeys()).toEqual([USER])
+    })
+
+    it("another account's card never comes back with this profile", () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData([SAVED_FRIEND_OFFER, 'u2'], offer)
+        })
+        const client = restore()
+        expect(client.getQueryData([USER])).toEqual(profile)
+        expect(client.getQueryData([SAVED_FRIEND_OFFER, 'u2'])).toBeUndefined()
+    })
+
+    it('expires 24 h after the live answer it came from, even when the profile is newer', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            // the zone saves with the fetch time of GET /rewards (savedFriendOffer.ts)
+            client.setQueryData(OFFER_KEY, offer, { updatedAt: Date.now() - PERSISTED_QUERY_MAX_AGE_MS - 1 })
+        })
+
+        const client = restore()
+        expect(client.getQueryData([USER])).toEqual(profile)
+        expect(client.getQueryData(OFFER_KEY)).toBeUndefined()
+    })
+
+    it('stays in memory off Home, so a later save still holds it', () => {
+        saveFrom((client) => {
+            client.setQueryData([USER], profile)
+            client.setQueryData(OFFER_KEY, offer)
+        })
+        const client = restore()
+        expect(client.getQueryCache().find({ queryKey: OFFER_KEY })?.gcTime).toBe(Infinity)
+    })
+
+    it('is dropped with the profile on logout and by a new build', () => {
+        const client = saveFrom((c) => {
+            c.setQueryData([USER], profile)
+            c.setQueryData(OFFER_KEY, offer)
+        })
+        clearAccountQueries(client)
+        expect(stored()).toBeNull()
+
+        saveFrom((c) => {
+            c.setQueryData([USER], profile)
+            c.setQueryData(OFFER_KEY, offer)
+        })
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...stored(), buster: 'older-build' }))
+        expect(restore().getQueryData(OFFER_KEY)).toBeUndefined()
     })
 })
 

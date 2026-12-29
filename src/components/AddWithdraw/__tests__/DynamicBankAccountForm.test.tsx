@@ -58,9 +58,12 @@ const SAVED_US_ACCOUNT: {
     type: 'us',
     details: { countryCode: 'USA' },
 }
+// 'loading' / 'failed': the profile is the copy saved on the device, which holds no bank accounts
+let mockSavedStatus: 'ready' | 'loading' | 'failed' = 'ready'
 jest.mock('@/hooks/useSavedAccounts', () => ({
     __esModule: true,
-    default: () => [SAVED_US_ACCOUNT],
+    default: () =>
+        mockSavedStatus === 'ready' ? { status: 'ready', accounts: [SAVED_US_ACCOUNT] } : { status: mockSavedStatus },
 }))
 
 // `getBicFromIban` runs for real: it reads a table bundled with the app, so the
@@ -182,11 +185,45 @@ beforeEach(() => {
     mockValidateBankAccount.mockResolvedValue(true)
     mockOwnIdentity = NOTHING_KNOWN
     mockResidence = undefined
+    mockSavedStatus = 'ready'
 })
 
 // ---------- tests ----------
 
 describe('DynamicBankAccountForm — existing-account branch (Chip round 9)', () => {
+    it('withdraw flow: Continue waits for /users/me, which holds the saved accounts it matches against', () => {
+        mockSavedStatus = 'loading'
+        renderForm({ flow: 'withdraw', onSuccess: jest.fn(), onExistingAccount: jest.fn() })
+        const cta = screen.getByTestId('bank-form-cta').querySelector('button[type="submit"]')!
+        expect(cta).toBeDisabled()
+        // the button's own spinner: the existing loader, no new state on screen
+        expect(cta.querySelector('[role="status"]')).not.toBeNull()
+    })
+
+    it('claim flow: Continue does not wait, it matches no saved account', () => {
+        mockSavedStatus = 'loading'
+        renderForm({ flow: 'claim', onSuccess: jest.fn() })
+        const cta = screen.getByTestId('bank-form-cta').querySelector('button[type="submit"]')!
+        expect(cta.querySelector('[role="status"]')).toBeNull()
+    })
+
+    it('withdraw flow: a failed /users/me keeps Continue off, says what to do, and posts nothing', async () => {
+        mockSavedStatus = 'failed'
+        const onSuccess = jest.fn(async () => ({}))
+        const onExistingAccount = jest.fn()
+        const ref = renderForm({ flow: 'withdraw', onSuccess, onExistingAccount })
+        const cta = screen.getByTestId('bank-form-cta')
+        expect(cta.querySelector('button[type="submit"]')).toBeDisabled()
+        expect(cta).toHaveTextContent('global.backendErrorScreen.slowDescription')
+        expect(cta).toHaveTextContent('global.backendErrorScreen.tryAgain')
+
+        await act(async () => {
+            ref.current!.handleSubmit()
+        })
+        expect(onSuccess).not.toHaveBeenCalled()
+        expect(onExistingAccount).not.toHaveBeenCalled()
+    })
+
     it('withdraw flow: a typed account that already exists goes to onExistingAccount, never onSuccess', async () => {
         const onSuccess = jest.fn(async () => ({}))
         const onExistingAccount = jest.fn()
@@ -1593,6 +1630,58 @@ describe('DynamicBankAccountForm — a company as the account owner', () => {
 
         expect(screen.getByText('withdraw.bankForm.companyNameRequired')).toBeInTheDocument()
         expect(onSuccess).not.toHaveBeenCalled()
+    })
+
+    // the error is about the name, so it sits under the name field and not four fields down by Continue
+    it('shows an answer about the company name under that field, not by Continue', async () => {
+        const onSuccess = jest.fn(async () => ({
+            error: 'This account is saved as Acme Holding.',
+            field: 'accountOwnerName' as const,
+        }))
+        const ref = renderCorridor('SEPA', onSuccess)
+        await pickOwner('Company')
+        await type({ ...CORRIDORS.SEPA, accountOwnerName: 'Acme Trading GmbH' })
+        await submit(ref)
+
+        const error = await screen.findByText('This account is saved as Acme Holding.')
+        expect(input('accountOwnerName')!.compareDocumentPosition(error)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(error.compareDocumentPosition(input('street')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(screen.getByTestId('bank-form-cta')).not.toContainElement(error)
+    })
+
+    // the answer is about the name that was sent, so it goes once the user types another one
+    it('drops the answer about the company name once the name changes, and names it on the field until then', async () => {
+        const onSuccess = jest.fn(async () => ({
+            error: 'This account is saved as Acme Holding.',
+            field: 'accountOwnerName' as const,
+        }))
+        const ref = renderCorridor('SEPA', onSuccess)
+        await pickOwner('Company')
+        await type({ ...CORRIDORS.SEPA, accountOwnerName: 'Acme Trading GmbH' })
+        await submit(ref)
+
+        const error = await screen.findByText('This account is saved as Acme Holding.')
+        const name = input('accountOwnerName')!
+        expect(name).toHaveAttribute('aria-invalid', 'true')
+        expect(document.getElementById(name.getAttribute('aria-describedby')!)).toContainElement(error)
+
+        await type({ accountOwnerName: 'Acme Holding' })
+        expect(screen.queryByText('This account is saved as Acme Holding.')).toBeNull()
+        expect(name).not.toHaveAttribute('aria-invalid')
+        expect(name).not.toHaveAttribute('aria-describedby')
+    })
+
+    it('keeps an answer that is not about the name when the name changes', async () => {
+        const onSuccess = jest.fn(async () => ({ error: 'Something else went wrong.' }))
+        const ref = renderCorridor('SEPA', onSuccess)
+        await pickOwner('Company')
+        await type({ ...CORRIDORS.SEPA, accountOwnerName: 'Acme Trading GmbH' })
+        await submit(ref)
+
+        await screen.findByText('Something else went wrong.')
+        await type({ accountOwnerName: 'Acme Holding' })
+        expect(screen.getByText('Something else went wrong.')).toBeInTheDocument()
+        expect(input('accountOwnerName')).not.toHaveAttribute('aria-invalid')
     })
 
     it.each(['HP', 'Acme International Holdings and Trading Company Limited'])(

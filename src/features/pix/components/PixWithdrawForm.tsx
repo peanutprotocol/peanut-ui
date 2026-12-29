@@ -101,7 +101,13 @@ export function PixWithdrawForm({
     /** The provider the route names, for its row and sheet; null shows no row. */
     providerId: ProviderId | null
     /** The form's one message: the amount's own error (the balance, the provider's minimum) or a refusal (error), or the opened quote that moved since the form (attention). */
-    error: { message: string; action?: { label: string; onClick: () => void }; priority?: 'error' | 'attention' } | null
+    error: {
+        message: string
+        action?: { label: string; onClick: () => void }
+        /** a full-width Try again under the message, as under a failed rate */
+        retry?: () => void
+        priority?: 'error' | 'attention'
+    } | null
     isSubmitting: boolean
     canConfirm: boolean
     onConfirm: () => void
@@ -207,6 +213,11 @@ export function PixWithdrawForm({
                     <Callout priority={error.priority ?? 'error'} ctas={error.action ? [error.action] : undefined}>
                         {error.message}
                     </Callout>
+                )}
+                {error?.retry && (
+                    <Button variant="secondary" shadowSize="4" className="w-full" onClick={error.retry}>
+                        {tCommon('tryAgain')}
+                    </Button>
                 )}
 
                 <PaymentDetailsCard

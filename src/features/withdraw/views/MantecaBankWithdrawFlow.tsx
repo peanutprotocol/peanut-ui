@@ -251,9 +251,11 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
     const [balanceErrorMessage, setBalanceErrorMessage] = useState<string | null>(null)
     // USD amount handed over by the shared /withdraw amount step (TASK-21664)
     const [urlAmount] = useWithdrawAmount()
-    const { user } = useAuth()
+    const { user, isUserLive } = useAuth()
     // a saved account arrives by id (`SAVED_ACCOUNT_PARAM`); its CBU or alias never rides in the URL
-    const paramAddress = useSavedAccountParam(searchParams)?.identifier ?? null
+    // the page waits for the live profile before it mounts this flow
+    const savedAccountParam = useSavedAccountParam(searchParams)
+    const paramAddress = savedAccountParam.status === 'ready' ? (savedAccountParam.account?.identifier ?? null) : null
     const isSavedAccount = !!paramAddress && validateCbuCvuAlias(paramAddress).valid
     const [destinationConfirmed, setDestinationConfirmed] = useState(isSavedAccount)
     const [destinationAddress, setDestinationAddress] = useState<string>(paramAddress ?? '')
@@ -410,23 +412,30 @@ export default function MantecaBankWithdrawFlow({ searchParams }: { searchParams
         () => heldMantecaWithdrawIntent(userId),
         () => null
     )
-    const savedAccountForDestination = pendingDestination
-        ? (user?.accounts?.find(
-              (account) =>
-                  account.type === AccountType.MANTECA && account.identifier.toLowerCase() === pendingDestination
-          )?.id ?? null)
-        : null
+    // Only the live profile holds the saved accounts. Before it, or after a failed read, a typed
+    // destination that is a saved account goes out under the unsaved intent, as one typed before it
+    // was saved does: this tab keeps its destination for the read, and like every hold it stops each
+    // Manteca withdrawal of the user until its outcome is known, so no second send can start.
+    const savedAccountForDestination =
+        pendingDestination && isUserLive
+            ? (user?.accounts?.find(
+                  (account) =>
+                      account.type === AccountType.MANTECA && account.identifier.toLowerCase() === pendingDestination
+              )?.id ?? null)
+            : null
     const intent = pendingDestination ? (heldIntent ?? mantecaWithdrawIntent(savedAccountForDestination)) : null
     // The read matches the booked row strictly by the held send's destination:
     // a saved account's, or for an unsaved (`new`) one, the destination this tab
-    // sent that order to (session storage). While `user.accounts` is still
-    // hydrating, wait (`settling`); for a deleted account, or an unsaved one sent
-    // from another tab, history matching stays `settling` so another device's
-    // completed withdrawal never clears this hold.
+    // sent that order to (session storage). Until /users/me answers, wait
+    // (`settling`): the profile saved on the device holds no bank accounts, so the
+    // held account would read as deleted. verification/tla/MantecaWithdrawRecovery.tla
+    // takes accountsLoaded as an input; this only picks the profile read that feeds it.
+    // For a deleted account, or an unsaved one sent from another tab, history matching
+    // stays `settling` so another device's completed withdrawal never clears this hold.
     const heldAccountId = intent ? mantecaWithdrawAccountId(intent) : null
     const readTarget = resolveMantecaReadDestination({
         heldAccountId,
-        accountsLoaded: user?.accounts !== undefined,
+        accountsLoaded: isUserLive,
         accounts: user?.accounts,
     })
     const readTargetKind = readTarget.kind

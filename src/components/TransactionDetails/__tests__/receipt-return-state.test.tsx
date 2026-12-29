@@ -120,7 +120,7 @@ it.each([
     expect(screen.queryByText(/The bank sent this payment back/)).not.toBeInTheDocument()
 })
 
-it('says the timing is up to the sender bank once the return has a reference', () => {
+it('says the sender bank can trace it once the return has a reference', () => {
     const withReference = {
         ...returned,
         extraDataForDrawer: {
@@ -137,7 +137,7 @@ it('says the timing is up to the sender bank once the return has a reference', (
         { wrapper: IntlWrapper }
     )
     expect(
-        screen.getByText("The bank sent this payment back. Return timing depends on the sender's bank.")
+        screen.getByText('The bank sent this payment back. The sender’s bank can trace it with the return reference.')
     ).toBeInTheDocument()
 })
 

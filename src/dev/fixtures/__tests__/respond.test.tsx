@@ -61,6 +61,7 @@ afterEach(() => {
     delete FIXTURES['test-report-synthesis']
     delete FIXTURES['test-duplicate-email']
     delete FIXTURES['test-explicit-report']
+    delete FIXTURES['test-delayed-rewards']
     window.sessionStorage.clear()
     window.history.replaceState({}, '', '/')
 })
@@ -366,5 +367,28 @@ describe('fixtureRespond sequences', () => {
         await fixtureRespond('/users/me')
         window.history.replaceState({}, '', `/add-money?__fixture=${name}`)
         expect(await status()).toBe('AWAITING_FUNDS')
+    })
+})
+
+describe('fixtureRespond delays', () => {
+    it('holds a delayed answer back for its milliseconds, and only that one', async () => {
+        jest.useFakeTimers()
+        try {
+            addFixture('test-delayed-rewards', {
+                route: '/home',
+                about: 'test',
+                delays: { 'GET /rewards': 1500 },
+            })
+            let answered = false
+            const rewards = fixtureRespond('/rewards').then(() => (answered = true))
+            await expect(fixtureRespond('/users/me')).resolves.toBeDefined()
+            await jest.advanceTimersByTimeAsync(1499)
+            expect(answered).toBe(false)
+            await jest.advanceTimersByTimeAsync(1)
+            await rewards
+            expect(answered).toBe(true)
+        } finally {
+            jest.useRealTimers()
+        }
     })
 })
