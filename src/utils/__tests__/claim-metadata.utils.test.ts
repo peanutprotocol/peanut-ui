@@ -29,7 +29,7 @@ describe('buildClaimMetadata', () => {
         expect(metadata.title).toBe('Claim Payment | Peanut')
         // Regression guard: the bug shipped exactly this generic image for real links.
         expect(ogImageUrl(metadata)).toBe('/metadata-img.png')
-        expect(metadata.description).toBe('Tap the link to receive instantly and without fees.')
+        expect(metadata.description).toBe('Tap the link to receive instantly.')
     })
 
     it('uses the sender username + amount when the link is unclaimed', () => {

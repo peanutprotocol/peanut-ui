@@ -116,7 +116,7 @@ export function buildClaimMetadata({
 
     const description = claimData?.linkDetails.claimed
         ? 'This payment link has already been claimed.'
-        : 'Tap the link to receive instantly and without fees.'
+        : 'Tap the link to receive instantly.'
 
     return {
         title,
