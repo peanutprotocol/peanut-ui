@@ -12,7 +12,6 @@ export const RESIDENCE_STICKER_DIR = '/residence-stickers'
  * (TASK-24899). Aleks picked CN, HK, TW, JP, SG and MY on 2026-12-14 (TASK-25995).
  * Konrad approved the expanded 50-country set on 2026-12-22 (TASK-25314).
  * Aleks picked PA, KZ, CR, CZ, GR and MK on 2026-12-28 (TASK-26132).
- * The lake outline in mk-ohridsko-ezero follows map data from OpenStreetMap contributors.
  */
 export const RESIDENCE_STICKERS: Readonly<Record<string, ResidenceStickerSet>> = {
     AR: ['ar-mate.webp', 'ar-sol.webp', 'ar-alfajor.webp'],
@@ -70,7 +69,7 @@ export const RESIDENCE_STICKERS: Readonly<Record<string, ResidenceStickerSet>> =
     CR: ['cr-perezoso.webp', 'cr-carreta.webp', 'cr-chorreador.webp'],
     CZ: ['cz-orloj.webp', 'cz-lev.webp', 'cz-kolac.webp'],
     GR: ['gr-amforeas.webp', 'gr-gyros.webp', 'gr-anemomylos.webp'],
-    MK: ['mk-ajvar.webp', 'mk-ris.webp', 'mk-ohridsko-ezero.webp'],
+    MK: ['mk-ajvar.webp', 'mk-ris.webp', 'mk-makedonium.webp'],
 }
 
 export function residenceStickerSrc(file: string): string {
