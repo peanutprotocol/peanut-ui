@@ -54,6 +54,20 @@ it('moves keyboard focus to the new scene when the control that changed it is go
     expect(scene()).toHaveFocus()
 })
 
+it.each([
+    '2026-12-31T23:59:00Z',
+    '2027-01-01T00:30:00Z',
+    '2027-01-01T02:59:00Z',
+    '2027-01-01T03:00:00Z',
+    '2027-01-15T12:00:00Z',
+    '2027-01-31T12:00:00Z',
+])('ends the date line on the gift at December 31 (%s)', (now) => {
+    jest.useFakeTimers({ now: new Date(now) })
+    renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} />)
+    expect(screen.getByText('Jan 1 – Dec 31')).toBeInTheDocument()
+    jest.useRealTimers()
+})
+
 it('leaves focus alone on the first frame', () => {
     renderWithIntl(<Story facts={facts} avatar={null} exit={jest.fn()} />)
     expect(scene()).not.toHaveFocus()
