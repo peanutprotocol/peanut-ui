@@ -202,7 +202,7 @@ export const MERCHANTS: Record<string, Merchant> = {
                 {
                     id: 'fees',
                     question: 'What are the fees?',
-                    answer: 'No fee from peanut on deposits, links, requests, or most withdrawals. A USD wire costs $20, and Ethereum, Tron and Solana withdrawals carry a network fee; both are shown before you confirm. Cross-currency conversions carry a small spread embedded in the rate you see. For a Mercado Pago payment, the amount on the confirmation screen is the final amount.',
+                    answer: 'No fee from peanut on deposits, links or requests. A US dollar withdrawal to a US bank account has a small fee, and a wire costs more. Ethereum, Tron and Solana withdrawals carry a network fee. All of them are shown before you confirm. Cross-currency conversions carry a small spread embedded in the rate you see. For a Mercado Pago payment, the amount on the confirmation screen is the final amount.',
                 },
                 {
                     id: 'kyc',

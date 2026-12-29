@@ -37,7 +37,7 @@ const FAQ: StarLpFaqItem[] = [
     {
         id: 'cost',
         question: 'What does it cost?',
-        answer: 'No Peanut fee to open or keep your accounts, and none on what arrives. Dollars arrive as dollars. Euros convert to dollars at the rate shown in the app. The conversion cost is in that rate.',
+        answer: 'No Peanut fee to open or keep your account, and none on what arrives. Dollars arrive as dollars. Euros convert to dollars at the rate shown in the app. The conversion cost is in that rate.',
     },
     {
         id: 'local-bank',
@@ -78,7 +78,7 @@ export async function UsEuAccountsLanding() {
                 art={<UsEuAccountPair priority />}
                 cta={
                     <StarLpCta qrPlacement="hero" ground="pink">
-                        Open your accounts
+                        Open your account
                     </StarLpCta>
                 }
             />
@@ -129,7 +129,7 @@ export async function UsEuAccountsLanding() {
                 cta={
                     <CloseGloveCta>
                         <StarLpCta qrPlacement="close" ground="pink">
-                            Open your accounts
+                            Open your account
                         </StarLpCta>
                     </CloseGloveCta>
                 }
