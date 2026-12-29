@@ -1,7 +1,8 @@
 import { RESIDENCE_STICKERS, RESIDENCE_STICKER_DIR } from '@/components/Setup/components/residence-stickers.consts'
 import { addressCountryAlpha3 } from '@/components/AddWithdraw/bank-corridors'
 import { getFlagUrl } from '@/constants/countryCurrencyMapping'
-import type { WrappedFacts } from './facts'
+import { WRAPPED_BADGE } from '@/constants/badges.consts'
+import type { WrappedFacts, WrappedProfile } from './facts'
 
 export const roles = ['late', 'planner', 'podcast', 'snacks', 'ghost', 'optimist'] as const
 export type Role = (typeof roles)[number]
@@ -105,6 +106,13 @@ export type Scene =
     | 'awards'
     | Moment
 export const isMoment = (scene: Scene): scene is Moment => Object.hasOwn(artwork, scene)
+
+/** The title of the Wrapped badge on the member's profile: WRAPPED_2026_HOST is 'host'. */
+export function badgeTitle(badges: WrappedProfile['user']['badges']): Moment | undefined {
+    const badge = badges?.find((b) => b.isVisible !== false && b.code.startsWith(WRAPPED_BADGE))
+    const title = badge?.code.slice(WRAPPED_BADGE.length).toLowerCase()
+    return title && Object.hasOwn(artwork, title) ? (title as Moment) : undefined
+}
 
 export function story(f: WrappedFacts, role?: Role): Scene[] {
     const primary = identity(f)

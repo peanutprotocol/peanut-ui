@@ -47,6 +47,8 @@
         "roll": "随机换贴纸",
         "final": "你的年度纪念册",
         "privacy": "只会分享这张图片。",
+        "onProfile": "已经出现在你的个人资料里了。",
+        "titleOnProfile": "“{title}”已经出现在你的个人资料里了。",
         "screenshot": "截屏保存这张图片。",
         "later": "你在 2026 年之后才加入。",
         "choice": "选择海报",

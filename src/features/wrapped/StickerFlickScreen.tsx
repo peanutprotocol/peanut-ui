@@ -135,6 +135,7 @@ export function StickerFlickScreen({
     paint,
     highlights,
     finished,
+    badge,
 }: {
     design: Design
     change: (design: Design) => void
@@ -142,6 +143,7 @@ export function StickerFlickScreen({
     paint: () => void
     highlights: Moment[]
     finished: boolean
+    badge?: Moment
 }) {
     const t = useTranslations('wrapped')
     const { triggerHaptic } = useAppHaptic()
@@ -155,6 +157,7 @@ export function StickerFlickScreen({
     return (
         <>
             <h2>{t(`title.${moment}`)}</h2>
+            {badge && <p>{badge === moment ? t('onProfile') : t('titleOnProfile', { title: t(`title.${badge}`) })}</p>}
             <Collage design={design} move={(i, j) => update({ decals: swapStickers(decals, i, j) })} />
             <p>{!edited && decals.length > 1 ? t('swap') : t(`line.${moment}`)}</p>
             <div className={styles.tools} data-win={finished}>

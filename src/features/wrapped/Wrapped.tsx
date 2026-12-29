@@ -8,6 +8,7 @@ import { avatarSrc, letterAvatarSrc } from '@/components/Avatar/avatar.utils'
 import { Button } from '@/components/0_Bruddle/Button'
 import { updateUserPreferences } from '@/utils/general.utils'
 import { jumpBackHome } from './giftJump'
+import { badgeTitle } from './story'
 import { useWrappedFacts } from './useWrappedFacts'
 import { Decal } from './Artwork'
 import { Story } from './StoryScreen'
@@ -34,5 +35,14 @@ export function Wrapped() {
         )
     // bundled art only: a poster with a picture from another host cannot be exported
     const avatar = avatarSrc(user.user.avatarKey) ?? letterAvatarSrc(user.user.username)
-    return <Story key={user.user.userId} facts={facts} avatar={avatar} exit={exit} onOpen={opened} />
+    return (
+        <Story
+            key={user.user.userId}
+            facts={facts}
+            avatar={avatar}
+            badge={badgeTitle(user.user.badges)}
+            exit={exit}
+            onOpen={opened}
+        />
+    )
 }

@@ -1,5 +1,6 @@
 import { validatePixKey } from '@/utils/withdraw.utils'
 import { addressCountryAlpha2 } from '@/components/AddWithdraw/bank-corridors'
+import { WRAPPED_BADGE } from '@/constants/badges.consts'
 import type { IUserProfile } from '@/interfaces/interfaces'
 import {
     dedupeHistoryEntriesByUuid,
@@ -275,8 +276,13 @@ export function computeWrappedFacts(entries: HistoryEntry[], profile: WrappedPro
         joins,
         // the api sends invitedBy only for a personal invite, never for a system code
         invited: !!profile.invitedBy,
+        // a Wrapped badge comes out of these facts, so it must not change them
         badges: (profile.user.badges ?? []).filter(
-            (b) => b.isVisible !== false && b.code !== BETA_BADGE && inYear(b.earnedAt)
+            (b) =>
+                b.isVisible !== false &&
+                b.code !== BETA_BADGE &&
+                !b.code.startsWith(WRAPPED_BADGE) &&
+                inYear(b.earnedAt)
         ).length,
         joinedThisYear,
     }
