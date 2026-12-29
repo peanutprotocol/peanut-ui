@@ -19,7 +19,7 @@ import { PROVIDERS } from '@/constants/providers.consts'
 import { useBridgeProviderId } from '@/hooks/useBridgeProviderId'
 import { corridorNeedsReference } from '../instructionRows'
 import { formatEffectiveDate } from '@/utils/format.utils'
-import type { ClaimableCorridor, DepositRail } from '../types'
+import type { ClaimableCorridor, DepositRail, SwapFrom } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 import { DepositFeeLine } from './DepositFeeLine'
 import { DepositRuleList } from './DepositRuleList'
@@ -75,7 +75,8 @@ export function ClaimAccountContent({
     isPaused?: boolean
     /** a swap only: one transfer in this currency, which needs no swap */
     onTopUp?: () => void
-    onClaim: () => void
+    /** with the account the user confirmed to close, when this is a swap */
+    onClaim: (confirmedSwap?: SwapFrom) => void
     onBack: () => void
 }) {
     const { t, arrivalShort, ruleLines } = useDepositAccountCopy()
@@ -273,7 +274,7 @@ export function ClaimAccountContent({
                             loading={isClaiming}
                             disabled={isClaiming}
                             data-testid="claim-account"
-                            onClick={swapFrom ? () => setConfirmsSwap(true) : onClaim}
+                            onClick={() => (swapFrom ? setConfirmsSwap(true) : onClaim())}
                         >
                             {t(swapFrom ? 'claim.swapTitle' : 'claim.cta', { currency: rail.currency })}
                         </Button>
@@ -339,7 +340,7 @@ export function ClaimAccountContent({
                             'data-testid': 'claim-swap-confirm',
                             onClick: () => {
                                 setConfirmsSwap(false)
-                                onClaim()
+                                onClaim(swapFrom)
                             },
                         },
                     ]}

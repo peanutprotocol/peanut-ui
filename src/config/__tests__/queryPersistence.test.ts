@@ -269,6 +269,7 @@ describe('bank details stay off the device', () => {
             username: 'alice',
             accounts: [WALLET, IBAN, US],
             kycVerifications: [{ providerUserId: 'applicant-77' }],
+            contacts: [{ contact: { username: 'nestedcontact' } }],
         },
         geo: { signup: { vercelIp: { country: 'signup-country' } } },
         supportLinkedAccounts: [{ relation: 'holds_email', username: 'linkedother' }],
@@ -373,10 +374,11 @@ describe('bank details stay off the device', () => {
         expect(raw).toContain('friend@pix.example')
     })
 
-    it('the saved JSON holds no ID check record, sign-up location or other account on the email', () => {
+    it('the saved JSON holds no ID check record, sign-up location, contact or other account on the email', () => {
         saveFrom(fill)
         const raw = window.localStorage.getItem(STORAGE_KEY)!
-        for (const removed of ['applicant-77', 'signup-country', 'linkedother']) expect(raw).not.toContain(removed)
+        for (const removed of ['applicant-77', 'signup-country', 'linkedother', 'carolcontact', 'nestedcontact'])
+            expect(raw).not.toContain(removed)
     })
 
     it('leaves the profile and history in memory complete', () => {

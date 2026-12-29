@@ -290,7 +290,7 @@ export function useBridgeOfframpFlow() {
     )
     // One key per withdrawal. A confirm repeated before any deposit left the
     // wallet (a dismissed passkey, a lost answer) gets the same transfer back.
-    // Once a deposit may have left, or the API answered with an error, the
+    // Once a deposit may have left, or the API refused the request, the
     // next confirm is a new withdrawal, also for the same amount.
     const submissionKey = useSubmissionKey()
     const keysUsedUp = useRef(0)
@@ -676,8 +676,10 @@ export function useBridgeOfframpFlow() {
                 }),
             })
 
-            // no status: the answer was lost, so the API may hold the transfer
-            createMayStillRun = !!error && (status === undefined || code === IDEMPOTENCY_KEY_IN_PROGRESS)
+            // no status, or a gateway's error with no code of the API: the answer was lost, so the API may
+            // hold the transfer. The same key is safe either way: the API frees it when a create fails.
+            createMayStillRun =
+                !!error && (status === undefined || (status >= 500 && !code) || code === IDEMPOTENCY_KEY_IN_PROGRESS)
             setUnansweredCreate(
                 createMayStillRun && speedOption
                     ? { accountId: bankAccount.id, amount: urlAmount, option: speedOption }

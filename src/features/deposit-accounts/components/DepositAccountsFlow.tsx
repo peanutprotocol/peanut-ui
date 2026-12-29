@@ -20,6 +20,7 @@ import type { WorkingRouteKind } from '@/features/add-money/workingRoute'
 import { canShare, isHeld, resolveScreen } from '../resolveScreen'
 import type {
     ClaimableCorridor,
+    SwapFrom,
     UnavailableCorridor,
     DepositAccountView,
     DepositCorridor,
@@ -75,7 +76,7 @@ export interface DepositAccountsFlowProps {
     onClearClaimError?: () => void
     /** leaving the flow entirely — the list is a destination now, not a tab root */
     onExit: () => void
-    onClaim: (corridor: DepositCorridor) => void
+    onClaim: (corridor: DepositCorridor, confirmedSwap?: SwapFrom) => void
     /** the corridor rides along: the verification it starts is that corridor's level */
     onResolveGate: (gate: GateState, corridor: DepositCorridor) => void
     onRetry: () => void
@@ -510,9 +511,9 @@ export function DepositAccountsFlow({
                 // no screen change here: once the account exists, resolveScreen
                 // moves the user on by itself, and if it never does the error
                 // renders on this screen rather than nowhere
-                onClaim={() => {
+                onClaim={(confirmedSwap) => {
                     setOpeningCorridor(corridor)
-                    onClaim(corridor)
+                    onClaim(corridor, confirmedSwap)
                 }}
                 onBack={() => {
                     setOpeningCorridor(undefined)

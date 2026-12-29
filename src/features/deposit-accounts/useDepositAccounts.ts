@@ -34,6 +34,7 @@ import { pixCorridorGate, withPixRoute } from '@/features/pix/pixRoute.utils'
 import { holdsSlot } from './resolveScreen'
 import type {
     ClaimableCorridor,
+    SwapFrom,
     UnavailableCorridor,
     DepositAccount,
     DepositAccountView,
@@ -74,7 +75,7 @@ export interface DepositClaimError {
      */
     unavailable: boolean
     /** a swap that failed: the account it was to replace */
-    swapFrom?: { id: string; currency: string }
+    swapFrom?: SwapFrom
     /** that account is closed already, so its details stopped working although nothing new opened */
     closedCurrency?: string
 }
@@ -114,9 +115,12 @@ export interface UseDepositAccountsResult {
     claimingCorridor?: DepositCorridor
     claimError?: DepositClaimError
     clearClaimError: () => void
-    claim: (corridor: DepositCorridor) => void
+    /** `confirmedSwap`: the account that the user agreed to close for this one. Never taken from the offer here. */
+    claim: (corridor: DepositCorridor, confirmedSwap?: SwapFrom) => void
     refetch: () => void
 }
+
+type ClaimAttempt = { corridor: DepositCorridor; confirmedSwap?: SwapFrom }
 
 /**
  * Everything the get-paid flow needs, from the places that own it: which
@@ -210,9 +214,9 @@ export function useDepositAccounts({
     }, [dataUpdatedAt])
 
     const claim = useMutation({
-        mutationFn: (method: string) => claimDepositAccount(method, swapFromOf(query.data?.claimable, method)?.id),
-        onMutate: (method: string) => {
-            const corridor = method as DepositCorridor
+        // the swap travels with the attempt: a list read between two tries must not add an account to close
+        mutationFn: ({ corridor, confirmedSwap }: ClaimAttempt) => claimDepositAccount(corridor, confirmedSwap?.id),
+        onMutate: ({ corridor, confirmedSwap }: ClaimAttempt) => {
             // a fresh attempt owns the error slot: the previous corridor's
             // failure must not sit on this screen while this one is in flight
             setClaimError(undefined)
@@ -229,11 +233,10 @@ export function useDepositAccounts({
             return {
                 userId,
                 returnTo: currentReverificationDestination(),
-                swapFrom: swapFromOf(query.data?.claimable, method),
+                swapFrom: confirmedSwap,
             }
         },
-        onSuccess: (result, method: string, context) => {
-            const corridor = method as DepositCorridor
+        onSuccess: (result, { corridor }, context) => {
             if (result.outcome === 'opened') trackClaimed(corridor, DEPOSIT_RAILS[corridor].currency)
             if (result.outcome === 'endorsement_pending') trackEndorsementRequested(corridor)
             if (result.outcome === 'verification_required' && context?.userId === claimOwner.current) {
@@ -245,7 +248,7 @@ export function useDepositAccounts({
                 }
             }
         },
-        onError: (error: Error, method: string, context) => {
+        onError: (error: Error, { corridor }, context) => {
             if (
                 typeof DepositClaimReverificationError === 'function' &&
                 error instanceof DepositClaimReverificationError
@@ -255,7 +258,6 @@ export function useDepositAccounts({
                 }
                 return
             }
-            const corridor = method as DepositCorridor
             setClaimError({
                 corridor,
                 message: error.message,
@@ -415,7 +417,10 @@ export function useDepositAccounts({
         }
     }, [claimable])
 
-    const doClaim = useCallback((corridor: DepositCorridor) => claim.mutate(corridor), [claim])
+    const doClaim = useCallback(
+        (corridor: DepositCorridor, confirmedSwap?: SwapFrom) => claim.mutate({ corridor, confirmedSwap }),
+        [claim]
+    )
     const clearClaimError = useCallback(() => setClaimError(undefined), [])
 
     return {
@@ -442,9 +447,6 @@ export function useDepositAccounts({
         },
     }
 }
-
-const swapFromOf = (claimable: ClaimableCorridor[] | undefined, method: string) =>
-    claimable?.find((corridor) => corridor.method === method)?.swapFrom
 
 /** A failed swap can have closed the old account already. The list read after the failure says so. */
 function withClosedSwap(
