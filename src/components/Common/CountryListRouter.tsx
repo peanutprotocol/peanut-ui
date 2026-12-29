@@ -61,7 +61,8 @@ export const CountryListRouter = ({ claimLinkData, inputTitle }: ICountryListRou
     }, [claimLinkData])
 
     const onPrev = useCallback(() => {
-        if (savedAccounts.length > 0) {
+        // an unknown list goes back to the methods, which wait for it
+        if (savedAccounts.status === 'ready' && savedAccounts.accounts.length > 0) {
             setClaimBankFlowStep(ClaimBankFlowStep.SavedAccountsList)
         } else {
             setClaimBankFlowStep(null)

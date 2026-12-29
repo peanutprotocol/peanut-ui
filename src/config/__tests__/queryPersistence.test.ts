@@ -280,6 +280,7 @@ describe('bank details stay off the device', () => {
                 status: 'COMPLETED',
                 userRole: 'SENDER',
                 recipientAccount: { identifier: 'DE89370400440532013000', type: 'iban', isUser: false },
+                currency: { amount: '9.20', code: 'EUR' },
                 extraData: {
                     kind: 'OFFRAMP',
                     provider: 'MANTECA',
@@ -288,6 +289,16 @@ describe('bank details stay off the device', () => {
                         final_amount: '10',
                     },
                 },
+            },
+            {
+                uuid: 'us-withdrawal',
+                type: 'WITHDRAW',
+                timestamp: new Date('2026-12-01T09:30:00Z'),
+                amount: '20',
+                status: 'COMPLETED',
+                userRole: 'SENDER',
+                recipientAccount: { identifier: '000123456789', type: 'us', isUser: false },
+                extraData: { kind: 'OFFRAMP', provider: 'BRIDGE' },
             },
             {
                 uuid: 'deposit',
@@ -312,6 +323,7 @@ describe('bank details stay off the device', () => {
                 status: 'COMPLETED',
                 userRole: 'SENDER',
                 recipientAccount: { identifier: '12345678909', type: 'pix', isUser: false },
+                currency: { amount: '27.50', code: 'BRL' },
                 extraData: { kind: 'OFFRAMP', pixPayout: { ownAccount: true, pixKey: '12345678909' } },
             },
             {
@@ -322,6 +334,7 @@ describe('bank details stay off the device', () => {
                 status: 'COMPLETED',
                 userRole: 'SENDER',
                 recipientAccount: { identifier: 'friend@pix.example', type: 'pix', isUser: false },
+                currency: { amount: '27.50', code: 'BRL' },
                 extraData: { kind: 'OFFRAMP', pixPayout: { ownAccount: false, pixKey: 'friend@pix.example' } },
             },
         ],
@@ -375,16 +388,34 @@ describe('bank details stay off the device', () => {
         const { mapTransactionDataForDrawer } = jest.requireActual<
             typeof import('@/components/TransactionDetails/transactionTransformer')
         >('@/components/TransactionDetails/transactionTransformer')
+        const { getBankAccountCountryCode } = jest.requireActual<typeof import('@/constants/countryCurrencyMapping')>(
+            '@/constants/countryCurrencyMapping'
+        )
         const rows = (data: typeof bankHistory) =>
             data.entries.map((entry) => {
                 const { transactionDetails: row, transactionCardType } = mapTransactionDataForDrawer(
                     entry as unknown as HistoryEntry
                 )
-                return [row.userName, row.nameKey, row.amount, transactionCardType, row.extraDataForDrawer?.isPix]
+                return [
+                    row.userName,
+                    row.nameKey,
+                    row.amount,
+                    transactionCardType,
+                    row.extraDataForDrawer?.isPix,
+                    // the row's flag (TransactionCard)
+                    getBankAccountCountryCode(row.bankAccountDetails, row.currency?.code),
+                ]
             })
         const before = rows(bankHistory)
         // the rows Home draws: the bank withdrawal and deposit by their method, the Pix send by the key
-        expect(before.map(([name]) => name)).toEqual(['Bank Account', 'Bank Account', 'Pix', 'friend@pix.example'])
+        expect(before.map(([name]) => name)).toEqual([
+            'Bank Account',
+            'Bank Account',
+            'Bank Account',
+            'Pix',
+            'friend@pix.example',
+        ])
+        expect(before.map((row) => row[5])).toEqual(['de', 'us', null, 'br', 'br'])
         expect(rows(client.getQueryData<typeof bankHistory>(HOME_HISTORY_KEY)!)).toEqual(before)
     })
 })

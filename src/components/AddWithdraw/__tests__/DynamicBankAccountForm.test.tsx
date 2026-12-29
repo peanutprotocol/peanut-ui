@@ -35,11 +35,8 @@ jest.mock('next-intl', () => ({
 
 // Where the user lives, as /users/me reports it. Nobody by default.
 let mockResidence: { declared: string | null; declaredSecond: string | null; verified: string | null } | undefined
-// false: the profile is the copy saved on the device, which holds no bank accounts
-let mockUserConfirmed = true
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
-        isUserConfirmed: mockUserConfirmed,
         user: { user: { fullName: 'John Doe', email: 'john@doe.co' }, residence: normalizeResidence(mockResidence) },
     }),
 }))
@@ -61,9 +58,12 @@ const SAVED_US_ACCOUNT: {
     type: 'us',
     details: { countryCode: 'USA' },
 }
+// 'loading' / 'failed': the profile is the copy saved on the device, which holds no bank accounts
+let mockSavedStatus: 'ready' | 'loading' | 'failed' = 'ready'
 jest.mock('@/hooks/useSavedAccounts', () => ({
     __esModule: true,
-    default: () => [SAVED_US_ACCOUNT],
+    default: () =>
+        mockSavedStatus === 'ready' ? { status: 'ready', accounts: [SAVED_US_ACCOUNT] } : { status: mockSavedStatus },
 }))
 
 // `getBicFromIban` runs for real: it reads a table bundled with the app, so the
@@ -185,14 +185,14 @@ beforeEach(() => {
     mockValidateBankAccount.mockResolvedValue(true)
     mockOwnIdentity = NOTHING_KNOWN
     mockResidence = undefined
-    mockUserConfirmed = true
+    mockSavedStatus = 'ready'
 })
 
 // ---------- tests ----------
 
 describe('DynamicBankAccountForm — existing-account branch (Chip round 9)', () => {
     it('withdraw flow: Continue waits for /users/me, which holds the saved accounts it matches against', () => {
-        mockUserConfirmed = false
+        mockSavedStatus = 'loading'
         renderForm({ flow: 'withdraw', onSuccess: jest.fn(), onExistingAccount: jest.fn() })
         const cta = screen.getByTestId('bank-form-cta').querySelector('button[type="submit"]')!
         expect(cta).toBeDisabled()
@@ -201,10 +201,26 @@ describe('DynamicBankAccountForm — existing-account branch (Chip round 9)', ()
     })
 
     it('claim flow: Continue does not wait, it matches no saved account', () => {
-        mockUserConfirmed = false
+        mockSavedStatus = 'loading'
         renderForm({ flow: 'claim', onSuccess: jest.fn() })
         const cta = screen.getByTestId('bank-form-cta').querySelector('button[type="submit"]')!
         expect(cta.querySelector('[role="status"]')).toBeNull()
+    })
+
+    it('withdraw flow: a failed /users/me keeps Continue off with the connection error, and posts nothing', async () => {
+        mockSavedStatus = 'failed'
+        const onSuccess = jest.fn(async () => ({}))
+        const onExistingAccount = jest.fn()
+        const ref = renderForm({ flow: 'withdraw', onSuccess, onExistingAccount })
+        const cta = screen.getByTestId('bank-form-cta')
+        expect(cta.querySelector('button[type="submit"]')).toBeDisabled()
+        expect(cta).toHaveTextContent('global.backendErrorScreen.description')
+
+        await act(async () => {
+            ref.current!.handleSubmit()
+        })
+        expect(onSuccess).not.toHaveBeenCalled()
+        expect(onExistingAccount).not.toHaveBeenCalled()
     })
 
     it('withdraw flow: a typed account that already exists goes to onExistingAccount, never onSuccess', async () => {

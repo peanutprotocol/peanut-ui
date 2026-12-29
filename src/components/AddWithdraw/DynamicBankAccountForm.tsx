@@ -141,7 +141,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         const isUk = corridor?.accountType === BridgeAccountType.GB
         const isUs = corridor?.accountType === BridgeAccountType.US
         const asksCountry = asksAddressCountry(corridor)
-        const { user, isUserConfirmed } = useAuth()
+        const { user } = useAuth()
         const locale = useLocale()
         // the owner's own country is the likely answer: the residence every gate reads
         const [residenceIso2] = useResidenceIso2s()
@@ -165,8 +165,10 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         const framedAsSend = isFromSendFlow && flow === 'withdraw'
         const savedAccounts = useSavedAccounts()
         // the withdraw flow picks an already saved account on submit, and the profile saved on the
-        // device holds none: submit waits for /users/me
-        const savedAccountsPending = !!onExistingAccount && !isUserConfirmed
+        // device holds none: submit waits for the live list, and a failed read keeps it off
+        const savedAccountsPending = !!onExistingAccount && savedAccounts.status === 'loading'
+        const savedAccountsFailed = !!onExistingAccount && savedAccounts.status === 'failed'
+        const tGlobal = useTranslations('global')
         const ctaRef = useRef<HTMLDivElement>(null)
         const toast = useToast()
         const STREET_ADDRESS_MAX_LENGTH = 35 // From bridge docs: street address can be max 35 characters
@@ -482,6 +484,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                 console.log('Validation still checking, skipping submission')
                 return
             }
+            if (savedAccountsPending || savedAccountsFailed) return
 
             // Clear any existing submission errors before starting
             if (submissionError) {
@@ -511,7 +514,12 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                 // A company goes to the API too unless the account is saved under
                 // that name: only the API's answer says which name the payout carries.
                 const companyName = isCompany ? (data.accountOwnerName ?? '').trim() : null
-                const existingAccount = findSavedBankAccount(savedAccounts, corridor, cleanedAccountNumber, data)
+                const existingAccount = findSavedBankAccount(
+                    savedAccounts.status === 'ready' ? savedAccounts.accounts : [],
+                    corridor,
+                    cleanedAccountNumber,
+                    data
+                )
                 if (
                     existingAccount &&
                     onExistingAccount &&
@@ -1130,16 +1138,26 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                          * shell's reservation under the page clears whatever ends it.
                          */}
                         <div ref={ctaRef} className="flex flex-col gap-4" data-testid="bank-form-cta">
-                            {submissionError
-                                ? !submissionErrorAtName && <Callout priority="error">{submissionError}</Callout>
-                                : error && <Callout priority="error">{error}</Callout>}
+                            {savedAccountsFailed ? (
+                                <Callout priority="error">{tGlobal('backendErrorScreen.description')}</Callout>
+                            ) : submissionError ? (
+                                !submissionErrorAtName && <Callout priority="error">{submissionError}</Callout>
+                            ) : (
+                                error && <Callout priority="error">{error}</Callout>
+                            )}
                             <Button
                                 type="submit"
                                 variant="primary"
                                 shadowSize="4"
                                 className="w-full"
                                 loading={isSubmitting || isValidating || savedAccountsPending}
-                                disabled={isSubmitting || !isValid || isValidating || savedAccountsPending}
+                                disabled={
+                                    isSubmitting ||
+                                    !isValid ||
+                                    isValidating ||
+                                    savedAccountsPending ||
+                                    savedAccountsFailed
+                                }
                             >
                                 {flow === 'withdraw' ? tCommon('continue') : tWithdraw('review')}
                             </Button>

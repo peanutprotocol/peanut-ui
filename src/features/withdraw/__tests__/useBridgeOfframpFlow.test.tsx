@@ -199,11 +199,12 @@ jest.mock('@/hooks/useEeaUpliftFunnel', () => ({
 const mockFetchUser = jest.fn()
 // the saved accounts a `?account=` id is looked up in; null is a user still loading
 let mockAccounts: Array<{ id: string; type: string }> | null = []
-// false: the profile is the copy saved on the device, which holds no bank accounts
-let mockProfileConfirmed = true
+// 'restored': only the profile saved on the device (no bank accounts); 'failed': /users/me failed
+let mockProfileRead: 'live' | 'restored' | 'failed' = 'live'
 jest.mock('@/context/authContext', () => ({
     useAuth: () => ({
-        isUserConfirmed: mockAccounts !== null && mockProfileConfirmed,
+        isUserConfirmed: mockAccounts !== null && mockProfileRead !== 'restored',
+        isUserLive: mockAccounts !== null && mockProfileRead === 'live',
         user: mockAccounts && { user: { bridgeCustomerId: 'cust-1', userId: 'u1' }, accounts: mockAccounts },
         fetchUser: mockFetchUser,
     }),
@@ -325,7 +326,7 @@ beforeEach(() => {
     mockPointsCalls.length = 0
     mockBankAccount = bankAccount
     mockAccounts = []
-    mockProfileConfirmed = true
+    mockProfileRead = 'live'
     mockIsBankFromSend = false
     mockQuote = null
     mockQuoteError = false
@@ -847,10 +848,19 @@ describe('useBridgeOfframpFlow — context-loss recovery preserves the URL amoun
     it('waits for /users/me too when the profile saved on the device is up (it holds no bank accounts)', () => {
         mockBankAccount = null
         mockAccounts = [{ id: 'wallet-1', type: 'peanut-wallet' }]
-        mockProfileConfirmed = false
+        mockProfileRead = 'restored'
         renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
         expect(mockRouterReplace).not.toHaveBeenCalled()
         expect(mockSetSelectedBankAccount).not.toHaveBeenCalled()
+    })
+
+    it('a failed /users/me is the profile error, not an account that is gone: no redirect to the form', () => {
+        mockBankAccount = null
+        mockAccounts = [{ id: 'wallet-1', type: 'peanut-wallet' }]
+        mockProfileRead = 'failed'
+        const { result } = renderFlow({ amount: '50', step: 'review', account: 'acct-1' })
+        expect(mockRouterReplace).not.toHaveBeenCalled()
+        expect(result.current.savedAccountReadFailed).toBe(true)
     })
 
     // Kush on ui#4341: "Add bank account again" must also drop the id, or the recovery waits on it forever

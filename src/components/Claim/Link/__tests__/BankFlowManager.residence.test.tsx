@@ -66,7 +66,10 @@ jest.mock('@/context/authContext', () => ({
 jest.mock('@/hooks/useCapabilities', () => ({
     useCapabilities: () => ({ gateFor: () => ({ kind: 'needs-identity' }) }),
 }))
-jest.mock('@/hooks/useSavedAccounts', () => ({ __esModule: true, default: () => [] }))
+jest.mock('@/hooks/useSavedAccounts', () => ({
+    __esModule: true,
+    default: () => ({ status: 'ready', accounts: [] }),
+}))
 jest.mock('../../useClaimLink', () => ({ __esModule: true, default: () => ({ claimLink: jest.fn() }) }))
 jest.mock('@/hooks/useFriendlyError', () => ({ useFriendlyError: () => (e: unknown) => String(e) }))
 jest.mock('@/hooks/useTosGuard', () => ({

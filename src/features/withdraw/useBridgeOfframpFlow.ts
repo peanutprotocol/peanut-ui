@@ -147,7 +147,8 @@ export function useBridgeOfframpFlow() {
     // A saved account named by id (`SAVED_ACCOUNT_PARAM`): the way back from adding money on another
     // page (TASK-25467), where the /withdraw-scoped context is gone. Never the account number.
     const [accountParam, setAccountParam] = useQueryState(SAVED_ACCOUNT_PARAM)
-    const urlAccount = useSavedAccountParam({ get: () => accountParam })
+    const urlAccountParam = useSavedAccountParam({ get: () => accountParam })
+    const urlAccount = urlAccountParam.status === 'ready' ? urlAccountParam.account : null
     const urlBankAccount = urlAccount && urlAccount.type !== AccountType.MANTECA ? urlAccount : null
     const seededFromUrl = useRef(false)
     useEffect(() => {
@@ -426,7 +427,7 @@ export function useBridgeOfframpFlow() {
             router.replace(`/withdraw${recoveryQuery}`)
         } else if (!bankAccount) {
             // the account the URL names is still loading, or is about to seed the context
-            if (accountParam && (!user || urlAccount === undefined || urlBankAccount)) return
+            if (accountParam && (!user || urlAccountParam.status !== 'ready' || urlBankAccount)) return
             // An amount with no destination — send the user to the country's
             // bank form, named in the URL, with the amount still on it
             recovery.set('step', 'form')
@@ -443,7 +444,7 @@ export function useBridgeOfframpFlow() {
         fromSendFlow,
         accountParam,
         user,
-        urlAccount,
+        urlAccountParam.status,
         urlBankAccount,
     ])
 
@@ -756,6 +757,8 @@ export function useBridgeOfframpFlow() {
     return {
         step,
         stepper,
+        // the account the URL names could not be read: the live profile failed, so it is not "gone"
+        savedAccountReadFailed: !!accountParam && !bankAccount && urlAccountParam.status === 'failed',
         // submit stays disabled until the spendable balance has loaded — an
         // unloaded balance must not be treated as headroom (Chip round 3) —
         // and, for GB/MX, until the FX rate behind the rail minimum has

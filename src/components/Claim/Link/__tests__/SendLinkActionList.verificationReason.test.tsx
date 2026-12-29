@@ -50,6 +50,7 @@ jest.mock('@/hooks/useDetermineBankClaimType', () => ({
 }))
 
 const mockSetVerificationPromptReason = jest.fn()
+const mockSetFlowStep = jest.fn()
 const mockSetShowVerificationModal = jest.fn()
 jest.mock('@/context/ClaimBankFlowContext', () => ({
     ClaimBankFlowStep: {
@@ -60,14 +61,22 @@ jest.mock('@/context/ClaimBankFlowContext', () => ({
     },
     useClaimBankFlow: () => ({
         setClaimToExternalWallet: jest.fn(),
-        setFlowStep: jest.fn(),
+        setFlowStep: mockSetFlowStep,
         setShowVerificationModal: mockSetShowVerificationModal,
         setVerificationPromptReason: mockSetVerificationPromptReason,
         setHideTokenSelector: jest.fn(),
     }),
 }))
 
-jest.mock('@/hooks/useSavedAccounts', () => ({ __esModule: true, default: () => [] }))
+let mockSavedAccounts: { status: 'loading' } | { status: 'failed' } | { status: 'ready'; accounts: unknown[] } = {
+    status: 'ready',
+    accounts: [],
+}
+jest.mock('@/hooks/useSavedAccounts', () => ({ __esModule: true, default: () => mockSavedAccounts }))
+jest.mock('@/components/Global/BackendErrorScreen', () => ({
+    __esModule: true,
+    default: () => <div data-testid="profile-error" />,
+}))
 const mockAddParamStep = jest.fn()
 jest.mock('../../useClaimLink', () => ({
     __esModule: true,
@@ -117,6 +126,42 @@ beforeEach(() => {
     jest.clearAllMocks()
     mockClaimType = 'guest-kyc-needed'
     mockSenderCanReceiveBankOfframp = null
+    mockSavedAccounts = { status: 'ready', accounts: [] }
+})
+
+// Bank opens the saved accounts or the country list by the saved list, and the profile saved on
+// the device holds no bank accounts
+describe('the methods and the saved bank accounts', () => {
+    beforeEach(() => {
+        mockClaimType = 'guest-bank-claim'
+    })
+
+    test('wait with the list loader until /users/me answers', () => {
+        mockSavedAccounts = { status: 'loading' }
+        renderList()
+        expect(screen.queryByText('Bank transfer')).not.toBeInTheDocument()
+        expect(screen.getByRole('status')).toBeInTheDocument()
+    })
+
+    test('show the profile error after a failed read, not a bank tap that reads "no accounts"', () => {
+        mockSavedAccounts = { status: 'failed' }
+        renderList()
+        expect(screen.getByTestId('profile-error')).toBeInTheDocument()
+        expect(screen.queryByText('Bank transfer')).not.toBeInTheDocument()
+    })
+
+    test('open the saved accounts once the live list holds one, else the country list', () => {
+        mockSavedAccounts = { status: 'ready', accounts: [{ id: 'a1' }] }
+        const { unmount } = renderList()
+        fireEvent.click(screen.getByText('Bank transfer'))
+        expect(mockSetFlowStep).toHaveBeenLastCalledWith('saved-accounts-list')
+        unmount()
+
+        mockSavedAccounts = { status: 'ready', accounts: [] }
+        renderList()
+        fireEvent.click(screen.getByText('Bank transfer'))
+        expect(mockSetFlowStep).toHaveBeenLastCalledWith('bank-country-list')
+    })
 })
 
 describe('guest-verification prompt reason', () => {

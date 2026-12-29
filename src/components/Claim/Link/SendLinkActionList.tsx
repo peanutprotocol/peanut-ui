@@ -41,6 +41,7 @@ import starStraightImage from '@/assets/icons/starStraight.svg'
 import { EInviteType } from '@/services/services.types'
 import ConfirmInviteModal from '../../Global/ConfirmInviteModal'
 import Loading from '../../Global/Loading'
+import BackendErrorScreen from '@/components/Global/BackendErrorScreen'
 import { ListItem } from '@/components/0_Bruddle/ListItem'
 import { useGeoFilteredPaymentOptions } from '@/hooks/useGeoFilteredPaymentOptions'
 import SupportCTA from '../../Global/SupportCTA'
@@ -150,7 +151,9 @@ export default function SendLinkActionList({
                     )
                     setShowVerificationModal(true)
                 } else {
-                    if (savedAccounts.length) {
+                    // the methods wait for the list below, so it is known here
+                    if (savedAccounts.status !== 'ready') return
+                    if (savedAccounts.accounts.length) {
                         setClaimBankFlowStep(ClaimBankFlowStep.SavedAccountsList)
                     } else {
                         setClaimBankFlowStep(ClaimBankFlowStep.BankCountryList)
@@ -279,10 +282,14 @@ export default function SendLinkActionList({
                 <>
                     <Divider text={tCommon('or')} />
 
-                    {isGeoLoading ? (
+                    {/* Bank opens the saved accounts or the country list, and the profile saved on the
+                        device holds no bank accounts: the methods wait for /users/me */}
+                    {isGeoLoading || savedAccounts.status === 'loading' ? (
                         <div className="flex w-full items-center justify-center py-8">
                             <Loading />
                         </div>
+                    ) : savedAccounts.status === 'failed' ? (
+                        <BackendErrorScreen reason="fetch_error" />
                     ) : (
                         <div className="space-y-2">
                             {sortedActionMethods.map((method) => {

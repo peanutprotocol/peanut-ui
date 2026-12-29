@@ -114,6 +114,9 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
     // hooks for business logic and data fetching
     const { claimType: bankClaimType } = useDetermineBankClaimType(claimLinkData.sender?.userId ?? '')
     const savedAccounts = useSavedAccounts()
+    // the steps after the methods screen, which waits for the list (SendLinkActionList); an unknown
+    // list never picks the saved-accounts screen as the way back
+    const hasSavedAccounts = savedAccounts.status === 'ready' && savedAccounts.accounts.length > 0
     const { isLoading, setLoadingState } = useContext(loadingStateContext)
     const { claimLink } = useClaimLink()
     // Provider-blind bank-rail gate via the canonical `useCapabilities().gateFor`
@@ -615,7 +618,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                 <SavedAccountsView
                     pageTitle={t('receive')}
                     onPrev={() => setClaimBankFlowStep(null)}
-                    savedAccounts={savedAccounts}
+                    savedAccounts={savedAccounts.status === 'ready' ? savedAccounts.accounts : []}
                     onAccountClick={async (account) => {
                         // A saved account can belong to someone else or to a company. `name` below holds its owner.
                         const fullNameToUse = user?.user.fullName || ''
@@ -670,7 +673,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                     <NavHeader
                         title={t('receive')}
                         onPrev={() => {
-                            if (savedAccounts.length > 0) {
+                            if (hasSavedAccounts) {
                                 setClaimBankFlowStep(ClaimBankFlowStep.SavedAccountsList)
                             } else {
                                 setClaimBankFlowStep(ClaimBankFlowStep.BankCountryList)
@@ -708,7 +711,7 @@ export const BankFlowManager = (props: IClaimScreenProps) => {
                             onConfirm={() => handleCreateOfframpAndClaim(localBankDetails)}
                             onBack={() => {
                                 setClaimBankFlowStep(
-                                    savedAccounts.length > 0
+                                    hasSavedAccounts
                                         ? ClaimBankFlowStep.SavedAccountsList
                                         : ClaimBankFlowStep.BankDetailsForm
                                 )

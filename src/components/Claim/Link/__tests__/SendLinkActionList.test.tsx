@@ -80,7 +80,7 @@ jest.mock('@/context/ClaimBankFlowContext', () => ({
 
 jest.mock('@/hooks/useSavedAccounts', () => ({
     __esModule: true,
-    default: () => [],
+    default: () => ({ status: 'ready', accounts: [] }),
 }))
 
 jest.mock('../../useClaimLink', () => ({

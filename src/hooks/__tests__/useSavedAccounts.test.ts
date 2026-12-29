@@ -3,9 +3,15 @@ import useSavedAccounts from '@/hooks/useSavedAccounts'
 import { AccountType } from '@/interfaces/interfaces'
 
 const mockUseAuth = jest.fn()
+// /users/me answered in this session unless a test says otherwise
 jest.mock('@/context/authContext', () => ({
-    useAuth: () => mockUseAuth(),
+    useAuth: () => ({ isUserConfirmed: true, isUserLive: true, ...mockUseAuth() }),
 }))
+
+const readyAccounts = (result: { current: ReturnType<typeof useSavedAccounts> }) => {
+    if (result.current.status !== 'ready') throw new Error(`saved accounts are ${result.current.status}`)
+    return result.current.accounts
+}
 
 const acct = (type: AccountType, identifier: string) => ({ type, identifier, id: identifier })
 
@@ -15,7 +21,7 @@ describe('useSavedAccounts', () => {
     it('returns [] when there is no user', () => {
         mockUseAuth.mockReturnValue({ user: undefined })
         const { result } = renderHook(() => useSavedAccounts())
-        expect(result.current).toEqual([])
+        expect(readyAccounts(result)).toEqual([])
     })
 
     it('includes Manteca (AR CBU/CVU, BR PIX) accounts alongside Bridge bank types', () => {
@@ -33,7 +39,7 @@ describe('useSavedAccounts', () => {
             },
         })
         const { result } = renderHook(() => useSavedAccounts())
-        expect(result.current.map((a) => a.type)).toEqual([AccountType.IBAN, AccountType.MANTECA])
+        expect(readyAccounts(result).map((a) => a.type)).toEqual([AccountType.IBAN, AccountType.MANTECA])
     })
 
     it('drops an account the API switched off as not owned by the current provider customer, so it can be added again', () => {
@@ -46,7 +52,7 @@ describe('useSavedAccounts', () => {
             },
         })
         const { result } = renderHook(() => useSavedAccounts())
-        expect(result.current.map((a) => a.identifier)).toEqual(['DE11'])
+        expect(readyAccounts(result).map((a) => a.identifier)).toEqual(['DE11'])
     })
 
     it('drops an account the API deleted at the provider to replace it, when the re-create failed', () => {
@@ -61,7 +67,7 @@ describe('useSavedAccounts', () => {
             },
         })
         const { result } = renderHook(() => useSavedAccounts())
-        expect(result.current.map((a) => a.identifier)).toEqual(['222'])
+        expect(readyAccounts(result).map((a) => a.identifier)).toEqual(['222'])
     })
 
     it('drops an account support removed at the provider, so it can be added again', () => {
@@ -74,7 +80,7 @@ describe('useSavedAccounts', () => {
             },
         })
         const { result } = renderHook(() => useSavedAccounts())
-        expect(result.current.map((a) => a.identifier)).toEqual(['87654321'])
+        expect(readyAccounts(result).map((a) => a.identifier)).toEqual(['87654321'])
     })
 
     it('excludes wallets and other non-bank account types', () => {
@@ -82,6 +88,20 @@ describe('useSavedAccounts', () => {
             user: { accounts: [acct(AccountType.PEANUT_WALLET, '0xabc'), acct(AccountType.EVM_ADDRESS, '0xdef')] },
         })
         const { result } = renderHook(() => useSavedAccounts())
-        expect(result.current).toEqual([])
+        expect(readyAccounts(result)).toEqual([])
+    })
+
+    describe('the profile saved on the device holds only the wallet row', () => {
+        const restored = { accounts: [acct(AccountType.PEANUT_WALLET, '0xabc')] }
+
+        it('is loading, not empty, until /users/me answers', () => {
+            mockUseAuth.mockReturnValue({ user: restored, isUserConfirmed: false, isUserLive: false })
+            expect(renderHook(() => useSavedAccounts()).result.current).toEqual({ status: 'loading' })
+        })
+
+        it('is failed, not empty, when /users/me failed', () => {
+            mockUseAuth.mockReturnValue({ user: restored, isUserConfirmed: true, isUserLive: false })
+            expect(renderHook(() => useSavedAccounts()).result.current).toEqual({ status: 'failed' })
+        })
     })
 })

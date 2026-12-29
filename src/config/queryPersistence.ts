@@ -3,6 +3,7 @@ import { persistQueryClientSubscribe, type PersistedClient } from '@tanstack/que
 import { createSyncStoragePersister } from '@tanstack/query-sync-storage-persister'
 import Cookies from 'js-cookie'
 import { SAVED_FRIEND_OFFER, TRANSACTIONS, USER } from '@/constants/query.consts'
+import { getBankAccountCountryCode } from '@/constants/countryCurrencyMapping'
 import type { HistoryResponse } from '@/hooks/useTransactionHistory'
 import { AccountType, type Account, type IUserProfile } from '@/interfaces/interfaces'
 import { isCapacitor } from '@/utils/capacitor'
@@ -107,6 +108,11 @@ type HistoryEntry = HistoryResponse['entries'][number]
 
 // The Activity row names a bank withdrawal or deposit by its method ("Bank Account", "Pix"), so the
 // account numbers are kept out. A Pix send to another person shows that person's key: it stays.
+// A withdrawal's flag reads the country off the account (an IBAN's first two letters, or its type),
+// so the saved account keeps that country in place of the number.
+const countryInPlaceOfNumber = (entry: HistoryEntry) =>
+    getBankAccountCountryCode(entry.recipientAccount, entry.currency?.code)?.toUpperCase() ?? ''
+
 const withoutAccountNumbers = (entry: HistoryEntry): HistoryEntry => {
     const extraData = entry.extraData && {
         ...entry.extraData,
@@ -123,7 +129,10 @@ const withoutAccountNumbers = (entry: HistoryEntry): HistoryEntry => {
     return {
         ...entry,
         extraData,
-        recipientAccount: kind === 'OFFRAMP' ? { ...entry.recipientAccount, identifier: '' } : entry.recipientAccount,
+        recipientAccount:
+            kind === 'OFFRAMP'
+                ? { ...entry.recipientAccount, identifier: countryInPlaceOfNumber(entry) }
+                : entry.recipientAccount,
         senderAccount:
             kind === 'ONRAMP' && entry.senderAccount ? { ...entry.senderAccount, identifier: '' } : entry.senderAccount,
     }
