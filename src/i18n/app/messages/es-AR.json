@@ -2714,7 +2714,6 @@
             "friendFirstTargetBody": "Mirá el progreso de {handle}.",
             "seasonFirstStep": "Tu amigo y vos pueden usar Peanut juntos."
         },
-        "seasonSheetBody": "Invitá hasta el {day}.",
         "nextSeasonBody": "Próximamente",
         "howStep3Body": "Tenés {months, plural, one {# mes} other {# meses}} para usar las recompensas por invitaciones desde que están listas.",
         "shareFriendOfferText": "¡Hola! Si cumplís los requisitos, gastá {spend} con tu Peanut Card o QR hasta el {day} para recibir {reward}.",
