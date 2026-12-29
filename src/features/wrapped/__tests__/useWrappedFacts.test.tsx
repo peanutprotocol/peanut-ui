@@ -116,8 +116,8 @@ it('ignores cached history while authentication is pending', () => {
     expect(fetchNextPage).not.toHaveBeenCalled()
 })
 
-it('settles without paging or retrying for a member who joined in 2027', () => {
-    mockAuth = { user: profile({}, '2027-01-01T00:00:00Z'), isFetchingUser: false }
+it('settles without paging or retrying for a member who joined after 2026', () => {
+    mockAuth = { user: profile({}, '2027-01-01T04:00:00Z'), isFetchingUser: false }
     setHistory([page([december])])
     const { result } = renderHook(useWrappedFacts)
     expect(result.current).toMatchObject({ ineligible: true, facts: null, loading: false, error: false })
@@ -125,6 +125,13 @@ it('settles without paging or retrying for a member who joined in 2027', () => {
     expect(fetchNextPage).not.toHaveBeenCalled()
     expect(refetch).not.toHaveBeenCalled()
     expect(mockFetchUser).not.toHaveBeenCalled()
+})
+
+it('builds the story for a member who joins on the last evening of 2026 in Argentina', () => {
+    mockAuth = { user: profile({}, '2027-01-01T00:30:00Z'), isFetchingUser: false }
+    setHistory([page([qr('2027-01-01T01:00:00Z')], false)])
+    const { result } = renderHook(useWrappedFacts)
+    expect(result.current).toMatchObject({ ineligible: false, facts: { total: 1, joinedThisYear: true } })
 })
 
 it('retries a missing profile after loading', () => {
