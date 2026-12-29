@@ -1,5 +1,5 @@
-import type { WrappedFacts } from '../facts'
-import { collect, countryArt, countryOptions, duration, identity, isMoment, story, sticker } from '../story'
+import type { WrappedFacts, WrappedProfile } from '../facts'
+import { badgeTitle, collect, countryArt, countryOptions, duration, identity, isMoment, story, sticker } from '../story'
 import { quiet } from '../testFixtures'
 
 it.each<[string, Partial<WrappedFacts>]>([
@@ -118,4 +118,14 @@ it('shows a flag for a country without a sticker but never collects it', () => {
     expect(countryArt('QZ')).toBeNull()
     const facts = { ...quiet, total: 4, cards: 4, purchaseDays: 4, countries: ['AR', 'BR', 'IS'] }
     expect(collect(story(facts), facts.countries).some((item) => item.src.includes('/flags/'))).toBe(false)
+})
+
+it.each([
+    [[{ code: 'BETA_TESTER' }, { code: 'WRAPPED_2026_HOST' }], 'host'],
+    [[{ code: 'WRAPPED_2026_HOST', isVisible: false }], undefined],
+    [[{ code: 'WRAPPED_2026_UNKNOWN' }], undefined],
+    [[{ code: 'BETA_TESTER' }], undefined],
+    [undefined, undefined],
+])('reads the title of the Wrapped badge on the profile from %j', (badges, title) => {
+    expect(badgeTitle(badges as WrappedProfile['user']['badges'])).toBe(title)
 })

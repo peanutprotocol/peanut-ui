@@ -18,8 +18,6 @@ const mockIsAndroid = jest.mocked(isAndroidNativeBridge)
 const mockSave = jest.mocked(saveStatement)
 const mockDownload = jest.mocked(downloadStatement)
 
-const TITLE = 'Peanut Wrapped 2026'
-
 function deferred<T>() {
     let resolve!: (value: T) => void
     let reject!: (reason: unknown) => void
@@ -39,7 +37,7 @@ function posterNode(): HTMLElement {
 
 function setup(node: HTMLElement | null = posterNode()) {
     const ref = { current: node }
-    return renderHook(({ posterKey }) => useWrappedExport(ref, posterKey, TITLE), {
+    return renderHook(({ posterKey }) => useWrappedExport(ref, posterKey), {
         initialProps: { posterKey: 'en' },
     })
 }
@@ -174,8 +172,7 @@ it('shares only the image file, inside the tap', async () => {
     act(() => result.current.share())
     expect(share).toHaveBeenCalledTimes(1)
     const data = share.mock.calls[0][0]
-    expect(Object.keys(data).sort()).toEqual(['files', 'title'])
-    expect(data.title).toBe(TITLE)
+    expect(Object.keys(data)).toEqual(['files'])
     expect(data.files).toHaveLength(1)
     expect(data.files[0]).toMatchObject({ name: 'peanut-wrapped-2026.png', type: 'image/png' })
 
