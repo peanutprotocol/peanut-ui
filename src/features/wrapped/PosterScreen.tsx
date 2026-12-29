@@ -10,6 +10,8 @@ import { WishScreen } from './WishScreen'
 import { Bananas } from './HighlightsScreen'
 import styles from './wrapped.module.css'
 
+const SITE = 'peanut.me'
+
 interface PreviewProps {
     countries: string[]
     card: Card
@@ -43,7 +45,7 @@ export function PosterScreen({
     const ref = useRef<HTMLDivElement>(null)
     const [quiz, setQuiz] = useState(false)
     const key = JSON.stringify({ card, countries, design, question, bananas, tone, locale, quiz })
-    const file = useWrappedExport(ref, key, t('year'))
+    const file = useWrappedExport(ref, key)
     const ready = file.status === 'ready' || file.status === 'saved'
     return (
         <section
@@ -91,6 +93,7 @@ export function PosterScreen({
                         <p>{t(`line.${card}`)}</p>
                     </>
                 )}
+                <b className={styles.site}>{SITE}</b>
             </div>
             {card === 'stamps' && countries.length > 1 && (
                 <Button variant="secondary" disabled={file.busy} onClick={() => setQuiz(!quiz)}>

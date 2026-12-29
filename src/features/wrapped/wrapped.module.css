@@ -299,6 +299,13 @@
 .poster .portrait {
     max-height: 96cqw;
 }
+.site {
+    margin-top: 3cqw;
+    font-size: 5.5cqw;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    font-weight: 850;
+}
 @media (prefers-reduced-motion: no-preference) {
     .scene {
         animation: enter 0.32s ease-out both;

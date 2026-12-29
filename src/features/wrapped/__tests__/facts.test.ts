@@ -368,3 +368,17 @@ it('does not award Brazilian purchase stickers for a Pix key without a lookup', 
     )
     expect(facts).toMatchObject({ total: 3, qr: 0, countries: [] })
 })
+
+it('never counts a Wrapped badge, so receiving one cannot change the title it is for', () => {
+    const member = profile()
+    member.user.badges = [
+        {
+            code: 'WRAPPED_2026_HOST',
+            name: 'Party starter',
+            description: null,
+            earnedAt: '2026-12-30T12:00:00Z',
+            isVisible: true,
+        },
+    ] as WrappedProfile['user']['badges']
+    expect(computeWrappedFacts([], member).badges).toBe(0)
+})

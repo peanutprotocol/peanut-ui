@@ -58,14 +58,14 @@ export function canSavePoster(): boolean {
     return isAndroidNativeBridge() && hasNativePlugin('Filesystem')
 }
 
-// Share only the image. No await before navigator.share so the tap stays active.
-export async function sharePoster(file: File, title: string): Promise<DeliveryOutcome> {
+// Share only the image: a title goes along as text. No await before navigator.share so the tap stays active.
+export async function sharePoster(file: File): Promise<DeliveryOutcome> {
     if (isCapacitor()) {
         const outcome = await saveStatement({ blob: file, fileName: file.name, byYear: false })
         return outcome === 'cancelled' ? 'cancelled' : 'shared'
     }
     try {
-        await navigator.share({ files: [file], title })
+        await navigator.share({ files: [file] })
     } catch (error) {
         if ((error as Error | undefined)?.name === 'AbortError') return 'cancelled'
         throw error

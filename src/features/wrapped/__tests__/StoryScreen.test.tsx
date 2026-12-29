@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { renderWithIntl } from '@/test-utils/intl'
 import { dispatchBackPress, resetBackHandlersForTests } from '@/utils/back-handler'
 import { quiet } from '../testFixtures'
+import { StickerFlickScreen } from '../StickerFlickScreen'
 import { Story } from '../StoryScreen'
 
 jest.mock('posthog-js', () => ({ capture: jest.fn() }))
@@ -116,4 +117,44 @@ it('returns from a poster or the sticker album to the scene behind it on Back', 
 
     // On the story itself, Back is left to the app, which closes Wrapped.
     expect(dispatchBackPress()).toBe(false)
+})
+
+it.each([
+    ['host', 'It’s on your profile now.'],
+    ['qr', '“QR cowboy” is on your profile.'],
+    [undefined, null],
+] as const)('says on the final page which title is on the profile (%s)', (badge, line) => {
+    const design = {
+        face: '/wrapped/gift.webp',
+        decals: ['/wrapped/crew.webp'],
+        tilted: false,
+        moment: 'host' as const,
+    }
+    renderWithIntl(
+        <StickerFlickScreen
+            design={design}
+            change={jest.fn()}
+            avatar={jest.fn()}
+            paint={jest.fn()}
+            highlights={['host']}
+            finished
+            badge={badge}
+        />
+    )
+    expect(screen.queryByText(/on your profile/)?.textContent ?? null).toBe(line)
+})
+
+// One payment: gift, debut, wish, toss, hello. No final page.
+it('names the title on the profile at the end of a short story', async () => {
+    const once = { ...quiet, total: 1, cards: 1, purchaseDays: 1, activeDays: 1, countries: ['AR'] }
+    renderWithIntl(<Story facts={once} avatar={null} badge="debut" exit={jest.fn()} />)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Hold to shake' }).at(-1)!)
+    await waitFor(() => expect(scene()).toHaveAttribute('data-scene', 'debut'))
+    const line = '“First bite” is on your profile.'
+    for (let i = 0; i < 4 && scene().dataset.scene !== 'hello'; i++) {
+        expect(screen.queryByText(line)).not.toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: /^(Next|Skip)$/ }))
+    }
+    expect(scene()).toHaveAttribute('data-scene', 'hello')
+    expect(screen.getByText(line)).toBeInTheDocument()
 })

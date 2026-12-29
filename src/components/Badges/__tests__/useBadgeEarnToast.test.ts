@@ -1,6 +1,7 @@
 import { renderHook, act } from '@testing-library/react'
 import { useAuth } from '@/context/authContext'
 import { useBadgeEarnToast } from '@/components/Badges/useBadgeEarnToast'
+import { updateUserPreferences } from '@/utils/general.utils'
 import { celebrationStorageKey } from '@/components/Badges/badgeCelebration.utils'
 
 jest.mock('@/context/authContext', () => ({ useAuth: jest.fn() }))
@@ -59,6 +60,13 @@ describe('useBadgeEarnToast', () => {
         ])
         const { result } = renderHook(() => useBadgeEarnToast())
         expect(result.current.pending.map((b) => b.code)).toEqual(['SHHHHH'])
+    })
+
+    it('surfaces a Wrapped badge only once Wrapped is opened: its title is the reveal', () => {
+        setUser('user-a', [{ code: 'WRAPPED_2026_QR', name: 'QR cowboy', description: null, earnedAt: freshIso() }])
+        expect(renderHook(() => useBadgeEarnToast()).result.current.pending).toEqual([])
+        updateUserPreferences('user-a', { wrappedOpened: true })
+        expect(renderHook(() => useBadgeEarnToast()).result.current.pending).toHaveLength(1)
     })
 
     it('markSeen persists the codes and clears them from pending', () => {

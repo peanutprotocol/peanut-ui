@@ -12,7 +12,18 @@ import { WishPicker } from './WishPicker'
 import { WishScreen } from './WishScreen'
 import { Gift } from './Gift'
 import { LAST_DAY, YEAR_START, type WrappedFacts } from './facts'
-import { collect, duration, identity, isMoment, roles, story, wishArt, type Role, type Scene } from './story'
+import {
+    collect,
+    duration,
+    identity,
+    isMoment,
+    roles,
+    story,
+    wishArt,
+    type Moment,
+    type Role,
+    type Scene,
+} from './story'
 import { initial, transition, type Card } from './journey'
 import { Toss } from './Toss'
 import { useSoundtrack } from './useSoundtrack'
@@ -57,11 +68,13 @@ function dateRange(locale: string) {
 export function Story({
     facts,
     avatar,
+    badge,
     exit,
     onOpen,
 }: {
     facts: WrappedFacts
     avatar: string | null
+    badge?: Moment
     exit: () => void
     onOpen?: () => void
 }) {
@@ -239,7 +252,14 @@ export function Story({
                     }}
                 />
             )
-        if (scene === 'hello') return <WishScreen {...wishDesign} />
+        // a short story ends here, without the final page that names the badge
+        if (scene === 'hello')
+            return (
+                <>
+                    <WishScreen {...wishDesign} />
+                    {badge && <p>{t('titleOnProfile', { title: t(`title.${badge}`) })}</p>}
+                </>
+            )
         if (scene === 'role')
             return (
                 <Roles
@@ -276,6 +296,7 @@ export function Story({
                     design={design}
                     highlights={slides.filter(isMoment)}
                     finished={state.completed}
+                    badge={badge}
                     change={(d) => {
                         sound.play('pop')
                         setCustom(d)
