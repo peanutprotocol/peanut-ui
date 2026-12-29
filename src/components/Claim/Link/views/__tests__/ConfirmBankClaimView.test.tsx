@@ -104,3 +104,19 @@ describe('ConfirmBankClaimView — the button under an error', () => {
         expect(onConfirm).not.toHaveBeenCalled()
     })
 })
+
+describe('ConfirmBankClaimView — a claim that costs a fee (TASK-26216)', () => {
+    const account = details({ type: 'us', accountNumber: '123456789', routingNumber: '021000021', country: 'USA' })
+
+    it('shows the fee, what the bank gets and the terms the claim accepts', () => {
+        renderConfirm(account, { fee: { feeUsd: '0.30', bankReceivesUsd: '99.70' } })
+        expect(screen.getByText('$0.30')).toBeInTheDocument()
+        expect(screen.getByText('$99.70')).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'updated terms' })).toBeInTheDocument()
+    })
+
+    it('says nothing about terms for a free claim', () => {
+        renderConfirm(account, { fee: { feeUsd: '0.00', bankReceivesUsd: '100.00' } })
+        expect(screen.queryByText(/updated terms/)).toBeNull()
+    })
+})

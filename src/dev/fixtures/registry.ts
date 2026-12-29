@@ -5536,11 +5536,11 @@ export const FIXTURES: Record<string, Fixture> = {
             },
         },
     },
-    // TASK-26216: the same review with the $5 same-day ACH fee switched on, as the
-    // API states it for $100. The price is next to the toggle before the tap.
+    // TASK-26216: the same review with the fee of 1 January 2027, 0.30% on every rail and
+    // $5 more by same-day ACH, as the API states it for $100. Each price shows before its tap.
     'withdraw-usd-same-day-fee': {
         route: '/withdraw/usa/bank?account=fixture-us-1&amount=100',
-        about: 'USD withdrawal review with the same-day ACH fee on: the Same day toggle shows $5 before it is switched on.',
+        about: 'USD withdrawal review from 1 January 2027: ACH $0.30, same day $5.30, wire $20.30, and the line that accepts the updated terms.',
         balance: '500',
         responses: {
             'GET /users/me': { accounts: [WALLET_ACCOUNT, BANK_ACCOUNTS[1]] },
@@ -5548,10 +5548,18 @@ export const FIXTURES: Record<string, Fixture> = {
                 currency: 'USD',
                 minimumAfterFeeUsd: '1.00',
                 rails: [
-                    { rail: 'ach', feeUsd: '0.00', bankReceivesUsd: '100.00' },
-                    { rail: 'ach_same_day', feeUsd: '5.00', bankReceivesUsd: '95.00' },
-                    { rail: 'wire', feeUsd: '20.00', bankReceivesUsd: '80.00' },
+                    { rail: 'ach', feeUsd: '0.30', bankReceivesUsd: '99.70' },
+                    { rail: 'ach_same_day', feeUsd: '5.30', bankReceivesUsd: '94.70' },
+                    { rail: 'wire', feeUsd: '20.30', bankReceivesUsd: '79.70' },
                 ],
+                schedule: {
+                    active: true,
+                    effectiveFrom: '2027-01-01T00:00:00.000Z',
+                    bps: 30,
+                    flatUsd: '0.00',
+                    freeMonthlyUsd: '0.00',
+                    freeRemainingUsd: '0.00',
+                },
             },
         },
     },
@@ -9852,12 +9860,16 @@ const USD_PAYOUT_FEE_SCHEDULE = {
             : row
     ),
 }
-// TASK-26216: a flat $5 on same-day ACH, as the API states it once it is on
+// TASK-26216: 0.30% on every US withdrawal and $5 more by same-day ACH, as the API states them
 const USD_SAME_DAY_FEE_SCHEDULE: FxFeeSchedule = {
     ...FALLBACK_FEE_SCHEDULE,
     bankTransfers: [
         ...FALLBACK_FEE_SCHEDULE.bankTransfers.map((row) =>
-            row.id === 'usd-ach-out' ? { ...row, rails: ['ach'] } : row
+            row.id === 'usd-ach-out'
+                ? { ...row, rails: ['ach'], withdrawPctFee: '0.003', minAmount: '1.00' }
+                : row.id === 'usd-wire-out'
+                  ? { ...row, withdrawPctFee: '0.003', minAmount: '21.06' }
+                  : row
         ),
         {
             id: 'usd-ach-same-day-out',
@@ -9865,7 +9877,8 @@ const USD_SAME_DAY_FEE_SCHEDULE: FxFeeSchedule = {
             rails: ['ach_same_day'],
             direction: 'withdraw',
             flatFee: '5.00',
-            minAmount: '6.00',
+            withdrawPctFee: '0.003',
+            minAmount: '6.02',
             payer: 'peanut',
         },
     ],
@@ -9968,14 +9981,14 @@ Object.assign(FIXTURES, {
     },
     'profile-exchange-rate-fees-usd-same-day-fee': {
         ...FIXTURES['profile-exchange-rate-fees'],
-        about: 'The Fees tab with the same-day ACH fee on: ACH $0, same-day ACH $5, wire $20.',
+        about: 'The Fees tab from 1 January 2027: ACH 0.3%, same-day ACH $5 + 0.3%, wire $20 + 0.3%.',
         responses: { 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
         completeResponses: ['GET /fx/fees'],
     },
     'profile-exchange-rate-usd-same-day-fee': {
         ...FIXTURES['profile-exchange-rate'],
         route: '/profile/exchange-rate?cur=USD&dir=withdraw',
-        about: 'Withdrawing dollars with the same-day ACH fee on: the line under the rate names all three prices.',
+        about: 'Withdrawing dollars from 1 January 2027: 0.3% comes off the estimate, and one line names all three prices.',
         responses: { ...FIXTURES['profile-exchange-rate'].responses, 'GET /fx/fees': USD_SAME_DAY_FEE_SCHEDULE },
         completeResponses: [...(FIXTURES['profile-exchange-rate'].completeResponses ?? []), 'GET /fx/fees'],
     },

@@ -104,6 +104,22 @@ describe('usdPayoutSpeedOptions — the fee comes from the backend table, never 
         expect(at(10, '20.00', '15.00').minimumUsd).toBe('21.03')
     })
 
+    it('states the same-day minimum of the API: $6.02 at 0.30% and $5', () => {
+        const at = (amountUsd: number, feeUsd: string) =>
+            usdPayoutSpeedOptions({
+                fees: {
+                    minimumAfterFeeUsd: '1.00',
+                    rails: [{ rail: 'ach_same_day', feeUsd }],
+                    schedule: { active: true, bps: 30, flatUsd: '0.00', freeRemainingUsd: '0.00' },
+                },
+                amountUsd,
+            })[1]
+        expect(at(5, '5.02')).toMatchObject({ minimumUsd: '6.02', block: 'belowMinimum' })
+        expect(at(6.01, '5.02')).toMatchObject({ minimumUsd: '6.02', block: 'belowMinimum' })
+        expect(at(6.02, '5.02')).toMatchObject({ minimumUsd: '6.02', block: null })
+        expect(at(1000, '8.00')).toMatchObject({ minimumUsd: '6.02', block: null })
+    })
+
     it('blocks an amount whose fixed fee leaves the bank too little, and states one that works', () => {
         const at = (amountUsd: number, feeUsd: string, bankReceivesUsd: string) =>
             usdPayoutSpeedOptions({

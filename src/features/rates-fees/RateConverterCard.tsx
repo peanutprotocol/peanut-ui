@@ -119,12 +119,9 @@ export function RateConverterCard({
 
     // Peanut's percentage has its own row below, and applies to withdrawals only
     const usdSubline = () => {
-        if (!hasUsdPctFee) {
-            const fees = { achFee: usdFees.ach, wireFee: usdFees.wire }
-            return usdFees.sameDay && !isAdd
-                ? t('converter.usdSublineSameDay', { ...fees, sameDayFee: usdFees.sameDay })
-                : t('converter.usdSubline', fees)
-        }
+        const fees = { achFee: usdFees.ach, wireFee: usdFees.wire }
+        if (usdFees.sameDay && !isAdd) return t('converter.usdSublineSameDay', { ...fees, sameDayFee: usdFees.sameDay })
+        if (!hasUsdPctFee) return t('converter.usdSubline', fees)
         return isAdd ? null : t('converter.usdWireExtra', { fee: usdFees.wireRail })
     }
 

@@ -587,6 +587,19 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         }
     )
 
+    it('asks to accept the updated terms only when the chosen speed costs a fee', () => {
+        const { unmount } = renderWithIntl(<UsdHarness initial="ach" />)
+        expect(screen.queryByText(/updated terms/)).toBeNull()
+        unmount()
+
+        renderWithIntl(<UsdHarness initial="wire" />)
+        expect(screen.getByText(/By confirming, you accept our/)).toBeInTheDocument()
+        expect(screen.getByRole('link', { name: 'updated terms' })).toHaveAttribute(
+            'href',
+            expect.stringContaining('/terms')
+        )
+    })
+
     it('a changed fee is confirmed with Withdraw, not Retry', () => {
         renderWithIntl(<UsdHarness initial="ach" changedFee="The fee is now $0.50." />)
         expect(screen.getByText('The fee is now $0.50.')).toBeInTheDocument()
