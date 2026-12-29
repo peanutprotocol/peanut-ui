@@ -1598,22 +1598,22 @@
                 "retry": "Tentar de novo",
                 "payFailed": "O pagamento falhou. Tente novamente.",
                 "terminalFailed": "O pagamento falhou. Fale com o suporte.",
-                "sendAtLeast": "Exatamente {amount} devem chegar após as taxas, não mais.",
-                "processingTitle": "Processando o pagamento",
-                "processingBody": "Confirmando seu pagamento."
+                "sendAtLeast": "Devem chegar exatamente {amount} após as taxas.",
+                "processingTitle": "Confirmando pagamento"
             },
             "notNow": "Agora não",
             "choice": {
-                "title": "Escolha como desbloquear",
-                "sub": "Qualquer uma abre a verificação de identidade.",
+                "title": "Escolha como começar",
+                "sub": "Depois, uma verificação de identidade de 3 minutos.",
                 "pay": "Pagar {amount}",
                 "payMore": "Pagar mais {amount}",
-                "payBody": "Pagamento único ao Peanut; não entra no saldo. Reembolsável se recusarmos o que você pediu no cadastro.",
+                "payBody": "Uma única vez. Devolvemos se não pudermos oferecer o que você pediu no cadastro.",
                 "deposit": "Adicionar {amount}",
                 "depositMore": "Adicionar mais {amount}",
                 "depositBody": "Continua sendo seu. Gaste ou envie quando quiser.",
                 "reviewTitle": "Pagamento em análise",
-                "reviewBody": "Fale com o suporte ou adicione dinheiro."
+                "reviewBody": "Falar com o suporte",
+                "arrived": "{amount} já chegaram."
             }
         },
         "iosCopy": {
