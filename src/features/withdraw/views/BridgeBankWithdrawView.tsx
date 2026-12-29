@@ -196,7 +196,7 @@ export default function BridgeBankWithdrawView() {
                 })}
                 onComplete={() => {
                     flow.hideTos()
-                    flow.handleCreateAndInitiateOfframp()
+                    flow.resumeAfterTos()
                 }}
                 onSkip={flow.hideTos}
             />

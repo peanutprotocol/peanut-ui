@@ -193,7 +193,7 @@ export function RateConverterCard({
                 </span>
                 <span className="text-body-xs text-foreground-secondary">
                     {isUsd
-                        ? usdFees.sameDay
+                        ? usdFees.sameDay && !isAdd
                             ? t('converter.usdSublineSameDay', {
                                   achFee: usdFees.ach,
                                   sameDayFee: usdFees.sameDay,

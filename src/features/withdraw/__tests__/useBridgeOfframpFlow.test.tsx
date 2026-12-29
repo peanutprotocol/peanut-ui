@@ -721,37 +721,59 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
         expect(view.result.current.usdSpeed).toMatchObject({ selected: 'ach', feeUsd: '0.25' })
     })
 
-    it('a fee that starts behind the terms step is confirmed on the review before anything is created', async () => {
-        const sameDay = { speed: 'ach_same_day', minimumUsd: '1.00', block: null }
-        armHappyOfframp()
-        mockGateKind = 'accept-tos'
-        mockSpeedOptions = [{ ...sameDay, feeUsd: '0.00', bankReceivesUsd: '50.00' }]
-        const view = renderFlow({ amount: '50', step: 'review', speed: 'ach_same_day' })
-        await confirm(view)
-        mockGateKind = 'ready'
-        mockSpeedOptions = [{ ...sameDay, feeUsd: '5.00', bankReceivesUsd: '45.00' }]
-        view.rerender()
+    describe('the terms step resumes the tap', () => {
+        const sameDay = (feeUsd: string) => [
+            { speed: 'ach_same_day', feeUsd, bankReceivesUsd: '45.00', minimumUsd: '1.00', block: null },
+        ]
+        const resume = (view: ReturnType<typeof renderFlow>) => act(async () => view.result.current.resumeAfterTos())
+        const tapAt = async (feeUsd: string) => {
+            armHappyOfframp()
+            mockGateKind = 'accept-tos'
+            mockSpeedOptions = sameDay(feeUsd)
+            const view = renderFlow({ amount: '50', step: 'review', speed: 'ach_same_day' })
+            await confirm(view)
+            return view
+        }
+        const read = (view: ReturnType<typeof renderFlow>, gate: string, feeUsd: string) => {
+            mockGateKind = gate
+            mockSpeedOptions = sameDay(feeUsd)
+            view.rerender()
+        }
 
-        // the terms step resumes the tap by itself
-        await confirm(view)
-        expect(mockCreateOfframp).not.toHaveBeenCalled()
-        expect(mockSetError).toHaveBeenLastCalledWith({ showError: true, errorMessage: 'withdraw.bank.feeChanged' })
-        expect(view.result.current.isFeeChange).toBe(true)
+        it.each([
+            ['0.00', '5.00'],
+            ['5.00', '0.00'],
+        ])('a fee that went from $%s to $%s behind it needs a new tap', async (shown, now) => {
+            const view = await tapAt(shown)
+            read(view, 'ready', now)
+            await resume(view)
+            expect(mockCreateOfframp).not.toHaveBeenCalled()
+            expect(mockSetError).toHaveBeenLastCalledWith({
+                showError: true,
+                errorMessage: 'withdraw.bank.feeChanged',
+            })
+            expect(view.result.current.isFeeChange).toBe(true)
 
-        await confirm(view)
-        expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
-        expect(mockCreateOfframp.mock.calls[0][0]).toMatchObject({ quotedFeeUsd: '5.00' })
-    })
+            await confirm(view)
+            expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
+            expect(mockCreateOfframp.mock.calls[0][0]).toMatchObject({ quotedFeeUsd: now })
+        })
 
-    it('the terms step resumes the tap when the fee did not change', async () => {
-        armHappyOfframp()
-        mockGateKind = 'accept-tos'
-        const view = renderFlow({ amount: '50', step: 'review' })
-        await confirm(view)
-        mockGateKind = 'ready'
-        view.rerender()
-        await confirm(view)
-        expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
+        it('compares with the last tap, not with one whose terms step was dismissed', async () => {
+            const view = await tapAt('5.00')
+            read(view, 'accept-tos', '0.00')
+            await confirm(view)
+            read(view, 'ready', '5.00')
+            await resume(view)
+            expect(mockCreateOfframp).not.toHaveBeenCalled()
+        })
+
+        it('and creates the transfer when the fee is the one that was shown', async () => {
+            const view = await tapAt('5.00')
+            read(view, 'ready', '5.00')
+            await resume(view)
+            expect(mockCreateOfframp).toHaveBeenCalledTimes(1)
+        })
     })
 
     it('the speed on the review stays the one being signed, when the fees come back meanwhile', async () => {
