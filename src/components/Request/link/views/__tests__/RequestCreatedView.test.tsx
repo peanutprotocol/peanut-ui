@@ -80,21 +80,21 @@ it.each([
     expect(screen.getByRole('button', { name: label })).toBeInTheDocument()
 })
 
-it('shows two buttons, primary Done first, then share', () => {
+it('shows two buttons, share first, then Go to home', () => {
     renderView({ requestAmount: '', bankPayable: false })
 
     expect(screen.queryByTestId('bank-transfer-card')).not.toBeInTheDocument()
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
-        messages.common.done,
         messages.request.shareOpenRequest,
+        messages.request.validation.goToHome,
     ])
 })
 
-it('exits the terminal state through Done', () => {
+it('exits the terminal state through Go to home', () => {
     const props = renderView()
 
     expect(screen.queryByRole('button', { name: /back/i })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: messages.common.done }))
+    fireEvent.click(screen.getByRole('button', { name: messages.request.validation.goToHome }))
     expect(props.onDone).toHaveBeenCalledTimes(1)
 })
 

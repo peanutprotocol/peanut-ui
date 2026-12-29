@@ -136,6 +136,8 @@ export function useBridgeOfframpFlow() {
     } = useWithdrawFlow()
     // The provider refused the saved account for good; the review offers to add it again instead of Retry.
     const [isBankAccountNotUsable, setIsBankAccountNotUsable] = useState(false)
+    // The amount the user typed that the provider refused: it is refused again, so the review offers no Retry for it.
+    const [refusedAmount, setRefusedAmount] = useState<string | null>(null)
     const [urlAmount, setUrlAmount] = useWithdrawAmount()
     const [destinationAmountParam, setDestinationAmountParam] = useWithdrawDestinationAmount()
     // the URL is editable: "90." or ".5" is read the way the quote API accepts
@@ -305,6 +307,8 @@ export function useBridgeOfframpFlow() {
         enabled: step === 'review' && !isLoading && !pendingSend.isPending,
     })
     const amountToWithdraw = bankCurrency ? (bankQuote.quote?.sourceAmount ?? '') : (usdCents ?? usdAmount)
+    // a quote refresh moves amountToWithdraw; what the user typed moves only when they change it
+    const typedAmount = bankCurrency ? destinationAmount : urlAmount
     // a quote whose refresh failed stays on screen but is not confirmed
     const isQuoteCurrent = !!bankQuote.quote && !bankQuote.isError
     // the quote prices the payout on both paths, so only a current one is confirmed
@@ -612,6 +616,7 @@ export function useBridgeOfframpFlow() {
                 }
                 // the API switched the account off: refetch so the saved list drops it
                 if (notUsable) void fetchUser()
+                if (code === API_ERROR_CODES.BANK_PAYOUT_AMOUNT_REFUSED) setRefusedAmount(typedAmount)
                 const payoutError = bankPayoutCreateError({ error, code, status })
                 setError({ showError: true, errorMessage: payoutError ? toFriendlyError(payoutError) : error })
                 errorAlreadyDisplayed = true
@@ -816,6 +821,7 @@ export function useBridgeOfframpFlow() {
         pointsData,
         onBack,
         handleCreateAndInitiateOfframp,
+        isAmountRefused: error.showError && refusedAmount === typedAmount,
         // Clearing the account sends the review back to this country's bank
         // form with the amount kept (see the redirect effect above).
         onAddBankAccountAgain: isBankAccountNotUsable

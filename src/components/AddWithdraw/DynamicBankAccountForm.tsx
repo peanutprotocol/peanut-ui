@@ -95,13 +95,13 @@ export type DynamicBankAccountFormHandle = {
     getOwnIbanDraft?: () => OwnIbanDraft | null
 }
 
+/** `field` names the input the error is about; the error then shows under it. */
+export type BankFormSubmitResult = { error?: string; silent?: boolean; field?: 'accountOwnerName' }
+
 interface DynamicBankAccountFormProps {
     country: string
     countryName?: string
-    onSuccess: (
-        payload: AddBankAccountPayload,
-        rawData: IBankAccountDetails
-    ) => Promise<{ error?: string; silent?: boolean }>
+    onSuccess: (payload: AddBankAccountPayload, rawData: IBankAccountDetails) => Promise<BankFormSubmitResult>
     initialData?: Partial<IBankAccountDetails>
     restoredOwnIbanDraft?: OwnIbanDraft
     flow?: 'claim' | 'withdraw'
@@ -154,6 +154,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
         const tCommon = useTranslations('common')
         const [isSubmitting, setIsSubmitting] = useState(false)
         const [submissionError, setSubmissionError] = useState<string | null>(null)
+        const [submissionErrorAtName, setSubmissionErrorAtName] = useState(false)
         const { country: countryNameParams } = useParams()
         // Native/Capacitor passes country as a query param (?country=usa), so
         // useParams() is empty there — fall back to searchParams and finally the
@@ -364,7 +365,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
             const name = value?.trim() ?? ''
             const { minLength = 1, maxLength = Infinity } = corridor?.companyName ?? {}
             if (!name) return t('companyNameRequired')
-            if (name.length < minLength) return t('companyNameShort', { min: minLength })
+            if (name.length < minLength) return t('companyNameShort')
             if (name.length > maxLength) return t('companyNameLong', { max: maxLength })
             return true
         }
@@ -602,13 +603,17 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                     name: data.name,
                 })
                 if (result.error) {
-                    if (!result.silent) setSubmissionError(result.error)
+                    if (!result.silent) {
+                        setSubmissionError(result.error)
+                        setSubmissionErrorAtName(result.field === 'accountOwnerName')
+                    }
                     setIsSubmitting(false)
                 } else {
                     setIsSubmitting(false)
                 }
             } catch (error) {
                 setSubmissionError(error instanceof Error ? error.message : String(error))
+                setSubmissionErrorAtName(false)
             } finally {
                 setIsSubmitting(false)
             }
@@ -981,7 +986,7 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
 
                             {/* WITHDRAW FLOW: always show account owner's name field (empty by default) */}
                             {flow !== 'claim' && (
-                                <div className="w-full">
+                                <div className="flex w-full flex-col gap-4">
                                     {renderInput(
                                         'accountOwnerName',
                                         isCompany ? t('companyName') : t('accountOwnerName'),
@@ -1008,6 +1013,9 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                                             : corridor && !takesCompany
                                               ? t('companyUnavailable')
                                               : undefined
+                                    )}
+                                    {submissionError && submissionErrorAtName && (
+                                        <Callout priority="error">{submissionError}</Callout>
                                     )}
                                 </div>
                             )}
@@ -1119,11 +1127,9 @@ export const DynamicBankAccountForm = forwardRef<DynamicBankAccountFormHandle, D
                          * shell's reservation under the page clears whatever ends it.
                          */}
                         <div ref={ctaRef} className="flex flex-col gap-4" data-testid="bank-form-cta">
-                            {submissionError ? (
-                                <Callout priority="error">{submissionError}</Callout>
-                            ) : (
-                                error && <Callout priority="error">{error}</Callout>
-                            )}
+                            {submissionError
+                                ? !submissionErrorAtName && <Callout priority="error">{submissionError}</Callout>
+                                : error && <Callout priority="error">{error}</Callout>}
                             <Button
                                 type="submit"
                                 variant="primary"

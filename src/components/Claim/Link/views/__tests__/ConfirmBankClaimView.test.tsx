@@ -87,9 +87,9 @@ describe('ConfirmBankClaimView — the button under an error', () => {
     it('offers the other claim methods instead of Retry when a retry cannot help', () => {
         const onConfirm = jest.fn()
         const onOtherMethod = jest.fn()
-        renderConfirm(account, { error: 'Claim it to a wallet', onConfirm, onOtherMethod })
+        renderConfirm(account, { error: 'Claim it another way.', onConfirm, onOtherMethod })
         expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument()
-        fireEvent.click(screen.getByRole('button', { name: 'Claim with other method' }))
+        fireEvent.click(screen.getByRole('button', { name: 'Claim another way' }))
         expect(onOtherMethod).toHaveBeenCalledTimes(1)
         expect(onConfirm).not.toHaveBeenCalled()
     })

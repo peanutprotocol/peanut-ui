@@ -68,6 +68,8 @@ interface WithdrawBankReviewViewProps {
     onSubmit: () => void
     /** Set while the quote's last refresh failed: the amounts stay, submit waits for a fresh quote. */
     onRetryQuote?: () => void
+    /** The provider refused this amount: Retry would send the same one, so only Back (to change it) stays. */
+    isAmountRefused?: boolean
     /** Set when the provider refused the saved account for good: add it again replaces Retry. */
     onAddBankAccountAgain?: () => void
     /** The Bridge entity that makes the payout; the Provider row names it. */
@@ -107,6 +109,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
     onReferenceChange,
     onSubmit,
     onRetryQuote,
+    isAmountRefused,
     onAddBankAccountAgain,
     usdSpeed,
     providerId,
@@ -311,7 +314,7 @@ export const WithdrawBankReviewView: FC<WithdrawBankReviewViewProps> = ({
                 <Button shadowSize="4" className="w-full" onClick={onAddBankAccountAgain}>
                     {t('withdrawToBank')}
                 </Button>
-            ) : error.showError ? (
+            ) : error.showError && isAmountRefused ? null : error.showError ? (
                 <Button
                     // Same guards as the normal submit below: the flow hook
                     // returns early on a reference problem or a quote that is

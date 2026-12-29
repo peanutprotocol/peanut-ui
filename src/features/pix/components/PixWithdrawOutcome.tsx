@@ -73,7 +73,7 @@ export function PixWithdrawOutcome({
         onDone()
         returnHome()
     }
-    const { setIsSupportModalOpen } = useModalsContext()
+    const { openSupportWithMessage } = useModalsContext()
     const phase = sent?.phase ?? (intentId && depositMaybeSent(intentId) ? 'unconfirmed' : 'unsigned')
     const arrivalMs = (sent?.display.arrivalEstimateSeconds ?? FALLBACK_ARRIVAL_SECONDS) * 1000
     // The open outcome whose arrival time has passed on this screen: one window for the loader and the reads
@@ -225,7 +225,16 @@ export function PixWithdrawOutcome({
                 />
                 {outcome === 'stuck' ? (
                     <>
-                        <Button variant="primary" className="w-full" onClick={() => setIsSupportModalOpen(true)}>
+                        <Button
+                            variant="primary"
+                            className="w-full"
+                            // names the withdrawal, so support finds it without asking
+                            onClick={() =>
+                                openSupportWithMessage(
+                                    `Pix withdrawal did not finish${amountBrl ? ` (${formatBankAmount(amountBrl, 'BRL')})` : ''}: ${intentId}`
+                                )
+                            }
+                        >
                             {tCommon('contactSupport')}
                         </Button>
                         <LinkButton onClick={leaveToHome}>{tCommon('done')}</LinkButton>

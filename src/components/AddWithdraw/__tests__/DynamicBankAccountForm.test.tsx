@@ -1595,6 +1595,23 @@ describe('DynamicBankAccountForm — a company as the account owner', () => {
         expect(onSuccess).not.toHaveBeenCalled()
     })
 
+    // the error is about the name, so it sits under the name field and not four fields down by Continue
+    it('shows an answer about the company name under that field, not by Continue', async () => {
+        const onSuccess = jest.fn(async () => ({
+            error: 'This account is saved as Acme Holding.',
+            field: 'accountOwnerName' as const,
+        }))
+        const ref = renderCorridor('SEPA', onSuccess)
+        await pickOwner('Company')
+        await type({ ...CORRIDORS.SEPA, accountOwnerName: 'Acme Trading GmbH' })
+        await submit(ref)
+
+        const error = await screen.findByText('This account is saved as Acme Holding.')
+        expect(input('accountOwnerName')!.compareDocumentPosition(error)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(error.compareDocumentPosition(input('street')!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+        expect(screen.getByTestId('bank-form-cta')).not.toContainElement(error)
+    })
+
     it.each(['HP', 'Acme International Holdings and Trading Company Limited'])(
         'a euro account takes "%s", which only a US one refuses for its length',
         async (name) => {

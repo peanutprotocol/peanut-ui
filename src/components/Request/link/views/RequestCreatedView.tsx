@@ -40,7 +40,6 @@ export function RequestCreatedView({
 }: RequestCreatedViewProps) {
     const t = useTranslations('request')
     const tNav = useTranslations('navigation')
-    const tCommon = useTranslations('common')
     const celebrated = useRef(false)
 
     useEffect(() => {
@@ -90,18 +89,19 @@ export function RequestCreatedView({
             {/* pb-1 = the 4px button shadow: the stack is pinned to the viewport
                 height, so without it the last button's shadow is cut at the edge */}
             <PageStack.Footer className="gap-3 pb-1">
-                <Button variant="primary" className="w-full" onClick={onDone}>
-                    {tCommon('done')}
-                </Button>
+                {/* the link is ready to send, so sharing it leads */}
                 <ShareButton
                     url={generatedLink}
-                    variant="secondary"
+                    variant="primary"
                     onSuccess={(channel) =>
                         captureShareEvent(ANALYTICS_EVENTS.INVITE_LINK_SHARED, { ...REQUEST_LINK_PROPS, channel })
                     }
                 >
                     {shareLabel}
                 </ShareButton>
+                <Button variant="secondary" className="w-full" onClick={onDone}>
+                    {t('validation.goToHome')}
+                </Button>
             </PageStack.Footer>
         </PageStack>
     )

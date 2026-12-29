@@ -18,11 +18,14 @@ import { formatFeePercent } from '@/utils/fee-percent'
 import { shootDoubleStarConfetti } from '@/utils/confetti'
 import { trackIbanCopied } from '../analytics'
 import { EXAMPLE_AMOUNT, firstTransfer } from '../firstTransfer'
-import type { DepositAccountView } from '../types'
+import type { DepositAccountView, DepositCorridor } from '../types'
 import { useDepositAccountCopy } from '../useDepositAccountCopy'
 
+/** The suggested first transfers, by the rail their step names: the line says when that transfer arrives. */
+const ARRIVAL_CORRIDOR: Partial<Record<string, DepositCorridor>> = { sepa: 'SEPA_EU', ach: 'ACH_US' }
+
 export function AccountOpenedScreen({ account, onContinue }: { account: DepositAccountView; onContinue: () => void }) {
-    const { t } = useDepositAccountCopy()
+    const { t, arrivalShort } = useDepositAccountCopy()
     const locale = useLocale()
     const common = useTranslations('common')
     const addMoney = useTranslations('addMoney')
@@ -31,6 +34,7 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
     const { currency, rules } = account
     const transfer = firstTransfer(account)
     const iban = transfer?.iban
+    const arrivalCorridor = transfer && ARRIVAL_CORRIDOR[transfer.second]
     const fee =
         transfer && rules?.feePercent
             ? addMoney('eurDepositFee', { percent: formatFeePercent(rules.feePercent) })
@@ -86,6 +90,9 @@ export function AccountOpenedScreen({ account, onContinue }: { account: DepositA
                                 },
                             ]}
                         />
+                        {arrivalCorridor && (
+                            <p className="text-body-s text-foreground-secondary">{arrivalShort(arrivalCorridor)}</p>
+                        )}
                         {fee && <p className="text-body-s text-foreground-secondary">{fee}</p>}
                     </div>
                 ) : (

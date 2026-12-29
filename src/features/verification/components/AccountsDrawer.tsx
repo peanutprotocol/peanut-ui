@@ -176,8 +176,11 @@ export function AccountsDrawer({
             : null
 
     const supportLines = model.supportCase?.lines ?? []
-    // "this account" is unclear next to another reason, or next to a line about an account that waits
-    const namesAccounts = supportLines.length > 1 || (supportLines.length > 0 && (!!waitMessage || model.lateWait))
+    // "this account" is unclear under a list of several accounts, next to another reason, or next to a
+    // line about an account that waits
+    const namesAccounts =
+        supportLines.length > 1 ||
+        (supportLines.length > 0 && (model.mine.length > 1 || !!waitMessage || model.lateWait))
     const supportLine = ({ kind, reasonKey, currencies }: SupportLine) => {
         const count = currencies.length
         const line = reasonKey

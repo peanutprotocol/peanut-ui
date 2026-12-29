@@ -178,6 +178,11 @@ function stepLink(
 
 /** Refusals the provider itself decided: the drawers' own sentence says so, shorter than the catalog's. */
 const PROVIDER_REFUSALS: ReadonlySet<string> = new Set(['bridge_terminal_rejection', 'terminal_rejection'])
+/**
+ * Refusals whose catalog line says nothing the user can act on ("Verification issue"), or asks for a new ID
+ * check the drawers cannot start: the drawers send these to support, their one way out.
+ */
+const SUPPORT_REFUSALS: ReadonlySet<string> = new Set(['verification_blocked', 'document_country_unsupported'])
 
 /**
  * The line for a refusal that "Our provider did not approve this account." does not describe: a duplicate
@@ -185,6 +190,7 @@ const PROVIDER_REFUSALS: ReadonlySet<string> = new Set(['bridge_terminal_rejecti
  */
 export function refusalReasonKey(entry: FeatureReportEntry): string | undefined {
     if (entry.state !== 'refused' || PROVIDER_REFUSALS.has(entry.reason ?? '')) return undefined
+    if (SUPPORT_REFUSALS.has(entry.reason ?? '')) return 'verification.drawers.refusedSupportBody'
     const key = reasonCodeKey(entry.reason)
     if (key) return `identity.${key}`
     return entry.action === IDENTITY_ACTION ? 'verification.drawers.afterIdRefused' : undefined

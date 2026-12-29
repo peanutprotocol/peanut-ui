@@ -970,7 +970,7 @@ export const SURFACES: Record<string, Surface> = {
                 isOpen
                 onClose={noop}
                 description="The sender can't send to a bank yet. Claim another way, or create and verify an account to receive it in your bank."
-                secondaryCtaLabel="Claim with other method"
+                secondaryCtaLabel="Claim another way"
             />
         ),
     },

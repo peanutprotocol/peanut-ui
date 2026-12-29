@@ -263,10 +263,12 @@ const bankAccount = { id: 'acct-1', bridgeAccountId: 'ext-1' }
 // mutable: the context-loss recovery cases simulate a refresh that remounted
 // the withdraw-scoped provider without a selected account
 let mockBankAccount: typeof bankAccount | null = bankAccount
+// mutable: the refused-amount case reads back the error the flow set
+let mockFlowError = { showError: false, errorMessage: '' }
 jest.mock('@/features/withdraw/WithdrawFlowContext', () => ({
     useWithdrawFlow: () => ({
         selectedBankAccount: mockBankAccount,
-        error: { showError: false, errorMessage: '' },
+        error: mockFlowError,
         setError: mockSetError,
         setSelectedBankAccount: mockSetSelectedBankAccount,
         setRefusedBankAccount: mockSetRefusedBankAccount,
@@ -298,6 +300,8 @@ const armHappyOfframp = () => {
 
 beforeEach(() => {
     jest.clearAllMocks()
+    mockSetError.mockReset()
+    mockFlowError = { showError: false, errorMessage: '' }
     window.localStorage.clear()
     mockReadUserOpOutcome.mockReset().mockResolvedValue('unknown')
     mockApiFetch.mockReset().mockResolvedValue({
@@ -744,20 +748,32 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
         expect(mockSetRefusedBankAccount).toHaveBeenCalledWith(expect.objectContaining({ id: 'acct-1' }))
     })
 
-    it('a refused amount keeps Retry, not the account action', async () => {
+    // the same amount is refused again, so Retry goes until the user changes the amount
+    it('a refused amount drops Retry, not the account action, until the amount changes', async () => {
         mockCreateOfframp.mockResolvedValue({
             error: 'This amount cannot be sent to a bank.',
             code: 'BANK_PAYOUT_AMOUNT_REFUSED',
             status: 422,
         })
+        mockSetError.mockImplementation((next: typeof mockFlowError) => {
+            mockFlowError = next
+        })
         const view = renderFlow({ amount: '50', step: 'review' })
+        expect(view.result.current.isAmountRefused).toBe(false)
 
         await act(async () => {
             view.result.current.handleCreateAndInitiateOfframp()
         })
+        view.rerender()
 
         expect(mockSendMoney).not.toHaveBeenCalled()
         expect(view.result.current.onAddBankAccountAgain).toBeUndefined()
+        expect(view.result.current.isAmountRefused).toBe(true)
+
+        await act(async () => {
+            view.result.current.setAmountUsd('40')
+        })
+        expect(view.result.current.isAmountRefused).toBe(false)
     })
 
     // Bridge refuses a third decimal; the review shows the cents that leave (TASK-22271).
@@ -785,6 +801,7 @@ describe('useBridgeOfframpFlow — saved account the provider refused (TASK-2305
             view.result.current.handleCreateAndInitiateOfframp()
         })
 
+        expect(view.result.current.isAmountRefused).toBe(false)
         expect(mockSetError).toHaveBeenCalledWith({ showError: true, errorMessage: 'Bridge is down' })
         expect(view.result.current.onAddBankAccountAgain).toBeUndefined()
     })

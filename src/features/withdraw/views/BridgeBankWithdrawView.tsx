@@ -160,6 +160,7 @@ export default function BridgeBankWithdrawView() {
                     onReferenceChange={flow.setReference}
                     onSubmit={flow.handleCreateAndInitiateOfframp}
                     onRetryQuote={flow.retryQuote}
+                    isAmountRefused={flow.isAmountRefused}
                     onAddBankAccountAgain={flow.onAddBankAccountAgain}
                     usdSpeed={flow.usdSpeed}
                     providerId={providerId}
