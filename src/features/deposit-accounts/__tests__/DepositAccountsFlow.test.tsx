@@ -24,7 +24,7 @@ jest.mock('../useDepositAccountCopy', () => ({
 jest.mock('../components/ClaimAccountScreen', () => ({
     ClaimAccountScreen: ({ onClaim, onBack }: { onClaim: () => void; onBack: () => void }) => (
         <div>
-            <button onClick={onClaim}>Open account</button>
+            <button onClick={() => onClaim()}>Open account</button>
             <button onClick={onBack}>Back from claim</button>
         </div>
     ),
