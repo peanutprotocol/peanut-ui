@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl'
 import { useAuth } from '@/context/authContext'
 import { useSafeBack } from '@/hooks/useSafeBack'
-import { avatarSrc } from '@/components/Avatar/avatar.utils'
+import { avatarSrc, letterAvatarSrc } from '@/components/Avatar/avatar.utils'
 import { Button } from '@/components/0_Bruddle/Button'
 import { useWrappedFacts } from './useWrappedFacts'
 import { Decal } from './Artwork'
@@ -26,6 +26,7 @@ export function Wrapped() {
                 </Button>
             </div>
         )
-    const avatar = avatarSrc(user.user.avatarKey)
+    // bundled art only: a poster with a picture from another host cannot be exported
+    const avatar = avatarSrc(user.user.avatarKey) ?? letterAvatarSrc(user.user.username)
     return <Story key={user.user.userId} facts={facts} avatar={avatar} exit={exit} />
 }

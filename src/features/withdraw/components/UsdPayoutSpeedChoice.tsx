@@ -39,7 +39,11 @@ export function UsdPayoutSpeedChoice({ options, selected, onSelect, disabled = f
     const wire = options.find((option) => option.speed === 'wire')
 
     const tabFee = (option: UsdPayoutSpeedOption) =>
-        Number(option.feeUsd) > 0 ? formatBankAmount(Number(option.feeUsd), 'USD') : t('speedTabFree')
+        option.feeUsd === null
+            ? '-'
+            : Number(option.feeUsd) > 0
+              ? formatBankAmount(Number(option.feeUsd), 'USD')
+              : t('speedTabFree')
 
     const wireHelper =
         wire?.block === 'belowMinimum'
@@ -48,10 +52,15 @@ export function UsdPayoutSpeedChoice({ options, selected, onSelect, disabled = f
               ? t('speedAccountCannotTake')
               : null
 
+    // the ACH speed that the tab stands for: after a lost answer the two can show different fees
+    const activeAch = (isWire ? sameDay : selected === 'ach_same_day') ? (achSameDay ?? ach) : ach
     const tabs = [
-        ach && { value: 'ach', label: t('speedAchTab', { fee: tabFee(ach) }), disabled },
+        activeAch && { value: 'ach', label: t('speedAchTab', { fee: tabFee(activeAch) }), disabled },
         wire && { value: 'wire', label: t('speedWireTab', { fee: tabFee(wire) }), disabled: disabled || !!wire.block },
     ].filter((tab) => !!tab)
+
+    // standard ACH alone, after a failed fee read, is not a choice
+    if (tabs.length < 2 && !achSameDay) return null
 
     return (
         <Section title={t('sendByLabel')}>

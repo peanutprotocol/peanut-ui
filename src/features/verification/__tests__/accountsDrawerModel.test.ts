@@ -4,6 +4,7 @@ import {
     accountsDrawerButtons,
     accountsDrawerModel,
     refusalReasonKey,
+    rowPill,
     type AccountRow,
     type AccountsDrawerInput,
 } from '../accountsDrawerModel'
@@ -102,7 +103,21 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         expect(model({}).mine.map((row) => row.currency)).toEqual(['USD', 'EUR', 'GBP', 'MXN', 'COP'])
     })
 
-    it('at the limit: USD and EUR held, the other currencies a row each with its pill, which opens the limit drawer', () => {
+    it('at a limit of one, leads to the claim step only for an account that can be swapped in', () => {
+        const m = model({
+            ...holding('ACH_US'),
+            accountLimit: 1,
+            swappable: new Set(['SEPA_EU' as const]),
+        })
+        const link = (currency: string) => m.mine.find((row) => row.currency === currency)?.link
+        expect(link('EUR')).toBe('set-up')
+        expect(m.mine.filter((row) => row.swap).map((row) => row.currency)).toEqual(['EUR'])
+        expect(model({}).mine.some((row) => row.swap)).toBe(false)
+        expect(link('GBP')).toBe('ask-support')
+        expect(model({ accountLimit: 1 }).slotsLeft).toBeUndefined()
+    })
+
+    it('at the limit: USD and EUR held, the other currencies a row each, which opens the limit drawer', () => {
         const m = model({ ...holding('ACH_US', 'SEPA_EU'), accountLimit: 2 })
         expect(m.word).toBe('available')
         expect(main(m).map((row) => [row.currency, row.word, row.link])).toEqual([
@@ -159,7 +174,7 @@ describe('accountsDrawerModel (spec 5.1)', () => {
         ])
     })
 
-    it('at the limit, an account to open leads to the limit drawer and keeps its pill; a held account of another currency keeps its place in the list', () => {
+    it('at the limit, an account to open leads to the limit drawer; a held account of another currency keeps its place in the list', () => {
         const m = model({
             ...holding('SPEI_MX', 'FASTER_PAYMENTS_GB'),
             report: report({ EUR: e('ready') }),
@@ -174,6 +189,32 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             ['MXN', 'available', 'details'],
             ['COP', 'not_set_up', 'ask-support'],
         ])
+    })
+
+    it('at the limit, an account never opened shows no pill; an open one and every row with its own reason keep theirs', () => {
+        const inReview = e('setting_up', { inReview: true })
+        const pills = (over: Partial<AccountsDrawerInput>) =>
+            Object.fromEntries(model(over).mine.map((row) => [row.currency, rowPill(row)]))
+        const atLimit = holding('ACH_US', 'SEPA_EU')
+        expect(pills(atLimit)).toEqual({
+            USD: 'available',
+            EUR: 'available',
+            GBP: null,
+            MXN: null,
+            COP: null,
+        })
+        expect(pills({ ...atLimit, report: report({ GBP: inReview, MXN: e('refused') }) })).toMatchObject({
+            GBP: 'under_review',
+            MXN: 'not_approved',
+        })
+        expect(pills({ ...atLimit, report: report({ GBP: ADDRESS }) })).toMatchObject({ GBP: 'action_needed' })
+        const closed = {
+            ...atLimit,
+            accounts: { ACH_US: active, SEPA_EU: { status: 'revoked' } as DepositAccountView },
+        }
+        expect(pills(closed)).toMatchObject({ EUR: 'closed' })
+        // below the limit the same account can be opened, so its pill is true
+        expect(pills(holding('ACH_US'))).toMatchObject({ GBP: 'available', MXN: 'available', COP: 'not_set_up' })
     })
 
     it('reads a limit the API does not send as two', () => {
@@ -284,6 +325,31 @@ describe('accountsDrawerModel (spec 5.1)', () => {
             ['not_set_up', undefined],
             ['not_set_up', undefined],
         ])
+    })
+
+    // a user who holds accounts can have the ID check open again (a restart, a retake)
+    it('at the limit, an open ID check changes nothing: an account never opened opens the limit drawer', () => {
+        const m = model({ ...holding('ACH_US', 'SEPA_EU'), locked: true })
+        expect(rest(m).map((row) => [row.currency, row.link, rowPill(row)])).toEqual([
+            ['GBP', 'ask-support', null],
+            ['MXN', 'ask-support', null],
+            ['COP', 'ask-support', null],
+        ])
+        expect(main(m).map((row) => [row.link, rowPill(row)])).toEqual([
+            ['details', 'available'],
+            ['details', 'available'],
+        ])
+    })
+
+    it('below the limit, an open ID check keeps each word and offers nothing', () => {
+        const m = model({ ...holding('ACH_US'), locked: true })
+        expect(m.mine.slice(1).map((row) => [row.currency, row.link, rowPill(row)])).toEqual([
+            ['EUR', undefined, 'available'],
+            ['GBP', undefined, 'available'],
+            ['MXN', undefined, 'available'],
+            ['COP', undefined, 'not_set_up'],
+        ])
+        expect(m.slotsLeft).toBeUndefined()
     })
 
     it('transfers: the residence local account, and the Pix key send outside Brazil', () => {

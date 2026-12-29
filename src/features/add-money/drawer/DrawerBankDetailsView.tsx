@@ -10,6 +10,7 @@ import { Callout } from '@/components/0_Bruddle/Callout'
 import { LinkButton } from '@/components/0_Bruddle/LinkButton'
 import Loading from '@/components/Global/Loading'
 import { useAuth } from '@/context/authContext'
+import { AccountClosingNotice } from '@/features/deposit-accounts/components/AccountClosingNotice'
 import { DepositAccountDetailsBody } from '@/features/deposit-accounts/components/DepositAccountDetailsBody'
 import { DEPOSIT_RAILS } from '@/features/deposit-accounts/rails'
 import type { DepositCorridor } from '@/features/deposit-accounts/types'
@@ -172,6 +173,7 @@ export function DrawerBankDetailsView({
                     {amountLine}
                 </p>
             )}
+            {account.closing && <AccountClosingNotice account={account} closing={account.closing} />}
             {/* which account, as the bank list names it: a caption, so the drawer keeps one heading */}
             <p className="text-body-s text-foreground-secondary" data-testid="card-add-money-bank-account">
                 {tAccounts('details.heading', {

@@ -1039,6 +1039,7 @@
             "amountAria": "Valor",
             "changeCurrencyAria": "Trocar moeda, {currency}",
             "usdSubline": "ACH: {achFee} · Wire de saída: {wireFee}",
+            "usdWireExtra": "Wire de saída: mais {fee}",
             "updatedAt": "Atualizado {time}",
             "providerFee": "Taxa do provedor",
             "flatFee": "Taxa fixa",
@@ -1090,6 +1091,7 @@
                 "crypto": "Saques cripto"
             },
             "rows": {
+                "usdAchOut": "USD · ACH (saída)",
                 "usdWireOut": "USD · Wire (saída)",
                 "brlPixBr": "BRL · Pix (residentes no Brasil)",
                 "cardIssuance": "Emissão, mensalidade e recarga",
@@ -1101,6 +1103,7 @@
             },
             "notes": {
                 "bankTransfers": "Wire em USD ({wireFee}) e Pix para residentes no Brasil ({pixFee}) são taxas do provedor.",
+                "usdFreeMonthly": "Saques em USD: sem taxa de {percent} nos primeiros {free} por mês.",
                 "cardVisa": "A Visa pode aplicar sua própria taxa de câmbio e tarifas de rede em pagamentos internacionais ou em outras moedas.",
                 "cryptoNetworks": "{networks} e mais. Outros tokens são convertidos à taxa de mercado."
             },
@@ -2835,6 +2838,9 @@
             "speedWireBody": "Em poucas horas, em um dia útil",
             "speedFree": "Grátis",
             "speedWireBelowMinimum": "O mínimo para wire é {amount}.",
+            "feeChanged": "A taxa agora é {fee}. Confira o valor e confirme de novo.",
+            "freeMonthly": "Sem taxa de {percent} nos seus primeiros {free} por mês. Restam {left}.",
+            "freeMonthlyUsed": "Você já usou os {free} grátis deste mês. A taxa é de {percent}.",
             "speedAccountCannotTake": "Esta conta não pode receber wire",
             "arrives": "Chega",
             "bankReceives": "O banco recebe",
@@ -5157,7 +5163,7 @@
         "bankAccountNotUsable": "Esta conta bancária não pode mais ser usada. Adicione-a novamente.",
         "bankPayoutAmountRefused": "O banco não pode receber este valor. Nenhum dinheiro foi movimentado. Tente outro valor.",
         "bankPayoutAccountRefused": "Estes dados bancários foram recusados. Nenhum dinheiro foi movimentado. Confira os dados e adicione a conta novamente, ou fale com o suporte.",
-        "bankPayoutRefused": "Esta transferência bancária foi recusada. Nenhum dinheiro saiu. Confira os dados ou fale com o suporte.",
+        "bankPayoutRefused": "Esta transferência bancária foi recusada. Nenhum dinheiro foi movimentado. Confira os dados ou fale com o suporte.",
         "belowMinBridgeAmount": "Este valor está abaixo do mínimo para esta rede. Tente um valor maior ou outra rede.",
         "cardRateLimited": "Muitas solicitações com o cartão. Aguarde um momento e tente novamente.",
         "linkTransactionHashFetch": "Não conseguimos carregar a transação deste link. Atualize a página e tente novamente.",
@@ -5450,7 +5456,9 @@
             "errorBody": "Suas contas estão bem. Verifique a conexão e tente de novo.",
             "errorRetry": "Tentar de novo",
             "badgeUnderReview": "Em análise",
-            "accountLimitNotice": "{left, plural, one {Você pode abrir mais # conta bancária, e depois não dá para mudar a moeda dela.} other {Você pode abrir # contas bancárias, e depois não dá para mudar a moeda delas.}}"
+            "accountLimitNotice": "{left, plural, one {Você pode abrir mais # conta bancária, e depois não dá para mudar a moeda dela.} other {Você pode abrir # contas bancárias, e depois não dá para mudar a moeda delas.}}",
+            "closesOn": "Fecha em {day}",
+            "switchRow": "Substitui a conta em {from}"
         },
         "claim": {
             "heading": "Receba pagamentos em {currency}",
@@ -5467,7 +5475,20 @@
             "faqSepaShared": "Uma conta em euros (SEPA) funciona em toda a zona do euro. O IBAN pode ser emitido em outro país da UE.",
             "whoCanPay": "Quem pode pagar",
             "termsAgreement": "Ao abrir a conta, você aceita os <terms>termos da conta em {currency}</terms>.",
-            "providerTerms": "Ao abrir a conta, você aceita os <terms>{termsName}</terms>."
+            "providerTerms": "Ao abrir a conta, você aceita os <terms>{termsName}</terms>.",
+            "closedUnused": "Esta conta foi fechada em {day} porque não recebeu dinheiro. Uma nova terá novos dados bancários.",
+            "swapTitle": "Trocar para {currency}",
+            "swapBody": "Ao trocar, a conta em {from} fecha. É grátis e só dá para fazer uma vez.",
+            "swapCloses": "O dinheiro enviado para os dados antigos em {from} volta para quem enviou.",
+            "closesIfUnused": "Fecha após cerca de cinco semanas sem pagamentos",
+            "swapClosed": "Sua conta em {from} foi fechada.",
+            "swapNoticeTitle": "Isto fecha a conta em {from} de vez",
+            "swapConfirmTitle": "Trocar para {currency}?",
+            "swapConfirmBody": "A conta em {from} fecha de vez. O dinheiro enviado para os dados bancários dela volta para quem enviou. Você só pode trocar uma vez.",
+            "swapKeep": "Manter a conta em {from}",
+            "swapTopUp": "Transferência única em {currency}",
+            "swapTopUpBody": "Adicione {currency} uma única vez. A conta em {from} continua aberta.",
+            "closesIfUnusedBody": "Avisamos 30 dias antes."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5489,7 +5510,13 @@
             "termsToggle": "Limites e tarifas",
             "residenceCta": "Atualizar residência",
             "qrPayCta": "Pagar um código QR",
-            "residenceChangeCta": "Alterar residência"
+            "residenceChangeCta": "Alterar residência",
+            "closingTitle": "A conta em {currency} fecha em {day}",
+            "closingBody": "Ela ainda não recebeu dinheiro. Qualquer pagamento que chegar antes desse dia mantém a conta aberta. Seu saldo do Peanut continua igual.",
+            "closingKeep": "Manter a conta",
+            "closingKeepError": "Não conseguimos manter a conta. Tente de novo.",
+            "closingKeptTitle": "Conta em {currency} mantida até {day}",
+            "closingKeptBody": "Ela fecha nesse dia se não receber dinheiro. Qualquer pagamento que chegar antes desse dia mantém a conta aberta de vez."
         },
         "share": {
             "copyCta": "Copiar todos os dados",
@@ -6026,7 +6053,7 @@
             "otherWays": "Outras formas de adicionar dinheiro",
             "limits": "Limites",
             "notNow": "Agora não",
-            "limitBody": "O limite padrão é de duas contas bancárias. No momento, não é possível abrir contas adicionais.",
+            "limitBody": "{limit, plural, one {Você pode ter # conta bancária.} other {Você pode ter # contas bancárias.}} No momento, não é possível abrir contas adicionais.",
             "providerAccounts": "Contas",
             "providerTransfers": "Transferências",
             "settingUp": "Nosso provedor está configurando isso.",
@@ -6051,7 +6078,9 @@
             "afterIdCheck": "Fica disponível depois da verificação de identidade.",
             "afterIdRefused": "Os documentos não foram aceitos, então não dá para configurar isso.",
             "sharedStepBody": "Uma única etapa libera estas contas.",
-            "bankReviewing": "Nosso provedor está analisando a solicitação. Algumas análises levam vários dias úteis, e a gente avisa quando terminar."
+            "bankReviewing": "Nosso provedor está analisando a solicitação. Algumas análises levam vários dias úteis, e a gente avisa quando terminar.",
+            "switchCta": "Trocar",
+            "limitBodySwitch": "{limit, plural, one {Você pode ter # conta bancária.} other {Você pode ter # contas bancárias.}} Enquanto ela não receber dinheiro, você pode trocar a moeda uma vez, grátis."
         },
         "actionSummary": {
             "answerQuestions": "Responder perguntas",

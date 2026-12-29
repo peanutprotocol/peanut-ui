@@ -22,7 +22,8 @@ interface DataRowProps {
     /** The whole row copies on tap, not only its icon. For a screen whose job is to copy these values. */
     copyOnRowTap?: boolean
     /** A copyable value the reader must see whole (a Pix key, a Pix transaction ID) wraps; the
-     *  receipt card otherwise cuts a copyable value to one line. */
+     *  receipt card otherwise cuts a copyable value to one line. With `wrapLabel` both sides wrap: the value
+     *  first, down to its widest part (a pill), then the label. */
     wrapValue?: boolean
     /** A sentence value (a card decline reason) sits under the label, full width and left-aligned, instead of a narrow right column. */
     stacked?: boolean
@@ -85,7 +86,12 @@ export const DataRow = ({
             }
             translate="no"
         >
-            <div className={twMerge('relative flex shrink-0 items-center', wrapLabel && 'min-w-0 flex-1 shrink')}>
+            <div
+                className={twMerge(
+                    'relative flex shrink-0 items-center',
+                    wrapLabel && (wrapValue ? 'min-w-0 shrink' : 'min-w-0 flex-1 shrink')
+                )}
+            >
                 <span className="ds-data-row-label text-body-s text-foreground-secondary">{label}</span>
                 {moreInfoText && (
                     <div className="relative z-20 flex items-center justify-center px-2 print:hidden">
@@ -101,7 +107,7 @@ export const DataRow = ({
                 <div
                     className={twMerge(
                         'ds-data-row-value flex min-w-0 items-center justify-end gap-2 text-right text-label-l text-foreground-primary',
-                        wrapLabel && 'shrink-0',
+                        wrapLabel && (wrapValue ? 'min-w-min flex-1' : 'shrink-0'),
                         stacked && 'w-full justify-start text-left'
                     )}
                 >

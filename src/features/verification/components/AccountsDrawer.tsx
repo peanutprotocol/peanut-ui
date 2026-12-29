@@ -14,10 +14,12 @@ import type { DepositCorridor } from '@/features/deposit-accounts/types'
 import { StatusPill } from '@/features/kyc-features/StatusPill'
 import type { MantecaLimitIncreaseGeo } from '@/services/manteca-limit-increase'
 import type { ProviderId } from '@/types/provider.types'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
+import { formatEffectiveDate } from '@/utils/format.utils'
 import { useState, type ReactNode } from 'react'
 import {
     accountsDrawerButtons,
+    rowPill,
     type AccountLink,
     type AccountRow,
     type AccountsDrawerButton,
@@ -75,6 +77,7 @@ export function AccountsDrawer({
     const tAction = useTranslations('verification.actionSummary')
     const tRoot = useTranslations()
     const tCommon = useTranslations('common')
+    const locale = useLocale()
     const [nested, setNested] = useState<'limit' | 'providers' | null>(null)
 
     const allRows = [...model.mine, ...model.transfers]
@@ -92,6 +95,7 @@ export function AccountsDrawer({
         switch (row.link) {
             case 'set-up':
             case 'hub':
+                if (row.swap) return t('switchCta')
                 return tRoot('depositAccounts.list.badgeSetUp')
             case 'step':
                 if (row.addressStep) return tRoot('kyc.supplement.proofOfAddressCta')
@@ -116,7 +120,7 @@ export function AccountsDrawer({
         const showsLink = link === 'set-up' || link === 'hub' || (link === 'step' && !hidesStep)
         return (
             <span className="flex flex-wrap items-center justify-end gap-2">
-                <StatusPill word={row.word} />
+                <StatusPill word={rowPill(row)} />
                 {showsLink && (
                     <LinkButton
                         data-testid={`verification-account-link-${row.currency}`}
@@ -130,9 +134,10 @@ export function AccountsDrawer({
     }
     // a held account that takes money: the whole row opens its bank details, as a held account does on the
     // limit drawer (ui#4358). A paused row opens the paused drawer the same way, and a row at the limit the "?".
+    // on every row a pill never shrinks, so on a narrow phone the link goes under it, then the name wraps
     const accountRow = (row: AccountRow) => {
         const { link } = row
-        const hidesStep = stepOnButton(row)
+        const day = formatEffectiveDate(row.closesAt, locale)
         const onRowTap =
             link === 'details' || link === 'paused'
                 ? () => onLink(link, row)
@@ -142,10 +147,14 @@ export function AccountsDrawer({
         return (
             <DataRow
                 key={row.corridor}
-                label={name(row.corridor, t('accountName', { currency: row.currency }))}
-                value={pillAndLink(row, hidesStep)}
-                // a pill with no link under it never shrinks: a long name wraps instead of running under it
-                wrapLabel={hidesStep || !linkLabel(row)}
+                label={name(
+                    row.corridor,
+                    t('accountName', { currency: row.currency }),
+                    day ? tRoot('depositAccounts.list.closesOn', { day }) : undefined
+                )}
+                value={pillAndLink(row, stepOnButton(row))}
+                wrapLabel
+                wrapValue
                 onClick={onRowTap}
                 trailing={onRowTap ? <Icon name="chevron-right" size={20} /> : undefined}
             />
@@ -258,6 +267,8 @@ export function AccountsDrawer({
                                     key={row.corridor}
                                     label={name(row.corridor, row.currency, t('depositAndWithdraw'))}
                                     value={pillAndLink(row)}
+                                    wrapLabel
+                                    wrapValue
                                 />
                             )),
                             model.arsPay && (
@@ -265,6 +276,8 @@ export function AccountsDrawer({
                                     key="ars-pay"
                                     label={name('BANK_TRANSFER_AR', 'ARS', t('arsPayNote'))}
                                     value={<StatusPill word={model.arsPay} />}
+                                    wrapLabel
+                                    wrapValue
                                 />
                             ),
                             model.pixSend && (
@@ -272,6 +285,8 @@ export function AccountsDrawer({
                                     key="pix-send"
                                     label={name('PIX_BR', t('pix'), tRoot('profile.unlockPayments.pixSendNote'))}
                                     value={<StatusPill word={model.pixSend} />}
+                                    wrapLabel
+                                    wrapValue
                                 />
                             ),
                         ])}
@@ -337,6 +352,8 @@ export function AccountsDrawer({
                     onClose={() => setNested(null)}
                     onContactSupport={onContactSupport}
                     holders={model.holders}
+                    limit={model.limit}
+                    canSwitch={model.mine.some((row) => row.swap)}
                 />
                 <ProvidersLimitsDrawer
                     open={nested === 'providers'}

@@ -480,11 +480,18 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         initial,
         wireBlock = null,
         wireFeeUsd = '20.00',
+        monthlyAllowance = null,
+        unpriced,
+        changedFee,
         onSelect = jest.fn(),
     }: {
         initial: Speed
         wireBlock?: 'belowMinimum' | 'accountCannotTake' | null
         wireFeeUsd?: string
+        monthlyAllowance?: { freeMonthlyUsd: string; freeRemainingUsd: string; percent: number } | null
+        /** no price yet: the read runs, or it failed */
+        unpriced?: 'loading' | 'failed'
+        changedFee?: string
         onSelect?: (speed: Speed) => void
     }) => {
         // the flow hook holds the speed in the URL; the harness holds it here
@@ -499,7 +506,8 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
                 fromSendFlow={false}
                 isLoading={false}
                 isSubmitReady
-                error={{ showError: false, errorMessage: '' }}
+                error={{ showError: !!changedFee, errorMessage: changedFee ?? '' }}
+                isFeeChange={!!changedFee}
                 balanceErrorMessage={null}
                 referenceSpec={bankReferenceSpecForRail(selected)}
                 payoutNoteKey={payoutNoteForRail(selected)}
@@ -511,18 +519,22 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
                 providerId="bridge-us"
                 {...noAddMoney}
                 usdSpeed={{
-                    options: [
-                        { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', block: null },
-                        { speed: 'ach_same_day', feeUsd: '0.00', minimumUsd: '1.00', block: null },
-                        { speed: 'wire', feeUsd: wireFeeUsd, minimumUsd: '21.00', block: wireBlock },
-                    ],
+                    options: unpriced
+                        ? []
+                        : [
+                              { speed: 'ach', feeUsd: '0.00', minimumUsd: '1.00', block: null },
+                              { speed: 'ach_same_day', feeUsd: '0.00', minimumUsd: '1.00', block: null },
+                              { speed: 'wire', feeUsd: wireFeeUsd, minimumUsd: '21.00', block: wireBlock },
+                          ],
                     selected,
                     onSelect: (speed) => {
                         onSelect(speed)
                         setSelected(speed)
                     },
-                    feeUsd,
-                    receivedUsd: selected === 'wire' ? '30.00' : '50.00',
+                    feeUsd: unpriced ? null : feeUsd,
+                    receivedUsd: unpriced ? null : selected === 'wire' ? '30.00' : '50.00',
+                    isFeeLoading: unpriced === 'loading',
+                    monthlyAllowance,
                 }}
             />
         )
@@ -544,6 +556,39 @@ describe('WithdrawBankReviewView — USD speed and the wire fee (TASK-23054)', (
         expect(screen.queryByText('SPEED')).toBeNull()
         expect(tab(/^ACH \(free\)$/)).toHaveAttribute('aria-selected', 'true')
         expect(tab(/^Wire \(\$20\)$/)).toHaveAttribute('aria-selected', 'false')
+    })
+
+    it('says how much of the free month is left while the payout fee is on, and nothing while it is off', () => {
+        const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '40.00', percent: 0.5 }
+        const { unmount } = renderWithIntl(<UsdHarness initial="ach" monthlyAllowance={allowance} />)
+        expect(screen.getByText('No 0.5% fee on your first $1,000 a month. $40 left.')).toBeInTheDocument()
+        unmount()
+
+        renderWithIntl(<UsdHarness initial="ach" />)
+        expect(screen.queryByText(/on your first/)).toBeNull()
+    })
+
+    it('says plainly when the free month is used up', () => {
+        const allowance = { freeMonthlyUsd: '1000.00', freeRemainingUsd: '0.00', percent: 0.5 }
+        renderWithIntl(<UsdHarness initial="ach" monthlyAllowance={allowance} />)
+        expect(screen.getByText("You have used this month's free $1,000. The fee is 0.5%.")).toBeInTheDocument()
+    })
+
+    it.each(['loading', 'failed'] as const)(
+        'never calls the withdrawal free while its fee is unknown: %s',
+        (unpriced) => {
+            renderWithIntl(<UsdHarness initial="ach" unpriced={unpriced} />)
+            expect(row('Fee')).not.toHaveTextContent('Free')
+            expect(row('Bank receives')).not.toHaveTextContent('$')
+            expect(screen.queryByRole('heading', { name: 'Send by' })).toBeNull()
+        }
+    )
+
+    it('a changed fee is confirmed with Withdraw, not Retry', () => {
+        renderWithIntl(<UsdHarness initial="ach" changedFee="The fee is now $0.50." />)
+        expect(screen.getByText('The fee is now $0.50.')).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: 'Withdraw' })).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
     })
 
     it('reads the wire fee in the tab label from the backend option, never a fixed number', () => {

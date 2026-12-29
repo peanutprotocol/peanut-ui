@@ -98,11 +98,19 @@ type StoredHistory = Omit<HistoryResponse, 'entries'> & {
 // Home's first frame reads only the wallet row (its address) of the accounts, and nothing of the
 // contacts. The bank accounts hold full account and routing numbers, so they stay in memory only.
 const walletRowOnly = (accounts: Account[]) => accounts.filter((account) => account.type === AccountType.PEANUT_WALLET)
+// No screen reads the raw ID check records or the sign-up location, and only support chat reads the
+// other accounts on the same email, after the live read.
 const profileForDevice = (profile: IUserProfile) => ({
     ...profile,
     accounts: walletRowOnly(profile.accounts),
     contacts: undefined,
-    user: { ...profile.user, accounts: profile.user.accounts && walletRowOnly(profile.user.accounts) },
+    supportLinkedAccounts: undefined,
+    geo: undefined,
+    user: {
+        ...profile.user,
+        accounts: profile.user.accounts && walletRowOnly(profile.user.accounts),
+        kycVerifications: undefined,
+    },
 })
 
 type HistoryEntry = HistoryResponse['entries'][number]

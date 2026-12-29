@@ -1039,6 +1039,7 @@
             "amountAria": "Amount",
             "changeCurrencyAria": "Change currency, {currency}",
             "usdSubline": "ACH: {achFee} · Outgoing wire: {wireFee}",
+            "usdWireExtra": "Outgoing wire: {fee} more",
             "updatedAt": "Updated {time}",
             "providerFee": "Provider fee",
             "flatFee": "Flat fee",
@@ -1090,6 +1091,7 @@
                 "crypto": "Crypto withdrawals"
             },
             "rows": {
+                "usdAchOut": "USD · ACH (out)",
                 "usdWireOut": "USD · Wire (out)",
                 "brlPixBr": "BRL · Pix (Brazil residents)",
                 "cardIssuance": "Issuance, monthly fee and adding money",
@@ -1101,6 +1103,7 @@
             },
             "notes": {
                 "bankTransfers": "USD wire ({wireFee}) and Pix for residents of Brazil ({pixFee}) are provider fees.",
+                "usdFreeMonthly": "USD withdrawals: no {percent} fee on the first {free} a month.",
                 "cardVisa": "Visa may apply its own exchange rate and network fees on cross-currency or international payments.",
                 "cryptoNetworks": "{networks} and more. Other tokens convert at market rate."
             },
@@ -2835,6 +2838,9 @@
             "speedWireBody": "Within hours on a business day",
             "speedFree": "Free",
             "speedWireBelowMinimum": "Wire needs at least {amount}.",
+            "feeChanged": "The fee is now {fee}. Check the amount and confirm again.",
+            "freeMonthly": "No {percent} fee on your first {free} a month. {left} left.",
+            "freeMonthlyUsed": "You have used this month's free {free}. The fee is {percent}.",
             "speedAccountCannotTake": "This account cannot receive a wire",
             "arrives": "Arrives",
             "bankReceives": "Bank receives",
@@ -5450,7 +5456,9 @@
             "errorBody": "Your accounts are fine. Check the connection and try again.",
             "errorRetry": "Try again",
             "badgeUnderReview": "Under review",
-            "accountLimitNotice": "{left, plural, one {You can open # more bank account, and you can’t change its currency later.} other {You can open # bank accounts, and you can’t change their currencies later.}}"
+            "accountLimitNotice": "{left, plural, one {You can open # more bank account, and you can’t change its currency later.} other {You can open # bank accounts, and you can’t change their currencies later.}}",
+            "closesOn": "Closes {day}",
+            "switchRow": "Replaces the {from} account"
         },
         "claim": {
             "heading": "Get paid in {currency}",
@@ -5467,7 +5475,20 @@
             "faqSepaShared": "A Euro (SEPA) account works across the Eurozone. The IBAN may be issued in another EU country.",
             "whoCanPay": "Who can pay",
             "termsAgreement": "By opening, you agree to the <terms>{currency} account terms</terms>.",
-            "providerTerms": "By opening, you agree to the <terms>{termsName}</terms>."
+            "providerTerms": "By opening, you agree to the <terms>{termsName}</terms>.",
+            "closedUnused": "This account closed on {day} because no money arrived. A new one comes with new bank details.",
+            "swapTitle": "Switch to {currency}",
+            "swapBody": "Switching closes the {from} account. It is free, and possible only once.",
+            "swapCloses": "Money sent to the old {from} details goes back to the sender.",
+            "closesIfUnused": "Closes after about five weeks without a payment",
+            "swapClosed": "Your {from} account is closed.",
+            "swapNoticeTitle": "This closes the {from} account for good",
+            "swapConfirmTitle": "Switch to {currency}?",
+            "swapConfirmBody": "The {from} account closes for good. Money sent to its bank details goes back to the sender. You can switch only once.",
+            "swapKeep": "Keep {from} account",
+            "swapTopUp": "One-time {currency} transfer",
+            "swapTopUpBody": "Add {currency} once. The {from} account stays open.",
+            "closesIfUnusedBody": "We tell you 30 days before."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5489,7 +5510,13 @@
             "termsToggle": "Limits and fees",
             "residenceCta": "Update residence",
             "qrPayCta": "Pay a QR code",
-            "residenceChangeCta": "Change residence"
+            "residenceChangeCta": "Change residence",
+            "closingTitle": "{currency} account closes {day}",
+            "closingBody": "No money has arrived yet. Any payment that arrives before that day keeps it open. Your Peanut balance stays as it is.",
+            "closingKeep": "Keep account",
+            "closingKeepError": "We couldn’t keep the account. Try again.",
+            "closingKeptTitle": "{currency} account kept until {day}",
+            "closingKeptBody": "It closes then if no money arrives. Any payment that arrives before that day keeps it open for good."
         },
         "share": {
             "copyCta": "Copy all details",
@@ -6026,7 +6053,7 @@
             "otherWays": "Other ways to add money",
             "limits": "Limits",
             "notNow": "Not now",
-            "limitBody": "The default limit is two bank accounts. We’ve paused opening extra accounts for now.",
+            "limitBody": "{limit, plural, one {You can have # bank account.} other {You can have # bank accounts.}} We’ve paused opening extra accounts for now.",
             "providerAccounts": "Accounts",
             "providerTransfers": "Transfers",
             "settingUp": "Our provider is setting this up.",
@@ -6051,7 +6078,9 @@
             "afterIdCheck": "This opens after the ID check.",
             "afterIdRefused": "The documents were not accepted, so this cannot be set up.",
             "sharedStepBody": "One step unlocks these accounts.",
-            "bankReviewing": "Our provider is reviewing the request. Some reviews take several business days, and we’ll let you know when it’s done."
+            "bankReviewing": "Our provider is reviewing the request. Some reviews take several business days, and we’ll let you know when it’s done.",
+            "switchCta": "Switch",
+            "limitBodySwitch": "{limit, plural, one {You can have # bank account.} other {You can have # bank accounts.}} While no money has arrived in it, you can switch it to another currency once, for free."
         },
         "actionSummary": {
             "answerQuestions": "Answer questions",

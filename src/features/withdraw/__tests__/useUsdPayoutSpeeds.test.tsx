@@ -1,5 +1,5 @@
 import React from 'react'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 const mockGetFees = jest.fn()
@@ -8,7 +8,7 @@ const mockServerFetch = jest.fn()
 jest.mock('@/utils/api-fetch', () => ({ serverFetch: (...args: unknown[]) => mockServerFetch(...args) }))
 jest.mock('@/utils/sentry-lazy', () => ({ captureMessage: jest.fn() }))
 jest.mock('@/app/actions/offramp', () => ({
-    getUsdPayoutRailFees: () => mockGetFees(),
+    getUsdPayoutRailFees: (amountUsd?: string) => mockGetFees(amountUsd),
     getExternalAccountPaymentRails: (customerId: string, accountId: string) => mockGetRails(customerId, accountId),
 }))
 
@@ -24,8 +24,9 @@ const FEES = {
     ],
 }
 
-const render = (props: Partial<Parameters<typeof useUsdPayoutSpeeds>[0]> = {}) => {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+const render = (props: Partial<Parameters<typeof useUsdPayoutSpeeds>[0]> = {}, client = newClient()) => {
     return renderHook(
         () =>
             useUsdPayoutSpeeds({
@@ -90,13 +91,111 @@ describe('useUsdPayoutSpeeds', () => {
 
         await waitFor(() => expect(view.result.current.isReady).toBe(true), { timeout: 4000 })
         expect(view.result.current.options.map((option) => option.speed)).toEqual(['ach'])
-        expect(mockServerFetch).toHaveBeenCalledWith('/bridge/offramp/rail-fees', { method: 'GET' })
+        expect(mockServerFetch).toHaveBeenCalledWith('/bridge/offramp/rail-fees?amountUsd=100', { method: 'GET' })
+    })
+
+    it('asks for the price of the exact amount that create sends', async () => {
+        const view = render({ amountUsd: Number('50.10') })
+        await waitFor(() => expect(view.result.current.isReady).toBe(true))
+        expect(mockGetFees).toHaveBeenCalledWith('50.1')
+    })
+
+    it('shows the fee the backend answered with, and reads the other speeds again', async () => {
+        const view = render()
+        await waitFor(() => expect(view.result.current.isReady).toBe(true))
+        // the re-read is still on its way: the fresh fee must already show
+        mockGetFees.mockReturnValue(new Promise(() => {}))
+
+        act(() => view.result.current.applyFreshFee('ach', { feeUsd: '1.50', bankReceivesUsd: '98.50' }))
+
+        await waitFor(() =>
+            expect(view.result.current.options[0]).toMatchObject({ feeUsd: '1.50', bankReceivesUsd: '98.50' })
+        )
+        // same-day costs what ACH costs; the wire keeps its price until the re-read
+        expect(view.result.current.options.map(({ speed, feeUsd }) => [speed, feeUsd])).toEqual([
+            ['ach', '1.50'],
+            ['ach_same_day', '1.50'],
+            ['wire', '20.00'],
+        ])
+        expect(view.result.current.isReady).toBe(true)
+        expect(mockGetFees).toHaveBeenCalledTimes(2)
+    })
+
+    it('says nothing about the free month after a refusal, also when the re-read fails', async () => {
+        const schedule = {
+            active: true,
+            effectiveFrom: null,
+            bps: 50,
+            flatUsd: '0.00',
+            freeMonthlyUsd: '1000.00',
+            freeRemainingUsd: '100.00',
+        }
+        mockGetFees.mockResolvedValue({ data: { ...FEES, schedule } })
+        const view = render()
+        await waitFor(() => expect(view.result.current.monthlyAllowance?.freeRemainingUsd).toBe('100.00'))
+        mockGetFees.mockResolvedValue({ error: 'down' })
+
+        act(() => view.result.current.applyFreshFee('ach', { feeUsd: '0.50', bankReceivesUsd: '99.50' }))
+
+        await waitFor(() => expect(view.result.current.monthlyAllowance).toBeNull())
+        await waitFor(() => expect(mockGetFees).toHaveBeenCalledTimes(2), { timeout: 4000 })
+        await waitFor(() => expect(view.result.current.options[0]).toMatchObject({ feeUsd: '0.50' }))
+        expect(view.result.current.monthlyAllowance).toBeNull()
+    })
+
+    it('after a failed fee read, the fee the backend answered with still shows', async () => {
+        mockGetFees.mockResolvedValue({ error: 'down' })
+        const view = render()
+        await waitFor(() => expect(view.result.current.isReady).toBe(true), { timeout: 4000 })
+
+        act(() => view.result.current.applyFreshFee('ach', { feeUsd: '1.50', bankReceivesUsd: '98.50' }))
+
+        await waitFor(() => expect(view.result.current.options[0]).toMatchObject({ feeUsd: '1.50' }))
+    })
+
+    it('says how much of the free month is left only while the fee is on', async () => {
+        const schedule = {
+            active: true,
+            effectiveFrom: '2027-02-01T00:00:00.000Z',
+            bps: 50,
+            flatUsd: '0.00',
+            freeMonthlyUsd: '1000.00',
+            freeRemainingUsd: '40.00',
+        }
+        mockGetFees.mockResolvedValue({ data: { ...FEES, schedule } })
+        const on = render()
+        await waitFor(() =>
+            expect(on.result.current.monthlyAllowance).toEqual({
+                freeMonthlyUsd: '1000.00',
+                freeRemainingUsd: '40.00',
+                percent: 0.5,
+            })
+        )
+
+        mockGetFees.mockResolvedValue({ data: { ...FEES, schedule: { ...schedule, active: false } } })
+        const off = render()
+        await waitFor(() => expect(off.result.current.isReady).toBe(true))
+        expect(off.result.current.monthlyAllowance).toBeNull()
+    })
+
+    it('reads the fee again for the next withdrawal: the last one used part of the free month', async () => {
+        const client = newClient()
+        const first = render({}, client)
+        await waitFor(() => expect(first.result.current.isReady).toBe(true))
+        first.unmount()
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        mockGetFees.mockClear()
+
+        const second = render({}, client)
+        expect(second.result.current.isReady).toBe(false)
+        await waitFor(() => expect(second.result.current.isReady).toBe(true))
+        expect(mockGetFees).toHaveBeenCalledTimes(1)
     })
 
     it('reads nothing for a non-USD account', () => {
         const view = render({ enabled: false })
 
-        expect(view.result.current).toEqual({ options: [], isReady: true })
+        expect(view.result.current).toMatchObject({ options: [], isReady: true })
         expect(mockGetFees).not.toHaveBeenCalled()
         expect(mockGetRails).not.toHaveBeenCalled()
     })
