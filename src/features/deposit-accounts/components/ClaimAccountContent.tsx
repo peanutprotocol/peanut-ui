@@ -89,6 +89,8 @@ export function ClaimAccountContent({
     const locale = useLocale()
     // the user's one account, never used, which this one replaces
     const swapFrom = terms?.swapFrom
+    // we closed their last account here, and the API asks our provider for that one before it opens a new one
+    const reopens = !swapFrom && !!terms?.reopens
     const [confirmsSwap, setConfirmsSwap] = useState(false)
     const bridgeProviderId = useBridgeProviderId()
     // only bridge corridors are claimable, but the rail says so rather than this screen assuming it
@@ -123,13 +125,15 @@ export function ClaimAccountContent({
             <div className="flex flex-col gap-6">
                 <TitleBlock
                     size="s"
-                    title={t(swapFrom ? 'claim.swapTitle' : 'claim.heading', { currency: rail.currency })}
+                    title={t(swapFrom ? 'claim.swapTitle' : reopens ? 'claim.reopenTitle' : 'claim.heading', {
+                        currency: rail.currency,
+                    })}
                     description={
                         // we closed the last account here because no money arrived: say so before offering a new one
                         swapFrom
                             ? t('claim.swapBody', { from: swapFrom.currency })
                             : terms?.closedUnusedAt
-                              ? t('claim.closedUnused', {
+                              ? t(reopens ? 'claim.closedUnusedReopen' : 'claim.closedUnused', {
                                     day: formatEffectiveDate(terms.closedUnusedAt, locale) ?? '',
                                 })
                               : t(payersSubheadingKey(terms?.rules))
@@ -269,7 +273,9 @@ export function ClaimAccountContent({
                             data-testid="claim-account"
                             onClick={() => (swapFrom ? setConfirmsSwap(true) : onClaim())}
                         >
-                            {t(swapFrom ? 'claim.swapTitle' : 'claim.cta', { currency: rail.currency })}
+                            {t(swapFrom ? 'claim.swapTitle' : reopens ? 'claim.reopenTitle' : 'claim.cta', {
+                                currency: rail.currency,
+                            })}
                         </Button>
                         {swapFrom && onTopUp && (
                             <div className="flex flex-col gap-2">

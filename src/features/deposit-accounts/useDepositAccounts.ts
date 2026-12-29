@@ -5,7 +5,12 @@ import { useAuth } from '@/context/authContext'
 import { useCapabilities } from '@/hooks/useCapabilities'
 import { useSubmissionWindow } from '@/hooks/useSubmissionWindow'
 import { API_ERROR_CODES, apiErrorStatus, wireErrorCode } from '@/services/api-error'
-import { claimDepositAccount, DepositClaimReverificationError, fetchDepositAccounts } from '@/services/deposit-accounts'
+import {
+    claimDepositAccount,
+    DepositClaimReverificationError,
+    fetchDepositAccounts,
+    type DepositAccountsSnapshot,
+} from '@/services/deposit-accounts'
 import { currentReverificationDestination, featureReverificationPath } from '@/utils/kyc-reverification'
 import type { NextAction } from '@/types/capabilities'
 import type { GateState } from '@/utils/capability-gate'
@@ -435,7 +440,7 @@ export function useDepositAccounts({
         isLoading: enabled && (!userId || query.isLoading || capabilitiesLoading),
         isError: query.isError,
         claimingCorridor,
-        claimError: withClosedSwap(claimError, query.data?.accounts),
+        claimError: withClosedSwap(claimError, query.data),
         clearClaimError,
         claim: doClaim,
         refetch: () => {
@@ -448,13 +453,18 @@ export function useDepositAccounts({
     }
 }
 
-/** A failed swap can have closed the old account already. The list read after the failure says so. */
+/**
+ * A failed swap can have closed the old account already. The read after the failure says so: the account is not
+ * listed any more, and nothing unlisted takes a slot. While the close has no answer yet, the API hides the
+ * account and still counts it, so it may be open.
+ */
 function withClosedSwap(
     error: DepositClaimError | undefined,
-    accounts: DepositAccount[] | undefined
+    read: DepositAccountsSnapshot | undefined
 ): DepositClaimError | undefined {
     const { swapFrom } = error ?? {}
-    if (!error || !swapFrom || !accounts || accounts.some((account) => account.id === swapFrom.id)) return error
+    if (!error || !swapFrom || !read || read.accounts.some((account) => account.id === swapFrom.id)) return error
+    if (read.accountsHeld !== read.accounts.filter(holdsSlot).length) return error
     return { ...error, closedCurrency: swapFrom.currency }
 }
 

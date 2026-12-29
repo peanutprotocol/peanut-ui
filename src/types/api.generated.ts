@@ -18524,6 +18524,8 @@ export interface paths {
                                 /** @enum {boolean} */
                                 preview?: true;
                                 railId: string;
+                                /** @enum {boolean} */
+                                reopens?: true;
                                 requirements?: {
                                     issues: string[];
                                     missing: string[];
@@ -18604,6 +18606,7 @@ export interface paths {
                                     sender: "anyone" | "business-only" | "own-name-only" | "unknown";
                                 };
                                 railId: string;
+                                reopened?: "same-details" | "new-details";
                                 rules?: {
                                     feePercent?: string;
                                     max?: {
@@ -18697,6 +18700,12 @@ export interface paths {
                     content: {
                         "application/json": {
                             depositAccount?: {
+                                closing?: {
+                                    canKeep: boolean;
+                                    /** Format: date-time */
+                                    closesAt: string;
+                                    kept: boolean;
+                                };
                                 country: string;
                                 currency: string;
                                 id: string;
@@ -18723,6 +18732,7 @@ export interface paths {
                                     sender: "anyone" | "business-only" | "own-name-only" | "unknown";
                                 };
                                 railId: string;
+                                reopened?: "same-details" | "new-details";
                                 rules?: {
                                     feePercent?: string;
                                     max?: {

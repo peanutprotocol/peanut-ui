@@ -5442,7 +5442,10 @@
             "copReferenceDetails": "Find the Bre-B key and reference.",
             "copReference": "In your banking app, use the key and include the reference every time.",
             "copyIban": "Copy IBAN",
-            "cta": "See bank details"
+            "cta": "See bank details",
+            "reopened": "{currency} account reopened",
+            "sameDetails": "The bank details are the same as before.",
+            "newDetails": "The bank details have changed. Send the new ones to anyone who pays you."
         },
         "title": "Bank details",
         "list": {
@@ -5509,7 +5512,9 @@
             "swapKeep": "Keep {from} account",
             "swapTopUp": "One-time {currency} transfer",
             "swapTopUpBody": "Add {currency} once. The {from} account stays open.",
-            "closesIfUnusedBody": "We tell you 30 days before."
+            "closesIfUnusedBody": "We tell you 30 days before.",
+            "reopenTitle": "Reopen {currency} account",
+            "closedUnusedReopen": "This account closed on {day} because no money arrived. You can reopen it."
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5537,7 +5542,9 @@
             "closingKeep": "Keep account",
             "closingKeepError": "We couldn’t keep the account. Try again.",
             "closingKeptTitle": "{currency} account kept until {day}",
-            "closingKeptBody": "It closes then if no money arrives. Any payment that arrives before that day keeps it open for good."
+            "closingKeptBody": "It closes then if no money arrives. Any payment that arrives before that day keeps it open for good.",
+            "newDetailsTitle": "These bank details are new",
+            "newDetailsBody": "Send them to anyone who pays you."
         },
         "share": {
             "copyCta": "Copy all details",

@@ -5442,7 +5442,10 @@
             "copReferenceDetails": "找到 Bre-B 密钥和参考号。",
             "copReference": "在银行应用中使用密钥，每次付款都需填写参考号。",
             "copyIban": "复制 IBAN",
-            "cta": "查看银行账户信息"
+            "cta": "查看银行账户信息",
+            "reopened": "{currency} 账户已重新开通",
+            "sameDetails": "银行详情与之前相同。",
+            "newDetails": "银行详情已变更。请把新的详情发给向你付款的人。"
         },
         "title": "银行账户信息",
         "list": {
@@ -5509,7 +5512,9 @@
             "swapKeep": "保留 {from} 账户",
             "swapTopUp": "一次性 {currency} 转账",
             "swapTopUpBody": "仅添加一次 {currency}，{from} 账户保持开通。",
-            "closesIfUnusedBody": "我们会提前 30 天通知你。"
+            "closesIfUnusedBody": "我们会提前 30 天通知你。",
+            "reopenTitle": "重新开通 {currency} 账户",
+            "closedUnusedReopen": "该账户因未收到款项，已于{day}关闭。你可以重新开通。"
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5537,7 +5542,9 @@
             "closingKeep": "保留账户",
             "closingKeepError": "无法保留该账户，请重试。",
             "closingKeptTitle": "{currency} 账户已保留至{day}",
-            "closingKeptBody": "如果届时仍未收到款项，账户会关闭。在此日期之前收到任意款项，账户就会一直保留。"
+            "closingKeptBody": "如果届时仍未收到款项，账户会关闭。在此日期之前收到任意款项，账户就会一直保留。",
+            "newDetailsTitle": "银行详情已更新",
+            "newDetailsBody": "请发给向你付款的人。"
         },
         "share": {
             "copyCta": "复制全部信息",

@@ -403,3 +403,17 @@ describe('the details heading names the rails the account takes', () => {
         expect(screen.getByText(`USD · ${messages.depositAccounts.corridors.ACH_US.railName}`)).toBeInTheDocument()
     })
 })
+
+it('says that the bank details are new only when a reopening changed them', () => {
+    const title = messages.depositAccounts.details.newDetailsTitle
+    const active: DepositAccountView = {
+        ...provisioning,
+        status: 'active',
+        instructions: { accountHolderName: 'Ana Pérez', accountNumber: '900123', paymentRails: ['ach_push'] },
+    }
+    const { unmount } = details({ ...active, reopened: 'same-details' })
+    expect(screen.queryByText(title)).toBeNull()
+    unmount()
+    details({ ...active, reopened: 'new-details' })
+    expect(screen.getByText(title)).toBeInTheDocument()
+})
