@@ -1,4 +1,6 @@
 import { RESIDENCE_STICKERS, RESIDENCE_STICKER_DIR } from '@/components/Setup/components/residence-stickers.consts'
+import { addressCountryAlpha3 } from '@/components/AddWithdraw/bank-corridors'
+import { getFlagUrl } from '@/constants/countryCurrencyMapping'
 import type { WrappedFacts } from './facts'
 
 export const roles = ['late', 'planner', 'podcast', 'snacks', 'ghost', 'optimist'] as const
@@ -70,6 +72,11 @@ export function stamp(country: string) {
     const file = RESIDENCE_STICKERS[country]?.[0]
     return file ? RESIDENCE_STICKER_DIR + '/' + file : null
 }
+// For the country grids only: a flag is not a sticker to collect. Card payments can
+// carry a private code with no flag file, and a missing image breaks the saved poster.
+export function countryArt(country: string) {
+    return stamp(country) ?? (addressCountryAlpha3(country) ? getFlagUrl(country) : null)
+}
 export const wishes = ['trips', 'tacos', 'coffee'] as const
 export type Wish = (typeof wishes)[number]
 export type WishDesign = { wish?: Wish; face: string; souvenir: string }
@@ -89,9 +96,6 @@ export type Scene =
     | 'count'
     | 'months'
     | 'stamps'
-    | 'receipt'
-    | 'printing'
-    | 'scale'
     | 'transfers'
     | 'role'
     | 'album'
@@ -117,9 +121,10 @@ export function story(f: WrappedFacts, role?: Role): Scene[] {
     if ((f.repeatVisits ?? 0) >= 6 && primary !== 'regular') scenes.push('regular')
     if (f.qr >= 3 && primary !== 'qr') scenes.push('qr')
     if (f.cards >= 3 && primary !== 'tap' && primary !== 'switch') scenes.push('tap')
-    if (f.total > 1) scenes.push('count')
+    // The banana receipt counts the moves itself.
+    if (f.total > 1 && f.total < 18) scenes.push('count')
     if (f.months.filter(Boolean).length >= 2) scenes.push('months')
-    if (f.total >= 18) scenes.push('receipt', 'printing', 'scale', 'banana')
+    if (f.total >= 18) scenes.push('banana')
     if (f.invited && primary !== 'guest') scenes.push('thanks')
     if (f.joins && primary !== 'relay' && primary !== 'host') scenes.push(f.invited ? 'relay' : 'host')
     if (f.sent && f.received) scenes.push('transfers')
@@ -187,10 +192,10 @@ export function duration(scene: Scene) {
         case 'album':
             return 0
         case 'currencies':
-        case 'printing':
             return 3600
-        case 'scale':
-            return 5100
+        // Counted from the moment the receipt is printed.
+        case 'banana':
+            return 5000
         case 'weeks':
         case 'stamps':
             return 9600

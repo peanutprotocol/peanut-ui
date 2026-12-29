@@ -4,12 +4,12 @@ import { RESIDENCE_STICKERS, RESIDENCE_STICKER_DIR, residenceStickerSrc } from '
 
 const PUBLIC_DIR = path.join(process.cwd(), 'public')
 const COUNTRIES =
-    'AR BR US ES PY MX PT DE CO PH FR NG PE ID IT AO UY CL BO VE CN HK TW JP SG MY GB BD PL CA IN AU RO TH NL AT DZ EG LT CH KE PK TR MO VN HN AE UA RU EC'.split(
+    'AR BR US ES PY MX PT DE CO PH FR NG PE ID IT AO UY CL BO VE CN HK TW JP SG MY GB BD PL CA IN AU RO TH NL AT DZ EG LT CH KE PK TR MO VN HN AE UA RU EC PA KZ CR CZ GR MK'.split(
         ' '
     )
 
 describe('residence stickers', () => {
-    it('covers the 50 approved residence countries', () => {
+    it('covers the 56 approved residence countries', () => {
         expect(Object.keys(RESIDENCE_STICKERS).sort()).toEqual([...COUNTRIES].sort())
     })
 

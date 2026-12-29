@@ -7,6 +7,17 @@ it('resumes the same scene after returning from a private preview', () => {
     expect(transition(preview, { type: 'close' })).toEqual(story)
     expect(transition(transition(preview, { type: 'pause' }), { type: 'close' }).playing).toBe(false)
 })
+it('holds the receipt with the story and prints it again on the next visit', () => {
+    const receipt = transition(initial, { type: 'go', scene: 'banana', play: false })
+    expect(receipt.print).toBe('running')
+    const held = transition(receipt, { type: 'pause' })
+    expect(held.print).toBe('held')
+    expect(transition(held, { type: 'play' })).toMatchObject({ print: 'running', playing: true })
+    const done = transition(held, { type: 'printed' })
+    expect(transition(done, { type: 'pause' }).print).toBe('done')
+    expect(transition(done, { type: 'play' }).print).toBe('done')
+    expect(transition(done, { type: 'go', scene: 'banana' }).print).toBe('running')
+})
 it('drops a drag when leaving Toss and clears the award on replay', () => {
     const game = transition(initial, { type: 'go', scene: 'toss' })
     const held = transition(game, { type: 'hold', value: true })

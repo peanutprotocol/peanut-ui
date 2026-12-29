@@ -5002,7 +5002,7 @@ export const FIXTURES: Record<string, Fixture> = {
     },
     'wrapped-pesos': {
         route: '/home/wrapped',
-        about: 'Wrapped 2026. A regular with 22 weeks of QR payments in pesos and card payments in dollars.',
+        about: 'Wrapped 2026. A regular with 42 weeks of QR payments in pesos and card payments in dollars.',
         responses: {
             'GET /users/me': {
                 invitesSent: ['ana', 'dani', 'luz'].map((name) => ({ inviteeId: name, inviteeUsername: name })),
@@ -5011,16 +5011,16 @@ export const FIXTURES: Record<string, Fixture> = {
             },
             'GET /users/history': {
                 entries: [
-                    ...Array.from({ length: 22 }, (_, i) => [
-                        {
+                    ...Array.from({ length: 42 }, (_, i) => [
+                        ...[21, 23].map((day) => ({
                             ...PUBLIC_RECEIPT_QR_PAY_ENTRY,
-                            uuid: `wrapped-qr-${i}`,
-                            timestamp: new Date(Date.UTC(2026, 9, 28 - 7 * i)),
-                        },
+                            uuid: `wrapped-qr-${i}-${day}`,
+                            timestamp: new Date(Date.UTC(2026, 11, day - 7 * i)),
+                        })),
                         {
                             ...CARD_SPEND_ENTRY,
                             uuid: `wrapped-card-${i}`,
-                            timestamp: new Date(Date.UTC(2026, 9, 27 - 7 * i)),
+                            timestamp: new Date(Date.UTC(2026, 11, 22 - 7 * i)),
                             extraData: {
                                 ...CARD_SPEND_ENTRY.extraData,
                                 merchantCountry: 'US',
