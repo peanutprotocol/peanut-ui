@@ -243,7 +243,7 @@ export function KycGateCheckout({
     // The API knows of money on its way before the charge does: a transfer Rhino has seen, or a top-up not booked yet.
     const gateProcessing =
         gate.paymentStatus === 'PROCESSING' &&
-        (progress.status === 'PENDING' || (progress.isShortSettled && progress.settledUsd <= (gate.paidUsd ?? 0)))
+        (progress.status !== 'COMPLETED' || (progress.isShortSettled && progress.settledUsd <= (gate.paidUsd ?? 0)))
     const isSettling =
         !isTerminalUnpayable &&
         (isPayingBalance ||

@@ -1164,15 +1164,19 @@ describe('the choice', () => {
         expect(mockFetchUser).toHaveBeenCalled()
     })
 
-    test('money on its way holds the checkout, though the charge itself still reads unpaid', async () => {
-        show(
-            { payment: { ...choice.payment!, status: 'confirming', chargeId: 'chg-1' } },
-            { mode: 'payment', paymentStatus: 'PROCESSING', chargeId: 'chg-1' }
-        )
-        expect(await screen.findByTestId('kyc-gate-confirming')).toBeInTheDocument()
-        expect(screen.queryByTestId('kyc-gate-balance-top')).not.toBeInTheDocument()
-        expect(screen.queryByTestId('kyc-gate-choose-deposit')).not.toBeInTheDocument()
-    })
+    test.each(['PENDING', undefined])(
+        'money on its way holds the checkout while the charge reads %s',
+        async (status) => {
+            mockGetCharge.mockResolvedValue({ status, tokenAmount: '10', payments: [] })
+            show(
+                { payment: { ...choice.payment!, status: 'confirming', chargeId: 'chg-1' } },
+                { mode: 'payment', paymentStatus: 'PROCESSING', chargeId: 'chg-1' }
+            )
+            expect(await screen.findByTestId('kyc-gate-confirming')).toBeInTheDocument()
+            expect(screen.queryByTestId('kyc-gate-balance-top')).not.toBeInTheDocument()
+            expect(screen.queryByTestId('kyc-gate-choose-deposit')).not.toBeInTheDocument()
+        }
+    )
 
     test.each([
         ['in review', { ...choice.payment!, status: 'review' as const, chargeId: 'chg-1' }],

@@ -3168,8 +3168,8 @@
             "failedQrPayment": "Tentativa de pagamento com QR falhou",
             "depositOrderExpired": "O pedido de depósito expirou",
             "verificationDeposit": "Depósito de verificação",
-            "accountUnlock": "Desbloqueio da conta · Peanut",
-            "accountUnlockRefund": "Reembolso do desbloqueio · Peanut"
+            "accountUnlock": "Desbloqueio da conta",
+            "accountUnlockRefund": "Reembolso do desbloqueio"
         },
         "nameInSentence": {
             "merchant": "estabelecimento",

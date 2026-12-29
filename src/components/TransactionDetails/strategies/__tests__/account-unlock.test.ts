@@ -14,7 +14,13 @@ describe('the account unlock payment and its refund in Activity', () => {
         ['payment', entries[1], 'name.accountUnlock'],
     ])('%s: its own title, the Peanut logo, no profile and no send again', (_name, entry, nameKey) => {
         const { transactionDetails } = mapTransactionDataForDrawer(entry)
-        expect(transactionDetails).toMatchObject({ userName: 'Peanut', nameKey, isPeerActuallyUser: false, peer: null })
+        expect(transactionDetails).toMatchObject({
+            userName: 'Peanut',
+            nameKey,
+            nameDetail: 'Peanut',
+            isPeerActuallyUser: false,
+            peer: null,
+        })
         expect(transactionDetails.memo).toBeUndefined()
         expect(getAvatarUrl(transactionDetails)).toBeTruthy()
         expect(hasUserProfile(transactionDetails)).toBe(false)

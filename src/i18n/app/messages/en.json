@@ -3168,8 +3168,8 @@
             "failedQrPayment": "Failed QR payment attempt",
             "depositOrderExpired": "Deposit order expired",
             "verificationDeposit": "Verification deposit",
-            "accountUnlock": "Account unlock · Peanut",
-            "accountUnlockRefund": "Account unlock refund · Peanut"
+            "accountUnlock": "Account unlock",
+            "accountUnlockRefund": "Account unlock refund"
         },
         "nameInSentence": {
             "merchant": "merchant",

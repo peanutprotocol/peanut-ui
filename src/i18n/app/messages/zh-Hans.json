@@ -3168,8 +3168,8 @@
             "failedQrPayment": "二维码支付尝试失败",
             "depositOrderExpired": "充值订单已过期",
             "verificationDeposit": "验证充值",
-            "accountUnlock": "账户解锁 · Peanut",
-            "accountUnlockRefund": "账户解锁退款 · Peanut"
+            "accountUnlock": "账户解锁",
+            "accountUnlockRefund": "账户解锁退款"
         },
         "nameInSentence": {
             "merchant": "商户",
