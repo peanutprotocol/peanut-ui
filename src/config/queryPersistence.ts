@@ -109,6 +109,8 @@ const profileForDevice = (profile: IUserProfile) => ({
     user: {
         ...profile.user,
         accounts: profile.user.accounts && walletRowOnly(profile.user.accounts),
+        // the API sends the list here too, beside the one above
+        contacts: undefined,
         kycVerifications: undefined,
     },
 })

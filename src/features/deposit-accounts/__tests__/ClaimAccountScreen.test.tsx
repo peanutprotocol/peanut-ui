@@ -89,7 +89,7 @@ describe('the claim screen when the backend refuses to open an account', () => {
         expect(onClaim).not.toHaveBeenCalled()
         open()
         fireEvent.click(screen.getByTestId('claim-swap-confirm'))
-        expect(onClaim).toHaveBeenCalledTimes(1)
+        expect(onClaim.mock.calls).toEqual([[swap.swapFrom]])
 
         expect(screen.getByText('Add EUR once. The USD account stays open.')).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'One-time EUR transfer' }))

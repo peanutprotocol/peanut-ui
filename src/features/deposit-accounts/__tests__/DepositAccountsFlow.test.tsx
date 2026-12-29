@@ -101,13 +101,13 @@ describe('account opening celebration', () => {
         }
         render(<DepositAccountsFlow {...initial} />)
         fireEvent.click(screen.getByRole('button', { name: 'Open account' }))
-        expect(initial.onClaim).toHaveBeenCalledWith('SEPA_EU')
+        expect(initial.onClaim).toHaveBeenCalledWith('SEPA_EU', undefined)
     })
     it('waits for active instructions and a ready gate, then dismisses into details', () => {
         const initial = props()
         const { rerender } = render(<DepositAccountsFlow {...initial} />)
         fireEvent.click(screen.getByRole('button', { name: 'Open account' }))
-        expect(initial.onClaim).toHaveBeenCalledWith('SEPA_EU')
+        expect(initial.onClaim).toHaveBeenCalledWith('SEPA_EU', undefined)
         expect(screen.queryByText('Account opened')).not.toBeInTheDocument()
 
         rerender(<DepositAccountsFlow {...props({ ...active, status: 'provisioning' })} />)

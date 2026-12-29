@@ -429,8 +429,11 @@ describe('useDepositAccounts', () => {
         const { result } = renderHook(() => useDepositAccounts(), { wrapper })
         await waitFor(() => expect(result.current.isLoading).toBe(false))
 
-        act(() => result.current.claim('SEPA_EU'))
+        act(() => result.current.claim('SEPA_EU', { id: 'usd', currency: 'USD' }))
         await waitFor(() => expect(claimDepositAccount).toHaveBeenLastCalledWith('SEPA_EU', 'usd'))
+        // the offer alone closes nothing: the user has to confirm it
+        act(() => result.current.claim('SEPA_EU'))
+        await waitFor(() => expect(claimDepositAccount).toHaveBeenLastCalledWith('SEPA_EU', undefined))
         act(() => result.current.claim('SPEI_MX'))
         await waitFor(() => expect(claimDepositAccount).toHaveBeenLastCalledWith('SPEI_MX', undefined))
     })
@@ -444,12 +447,12 @@ describe('useDepositAccounts', () => {
         await waitFor(() => expect(result.current.isLoading).toBe(false))
 
         // refused before anything closed: the account is still listed
-        act(() => result.current.claim('SEPA_EU'))
+        act(() => result.current.claim('SEPA_EU', swap.swapFrom))
         await waitFor(() => expect(result.current.claimError?.corridor).toBe('SEPA_EU'))
         expect(result.current.claimError?.closedCurrency).toBeUndefined()
 
         resolveAccounts([], [CLAIMABLE_EUR])
-        act(() => result.current.claim('SEPA_EU'))
+        act(() => result.current.claim('SEPA_EU', swap.swapFrom))
         await waitFor(() => expect(result.current.claimError?.closedCurrency).toBe('USD'))
         act(() => result.current.claim('SEPA_EU'))
         await waitFor(() => expect(claimDepositAccount).toHaveBeenLastCalledWith('SEPA_EU', undefined))

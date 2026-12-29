@@ -627,9 +627,12 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
         expect(mockConfirmOfframp).toHaveBeenCalledTimes(1)
     })
 
-    it('a create whose answer was lost is confirmed again with the same key', async () => {
+    it.each([
+        ['was lost', { error: 'Load failed' }],
+        ['is a gateway error', { error: 'Gateway Timeout', status: 504 }],
+    ])('a create whose answer %s is confirmed again with the same key', async (_name, answer) => {
         armHappyOfframp()
-        mockCreateOfframp.mockResolvedValueOnce({ error: 'Load failed' })
+        mockCreateOfframp.mockResolvedValueOnce(answer)
         const view = renderFlow({ amount: '50', step: 'review' })
         await confirm(view)
         await confirm(view)
@@ -794,6 +797,7 @@ describe('useBridgeOfframpFlow — one idempotency key per withdrawal (TASK-2598
     it.each([
         ['lost its answer', { error: 'Load failed' }, 0],
         ['is still running', { error: 'wait', code: 'IDEMPOTENCY_KEY_IN_PROGRESS', status: 409 }, 0],
+        ['got a gateway error', { error: 'Gateway Timeout', status: 504 }, 0],
         ['was refused', { error: 'Invalid amount.', status: 400 }, 1],
     ])('a create that %s reads the USD fee again only when it is over', async (_name, answer, reads) => {
         armHappyOfframp()
