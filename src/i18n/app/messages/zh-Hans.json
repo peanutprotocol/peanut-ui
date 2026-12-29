@@ -5445,8 +5445,8 @@
             "copyIban": "复制 IBAN",
             "cta": "查看银行账户信息",
             "reopened": "{currency} 账户已重新开通",
-            "sameDetails": "银行详情与之前相同。",
-            "newDetails": "银行详情已变更。请把新的详情发给向你付款的人。"
+            "sameDetails": "你的银行账户信息没有变化。",
+            "newDetails": "你有新的银行账户信息，请发给向你付款的人。"
         },
         "title": "银行账户信息",
         "list": {
@@ -5501,21 +5501,24 @@
             "whoCanPay": "谁可以付款",
             "termsAgreement": "开通即表示你同意<terms>{currency}账户条款</terms>。",
             "providerTerms": "开通即表示你同意<terms>{termsName}</terms>。",
-            "closedUnused": "该账户因未收到款项，已于{day}关闭。新账户会有新的银行详情。",
+            "closedUnused": "你之前的账户因未收到款项，已于{day}关闭。新账户的银行账户信息会不同。",
             "swapTitle": "切换到 {currency}",
-            "swapBody": "切换后，{from} 账户会关闭。切换免费，仅限一次。",
-            "swapCloses": "汇入原 {from} 账户的款项会退回给付款人。",
-            "closesIfUnused": "约五周没有收款就会关闭",
+            "swapBody": "免费，仅限一次。",
+            "swapCloses": "汇入该账户的款项会退回给付款人。",
+            "closesIfUnused": "没有收到付款就会关闭",
             "swapClosed": "你的 {from} 账户已关闭。",
-            "swapNoticeTitle": "此操作会永久关闭 {from} 账户",
+            "swapNoticeTitle": "你的 {from} 账户将永久关闭",
             "swapConfirmTitle": "切换到 {currency}？",
-            "swapConfirmBody": "{from} 账户将永久关闭，汇入其银行详情的款项会退回给付款人。仅可切换一次。",
+            "swapConfirmBody": "你的 {from} 账户将永久关闭。仅可切换一次。",
             "swapKeep": "保留 {from} 账户",
             "swapTopUp": "一次性 {currency} 转账",
             "swapTopUpBody": "仅添加一次 {currency}，{from} 账户保持开通。",
-            "closesIfUnusedBody": "我们会提前 30 天通知你。",
+            "closesIfUnusedBody": "我们会提前 30 天发邮件通知你。",
             "reopenTitle": "重新开通 {currency} 账户",
-            "closedUnusedReopen": "该账户因未收到款项，已于{day}关闭。你可以重新开通。"
+            "closedUnusedReopen": "该账户因未收到款项，已于{day}关闭。",
+            "notReopenedYet": "账户尚未重新开通",
+            "notOpenedYet": "账户尚未开通",
+            "providerTermsReopen": "重新开通即表示你同意<terms>{termsName}</terms>。"
         },
         "details": {
             "heading": "{currency} · {rail}",
@@ -5538,14 +5541,9 @@
             "residenceCta": "更新居住地",
             "qrPayCta": "扫二维码付款",
             "residenceChangeCta": "更改居住地",
-            "closingTitle": "{currency} 账户将于{day}关闭",
-            "closingBody": "该账户尚未收到任何款项。在此日期之前收到任意款项，账户就会保留。你的 Peanut 余额不受影响。",
-            "closingKeep": "保留账户",
+            "closingKeep": "保留",
             "closingKeepError": "无法保留该账户，请重试。",
-            "closingKeptTitle": "{currency} 账户已保留至{day}",
-            "closingKeptBody": "如果届时仍未收到款项，账户会关闭。在此日期之前收到任意款项，账户就会一直保留。",
-            "newDetailsTitle": "银行详情已更新",
-            "newDetailsBody": "请发给向你付款的人。"
+            "closingKept": "已保留至{day}"
         },
         "share": {
             "copyCta": "复制全部信息",
@@ -5590,7 +5588,7 @@
         "corridors": {
             "SEPA_EU": {
                 "arrivalDetail": "SEPA 转账通常在同一工作日到账，最迟两个工作日。",
-                "arrivalShort": "通常同一工作日到账（SEPA）",
+                "arrivalShort": "通常同一工作日到账",
                 "railName": "SEPA"
             },
             "FASTER_PAYMENTS_GB": {
@@ -5774,18 +5772,18 @@
             }
         },
         "errors": {
-            "generic": "无法开通账户。请稍后再试。",
+            "generic": "请稍后再试。",
             "notAvailable": "你的账户目前尚不支持银行账户信息。",
             "residenceRestricted": "你所在地区不支持银行账户信息。如果你已搬家，请联系客服。",
             "accountLimit": "账户数量已达上限，暂时无法增开银行账户。",
-            "refused": "目前无法开通此账户。请几分钟后再试。如果仍然失败，请联系客服。",
-            "providerRefused": "无法开通此账户，重试也无法改变结果。请联系客服，我们会为你查看。",
+            "refused": "请几分钟后再试。",
+            "providerRefused": "重试也无法解决。请联系我们，我们会为你查看。",
             "tooManyAttempts": "尝试次数过多。请等一分钟后再试。"
         },
         "fees": {
             "noFee": "Peanut 不收取手续费。",
-            "converted": "入账时将按汇率兑换为美元，并收取兑换手续费。",
-            "seeRates": "查看汇率"
+            "converted": "到账时兑换为美元。",
+            "seeRates": "查看汇率和费用"
         }
     },
     "provider": {

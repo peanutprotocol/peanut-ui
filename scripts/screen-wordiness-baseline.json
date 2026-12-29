@@ -69,14 +69,14 @@
         "components/TransactionDetails/TransactionDetailsDrawer.tsx": 842,
         "features/add-money/CurrencyRefusalScreen.tsx": 82,
         "features/add-money/drawer/AddMoneyDrawer.tsx": 111,
-        "features/add-money/drawer/DrawerBankDetailsView.tsx": 223,
+        "features/add-money/drawer/DrawerBankDetailsView.tsx": 163,
         "features/add-money/drawer/DrawerCryptoDepositView.tsx": 316,
         "features/add-money/views/BridgeBankOnrampView.tsx": 515,
         "features/card/components/CardAcquisitionScreen.tsx": 199,
-        "features/deposit-accounts/components/ClaimAccountScreen.tsx": 571,
+        "features/deposit-accounts/components/ClaimAccountScreen.tsx": 538,
         "features/deposit-accounts/components/ClosedRowDrawer.tsx": 245,
         "features/deposit-accounts/components/CorridorGateDrawer.tsx": 127,
-        "features/deposit-accounts/components/DepositAccountDetailsScreen.tsx": 246,
+        "features/deposit-accounts/components/DepositAccountDetailsScreen.tsx": 186,
         "features/deposit-accounts/components/DepositAccountsListScreen.tsx": 210,
         "features/information-requests/components/RequestItemScreen.tsx": 167,
         "features/limits/components/MantecaLimitIncreaseDrawer.tsx": 414,
@@ -111,6 +111,6 @@
         "features/withdraw/views/WithdrawBankReviewView.tsx": 270,
         "features/withdraw/views/WithdrawMethodView.tsx": 99,
         "features/wrapped/HighlightsScreen.tsx": 72,
-        "features/wrapped/PosterScreen.tsx": 70
+        "features/wrapped/PosterScreen.tsx": 67
     }
 }

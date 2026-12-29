@@ -16,6 +16,8 @@ type ClaimProps = {
     onTopUp?: () => void
     onClaim?: () => void
     error?: string
+    isWaiting?: boolean
+    onContactSupport?: () => void
     isUnavailable?: boolean
     rail?: DepositRail
     terms?: ClaimableCorridor
@@ -61,12 +63,24 @@ describe('the claim screen when the backend refuses to open an account', () => {
         expect(screen.queryByText(messages.depositAccounts.gate.notYetTitle)).not.toBeInTheDocument()
     })
 
+    it.each([
+        [true, 'Not reopened yet'],
+        [undefined, 'Not opened yet'],
+    ] as const)('does not call it a failure while the provider has not answered (reopens: %s)', (reopens, title) => {
+        const text = messages.depositAccounts.errors.refused
+        claim({ terms: { ...CLAIMABLE_EUR, reopens }, error: text, isWaiting: true, onContactSupport: () => {} })
+        expect(screen.getByText(title)).toBeInTheDocument()
+        expect(screen.getByText(text)).toBeInTheDocument()
+        expect(screen.queryByText(messages.depositAccounts.claim.errorTitle)).toBeNull()
+        expect(screen.getByRole('button', { name: messages.depositAccounts.gate.supportCta })).toBeInTheDocument()
+    })
+
     it('says why the last account closed before it offers a new one', () => {
         claim({ terms: { ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:00:00.000Z' } })
 
         expect(
             screen.getByText(
-                'This account closed on January 28, 2027 because no money arrived. A new one comes with new bank details.'
+                'Your last account closed on January 28, 2027 because no money arrived. This one has new bank details.'
             )
         ).toBeInTheDocument()
         expect(screen.getByRole('button', { name: /open .* account/i })).toBeEnabled()
@@ -76,9 +90,7 @@ describe('the claim screen when the backend refuses to open an account', () => {
         const onClaim = jest.fn()
         claim({ terms: { ...CLAIMABLE_EUR, closedUnusedAt: '2027-01-28T14:00:00.000Z', reopens: true }, onClaim })
 
-        expect(
-            screen.getByText('This account closed on January 28, 2027 because no money arrived. You can reopen it.')
-        ).toBeInTheDocument()
+        expect(screen.getByText('It closed on January 28, 2027 because no money arrived.')).toBeInTheDocument()
         fireEvent.click(screen.getByRole('button', { name: 'Reopen EUR account' }))
         expect(onClaim).toHaveBeenCalledTimes(1)
     })
@@ -89,8 +101,8 @@ describe('the claim screen when the backend refuses to open an account', () => {
         const swap = { ...CLAIMABLE_EUR, blockedBy: 'account-limit' as const, swapFrom: { id: 'usd', currency: 'USD' } }
         claim({ terms: swap, onTopUp, onClaim })
 
-        expect(screen.getByText('This closes the USD account for good')).toBeInTheDocument()
-        expect(screen.getByText('Money sent to the old USD details goes back to the sender.')).toBeInTheDocument()
+        expect(screen.getByText('Your USD account closes for good')).toBeInTheDocument()
+        expect(screen.getByText('Money sent to it goes back to the sender.')).toBeInTheDocument()
 
         const open = () => fireEvent.click(screen.getByTestId('claim-account'))
         open()
@@ -115,7 +127,7 @@ describe('the claim screen when the backend refuses to open an account', () => {
     })
 
     it('says an unused account closes only when the API says the rule is on', () => {
-        const line = 'Closes after about five weeks without a payment'
+        const line = 'Closes if nobody pays in'
         const { unmount } = claim({ terms: CLAIMABLE_EUR })
         expect(screen.queryByText(line)).not.toBeInTheDocument()
         unmount()

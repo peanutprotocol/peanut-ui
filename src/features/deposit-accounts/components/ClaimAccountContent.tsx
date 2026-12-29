@@ -55,6 +55,7 @@ export function ClaimAccountContent({
     isClaiming,
     error,
     onContactSupport,
+    isWaiting = false,
     isUnavailable = false,
     isPaused = false,
     onTopUp,
@@ -70,6 +71,8 @@ export function ClaimAccountContent({
     error?: string
     /** set where a retry alone may never clear the error, so the error also offers a person */
     onContactSupport?: () => void
+    /** the provider has not answered yet, so nothing failed */
+    isWaiting?: boolean
     /** the backend refused to open an account for this user at all */
     isUnavailable?: boolean
     /** the rail is paused for everyone (`RAIL_PAUSED`): no claim passes until it reopens */
@@ -248,8 +251,10 @@ export function ClaimAccountContent({
                     </Callout>
                 ) : error ? (
                     <Callout
-                        priority="error"
-                        title={t('claim.errorTitle')}
+                        priority={isWaiting ? 'attention' : 'error'}
+                        title={t(
+                            !isWaiting ? 'claim.errorTitle' : reopens ? 'claim.notReopenedYet' : 'claim.notOpenedYet'
+                        )}
                         ctas={
                             onContactSupport ? [{ label: t('gate.supportCta'), onClick: onContactSupport }] : undefined
                         }
@@ -292,7 +297,7 @@ export function ClaimAccountContent({
                             reservation still clears the button. */}
                         {providerId && PROVIDERS[providerId].termsUrl && PROVIDERS[providerId].termsName ? (
                             <p className="text-center text-body-xs text-foreground-secondary">
-                                {t.rich('claim.providerTerms', {
+                                {t.rich(reopens ? 'claim.providerTermsReopen' : 'claim.providerTerms', {
                                     termsName: tProvider(`termsName.${PROVIDERS[providerId].termsName}`),
                                     terms: (chunks) => (
                                         <a
