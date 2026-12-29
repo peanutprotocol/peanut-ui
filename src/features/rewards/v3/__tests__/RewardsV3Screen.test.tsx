@@ -563,7 +563,8 @@ describe('the season', () => {
         expect(sheet).toHaveTextContent(/\$250(?![.\d])\s*You get another \$10\./)
         expect(sheet.textContent!.indexOf('$100')).toBeLessThan(sheet.textContent!.indexOf('$250'))
         expect(sheet).not.toHaveTextContent(/\$\d+\.\d\d/)
-        expect(sheet).not.toHaveTextContent(/7 Jan|6 Feb/)
+        // which spend counts, and until when, from GET /rewards
+        expect(sheet).toHaveTextContent('Card or QR payments · By 6 Feb')
         expect(sheet).not.toHaveTextContent('10 friends')
         expect(within(sheet).getByRole('button', { name: 'Invite friends' })).toBeInTheDocument()
     })

@@ -5974,6 +5974,7 @@
         "seasonTitle": "{name} 季",
         "seasonSheetBody": "邀请截止 {day}。",
         "seasonStepsTitle": "好友累计消费",
+        "spendRule": "用卡或扫码付款 · 截止至 {day}",
         "stepSpent": "已消费 {spend}",
         "stepRewardMore": "+{reward}",
         "seasonSpendUntil": "其消费在 {day} 前均计入。",

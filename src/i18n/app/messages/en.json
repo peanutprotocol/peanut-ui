@@ -5974,6 +5974,7 @@
         "seasonTitle": "{name} season",
         "seasonSheetBody": "Invite by {day}.",
         "seasonStepsTitle": "Your friend’s total spend",
+        "spendRule": "Card or QR payments · By {day}",
         "stepSpent": "{spend} spent",
         "stepRewardMore": "+{reward}",
         "seasonSpendUntil": "Their spend counts until {day}.",

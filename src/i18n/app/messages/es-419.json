@@ -5974,6 +5974,7 @@
         "seasonTitle": "Temporada {name}",
         "seasonSheetBody": "Invita hasta el {day}.",
         "seasonStepsTitle": "Gasto total de tu amigo",
+        "spendRule": "Pagos con tarjeta o QR · Hasta el {day}",
         "stepSpent": "{spend} gastados",
         "stepRewardMore": "+{reward}",
         "seasonSpendUntil": "Sus gastos cuentan hasta el {day}.",

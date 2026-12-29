@@ -20,7 +20,7 @@ interface RewardsSeasonSheetProps {
 
 export function RewardsSeasonSheet({ season, open, onClose, onInvite }: RewardsSeasonSheetProps) {
     const t = useReferralOfferTranslations('referralRewards')
-    const { compactMoney } = useRewardsFormat()
+    const { calendarDay, compactMoney } = useRewardsFormat()
     const title = t('seasonTitle', { name: season.name })
     const b = (children: React.ReactNode) => <b>{children}</b>
 
@@ -33,7 +33,12 @@ export function RewardsSeasonSheet({ season, open, onClose, onInvite }: RewardsS
                         <TitleBlock align="center" title={title} />
                     </div>
                     <Card className="w-full divide-y divide-border-disabled overflow-hidden">
-                        <h3 className="bg-background-page px-3 py-2 text-label-m">{t('seasonStepsTitle')}</h3>
+                        <div className="bg-background-page px-3 py-2">
+                            <h3 className="text-label-m">{t('seasonStepsTitle')}</h3>
+                            <p className="text-body-xs text-foreground-secondary">
+                                {t('spendRule', { day: calendarDay(season.spendEndDate) })}
+                            </p>
+                        </div>
                         {season.steps.map((step, index) => {
                             const reward = compactMoney(step.inviterRewardUsd)
                             return (
